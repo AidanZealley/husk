@@ -22,11 +22,15 @@ const log = new FrameLog()
 
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
 let mode: Mode = 'title'
-let stage = new Stage(pipe, settings.arena)
+let stage = new Stage(pipe, settings.arena, hear)
 let run: Run
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
 
+/** The title screen and tests play silently. */
+function hear(...heard: Parameters<Sound['play']>[0]) {
+  if (mode !== 'title' && mode !== 'testing') sound.play(heard)
+}
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
   run = newRun(seed, settings.tune)
@@ -44,7 +48,7 @@ function openArena(id: ArenaId) {
   settings.arena = id
   if (stage.id === id) return
   stage.dispose()
-  stage = new Stage(pipe, id)
+  stage = new Stage(pipe, id, hear)
 }
 const post = (body: object) =>
   fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.ok, () => false)
@@ -128,7 +132,7 @@ function advance(steps: number) {
     if (run.hero.action.kind === 'dead' && run.hero.action.t > 2) start('title', 0.95)
     return
   }
-  sound.play(events)
+  hear(...events)
   for (const e of events) {
     if (e.type === 'wave') ui.banner(`Wave ${e.n}`)
     if (e.type === 'hurt' || e.type === 'dead') ui.hurt()

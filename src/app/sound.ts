@@ -1,3 +1,4 @@
+import type { Moment } from '../render/crowd'
 import type { RunEvent } from '../sim/run'
 
 /** Every sound is synthesised, so there are no files to load. */
@@ -99,10 +100,11 @@ export class Sound {
     o.stop(t + length)
   }
 
-  play(events: RunEvent[]) {
+  /** Moments come from the enemies' bodies, so a footstep or a blast is heard when it is seen. */
+  play(events: (RunEvent | Moment)[]) {
     if (!this.ctx || this.ctx.state !== 'running') return
     for (const e of events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type
+      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
@@ -113,14 +115,24 @@ export class Sound {
           this.hiss(heavy ? 0.4 : 0.42, heavy ? 0.42 : 0.24, (heavy ? 260 : 420) * v, heavy ? 1500 : 2700, 'bandpass', 1.1)
           break
         }
-        case 'hit': {
-          const heavy = e.type === 'hit' && e.blow === 'slam'
-          this.hiss(0.65, 0.05, 6500 * v, 2200, 'highpass')
-          this.hiss(0.6, heavy ? 0.26 : 0.15, 1500 * v, 160, 'lowpass')
-          this.tone(heavy ? 1.1 : 0.85, heavy ? 0.28 : 0.17, (heavy ? 150 : 185) * v, 38, 'sine')
-          this.tone(0.1, 0.35, 1900 * v, 1500, 'triangle')
+        case 'hit-cut':
+        case 'hit-back': {
+          // The return cut bites a little higher, so the two do not sound like one sample twice.
+          const pitch = name === 'hit-back' ? v * 1.18 : v
+          this.hiss(0.65, 0.05, 6500 * pitch, 2200, 'highpass')
+          this.hiss(0.6, 0.15, 1500 * pitch, 160, 'lowpass')
+          this.tone(0.85, 0.17, 185 * pitch, 38)
+          this.tone(0.1, 0.35, 1900 * pitch, 1500, 'triangle')
           break
         }
+        case 'hit-slam':
+          this.hiss(0.7, 0.32, 1100 * v, 90, 'lowpass')
+          this.tone(1.1, 0.34, 140 * v, 32)
+          break
+        case 'hit-bolt':
+          this.hiss(0.4, 0.04, 7500 * v, 3200, 'highpass')
+          this.tone(0.32, 0.07, 620 * v, 170, 'triangle')
+          break
         case 'slam':
           this.tone(1.25, 0.6, 125, 24)
           this.hiss(1, 0.45, 2600, 70, 'lowpass')
@@ -133,10 +145,21 @@ export class Sound {
           this.tone(0.12, 0.3, 1250 * v, 620, 'square')
           break
         case 'kill-brute':
-          this.hiss(1, 0.9, 1800, 60, 'lowpass')
-          this.tone(1.1, 0.8, 120, 26)
+          // It cracks and strains here. The blast waits for 'erupt'.
+          this.hiss(0.6, 0.2, 1700, 200, 'lowpass')
+          this.tone(0.8, 0.25, 150, 40)
+          this.tone(0.16, 0.45, 70, 330, 'sawtooth')
+          break
+        case 'erupt':
+          this.hiss(1, 1, 2200, 55, 'lowpass')
+          this.tone(1.25, 0.9, 120, 24)
           this.tone(0.2, 0.7, 620, 90, 'sawtooth')
           break
+        case 'step':
+          this.tone(0.4, 0.16, 82 * v, 30)
+          this.hiss(0.12, 0.09, 700 * v, 140, 'lowpass')
+          break
+        case 'land': this.hiss(0.4, 0.09, 1600 * v, 600, 'bandpass', 2); break
         case 'dash': this.hiss(0.42, 0.2, 380 * v, 1700, 'bandpass', 0.7); break
         case 'shot':
           this.tone(0.3, 0.11, 1500 * v, 210, 'square')

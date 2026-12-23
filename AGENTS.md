@@ -13,6 +13,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `src/sim/` is the whole game with no browser or rendering code. `step()` is the only writer of a run. Randomness comes from `random(run)`, never `Math.random()`.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
+- Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 
 ## Rendering

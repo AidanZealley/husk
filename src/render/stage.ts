@@ -34,7 +34,7 @@ export class Stage {
   private kick = { x: 0, z: 0 }
   private time = 0
 
-  constructor(private pipe: Pipeline, readonly id: ArenaId) {
+  constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void) {
     const w = (this.world = WORLDS[id])
     pipe.setLook(w.look)
     this.built = w.build(this.scene)
@@ -105,6 +105,7 @@ export class Stage {
 
   /** Effects for what enemies' bodies do on their own, between the simulation's events. */
   private moment(m: Moment) {
+    this.tell(m)
     const { foe, dust } = this.world
     if (m.type === 'step') {
       this.burst(m.x, 0.1, m.z, 5, dust, 2, 0, 0, 0.17)
