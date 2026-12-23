@@ -110,8 +110,8 @@ export class Stage {
       this.burst(m.x, 0.1, m.z, 5, dust, 2, 0, 0, 0.17)
       this.jolt(0.045)
     } else if (m.type === 'land') {
-      this.burst(m.x, 0.12, m.z, 7, dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
-      this.burst(m.x, 0.3, m.z, 6, foe.glow, 3, m.dx * 0.1, m.dz * 0.1)
+      this.burst(m.x, 0.12, m.z, 4, dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
+      this.burst(m.x, 0.3, m.z, 3, foe.glow, 3, m.dx * 0.1, m.dz * 0.1)
     } else {
       this.burst(m.x, 1.3, m.z, 46, foe.glow, 9, m.dx * 0.3, m.dz * 0.3, 0.15)
       this.burst(m.x, 0.3, m.z, 26, dust, 7, 0, 0, 0.28)
