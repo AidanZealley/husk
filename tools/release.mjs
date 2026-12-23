@@ -14,8 +14,7 @@ const run = async (...a) => {
   await promisify(execFile)('pnpm', a, { maxBuffer: 1e8 }).catch((e) => { console.error(e.stdout, e.stderr); throw new Error(`${a.join(' ')} failed`) })
   console.log(`ok ${a.join(' ')} (${((Date.now() - t) / 1000).toFixed(1)}s)`)
 }
-await Promise.all([run('check'), run('test'), run('build')])
-await run('smoke')
+await Promise.all([run('check'), run('test'), run('build').then(() => run('smoke'))])
 
 const releases = join(HOME, 'releases')
 const name = `${Date.now()}-${git('rev-parse', '--short', 'HEAD')}`
