@@ -15,8 +15,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ..
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
 const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds' }
-export type Mode = 'title' | 'playing' | 'paused' | 'dead'
-type Hooks = { change(): void; begin(): void; resume(): void; note(text: string): Promise<boolean> }
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'testing'
+type Hooks = { change(): void; begin(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   constructor(private settings: Settings, private hooks: Hooks) {
@@ -30,6 +30,7 @@ export class UI {
     volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
     this.sliders()
     $('#begin').onclick = $('#again').onclick = () => hooks.begin()
+    $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
     $('#reset').onclick = () => { Object.assign(settings.tune, defaultTune()); this.sliders(); hooks.change() }
     $<HTMLFormElement>('#notes').onsubmit = async (e) => {
@@ -93,6 +94,9 @@ export class UI {
     b.textContent = text
     b.getAnimations().forEach((a) => a.cancel())
     b.animate([{ opacity: 0, letterSpacing: '.5em' }, { opacity: 1, letterSpacing: '.12em', offset: 0.2 }, { opacity: 1, letterSpacing: '.1em', offset: 0.7 }, { opacity: 0, letterSpacing: '.08em' }], { duration: 1700, easing: 'ease-out' })
+  }
+  busy(text: string) {
+    $('#busy').textContent = text
   }
   hurt() {
     $('#hurt').animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })

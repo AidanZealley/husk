@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { FOES } from '../sim/foes'
 import type { Foe, FoeKind } from '../sim/run'
 import { decal, neon, toon } from './materials'
-import { box, cyl, part } from './parts'
+import { bake, box, cyl, part } from './parts'
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const flashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.15, 1.15) })
@@ -69,6 +69,7 @@ export class FoeView {
         part(arm, box(0.66, 0.12, 0.7), hot, 0, -0.85, 0.05)
       }
     }
+    bake(this.body)
     this.body.traverse((o) => { if (o instanceof THREE.Mesh) this.meshes.push({ mesh: o, mat: o.material as THREE.Material }) })
 
     // The warning is drawn from the same numbers the simulation uses to land the hit.
@@ -88,6 +89,12 @@ export class FoeView {
     this.warn = new THREE.Mesh(g, this.warnMat)
     this.warn.position.y = 0.13
     this.root.add(this.warn)
+  }
+
+  /** Shows every material this view can use, for the warm-up frame. */
+  prepare() {
+    this.root.visible = this.warn.visible = true
+    this.root.position.set(3, 0, 3)
   }
 
   pose(f: Foe, time: number, warning: number) {

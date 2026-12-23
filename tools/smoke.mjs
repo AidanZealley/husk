@@ -62,7 +62,7 @@ try {
     await get(() => { husk.autoplay(1); husk.run().wave = 6; husk.run().hero.hp = 1e6; husk.advance(120 * 4) })
     await page.waitForTimeout(1300)
     await shot(id)
-    ok(`${id} runs a busy wave`, (await get(() => husk.run().kills + husk.run().foes.length)) > 0, `${(await get(() => husk.frameMs())).toFixed(1)} ms per frame, ${await get(() => husk.run().foes.length)} enemies`)
+    ok(`${id} runs a busy wave`, (await get(() => husk.run().kills + husk.run().foes.length)) > 0, `${(await get(() => husk.frames())).gap} ms per frame, ${await get(() => husk.run().foes.length)} enemies`)
   }
   if (out) {
     // Freeze three enemies mid wind-up, to look at the warnings the player has to read.

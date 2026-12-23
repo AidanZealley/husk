@@ -9,6 +9,7 @@ import { F, R } from './view'
 import { WORLDS } from './worlds'
 
 const SPARKS = 320
+type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
 
 /** Draws a run. Reads the run and its events, and never changes either. */
@@ -28,8 +29,9 @@ export class Stage {
   private sparks = Array.from({ length: SPARKS }, () => ({ x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, life: 0, size: 0 }))
   private nextSpark = 0
   private motes: THREE.Points
-  private ghosts: { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }[] = []
-  private rings: { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }[] = []
+  /** Fixed pools. Disposing a material also discards its shader, so making these on demand recompiles mid-fight. */
+  private ghosts: Fx[]
+  private rings: Fx[]
   private flash = new THREE.PointLight('#ffffff', 0, 8, 1.4)
   private shake = 0
   private time = 0
@@ -42,6 +44,15 @@ export class Stage {
     this.scene.add(this.hero.root, this.flash)
     for (const [kind, n] of [['husk', 14], ['acolyte', 5], ['brute', 3]] as const)
       for (let i = 0; i < n; i++) this.retire(new FoeView(kind, w.foe.color, w.foe.glow))
+
+    const pool = (n: number, g: THREE.BufferGeometry, fragment: string): Fx[] => Array.from({ length: n }, () => {
+      const m = new THREE.Mesh(g, additive(fragment, { p: { value: 0 }, c: { value: new THREE.Color(w.kit.glow) } }))
+      m.frustumCulled = false
+      this.scene.add(m)
+      return { m, life: 0 }
+    })
+    this.ghosts = pool(16, new THREE.ConeGeometry(0.4, 2, 6).translate(0, 1.05, 0), 'uniform vec3 c; uniform float p; void main(){ gl_FragColor=vec4(c,p); }')
+    this.rings = pool(12, new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), 'uniform float p; uniform vec3 c; void main(){ float r=length(vP.xz); if(r>p||r<p-.22*(1.-p)) discard; gl_FragColor=vec4(c*2.2,1.-p); }')
 
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
       const im = new THREE.InstancedMesh(g, m, n)
@@ -62,10 +73,14 @@ export class Stage {
     )
     this.motes.frustumCulled = false
     this.scene.add(this.motes)
+    // One frame with everything visible compiles every shader now, not during the first fight.
+    for (const v of this.spare) v.prepare()
+    pipe.render(this.scene, this.focus, 0, w.mirrorY, this.built.unmirrored)
+    for (const v of this.spare) v.root.visible = false
   }
 
   private retire(v: FoeView) {
-    v.root.position.set(0, -60, 0)
+    v.root.visible = false
     if (!v.root.parent) this.scene.add(v.root)
     this.spare.push(v)
   }
@@ -75,7 +90,8 @@ export class Stage {
     if (v) return v
     const i = this.spare.findIndex((s) => s.kind === kind)
     v = i >= 0 ? this.spare.splice(i, 1)[0] : new FoeView(kind, this.world.foe.color, this.world.foe.glow)
-    this.scene.add(v.root)
+    v.root.visible = true
+    if (!v.root.parent) this.scene.add(v.root)
     this.foes.set(id, v)
     return v
   }
@@ -94,12 +110,11 @@ export class Stage {
   }
 
   private ring(x: number, z: number, size: number, color: string) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(size, 40).rotateX(-Math.PI / 2), additive(
-      `uniform float p; uniform vec3 c; void main(){ float r=length(vP.xz)/${size.toFixed(2)}; if(r>p||r<p-.22*(1.-p)) discard; gl_FragColor=vec4(c*2.2,1.-p); }`,
-      { p: { value: 0 }, c: { value: new THREE.Color(color) } }))
-    m.position.set(x, 0.16, z)
-    this.scene.add(m)
-    this.rings.push({ m, life: 1 })
+    const r = this.rings.reduce((a, b) => (b.life < a.life ? b : a))
+    r.life = 1
+    r.m.position.set(x, 0.16, z)
+    r.m.scale.setScalar(size)
+    r.m.material.uniforms.c.value.set(color)
   }
 
   private light(x: number, z: number, color: string, power: number) {
@@ -152,28 +167,20 @@ export class Stage {
     this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt)
 
     if (hero.action.kind === 'dash') {
-      const m = new THREE.Mesh(ghostShape, additive('uniform vec3 c; uniform float a; void main(){ gl_FragColor=vec4(c,a); }', { c: { value: new THREE.Color(this.world.kit.glow) }, a: { value: 0.3 } }))
-      m.position.set(hero.x, 0, hero.z)
-      this.scene.add(m)
-      this.ghosts.push({ m, life: 0.2 })
+      const g = this.ghosts.reduce((a, b) => (b.life < a.life ? b : a))
+      g.life = 0.2
+      g.m.position.set(hero.x, 0, hero.z)
     }
-    this.ghosts = this.ghosts.filter((g) => {
+    for (const g of this.ghosts) {
       g.life -= dt
-      g.m.material.uniforms.a.value = Math.max(0, g.life) * 1.2
-      if (g.life > 0) return true
-      this.scene.remove(g.m)
-      g.m.material.dispose()
-      return false
-    })
-    this.rings = this.rings.filter((r) => {
+      g.m.visible = g.life > 0
+      g.m.material.uniforms.p.value = Math.max(0, g.life) * 1.2
+    }
+    for (const r of this.rings) {
       r.life -= dt * 3.2
+      r.m.visible = r.life > 0
       r.m.material.uniforms.p.value = 1 - Math.max(0, r.life) ** 2
-      if (r.life > 0) return true
-      this.scene.remove(r.m)
-      r.m.geometry.dispose()
-      r.m.material.dispose()
-      return false
-    })
+    }
     this.flash.intensity *= Math.exp(-dt * 16)
 
     const alive = new Set(run.foes.map((f) => f.id))
@@ -232,11 +239,10 @@ export class Stage {
   dispose() {
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
-        if (o.geometry !== ghostShape) o.geometry.dispose()
+        o.geometry.dispose()
         for (const m of [o.material].flat()) (m as THREE.Material).dispose()
       }
       if (o instanceof THREE.Light) o.dispose()
     })
   }
 }
-const ghostShape = new THREE.ConeGeometry(0.4, 2, 6).translate(0, 1.05, 0)

@@ -40,9 +40,11 @@ button.big:hover { background: var(--gold) }
 #wave, #left { position: fixed; top: 20px; left: 24px; font-size: 32px; text-shadow: 0 3px 0 var(--night) }
 #left { top: 56px; font-size: 22px; color: var(--dim) }
 #banner { position: fixed; inset: 20% 0 auto; text-align: center; font-size: 88px; opacity: 0; pointer-events: none; text-shadow: 0 6px 0 var(--night) }
-#hurt { position: fixed; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 160px 20px #d8303c }
+#hurt { position: fixed; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(#d8303c00 45%, #d8303c) }
 .low[data-mode=playing] #hp { animation: low .5s steps(2) infinite }
 @keyframes low { 50% { box-shadow: 0 0 0 4px var(--blood) } }
+#busy { position: fixed; right: 24px; top: 20px; font-size: 26px; text-shadow: 0 3px 0 var(--night); display: none }
+[data-mode=title] #busy, [data-mode=testing] #busy { display: block }
 #update { position: fixed; right: 24px; bottom: 24px; padding: 6px 14px; background: var(--panel); color: var(--gold) }
 
 #options { position: fixed; inset: 0 0 0 auto; width: min(560px, 100%); overflow-y: auto; padding: 24px; background: var(--panel) }

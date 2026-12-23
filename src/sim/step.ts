@@ -149,7 +149,7 @@ function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tu
 
 function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
   const h = run.hero
-  if (h.safe > 0 || h.action.kind === 'dash' || h.action.kind === 'dead') return false
+  if (h.safe > 0 || h.action.kind === 'dead') return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
   h.hp = Math.max(0, h.hp - damage * tune.enemyDamage)
   h.safe = SAFE_TIME

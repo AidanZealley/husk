@@ -40,6 +40,9 @@ export class Pipeline {
   readonly renderer: THREE.WebGLRenderer
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
   private mirrorCam = this.camera.clone()
+  private frames = 0
+  /** Turned off one at a time by the speed test, to find what a machine struggles with. */
+  readonly enabled = { mirror: true, lampShadow: true, bloom: true }
   private rows = 360
   private scale = 1
   private w = 1
@@ -197,6 +200,18 @@ export class Pipeline {
     this.run(this.blur, a)
   }
 
+  /**
+   * A lamp's shadow is six renders. A slight delay is invisible under flickering firelight, so it
+   * refreshes every third frame.
+   */
+  private lampShadows(scene: THREE.Scene) {
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.PointLight) || !o.castShadow) return
+      o.shadow.autoUpdate = false
+      if (this.enabled.lampShadow && this.frames % 3 === 0) o.shadow.needsUpdate = true
+    })
+  }
+
   render(scene: THREE.Scene, focus: THREE.Vector3, time: number, mirrorY: number, unmirrored: THREE.Object3D[]) {
     const texel = this.texel()
     shared.uTime.value = time
@@ -221,23 +236,30 @@ export class Pipeline {
 
     const r = this.renderer
     r.shadowMap.needsUpdate = true
+    this.lampShadows(scene)
+    this.frames++
     // A surface cannot sample the texture it is being drawn into, so mirrors sit out this pass.
     for (const o of unmirrored) o.visible = false
-    r.setRenderTarget(this.mirror)
-    r.render(scene, m)
+    if (this.enabled.mirror) {
+      r.setRenderTarget(this.mirror)
+      r.render(scene, m)
+    }
     for (const o of unmirrored) o.visible = true
-    r.shadowMap.needsUpdate = true
     r.setRenderTarget(this.main)
     r.render(scene, this.camera)
 
-    this.bright.uniforms.t.value = this.main.texture
-    this.run(this.bright, this.glare)
-    this.blurInto(this.glare.texture, this.blurA, this.blurB)
-    this.blurInto(this.blurA.texture, this.wideA, this.wideB)
+    if (this.enabled.bloom) this.glow()
     this.grade.uniforms.cam.value.set(sa, sb)
     this.run(this.grade, this.final)
     this.blit.uniforms.offset.value.set((a - sa) * this.scale, (b - sb) * this.scale)
     this.run(this.blit, null)
+  }
+
+  private glow() {
+    this.bright.uniforms.t.value = this.main.texture
+    this.run(this.bright, this.glare)
+    this.blurInto(this.glare.texture, this.blurA, this.blurB)
+    this.blurInto(this.blurA.texture, this.wideA, this.wideB)
   }
 }
 

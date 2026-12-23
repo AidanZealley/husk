@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Hero } from '../sim/run'
 import { additive, neon, toon } from './materials'
-import { box, cyl, part } from './parts'
+import { bake, box, cyl, part } from './parts'
 
 export type Kit = { body: string; trim: string; cloth: string; skin: string; glow: string; helm: 'visor' | 'crown' | 'hood' }
 export type WeaponKind = 'blade' | 'hammer' | 'glaive'
@@ -115,6 +115,8 @@ export class HeroView {
         gl_FragColor=vec4(edge>.8-.2*(1.-k)?vec3(1.7):col*(.55+edge*.7), (1.-k)*.9); }`, {
       p: { value: 1 }, dir: { value: 1 }, spin: { value: 0 }, col: { value: new THREE.Color(kit.glow) },
     })
+    this.cape.name = 'cape' // keeps its own geometry, which moves every frame
+    bake(this.root)
     const arc = new THREE.Mesh(new THREE.RingGeometry(0.9, 2.5, 48, 1).rotateX(Math.PI / 2), this.arcMat)
     arc.name = 'arc'
     arc.position.y = 0.95
@@ -128,7 +130,9 @@ export class HeroView {
 
   equip(kind: WeaponKind, glow: string) {
     this.hand.clear()
-    this.hand.add(weapon(kind, this.kit, glow))
+    const held = weapon(kind, this.kit, glow)
+    bake(held)
+    this.hand.add(held)
     this.arcMat.uniforms.col.value.set(glow)
     this.light.color.set(glow)
     this.outlineWhenHidden(glow)

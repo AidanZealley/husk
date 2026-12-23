@@ -341,7 +341,8 @@ const wilds: World = {
       if (inPond(x, z) < 2.85 || d < edge(r) - 0.12) continue
       tufts.push([x, height(x, z) - 0.02, z])
     }
-    scene.add(grass(tufts, MEADOW, 3))
+    const meadow = grass(tufts, MEADOW, 3)
+    scene.add(meadow)
 
     const b = new Blocks(33)
     const rock = '#6b6192'
@@ -428,7 +429,7 @@ const wilds: World = {
     }
     scene.add(petals.mesh(toon({ emissive: '#7a35b0', glow: 0.7 })), caps.mesh(toon({ emissive: '#5a1810', glow: 0.5 })))
     return {
-      unmirrored: [ground, water],
+      unmirrored: [ground, water, meadow],
       tick(t) {
         const k = 0.75 + 0.25 * Math.sin(t * 1.7) * Math.sin(t * 0.6)
         eyeLamp.intensity = 9 * k
