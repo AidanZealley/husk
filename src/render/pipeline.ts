@@ -189,6 +189,13 @@ export class Pipeline {
     return out.addScaledVector(F, -out.y / F.y)
   }
 
+  /** Point on the ground plane -> client pixel. */
+  locate(x: number, z: number, focus: THREE.Vector3) {
+    const k = innerHeight / VIEW_HEIGHT
+    const p = new THREE.Vector3(x, 0, z).sub(focus)
+    return [innerWidth / 2 + p.dot(R) * k, innerHeight / 2 - p.dot(U) * k]
+  }
+
   private run(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
     quad.material = m
     this.renderer.setRenderTarget(target)

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
-import { type FoeKind, type Run, type RunEvent } from '../sim/run'
-import { FoeView } from './foes'
+import type { Run, RunEvent } from '../sim/run'
+import { Crowd, type Moment } from './crowd'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
@@ -19,9 +19,7 @@ export class Stage {
   private world
   private built
   private hero: HeroView
-  private foes = new Map<number, FoeView>()
-  /** Views waiting to be reused. Filled at load so no shader compiles mid-fight. */
-  private spare: FoeView[] = []
+  private crowd: Crowd
   private bolts: THREE.InstancedMesh
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
@@ -34,8 +32,6 @@ export class Stage {
   private shake = 0
   /** The camera is shoved along the blow and springs back. */
   private kick = { x: 0, z: 0 }
-  private falling: { v: FoeView; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; big: boolean }[] = []
-  private killed = new Map<number, { dx: number; dz: number; push: number }>()
   private time = 0
 
   constructor(private pipe: Pipeline, readonly id: ArenaId) {
@@ -44,8 +40,7 @@ export class Stage {
     this.built = w.build(this.scene)
     this.hero = new HeroView(this.scene, w.kit)
     this.scene.add(this.flash)
-    for (const [kind, n] of [['husk', 14], ['acolyte', 5], ['brute', 3]] as const)
-      for (let i = 0; i < n; i++) this.retire(new FoeView(kind, w.foe.color, w.foe.glow))
+    this.crowd = new Crowd(this.scene, w.foe, (m) => this.moment(m))
 
     const pool = (n: number, g: THREE.BufferGeometry, fragment: string, make: typeof decal = additive): Fx[] => Array.from({ length: n }, () => {
       const m = new THREE.Mesh(g, make(fragment, { p: { value: 0 }, turn: { value: 0 }, c: { value: new THREE.Color(w.kit.glow) } }))
@@ -79,27 +74,9 @@ export class Stage {
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
     this.scene.add(this.sparks.mesh, motes(w.motes.color, w.motes.rise))
     // One frame with everything visible compiles every shader now, not during the first fight.
-    for (const v of this.spare) v.prepare()
+    this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
     pipe.render(this.focus, 0)
-    for (const v of this.spare) v.root.visible = false
-  }
-
-  private retire(v: FoeView) {
-    v.root.visible = false
-    if (!v.root.parent) this.scene.add(v.root)
-    this.spare.push(v)
-  }
-
-  private viewFor(id: number, kind: FoeKind) {
-    let v = this.foes.get(id)
-    if (v) return v
-    const i = this.spare.findIndex((s) => s.kind === kind)
-    v = i >= 0 ? this.spare.splice(i, 1)[0] : new FoeView(kind, this.world.foe.color, this.world.foe.glow)
-    v.root.visible = true
-    if (!v.root.parent) this.scene.add(v.root)
-    this.foes.set(id, v)
-    return v
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -126,15 +103,24 @@ export class Stage {
     this.next(this.slashes, x, 1.1, z, size, color, Math.atan2(-(dx + dz) * 0.55, dx - dz) + (Math.random() - 0.5) * 0.9)
   }
 
-  private shatter(v: FoeView, x: number, z: number, vx: number, vz: number) {
-    const { foe } = this.world
-    const big = v.kind === 'brute'
-    this.burst(x, 0.7, z, big ? 44 : 15, foe.color, big ? 7 : 4.5, vx * 0.07, vz * 0.07, big ? 0.46 : 0.3)
-    this.burst(x, 0.8, z, big ? 50 : 16, foe.glow, big ? 8 : 5, vx * 0.05, vz * 0.05)
-    this.ring(x, z, big ? 4.4 : 1.7, foe.glow)
-    this.light(x, z, foe.glow, big ? 80 : 24)
-    this.jolt(big ? 0.5 : 0.1)
-    this.retire(v)
+  /** Effects for what enemies' bodies do on their own, between the simulation's events. */
+  private moment(m: Moment) {
+    const { foe, dust } = this.world
+    if (m.type === 'step') {
+      this.burst(m.x, 0.1, m.z, 5, dust, 2, 0, 0, 0.17)
+      this.jolt(0.045)
+    } else if (m.type === 'land') {
+      this.burst(m.x, 0.12, m.z, 7, dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
+      this.burst(m.x, 0.3, m.z, 6, foe.glow, 3, m.dx * 0.1, m.dz * 0.1)
+    } else {
+      this.burst(m.x, 1.3, m.z, 46, foe.glow, 9, m.dx * 0.3, m.dz * 0.3, 0.15)
+      this.burst(m.x, 0.3, m.z, 26, dust, 7, 0, 0, 0.28)
+      this.ring(m.x, m.z, 4.8, foe.glow)
+      this.ring(m.x, m.z, 2.6, '#ffffff')
+      this.next(this.scars, m.x, 0.12, m.z, 3.2, foe.glow, Math.random() * 6)
+      this.light(m.x, m.z, foe.glow, 95)
+      this.jolt(0.55)
+    }
   }
 
   private light(x: number, z: number, color: string, power: number) {
@@ -147,13 +133,28 @@ export class Stage {
     const { kit, foe } = this.world
     for (const e of events) {
       if (e.type === 'hit' || e.type === 'kill') {
-        const heavy = e.type === 'kill' || e.heavy
-        this.burst(e.x, 1.1, e.z, heavy ? 20 : 11, foe.glow, heavy ? 7 : 5, e.dx, e.dz)
-        this.slash(e.x, e.z, e.dx, e.dz, heavy ? 1.15 : 0.75, kit.glow)
-        this.light(e.x, e.z, kit.glow, heavy ? 34 : 14)
-        this.jolt(heavy ? 0.16 : 0.06)
-        this.shove(e.dx, e.dz, heavy ? 0.34 : 0.15)
-        if (e.type === 'kill') this.killed.set(e.id, e)
+        const kill = e.type === 'kill'
+        this.crowd[e.type](e.id, e.blow, e.dx, e.dz)
+        if (e.blow === 'bolt') {
+          // Small and sharp: a puncture that sprays out of the far side.
+          this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 16 : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
+          this.light(e.x, e.z, kit.glow, kill ? 22 : 8)
+          this.shove(e.dx, e.dz, kill ? 0.14 : 0.04)
+        } else if (e.blow === 'slam') {
+          this.burst(e.x, 0.6, e.z, kill ? 22 : 12, foe.glow, 8, e.dx * 0.5, e.dz * 0.5, 0.13)
+          this.slash(e.x, e.z, e.dx, e.dz, 1.1, kit.glow)
+          this.jolt(0.2)
+          this.shove(e.dx, e.dz, 0.3)
+        } else {
+          // Sparks follow the edge of the blade, not the line from the hero.
+          const way = e.blow === 'cut' ? 1 : -1
+          const [sx, sz] = [e.dx * 0.5 + e.dz * way, e.dz * 0.5 - e.dx * way]
+          this.burst(e.x, 1.1, e.z, kill ? 24 : 11, foe.glow, kill ? 6.5 : 4.5, sx, sz)
+          this.slash(e.x, e.z, sx, sz, kill ? 1.35 : 0.75, kit.glow)
+          this.light(e.x, e.z, kill ? foe.glow : kit.glow, kill ? 32 : 14)
+          this.jolt(kill ? 0.16 : 0.06)
+          this.shove(e.dx, e.dz, kill ? 0.34 : 0.15)
+        }
       } else if (e.type === 'slam') {
         this.next(this.scars, e.x, 0.12, e.z, 2.9, kit.glow, Math.random() * 6)
         this.ring(e.x, e.z, 3.6, kit.glow)
@@ -213,32 +214,7 @@ export class Stage {
     }
     this.flash.intensity *= Math.exp(-dt * 16)
 
-    const alive = new Set(run.foes.map((f) => f.id))
-    for (const [id, v] of this.foes)
-      if (!alive.has(id)) {
-        this.foes.delete(id)
-        const k = this.killed.get(id)
-        if (!k) { this.retire(v); continue }
-        const big = v.kind === 'brute'
-        const throwBy = big ? 1.5 : 5 + k.push * 0.45
-        const { x, z } = v.root.position
-        this.falling.push({ v, x, z, y: 0, vx: k.dx * throwBy, vz: k.dz * throwBy, vy: big ? 2.6 : 4 + k.push * 0.12, t: 0, big })
-      }
-    this.killed.clear()
-    if (run.freeze <= 0)
-      this.falling = this.falling.filter((f) => {
-        f.t += dt
-        f.vy -= 17 * dt
-        f.x += f.vx * dt
-        f.y += f.vy * dt
-        f.z += f.vz * dt
-        const l = Math.hypot(f.vx, f.vz) || 1
-        f.v.tumble(f.x, Math.max(0, f.y), f.z, f.vx / l, f.vz / l, f.t * (f.big ? 1.6 : 5.5))
-        if (f.y > -0.2 && f.t < 0.9) return true
-        this.shatter(f.v, f.x, f.z, f.vx, f.vz)
-        return false
-      })
-    for (const f of run.foes) this.viewFor(f.id, f.kind).pose(f, this.time, opts.warning)
+    this.crowd.draw(run, this.time, dt, opts.warning)
 
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()

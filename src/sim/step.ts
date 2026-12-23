@@ -1,6 +1,6 @@
 import { FOES, ORB_SPEED } from './foes.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { type Arena, type Foe, type FoeKind, type Input, type Run, type RunEvent, STEP } from './run.ts'
+import { type Arena, type Blow, type Foe, type FoeKind, type Input, type Run, type RunEvent, STEP } from './run.ts'
 import type { Tune } from './tune.ts'
 
 /**
@@ -12,6 +12,7 @@ export const SWINGS = [
   { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1 },
   { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5 },
 ] as const
+const BLOWS = ['cut', 'back', 'slam'] as const
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
 const HERO_SIZE = 0.4
@@ -148,7 +149,7 @@ function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tu
       if (off > spec.arc && d > 0.9) continue
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
-      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop, s.n === 2)
+      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop, BLOWS[s.n])
     }
   if (s.t >= 1) {
     h.combo = { next: after(s.n), t: COMBO_WINDOW }
@@ -255,24 +256,24 @@ function cast(run: Run, f: Foe) {
   emit(run, { type: 'cast', x: f.x, z: f.z })
 }
 
-function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, heavy: boolean) {
+function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow) {
   const spec = FOES[f.kind]
   f.hp -= damage
   f.flash = 0.09
   f.vx = dir.x * push * spec.give
   f.vz = dir.z * push * spec.give
   run.freeze = Math.max(run.freeze, stop)
-  const at = { x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind }
+  const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow }
   if (f.hp > 0) {
     if (spec.give > 0.3) f.action = { kind: 'stagger', t: 0 }
-    emit(run, { type: 'hit', ...at, heavy })
+    emit(run, { type: 'hit', ...at })
     return
   }
   run.freeze = Math.max(run.freeze, stop * 1.5)
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
   if (f.kind === 'brute' || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
-  emit(run, { type: 'kill', id: f.id, push, ...at })
+  emit(run, { type: 'kill', ...at })
 }
 
 // ------------------------------------------------------------------ shots, orbs, waves
@@ -291,7 +292,7 @@ function moveShots(run: Run, arena: Arena, tune: Tune) {
       const f = run.foes.find((o) => o.action.kind !== 'rise' && dist(o, s) < FOES[o.kind].size + 0.25)
       if (f) {
         s.life = 0
-        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage, 3, 0, false)
+        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage, 3, 0, 'bolt')
       }
     }
   }

@@ -61,11 +61,14 @@ export type Foe = Vec & {
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: 'hero' | 'foe' }
 export type Orb = Vec & { id: number; t: number }
 
+/** What landed on an enemy: the first cut, the backhand, the slam or a gun bolt. */
+export type Blow = 'cut' | 'back' | 'slam' | 'bolt'
+
 export type RunEvent = Vec &
   (
     | { type: 'swing'; n: number }
-    | { type: 'hit'; dx: number; dz: number; foe: FoeKind; heavy: boolean }
-    | { type: 'kill'; id: number; dx: number; dz: number; push: number; foe: FoeKind }
+    | { type: 'hit'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
+    | { type: 'kill'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' | 'slam' }
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike'; foe: FoeKind }

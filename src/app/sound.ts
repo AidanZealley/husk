@@ -114,7 +114,7 @@ export class Sound {
           break
         }
         case 'hit': {
-          const heavy = e.type === 'hit' && e.heavy
+          const heavy = e.type === 'hit' && e.blow === 'slam'
           this.hiss(0.65, 0.05, 6500 * v, 2200, 'highpass')
           this.hiss(0.6, heavy ? 0.26 : 0.15, 1500 * v, 160, 'lowpass')
           this.tone(heavy ? 1.1 : 0.85, heavy ? 0.28 : 0.17, (heavy ? 150 : 185) * v, 38, 'sine')

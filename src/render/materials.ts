@@ -37,6 +37,9 @@ type Opts = {
   /** GLSL run on `transformed`, with `io` the instance origin. */
   vertex?: string
   vertexHead?: string
+  fragmentHead?: string
+  /** Takes albedo from the geometry's `color` attribute. */
+  painted?: boolean
   normal?: string
   /** Leaves and grass opt out of outlines by writing alpha 0. */
   outline?: boolean
@@ -49,6 +52,7 @@ export function toon(o: Opts = {}) {
     gradientMap: ramp,
     emissive: o.emissive ?? 0,
     emissiveIntensity: o.glow ?? 1,
+    vertexColors: o.painted ?? false,
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
   })
   m.onBeforeCompile = (s) => {
@@ -72,7 +76,7 @@ export function toon(o: Opts = {}) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vW; uniform float uTime; uniform sampler2D uReflect; uniform mat4 uReflectM;
-        uniform vec3 uAbyss; uniform vec2 uAbyssY; ${NOISE}
+        uniform vec3 uAbyss; uniform vec2 uAbyssY; ${NOISE} ${o.fragmentHead ?? ''}
         vec3 mirror(vec2 wobble){ return texture2D(uReflect, (uReflectM*vec4(vW,1.)).xy + wobble).rgb; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 c = diffuseColor.rgb;
@@ -87,7 +91,7 @@ export function toon(o: Opts = {}) {
           gl_FragColor = vec4(o, ${o.outline === false ? '0.' : '1.'}); }`)
   }
   // Without this, three would share one compiled program between differently patched materials.
-  const key = JSON.stringify([o.albedo, o.after, o.vertex, o.vertexHead, o.normal, o.outline, o.grime])
+  const key = JSON.stringify([o.albedo, o.after, o.vertex, o.vertexHead, o.fragmentHead, o.painted, o.normal, o.outline, o.grime])
   m.customProgramCacheKey = () => key
   return m
 }
@@ -107,13 +111,20 @@ export function decal(fragment: string, uniforms: Record<string, THREE.IUniform>
 export function additive(fragment: string, uniforms: Record<string, THREE.IUniform> = {}, billboard = false) {
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uTime: shared.uTime, uR: shared.uR, uU: shared.uU },
-    vertexShader: `varying vec2 vUv; varying vec3 vP; uniform vec3 uR,uU;
-      void main(){ vUv=uv; vP=position;
+    // Instances carry their own numbers for the shader in their colour, read as `vI`.
+    vertexShader: `varying vec2 vUv; varying vec3 vP,vI; uniform vec3 uR,uU;
+      void main(){ vUv=uv; vP=position; vI=vec3(0.); vec4 at=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          at=instanceMatrix*at;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          vI=instanceColor;
+        #endif
         ${billboard
           ? 'vec4 w=modelMatrix*vec4(0,0,0,1); w.xyz+=uR*position.x+uU*position.y;'
-          : 'vec4 w=modelMatrix*vec4(position,1.);'}
+          : 'vec4 w=modelMatrix*at;'}
         gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform float uTime; ${NOISE}\n${fragment}`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vP,vI; uniform float uTime; ${NOISE}\n${fragment}`,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,

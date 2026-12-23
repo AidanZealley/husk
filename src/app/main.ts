@@ -135,6 +135,8 @@ function advance(steps: number) {
   }
   if (mode === 'playing' && run.hero.action.kind === 'dead' && run.hero.action.t > 1.1) setMode('dead')
 }
+/** Where a point on the floor is in the window, for tools/poses.mjs. */
+const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
 /** Steps the game by hand and draws the result, for tools/poses.mjs. */
 function film(input: Input, seconds: number, fresh = false) {
   if (fresh) start('testing')
@@ -154,4 +156,4 @@ setInterval(async () => {
 }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance } })
+Object.assign(window, { husk: { run: () => run, film, spot, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance } })
