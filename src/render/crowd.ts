@@ -50,6 +50,8 @@ export class Crowd {
 
   constructor(scene: THREE.Scene, look: { color: string; glow: string }, private tell: (m: Moment) => void) {
     const ember = new THREE.Color(look.glow).multiplyScalar(2.6).toArray().map((n) => n.toFixed(3)).join(',')
+    const own = new THREE.Color(look.color)
+    const hue = own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)).toArray().map((n) => n.toFixed(3)).join(',')
     const rim = new THREE.Color(look.glow).lerp(new THREE.Color('#ffffff'), 0.25).multiplyScalar(0.55).toArray().map((n) => n.toFixed(3)).join(',')
     // Each instance carries flash (turns it white), heat (drives its lights) and burn (eats it away).
     const material = toon({
@@ -57,9 +59,11 @@ export class Crowd {
       vertexHead: 'attribute vec3 aState; varying vec3 vState;',
       vertex: 'vState = aState;',
       fragmentHead: 'varying vec3 vState;',
-      // A cold rim in the world's glow separates them from a floor lit by the same lamps.
+      // Lamps decide how bright an enemy is but only partly what colour, so it keeps its own hue on any floor.
+      // A rim in the world's glow separates them from a floor lit by the same lamps.
       // Anything still under the floor is cut away, or mirrored floors would show it.
       after: `if(vW.y<0.) discard;
+        o=mix(o,vec3(${hue})*dot(o,vec3(.3,.6,.1)),.7);
         o+=vec3(${rim})*pow(1.-abs(normalize(vNormal).z),2.5)*(.35+.65*max(0.,normalize(vNormal).y+.3));
         if(max(vColor.r,max(vColor.g,vColor.b))>1.) o=vColor.rgb*vState.y;
         if(vState.z>0.){ float n=vn(vW.xz*8.+vW.y*6.)-vState.z*1.25+.2; if(n<0.) discard; if(n<.16) o=vec3(${ember}); }

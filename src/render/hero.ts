@@ -53,7 +53,7 @@ const ghostly = (color: string) => new THREE.MeshBasicMaterial({
 
 /** Everything the skeleton is solved from. Each value eases toward its target, which is what blends one move into the next. */
 const REST = {
-  hipY: 0.94, hipX: 0, hipZ: 0, hipYaw: 0, lean: 0, roll: 0, twist: 0, nod: 0,
+  hipY: 0.94, hipX: 0, hipZ: 0, hipYaw: 0, lean: 0, roll: 0, twist: 0, nod: 0, look: 0,
   az: -0.75, el: -0.95, grip: 0.42, both: 0,
   offX: 0.42, offY: 0.92, offZ: 0.12,
   step: 0, spread: 0.13, fall: 0,
@@ -82,6 +82,9 @@ export class HeroView {
   private phase = 0
   private heading = 0
   private bank = 0
+  private speed = 0
+  /** How hard the hero is speeding up (1) or braking (-1). */
+  private rush = 0
   private ghostWait = 0
 
   constructor(scene: THREE.Scene, kit: Kit) {
@@ -222,21 +225,33 @@ export class HeroView {
     this.heading = hero.facing
     if (dt > 0) this.bank = mix(this.bank, THREE.MathUtils.clamp((turned / dt) * 0.035, -0.4, 0.4) * run, 1 - Math.exp(-dt * 10))
 
+    if (dt > 0) this.rush = mix(this.rush, THREE.MathUtils.clamp((speed - this.speed) / dt / 45, -1, 1), 1 - Math.exp(-dt * 22))
+    this.speed = speed
+
     const want: Pose = { ...REST }
     let ease = 16
-    const beat = Math.sin(this.phase * Math.PI * 4)
+    const still = 1 - run
+    const c1 = this.phase * Math.PI * 2
+    // Lowest as a foot takes the weight, highest between steps.
+    const beat = -Math.cos((this.phase - 0.17) * Math.PI * 4)
     const breath = Math.sin(t * 2.1)
-    want.hipY += breath * 0.012 - run * 0.07 + beat * 0.05 * run
-    want.lean = 0.05 + breath * 0.015 + run * 0.3 * ahead
-    want.roll = -run * side * 0.22 - this.bank
-    want.twist = Math.sin(this.phase * Math.PI * 2) * 0.22 * run - 0.18 * (1 - run)
-    want.nod = -run * 0.2
-    want.az = mix(REST.az, -2.15, run)
-    want.el = mix(REST.el, -0.28, run) + beat * 0.05 * run
-    want.offX = mix(0.42, 0.34, run)
-    want.offZ = mix(0.1, 0.05 - Math.sin(this.phase * Math.PI * 2) * 0.36, run)
-    want.offY = mix(0.92, 1.05, run)
-    want.spread = mix(0.17, 0.09, run)
+    // At rest the weight sits on the back leg, side on to the danger, and drifts from hip to hip.
+    const drift = Math.sin(t * 0.8)
+    want.hipY += breath * 0.018 - still * 0.07 - run * 0.09 + beat * 0.075 * run
+    want.hipX = still * (-0.05 + drift * 0.035) + Math.sin(c1) * 0.03 * run
+    want.hipYaw = still * -0.42 - Math.cos(c1) * 0.24 * run
+    want.lean = still * (0.1 + breath * 0.03) + run * (0.42 + beat * 0.05) * ahead + this.rush * 0.34
+    want.roll = still * (0.05 + drift * 0.03) - run * side * 0.22 - this.bank + Math.sin(c1) * 0.06 * run
+    want.twist = still * (-0.12 + drift * 0.05) + Math.cos(c1) * 0.5 * run
+    want.look = still * (0.12 + Math.sin(t * 0.55) * 0.22)
+    want.nod = still * breath * -0.02 - run * 0.24
+    want.step = still * 0.17 - this.rush * 0.3
+    want.az = mix(REST.az - 0.1 + drift * 0.05, -2.2 + Math.cos(c1) * 0.14, run)
+    want.el = mix(REST.el + breath * 0.035, -0.3, run) - beat * 0.09 * run
+    want.offX = mix(0.44, 0.36, run)
+    want.offZ = mix(0.2, 0.04 - Math.cos(c1) * 0.42, run)
+    want.offY = mix(0.98 + breath * 0.02, 1.08 - Math.cos(c1) * 0.14, run)
+    want.spread = mix(0.19, 0.08, run)
 
     let trail = 0
     if (act.kind === 'swing') {
@@ -256,11 +271,16 @@ export class HeroView {
         want.step = act.t < from ? 0.1 : 0.42
       } else {
         const way = act.n === 0 ? 1 : -1
-        want.twist = mix(-0.85, 0.75, act.t < from ? 0 : hit) * way
-        want.hipYaw = want.twist * 0.45
-        want.lean = 0.12 + hit * 0.2
-        want.roll = way * mix(0.12, -0.14, hit)
-        want.step = way * mix(0.1, 0.4, hit)
+        // The hips lead, the shoulders whip past them, and only then does the body unwind.
+        const settle = smooth(span(act.t, to, 1))
+        want.hipYaw = mix(-0.5, 0.5, clamp01(hit * 1.5)) * way * (1 - settle * 0.35)
+        want.twist = mix(-0.75, 0.85, hit) * way * (1 - settle * 0.3)
+        want.lean = mix(-0.04, 0.42, hit) - settle * 0.14
+        want.roll = way * mix(0.2, -0.24, hit) * (1 - settle * 0.5)
+        want.look = -(want.hipYaw + want.twist) * 0.2
+        want.step = way * mix(-0.12, 0.55, hit)
+        want.spread = 0.2
+        want.hipZ = mix(-0.08, 0.14, hit)
         want.offX = 0.5
         want.offY = 1.2
         want.offZ = mix(0.35, -0.3, hit)
@@ -320,7 +340,7 @@ export class HeroView {
     this.chest.updateMatrix()
     this.head.position.set(0, 0.74, 0.02).applyMatrix4(this.chest.matrix)
     // The head stays on the target while the body winds up around it.
-    this.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25, p.roll * 0.3, 'YXZ')
+    this.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25 + p.look, p.roll * 0.3, 'YXZ')
     this.skirt.forEach((f, i) => { f.rotation.x = -(0.12 + run * [0.25, 0.3, 0.3, 0.75][i] + Math.abs(p.step) * 0.5) })
 
     // Feet: planted for a third of the cycle, moving back exactly as fast as the ground, then swung through.
@@ -329,14 +349,15 @@ export class HeroView {
       const u = (this.phase + i * 0.5) % 1
       const down = u < 0.34
       const k = down ? u / 0.34 : (u - 0.34) / 0.66
-      const travel = (down ? mix(0.46, -0.46, k) : mix(-0.46, 0.46, smooth(k))) * run
-      const lift = down ? 0 : Math.sin(Math.PI * k) * 0.36 * run
+      const travel = (down ? mix(0.5, -0.5, k) : mix(-0.5, 0.5, smooth(k))) * run
+      // The heel kicks up behind first, then the knee drives through.
+      const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.46 * run
       const air = Math.max(0, p.hipY - 0.96)
       const at = v(sign * p.spread + travel * side, 0.1 + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * (1 - run * 0.6))
       const hip = v(sign * 0.12, -0.02, 0).applyMatrix4(this.hips.matrix)
       const end = reach(thigh, shin, hip, at, THIGH, SHIN, KNEE)
       foot.position.set(end.x, end.y - 0.1, end.z)
-      foot.rotation.set(down ? 0 : (0.9 - k * 1.3) * run + air * 0.7, 0, 0)
+      foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, 0, 0)
     }
 
     // The sword leads and the arm follows it, so every swing is a clean arc.

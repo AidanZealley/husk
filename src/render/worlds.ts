@@ -57,7 +57,7 @@ const reliquary: World = {
     sky: '#07061a', exposure: 1.3, bloom: 0.85, dither: 0.028, vignette: 0.55, rays: { color: '#3a2a7a', strength: 0.12 },
   },
   kit: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#dfe4ff', skin: '#e0b090', glow: '#2ff5e0', helm: 'visor' },
-  foe: { color: '#8a7fc0', glow: '#ff3d8a' },
+  foe: { color: '#94266e', glow: '#ff3d8a' },
   motes: { color: '#7fd8ff', rise: -9 },
   dust: '#3d3f6e',
   mirrorY: 0,

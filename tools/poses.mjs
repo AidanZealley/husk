@@ -67,8 +67,9 @@ function film(names) {
     const r = husk.run()
     const hero = r.hero
     // Open floor in all three arenas, with room for an enemy on either side.
-    hero.x = 1.1
-    hero.z = 5.1
+    const [x, z] = side === 'right' && name.includes('-') ? [1.1, 5.1] : [2.7, 3.5]
+    hero.x = x
+    hero.z = z
     r.lull = 1e9
     hero.hp = 1e6
     const [dx, dz] = FACING[side]
