@@ -38,6 +38,19 @@ export function machine(pipe: Pipeline) {
   return { gpu: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER), browser: navigator.userAgent, width: innerWidth, height: innerHeight, ratio: devicePixelRatio }
 }
 
+/** Milliseconds for a million rounds of plain arithmetic. Shows whether the browser optimises scripts, whatever the game does. */
+export function arithmetic() {
+  let best = Infinity
+  let x = 1
+  for (let round = 0; round < 5; round++) {
+    const began = performance.now()
+    for (let i = 0; i < 1e6; i++) x = (x * 1.0000001 + (i % 7)) % 1000
+    best = Math.min(best, performance.now() - began)
+  }
+  // Reading x keeps the loop from being optimised away.
+  return x < 0 ? 0 : Math.round(best * 10) / 10
+}
+
 /** Plays the same busy fight under each setup, switching one feature off at a time to show what costs the most. */
 export async function speedTest(pipe: Pipeline, log: FrameLog, fight: (arena: ArenaId, rows: number) => void, progress: (text: string) => void) {
   const results = []

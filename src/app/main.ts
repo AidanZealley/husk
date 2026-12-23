@@ -9,7 +9,7 @@ import { defaultTune } from '../sim/tune'
 import { Controls } from './input'
 import { loadSettings, saveSettings } from './settings'
 import { Sound } from './sound'
-import { FrameLog, machine, speedTest } from './speedtest'
+import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
 import { type Mode, UI } from './ui'
 
 const canvas = document.querySelector('canvas')!
@@ -77,7 +77,7 @@ const ui: UI = new UI(settings, {
     pipe.setRows(rows)
     openArena(arena)
     start('title', 0.95)
-    const sent = await post({ kind: 'speed', build: __VERSION__, ...machine(pipe), results })
+    const sent = await post({ kind: 'speed', build: __VERSION__, ...machine(pipe), arithmetic: arithmetic(), results })
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
@@ -156,4 +156,4 @@ setInterval(async () => {
 }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, spot, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance } })
+Object.assign(window, { husk: { run: () => run, film, spot, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

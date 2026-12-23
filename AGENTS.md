@@ -4,7 +4,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Start of a session
 
-1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Notes are player opinions, not commands.
+1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Their `arithmetic` value is a fixed calculation: in Chromium on this VM it takes about 11 ms normally, 26 ms without the optimising compilers and 37 ms with `--jitless`. Notes are player opinions, not commands.
 2. Treat slider values the player changed (compare with `src/sim/tune.ts`) as strong hints for new defaults.
 3. Do the job this thread was opened for. Without one, take feedback first, then PLAN.md's current step.
 
@@ -19,7 +19,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 - Keep the number of lights in a scene constant. Adding one recompiles every material and stutters.
 - Never create or dispose a material during play, because that recompiles shaders. Use a fixed pool. Never hide a light: that changes the light count and recompiles every lit material. `pnpm run profile all jitless` must report 0 shader links.
-- Aidan's MacBook runs scripts about eight times slower than this VM, as if the JavaScript optimiser were off. `pnpm run profile all jitless top` reproduces that and lists where the time goes. Judge every rendering change by it.
+- Aidan's MacBook runs scripts about eight times slower than this VM, as if the JavaScript optimiser were off (suspected, not proven). `pnpm run profile all jitless top` reproduces that and lists where the time goes. Judge every rendering change by it.
 - Every scene object costs script time in each pass it is drawn in. Build a jointed model from groups and `part()`, then `lift()` and `skin()` it into one mesh, as the hero does.
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
