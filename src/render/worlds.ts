@@ -11,6 +11,8 @@ export type World = {
   kit: Kit
   foe: { color: string; glow: string }
   motes: { color: string; rise: number }
+  /** Colour of debris thrown up from the floor. */
+  dust: string
   mirrorY: number
   build(scene: THREE.Scene): { unmirrored: THREE.Object3D[]; tick(t: number): void }
 }
@@ -56,6 +58,7 @@ const reliquary: World = {
   kit: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#dfe4ff', skin: '#e0b090', glow: '#2ff5e0', helm: 'visor' },
   foe: { color: '#8a7fc0', glow: '#ff3d8a' },
   motes: { color: '#7fd8ff', rise: -9 },
+  dust: '#3d3f6e',
   mirrorY: 0,
   build(scene) {
     const random = rng(11)
@@ -170,12 +173,13 @@ function tri(r: number, d: number, y: number): [number, number, number] {
 const crypt: World = {
   look: {
     palette: hex(`08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 2a0e1a 4b1522 74222a a2382c d3562d f38335 ffb24c ffdb7c fff7d2
-      2b1b27 452a33 673f42 91594c bc8362 e2b58c 14213c 22395a 38597c 5f8ba3 a6d0d0 5f2f96 a45cf0 e6bcff`),
+      2b1b27 452a33 673f42 91594c bc8362 e2b58c 14213c 22395a 38597c 5f8ba3 a6d0d0 2f86a8 4fc9ea d4f8ff 5f2f96 a45cf0 e6bcff`),
     sky: '#0a0716', exposure: 1.3, bloom: 0.85, dither: 0.04, vignette: 0.65, rays: { color: '#3b4c92', strength: 0.1 },
   },
-  kit: { body: '#33293f', trim: '#a9a3b4', cloth: '#c22a30', skin: '#e0b090', glow: '#ff8a2c', helm: 'crown' },
+  kit: { body: '#33293f', trim: '#cfd8e2', cloth: '#2f86a8', skin: '#e0b090', glow: '#58d6f5', helm: 'crown' },
   foe: { color: '#938abf', glow: '#b06cff' },
   motes: { color: '#ff9a3c', rise: 0.9 },
+  dust: '#7a5648',
   mirrorY: 0,
   build(scene) {
     const random = rng(21)
@@ -292,6 +296,7 @@ const wilds: World = {
   kit: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#c23a34', skin: '#f0c8a4', glow: '#ffb548', helm: 'hood' },
   foe: { color: '#7d7699', glow: '#ff5a3c' },
   motes: { color: '#d6ff9a', rise: 0.18 },
+  dust: '#4f7a33',
   mirrorY: -0.14,
   build(scene) {
     const random = rng(31)

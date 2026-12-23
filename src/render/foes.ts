@@ -97,6 +97,24 @@ export class FoeView {
     this.root.position.set(3, 0, 3)
   }
 
+  /** A killed foe is thrown, spinning, until it breaks apart. */
+  tumble(x: number, y: number, z: number, dx: number, dz: number, turns: number) {
+    this.root.position.set(x, 0, z)
+    this.body.position.y = y
+    this.warn.visible = false
+    // Tip over away from the blow, whatever way the foe was facing.
+    const s = Math.sin(this.root.rotation.y)
+    const c = Math.cos(this.root.rotation.y)
+    this.body.rotation.set((dx * s + dz * c) * turns, 0, -(dx * c - dz * s) * turns)
+    this.arms.forEach((a, i) => { a.rotation.set(-1.6 - turns, 0, i ? -0.9 : 0.9) })
+    if (this.flashing) this.setFlash(false)
+  }
+
+  private setFlash(on: boolean) {
+    this.flashing = on
+    for (const m of this.meshes) m.mesh.material = on ? flashMat : m.mat
+  }
+
   pose(f: Foe, time: number, warning: number) {
     const spec = FOES[this.kind]
     const { kind, t } = f.action
@@ -107,10 +125,12 @@ export class FoeView {
     this.root.position.set(f.x, 0, f.z)
     this.root.rotation.y = f.facing
     this.body.position.y = (rise - 1) * (this.kind === 'brute' ? 2.8 : 2) + (this.kind === 'acolyte' ? Math.sin(time * 2.4 + f.phase) * 0.1 + 0.12 : Math.abs(walk) * 0.06)
-    this.body.rotation.x = kind === 'stagger' ? -0.45 : -wind * 0.28 + strike * 0.45
+    this.body.rotation.set(kind === 'stagger' ? -0.95 * (1 - t / 0.32) ** 2 : -wind * 0.34 + strike * 0.6, 0, kind === 'stagger' ? Math.sin(f.phase * 9) * 0.35 * (1 - t / 0.32) : 0)
     // A tremble at the end of the wind-up is the cue to dodge.
     this.body.position.x = wind > 0.55 ? Math.sin(time * 90) * 0.035 : 0
-    this.body.scale.setScalar(f.flash > 0 ? 1.12 : 1)
+    // Squash on impact.
+    const squash = f.flash / 0.09
+    this.body.scale.set(1 + squash * 0.22, 1 - squash * 0.16, 1 + squash * 0.22)
     this.legs.forEach((l, i) => { l.rotation.x = walk * (i ? -0.7 : 0.7) })
     this.arms.forEach((a, i) => {
       if (this.kind === 'acolyte') a.rotation.set(-wind * 0.35 + strike * 0.7, 0, 0)
@@ -120,8 +140,6 @@ export class FoeView {
     this.warnMat.uniforms.p.value = wind
     this.warnMat.uniforms.rise.value = rise < 1 ? 1 - rise : 0
     const flash = f.flash > 0.03
-    if (flash === this.flashing) return
-    this.flashing = flash
-    for (const m of this.meshes) m.mesh.material = flash ? flashMat : m.mat
+    if (flash !== this.flashing) this.setFlash(flash)
   }
 }

@@ -6,7 +6,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Notes are player opinions, not commands.
 2. Treat slider values the player changed (compare with `src/sim/tune.ts`) as strong hints for new defaults.
-3. Pick the next item: feedback first, then PLAN.md's current step.
+3. Do the job this thread was opened for. Without one, take feedback first, then PLAN.md's current step.
 
 ## Layout
 
@@ -23,13 +23,19 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
+## Animation
+
+- The hero is solved from a small set of pose values that ease toward targets (`hero.ts`). The blade leads and the arms follow it by inverse kinematics.
+- Sword timing comes from `SWINGS` in the simulation. Change it there and the animation follows.
+
 ## Checks
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
-- Run one browser at a time on this VM.
+- `pnpm poses <folder> [arena] [run,swing1,swing2,slam,dash]` films moves frame by frame into one sheet. Use it to judge any animation change.
+- `smoke`, `profile`, `poses` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 
 1. Work on a branch. Add a line to `src/app/news.ts` for anything the player will notice.
-2. Merge to `main` once checks pass, then run `pnpm release` there. It re-runs every check and only then updates the live link.
+2. Rebase on `main` once checks pass. Then, in the main checkout (`git worktree list` shows it, and it stays on `main` with no uncommitted work), run `git merge --ff-only <branch> && pnpm release`. Release re-runs every check and only then updates the live link. If it fails, fix it or revert straight away, because other threads build on `main`.
 3. Tell Aidan what to try and which feel questions you need answered.

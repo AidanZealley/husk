@@ -42,7 +42,7 @@ test('dashing as the strike lands avoids it', () => {
   let dashed = false
   const events = play(run, 2.2, () => {
     const f = run.foes[0]
-    const now = !dashed && f.action.kind === 'windup' && f.action.t > FOES.brute.windup - 0.05
+    const now = !dashed && f.action.kind === 'windup' && f.action.t > FOES.brute.windup * tune.warning - 0.2
     if (now) dashed = true
     return idle({ dash: now, move: now ? { x: -1, z: 0 } : { x: 0, z: 0 } })
   })

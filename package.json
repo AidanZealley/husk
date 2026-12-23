@@ -7,10 +7,11 @@
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "build": "vite build",
-    "smoke": "node tools/smoke.mjs",
-    "profile": "node tools/profile.mjs",
-    "release": "node tools/release.mjs",
-    "live": "node tools/server.mjs"
+    "smoke": "flock /tmp/husk-browser.lock node tools/smoke.mjs",
+    "profile": "flock /tmp/husk-browser.lock node tools/profile.mjs",
+    "release": "flock /tmp/husk-release.lock node tools/release.mjs",
+    "live": "node tools/server.mjs",
+    "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",

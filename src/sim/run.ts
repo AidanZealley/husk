@@ -65,8 +65,8 @@ export type RunEvent = Vec &
   (
     | { type: 'swing'; n: number }
     | { type: 'hit'; dx: number; dz: number; foe: FoeKind; heavy: boolean }
-    | { type: 'kill'; dx: number; dz: number; foe: FoeKind }
-    | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
+    | { type: 'kill'; id: number; dx: number; dz: number; push: number; foe: FoeKind }
+    | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' | 'slam' }
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike'; foe: FoeKind }
     | { type: 'wave'; n: number }

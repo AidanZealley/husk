@@ -10,6 +10,15 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 - **Mix of enemies:** weak swarms to carve through, plus a few dangerous ones worth dodging.
 - **Floor:** 3 to 5 minutes, generated. A boss every few floors. A 10-minute session always makes progress.
 
+## Settled by playtesting
+
+- WASD is the main control scheme. Click to move stays as an option.
+- Dashing moves you out of danger but never makes you untouchable.
+- Combat should feel weighty: anticipation, a clear moment of impact, follow-through. Animation and effects together. Hades and Diablo are the references.
+- The gun starts weak on purpose. Better guns come from gear.
+- 13 waves without dying was too easy (build b6f0cad). Aim for relaxed to fair, with real danger by about wave 8.
+- Concept art for gear is approved by Aidan before gear is built.
+
 ## Gear
 
 - Slots: weapon, gun, helm, chest, cloak, relic. All are visible on the hero.
@@ -55,19 +64,11 @@ Stack: TypeScript, Three.js, Vite. No game engine and no physics library, since 
 
 ## Splitting the work
 
-Build step 1 in a single thread, because everything depends on it. After that, up to three threads in separate worktrees, each owning its own folder:
-
-| Thread | Owns |
-| --- | --- |
-| Combat | `sim/`: enemies, bosses, skills, bots |
-| Gear and looks | `content/items`, hero models, codex, inventory |
-| Worlds | `worldgen/`, biomes, lighting, sound |
-
-Heavy checks take turns, because this VM shares about 9 GB of memory.
+One thread per job, in its own worktree, closed when the job is done. What must outlive a thread goes in this repo: decisions and direction here, working rules in AGENTS.md, player-visible changes in `news.ts`. At most three threads at once, because the VM is shared.
 
 ## Order
 
-1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Built 2026-12-23, waiting for Aidan to play it.*
+1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Now improving animation, impact and performance.*
 2. **Gear loop.** Drops, slots, looks, saving, codex.
 3. **Generated floors** and the first biome, with one boss.
 4. **Depth.** Modifiers, sets, legendaries, more biomes.

@@ -3,7 +3,7 @@ import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { type ArenaId, ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { newRun, type Run, type RunEvent, STEP } from '../sim/run'
+import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
 import { Controls } from './input'
@@ -104,10 +104,14 @@ function frame(now: number) {
   const steps = Math.round(owed)
   owed -= steps
   advance(steps)
-  stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { warning: settings.tune.warning, shake: settings.tune.shake })
+  draw(dt)
   ui.hud(run, settings.tune)
   log.add(ms, performance.now() - began)
   requestAnimationFrame(frame)
+}
+
+function draw(dt: number) {
+  stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { warning: settings.tune.warning, shake: settings.tune.shake, reach: settings.tune.reach })
 }
 
 function advance(steps: number) {
@@ -131,7 +135,17 @@ function advance(steps: number) {
   }
   if (mode === 'playing' && run.hero.action.kind === 'dead' && run.hero.action.t > 1.1) setMode('dead')
 }
-requestAnimationFrame(frame)
+/** Steps the game by hand and draws the result, for tools/poses.mjs. */
+function film(input: Input, seconds: number, fresh = false) {
+  if (fresh) start('testing')
+  const n = Math.max(1, Math.round(seconds / STEP))
+  for (let i = 0; i < n; i++) {
+    step(run, input, ARENAS[settings.arena], settings.tune)
+    stage.show(run.events)
+    if (i % 2 || i === n - 1) draw(n === 1 ? STEP : STEP * 2)
+  }
+}
+if (!location.search.includes('film')) requestAnimationFrame(frame)
 
 // An open tab learns about new builds without interrupting play.
 setInterval(async () => {
@@ -140,4 +154,4 @@ setInterval(async () => {
 }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance } })
+Object.assign(window, { husk: { run: () => run, film, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance } })

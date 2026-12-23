@@ -1,7 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'New hero with real joints and a cloak. Two wide cuts, then a leaping slam that cracks the floor.',
+  'Hits land harder: enemies are thrown, then shatter.',
+  'Bigger crowds and shorter warnings, because 13 waves without dying was too easy.',
   'Much smoother: no more stutter on kills and dashes. Please run the speed test once on your Mac.',
   'Dashing gets you out of the way, but no longer makes you untouchable.',
-  'Enemies now fight back: fast husks, casters and slow, heavy brutes.',
-  'Blade hits refill your gun. Your swing also cuts enemy shots out of the air.',
 ]

@@ -110,15 +110,22 @@ export class Sound {
       switch (name) {
         case 'swing': {
           const heavy = e.type === 'swing' && e.n === 2
-          this.hiss(heavy ? 0.5 : 0.32, heavy ? 0.32 : 0.17, 700 * v, heavy ? 2600 : 3400, 'bandpass', 1.4)
+          this.hiss(heavy ? 0.4 : 0.42, heavy ? 0.42 : 0.24, (heavy ? 260 : 420) * v, heavy ? 1500 : 2700, 'bandpass', 1.1)
           break
         }
         case 'hit': {
           const heavy = e.type === 'hit' && e.heavy
-          this.hiss(0.5, 0.09, 3800 * v, 900, 'bandpass', 0.8)
-          this.tone(heavy ? 0.9 : 0.55, heavy ? 0.2 : 0.12, (heavy ? 170 : 220) * v, 55, 'triangle')
+          this.hiss(0.65, 0.05, 6500 * v, 2200, 'highpass')
+          this.hiss(0.6, heavy ? 0.26 : 0.15, 1500 * v, 160, 'lowpass')
+          this.tone(heavy ? 1.1 : 0.85, heavy ? 0.28 : 0.17, (heavy ? 150 : 185) * v, 38, 'sine')
+          this.tone(0.1, 0.35, 1900 * v, 1500, 'triangle')
           break
         }
+        case 'slam':
+          this.tone(1.25, 0.6, 125, 24)
+          this.hiss(1, 0.45, 2600, 70, 'lowpass')
+          this.tone(0.14, 0.9, 760, 690, 'triangle')
+          break
         case 'kill-husk':
         case 'kill-acolyte':
           this.hiss(0.65, 0.24, 2400 * v, 240, 'lowpass')

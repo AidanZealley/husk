@@ -9,13 +9,13 @@ export const TUNING = {
   },
   'Blade': {
     swingSpeed: [1, 0.5, 2],
-    reach: [2.7, 1.8, 4],
-    lunge: [5.5, 0, 14],
-    knockback: [7.5, 0, 20],
+    reach: [2.9, 1.8, 4],
+    lunge: [6.5, 0, 14],
+    knockback: [9, 0, 20],
     damage: [1, 0.5, 4],
   },
   'Impact': {
-    hitstop: [0.045, 0, 0.15],
+    hitstop: [0.055, 0, 0.15],
     shake: [1, 0, 2.5],
   },
   'Gun': {
@@ -26,10 +26,10 @@ export const TUNING = {
   },
   'Enemies': {
     enemySpeed: [1, 0.4, 2],
-    warning: [1, 0.5, 2],
+    warning: [0.9, 0.5, 2],
     enemyDamage: [1, 0, 3],
-    crowd: [1, 0.4, 3],
-    attackers: [3, 1, 8],
+    crowd: [1.4, 0.4, 3],
+    attackers: [4, 1, 8],
   },
 } as const
 
