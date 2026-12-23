@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FoeKind } from '../sim/run'
 import type { Body, Pose } from './moves'
-import { box, cyl, part } from './parts'
+import { box, cyl, lift, part } from './parts'
 import { aim, reach } from './rig'
 
 type V = THREE.Vector3
@@ -31,18 +31,11 @@ type Make = (g: THREE.BufferGeometry) => { mesh: THREE.InstancedMesh; state: THR
 function mould(build: (g: THREE.Group) => void) {
   const group = new THREE.Group()
   build(group)
-  return mergeGeometries(group.children.map((o) => {
-    const { geometry, material, matrix } = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
-    o.updateMatrix()
-    const g = (geometry.index ? geometry.toNonIndexed() : geometry).applyMatrix4(matrix)
-    const { r, g: green, b } = material.color
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [r, green, b]).flat(), 3))
-    return g
-  }))
+  return mergeGeometries(lift(group).map((p) => p.geometry))
 }
 
 export function buildModels(look: { color: string; glow: string }, make: Make): Record<FoeKind, Model> {
-  // These only carry colour into `mould`. They are never drawn.
+  // These only carry colour into `lift`. They are never drawn.
   const paint = (c: THREE.Color) => new THREE.MeshBasicMaterial({ color: c })
   // Bodies are dark so that lamplight cannot wash them into the floor. Only weapons, heads and armour edges are pale.
   const skin = paint(new THREE.Color(look.color).multiplyScalar(0.6))

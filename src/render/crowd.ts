@@ -53,17 +53,19 @@ export class Crowd {
     const rim = new THREE.Color(look.glow).lerp(new THREE.Color('#ffffff'), 0.25).multiplyScalar(0.55).toArray().map((n) => n.toFixed(3)).join(',')
     // Each instance carries flash (turns it white), heat (drives its lights) and burn (eats it away).
     const material = toon({
-      painted: true,
       grime: 0.25,
       vertexHead: 'attribute vec3 aState; varying vec3 vState;',
       vertex: 'vState = aState;',
       fragmentHead: 'varying vec3 vState;',
       // A cold rim in the world's glow separates them from a floor lit by the same lamps.
-      after: `o+=vec3(${rim})*pow(1.-abs(normalize(vNormal).z),2.5)*(.35+.65*max(0.,normalize(vNormal).y+.3));
+      // Anything still under the floor is cut away, or mirrored floors would show it.
+      after: `if(vW.y<0.) discard;
+        o+=vec3(${rim})*pow(1.-abs(normalize(vNormal).z),2.5)*(.35+.65*max(0.,normalize(vNormal).y+.3));
         if(max(vColor.r,max(vColor.g,vColor.b))>1.) o=vColor.rgb*vState.y;
         if(vState.z>0.){ float n=vn(vW.xz*8.+vW.y*6.)-vState.z*1.25+.2; if(n<0.) discard; if(n<.16) o=vec3(${ember}); }
         o=mix(o,vec3(1.15),vState.x);`,
     })
+    material.vertexColors = true
     this.models = buildModels(look, (g) => {
       const mesh = new THREE.InstancedMesh(g, material, HOLD)
       const state = new THREE.InstancedBufferAttribute(new Float32Array(HOLD * 3), 3).setUsage(THREE.DynamicDrawUsage)

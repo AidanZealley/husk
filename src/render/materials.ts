@@ -38,8 +38,6 @@ type Opts = {
   vertex?: string
   vertexHead?: string
   fragmentHead?: string
-  /** Takes albedo from the geometry's `color` attribute. */
-  painted?: boolean
   normal?: string
   /** Leaves and grass opt out of outlines by writing alpha 0. */
   outline?: boolean
@@ -52,7 +50,6 @@ export function toon(o: Opts = {}) {
     gradientMap: ramp,
     emissive: o.emissive ?? 0,
     emissiveIntensity: o.glow ?? 1,
-    vertexColors: o.painted ?? false,
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
   })
   m.onBeforeCompile = (s) => {
@@ -91,7 +88,7 @@ export function toon(o: Opts = {}) {
           gl_FragColor = vec4(o, ${o.outline === false ? '0.' : '1.'}); }`)
   }
   // Without this, three would share one compiled program between differently patched materials.
-  const key = JSON.stringify([o.albedo, o.after, o.vertex, o.vertexHead, o.fragmentHead, o.painted, o.normal, o.outline, o.grime])
+  const key = JSON.stringify([o.albedo, o.after, o.vertex, o.vertexHead, o.fragmentHead, o.normal, o.outline, o.grime])
   m.customProgramCacheKey = () => key
   return m
 }

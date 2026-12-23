@@ -23,7 +23,7 @@ const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
 const server = await serve('dist', 0)
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
-for (const arena of where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]) {
+await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).map(async (arena) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
   await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 360 })), arena)
@@ -33,7 +33,7 @@ for (const arena of where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where])
   await page.setViewportSize({ width: 1920, height: 220 * names.length })
   await page.locator('#sheet').screenshot({ path: join(out, `poses-${arena}-${SETS[which] ? which : 'some'}.png`) })
   await page.close()
-}
+}))
 await browser.close()
 server.close()
 
