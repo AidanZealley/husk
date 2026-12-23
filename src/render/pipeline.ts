@@ -41,6 +41,10 @@ export class Pipeline {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
   private mirrorCam = this.camera.clone()
   private frames = 0
+  private scene = new THREE.Scene()
+  private unmirrored: THREE.Object3D[] = []
+  private mirrorY = 0
+  private lamps: THREE.PointLight[] = []
   /** Turned off one at a time by the speed test, to find what a machine struggles with. */
   readonly enabled = { mirror: true, lampShadow: true, bloom: true }
   private rows = 360
@@ -200,19 +204,30 @@ export class Pipeline {
     this.run(this.blur, a)
   }
 
-  /**
-   * A lamp's shadow is six renders. A slight delay is invisible under flickering firelight, so it
-   * refreshes every third frame.
-   */
-  private lampShadows(scene: THREE.Scene) {
+  /** Takes over drawing a finished scene. */
+  open(scene: THREE.Scene, mirrorY: number, unmirrored: THREE.Object3D[]) {
+    this.scene = scene
+    this.mirrorY = mirrorY
+    this.unmirrored = unmirrored
+    // It is drawn several times a frame but only moves once, so `render` updates it.
+    scene.matrixWorldAutoUpdate = false
+    this.lamps = []
+    // Left alone, three draws every shadow with one material, and prepares it again each time the kind of mesh changes.
+    const kinds = new Map<string, [THREE.Material, THREE.Material]>()
     scene.traverse((o) => {
-      if (!(o instanceof THREE.PointLight) || !o.castShadow) return
-      o.shadow.autoUpdate = false
-      if (this.enabled.lampShadow && this.frames % 3 === 0) o.shadow.needsUpdate = true
+      if (o instanceof THREE.PointLight && o.castShadow) {
+        o.shadow.autoUpdate = false
+        this.lamps.push(o)
+      }
+      if (!(o instanceof THREE.Mesh) || !o.castShadow) return
+      const kind = o instanceof THREE.SkinnedMesh ? 'skinned' : o instanceof THREE.InstancedMesh ? `instanced ${!!o.instanceColor}` : 'plain'
+      if (!kinds.has(kind)) kinds.set(kind, [new THREE.MeshDepthMaterial(), new THREE.MeshDistanceMaterial()])
+      ;[o.customDepthMaterial, o.customDistanceMaterial] = kinds.get(kind)!
     })
   }
 
-  render(scene: THREE.Scene, focus: THREE.Vector3, time: number, mirrorY: number, unmirrored: THREE.Object3D[]) {
+  render(focus: THREE.Vector3, time: number) {
+    const { scene, mirrorY, unmirrored } = this
     const texel = this.texel()
     shared.uTime.value = time
     // Snap the camera to whole texels so pixels never crawl, and hand the remainder to the upscale.
@@ -234,12 +249,11 @@ export class Pipeline {
     shared.uReflectM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(m.projectionMatrix).multiply(m.matrixWorldInverse)
 
-    // The scene is drawn several times but only moves once.
-    scene.matrixWorldAutoUpdate = false
     scene.updateMatrixWorld()
     const r = this.renderer
     r.shadowMap.needsUpdate = true
-    this.lampShadows(scene)
+    // A lamp's shadow is six renders. A slight delay is invisible under flickering firelight, so it refreshes every third frame.
+    if (this.enabled.lampShadow && this.frames % 3 === 0) for (const l of this.lamps) l.shadow.needsUpdate = true
     this.frames++
     // A surface cannot sample the texture it is being drawn into, so mirrors sit out this pass.
     for (const o of unmirrored) o.visible = false

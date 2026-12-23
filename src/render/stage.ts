@@ -4,11 +4,11 @@ import { type FoeKind, type Run, type RunEvent } from '../sim/run'
 import { FoeView } from './foes'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
+import { motes, Sparks } from './particles'
 import type { Pipeline } from './pipeline'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
-const SPARKS = 320
 type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
 
@@ -25,10 +25,7 @@ export class Stage {
   private bolts: THREE.InstancedMesh
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
-  private sparkMesh: THREE.InstancedMesh
-  private sparks = Array.from({ length: SPARKS }, () => ({ x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, life: 0, size: 0 }))
-  private nextSpark = 0
-  private motes: THREE.Points
+  private sparks = new Sparks()
   /** Fixed pools. Disposing a material also discards its shader, so making these on demand recompiles mid-fight. */
   private slashes: Fx[]
   private scars: Fx[]
@@ -52,7 +49,7 @@ export class Stage {
 
     const pool = (n: number, g: THREE.BufferGeometry, fragment: string, make: typeof decal = additive): Fx[] => Array.from({ length: n }, () => {
       const m = new THREE.Mesh(g, make(fragment, { p: { value: 0 }, turn: { value: 0 }, c: { value: new THREE.Color(w.kit.glow) } }))
-      m.frustumCulled = false
+      m.frustumCulled = m.matrixAutoUpdate = false
       this.scene.add(m)
       return { m, life: 0 }
     })
@@ -80,19 +77,11 @@ export class Stage {
     this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon(w.kit.glow, 3), 40)
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
-    this.sparkMesh = many(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), SPARKS)
-    for (let i = 0; i < SPARKS; i++) this.sparkMesh.setColorAt(i, new THREE.Color())
-
-    const p = new Float32Array(170 * 3).map((_, i) => (i % 3 === 1 ? Math.random() * 9 : (Math.random() - 0.5) * 30))
-    this.motes = new THREE.Points(
-      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)),
-      new THREE.PointsMaterial({ color: new THREE.Color(w.motes.color).multiplyScalar(1.6), size: 1, sizeAttenuation: false }),
-    )
-    this.motes.frustumCulled = false
-    this.scene.add(this.motes)
+    this.scene.add(this.sparks.mesh, motes(w.motes.color, w.motes.rise))
     // One frame with everything visible compiles every shader now, not during the first fight.
     for (const v of this.spare) v.prepare()
-    pipe.render(this.scene, this.focus, 0, w.mirrorY, this.built.unmirrored)
+    pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
+    pipe.render(this.focus, 0)
     for (const v of this.spare) v.root.visible = false
   }
 
@@ -114,40 +103,27 @@ export class Stage {
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
-    const c = new THREE.Color(color).multiplyScalar(2.2)
-    const white = new THREE.Color(2.4, 2.4, 2.4)
-    for (let i = 0; i < n; i++) {
-      const k = this.nextSpark++ % SPARKS
-      const a = Math.random() * 6.28
-      const v = power * (0.3 + Math.random())
-      this.sparks[k] = { x, y, z, vx: Math.cos(a) * v + dx * power, vy: 1 + Math.random() * power, vz: Math.sin(a) * v + dz * power, life: 0.3 + Math.random() * 0.45, size: size * (0.5 + Math.random()) }
-      this.sparkMesh.setColorAt(k, size < 0.2 && Math.random() < 0.3 ? white : c)
-    }
-    this.sparkMesh.instanceColor!.needsUpdate = true
+    this.sparks.burst(x, y, z, n, color, power, dx, dz, size)
   }
 
   private ring(x: number, z: number, size: number, color: string) {
-    const r = this.rings.reduce((a, b) => (b.life < a.life ? b : a))
-    r.life = 1
-    r.m.position.set(x, 0.16, z)
-    r.m.scale.setScalar(size)
-    r.m.material.uniforms.c.value.set(color)
+    this.next(this.rings, x, 0.16, z, size, color)
   }
 
-  private next(pool: Fx[], x: number, y: number, z: number) {
+  /** Restarts the oldest effect in a pool. Its matrix is only worked out here, because it never moves. */
+  private next(pool: Fx[], x: number, y: number, z: number, size: number, color: string, turn = 0) {
     const f = pool.reduce((a, b) => (b.life < a.life ? b : a))
     f.life = 1
     f.m.position.set(x, y, z)
-    return f.m
+    f.m.scale.setScalar(size)
+    f.m.updateMatrix()
+    f.m.material.uniforms.c.value.set(color)
+    f.m.material.uniforms.turn.value = turn
   }
 
   private slash(x: number, z: number, dx: number, dz: number, size: number, color: string) {
-    const m = this.next(this.slashes, x, 1.1, z)
     // Screen angle of the blow, tilted so repeated hits do not stack into one line.
-    m.material.uniforms.turn.value = Math.atan2(-(dx + dz) * 0.55, dx - dz) + (Math.random() - 0.5) * 0.9
-    m.material.uniforms.c.value.set(color)
-    m.scale.setScalar(size)
-    m.geometry.computeBoundingSphere()
+    this.next(this.slashes, x, 1.1, z, size, color, Math.atan2(-(dx + dz) * 0.55, dx - dz) + (Math.random() - 0.5) * 0.9)
   }
 
   private shatter(v: FoeView, x: number, z: number, vx: number, vz: number) {
@@ -179,10 +155,7 @@ export class Stage {
         this.shove(e.dx, e.dz, heavy ? 0.34 : 0.15)
         if (e.type === 'kill') this.killed.set(e.id, e)
       } else if (e.type === 'slam') {
-        const m = this.next(this.scars, e.x, 0.12, e.z)
-        m.scale.setScalar(2.9)
-        m.material.uniforms.turn.value = Math.random() * 6
-        m.material.uniforms.c.value.set(kit.glow)
+        this.next(this.scars, e.x, 0.12, e.z, 2.9, kit.glow, Math.random() * 6)
         this.ring(e.x, e.z, 3.6, kit.glow)
         this.burst(e.x, 0.15, e.z, 26, this.world.dust, 6.5, 0, 0, 0.2)
         this.burst(e.x, 0.2, e.z, 16, kit.glow, 7)
@@ -191,10 +164,7 @@ export class Stage {
       } else if (e.type === 'strike' && e.foe === 'brute') {
         this.ring(e.x, e.z, 3.6, foe.glow)
         this.burst(e.x, 0.2, e.z, 26, this.world.dust, 6, 0, 0, 0.24)
-        const m = this.next(this.scars, e.x, 0.12, e.z)
-        m.scale.setScalar(3)
-        m.material.uniforms.turn.value = Math.random() * 6
-        m.material.uniforms.c.value.set(foe.glow)
+        this.next(this.scars, e.x, 0.12, e.z, 3, foe.glow, Math.random() * 6)
         this.jolt(0.32)
       } else if (e.type === 'hurt' || e.type === 'dead') {
         this.burst(e.x, 1.1, e.z, 22, '#ff3040', 5)
@@ -277,33 +247,12 @@ export class Stage {
     const fill = <T>(im: THREE.InstancedMesh, list: T[], place: (o: T) => void) => {
       im.count = Math.min(im.instanceMatrix.count, list.length)
       for (let i = 0; i < im.count; i++) { place(list[i]); im.setMatrixAt(i, m) }
-      im.instanceMatrix.needsUpdate = true
+      im.visible = im.instanceMatrix.needsUpdate = im.count > 0
     }
     fill(this.bolts, run.shots.filter((s) => s.from === 'hero'), (s) => m.compose(new THREE.Vector3(s.x, 0.95, s.z), q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz)), one))
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
     fill(this.orbs, run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
-    this.sparks.forEach((s, i) => {
-      s.life -= dt
-      if (s.life > 0) {
-        s.vy -= 14 * dt
-        s.x += s.vx * dt
-        s.y += s.vy * dt
-        s.z += s.vz * dt
-        if (s.y < 0.05) { s.y = 0.05; s.vy *= -0.4; s.vx *= 0.7; s.vz *= 0.7 }
-      }
-      const k = s.life > 0 ? s.size * Math.min(1, s.life * 5) : 0
-      this.sparkMesh.setMatrixAt(i, m.makeScale(k, k, k).setPosition(s.x, s.y, s.z))
-    })
-    this.sparkMesh.instanceMatrix.needsUpdate = true
-
-    const mp = this.motes.geometry.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < mp.count; i++) {
-      const y = mp.getY(i) + this.world.motes.rise * dt * (0.6 + (i % 7) * 0.12)
-      mp.setY(i, y > 9 ? 0 : y < 0 ? 9 : y)
-      mp.setX(i, mp.getX(i) + Math.sin(this.time * 0.7 + i) * 0.24 * dt)
-    }
-    mp.needsUpdate = true
     this.built.tick(this.time)
 
     // Leaning toward the cursor shows more of what the player is aiming at.
@@ -317,7 +266,7 @@ export class Stage {
     view.x += this.kick.x * opts.shake
     view.z += this.kick.z * opts.shake
     view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.shake)
-    this.pipe.render(this.scene, view, this.time, this.world.mirrorY, this.built.unmirrored)
+    this.pipe.render(view, this.time)
   }
 
   dispose() {

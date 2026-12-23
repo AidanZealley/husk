@@ -4,6 +4,7 @@ import type { Look } from './pipeline'
 import type { ArenaId } from '../sim/arenas'
 import type { Kit } from './hero'
 import { Blocks, flame, foliage, grass } from './build'
+import { bake } from './parts'
 import { rng, S } from './view'
 
 export type World = {
@@ -385,6 +386,7 @@ const wilds: World = {
     const eye = neon('#2ff0e0', 2)
     piece(new THREE.BoxGeometry(0.55, 0.2, 0.2), -0.62, 1.1, 1.42, [0, 0, 0], eye)
     piece(new THREE.BoxGeometry(0.55, 0.2, 0.2), 0.62, 1.1, 1.42, [0, 0, 0], toon({ color: '#1a1828' }))
+    bake(titan)
     scene.add(titan)
     const eyeLamp = lamp(scene, '#2ff0e0', 9, ...tri(-4.9, 2.6, 1.6), 7)
     const hand = new THREE.Group()
@@ -403,6 +405,7 @@ const wilds: World = {
       hb(0.26, 0.7, 0.3, -0.57 + i * 0.38, 2.22, 0.42, 0.95)
     }
     hb(0.34, 0.9, 0.36, 0.95, 0.95, 0.2, 0.3, -0.6)
+    bake(hand)
     scene.add(hand)
 
     const trunks = new Blocks(35)

@@ -1,6 +1,7 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|all] [rows] [jitless] [top]
-// `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `top` lists where the script time goes.
+// Usage: pnpm run profile [arena|all] [rows] [jitless] [empty] [top]
+// `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
+// `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -9,6 +10,7 @@ import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
 const words = process.argv.slice(2)
 const jitless = words.includes('jitless')
+const empty = words.includes('empty')
 const top = words.includes('top')
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const pick = words.find((w) => ['crypt', 'reliquary', 'wilds', 'all'].includes(w)) ?? 'crypt'
@@ -25,7 +27,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, rows }) => {
+  await page.addInitScript(({ arena, rows, empty }) => {
     localStorage.setItem('husk.settings', JSON.stringify({ arena, rows }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
@@ -41,39 +43,44 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
     window.requestAnimationFrame = (f) => ask((now) => {
       c.gaps.push(now - last)
       last = now
-      c.frames++
+      if (!c.frames++) c.links = 0 // loading is over, so every shader should be ready
       f((clock += 1000 / 60))
     })
     const link = WebGL2RenderingContext.prototype.linkProgram
     WebGL2RenderingContext.prototype.linkProgram = function (p) { c.links++; link.call(this, p) }
+    // Replays the same crowded opening, so every measurement below sees the same frames.
+    c.fight = async () => {
+      c.seed = 7
+      husk.autoplay(1)
+      husk.run().wave = 9
+      husk.run().hero.hp = 1e6
+      husk.advance(120 * 3) // past the lull and into the crowd
+      if (empty) Object.assign(husk.run(), { foes: [], lull: 1e9 })
+      await c.play(20)
+    }
     c.play = (n) => new Promise((done) => {
       const end = c.frames + n
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, rows })
+  }, { arena, rows, empty })
   await page.goto(`http://localhost:${server.address().port}/`)
   await page.waitForFunction('window.husk')
-  await page.evaluate(async () => {
-    bench.seed = 7
-    husk.autoplay(1)
-    husk.run().wave = 9
-    husk.run().hero.hp = 1e6
-    husk.advance(120 * 3) // past the lull and into the crowd
-    await bench.play(40)
-  })
+  await page.evaluate(() => bench.fight()) // the first fight only warms up
 
   // Time first with nothing watching, then count, then sample, because watching slows the frame.
   const t = await page.evaluate(async () => {
+    await bench.fight()
     husk.frames()
-    Object.assign(bench, { links: 0, gaps: [] })
+    bench.gaps = []
     let foes = 0
-    for (let i = 0; i < 10; i++) { await bench.play(30); foes += husk.run().foes.length / 10 }
+    for (let i = 0; i < 8; i++) { await bench.play(25); foes += husk.run().foes.length / 8 }
     const g = bench.gaps.sort((a, b) => a - b)
     const at = (q) => g[Math.floor(g.length * q)].toFixed(1)
-    return { ...husk.frames(), gap: at(0.5), gap95: at(0.95), foes: foes.toFixed(1), kills: husk.run().kills }
+    return { ...husk.frames(), gap: at(0.5), gap95: at(0.95), foes: foes.toFixed(1), links: bench.links }
   })
   const r = await page.evaluate(async () => {
+    await bench.fight()
     const c = { draws: 0, tris: 0, uniforms: 0, uploads: 0, into: {} }
     const P = WebGL2RenderingContext.prototype
     const undo = []
@@ -93,24 +100,24 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
     for (const n of ['bufferSubData', 'bufferData', 'texSubImage2D', 'texImage2D']) wrap(n, () => c.uploads++)
     for (const n of Object.getOwnPropertyNames(P)) if (/^uniform(\d|Matrix)/.test(n)) wrap(n, () => c.uniforms++)
     const from = bench.frames
-    await bench.play(60)
+    await bench.play(100)
     const n = bench.frames - from
     undo.forEach((f) => f())
     for (const k of ['draws', 'tris', 'uniforms', 'uploads']) c[k] = Math.round(c[k] / n)
     for (const k in c.into) c.into[k] = Math.round(c.into[k] / n)
-    return { ...c, links: bench.links }
+    return c
   })
-  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${r.links} | ${t.foes} foes, ${t.kills} kills`)
+  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links} | ${t.foes} foes`)
 
   if (top) {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Profiler.enable')
     await cdp.send('Profiler.setSamplingInterval', { interval: 250 })
-    await page.evaluate(() => void husk.frames())
+    await page.evaluate(() => bench.fight())
     await cdp.send('Profiler.start')
-    await page.evaluate(() => bench.play(200))
+    const frames = await page.evaluate(async () => { const from = bench.frames; await bench.play(200); return bench.frames - from })
     const { profile } = await cdp.send('Profiler.stop')
-    report(profile, await page.evaluate(() => husk.frames().frames), r.into)
+    report(profile, frames, r.into)
   }
   await page.close()
 }
