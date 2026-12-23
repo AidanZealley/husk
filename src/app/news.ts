@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Smoother fights: the hero is far cheaper to draw, and getting hit no longer causes a hitch.',
   'New hero with real joints and a cloak. Two wide cuts, then a leaping slam that cracks the floor.',
   'Hits land harder: enemies are thrown, then shatter.',
   'Bigger crowds and shorter warnings, because 13 waves without dying was too easy.',

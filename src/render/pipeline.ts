@@ -234,6 +234,9 @@ export class Pipeline {
     shared.uReflectM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(m.projectionMatrix).multiply(m.matrixWorldInverse)
 
+    // The scene is drawn several times but only moves once.
+    scene.matrixWorldAutoUpdate = false
+    scene.updateMatrixWorld()
     const r = this.renderer
     r.shadowMap.needsUpdate = true
     this.lampShadows(scene)

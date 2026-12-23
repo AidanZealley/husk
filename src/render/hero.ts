@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Hero } from '../sim/run'
 import { SWINGS } from '../sim/step'
 import { additive, neon, toon } from './materials'
-import { bake, box, cyl, part } from './parts'
+import { box, cyl, lift, painted, part, skeleton, skin } from './parts'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { bladeAt } from './swings'
 
@@ -45,6 +45,12 @@ function weapon(kind: WeaponKind, kit: Kit, glow: string) {
   return g
 }
 
+/** Additive, and leaves the outline mask alone, like `additive`. */
+const ghostly = (color: string) => new THREE.MeshBasicMaterial({
+  color, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+})
+
 /** Everything the skeleton is solved from. Each value eases toward its target, which is what blends one move into the next. */
 const REST = {
   hipY: 0.94, hipX: 0, hipZ: 0, hipYaw: 0, lean: 0, roll: 0, twist: 0, nod: 0,
@@ -55,7 +61,7 @@ const REST = {
 type Pose = typeof REST
 
 export class HeroView {
-  readonly root = new THREE.Group()
+  private root = new THREE.Group()
   private hips = new THREE.Group()
   private chest = new THREE.Group()
   private head = new THREE.Group()
@@ -66,16 +72,19 @@ export class HeroView {
   private cape: Cape
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private light: THREE.PointLight
-  private shades: THREE.Mesh[] = []
-  private solid: THREE.Mesh[] = []
-  private ghosts: { group: THREE.Group; mat: THREE.ShaderMaterial; life: number }[] = []
+  /** The whole hero in one mesh. The groups above are only its joints. */
+  private figure: THREE.SkinnedMesh
+  /** A flat copy that shows wherever scenery or a crowd covers the hero. */
+  private outline: THREE.SkinnedMesh
+  private bounds = new THREE.Sphere(undefined, 2.6)
+  private ghosts: { mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number }[]
   private pose_: Pose = { ...REST }
   private phase = 0
   private heading = 0
   private bank = 0
   private ghostWait = 0
 
-  constructor(private scene: THREE.Scene, private kit: Kit) {
+  constructor(scene: THREE.Scene, kit: Kit) {
     const body = toon({ color: kit.body, grime: 0.15 })
     const trim = toon({ color: kit.trim, grime: 0.1 })
     const cloth = toon({ color: kit.cloth, double: true })
@@ -156,7 +165,22 @@ export class HeroView {
     part(this.gun, box(0.06, 0.06, 0.46), hot, 0, 0.09, 0.24)
     part(this.gun, box(0.14, 0.12, 0.14), body, 0, 0, 0.42)
     this.root.add(this.hips, this.chest, this.head, this.hand, this.gun, ...Object.values(this.limbs))
-    bake(this.root)
+    this.hand.add(weapon('blade', kit, kit.glow))
+    const { geometry, joints } = skin(lift(this.root))
+    const bones = skeleton(joints)
+    const add = <M extends THREE.Material>(material: M, s = bones) => {
+      const m = new THREE.SkinnedMesh(geometry, material)
+      m.bind(s, new THREE.Matrix4())
+      m.boundingSphere = this.bounds
+      scene.add(m)
+      return m
+    }
+    this.figure = add(painted(0.12))
+    this.figure.castShadow = this.figure.receiveShadow = true
+    this.figure.renderOrder = 2
+    this.outline = add(new THREE.MeshBasicMaterial({ color: new THREE.Color(kit.glow).multiplyScalar(0.55), depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide }))
+    this.outline.renderOrder = 1
+    this.ghosts = Array.from({ length: GHOSTS }, () => ({ mesh: add(ghostly(kit.glow), skeleton(joints.map(() => new THREE.Bone()))), life: 0 }))
 
     this.cape = new Cape(scene, cloth)
     const g = new THREE.BufferGeometry()
@@ -175,56 +199,13 @@ export class HeroView {
     this.light = new THREE.PointLight(kit.glow, 1.8, 5, 1.5)
     this.light.position.set(0.4, 1.5, 1.2)
     this.root.add(this.light)
-    this.equip('blade', kit.glow)
-  }
-
-  equip(kind: WeaponKind, glow: string) {
-    this.hand.clear()
-    const held = weapon(kind, this.kit, glow)
-    bake(held)
-    this.hand.add(held)
-    this.trail.material.uniforms.c.value.set(glow)
-    this.light.color.set(glow)
-    this.outlineWhenHidden(glow)
-    this.buildGhosts(glow)
-  }
-
-  /** Draws a flat copy of the hero wherever scenery or a crowd covers them. */
-  private outlineWhenHidden(glow: string) {
-    for (const s of this.shades) s.removeFromParent()
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(0.55), depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide })
-    this.solid = []
-    this.root.traverse((o) => { if (o instanceof THREE.Mesh && o !== this.trail) this.solid.push(o) })
-    this.shades = this.solid.map((o) => {
-      o.renderOrder = 2
-      const s = new THREE.Mesh(o.geometry, m)
-      s.renderOrder = 1
-      o.add(s)
-      return s
-    })
-  }
-
-  private buildGhosts(glow: string) {
-    for (const g of this.ghosts) this.scene.remove(g.group)
-    this.ghosts = Array.from({ length: GHOSTS }, () => {
-      const mat = additive('uniform vec3 c; uniform float a; void main(){ gl_FragColor=vec4(c,a); }', { c: { value: new THREE.Color(glow) }, a: { value: 0 } })
-      const group = new THREE.Group()
-      for (const s of this.solid) {
-        const m = new THREE.Mesh(s.geometry, mat)
-        m.matrixAutoUpdate = false
-        m.frustumCulled = false
-        group.add(m)
-      }
-      this.scene.add(group)
-      return { group, mat, life: 0 }
-    })
   }
 
   private leaveGhost() {
     const g = this.ghosts.reduce((a, b) => (b.life < a.life ? b : a))
     g.life = 1
     this.root.updateMatrixWorld()
-    this.solid.forEach((s, i) => g.group.children[i].matrix.copy(s.matrixWorld))
+    g.mesh.skeleton.bones.forEach((b, i) => b.matrixWorld.copy(this.figure.skeleton.bones[i].matrixWorld))
   }
 
   pose(hero: Hero, t: number, dt: number, reachTo: number) {
@@ -314,19 +295,22 @@ export class HeroView {
     this.trail.visible = trail > 0
     for (const g of this.ghosts) {
       g.life -= dt * 4.5
-      g.group.visible = g.life > 0
-      g.mat.uniforms.a.value = Math.max(0, g.life) * 0.15
+      g.mesh.visible = g.life > 0
+      g.mesh.material.opacity = Math.max(0, g.life) * 0.15
     }
     // Blink while protected, so the safe window is readable.
-    this.root.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
-    this.root.updateMatrixWorld()
-    const anchor = (x: number) => this.chest.localToWorld(v(x, 0.5, -0.2))
+    // Only the figure: hiding a light changes the light count, which recompiles every material.
+    this.figure.visible = this.outline.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
+    this.root.updateMatrix()
+    this.chest.updateMatrix()
+    const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.chest.matrix).applyMatrix4(this.root.matrix)
     this.cape.update(anchor(0.27), anchor(-0.27), v(-s, 0, -c), dt, t)
   }
 
   private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number, aiming: boolean) {
     const L = this.limbs
     this.root.position.set(hero.x, 0, hero.z)
+    this.bounds.center.set(hero.x, 1, hero.z)
     this.root.rotation.set(p.fall * 1.45, hero.facing, 0, 'YXZ')
     this.hips.position.set(p.hipX, p.hipY, p.hipZ)
     this.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5, 'YXZ')
