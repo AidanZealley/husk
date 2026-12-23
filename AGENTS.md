@@ -18,8 +18,9 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Rendering
 
 - Keep the number of lights in a scene constant. Adding one recompiles every material and stutters.
-- Never create or dispose a material during play, because that recompiles shaders. Use a fixed pool. `node tools/profile.mjs [arena] [rows]` must report 0 shader links.
-- `bake()` joins the parts of a model that move together. Use it for every new model.
+- Never create or dispose a material during play, because that recompiles shaders. Use a fixed pool. Never hide a light: that changes the light count and recompiles every lit material. `pnpm run profile all jitless` must report 0 shader links.
+- Aidan's MacBook runs scripts about eight times slower than this VM, as if the JavaScript optimiser were off. `pnpm run profile all jitless top` reproduces that and lists where the time goes. Judge every rendering change by it.
+- Every scene object costs script time in each pass it is drawn in. Build a jointed model from groups and `part()`, then `lift()` and `skin()` it into one mesh, as the hero does.
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
@@ -31,7 +32,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Checks
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
-- `pnpm poses <folder> [arena] [run,swing1,swing2,slam,dash]` films moves frame by frame into one sheet. Use it to judge any animation change.
+- `pnpm poses <folder> [arena|all] [run,swing1,swing2,slam,dash]` films moves frame by frame into one sheet. Use it to judge any animation change.
 - `smoke`, `profile`, `poses` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
