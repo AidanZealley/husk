@@ -1,0 +1,253 @@
+import * as THREE from 'three'
+import { F, R, U } from './view'
+import { NOISE, shared } from './materials'
+
+export type Look = {
+  palette: string[]
+  sky: string
+  exposure: number
+  bloom: number
+  dither: number
+  vignette: number
+  rays: { color: string; strength: number }
+}
+
+const VIEW_HEIGHT = 13 // world units visible top to bottom
+const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
+const MAX_PALETTE = 48
+
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
+quad.frustumCulled = false
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+
+const pass = (fragment: string, uniforms: Record<string, THREE.IUniform>) =>
+  new THREE.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0,1); }',
+    fragmentShader: `varying vec2 vUv;\n${fragment}`,
+  })
+
+const OKLAB = `
+vec3 lab(vec3 c){
+  vec3 l = pow(max(mat3(.4122214708,.2119034982,.0883024619,.5363325363,.6806995451,.2817188376,.0514459929,.1073969566,.6299787005)*c,0.),vec3(1./3.));
+  return mat3(.2104542553,1.9779984951,.0259040371,.7936177850,-2.4285922050,.7827717662,-.0040720468,.4505937099,-.8086757660)*l; }`
+
+/** Low-res render -> outlines, bloom, rays -> palette -> whole-pixel upscale. */
+export class Pipeline {
+  readonly renderer: THREE.WebGLRenderer
+  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
+  private mirrorCam = this.camera.clone()
+  private rows = 360
+  private scale = 1
+  private w = 1
+  private h = 1
+  private main = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+  })
+  private mirror = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  private glare = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  private blurA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  private blurB = this.blurA.clone()
+  private wideA = this.blurA.clone()
+  private wideB = this.blurA.clone()
+  private final = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+
+  private bright = pass(
+    `uniform sampler2D t; void main(){ vec3 c=texture2D(t,vUv).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(min(c,vec3(3.2))*smoothstep(1.05,2.2,l),1); }`,
+    { t: { value: null } },
+  )
+  private blur = pass(
+    `uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=vec3(0); float s=0.;
+      for(int i=-6;i<=6;i++){ float k=exp(-float(i*i)/14.); c+=texture2D(t,vUv+d*float(i)).rgb*k; s+=k; } gl_FragColor=vec4(c/s,1); }`,
+    { t: { value: null }, d: { value: new THREE.Vector2() } },
+  )
+  private grade = pass(
+    `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
+     uniform vec3 pal[${MAX_PALETTE}]; uniform vec3 palLab[${MAX_PALETTE}]; uniform int palN; ${NOISE} ${OKLAB}
+     float dep(vec2 o){ return texture2D(tD,vUv+o*px).r*99.9; }
+     float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
+     void main(){
+       vec4 s=texture2D(tC,vUv); vec3 c=s.rgb;
+       float d=dep(vec2(0)), r=dep(vec2(1,0)), l=dep(vec2(-1,0)), u=dep(vec2(0,1)), b=dep(vec2(0,-1));
+       // Depth is linear under an orthographic camera, so flat faces have zero second derivative and creases do not.
+       float drop=max(max(r,l),max(u,b))-d;
+       float crease=max(r+l-2.*d,u+b-2.*d);
+       if(s.a>.5){
+         if(drop>.45) c*=.42;
+         else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d));
+       }
+       c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom;
+       vec2 wp=(gl_FragCoord.xy+cam);
+       float a=dot(wp,normalize(vec2(1.,-.62)));
+       float ray=smoothstep(.45,.95,vn(vec2(a*.035,uTime*.05)))*.7+smoothstep(.5,.9,vn(vec2(a*.11,uTime*.08+9.)))*.4;
+       c+=rayC*ray*rayS*smoothstep(.15,1.15,vUv.y*.8+vUv.x*.4);
+       c*=1.-vig*smoothstep(.35,.95,length((vUv-.5)*vec2(1.25,1.)));
+       c=1.-exp(-c*exposure);
+       vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither;
+       float best=1e9; vec3 pick=vec3(0);
+       for(int i=0;i<palN;i++){ vec3 q=L-palLab[i]; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=pal[i];} }
+       gl_FragColor=vec4(pick,1); }`,
+    {
+      tC: { value: this.main.texture }, tD: { value: this.main.depthTexture },
+      tB: { value: this.blurA.texture }, tW: { value: this.wideA.texture },
+      px: { value: new THREE.Vector2() }, cam: { value: new THREE.Vector2() }, uTime: shared.uTime,
+      exposure: { value: 1 }, bloom: { value: 1 }, dither: { value: 0 }, vig: { value: 0 }, rayS: { value: 0 },
+      rayC: { value: new THREE.Color() },
+      pal: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
+      palLab: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
+      palN: { value: 0 },
+    },
+  )
+  private blit = pass(
+    `uniform sampler2D t; uniform vec2 size,offset; uniform float scale;
+     void main(){ vec2 p=floor((gl_FragCoord.xy+offset)/scale)+${MARGIN / 2}.; gl_FragColor=vec4(texture2D(t,(p+.5)/size).rgb,1); }`,
+    { t: { value: this.final.texture }, size: { value: new THREE.Vector2() }, offset: { value: new THREE.Vector2() }, scale: { value: 1 } },
+  )
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.BasicShadowMap
+    this.renderer.shadowMap.autoUpdate = false
+    shared.uReflect.value = this.mirror.texture
+    this.resize()
+    addEventListener('resize', () => this.resize())
+  }
+
+  setRows(rows: number) {
+    this.rows = rows
+    this.resize()
+  }
+
+  setLook(k: Look) {
+    const u = this.grade.uniforms
+    k.palette.forEach((hex, i) => {
+      const c = new THREE.Color('#' + hex)
+      u.palLab.value[i].copy(oklab(c))
+      c.convertLinearToSRGB()
+      u.pal.value[i].set(c.r, c.g, c.b)
+    })
+    u.palN.value = k.palette.length
+    u.exposure.value = k.exposure
+    u.bloom.value = k.bloom
+    u.dither.value = k.dither
+    u.vig.value = k.vignette
+    u.rayS.value = k.rays.strength
+    u.rayC.value.set(k.rays.color)
+    this.renderer.setClearColor(k.sky, 1)
+    shared.uAbyss.value.set(k.sky)
+  }
+
+  private resize() {
+    const dpr = devicePixelRatio
+    const cw = Math.max(1, Math.round(innerWidth * dpr))
+    const ch = Math.max(1, Math.round(innerHeight * dpr))
+    this.renderer.setPixelRatio(1)
+    this.renderer.setSize(cw, ch, false)
+    this.scale = Math.max(1, Math.round(ch / this.rows))
+    this.w = Math.ceil(cw / this.scale) + MARGIN
+    this.h = Math.ceil(ch / this.scale) + MARGIN
+    this.main.setSize(this.w, this.h)
+    this.final.setSize(this.w, this.h)
+    this.mirror.setSize(this.w >> 1, this.h >> 1)
+    for (const t of [this.glare, this.blurA, this.blurB]) t.setSize(this.w >> 1, this.h >> 1)
+    for (const t of [this.wideA, this.wideB]) t.setSize(this.w >> 3, this.h >> 3)
+    const texel = this.texel()
+    for (const c of [this.camera, this.mirrorCam]) {
+      c.right = (this.w * texel) / 2
+      c.left = -c.right
+      c.top = (this.h * texel) / 2
+      c.bottom = -c.top
+      c.updateProjectionMatrix()
+    }
+    this.grade.uniforms.px.value.set(1 / this.w, 1 / this.h)
+    this.blit.uniforms.size.value.set(this.w, this.h)
+    this.blit.uniforms.scale.value = this.scale
+  }
+
+  private texel() {
+    return VIEW_HEIGHT / (this.renderer.domElement.height / this.scale)
+  }
+
+  /** Client pixel -> point on the ground plane. */
+  ground(clientX: number, clientY: number, focus: THREE.Vector3, out: THREE.Vector3) {
+    const k = VIEW_HEIGHT / innerHeight
+    out.copy(focus).addScaledVector(R, (clientX - innerWidth / 2) * k).addScaledVector(U, (innerHeight / 2 - clientY) * k)
+    return out.addScaledVector(F, -out.y / F.y)
+  }
+
+  private run(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
+    quad.material = m
+    this.renderer.setRenderTarget(target)
+    this.renderer.render(quad, quadCam)
+  }
+
+  private blurInto(src: THREE.Texture, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget) {
+    this.blur.uniforms.t.value = src
+    this.blur.uniforms.d.value.set(1 / a.width, 0)
+    this.run(this.blur, b)
+    this.blur.uniforms.t.value = b.texture
+    this.blur.uniforms.d.value.set(0, 1 / a.height)
+    this.run(this.blur, a)
+  }
+
+  render(scene: THREE.Scene, focus: THREE.Vector3, time: number, mirrorY: number, unmirrored: THREE.Object3D[]) {
+    const texel = this.texel()
+    shared.uTime.value = time
+    // Snap the camera to whole texels so pixels never crawl, and hand the remainder to the upscale.
+    const a = focus.dot(R) / texel
+    const b = focus.dot(U) / texel
+    const sa = Math.floor(a)
+    const sb = Math.floor(b)
+    this.camera.position.set(0, 0, 0)
+      .addScaledVector(R, sa * texel).addScaledVector(U, sb * texel).addScaledVector(F, focus.dot(F) - 45)
+    this.camera.up.copy(U)
+    this.camera.lookAt(this.camera.position.clone().add(F))
+
+    const m = this.mirrorCam
+    m.position.copy(this.camera.position)
+    m.position.y = 2 * mirrorY - m.position.y
+    m.up.set(U.x, -U.y, U.z)
+    m.lookAt(m.position.x + F.x, m.position.y - F.y, m.position.z + F.z)
+    m.updateMatrixWorld()
+    shared.uReflectM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+      .multiply(m.projectionMatrix).multiply(m.matrixWorldInverse)
+
+    const r = this.renderer
+    r.shadowMap.needsUpdate = true
+    // A surface cannot sample the texture it is being drawn into, so mirrors sit out this pass.
+    for (const o of unmirrored) o.visible = false
+    r.setRenderTarget(this.mirror)
+    r.render(scene, m)
+    for (const o of unmirrored) o.visible = true
+    r.shadowMap.needsUpdate = true
+    r.setRenderTarget(this.main)
+    r.render(scene, this.camera)
+
+    this.bright.uniforms.t.value = this.main.texture
+    this.run(this.bright, this.glare)
+    this.blurInto(this.glare.texture, this.blurA, this.blurB)
+    this.blurInto(this.blurA.texture, this.wideA, this.wideB)
+    this.grade.uniforms.cam.value.set(sa, sb)
+    this.run(this.grade, this.final)
+    this.blit.uniforms.offset.value.set((a - sa) * this.scale, (b - sb) * this.scale)
+    this.run(this.blit, null)
+  }
+}
+
+function oklab(c: THREE.Color) {
+  const l = Math.cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b)
+  const m = Math.cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b)
+  const s = Math.cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b)
+  return new THREE.Vector3(
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  )
+}

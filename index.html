@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art directions</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  html, body { height: 100%; overflow: hidden; background: #07061a; color: #e2e9f6; font: 14px/1.4 ui-monospace, 'SF Mono', Menlo, monospace }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; image-rendering: pixelated }
+  header { position: fixed; left: 24px; top: 20px; pointer-events: none; text-shadow: 0 2px 0 #0009 }
+  h1 { font-size: 20px; font-weight: 600 }
+  header p { opacity: .8 }
+  nav { position: fixed; right: 24px; top: 20px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-end }
+  nav div { display: flex; background: #0a0a18cc }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 8px 12px; cursor: pointer }
+  button:hover { background: #ffffff1a }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: -2px }
+  button[aria-pressed=true] { background: #e2e9f6; color: #0a0a18 }
+  #help { position: fixed; left: 24px; bottom: 20px; pointer-events: none; text-shadow: 0 2px 0 #0009; opacity: .85 }
+  #help b { font-weight: 600; margin-left: 14px } #help b:first-child { margin-left: 0 }
+  .bare header, .bare nav, .bare #help { display: none }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<header><h1 id="name"></h1><p id="desc"></p></header>
+<nav aria-label="Prototype options">
+  <div><button data-world="A">A</button><button data-world="B">B</button><button data-world="C">C</button></div>
+  <div><button data-rows="216">Chunky</button><button data-rows="360">Medium</button><button data-rows="540">Fine</button></div>
+  <div><button data-scheme="wasd">WASD</button><button data-scheme="click">Click to move</button></div>
+</nav>
+<p id="help"></p>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
