@@ -1,25 +1,21 @@
 import * as THREE from 'three'
 import { additive, neon, toon } from './materials'
 import type { Look } from './pipeline'
-import type { FoeKind, Kit } from './actors'
+import type { ArenaId } from '../sim/arenas'
+import type { Kit } from './hero'
 import { Blocks, flame, foliage, grass } from './build'
 import { rng, S } from './view'
 
 export type World = {
   look: Look
   kit: Kit
-  foe: { kind: FoeKind; color: string; glow: string }
-  /** Loot colours, so drops visibly change the hero. */
-  loot: string[]
+  foe: { color: string; glow: string }
   motes: { color: string; rise: number }
-  radius: number
-  blockers: { x: number; z: number; r: number }[]
   mirrorY: number
   build(scene: THREE.Scene): { unmirrored: THREE.Object3D[]; tick(t: number): void }
 }
 
 const hex = (s: string) => s.trim().split(/\s+/)
-const at = (r: number, d: number, size: number) => ({ x: S(r, d)[0], z: S(r, d)[1], r: size })
 
 function sun(scene: THREE.Scene, color: string, power: number, dir: [number, number, number]) {
   const l = new THREE.DirectionalLight(color, power)
@@ -49,7 +45,7 @@ const PUDDLES = (level: number, tint: string) => `
     vec2 wob = (vec2(vn(vW.xz*5.+uTime*.6), vn(vW.zx*5.-uTime*.5))-.5)*.007;
     o = mix(o, o*.35 + mirror(wob)*${tint}, w); }`
 
-// ---------------------------------------------------------------- A
+// ---------------------------------------------------------------- reliquary
 const reliquary: World = {
   look: {
     palette: hex(`05050d 0b0a1a 13112b 1d1940 2a2459 3b3378 5048a0 746ccb a7a3ea
@@ -58,11 +54,8 @@ const reliquary: World = {
     sky: '#07061a', exposure: 1.3, bloom: 0.85, dither: 0.028, vignette: 0.55, rays: { color: '#3a2a7a', strength: 0.12 },
   },
   kit: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#dfe4ff', skin: '#e0b090', glow: '#2ff5e0', helm: 'visor' },
-  foe: { kind: 'drone', color: '#5a4d86', glow: '#ff3d8a' },
-  loot: ['#2ff5e0', '#ff3f9e', '#ffb03a'],
+  foe: { color: '#8a7fc0', glow: '#ff3d8a' },
   motes: { color: '#7fd8ff', rise: -9 },
-  radius: 9.6,
-  blockers: [at(0, 4.4, 2), at(-6.6, 2.6, 0.9), at(6.6, 2.6, 0.9), at(-7.2, -2.6, 0.7), at(7.2, -2.6, 0.7)],
   mirrorY: 0,
   build(scene) {
     const random = rng(11)
@@ -173,7 +166,7 @@ function tri(r: number, d: number, y: number): [number, number, number] {
   return [x, y, z]
 }
 
-// ---------------------------------------------------------------- B
+// ---------------------------------------------------------------- crypt
 const crypt: World = {
   look: {
     palette: hex(`08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 2a0e1a 4b1522 74222a a2382c d3562d f38335 ffb24c ffdb7c fff7d2
@@ -181,11 +174,8 @@ const crypt: World = {
     sky: '#0a0716', exposure: 1.3, bloom: 0.85, dither: 0.04, vignette: 0.65, rays: { color: '#3b4c92', strength: 0.1 },
   },
   kit: { body: '#33293f', trim: '#a9a3b4', cloth: '#c22a30', skin: '#e0b090', glow: '#ff8a2c', helm: 'crown' },
-  foe: { kind: 'wraith', color: '#4c4169', glow: '#b06cff' },
-  loot: ['#ff8a2c', '#b45cff', '#6fe0ff'],
+  foe: { color: '#938abf', glow: '#b06cff' },
   motes: { color: '#ff9a3c', rise: 0.9 },
-  radius: 10.5,
-  blockers: [at(0, 0, 3.1), at(-5.4, 4.6, 0.95), at(5.4, 4.6, 0.95), at(-7, -1.6, 0.95), at(7, -1.6, 0.95), at(-3.6, -7, 0.9), at(4.8, -6.4, 0.9)],
   mirrorY: 0,
   build(scene) {
     const random = rng(21)
@@ -289,7 +279,7 @@ const crypt: World = {
 }
 const yaw45 = Math.PI / 4
 
-// ---------------------------------------------------------------- C
+// ---------------------------------------------------------------- wilds
 const MEADOW = `{ float n=fbm(vW.xz*.33+1.3)+(vn(vW.xz*5.)-.5)*.16;
   c = n>.6 ? vec3(.30,.50,.10) : n>.47 ? vec3(.115,.32,.115) : n>.34 ? vec3(.05,.2,.12) : vec3(.03,.13,.11); }`
 
@@ -300,11 +290,8 @@ const wilds: World = {
     sky: '#0f2a3a', exposure: 1.35, bloom: 0.75, dither: 0.022, vignette: 0.5, rays: { color: '#5fb8b4', strength: 0.26 },
   },
   kit: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#c23a34', skin: '#f0c8a4', glow: '#ffb548', helm: 'hood' },
-  foe: { kind: 'crawler', color: '#7d7699', glow: '#ff5a3c' },
-  loot: ['#ffb548', '#3dfce8', '#d87bff'],
+  foe: { color: '#7d7699', glow: '#ff5a3c' },
   motes: { color: '#d6ff9a', rise: 0.18 },
-  radius: 10.5,
-  blockers: [at(5.2, 3.6, 3.1), at(-5.8, 4.4, 2.5), at(-8.4, -1.6, 0.8), at(-2.8, -6.6, 0.8), at(1, 8, 1.4), at(7.8, -3, 1.1)],
   mirrorY: -0.14,
   build(scene) {
     const random = rng(31)
@@ -450,5 +437,4 @@ const wilds: World = {
   },
 }
 
-export const WORLDS = { A: reliquary, B: crypt, C: wilds }
-export type WorldId = keyof typeof WORLDS
+export const WORLDS: Record<ArenaId, World> = { crypt, reliquary, wilds }

@@ -34,7 +34,8 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | Profile (owned items, equipped items, looks, codex, checkpoint) | `profile.apply(event)` | Sim at room start or on equip, interface |
 | Input for this step | Input module: keyboard and mouse, or controller | Sim |
 | Saved copy in browser storage | Save module, a snapshot of Profile | Loaded once at start |
-| Content (items, enemies, rooms, tuning) | Files in the repo | Everything |
+| Content (items, enemies, rooms) | Files in the repo | Everything |
+| Settings (controls, pixels, volume, tuning) | Options panel | Sim, renderer, sound |
 
 Must always hold:
 
@@ -48,9 +49,9 @@ Stack: TypeScript, Three.js, Vite. No game engine and no physics library, since 
 
 ## Always-on build
 
-- `main` is always playable. The live link serves a separate checkout that only advances when `main` passes its checks.
-- Checks: types, simulation tests, a batch of bot runs, and one browser test with screenshots.
-- The game shows its version and a short "what's new", and has a notes box so feedback is captured with the seed and position.
+- `main` is always playable. `pnpm release` runs every check, then moves the live link to the new build in one step. A failed check leaves the old build live.
+- Checks: types, simulation tests, a batch of bot runs in each arena, and one browser test with screenshots.
+- The title screen shows the build and what's new. The options panel has a notes box that saves feedback with the seed and slider values.
 
 ## Splitting the work
 
@@ -66,7 +67,7 @@ Heavy checks take turns, because this VM shares about 9 GB of memory.
 
 ## Order
 
-1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders.
+1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Built 2026-12-23, waiting for Aidan to play it.*
 2. **Gear loop.** Drops, slots, looks, saving, codex.
 3. **Generated floors** and the first biome, with one boss.
 4. **Depth.** Modifiers, sets, legendaries, more biomes.

@@ -1,0 +1,242 @@
+import * as THREE from 'three'
+import type { ArenaId } from '../sim/arenas'
+import { type FoeKind, type Run, type RunEvent } from '../sim/run'
+import { FoeView } from './foes'
+import { HeroView } from './hero'
+import { additive, neon } from './materials'
+import type { Pipeline } from './pipeline'
+import { F, R } from './view'
+import { WORLDS } from './worlds'
+
+const SPARKS = 320
+const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
+
+/** Draws a run. Reads the run and its events, and never changes either. */
+export class Stage {
+  readonly focus = new THREE.Vector3(3, 0, 3)
+  private scene = new THREE.Scene()
+  private world
+  private built
+  private hero: HeroView
+  private foes = new Map<number, FoeView>()
+  /** Views waiting to be reused. Filled at load so no shader compiles mid-fight. */
+  private spare: FoeView[] = []
+  private bolts: THREE.InstancedMesh
+  private casts: THREE.InstancedMesh
+  private orbs: THREE.InstancedMesh
+  private sparkMesh: THREE.InstancedMesh
+  private sparks = Array.from({ length: SPARKS }, () => ({ x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, life: 0, size: 0 }))
+  private nextSpark = 0
+  private motes: THREE.Points
+  private ghosts: { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }[] = []
+  private rings: { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }[] = []
+  private flash = new THREE.PointLight('#ffffff', 0, 8, 1.4)
+  private shake = 0
+  private time = 0
+
+  constructor(private pipe: Pipeline, readonly id: ArenaId) {
+    const w = (this.world = WORLDS[id])
+    pipe.setLook(w.look)
+    this.built = w.build(this.scene)
+    this.hero = new HeroView(w.kit)
+    this.scene.add(this.hero.root, this.flash)
+    for (const [kind, n] of [['husk', 14], ['acolyte', 5], ['brute', 3]] as const)
+      for (let i = 0; i < n; i++) this.retire(new FoeView(kind, w.foe.color, w.foe.glow))
+
+    const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
+      const im = new THREE.InstancedMesh(g, m, n)
+      im.frustumCulled = false
+      this.scene.add(im)
+      return im
+    }
+    this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon(w.kit.glow, 3), 40)
+    this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40)
+    this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
+    this.sparkMesh = many(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), SPARKS)
+    for (let i = 0; i < SPARKS; i++) this.sparkMesh.setColorAt(i, new THREE.Color())
+
+    const p = new Float32Array(170 * 3).map((_, i) => (i % 3 === 1 ? Math.random() * 9 : (Math.random() - 0.5) * 30))
+    this.motes = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)),
+      new THREE.PointsMaterial({ color: new THREE.Color(w.motes.color).multiplyScalar(1.6), size: 1, sizeAttenuation: false }),
+    )
+    this.motes.frustumCulled = false
+    this.scene.add(this.motes)
+  }
+
+  private retire(v: FoeView) {
+    v.root.position.set(0, -60, 0)
+    if (!v.root.parent) this.scene.add(v.root)
+    this.spare.push(v)
+  }
+
+  private viewFor(id: number, kind: FoeKind) {
+    let v = this.foes.get(id)
+    if (v) return v
+    const i = this.spare.findIndex((s) => s.kind === kind)
+    v = i >= 0 ? this.spare.splice(i, 1)[0] : new FoeView(kind, this.world.foe.color, this.world.foe.glow)
+    this.scene.add(v.root)
+    this.foes.set(id, v)
+    return v
+  }
+
+  private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
+    const c = new THREE.Color(color).multiplyScalar(2.2)
+    const white = new THREE.Color(2.4, 2.4, 2.4)
+    for (let i = 0; i < n; i++) {
+      const k = this.nextSpark++ % SPARKS
+      const a = Math.random() * 6.28
+      const v = power * (0.3 + Math.random())
+      this.sparks[k] = { x, y, z, vx: Math.cos(a) * v + dx * power, vy: 1 + Math.random() * power, vz: Math.sin(a) * v + dz * power, life: 0.3 + Math.random() * 0.45, size: size * (0.5 + Math.random()) }
+      this.sparkMesh.setColorAt(k, size < 0.2 && Math.random() < 0.3 ? white : c)
+    }
+    this.sparkMesh.instanceColor!.needsUpdate = true
+  }
+
+  private ring(x: number, z: number, size: number, color: string) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(size, 40).rotateX(-Math.PI / 2), additive(
+      `uniform float p; uniform vec3 c; void main(){ float r=length(vP.xz)/${size.toFixed(2)}; if(r>p||r<p-.22*(1.-p)) discard; gl_FragColor=vec4(c*2.2,1.-p); }`,
+      { p: { value: 0 }, c: { value: new THREE.Color(color) } }))
+    m.position.set(x, 0.16, z)
+    this.scene.add(m)
+    this.rings.push({ m, life: 1 })
+  }
+
+  private light(x: number, z: number, color: string, power: number) {
+    this.flash.position.set(x, 1.4, z)
+    this.flash.color.set(color)
+    this.flash.intensity = Math.max(this.flash.intensity, power)
+  }
+
+  show(events: RunEvent[]) {
+    const { kit, foe } = this.world
+    for (const e of events) {
+      if (e.type === 'hit') {
+        this.burst(e.x, 1, e.z, e.heavy ? 18 : 9, foe.glow, e.heavy ? 6 : 4, e.dx, e.dz)
+        this.jolt(e.heavy ? 0.16 : 0.07)
+        this.light(e.x, e.z, kit.glow, e.heavy ? 26 : 10)
+      } else if (e.type === 'kill') {
+        const big = e.foe === 'brute'
+        this.burst(e.x, 1, e.z, big ? 60 : 26, foe.glow, big ? 8 : 6, e.dx, e.dz)
+        this.burst(e.x, 0.9, e.z, big ? 36 : 14, foe.color, big ? 6 : 4.5, e.dx, e.dz, big ? 0.42 : 0.28)
+        this.ring(e.x, e.z, big ? 4 : 1.8, foe.glow)
+        this.light(e.x, e.z, foe.glow, big ? 70 : 28)
+        this.jolt(big ? 0.45 : 0.18)
+      } else if (e.type === 'strike' && e.foe === 'brute') {
+        this.ring(e.x, e.z, 3.6, foe.glow)
+        this.burst(e.x, 0.2, e.z, 26, foe.color, 6, 0, 0, 0.24)
+        this.jolt(0.32)
+      } else if (e.type === 'hurt' || e.type === 'dead') {
+        this.burst(e.x, 1.1, e.z, 22, '#ff3040', 5)
+        this.light(e.x, e.z, '#ff3040', 40)
+        this.jolt(e.type === 'dead' ? 0.6 : 0.34)
+      } else if (e.type === 'dash') this.burst(e.x, 0.2, e.z, 10, kit.glow, 2)
+      else if (e.type === 'shot') {
+        this.burst(e.x, 0.95, e.z, 2, kit.glow, 2)
+        this.light(e.x, e.z, kit.glow, 12)
+        this.jolt(0.03)
+      } else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
+      else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
+    }
+  }
+
+  private jolt(power: number) {
+    this.shake = Math.max(this.shake, power)
+  }
+
+  /** `look` is the cursor in -1..1, which the camera leans toward. */
+  draw(run: Run, dt: number, look: { x: number; y: number }, opts: { warning: number; shake: number }) {
+    // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
+    this.time += dt
+    const { hero } = run
+    this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt)
+
+    if (hero.action.kind === 'dash') {
+      const m = new THREE.Mesh(ghostShape, additive('uniform vec3 c; uniform float a; void main(){ gl_FragColor=vec4(c,a); }', { c: { value: new THREE.Color(this.world.kit.glow) }, a: { value: 0.3 } }))
+      m.position.set(hero.x, 0, hero.z)
+      this.scene.add(m)
+      this.ghosts.push({ m, life: 0.2 })
+    }
+    this.ghosts = this.ghosts.filter((g) => {
+      g.life -= dt
+      g.m.material.uniforms.a.value = Math.max(0, g.life) * 1.2
+      if (g.life > 0) return true
+      this.scene.remove(g.m)
+      g.m.material.dispose()
+      return false
+    })
+    this.rings = this.rings.filter((r) => {
+      r.life -= dt * 3.2
+      r.m.material.uniforms.p.value = 1 - Math.max(0, r.life) ** 2
+      if (r.life > 0) return true
+      this.scene.remove(r.m)
+      r.m.geometry.dispose()
+      r.m.material.dispose()
+      return false
+    })
+    this.flash.intensity *= Math.exp(-dt * 16)
+
+    const alive = new Set(run.foes.map((f) => f.id))
+    for (const [id, v] of this.foes)
+      if (!alive.has(id)) {
+        this.foes.delete(id)
+        this.retire(v)
+      }
+    for (const f of run.foes) this.viewFor(f.id, f.kind).pose(f, this.time, opts.warning)
+
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const one = new THREE.Vector3(1, 1, 1)
+    const up = new THREE.Vector3(0, 1, 0)
+    const fill = <T>(im: THREE.InstancedMesh, list: T[], place: (o: T) => void) => {
+      im.count = Math.min(im.instanceMatrix.count, list.length)
+      for (let i = 0; i < im.count; i++) { place(list[i]); im.setMatrixAt(i, m) }
+      im.instanceMatrix.needsUpdate = true
+    }
+    fill(this.bolts, run.shots.filter((s) => s.from === 'hero'), (s) => m.compose(new THREE.Vector3(s.x, 0.95, s.z), q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz)), one))
+    fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
+    fill(this.orbs, run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
+
+    this.sparks.forEach((s, i) => {
+      s.life -= dt
+      if (s.life > 0) {
+        s.vy -= 14 * dt
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        s.z += s.vz * dt
+        if (s.y < 0.05) { s.y = 0.05; s.vy *= -0.4; s.vx *= 0.7; s.vz *= 0.7 }
+      }
+      const k = s.life > 0 ? s.size * Math.min(1, s.life * 5) : 0
+      this.sparkMesh.setMatrixAt(i, m.makeScale(k, k, k).setPosition(s.x, s.y, s.z))
+    })
+    this.sparkMesh.instanceMatrix.needsUpdate = true
+
+    const mp = this.motes.geometry.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < mp.count; i++) {
+      const y = mp.getY(i) + this.world.motes.rise * dt * (0.6 + (i % 7) * 0.12)
+      mp.setY(i, y > 9 ? 0 : y < 0 ? 9 : y)
+      mp.setX(i, mp.getX(i) + Math.sin(this.time * 0.7 + i) * 0.24 * dt)
+    }
+    mp.needsUpdate = true
+    this.built.tick(this.time)
+
+    // Leaning toward the cursor shows more of what the player is aiming at.
+    const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(0.75).addScaledVector(R, look.x * 0.9).addScaledVector(DEPTH, look.y * 0.9 + 1)
+    this.focus.lerp(lead, 1 - Math.exp(-dt * 7))
+    this.shake = Math.max(0, this.shake - dt * 1.1)
+    const view = this.focus.clone()
+    view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.shake)
+    this.pipe.render(this.scene, view, this.time, this.world.mirrorY, this.built.unmirrored)
+  }
+
+  dispose() {
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
+        if (o.geometry !== ghostShape) o.geometry.dispose()
+        for (const m of [o.material].flat()) (m as THREE.Material).dispose()
+      }
+      if (o instanceof THREE.Light) o.dispose()
+    })
+  }
+}
+const ghostShape = new THREE.ConeGeometry(0.4, 2, 6).translate(0, 1.05, 0)

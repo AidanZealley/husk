@@ -1,20 +1,10 @@
 import * as THREE from 'three'
+import type { Hero } from '../sim/run'
 import { additive, neon, toon } from './materials'
+import { box, cyl, part } from './parts'
 
 export type Kit = { body: string; trim: string; cloth: string; skin: string; glow: string; helm: 'visor' | 'crown' | 'hood' }
 export type WeaponKind = 'blade' | 'hammer' | 'glaive'
-export const WEAPONS: WeaponKind[] = ['blade', 'hammer', 'glaive']
-
-function part(parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, r: [number, number, number] = [0, 0, 0]) {
-  const mesh = new THREE.Mesh(g, m)
-  mesh.position.set(x, y, z)
-  mesh.rotation.set(...r)
-  mesh.castShadow = mesh.receiveShadow = true
-  parent.add(mesh)
-  return mesh
-}
-const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z)
-const cyl = (a: number, b: number, h: number, n = 6) => new THREE.CylinderGeometry(a, b, h, n)
 
 /** Weapons point along +Z from the hand. */
 function weapon(kind: WeaponKind, kit: Kit, glow: string) {
@@ -52,6 +42,7 @@ export class HeroView {
   private cape: THREE.Mesh
   private arcMat: THREE.ShaderMaterial
   private light: THREE.PointLight
+  private shades: THREE.Mesh[] = []
 
   constructor(private kit: Kit) {
     const body = toon({ color: kit.body, grime: 0.15 })
@@ -140,17 +131,50 @@ export class HeroView {
     this.hand.add(weapon(kind, this.kit, glow))
     this.arcMat.uniforms.col.value.set(glow)
     this.light.color.set(glow)
+    this.outlineWhenHidden(glow)
   }
 
-  pose(h: { x: number; z: number; facing: number; stride: number; speed: number; dash: number; swing: number; combo: number; gun: number }, t: number) {
-    this.root.position.set(h.x, 0, h.z)
-    this.root.rotation.y = h.facing
-    const run = Math.min(1, h.speed / 6)
+  /** Draws a flat copy of the hero wherever scenery or a crowd covers them. */
+  private outlineWhenHidden(glow: string) {
+    for (const s of this.shades) s.removeFromParent()
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(0.55), depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide })
+    const solid: THREE.Mesh[] = []
+    this.root.traverse((o) => { if (o instanceof THREE.Mesh && o.name !== 'arc') solid.push(o) })
+    this.shades = solid.map((o) => {
+      o.renderOrder = 2
+      const s = new THREE.Mesh(o.geometry, m)
+      s.renderOrder = 1
+      o.add(s)
+      return s
+    })
+  }
+
+  /** Dash lean and stride are visual only, so the view owns them. */
+  private lean = 0
+  private stride = 0
+
+  pose(hero: Hero, t: number, dt: number) {
+    const act = hero.action
+    const speed = Math.hypot(hero.vx, hero.vz)
+    this.lean += ((act.kind === 'dash' ? 1 : 0) - this.lean) * Math.min(1, dt * 22)
+    this.stride += speed * dt * 1.9
+    const h = {
+      stride: this.stride, dash: this.lean, gun: hero.shotWait,
+      swing: act.kind === 'swing' ? act.t : 1, combo: act.kind === 'swing' ? act.n : 0,
+    }
+    this.root.position.set(hero.x, 0, hero.z)
+    this.root.rotation.y = hero.facing
+    const down = act.kind === 'dead' ? Math.min(1, act.t * 2.4) : 0
+    this.root.rotation.z = down * 1.4
+    this.root.position.y = down * 0.25
+    // Blink while protected, so the safe window is readable.
+    this.root.visible = down > 0 || act.kind === 'dash' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
+    const run = act.kind === 'hurt' ? 0 : Math.min(1, speed / 6)
     const s = Math.sin(h.stride)
     this.legs[0].rotation.x = s * 0.95 * run
     this.legs[1].rotation.x = -s * 0.95 * run
     this.body.position.y = Math.abs(Math.cos(h.stride)) * 0.09 * run + Math.sin(t * 2.2) * 0.012 - h.dash * 0.22
-    this.body.rotation.x = run * 0.17 + h.dash * 0.55
+    this.body.rotation.x = run * 0.17 + h.dash * 0.55 - (act.kind === 'hurt' ? 0.5 : 0)
     const swinging = h.swing < 1
     const spin = h.combo === 2 ? 1 : 0
     const dir = h.combo === 1 ? -1 : 1
@@ -175,32 +199,4 @@ export class HeroView {
     p.needsUpdate = true
     this.cape.geometry.computeVertexNormals()
   }
-}
-
-export type FoeKind = 'drone' | 'wraith' | 'crawler'
-
-export function foeView(kind: FoeKind, color: string, glow: string) {
-  const g = new THREE.Group()
-  const mat = toon({ color, grime: 0.3 })
-  const hot = neon(glow, 2.6)
-  if (kind === 'drone') {
-    part(g, new THREE.OctahedronGeometry(0.42), mat, 0, 1.15, 0).scale.y = 1.25
-    part(g, new THREE.IcosahedronGeometry(0.17, 0), hot, 0, 1.17, 0.27)
-    part(g, new THREE.TorusGeometry(0.62, 0.045, 4, 10), mat, 0, 1.15, 0, [Math.PI / 2, 0, 0])
-    for (const s of [-1, 1]) part(g, box(0.07, 0.75, 0.2), mat, s * 0.62, 1.05, 0, [0, 0, s * 0.25])
-  } else if (kind === 'wraith') {
-    part(g, new THREE.ConeGeometry(0.5, 1.35, 7), mat, 0, 0.72, 0)
-    part(g, new THREE.ConeGeometry(0.27, 0.55, 6), mat, 0, 1.45, 0.05, [0.25, 0, 0])
-    part(g, box(0.24, 0.07, 0.07), hot, 0, 1.36, 0.22)
-    part(g, box(0.05, 0.05, 1.3), mat, 0.5, 0.9, 0.25, [-0.7, 0, 0])
-    part(g, box(0.05, 0.5, 0.2), hot, 0.5, 1.4, 0.75, [0.8, 0, 0])
-  } else {
-    part(g, new THREE.DodecahedronGeometry(0.46), mat, 0, 0.72, 0).scale.y = 0.75
-    part(g, new THREE.IcosahedronGeometry(0.16, 0), hot, 0, 0.76, 0.38)
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.5
-      part(g, box(0.09, 0.75, 0.09), mat, Math.sin(a) * 0.62, 0.36, Math.cos(a) * 0.62, [Math.cos(a) * -0.6, 0, Math.sin(a) * 0.6])
-    }
-  }
-  return g
 }

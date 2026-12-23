@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { ARENAS } from '../src/sim/arenas.ts'
+import { FOES } from '../src/sim/foes.ts'
+import { dist } from '../src/sim/math.ts'
+import { type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { step } from '../src/sim/step.ts'
+import { defaultTune } from '../src/sim/tune.ts'
+import { botRun } from './bots.ts'
+
+const tune = defaultTune()
+const arena = { radius: 30, front: 30, blockers: [] }
+const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 9, z: 3.1 }, attack: false, shoot: false, dash: false, ...o })
+
+function duel(kind: FoeKind, x = 5): Run {
+  const run = newRun(1, tune)
+  run.foes = [{ id: 99, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, flash: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
+  return run
+}
+function play(run: Run, seconds: number, input: (i: number) => Input = () => idle()) {
+  const events = []
+  for (let i = 0; i < seconds / STEP; i++) {
+    step(run, input(i), arena, tune)
+    events.push(...run.events)
+  }
+  return events
+}
+test('the same seed and inputs give the same run', () => {
+  assert.deepEqual(botRun(7, 0.7, 'crypt', 1), botRun(7, 0.7, 'crypt', 1))
+})
+
+test('every enemy hurts a hero who stands still', () => {
+  for (const kind of Object.keys(FOES) as FoeKind[]) {
+    const run = duel(kind)
+    play(run, 6)
+    assert.ok(run.hero.hp < tune.health, kind)
+  }
+})
+
+test('dashing as the strike lands avoids it', () => {
+  const run = duel('brute')
+  let dashed = false
+  const events = play(run, 2.2, () => {
+    const f = run.foes[0]
+    const now = !dashed && f.action.kind === 'windup' && f.action.t > FOES.brute.windup - 0.05
+    if (now) dashed = true
+    return idle({ dash: now, move: now ? { x: -1, z: 0 } : { x: 0, z: 0 } })
+  })
+  assert.ok(events.some((e) => e.type === 'strike'))
+  assert.equal(run.hero.hp, tune.health)
+})
+
+test('one press is one swing, and an early second press is remembered', () => {
+  const run = duel('brute', 20)
+  const swings = play(run, 1.2, (i) => idle({ attack: i === 0 || i === 20 })).filter((e) => e.type === 'swing')
+  assert.deepEqual(swings.map((e) => e.type === 'swing' && e.n), [0, 1])
+})
+
+test('a dash cancels a swing', () => {
+  const run = duel('brute', 20)
+  play(run, 0.1, (i) => idle({ attack: i === 0, dash: i === 8 }))
+  assert.equal(run.hero.action.kind, 'dash')
+})
+
+test('blade hits refill the gun', () => {
+  const run = duel('brute', 4.6)
+  run.hero.ammo = 0
+  play(run, 0.3, (i) => idle({ attack: i === 0 }))
+  assert.equal(run.hero.ammo, tune.ammoPerHit)
+})
+
+test('no more enemies attack at once than allowed', () => {
+  const run = newRun(3, tune)
+  run.foes = Array.from({ length: 12 }, (_, i) => ({ ...duel('husk').foes[0], id: i + 100, x: 3 + Math.sin(i) * 2, z: 3 + Math.cos(i) * 2 }))
+  for (let i = 0; i < 600; i++) {
+    step(run, idle(), arena, tune)
+    assert.ok(run.foes.filter((f) => f.action.kind === 'windup' || f.action.kind === 'strike').length <= tune.attackers)
+  }
+})
+
+test('click to move walks around the fire basin', () => {
+  const run = newRun(1, tune)
+  run.lull = 1e9
+  const goal = { x: -3.2, z: -3.2 }
+  for (let i = 0; i < 4 / STEP; i++) step(run, idle({ goto: goal }), ARENAS.crypt, tune)
+  assert.ok(dist(run.hero, goal) < 0.4)
+})

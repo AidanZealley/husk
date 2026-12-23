@@ -149,6 +149,7 @@ export function grass(points: [number, number, number][], albedo: string, seed: 
   })
   im.receiveShadow = true
   im.frustumCulled = false
+  im.renderOrder = 3 // after the hidden-hero outline, so grass never triggers it
   return im
 }
 

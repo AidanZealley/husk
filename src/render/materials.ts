@@ -96,6 +96,13 @@ export function toon(o: Opts = {}) {
 export const neon = (color: THREE.ColorRepresentation, power = 2.4) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) })
 
+/** Alpha-blended shader surface lying on the floor, for warnings. */
+export function decal(fragment: string, uniforms: Record<string, THREE.IUniform>) {
+  const m = additive(fragment, uniforms)
+  m.blendDst = THREE.OneMinusSrcAlphaFactor
+  return m
+}
+
 /** Additive shader surface that leaves the outline mask (alpha) untouched. */
 export function additive(fragment: string, uniforms: Record<string, THREE.IUniform> = {}, billboard = false) {
   return new THREE.ShaderMaterial({

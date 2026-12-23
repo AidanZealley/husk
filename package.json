@@ -4,13 +4,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "build": "vite build",
+    "smoke": "node tools/smoke.mjs",
+    "release": "node tools/release.mjs",
+    "live": "node tools/server.mjs"
   },
   "dependencies": {
+    "@fontsource/jersey-10": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "playwright-core": "1.65.1",
     "typescript": "^7.1.2",

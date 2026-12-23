@@ -3,34 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Art directions</title>
-<style>
-  * { box-sizing: border-box; margin: 0 }
-  html, body { height: 100%; overflow: hidden; background: #07061a; color: #e2e9f6; font: 14px/1.4 ui-monospace, 'SF Mono', Menlo, monospace }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; image-rendering: pixelated }
-  header { position: fixed; left: 24px; top: 20px; pointer-events: none; text-shadow: 0 2px 0 #0009 }
-  h1 { font-size: 20px; font-weight: 600 }
-  header p { opacity: .8 }
-  nav { position: fixed; right: 24px; top: 20px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-end }
-  nav div { display: flex; background: #0a0a18cc }
-  button { font: inherit; color: inherit; background: none; border: 0; padding: 8px 12px; cursor: pointer }
-  button:hover { background: #ffffff1a }
-  button:focus-visible { outline: 2px solid #fff; outline-offset: -2px }
-  button[aria-pressed=true] { background: #e2e9f6; color: #0a0a18 }
-  #help { position: fixed; left: 24px; bottom: 20px; pointer-events: none; text-shadow: 0 2px 0 #0009; opacity: .85 }
-  #help b { font-weight: 600; margin-left: 14px } #help b:first-child { margin-left: 0 }
-  .bare header, .bare nav, .bare #help { display: none }
-</style>
+<title>Husk</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23110d1f' d='M0 0h8v8H0z'/><path fill='%23f38335' d='M2 1h4v1H2zM1 2h6v3H1zM2 5h4v2H2z'/><path fill='%23110d1f' d='M2 3h1v1H2zM5 3h1v1H5zM3 6h2v1H3z'/></svg>">
+<link rel="stylesheet" href="/src/app/style.css">
 </head>
-<body>
+<body data-mode="title">
 <canvas></canvas>
-<header><h1 id="name"></h1><p id="desc"></p></header>
-<nav aria-label="Prototype options">
-  <div><button data-world="A">A</button><button data-world="B">B</button><button data-world="C">C</button></div>
-  <div><button data-rows="216">Chunky</button><button data-rows="360">Medium</button><button data-rows="540">Fine</button></div>
-  <div><button data-scheme="wasd">WASD</button><button data-scheme="click">Click to move</button></div>
-</nav>
-<p id="help"></p>
-<script type="module" src="/src/main.ts"></script>
+<div id="hurt"></div>
+
+<div id="hud">
+  <div id="hp" role="progressbar" aria-label="Health"><b></b><i></i></div>
+  <div id="ammo" aria-label="Gun charge"></div>
+  <p id="wave"></p>
+  <p id="left"></p>
+</div>
+<div id="banner" aria-live="polite"></div>
+<p id="update" hidden>New build ready. Refresh when you like.</p>
+
+<main id="title">
+  <h1>Husk</h1>
+  <p>The gods were machines. They are dead, and their congregation is not.</p>
+  <button id="begin" class="big">Descend</button>
+  <dl>
+    <div><dt>Move</dt><dd>WASD</dd></div>
+    <div><dt>Attack</dt><dd>Left click</dd></div>
+    <div><dt>Shoot</dt><dd>Right click</dd></div>
+    <div><dt>Dash</dt><dd>Space</dd></div>
+    <div><dt>Options</dt><dd>Esc</dd></div>
+  </dl>
+  <section><h2>What's new</h2><ul id="news"></ul><small id="version"></small></section>
+</main>
+
+<section id="dead">
+  <h1>You fell</h1>
+  <p id="result"></p>
+  <button id="again" class="big">Rise again</button>
+</section>
+
+<section id="options" aria-label="Options">
+  <header><h1>Paused</h1><button id="resume" class="big">Resume</button></header>
+  <div class="row"><h2>Place</h2><div id="arenas" class="choice"></div></div>
+  <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
+  <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
+  <div class="row"><h2>Volume</h2><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>
+  <form id="notes">
+    <label for="note"><h2>Tell Claude what felt off</h2></label>
+    <textarea id="note" rows="2" placeholder="Dash feels short. Brutes are too tanky."></textarea>
+    <div><button>Save note</button><span id="sent" role="status"></span></div>
+    <small>Your slider values and position in the run are saved with it.</small>
+  </form>
+  <h2>Tuning</h2>
+  <div id="tuning"></div>
+  <button id="reset">Reset tuning</button>
+</section>
+<script type="module" src="/src/app/main.ts"></script>
 </body>
 </html>

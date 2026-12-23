@@ -1,0 +1,104 @@
+import type { Vec } from './math.ts'
+import type { Tune } from './tune.ts'
+
+export const STEP = 1 / 120
+
+export type Arena = {
+  radius: number
+  /** How far toward the screen's bottom edge the floor extends. */
+  front: number
+  blockers: { x: number; z: number; r: number }[]
+}
+
+export type Input = {
+  move: Vec
+  /** Click-to-move destination. Used only when `move` is zero. */
+  goto: Vec | null
+  aim: Vec
+  attack: boolean
+  shoot: boolean
+  dash: boolean
+}
+
+export type HeroAction =
+  | { kind: 'free' }
+  | { kind: 'swing'; n: 0 | 1 | 2; t: number; hit: number[] }
+  | { kind: 'dash'; t: number; dir: Vec }
+  | { kind: 'hurt'; t: number }
+  | { kind: 'dead'; t: number }
+
+export type Hero = Vec & {
+  vx: number
+  vz: number
+  facing: number
+  hp: number
+  ammo: number
+  action: HeroAction
+  /** Seconds of safety left after being hit. */
+  safe: number
+  dashWait: number
+  shotWait: number
+  /** The latest press, held briefly so an early press still counts. */
+  buffer: { want: 'dash' | 'attack'; t: number } | null
+  combo: { next: 0 | 1 | 2; t: number }
+}
+
+export type FoeKind = 'husk' | 'acolyte' | 'brute'
+export type FoeAction = { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
+export type Foe = Vec & {
+  id: number
+  kind: FoeKind
+  vx: number
+  vz: number
+  facing: number
+  hp: number
+  flash: number
+  /** Time until this foe may attack again. */
+  wait: number
+  phase: number
+  action: FoeAction
+}
+export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: 'hero' | 'foe' }
+export type Orb = Vec & { id: number; t: number }
+
+export type RunEvent = Vec &
+  (
+    | { type: 'swing'; n: number }
+    | { type: 'hit'; dx: number; dz: number; foe: FoeKind; heavy: boolean }
+    | { type: 'kill'; dx: number; dz: number; foe: FoeKind }
+    | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
+    | { type: 'hurt'; dx: number; dz: number }
+    | { type: 'windup' | 'strike'; foe: FoeKind }
+    | { type: 'wave'; n: number }
+  )
+
+/** The whole state of a run. `step` is its only writer. */
+export type Run = {
+  seed: number
+  rng: number
+  time: number
+  /** Remaining freeze on impact. */
+  freeze: number
+  wave: number
+  /** Seconds until the next wave, once the floor is clear. */
+  lull: number
+  kills: number
+  nextId: number
+  hero: Hero
+  foes: Foe[]
+  shots: Shot[]
+  orbs: Orb[]
+  /** Emitted by the last `step` call. */
+  events: RunEvent[]
+}
+
+export function newRun(seed: number, tune: Tune): Run {
+  return {
+    seed, rng: seed, time: 0, freeze: 0, wave: 0, lull: 1.2, kills: 0, nextId: 1,
+    hero: {
+      x: 3.1, z: 3.1, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo,
+      action: { kind: 'free' }, safe: 0, dashWait: 0, shotWait: 0, buffer: null, combo: { next: 0, t: 0 },
+    },
+    foes: [], shots: [], orbs: [], events: [],
+  }
+}

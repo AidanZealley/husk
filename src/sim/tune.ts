@@ -1,0 +1,41 @@
+/** Every number worth feeling out by hand: [default, min, max]. The options panel builds its sliders from this. */
+export const TUNING = {
+  'Hero': {
+    moveSpeed: [6.4, 3, 10],
+    dashSpeed: [23, 12, 36],
+    dashTime: [0.15, 0.08, 0.3],
+    dashCooldown: [0.4, 0, 1.2],
+    health: [100, 40, 300],
+  },
+  'Blade': {
+    swingSpeed: [1, 0.5, 2],
+    reach: [2.7, 1.8, 4],
+    lunge: [5.5, 0, 14],
+    knockback: [7.5, 0, 20],
+    damage: [1, 0.5, 4],
+  },
+  'Impact': {
+    hitstop: [0.045, 0, 0.15],
+    shake: [1, 0, 2.5],
+  },
+  'Gun': {
+    boltDamage: [1, 0.3, 4],
+    shotGap: [0.15, 0.06, 0.5],
+    ammo: [8, 2, 20],
+    ammoPerHit: [1, 0, 4],
+  },
+  'Enemies': {
+    enemySpeed: [1, 0.4, 2],
+    warning: [1, 0.5, 2],
+    enemyDamage: [1, 0, 3],
+    crowd: [1, 0.4, 3],
+    attackers: [3, 1, 8],
+  },
+} as const
+
+type Groups = typeof TUNING
+export type TuneKey = { [G in keyof Groups]: keyof Groups[G] }[keyof Groups]
+export type Tune = Record<TuneKey, number>
+
+export const defaultTune = () =>
+  Object.fromEntries(Object.values(TUNING).flatMap((g) => Object.entries(g).map(([k, v]) => [k, v[0]]))) as Tune

@@ -1,0 +1,162 @@
+import type { RunEvent } from '../sim/run'
+
+/** Every sound is synthesised, so there are no files to load. */
+export class Sound {
+  private ctx?: AudioContext
+  private out!: GainNode
+  private noise!: AudioBuffer
+  private last = new Map<string, number>()
+  constructor(private volume: number) {}
+
+  /** Browsers only allow audio after a click or key press. */
+  start() {
+    if (this.ctx) return void this.ctx.resume()
+    const c = (this.ctx = new AudioContext())
+    this.out = c.createGain()
+    this.out.gain.value = this.volume
+    const squash = c.createDynamicsCompressor()
+    squash.threshold.value = -16
+    squash.ratio.value = 6
+    this.out.connect(squash).connect(c.destination)
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
+    const d = this.noise.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    this.drone()
+  }
+
+  setVolume(v: number) {
+    this.volume = v
+    if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
+  }
+
+  private drone() {
+    const c = this.ctx!
+    const low = c.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.value = 190
+    const g = c.createGain()
+    g.gain.value = 0.075
+    for (const f of [41.2, 41.5, 61.9, 82.1]) {
+      const o = c.createOscillator()
+      o.type = 'sawtooth'
+      o.frequency.value = f
+      o.connect(low)
+      o.start()
+    }
+    const sway = c.createOscillator()
+    const depth = c.createGain()
+    sway.frequency.value = 0.07
+    depth.gain.value = 90
+    sway.connect(depth).connect(low.frequency)
+    sway.start()
+    low.connect(g).connect(this.out)
+    const fire = c.createBufferSource()
+    fire.buffer = this.noise
+    fire.loop = true
+    fire.playbackRate.value = 0.35
+    const band = c.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 420
+    const fg = c.createGain()
+    fg.gain.value = 0.028
+    fire.connect(band).connect(fg).connect(this.out)
+    fire.start()
+  }
+
+  private envelope(level: number, length: number, delay = 0) {
+    const c = this.ctx!
+    const g = c.createGain()
+    const t = c.currentTime + delay
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(level, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    g.connect(this.out)
+    return { g, t }
+  }
+  private hiss(level: number, length: number, from: number, to: number, type: BiquadFilterType = 'bandpass', q = 1) {
+    const c = this.ctx!
+    const { g, t } = this.envelope(level, length)
+    const s = c.createBufferSource()
+    s.buffer = this.noise
+    const f = c.createBiquadFilter()
+    f.type = type
+    f.Q.value = q
+    f.frequency.setValueAtTime(from, t)
+    f.frequency.exponentialRampToValueAtTime(to, t + length)
+    s.connect(f).connect(g)
+    s.start(t, Math.random())
+    s.stop(t + length)
+  }
+  private tone(level: number, length: number, from: number, to: number, type: OscillatorType = 'sine', delay = 0) {
+    const c = this.ctx!
+    const { g, t } = this.envelope(level, length, delay)
+    const o = c.createOscillator()
+    o.type = type
+    o.frequency.setValueAtTime(from, t)
+    o.frequency.exponentialRampToValueAtTime(to, t + length)
+    o.connect(g)
+    o.start(t)
+    o.stop(t + length)
+  }
+
+  play(events: RunEvent[]) {
+    if (!this.ctx || this.ctx.state !== 'running') return
+    for (const e of events) {
+      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type
+      // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
+      if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
+      this.last.set(name, this.ctx.currentTime)
+      const v = 0.92 + Math.random() * 0.16
+      switch (name) {
+        case 'swing': {
+          const heavy = e.type === 'swing' && e.n === 2
+          this.hiss(heavy ? 0.5 : 0.32, heavy ? 0.32 : 0.17, 700 * v, heavy ? 2600 : 3400, 'bandpass', 1.4)
+          break
+        }
+        case 'hit': {
+          const heavy = e.type === 'hit' && e.heavy
+          this.hiss(0.5, 0.09, 3800 * v, 900, 'bandpass', 0.8)
+          this.tone(heavy ? 0.9 : 0.55, heavy ? 0.2 : 0.12, (heavy ? 170 : 220) * v, 55, 'triangle')
+          break
+        }
+        case 'kill-husk':
+        case 'kill-acolyte':
+          this.hiss(0.65, 0.24, 2400 * v, 240, 'lowpass')
+          this.tone(0.8, 0.22, 190 * v, 38, 'triangle')
+          this.tone(0.12, 0.3, 1250 * v, 620, 'square')
+          break
+        case 'kill-brute':
+          this.hiss(1, 0.9, 1800, 60, 'lowpass')
+          this.tone(1.1, 0.8, 120, 26)
+          this.tone(0.2, 0.7, 620, 90, 'sawtooth')
+          break
+        case 'dash': this.hiss(0.42, 0.2, 380 * v, 1700, 'bandpass', 0.7); break
+        case 'shot':
+          this.tone(0.3, 0.11, 1500 * v, 210, 'square')
+          this.hiss(0.25, 0.06, 5200, 1400, 'highpass')
+          break
+        case 'empty': this.tone(0.14, 0.05, 320, 240, 'square'); break
+        case 'cast': this.tone(0.22, 0.3, 260 * v, 760, 'sawtooth'); break
+        case 'spark': this.hiss(0.22, 0.08, 6000, 2400, 'highpass'); break
+        case 'hurt':
+          this.tone(0.95, 0.3, 150, 40, 'sawtooth')
+          this.hiss(0.55, 0.16, 1300, 260, 'lowpass')
+          break
+        case 'dead':
+          this.tone(1, 1.6, 220, 28, 'sawtooth')
+          this.hiss(0.7, 1.2, 900, 60, 'lowpass')
+          break
+        case 'heal': [523, 784].forEach((f, i) => this.tone(0.2, 0.28, f, f * 1.01, 'triangle', i * 0.07)); break
+        case 'windup-brute': this.tone(0.42, 0.85, 62, 190, 'sawtooth'); break
+        case 'windup-husk': this.tone(0.09, 0.22, 480 * v, 760, 'square'); break
+        case 'windup-acolyte': this.tone(0.1, 0.6, 520, 1050, 'sine'); break
+        case 'strike-brute':
+          this.tone(1.2, 0.5, 105, 28)
+          this.hiss(0.8, 0.35, 1500, 90, 'lowpass')
+          break
+        case 'strike-husk': this.hiss(0.2, 0.12, 1800 * v, 700); break
+        case 'wave': [98, 147, 196].forEach((f, i) => this.tone(0.3 - i * 0.06, 2, f, f * 0.995, 'triangle', i * 0.03)); break
+      }
+    }
+  }
+}
