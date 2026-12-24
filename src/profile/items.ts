@@ -75,18 +75,23 @@ export const takenWith = (armour: number) => NUMBERS.halved / (NUMBERS.halved + 
 // ------------------------------------------------------------------ materials, and what tempering takes
 
 /** What gear is tempered and traded with. Each is also the name of its count in the profile. */
-export const MATERIALS = ['ore', 'cores'] as const
+export const MATERIALS = ['ore', 'cores', 'hearts'] as const
 export type Material = (typeof MATERIALS)[number]
 export const isMaterial = (name: string): name is Material => (MATERIALS as readonly string[]).includes(name)
 export type Cost = Partial<Record<Material, number>>
-/** As in "10 ore" or "30 ore and 2 cores". */
-export const say = (cost: Cost) => MATERIALS.filter((m) => cost[m]).map((m) => `${cost[m]} ${m === 'cores' && cost[m] === 1 ? 'core' : m}`).join(' and ')
+const ONE: Record<Material, string> = { ore: 'ore', cores: 'core', hearts: 'heart' }
+/** What so many of them are called. */
+export const wordFor = (m: Material, n: number) => (n === 1 ? ONE[m] : m)
+/** As in "10 ore" or "60 ore, 3 cores and 1 heart". */
+export const say = (cost: Cost) => MATERIALS.filter((m) => cost[m]).map((m) => `${cost[m]} ${wordFor(m, cost[m]!)}`).join(', ').replace(/, (?=[^,]*$)/, ' and ')
 
 /** How far copies carry an item. One more than that is spare, and melts. */
 export const COPIED: Level = 3
 export const MELTS = 10
-/** What it takes to reach each temper, the same for every item. The last waits for hearts. */
-export const TEMPERS: Partial<Record<Level, Cost>> = { 2: { ore: 10 }, 3: { ore: 20 }, 4: { ore: 30, cores: 2 } }
+/** What it takes to reach each temper, the same for every item. */
+export const TEMPERS: Partial<Record<Level, Cost>> = { 2: { ore: 10 }, 3: { ore: 20 }, 4: { ore: 30, cores: 2 }, 5: { ore: 60, cores: 3, hearts: 1 } }
+/** What one heart can always be made from, so that bad luck has an end. */
+export const HEART: Cost = { cores: 6 }
 
 /** How deep the ruins go, and the might each stretch will ask for. Only the first is built. */
 export const DEPTHS = [

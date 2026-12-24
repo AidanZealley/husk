@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { armourOf, BARE, GIFTS, type Item, ITEMS, MATERIALS, nameOf, piecesOf, TEMPERS } from '../src/profile/items.ts'
+import { armourOf, BARE, GIFTS, HEART, type Item, ITEMS, MATERIALS, nameOf, piecesOf, TEMPERS } from '../src/profile/items.ts'
 import { apply, armour, equipped, everything, canPay, type Find, gainOf, isHaul, isHome, isWhole, might, newProfile, nextTemper, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { FIRST_ARMS } from '../src/render/arms/catalogue.ts'
 import { LEVELS, outfit, TOP } from '../src/render/gear/look.ts'
@@ -72,10 +72,22 @@ test('tempering checks the cost, pays it and raises the item in one go', () => {
   for (const to of [2, 3, 4]) { p = apply(p, sword); assert.equal(p.owned['weapon/worn'], to) }
   assert.deepEqual([p.ore, p.cores], [0, 0])
   refuses({ ...p, ore: 999, cores: 99 }, sword)
+  p = apply({ ...p, ore: 60, cores: 3, hearts: 1 }, sword)
+  assert.deepEqual([p.owned['weapon/worn'], p.ore, p.cores, p.hearts], [TOP, 0, 0, 0])
+  refuses({ ...p, ore: 999, cores: 99, hearts: 9 }, sword)
   refuses(rich(30 + 30, 1), { type: 'temper', item: 'helm/hound' })
   refuses({ ...rich(99, 1), owned: { ...newProfile().owned, 'weapon/worn': 3 } }, sword)
   assert.ok(equipped(apply(rich(10), sword)).strength.weapon > equipped(rich(10)).strength.weapon)
   assert.equal(equipped(apply(rich(10), sword)).look.level, 2, 'the first thing raised is seen at once')
+})
+
+test('six cores make a heart, at home and never with fewer', () => {
+  const p = { ...newProfile(), cores: 13 }
+  refuses({ ...p, cores: 5 }, { type: 'heart' })
+  refuses(apply(p, { type: 'begin', dive: dive(7) }), { type: 'heart' })
+  const two = apply(apply(p, { type: 'heart' }), { type: 'heart' })
+  assert.deepEqual(two, { ...p, cores: 1, hearts: 2 })
+  refuses(two, { type: 'heart' })
 })
 
 test('nothing can be tempered with a dive in progress', () => {
@@ -137,9 +149,10 @@ test('no sequence of events loses a find or material, or lowers temper, armour o
     const s = { rng: seed }
     const pick = <T>(all: readonly T[]) => all[Math.floor(random(s) * all.length)]
     let p = apply(newProfile(), { type: 'begin', dive: dive(seed) })
-    /** Everything handed over so far, counted in ore: a copy or a step of temper is worth ten, however it was paid for. Cores are counted apart. */
+    /** Everything handed over so far, counted in ore: a copy or a step of temper is worth ten, however it was paid for. Cores are counted apart, and a heart as the six it is made from. */
     const steps = (level: number) => 10 + (level > 1 ? 10 : 0) + (level > 2 ? 10 : 0)
     const total = (q: Profile) => Object.values(q.owned).reduce((a, b) => a + steps(b), 0) + q.bag.length * 10 + q.ore
+    const cored = (q: Profile) => q.cores + q.hearts * HEART.cores!
     for (let i = 0; i < 400; i++) {
       const event = pick<() => ProfileEvent>([
         // Few places, so that repeated finds are common.
@@ -150,17 +163,20 @@ test('no sequence of events loses a find or material, or lowers temper, armour o
         () => ({ type: 'enter', dive: dive(seed) }),
         () => ({ type: 'find', find: { id: `${seed}:hall:${pick(MATERIALS)}-${Math.floor(random(s) * 60)}`, item: pick(MATERIALS), n: 1 + Math.floor(random(s) * 9) } }),
         () => ({ type: 'temper', item: pick(ITEMS) }),
+        () => ({ type: 'heart' }),
         () => ({ type: 'temper', item: pick(ITEMS.filter((item) => p.owned[item])) }),
         () => (random(s) < 0.8 ? { type: 'temper', item: 'weapon/worn' } : { type: random(s) < 0.5 ? 'end' : 'begin', dive: dive(seed) } as ProfileEvent),
       ])()
       // Frozen, so changing a profile in place would throw.
       for (const o of [p, p.owned, p.bag, p.shown, p.dive?.found]) Object.freeze(o)
       const next = apply(p, event)
-      if (event.type === 'find') assert.equal(total(next) + next.cores, total(p) + p.cores + (next === p ? 0 : isHaul(event.find) ? event.find.n : 10))
+      if (event.type === 'find') {
+        assert.equal(total(next) + next.cores + next.hearts, total(p) + p.cores + p.hearts + (next === p ? 0 : isHaul(event.find) ? event.find.n : 10))
+      } else if (event.type === 'heart') assert.deepEqual([total(next), cored(next), next === p], [total(p), cored(p), !isHome(p) || p.cores < 6])
       else if (event.type === 'temper') {
         const step = nextTemper(p, event.item)
         if (!step || !isHome(p) || !canPay(p, step.cost)) assert.equal(next, p)
-        else assert.deepEqual([p.ore - next.ore, p.cores - next.cores, next.owned[event.item]], [TEMPERS[step.to]!.ore ?? 0, TEMPERS[step.to]!.cores ?? 0, p.owned[event.item] + 1])
+        else assert.deepEqual([p.ore - next.ore, p.cores - next.cores, p.hearts - next.hearts, next.owned[event.item]], [TEMPERS[step.to]!.ore ?? 0, TEMPERS[step.to]!.cores ?? 0, TEMPERS[step.to]!.hearts ?? 0, p.owned[event.item] + 1])
       } else assert.equal(total(next), total(p), 'keeping moves or melts, and never drops')
       assert.ok(MATERIALS.every((m) => next[m] >= 0))
       for (const [item, level] of Object.entries(p.owned)) assert.ok(next.owned[item] >= level && LEVELS.includes(next.owned[item]), event.type)

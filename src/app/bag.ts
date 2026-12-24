@@ -1,8 +1,8 @@
 import { cellOf, SHEET } from '../render/icons'
 import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
 import { TEMPER } from '../render/temper'
-import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith } from '../profile/items'
-import { armour, canPay, equipped, type Find, type Gain, gainOf, isHome, isWhole, might, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
+import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, HEART, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith, wordFor } from '../profile/items'
+import { armour, canMakeHeart, canPay, equipped, type Find, type Gain, gainOf, isHome, isWhole, might, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
 import { TROVES } from '../sim/loot'
 import { $, el } from './page'
 
@@ -19,8 +19,8 @@ export function icon(item: Item | Material) {
 }
 /** What picking something up means: a first one, steps up in temper, or ore once it melts. */
 export const newsOf = ({ from, to, ore }: Gain) => (!from ? 'New' : to === from ? `${ore} ore` : `+${to - from}`)
-/** What there is of each material, as a picture and a number. */
-export const purse = (p: Profile) => MATERIALS.map((m) => el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), m === 'cores' && p[m] === 1 ? 'core' : m))
+/** What there is of each material, as a picture and a number. Hearts only show once there is one. */
+export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p[m]).map((m) => el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), wordFor(m, p[m])))
 const pips = (level: number) => el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b')))
 /** A name that says what it is, where there is no room for two. */
 export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
@@ -257,7 +257,7 @@ export class Bag {
     const p = this.profile
     const level = p.owned[item]
     const next = nextTemper(p, item)
-    if (!next) return [el('p', { className: 'dim', textContent: level < 5 ? 'As far as any smith can take it, for now.' : '' }), el('div', { className: 'choice' }, main)]
+    if (!next) return [el('p', { className: 'dim', textContent: 'As far as anything can be taken.' }), el('div', { className: 'choice' }, main)]
     const { to, cost } = next
     const percent = (n: number) => `${Math.round((n - 1) * 100)}%`
     const gain = isArm(item) ? `damage +${percent(damageOf(level))} to +${percent(damageOf(to))}` : `armour ${armourOf(item, level)} to ${armourOf(item, to)}`
@@ -265,10 +265,15 @@ export class Bag {
     const ready = this.ready(item)
     const b = this.button('temper', { className: 'temper', onclick: () => { if (ready) this.do({ type: 'temper', item }) } }, `Temper to ${to}`, el('small', { textContent: say(cost) }))
     b.ariaDisabled = String(!ready)
-    const why = ready ? '' : !isHome(p) ? 'Wait until you are home from this dive.' : 'You need more for that.'
+    const short = MATERIALS.filter((m) => p[m] < (cost[m] ?? 0)).map((m) => say({ [m]: cost[m]! - p[m] }))
+    const why = ready ? '' : !isHome(p) ? 'Wait until you are home from this dive.' : `You need ${short.join(' and ')} more.`
+    // Offered only where a heart is what is missing. It says what it takes before there is enough, because that is something to save for.
+    const hearts = !!cost.hearts && p.hearts < cost.hearts
+    const make = this.button('heart', { className: 'heart', onclick: () => { if (canMakeHeart(p)) this.do({ type: 'heart' }) } }, 'Make a heart', el('small', { textContent: say(HEART) }))
+    make.ariaDisabled = String(!canMakeHeart(p))
     return [
       el('p', { className: 'gains' }, `Temper ${to}: `, el('span', { className: 'better', textContent: `${gain}, might ${mightOf(item, level)} to ${mightOf(item, to)}.` }), turns ? ` All you wear turns ${TEMPER[to].name.toLowerCase()}.` : '', why && ` ${why}`),
-      el('div', { className: 'choice' }, b, main),
+      el('div', { className: 'choice' }, b, ...(hearts ? [make] : []), main),
     ]
   }
 }

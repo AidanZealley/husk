@@ -8,7 +8,7 @@ import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stand
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { MotionWay } from '../render/motions'
 import { GUNS } from '../sim/weapons'
-import { type Item, kindOf, type Material, nameOf, say } from '../profile/items'
+import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
 import { NEWS } from './news'
@@ -26,7 +26,7 @@ export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' 
 export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
 /** So much of a material. */
 export type Stuff = { item: Material; n: number }
-const stuffOf = ({ item, n }: Stuff) => (item === 'ore' ? 'Ore' : n === 1 ? 'Core' : 'Cores')
+const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)

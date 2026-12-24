@@ -96,7 +96,7 @@ export type Orb = Vec & { id: number; t: number; /** Lying about since the start
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
 export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number; /** How much of it there is. Only materials say. */ n?: number }
 /** A find and where it comes from: it lies there from the start, or the last of a group drops it. */
-export type Placed = Find & { at: Vec; after?: number; /** What a dungeon was fought for. */ prize?: true }
+export type Placed = Find & { at: Vec; after?: number; /** What a dungeon was fought for, or a heart. */ prize?: true }
 export type LyingFind = Placed & {
   now:
     /** The group that has it still stands. */
