@@ -111,7 +111,7 @@ if (what === 'places') {
   if (folder) await mkdir(folder, { recursive: true })
   await Promise.all(['open', 'deep'].map(async (place) => {
     // Turned up in the files, by as much for every one of them.
-    for (const { name, loud, small, data } of await (await open()).evaluate(([place, gain]) => sounds.quiet(place, gain), [place, folder ? 4 : 0])) {
+    for (const { name, loud, small, data } of await (await open()).evaluate(([place, gain]) => sounds.quiet(place, gain), [place, folder ? 2 : 0])) {
       console.log(`${place} ${name}`.padEnd(12), n(loud, 1), 'LUFS, on a small speaker', n(small, 1))
       if (folder) execFileSync(ffmpeg, ['-v', 'error', '-y', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '128k', join(folder, `${place}-quiet-${name}.mp3`)], { input: wavOf(Buffer.from(data, 'base64')) })
     }
