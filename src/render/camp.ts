@@ -34,6 +34,10 @@ const MODELS: Record<Person, Model> = {
   },
 }
 const SHOULDER = 1.42
+/** Seconds from one blow of the smith to the next, and how far through them the hammer lands. */
+const [BLOW, LANDS] = [1.5, 0.71]
+/** Whether the hammer came down between two moments. */
+export const rang = (before: number, now: number) => Math.floor(now / BLOW - LANDS) > Math.floor(before / BLOW - LANDS)
 const [M, C, UP, P, S, Q, ACROSS] = [new THREE.Matrix4(), new THREE.Color(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 0, 0)]
 const count = (part: keyof Model) => PEOPLE.reduce((n, { id }) => n + MODELS[id][part].length, 0)
 
@@ -76,8 +80,8 @@ export class CampMark {
   tick(time: number) {
     if (!this.solid.visible) return
     // Slowly up, then down at once, and a moment's rest on the iron.
-    const t = (time / 1.5) % 1
-    const lift = t < 0.62 ? Math.sin((t / 0.62) * (Math.PI / 2)) : Math.max(0, 1 - (t - 0.62) / 0.09)
+    const t = (time / BLOW) % 1
+    const lift = t < 0.62 ? Math.sin((t / 0.62) * (Math.PI / 2)) : Math.max(0, 1 - (t - 0.62) / (LANDS - 0.62))
     Q.setFromAxisAngle(ACROSS, 0.28 - lift * 1.25)
     for (const { from, at, boxes } of this.arms) boxes.forEach(([x, y, z, w, h, d], i) => this.solid.setMatrixAt(from + i, M.compose(P.set(x, y, z).applyQuaternion(Q).add(at), Q, S.set(w, h, d))))
     this.solid.instanceMatrix.needsUpdate = true

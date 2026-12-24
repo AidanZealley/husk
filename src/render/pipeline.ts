@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PLAY_HEIGHT } from './framing'
 import { F, R, U } from './view'
 import { DANGER, NOISE, shared } from './materials'
 import { lit } from './temper'
@@ -17,8 +18,7 @@ export type Look = {
 
 /** The layer for things floors do not reflect, such as marks that are for the player only. */
 export const UNREFLECTED = 1
-/** World units visible from top to bottom during play. */
-export const PLAY_HEIGHT = 13
+export { PLAY_HEIGHT }
 const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
 const MAX_PALETTE = 128
 const hex = (s: string) => s.trim().split(/\s+/)
@@ -268,6 +268,11 @@ export class Pipeline {
     const k = innerHeight / this.height
     const p = new THREE.Vector3(x, 0, z).sub(focus)
     return [innerWidth / 2 + p.dot(R) * k, innerHeight / 2 - p.dot(U) * k]
+  }
+
+  /** Window pixels up to something that is this share of the window high in ordinary play, for words that float over a body. */
+  rise(share: number) {
+    return (innerHeight * share * PLAY_HEIGHT) / this.height
   }
 
   private run(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {

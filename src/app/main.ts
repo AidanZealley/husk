@@ -18,7 +18,7 @@ import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunE
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import { Bag, purse } from './bag'
-import { echoOf } from './combat/style'
+import { acousticsOf } from './combat/style'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import { $, post, stale } from './page'
@@ -34,13 +34,13 @@ import { type Mode, UI } from './ui'
 
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
-motion.way = settings.motion
+Object.assign(motion, { way: settings.motion, low: settings.low })
 exalted.way = settings.exalted
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
 const menu = new Menu()
-const sound = new Sound(settings.volume, settings.blows)
+const sound = new Sound(settings.volume, settings.blows, settings.ambience)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
 const signs = new Signs(pipe)
@@ -99,7 +99,7 @@ function offer() {
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, stage.seen(run))
+  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
@@ -159,7 +159,7 @@ function play(next: Run, of: Dive | null) {
   dive = of
   controls.release()
   openWorld(run.area.world, run.heroes.length)
-  sound.enter(echoOf(run.area))
+  sound.enter(acousticsOf(run.area))
   stage.enter(run.area, me())
   if (!isEndless(run.area)) ui.banner(run.area.name)
 }
@@ -167,17 +167,16 @@ function play(next: Run, of: Dive | null) {
 function keep() {
   if (dive && !partner && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune, ME) })
 }
-/** The hero on show just got better: light, sparks and the bell a dungeon's prize has, since the bag is silent otherwise. */
-function cheer(top = false) {
+/**
+ * The hero on show just got better: light, sparks and a sound of its own, since the bag is silent otherwise. Something bought has the bell of a
+ * dungeon's prize, and so has the last temper, a moment after the hammer, when its light comes. That is the biggest thing that happens here.
+ */
+function cheer(how: 'forged' | 'bought' | 'exalted') {
   const at = { x: portrait.spot.x, z: portrait.spot.z }
-  const ring = () => sound.play([{ type: 'drop', prize: true, ...at }], { ...me(), ...at })
-  // The last temper is the biggest thing that happens here: five rising notes as the light gathers, and the bell as it comes.
-  if (top) {
-    sound.play([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }], { ...me(), ...at })
-    return stage.exalt(ring)
-  }
+  const heard = (type: 'forged' | 'bell') => sound.play([type === 'forged' ? { type, ...at } : { type: 'drop', prize: true, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
+  heard(how === 'bought' ? 'bell' : 'forged')
+  if (how === 'exalted') return stage.exalt(() => heard('bell'))
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
-  ring()
 }
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
@@ -242,22 +241,23 @@ function openWorld(id: Run['area']['world'], heroes: number) {
 }
 
 const ui: UI = new UI(settings, {
-  carryOn: () => { sound.start(); carryOn() },
-  begin: () => { sound.start(); start('playing') },
-  descend: (id, beside) => { sound.start(); descend(id, beside) },
+  carryOn: () => { carryOn(); sound.start() },
+  begin: () => { start('playing'); sound.start() },
+  descend: (id, beside) => { descend(id, beside); sound.start() },
   again: () => (dive ? descend(dive.id, !!partner) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
   bag: () => openBag(),
-  camp: () => { sound.start(); goHome() },
+  camp: () => { goHome(); sound.start() },
   talk,
   leave: closeBag,
   change() {
     saveSettings(settings)
-    motion.way = settings.motion
+    Object.assign(motion, { way: settings.motion, low: settings.low })
     exalted.way = settings.exalted
     sound.setVolume(settings.volume)
+    sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)
     pipe.setRows(settings.rows)
     // Positions from one arena mean nothing in another. A dive and the camp are not in an arena, so they carry on.
@@ -283,10 +283,10 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const bag = new Bag(record, cheer)
-const trade = new Trade(record, () => cheer())
+const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
+const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
@@ -327,8 +327,8 @@ addEventListener('keydown', (e) => {
 })
 // A controller that runs flat or drops out should not cost the run.
 addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot && controls.device === 'pad') setMode('paused') })
-// A run begun with a controller may start silent, because browsers want a click or a key before any sound.
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.wake())
+// A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
 const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', bag: '#bag', trade: '#trade', dead: '#dead', done: '#done' }
 function usePad(now: number) {
@@ -398,7 +398,7 @@ function advance(steps: number) {
     if (lost(2)) start('title', 0.95)
     return
   }
-  hear(...events.filter((e) => audible(e)).map((e) => (e.type === 'up' ? { ...e, type: 'heal' as const } : e.type === 'down' || e.type === 'lost' ? { ...e, type: 'dead' as const } : e)))
+  hear(...events)
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
     if (e.type === 'find') {
@@ -423,8 +423,6 @@ function advance(steps: number) {
 }
 /** Whether it has been over for this long. Whoever died last ended it. */
 const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
-/** What someone else presses is not worth hearing, only what comes of it. */
-const audible = (e: RunEvent) => !('hero' in e) || e.hero === ME || e.hero === undefined || !['swing', 'empty', 'dash', 'heal', 'hurt'].includes(e.type)
 /** Where a point on the floor is in the window, for tools/poses.mjs. */
 const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
 /** Steps the game by hand and draws the result, for tools/poses.mjs. Without an input, the bot plays. No seconds at all redraws the same moment. */

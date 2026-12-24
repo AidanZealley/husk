@@ -1,3 +1,4 @@
+import * as THREE from 'three'
 import type { WeaponId } from '../sim/weapons'
 import { BY_HAND, FROM_CLIPS, type Way } from './strides'
 import { all, FLAT, HILT, lead, type Move, type Pose, type Ready, slowOut, type Stance, STANCES } from './swings'
@@ -78,14 +79,6 @@ const DOWN_AND_UP: Move[] = [
 // The key poses were read by `tools/clip.mjs` from the Universal Animation Library 1 and 2 by Quaternius, public domain (CC0 1.0), and then
 // fitted to our figure and timing: https://opengameart.org/content/universal-animation-library and .../universal-animation-library-2
 
-/** Side on, gun arm ahead and the sword drawn back beside the ribs. From `Sword_Idle`. */
-const DRAWN: Ready = {
-  calm: { hipX: 0, hipY: .93, hipZ: -.05, spread: .2, step: .2, hipYaw: -.42, twist: -.26, tilt: .03, lean: .05, roll: -.05, look: .18, az: -.4, el: .14, edge: .3, grip: 0, px: -.2, py: -.4, pz: -.06, offX: .4, offY: 1, offZ: .24 },
-  tense: { hipX: 0, hipY: .84, hipZ: -.08, spread: .23, step: .26, hipYaw: -.52, twist: -.36, tilt: .04, lean: .14, nod: -.06, roll: -.08, look: .24, az: -.34, el: .16, edge: .3, grip: 0, px: -.22, py: -.32, pz: -.1, offX: .32, offY: 1.12, offZ: .42 },
-  shift: { hipX: .045, hipZ: .09, tilt: .05, roll: -.05, lean: .04, hipYaw: .08, twist: .07, look: -.04, az: .05, el: -.05, pz: .03, offY: -.02, offZ: .03, heel: -.16 },
-  beat: [3.9, 2],
-  reach: [1, .9],
-}
 /** Round with the whole body, back the other way at full stretch, then a leaping turn into the floor. From `Sword_Regular_A`, `_B` and `_C`. */
 const ROUND: Move[] = [
   {
@@ -131,15 +124,46 @@ const ROUND: Move[] = [
   },
 ]
 
-const set = (stride: Way, ready: Ready, carry: Partial<Pose>, swing: number, moves: Move[]): Motion => ({
-  stride, stances: { ...STANCES, sword: { ...sword, ready, carry, swing, moves, dash: { ...sword.dash, ...carry, el: 0, px: carry.px! - .06, pz: carry.pz! - .1 } } },
-})
-const MOTIONS: Record<Exclude<MotionWay, 'now'>, Motion> = {
-  a: set(BY_HAND, GUARD, { az: -.14, el: .16, edge: .3, grip: 0, px: -.16, py: -.47, pz: .06 }, .42, DOWN_AND_UP),
-  b: set(FROM_CLIPS, DRAWN, { az: -.36, el: .2, edge: .4, grip: 0, px: -.2, py: -.44, pz: -.04 }, .55, ROUND),
+/** How many degrees the blade points down at rest: the one thing about it still on trial. */
+export const LOWS = [15, 25, 35] as const
+export type Low = (typeof LOWS)[number]
+type Rest = { ready: Ready; carry: Partial<Pose>; swing: number }
+
+/**
+ * The plain idle, `Idle_Loop`: upright on straight legs, breathing, with both arms hanging. The clip made for a sword, `Sword_Idle`, is a
+ * crouch, and seen from above on a body as short in the leg as ours a crouch hides the legs and the neck.
+ */
+const plain = (low: Low, hand: Partial<Pose>, carry: Partial<Pose>, swing: number): Rest => {
+  const upright: Partial<Pose> = { hipX: 0, hipY: .985, hipZ: -.03, spread: .2, step: .2, hipYaw: -.233, twist: .02, lean: .01, roll: -.02, tilt: .012, look: .06, nod: -.05 }
+  const el = -THREE.MathUtils.degToRad(low)
+  return {
+    ready: {
+      calm: { ...upright, az: -.2, el, edge: .3, grip: 0, px: -.2, ...hand, offX: .4, offY: .87, offZ: .03 },
+      // Only a little readier: a bent elbow, and the weight coming forward.
+      tense: { ...upright, hipY: .975, lean: .05, az: -.12, el: el + .1, edge: .3, grip: 0, px: -.2, ...hand, pz: hand.pz! + .06, offX: .38, offY: .96, offZ: .14 },
+      // The clip hardly sways, which is lost on a hero forty pixels tall, so this is eight times as far.
+      shift: { hipX: .032, tilt: .03, roll: -.03, twist: .02, look: -.01, heel: -.05 },
+      beat: [5, 3.4],
+      reach: [1, .8],
+      breath: [2.5, { hipY: -.004, lean: .019, roll: -.004, az: -.01, el: -.025, pz: .016, offY: -.008, offZ: .015 }],
+    },
+    carry: { edge: .35, grip: 0, px: -.2, ...carry },
+    swing,
+  }
 }
 
-/** The one place that says which way is being tried. The page sets it from its settings. */
-export const motion: { way: MotionWay } = { way: 'now' }
+const set = (stride: Way, { ready, carry, swing }: Rest, moves: Move[]): Motion => ({
+  stride, stances: { ...STANCES, sword: { ...sword, ready, carry, swing, moves, dash: { ...sword.dash, ...carry, el: 0, px: carry.px! - .06, pz: carry.pz! - .1 } } },
+})
+const A = set(BY_HAND, { ready: GUARD, carry: { az: -.14, el: .16, edge: .3, grip: 0, px: -.16, py: -.47, pz: .06 }, swing: .42 }, DOWN_AND_UP)
+const B: Record<Low, Motion> = {
+  15: set(FROM_CLIPS, plain(15, { py: -.53, pz: -.01 }, { az: -.09, el: .18, py: -.45, pz: 0 }, .45), ROUND),
+  25: set(FROM_CLIPS, plain(25, { py: -.415, pz: -.12 }, { az: .05, el: .28, py: -.35, pz: .01 }, .36), ROUND),
+  // Any lower and the point is in the floor, for the sword is as long as the hero is tall. The elbow has to bend for this much.
+  35: set(FROM_CLIPS, plain(35, { py: -.095, pz: .11 }, { az: .05, el: .3, py: -.26, pz: .37 }, .37), ROUND),
+}
+
+/** The one place that says which way is being tried, and how far down the blade points at rest under B. The page sets both from its settings. */
+export const motion: { way: MotionWay; low: Low } = { way: 'now', low: 25 }
 /** The set being tried, or nothing for how the hero moved before, which is still in `hero.ts` and `swings.ts`. */
-export const motionOf = (): Motion | null => (motion.way === 'now' ? null : MOTIONS[motion.way])
+export const motionOf = (): Motion | null => (motion.way === 'now' ? null : motion.way === 'a' ? A : B[motion.low])

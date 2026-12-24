@@ -15,7 +15,7 @@ export class Controls {
   device: 'keys' | 'pad' = 'keys'
   private keys = new Set<string>()
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, left: false, right: false }
-  /** The last press was a finger's. It has no keys to walk with, so wherever it presses, the hero goes. */
+  /** The last press was a finger's, and no key since. A finger has no keys to walk with, so wherever it presses, the hero goes. */
   private finger = false
   /** Presses since the last step, so a tap shorter than a frame still counts. */
   private tapped = { attack: false, dash: false }
@@ -31,6 +31,7 @@ export class Controls {
       if (e.repeat) return
       this.use('keys')
       this.keys.add(e.code)
+      this.finger = false
       if (e.code === 'Space') this.tapped.dash = true
     })
     addEventListener('keyup', (e) => this.keys.delete(e.code))

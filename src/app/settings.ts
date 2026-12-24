@@ -3,14 +3,14 @@ import { BUILD } from '../render/frame'
 import type { ArenaId } from '../sim/arenas'
 import type { Grade } from '../sim/dungeon'
 import { defaultTune, type Tune } from '../sim/tune'
-import type { MotionWay } from '../render/motions'
+import type { MotionWay, Low } from '../render/motions'
 import type { ExaltedWay } from '../render/temper'
 import type { CombatSound } from './sound'
 
-export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; /** How combat sounds, only until one is chosen. It was called `combat` before there were layers, so that everyone starts on them. */ blows: CombatSound; /** How many heads tall the hero is. */ build: number; /** Of the dungeon in the next dive, for trying them out. */ grade: Grade; /** Which way of moving is being tried. Goes when the trial does. */ motion: MotionWay; /** Which look of temper 5 is being tried. Goes when that trial does. */ exalted: ExaltedWay; tune: Tune }
+export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; /** How loud the bed of each place is, beside everything else. */ ambience: number; /** How combat sounds, only until one is chosen. It was called `combat` before there were layers, so that everyone starts on them. */ blows: CombatSound; /** How many heads tall the hero is. */ build: number; /** Of the dungeon in the next dive, for trying them out. */ grade: Grade; /** Which way of moving is being tried. Goes when the trial does. */ motion: MotionWay; /** How many degrees the blade points down at rest under B, while that is being chosen. */ low: Low; /** Which look of temper 5 is being tried. Goes when that trial does. */ exalted: ExaltedWay; tune: Tune }
 const KEY = 'husk.settings'
 const defaults = (): Settings => ({
-  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, blows: 'layered', build: BUILD.base, grade: 'low', motion: 'b', exalted: 'b', tune: defaultTune(),
+  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, ambience: 0.5, blows: 'layered', build: BUILD.base, grade: 'low', motion: 'b', low: 25, exalted: 'b', tune: defaultTune(),
   ...(PREVIEW && { rows: 540 }),
 })
 

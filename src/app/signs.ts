@@ -36,7 +36,7 @@ export class Signs {
       const [x, y] = this.pipe.locate(at.x, at.z, stage.focus)
       p.hidden = x < -100 || y < -100 || x > innerWidth + 100 || y > innerHeight + 200
       // Above a door, which is taller than a find.
-      const up = Math.round(y - innerHeight * (kind === 'find' ? 0.13 : 0.18))
+      const up = Math.round(y - this.pipe.rise(kind === 'find' ? 0.13 : 0.18))
       // The camp is small enough that nobody in it should go without a name.
       p.style.transform = `translate(${Math.round(x)}px, ${isCamp(run.area) ? Math.max(p.offsetHeight + 8, up) : up}px) translate(-50%, -100%)`
     })
@@ -53,7 +53,7 @@ export class Signs {
     if (say.textContent !== PERSONS[who.id].does) say.textContent = PERSONS[who.id].does
     const [x, y] = this.pipe.locate(who.at.x, who.at.z, stage.focus)
     const half = button.offsetWidth / 2 + 8
-    button.style.transform = `translate(${Math.round(Math.max(half, Math.min(innerWidth - half, x)))}px, ${Math.round(Math.max(button.offsetHeight + 8, y - innerHeight * 0.23))}px) translate(-50%, -100%)`
+    button.style.transform = `translate(${Math.round(Math.max(half, Math.min(innerWidth - half, x)))}px, ${Math.round(Math.max(button.offsetHeight + 8, y - this.pipe.rise(0.23)))}px) translate(-50%, -100%)`
   }
 
   /** What a way down says of the dungeon under it, and the button that takes it. Not during a fight, which it would cover. */

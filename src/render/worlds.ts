@@ -25,7 +25,7 @@ export type Built = {
   unmirrored: THREE.Object3D[]
   tick(t: number): void
   /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `shows` says what has been seen. */
-  shift?: { enter(area: Area): void; follow(run: Run, focus: THREE.Vector3, dt: number): void; shows(p: Vec): boolean }
+  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number): void; shows(p: Vec): boolean }
 }
 
 const hex = (s: string) => s.trim().split(/\s+/)

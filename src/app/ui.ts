@@ -7,7 +7,7 @@ import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import type { MotionWay } from '../render/motions'
+import { type Low, LOWS, type MotionWay } from '../render/motions'
 import type { ExaltedWay } from '../render/temper'
 import { GUNS } from '../sim/weapons'
 import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
@@ -48,6 +48,7 @@ export class UI {
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
+    this.choice<Low>('#low', LOWS.map((n) => [n, `${n}°`]), () => settings.low, (v) => { settings.low = v })
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
@@ -55,9 +56,11 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
     $('#talk').onclick = () => hooks.talk()
-    const volume = $<HTMLInputElement>('#volume')
-    volume.value = String(settings.volume)
-    volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
+    for (const id of ['volume', 'ambience'] as const) {
+      const slider = $<HTMLInputElement>(`#${id}`)
+      slider.value = String(settings[id])
+      slider.oninput = () => { settings[id] = Number(slider.value); hooks.change() }
+    }
     this.sliders()
     $('#begin').onclick = () => hooks.begin()
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId, 'partner' in b.dataset)
