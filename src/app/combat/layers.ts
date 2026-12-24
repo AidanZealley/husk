@@ -1,4 +1,5 @@
 import type { Cue } from './cues'
+import type { Take, Tapes } from './style'
 
 /** One plain source with one simple shape. A sound is a few of these at once, written as numbers so that making it can wait. */
 export type Layer = {
@@ -56,10 +57,6 @@ export type Kit = {
   metal(o: Metal): Voice
   cry(o: Cry): Voice
 }
-
-/** One version of a sound, and where it lies among the others of its kind. */
-export type Take = { sound: AudioBuffer; at: number; length: number }
-export type Tapes = Map<string, Take[]>
 
 const lengthOf = ({ after = 0, attack = 0.001, hold = 0, fall }: Layer) => after + attack + hold + fall * 6.5
 

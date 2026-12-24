@@ -1,0 +1,25 @@
+# Where the recordings come from
+
+Every recording on `tape.mp3` is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 December 2026. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+
+| Folder | What | By |
+| --- | --- | --- |
+| `clips/punches` | [37 hits/punches](https://opengameart.org/content/37-hitspunches) | Independent.nu, sent in by qubodup |
+| `clips/wet` | [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | Independent.nu, sent in by qubodup |
+| `clips/impact` | [Impact](https://opengameart.org/content/impact) | qubodup |
+| `clips/bamboo` | [Swish, bamboo stick weapon swhoshes](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes) | qubodup |
+| `clips/whoosh` | [Air whoosh](https://opengameart.org/content/air-whoosh) | pyranostudios |
+| `clips/eating` | [7 Eating Crunches](https://opengameart.org/content/7-eating-crunches) | StarNinjas |
+| `clips/bones-rattle` | [Bones rattle](https://opengameart.org/content/bones-rattle) | congusbongus |
+| `clips/medieval` | [Medieval sound effects, Weapon impacts](https://opengameart.org/content/medieval-sound-effects-weapon-impacts) | Still North Media, sent in by MedicineStorm |
+| `clips/firearms` | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Still North Media, sent in by bart |
+| `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
+| `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
+| `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |
+| `cc0/metalwood` | [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck |
+| `cc0/sfx100` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck |
+| `cc0/rpg80` | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck |
+| `cc0/creatures` | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck |
+| `cc0/bangs` | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck |
+
+The two echoes, `open` and `deep`, are not recordings. `tools/tape.mjs` makes them.
