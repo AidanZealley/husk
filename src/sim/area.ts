@@ -106,7 +106,8 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
   const [cols, rows] = [lines[0].length, lines.length]
   const plan: Plan = { kind: 'plan', cols, rows, solid: lines.flatMap((l) => [...l].map((c) => c === '#')) }
   if (plan.solid.length !== cols * rows) throw new Error(`${id}: every line must be ${cols} long`)
-  const all = (mark: string) => lines.flatMap((l, j) => [...l].flatMap((c, i) => (c === mark ? [middle(plan, j * cols + i)] : [])))
+  const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => (c === '#' || c === '.' ? [] : [{ c, at: middle(plan, j * cols + i) }])))
+  const all = (mark: string) => marked.flatMap(({ c, at }) => (c === mark ? [{ ...at }] : []))
   const at = (mark: string) => {
     const found = all(mark)
     if (found.length !== 1) throw new Error(`${id}: ${found.length} places marked ${mark}`)

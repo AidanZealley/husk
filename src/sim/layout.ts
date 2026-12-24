@@ -476,11 +476,10 @@ const [NOTICED, STRAYS] = [9, 4.75]
 /** Within this far of a camp there has to be this much floor, in cells, to dodge on. */
 const [DODGE, LEAST] = [6.75, 42]
 
-/** Everything that is wrong with a zone. The tests ask this of thousands of seeds, and the generator tries again until there is nothing. */
-export function flaws(area: Area): string[] {
+/** Everything that is wrong with a zone, one thing at a time, so the generator can stop at the first. The tests ask for all of it, of thousands of seeds. */
+export function* flaws(area: Area): Generator<string> {
   const plan = area.shape as Plan
   const { cols, solid } = plan
-  const out: string[] = []
   const floor = solid.flatMap((s, c) => (s ? [] : [c]))
   const at = (p: Vec) => cellAt(plan, p)
   const from = (p: Vec) => {
@@ -492,43 +491,42 @@ export function flaws(area: Area): string[] {
   }
   const steps = from(area.start)
   const { groups, exits: [exit], pit, finds } = area
-  const wrong = (is: unknown, what: string) => { if (is) out.push(what) }
 
-  wrong(floor.some((c) => steps[c] < 0), 'floor nobody can reach')
-  wrong(floor.length < ROOM[0] || floor.length > ROOM[1], 'size')
+  if (floor.length < ROOM[0] || floor.length > ROOM[1]) yield 'size'
   const far = steps[at(exit.at)]
-  wrong(far < WAY[0] || far > WAY[1], 'length')
-  wrong(narrow(plan).length, 'too narrow')
+  if (far < WAY[0] || far > WAY[1]) yield 'length'
+  if (floor.some((c) => steps[c] < 0)) yield 'floor nobody can reach'
+
+  // Every part begins, and on the whole lies, further in than the one before.
+  const depth = (part: Part) => { const all = groups.filter((g) => g.part === part).map((g) => steps[at(g.at)]); return [Math.min(...all), all.reduce((a, b) => a + b, 0) / all.length] }
+  for (const [a, b] of [['way in', 'first crowd'], ['first crowd', 'two ways'], ['first crowd', 'safer'], ['first crowd', 'harder']] as const) if (depth(a).some((d, i) => d >= depth(b)[i])) yield `${b} before ${a}`
+
+  const quiet = (p: Vec) => groups.every((g) => dist(g.at, p) >= NOTICED + (sees(area, g.at, p) ? STRAYS : 0))
+  if (!quiet(area.start)) yield 'a camp at the start'
+  if (!quiet(pit!)) yield 'a camp at the way down'
 
   // The way on, and whose sight it passes through.
   const back = from(exit.at)
   const way = [at(area.start)]
   while (back[way.at(-1)!] > 0) way.push([1, cols, -1, -cols].map((n) => way.at(-1)! + n).find((c) => back[c] === back[way.at(-1)!] - 1)!)
-  const met = way.map((c) => groups.findIndex((g) => dist(g.at, middle(plan, c)) < NOTICED && sees(area, g.at, middle(plan, c))))
-  const parts = [...new Set(met.filter((g) => g >= 0).map((g) => groups[g].part))]
+  const met = way.map((c) => groups.findIndex((g) => dist(g.at, middle(plan, c)) < NOTICED && sees(area, g.at, middle(plan, c)))).filter((g) => g >= 0)
+  const parts = [...new Set(met.map((g) => groups[g].part))]
   const order = parts.map((p) => ({ 'way in': 0, 'first crowd': 1, 'two ways': 2, safer: 2, harder: 9, doorkeeper: 3 })[p!])
-  wrong(met.find((g) => g >= 0) !== 0, 'past the first fight')
-  wrong(order[0] !== 0 || order.at(-1) !== 3 || order.length < 3 || order.some((o, i) => i && o < order[i - 1]) || !order.includes(1) || !order.includes(2), 'order')
+  if (met[0] !== 0) yield 'past the first fight'
+  if (order[0] !== 0 || order.at(-1) !== 3 || order.length < 3 || order.some((o, i) => i && o < order[i - 1]) || !order.includes(1) || !order.includes(2)) yield 'order'
+  const aside = Math.min(...way.map((c) => dist(middle(plan, c), pit!)))
+  if (aside < 9 || aside > 45) yield 'way down too near or far'
 
-  // Every part begins, and on the whole lies, further in than the one before.
-  const depth = (part: Part) => { const all = groups.filter((g) => g.part === part).map((g) => steps[at(g.at)]); return [Math.min(...all), all.reduce((a, b) => a + b, 0) / all.length] }
-  for (const [a, b] of [['way in', 'first crowd'], ['first crowd', 'two ways'], ['first crowd', 'safer'], ['first crowd', 'harder']] as const) wrong(depth(a).some((d, i) => d >= depth(b)[i]), `${b} before ${a}`)
-
-  const quiet = (p: Vec, name: string) => wrong(groups.some((g) => dist(g.at, p) < NOTICED + (sees(area, g.at, p) ? STRAYS : 0)), `a camp at the ${name}`)
-  quiet(area.start, 'start')
-  quiet(pit!, 'way down')
-  const aside = Math.min(...way.map((c) => { const { x, z } = middle(plan, c); return Math.hypot(x - pit!.x, z - pit!.z) }))
-  wrong(aside < 9 || aside > 45, 'way down too near or far')
-  groups.forEach((g, i) => {
-    wrong(groups.some((o, j) => j < i && !(o.part === 'doorkeeper' && g.part === 'doorkeeper') && dist(o.at, g.at) < NOTICED && sees(area, o.at, g.at)), 'camps too close')
-    wrong(floor.filter((c) => dist(middle(plan, c), g.at) <= DODGE).length < LEAST, 'no room to dodge')
-  })
+  for (const [i, g] of groups.entries()) {
+    if (groups.some((o, j) => j < i && !(o.part === 'doorkeeper' && g.part === 'doorkeeper') && dist(o.at, g.at) < NOTICED && sees(area, o.at, g.at))) yield 'camps too close'
+    if (floor.filter((c) => dist(middle(plan, c), g.at) <= DODGE).length < LEAST) yield 'no room to dodge'
+  }
   const [lying] = finds.filter((f) => f.after === undefined)
-  wrong(![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 18 && sees(area, p, lying.at)), 'find out of sight')
+  if (![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 18 && sees(area, p, lying.at))) yield 'find out of sight'
+  if (narrow(plan).length) yield 'too narrow'
   // From wherever there is something, and from the middle of anywhere wide.
   const wide = floor.filter((c) => [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => solid[c + a + b * cols] === false)))
-  wrong(unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!), 'nowhere for a fire')
-  return out
+  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!)) yield 'nowhere for a fire'
 }
 
 /** Half of what a screen shows at play size and as far as firelight reaches past its edge, in metres along the floor. */
@@ -542,6 +540,8 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Ve
   const next = (c: number) => [1, -1, cols, -cols].map((n) => c + n).find((n) => back[n] === back[c] - 1)
   const holds = solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
   const seen = new Set<number>()
+  /** What showed the way a step before mostly still does. */
+  let last: Vec | undefined
   for (let cell of froms) for (; back[cell] > 3 && !seen.has(cell); cell = next(cell)!) {
     seen.add(cell)
     const path = [middle(plan, cell)]
@@ -553,7 +553,9 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Ve
       const least = Math.min(...path.map((q) => dist(q, f)))
       return least < 11 && dist(p, f) - least > 0.6
     }
-    if (dist(p, exit) > 13 && !holds.some(near)) return true
+    if (dist(p, exit) <= 13 || (last && near(last))) continue
+    last = holds.find(near)
+    if (!last) return true
   }
   return false
 }

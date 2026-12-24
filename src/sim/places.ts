@@ -272,7 +272,7 @@ export function zoneFrom(seed: number): { zone: Area; tries: number } {
     if (tries % 60 === 0) chart = pick(s, CHARTS)
     const sketch = drawZone(s, chart)
     const drawn = sketch && zone(DELVE, sketch.name, sketch.drawing)
-    if (drawn && !flaws(drawn).length) return { zone: drawn, tries }
+    if (drawn && flaws(drawn).next().done) return { zone: drawn, tries }
   }
   return { zone: { ...ZONE, id: DELVE }, tries: TRIES + 1 }
 }
