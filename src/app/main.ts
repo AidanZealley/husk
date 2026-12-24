@@ -105,7 +105,7 @@ function offer() {
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)), miss: settings.miss })
+  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
@@ -294,7 +294,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, miss: settings.miss, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
 const trade = new Trade(record, () => cheer('bought'))

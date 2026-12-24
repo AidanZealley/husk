@@ -5,7 +5,6 @@ const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
 const rattle = (n) => `${NEW}/bones-rattle/${n}.ogg`
 const metal = (n) => `${OLD}/breaking/bfh1_metal_hit_0${n}.ogg`
 const swish = (n) => `${NEW}/bamboo/swosh-${n}.flac`
-const whip = (n) => `${OLD}/swishes/swishes/swish-${n}.wav`
 const AIR = `${NEW}/whoosh/whoosh.wav`
 const blade = (n) => `${OLD}/swords/sword - StarNinjas/sword.${n}.ogg`
 const beast = (n) => `${OLD}/rpg/RPG Sound Pack/NPC/gutteral beast/mnstr${n}.wav`
@@ -25,88 +24,28 @@ const each = (list, make) => list.map(make)
 /** The hump that makes a blow sound like wood. Turned down wherever a body is struck. */
 const NO_WOOD = [650, -7, 0.7]
 
-/**
- * Four ways for the everyday sword to miss, until one is chosen. Each has two cuts, there and back, and the bigger swing of the leap. All are
- * the heavy sword's miss made lighter: one body of air about an octave above it, a single swell, and an end that falls instead of hissing.
- * What is bright is always shorter than the body, so that the last thing heard is low.
- */
-const cut = { crest: 0.075, len: 0.2, drive: 1 }, leap = { crest: 0.2, len: 0.42, drive: 1 }
-const SWORD_AIR = {
-  // A: the heavy sword's little brother. The same kind of swing, quicker, with a hint of steel.
-  'sword-air': { ...cut, takes: each([[34, 1.3, 12], [31, 1.22, 20], [36, 1.28, 17]], ([a, rate, b]) => [
+export const RECIPES = {
+  // ------------------------------------------------------------------ weapons
+  // The heavy sword's little brother: the same kind of swing about an octave above it, a single swell, and a hint of steel. What is bright
+  // is shorter than the body, so that the last thing heard is low and not a hiss. There, back, and the bigger swing of the leap.
+  'sword-air': { crest: 0.075, len: 0.2, drive: 1, takes: each([[34, 1.3, 12], [31, 1.22, 20], [36, 1.28, 17]], ([a, rate, b]) => [
     [swish(a), { soft: true, rate: [rate * 1.08, rate * 0.92], hp: 180, fade: 0.1 }],
     [swish(b), { soft: true, rate: rate * 1.5, db: -3, hp: 350, lp: 4500, len: 0.12, fade: 0.08 }],
     [AIR, { soft: true, from: 1.2, rate: 1.1, db: -5, hp: 900, lp: 5000, len: 0.13, fade: 0.09 }],
     [blade(8), { soft: true, rate: [0.62, 0.52], hp: 1800, lp: 5500, len: 0.15, fade: 0.11, db: -9 }],
   ]) },
-  'sword-back': { ...cut, takes: each([[29, 1.45, 15], [33, 1.36, 22], [42, 1.42, 16]], ([a, rate, b]) => [
+  'sword-back': { crest: 0.075, len: 0.2, drive: 1, takes: each([[29, 1.45, 15], [33, 1.36, 22], [42, 1.42, 16]], ([a, rate, b]) => [
     [swish(a), { soft: true, rate: [rate * 0.95, rate * 1.05], hp: 200, fade: 0.09 }],
     [swish(b), { soft: true, rate: rate * 1.4, db: -3, hp: 400, lp: 5000, len: 0.11, fade: 0.07 }],
     [AIR, { soft: true, from: 1.24, rate: 1.2, db: -5, hp: 1000, lp: 5500, len: 0.12, fade: 0.08 }],
     [blade(8), { soft: true, rate: [0.6, 0.68], hp: 1900, lp: 6000, len: 0.14, fade: 0.1, db: -9 }],
   ]) },
-  'sword-leap': { ...leap, takes: each([[37, 1, 34], [41, 0.95, 31]], ([a, rate, b]) => [
+  'sword-leap': { crest: 0.2, len: 0.42, drive: 1, takes: each([[37, 1, 34], [41, 0.95, 31]], ([a, rate, b]) => [
     [swish(a), { soft: true, rate: [rate * 1.05, rate * 0.85], hp: 120, fade: 0.2 }],
     [swish(b), { soft: true, rate: rate * 1.5, db: -3, hp: 300, lp: 3000, len: 0.25, fade: 0.15 }],
     [AIR, { soft: true, from: 1.15, rate: 0.9, db: -4, hp: 700, lp: 5000, len: 0.28, fade: 0.2 }],
     [blade(8), { soft: true, rate: [0.52, 0.42], hp: 1400, lp: 5000, len: 0.3, fade: 0.22, db: -8 }],
   ]) },
-  // B: rounder and heavier. Mostly body, and hardly any edge.
-  'sword-air-b': { ...cut, len: 0.23, takes: each([[32, 1.05, 34], [38, 1.12, 29], [40, 1.02, 36]], ([a, rate, b]) => [
-    [swish(a), { soft: true, rate: [rate * 1.1, rate * 0.85], hp: 110, lp: 2500, fade: 0.12 }],
-    [swish(b), { soft: true, rate: rate * 1.2, db: -2, hp: 200, lp: 2200, len: 0.18, fade: 0.12 }],
-    [AIR, { soft: true, from: 1.2, rate: 0.8, db: -9, hp: 600, lp: 2800, len: 0.15, fade: 0.1 }],
-  ]) },
-  'sword-back-b': { ...cut, len: 0.22, takes: each([[27, 1.3, 33], [30, 1.18, 31], [43, 1.3, 35]], ([a, rate, b]) => [
-    [swish(a), { soft: true, rate: [rate * 0.92, rate * 1.04], hp: 120, lp: 2800, fade: 0.11 }],
-    [swish(b), { soft: true, rate: rate * 1.15, db: -2, hp: 220, lp: 2500, len: 0.16, fade: 0.1 }],
-    [AIR, { soft: true, from: 1.25, rate: 0.9, db: -9, hp: 700, lp: 3200, len: 0.14, fade: 0.1 }],
-  ]) },
-  'sword-leap-b': { ...leap, len: 0.46, takes: each([[39, 0.85, 37], [23, 0.75, 41]], ([a, rate, b]) => [
-    [swish(a), { soft: true, rate: [rate * 1.1, rate * 0.8], hp: 85, lp: 2200, fade: 0.25 }],
-    [swish(b), { soft: true, rate: rate * 1.2, db: -2, hp: 160, lp: 2200, len: 0.35, fade: 0.2 }],
-    [AIR, { soft: true, from: 1.15, rate: 0.7, db: -8, hp: 500, lp: 2600, len: 0.3, fade: 0.22 }],
-  ]) },
-  // C: the body of A with a blade in it, that rings faintly as it goes by.
-  'sword-air-c': { ...cut, len: 0.26, takes: each([[33, 1.25, 8, 0.62], [28, 1.34, 5, 0.55], [35, 1.3, 8, 0.56]], ([a, rate, b, steel]) => [
-    [swish(a), { soft: true, rate: [rate * 1.08, rate * 0.9], hp: 180, lp: 5000, fade: 0.1 }],
-    [blade(b), { soft: true, rate: [steel * 1.12, steel * 0.9], db: b === 5 ? -6 : -1, hp: 1500, lp: 5200, len: 0.24, fade: 0.17 }],
-    [gear('metal-ringing'), { rate: 1.5 * steel, hp: 1400, lp: 7000, ms: 40, len: 0.2, fade: 0.17, db: -15 }],
-    [AIR, { soft: true, from: 1.2, rate: 1, db: -8, hp: 800, lp: 4000, len: 0.12, fade: 0.08 }],
-  ]) },
-  'sword-back-c': { ...cut, len: 0.25, takes: each([[42, 1.4, 5, 0.6], [30, 1.48, 8, 0.68], [36, 1.38, 5, 0.64]], ([a, rate, b, steel]) => [
-    [swish(a), { soft: true, rate: [rate * 0.94, rate * 1.05], hp: 200, lp: 5000, fade: 0.09 }],
-    [blade(b), { soft: true, rate: [steel * 0.95, steel * 1.08], db: b === 5 ? -6 : -1, hp: 1600, lp: 5600, len: 0.22, fade: 0.16 }],
-    [gear('metal-ringing'), { rate: 1.65 * steel, hp: 1400, lp: 7000, ms: 35, len: 0.18, fade: 0.15, db: -15 }],
-    [AIR, { soft: true, from: 1.24, rate: 1.1, db: -8, hp: 900, lp: 4500, len: 0.12, fade: 0.08 }],
-  ]) },
-  'sword-leap-c': { ...leap, len: 0.5, takes: each([[37, 1, 8, 0.5], [41, 0.98, 5, 0.46]], ([a, rate, b, steel]) => [
-    [swish(a), { soft: true, rate: [rate * 1.05, rate * 0.85], hp: 120, lp: 4500, fade: 0.2 }],
-    [blade(b), { soft: true, rate: [steel * 1.1, steel * 0.85], db: b === 5 ? -6 : -1, hp: 1200, lp: 4600, len: 0.42, fade: 0.3 }],
-    [gear('metal-ringing'), { rate: 1.25 * steel, hp: 1400, lp: 7000, ms: 130, len: 0.34, fade: 0.3, db: -15 }],
-    [AIR, { soft: true, from: 1.15, rate: 0.85, db: -7, hp: 700, lp: 4000, len: 0.25, fade: 0.18 }],
-  ]) },
-  // D: a whip. Over almost before it is heard, with a snap in front of a small body.
-  'sword-air-d': { ...cut, len: 0.13, takes: each([[10, 1.0, 1], [12, 0.88, 6], [11, 0.95, 7]], ([a, rate, b]) => [
-    [whip(a), { soft: true, rate: [rate * 1.25, rate * 0.8], hp: 250, fade: 0.05 }],
-    [whip(b), { soft: true, rate: [1.3, 0.95], db: -3, hp: 140, fade: 0.06, ms: 10 }],
-    [AIR, { soft: true, from: 1.2, rate: 1.4, db: -5, hp: 1200, lp: 6000, len: 0.08, fade: 0.05 }],
-  ]) },
-  'sword-back-d': { ...cut, len: 0.125, takes: each([[13, 0.98, 4], [10, 1.12, 9], [12, 1.0, 8]], ([a, rate, b]) => [
-    [whip(a), { soft: true, rate: [rate * 0.9, rate * 1.2], hp: 280, fade: 0.05 }],
-    [whip(b), { soft: true, rate: [1.2, 1.4], db: -4, hp: 160, fade: 0.06, ms: 6 }],
-    [AIR, { soft: true, from: 1.24, rate: 1.5, db: -5, hp: 1300, lp: 6500, len: 0.08, fade: 0.05 }],
-  ]) },
-  'sword-leap-d': { ...leap, crest: 0.12, len: 0.26, takes: each([[9, 0.62, 11], [1, 0.6, 13]], ([a, rate, b]) => [
-    [whip(a), { soft: true, rate: [rate * 1.2, rate * 0.8], hp: 100, fade: 0.1 }],
-    [whip(b), { soft: true, rate: [0.75, 0.5], db: -4, hp: 200, fade: 0.08 }],
-    [AIR, { soft: true, from: 1.15, rate: 1, db: -4, hp: 800, lp: 5000, len: 0.16, fade: 0.1 }],
-  ]) },
-}
-
-export const RECIPES = {
-  // ------------------------------------------------------------------ weapons
-  ...SWORD_AIR,
   // The bite and a glint of the blade. Nothing low, because that is the weight's.
   'sword-edge': { len: 0.22, takes: each([[4, 8, 1.0], [6, 6, 0.9], [3, 5, 1.05], [2, 1, 1.1]], ([m, b, rate]) => [
     [metal(m), { rate, hp: 1100, lp: 11000, len: 0.12, fade: 0.09, drive: 1.6 }],
