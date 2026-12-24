@@ -37,10 +37,10 @@ if (isMainThread) {
       const bot = makeBot(100 + i, skill)
       let hurt = 0
       let early = 0
-      for (let n = 0; n < (8 * 60) / STEP && run.hero.action.kind !== 'dead'; n++) {
-        const { hp } = run.hero
-        step(run, bot(run), tune)
-        hurt += Math.max(0, hp - run.hero.hp)
+      for (let n = 0; n < (8 * 60) / STEP && run.heroes[0].action.kind !== 'dead'; n++) {
+        const { hp } = run.heroes[0]
+        step(run, [bot(run)], tune)
+        hurt += Math.max(0, hp - run.heroes[0].hp)
         if (run.groups[0].wave <= 8) early = run.time
       }
       const { wave } = run.groups[0]

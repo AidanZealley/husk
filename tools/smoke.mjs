@@ -52,7 +52,7 @@ try {
   ok('and carries on when it returns', (await get(() => husk.frames().frames)) > 0 && (await get(() => husk.run().time)) > left)
   await page.click('#begin')
   ok('begins a run', (await get(() => husk.mode())) === 'playing')
-  const hero = () => get(() => { const { x, z } = husk.run().hero; return { x, z } })
+  const hero = () => get(() => { const { x, z } = husk.run().heroes[0]; return { x, z } })
   const a = await hero()
   await page.keyboard.down('d'); await page.waitForTimeout(350); await page.keyboard.up('d')
   const b = await hero()
@@ -60,9 +60,9 @@ try {
   await page.waitForFunction(() => husk.run().groups[0].wave === 1, null, { timeout: 6000 })
   await page.mouse.move(700, 300)
   await page.mouse.down({ button: 'right' }); await page.waitForTimeout(400); await page.mouse.up({ button: 'right' })
-  ok('right click fires', (await get(() => husk.run().hero.ammo)) < 8)
+  ok('right click fires', (await get(() => husk.run().heroes[0].ammo)) < 8)
   await page.mouse.down(); await page.waitForTimeout(120)
-  ok('left click swings', (await get(() => husk.run().hero.action.kind)) !== 'free')
+  ok('left click swings', (await get(() => husk.run().heroes[0].action.kind)) !== 'free')
   await page.mouse.up()
 
   await page.keyboard.press('Escape')
@@ -95,18 +95,18 @@ try {
   await push(1)
   ok('B goes back to the run', (await get(() => husk.mode())) === 'playing')
   // Open floor and nobody near, so neither a pillar nor a blow gets in the way.
-  const clear = () => get(() => { const r = husk.run(); r.foes = []; r.shots = []; Object.assign(r.hero, { hp: 1e6, x: 4.4, z: 4.4, vx: 0, vz: 0, action: { kind: 'free' }, buffer: null }) })
+  const clear = () => get(() => { const r = husk.run(); r.foes = []; r.shots = []; Object.assign(r.heroes[0], { hp: 1e6, x: 4.4, z: 4.4, vx: 0, vz: 0, action: { kind: 'free' }, buffer: null }) })
   await clear()
   const c = await hero()
   await tilt(1, 0, 0, 0); await page.waitForTimeout(300); await tilt(0, 0, 0, 0)
   const d = await hero()
   ok('the left stick moves right on screen', d.x - c.x - (d.z - c.z) > 1)
   await clear()
-  const ammo = await get(() => (husk.run().hero.ammo = 8))
+  const ammo = await get(() => (husk.run().heroes[0].ammo = 8))
   await tilt(0, 0, 0, -1)
   await push(7)
-  const facing = await get(() => husk.run().hero.facing)
-  ok('the right stick aims and RT fires', (await get(() => husk.run().hero.ammo)) < ammo && Math.abs(Math.sin(facing) + Math.SQRT1_2) < 0.3 && Math.cos(facing) < 0, facing.toFixed(2))
+  const facing = await get(() => husk.run().heroes[0].facing)
+  ok('the right stick aims and RT fires', (await get(() => husk.run().heroes[0].ammo)) < ammo && Math.abs(Math.sin(facing) + Math.SQRT1_2) < 0.3 && Math.cos(facing) < 0, facing.toFixed(2))
   await tilt(0, 0, 0, 0)
   await page.waitForTimeout(400)
   await clear()
@@ -114,16 +114,16 @@ try {
   await get(() => { pad.buttons[7].pressed = true })
   await tilt(1, 0, -1, 0); await page.waitForTimeout(300)
   const f = await hero()
-  const turned = await get(() => husk.run().hero.facing)
+  const turned = await get(() => husk.run().heroes[0].facing)
   await shot('aiming')
   ok('runs right while firing left', f.x - e.x - (f.z - e.z) > 0.8 && Math.cos(turned + Math.PI / 4) > 0.99, turned.toFixed(2))
   await get(() => { pad.buttons[7].pressed = false })
   await tilt(0, 0, 0, 0)
   await clear()
   await get(() => { pad.buttons[0].pressed = true })
-  await page.waitForFunction(() => husk.run().hero.action.kind === 'dash', null, { timeout: 1000 })
+  await page.waitForFunction(() => husk.run().heroes[0].action.kind === 'dash', null, { timeout: 1000 })
   await page.waitForTimeout(900)
-  ok('A dashes once, however long it is held', (await get(() => husk.run().hero.action.kind)) === 'free')
+  ok('A dashes once, however long it is held', (await get(() => husk.run().heroes[0].action.kind)) === 'free')
   await get(() => { pad.buttons[0].pressed = false })
   await push(9)
   ok('the menu button pauses', (await get(() => husk.mode())) === 'paused' && (await focused()) === 'Resume')
@@ -135,7 +135,7 @@ try {
     await page.click(`#arenas button:nth-child(${i + 1})`)
     await page.click('#resume')
     // Jump to a busy wave, then watch it live.
-    await get(() => { husk.autoplay(1); husk.run().groups[0].wave = 6; husk.run().hero.hp = 1e6; husk.advance(120 * 4) })
+    await get(() => { husk.autoplay(1); husk.run().groups[0].wave = 6; husk.run().heroes[0].hp = 1e6; husk.advance(120 * 4) })
     await page.waitForTimeout(1300)
     await shot(id)
     ok(`${id} runs a busy wave`, (await get(() => husk.run().kills + husk.run().foes.length)) > 0, `${(await get(() => husk.frames())).gap} ms per frame, ${await get(() => husk.run().foes.length)} enemies`)
@@ -145,8 +145,8 @@ try {
     await page.keyboard.press('Escape')
     await page.click('#arenas button:nth-child(1)')
     await get(() => {
-      const r = husk.run(), { x, z } = r.hero
-      const foe = (id, kind, dx, dz, t) => ({ id, group: 0, kind, x: x + dx, z: z + dz, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 9, flash: 0, wait: 0, phase: 0, action: { kind: 'windup', t } })
+      const r = husk.run(), { x, z } = r.heroes[0]
+      const foe = (id, kind, dx, dz, t) => ({ id, group: 0, kind, x: x + dx, z: z + dz, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 9, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'windup', t } })
       r.foes = [foe(901, 'husk', 1.4, 1, 0.35), foe(902, 'brute', -2.6, 1.4, 0.6), foe(903, 'acolyte', 4.6, -3.4, 0.6)]
       document.querySelector('#options').style.display = 'none'
     })
@@ -158,9 +158,9 @@ try {
   await get(() => {
     // Standing free with no one near, because a swing would cut the shot out of the air.
     const r = husk.run()
-    Object.assign(r.hero, { hp: 1, safe: 0, action: { kind: 'free' }, buffer: null })
+    Object.assign(r.heroes[0], { hp: 1, safe: 0, action: { kind: 'free' }, buffer: null })
     r.foes = []
-    r.shots = [{ id: -1, x: r.hero.x, z: r.hero.z, vx: 0.01, vz: 0, life: 9, from: 'foe' }]
+    r.shots = [{ id: -1, x: r.heroes[0].x, z: r.heroes[0].z, vx: 0.01, vz: 0, life: 9, from: 'foe' }]
     husk.advance(2)
   })
   await page.waitForFunction(() => husk.mode() === 'dead', null, { timeout: 8000 })
@@ -203,9 +203,9 @@ async function finds() {
       if (husk.mode() === 'paused') escape()
       for (let i = 0; i < 20000 && !happened(); i++) {
         const r = husk.run()
-        r.hero.hp = 100
+        r.heroes[0].hp = 100
         // Kept away from the door once something has dropped, because leaving takes it along.
-        if (r.finds.some(({ now }) => now.kind === 'lying')) Object.assign(r.hero, r.area.start)
+        if (r.finds.some(({ now }) => now.kind === 'lying')) Object.assign(r.heroes[0], r.area.start)
         husk.advance(1)
       }
       escape()
@@ -278,9 +278,9 @@ async function dives() {
   await page.waitForFunction('window.husk')
   await page.click('[data-dive=rooms]')
   ok('Rooms begins a dive', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in')
-  const from = await get(() => husk.run().hero.x)
+  const from = await get(() => husk.run().heroes[0].x)
   await page.keyboard.down('a'); await page.waitForTimeout(300); await page.keyboard.up('a')
-  ok('and it can be walked', (await get(() => husk.run().hero.x)) < from - 0.5)
+  ok('and it can be walked', (await get(() => husk.run().heroes[0].x)) < from - 0.5)
   await page.waitForTimeout(500)
   await shot('rooms-start')
 
@@ -298,7 +298,7 @@ async function dives() {
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
-        run.hero.hp = Math.max(80, run.hero.hp)
+        run.heroes[0].hp = Math.max(80, run.heroes[0].hp)
         husk.advance(120)
         await new Promise((done) => requestAnimationFrame(done))
       }
@@ -319,11 +319,11 @@ async function dives() {
   await page.click('#done .again')
   await page.waitForTimeout(300)
   await shot('zone-start')
-  await get(() => { Object.assign(husk.run().hero, { hp: 0, action: { kind: 'dead', t: 0 } }) })
+  await get(() => { Object.assign(husk.run().heroes[0], { hp: 0, action: { kind: 'dead', t: 0, helped: 0 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await page.click('#stand')
   await page.waitForTimeout(100)
-  ok('the fallen can stand up and carry on', (await get(() => husk.mode() + husk.run().hero.hp)) === 'playing100')
+  ok('the fallen can stand up and carry on', (await get(() => husk.mode() + husk.run().heroes[0].hp)) === 'playing100')
 }
 
 /** Into a dungeon by key, mouse, controller and finger, closing the page above and below, and falling there. */
@@ -343,7 +343,7 @@ async function dungeon() {
       const r = husk.run()
       r.groups = r.area.groups.map(({ at }, i) => ({ kind: !i || Math.hypot(at.x - r.area.pit.x, at.z - r.area.pit.z) < 24 ? 'clear' : 'waiting' }))
       r.finds[0].now = { kind: 'lying', x: r.area.start.x, z: r.area.start.z, vx: 0, vz: 0, t: 9 }
-      Object.assign(r.hero, { x: r.area.pit.x + 1, z: r.area.pit.z + 1, hp: 70 })
+      Object.assign(r.heroes[0], { x: r.area.pit.x + 1, z: r.area.pit.z + 1, hp: 70 })
     })
     await page.waitForSelector('#pit button:enabled')
   }
@@ -355,7 +355,7 @@ async function dungeon() {
     return [x + width / 2, y + height / 2]
   }
   await load()
-  await get(async () => { await husk.dive('zone'); const r = husk.run(); Object.assign(r.hero, { x: r.area.pit.x + 1, z: r.area.pit.z + 1 }) })
+  await get(async () => { await husk.dive('zone'); const r = husk.run(); Object.assign(r.heroes[0], { x: r.area.pit.x + 1, z: r.area.pit.z + 1 }) })
   await page.waitForFunction(() => husk.run().fight)
   await page.waitForTimeout(50)
   ok('a fight at the way down is not covered by its sign', await page.locator('#pit').isHidden())
@@ -369,13 +369,13 @@ async function dungeon() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   await page.click('#carry')
-  ok('a reload in the zone keeps what was beaten, dropped and hurt', await get(() => { const r = husk.run(); return r.area.id === 'zone' && r.groups[0].kind === 'clear' && r.groups.some((g) => g.kind !== 'clear') && r.finds[0].now.kind === 'lying' && r.hero.hp === 70 && Math.abs(r.hero.x - r.area.pit.x - 1) < 0.1 }))
+  ok('a reload in the zone keeps what was beaten, dropped and hurt', await get(() => { const r = husk.run(); return r.area.id === 'zone' && r.groups[0].kind === 'clear' && r.groups.some((g) => g.kind !== 'clear') && r.finds[0].now.kind === 'lying' && r.heroes[0].hp === 70 && Math.abs(r.heroes[0].x - r.area.pit.x - 1) < 0.1 }))
 
   await page.waitForSelector('#pit button:enabled')
   await page.mouse.move(...await button())
   await page.mouse.move(...await button())
   await page.mouse.down(); await went(); await page.mouse.up()
-  ok('holding the sign with the mouse drops in', (await get(() => husk.run().hero.hp)) === 70)
+  ok('holding the sign with the mouse drops in', (await get(() => husk.run().heroes[0].hp)) === 70)
   await arrive()
   const touch = await context.newCDPSession(page)
   const [x, y] = await button()
@@ -395,17 +395,17 @@ async function dungeon() {
   await page.keyboard.down('f'); await went(); await page.keyboard.up('f')
   ok('and F', true)
 
-  await get(() => { husk.run().hero.hp = 41 })
+  await get(() => { husk.run().heroes[0].hp = 41 })
   await page.waitForFunction(() => husk.run().groups[0].kind === 'asleep')
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('a reload down there offers its room', /^Dungeon, room 1/.test(await page.textContent('#carry small')))
   await page.click('#carry')
-  ok('and starts it again with the health there was', (await get(() => husk.run().area.id + husk.run().hero.hp)) === 'low-141')
+  ok('and starts it again with the health there was', (await get(() => husk.run().area.id + husk.run().heroes[0].hp)) === 'low-141')
 
   // One thing found above, and then the fall.
   await get(() => { const p = husk.save().profile; husk.save().apply({ type: 'find', find: { id: `${p.dive.at.seed}:zone:0`, item: 'helm/hound' } }) })
-  await get(() => { const r = husk.run(); r.foes = []; Object.assign(r.hero, { hp: 1, safe: 0, action: { kind: 'free' } }); r.shots = [{ id: -1, x: r.hero.x, z: r.hero.z, vx: 0.01, vz: 0, life: 9, from: 'foe' }]; husk.advance(3) })
+  await get(() => { const r = husk.run(); r.foes = []; Object.assign(r.heroes[0], { hp: 1, safe: 0, action: { kind: 'free' } }); r.shots = [{ id: -1, x: r.heroes[0].x, z: r.heroes[0].z, vx: 0.01, vz: 0, life: 9, from: 'foe' }]; husk.advance(3) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await page.waitForTimeout(150)
   await shot('fell')

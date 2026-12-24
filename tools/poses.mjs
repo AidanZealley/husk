@@ -91,7 +91,7 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
     const { swings } = WEAPONS[classes.weapon]
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
-    const hero = r.hero
+    const hero = r.heroes[0]
     // Open floor in all three arenas, with room for an enemy on either side.
     const [x, z] = side === 'right' && name.includes('-') ? [1.1, 5.1] : [2.7, 3.5]
     hero.x = x
@@ -126,13 +126,13 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
       if (name === 'shoot') { husk.film(fire, 1 / 120); shoot(row, [gun.fires * 0.6, gun.fires + 0.04, 0.3, 0.42, 0.55, 0.7, 0.9, 1.3].map((t) => t * total), go, me) }
       if (name === 'strafe') { husk.film({ ...fire, move: { x: -dz, z: dx } }, 0.3); shoot(row, even(0.06), { ...fire, move: { x: -dz, z: dx } }, me) }
       if (name === 'volley') {
-        r.foes = [3.2, 4.2, 4.9].map((ahead, i) => ({ id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * (i - 1) * 0.5, z: hero.z + dz * ahead + dx * (i - 1) * 0.5, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 3, flash: 0, wait: 1e9, phase: i, action: { kind: 'daze', t: 0, time: 9 } }))
+        r.foes = [3.2, 4.2, 4.9].map((ahead, i) => ({ id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * (i - 1) * 0.5, z: hero.z + dz * ahead + dx * (i - 1) * 0.5, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 3, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i, action: { kind: 'daze', t: 0, time: 9 } }))
         shoot(row, even(gun.blast ? 0.12 : total * 0.6), { ...fire, aim: { x: hero.x + dx * 4.2, z: hero.z + dz * 4.2 } }, () => husk.spot(hero.x + dx * 2.2, hero.z + dz * 2.2))
       }
       if (name === 'fight') {
         // Tough enemies, so every blow of the chain has something to land on and its hit-stop shows.
         const foe = (i, ahead, side) => ({
-          id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * side, z: hero.z + dz * ahead + dx * side, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 5, flash: 0, wait: 1e9, phase: i, action: { kind: 'move', t: 0 },
+          id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * side, z: hero.z + dz * ahead + dx * side, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 5, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i, action: { kind: 'move', t: 0 },
         })
         r.foes = [foe(0, 2.3, 0), foe(1, 1.9, 1.4), foe(2, 1.9, -1.4)]
         attack(0)

@@ -57,11 +57,11 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
         await husk.dive(arena, 1)
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
-        for (let i = 0; i < 400 && awake() < 24; i++) { husk.run().hero.hp = 1e6; husk.advance(60); await c.play(1) }
+        for (let i = 0; i < 400 && awake() < 24; i++) { husk.run().heroes[0].hp = 1e6; husk.advance(60); await c.play(1) }
       } else {
         husk.autoplay(1)
         husk.run().groups[0].wave = 9
-        husk.run().hero.hp = 1e6
+        husk.run().heroes[0].hp = 1e6
         husk.advance(120 * 3) // past the lull and into the crowd
       }
       if (empty) { husk.run().foes = []; husk.run().groups = husk.run().groups.map(() => ({ kind: 'lull', wave: 1, t: 1e9 })) }

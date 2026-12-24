@@ -35,7 +35,7 @@ try {
       await husk.dive('zone')
       const r = husk.run()
       r.groups = r.area.groups.map(({ at }) => ({ kind: Math.hypot(at.x - r.area.pit.x, at.z - r.area.pit.z) < 24 ? 'clear' : 'waiting' }))
-      Object.assign(r.hero, { x: r.area.pit.x + (right + down) * Math.SQRT1_2, z: r.area.pit.z + (down - right) * Math.SQRT1_2, facing: Math.PI * 1.25 })
+      Object.assign(r.heroes[0], { x: r.area.pit.x + (right + down) * Math.SQRT1_2, z: r.area.pit.z + (down - right) * Math.SQRT1_2, facing: Math.PI * 1.25 })
     }, [grade, right, down])
     await page.waitForTimeout(2300) // the camera arrives, the floor brightens and the name of the place goes
   }
@@ -56,21 +56,21 @@ try {
   // A bot takes over for the fighting.
   await get(async () => {
     await husk.dive('zone', 0.9, true)
-    for (let i = 0; i < 400 && husk.run().area.id === 'zone'; i++) { husk.run().hero.hp = 100; husk.advance(60) }
-    for (let i = 0; i < 2400 && husk.run().area.id !== 'middle-3'; i++) { husk.run().hero.hp = 90; husk.advance(30) }
-    for (let i = 0; i < 1200 && husk.run().foes.filter((f) => f.action.kind !== 'rise').length < 22; i++) { husk.run().hero.hp = 72; husk.advance(10) }
+    for (let i = 0; i < 400 && husk.run().area.id === 'zone'; i++) { husk.run().heroes[0].hp = 100; husk.advance(60) }
+    for (let i = 0; i < 2400 && husk.run().area.id !== 'middle-3'; i++) { husk.run().heroes[0].hp = 90; husk.advance(30) }
+    for (let i = 0; i < 1200 && husk.run().foes.filter((f) => f.action.kind !== 'rise').length < 22; i++) { husk.run().heroes[0].hp = 72; husk.advance(10) }
   })
-  await get(() => { window.guard = setInterval(() => { husk.run().hero.hp = 72 }, 30) })
+  await get(() => { window.guard = setInterval(() => { husk.run().heroes[0].hp = 72 }, 30) })
   await page.waitForTimeout(1900)
   await get(() => clearInterval(guard))
   await shot(`A fight in the last room`)
-  await get(() => { const r = husk.run(); r.foes = []; r.shots = []; r.groups[0] = { kind: 'clear' }; Object.assign(r.hero, { x: r.area.finds[0].at.x + 6, z: r.area.finds[0].at.z + 5, hp: 64 }) })
+  await get(() => { const r = husk.run(); r.foes = []; r.shots = []; r.groups[0] = { kind: 'clear' }; Object.assign(r.heroes[0], { x: r.area.finds[0].at.x + 6, z: r.area.finds[0].at.z + 5, hp: 64 }) })
   await page.waitForTimeout(1150)
   await shot('The prize rises')
   await page.waitForSelector('#won strong')
   await page.waitForTimeout(500)
   await shot('And is taken')
-  await get(() => { Object.assign(husk.run().hero, husk.run().area.exits[0].at) })
+  await get(() => { Object.assign(husk.run().heroes[0], husk.run().area.exits[0].at) })
   await page.waitForFunction(() => husk.run().area.id === 'zone')
   await page.waitForTimeout(450)
   await shot('Back up, and spent')

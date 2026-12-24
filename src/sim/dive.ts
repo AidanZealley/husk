@@ -3,11 +3,11 @@ import { type Grade, GRADES } from './dungeon.ts'
 import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { areaOf, DEEP, type DiveId, DIVES } from './places.ts'
-import { type Find, newRun, type Run } from './run.ts'
+import { type Find, isDown, newRun, type Run } from './run.ts'
 import type { Tune } from './tune.ts'
 import type { Loadout } from './weapons.ts'
 
-/** One way down, through one area or several, and perhaps a dungeon. Each area is a run of its own, and this is all that passes between them. */
+/** One hero's way down, through one area or several, and perhaps a dungeon. Each area is a run of its own, and this is all that passes between them. */
 export type Dive = {
   id: DiveId
   seed: number
@@ -72,9 +72,10 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   const finds = findsOf(dive)
   const has = (f: Find) => taken.some(({ id }) => id === f.id)
   const run = newRun(area, (seed + (path.length + (kind === 'dungeon' ? 50 : 0)) * 7919) | 0, tune, loadout, finds[area.id])
-  Object.assign(run.hero, { hp, ammo })
+  const [hero] = run.heroes
+  Object.assign(hero, { hp, ammo })
   if (kept) {
-    Object.assign(run.hero, kept.at)
+    Object.assign(hero, kept.at)
     for (const i of kept.clear) run.groups[i] = { kind: 'clear' }
     run.orbs = kept.orbs.map((o, i) => ({ ...o, id: -1 - i, t: 9 }))
     for (const { n, x, z } of kept.lying) run.finds[n].now = { kind: 'lying', x, z, vx: 0, vz: 0, t: 9 }
@@ -85,11 +86,11 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   return run
 }
 
-const totals = (dive: Dive, { hero, time, kills }: Run) => ({ hp: hero.hp, ammo: hero.ammo, time: dive.time + time, kills: dive.kills + kills })
+const totals = (dive: Dive, { heroes, time, kills }: Run, me: number) => ({ hp: heroes[me].hp, ammo: heroes[me].ammo, time: dive.time + time, kills: dive.kills + kills })
 
 /** How an area stands. A fight that is not over counts as not begun, apart from what is dead, eaten or lost for good. */
-function keep({ hero, fight, groups, orbs, finds }: Run): Kept {
-  const { x, z } = fight ?? hero
+function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
+  const { x, z } = (fight?.heroes ?? heroes)[me]
   return {
     at: { x, z },
     clear: groups.flatMap(({ kind }, i) => (kind === 'clear' ? [i] : [])),
@@ -100,25 +101,26 @@ function keep({ hero, fight, groups, orbs, finds }: Run): Kept {
 
 /**
  * The dive as it stands in the middle of a run, for when the page is closed. A fight that is not over starts again, where it began, with
- * the least health the hero has had in it. So closing the page never gives anything that playing on would not.
+ * the least health the hero has had in it. A dive is one player's, so whoever keeps it says which hero is theirs with `me`. So closing the page never gives anything that playing on would not.
  */
-export function mark(dive: Dive, run: Run, tune: Tune): Dive {
-  const now = { ...dive, ...totals(dive, run), where: { ...dive.where, kept: keep(run) } }
+export function mark(dive: Dive, run: Run, tune: Tune, me = 0): Dive {
+  const now = { ...dive, ...totals(dive, run, me), where: { ...dive.where, kept: keep(run, me) } }
   // Loading does for the fallen what standing up does.
-  if (run.hero.action.kind === 'dead') return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
-  return run.fight ? { ...now, hp: run.fight.hp, ammo: run.fight.ammo } : now
+  if (isDown(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
+  const had = run.fight?.heroes[me]
+  return had ? { ...now, hp: had.hp, ammo: had.ammo } : now
 }
 
 /** Whether falling now is the end of the whole dive. */
 export const isMortal = (dive: Dive) => dive.where.kind === 'dungeon'
 
 /** On from a run that was left: to the next area, down into the dungeon or back up out of it. Null once that leads home. */
-export function onward(dive: Dive, run: Run): Dive | null {
+export function onward(dive: Dive, run: Run, me = 0): Dive | null {
   const { left } = run
   if (!left) return null
   const { where } = dive
-  const gone = { ...dive, ...totals(dive, run) }
-  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [DEEP[dive.grade][0].id], kept: null, above: { path: where.path, kept: keep(run) } } }
+  const gone = { ...dive, ...totals(dive, run, me) }
+  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [DEEP[dive.grade][0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
   if (left.to) return { ...gone, where: { ...where, path: [...where.path, left.to], kept: null } }
   return where.kind === 'dungeon' ? { ...gone, where: { kind: 'delve', ...where.above } } : null
 }

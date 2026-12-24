@@ -34,10 +34,10 @@ function play({ id, heads }) {
     husk.film({ ...idle, aim }, 1 / 120, true)
     const r = husk.run()
     r.lull = 1e9
-    Object.assign(r.hero, { x: 4.2, z: 5.2, facing: Math.atan2(dx, dz) })
+    Object.assign(r.heroes[0], { x: 4.2, z: 5.2, facing: Math.atan2(dx, dz) })
     husk.film({ ...idle, aim }, 0.4)
     husk.film({ ...idle, aim, ...input }, seconds)
-    const [x, y] = husk.spot(r.hero.x, r.hero.z)
+    const [x, y] = husk.spot(r.heroes[0].x, r.heroes[0].z)
     g.drawImage(game, Math.round(x - 99), Math.round(y - 112), 198, 150, i * 400 + 2, 1478, 396, 300)
   })
   return sheet.toDataURL()

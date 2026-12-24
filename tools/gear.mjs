@@ -80,11 +80,11 @@ function sheet({ which, ids }) {
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
     r.groups[0].t = 1e9 // nobody comes
-    Object.assign(r.hero, { x: 2.7, z: 3.5 })
+    Object.assign(r.heroes[0], { x: 2.7, z: 3.5 })
     const go = { ...idle, aim: { x: 2.7 + dx * 90, z: 3.5 + dz * 90 } }
     husk.film(go, 0.3)
     for (const [input, seconds] of moves) husk.film({ ...go, ...input }, seconds)
-    const [px, py] = husk.spot(r.hero.x, r.hero.z)
+    const [px, py] = husk.spot(r.heroes[0].x, r.heroes[0].z)
     copy(row, x, w, 2, [px, py - 28])
   }
   const [near, away, right] = [Math.PI / 4, Math.PI * 1.25, Math.PI * 0.75]
@@ -139,14 +139,14 @@ function sheet({ which, ids }) {
       husk.autoplay(0.6)
       const r = husk.run()
       r.groups[0].wave = 7 + col
-      const close = () => r.foes.filter((f) => Math.hypot(f.x - r.hero.x, f.z - r.hero.z) < 4).length
+      const close = () => r.foes.filter((f) => Math.hypot(f.x - r.heroes[0].x, f.z - r.heroes[0].z) < 4).length
       // Waits for the hero to be in the thick of it, and out of the blinking that follows a hit.
-      for (let i = 0; i < 400 && (i < 40 || close() < 4 || r.hero.safe > 0 || r.hero.action.kind === 'dash'); i++) { r.hero.hp = 1e6; husk.film(null, 0.1) }
+      for (let i = 0; i < 400 && (i < 40 || close() < 4 || r.heroes[0].safe > 0 || r.heroes[0].action.kind === 'dash'); i++) { r.heroes[0].hp = 1e6; husk.film(null, 0.1) }
       ids.forEach((id, row) => {
         // Only the look, because the moment was fought with the first set's weapon.
         husk.wear({ look: worn(id).look })
         husk.film(null, 0)
-        const [px, py] = husk.spot(r.hero.x, r.hero.z)
+        const [px, py] = husk.spot(r.heroes[0].x, r.heroes[0].z)
         copy(row, col * 480, 480, 2, [Math.min(game.width - 122, Math.max(122, px)), py - 14])
         if (!col) label(row, id)
       })

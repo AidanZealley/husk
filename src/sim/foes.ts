@@ -1,5 +1,6 @@
 import { dist, type Vec, wrap } from './math.ts'
 import type { Foe, FoeKind, Run } from './run.ts'
+import type { Tune } from './tune.ts'
 
 export type FoeSpec = {
   hp: number
@@ -88,6 +89,9 @@ export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) =>
 
 /** The numbers for one particular enemy. Ask this rather than `FOES`, which only knows the ordinary kind. */
 export const specOf = (f: Pick<Foe, 'kind' | 'elite'>): FoeSpec => (f.elite ? ELITES : FOES)[f.kind]
+
+/** What it starts with. Elites are given more in a dive with a partner. */
+export const healthOf = (f: Pick<Foe, 'kind' | 'elite'>, tune: Tune) => specOf(f).hp * (f.elite ? tune.eliteHealth : 1)
 
 /** Whether its shield is up. */
 export const guarding = (f: Foe) => specOf(f).guard > 0 && (f.action.kind === 'move' || f.action.kind === 'windup')

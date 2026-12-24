@@ -1,8 +1,8 @@
 import { type Group, type Roster, type Wave } from './area.ts'
-import { ELITES, FOES, heldBy, ORB_SPEED, specOf } from './foes.ts'
+import { ELITES, FOES, healthOf, heldBy, ORB_SPEED, specOf } from './foes.ts'
 import { burst, hurtHero } from './harm.ts'
 import { dist, random, turn, wrap } from './math.ts'
-import { emit, type Foe, type FoeKind, type Run, STEP } from './run.ts'
+import { emit, type Foe, type FoeKind, isDown, nearest, type Run, STEP } from './run.ts'
 import { contain, crashes, HERO_SIZE, sees, steer } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
@@ -28,17 +28,35 @@ function sing(run: Run) {
   }
 }
 
-/** Whether an enemy has yet to notice the hero. */
+/** Whether an enemy has yet to notice anyone. */
 export const asleep = (run: Run, f: Foe) => run.groups[f.group]?.kind === 'asleep'
 
+/** How much nearer another hero has to be, as a share of the distance, before an enemy leaves the one it is after. */
+const KEENER = 0.6
+
+/** Goes for the nearest hero, and stays with them until another is much nearer or they fall. */
+function choose(run: Run, f: Foe) {
+  const now = run.heroes[f.quarry]
+  const near = nearest(run.heroes, f, (h) => !isDown(h))
+  if (near && near !== now && (isDown(now) || dist(f, near) < dist(f, now) * KEENER)) f.quarry = run.heroes.indexOf(near)
+}
+
+/** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
+const attacking = (run: Run, hero: number) =>
+  run.foes.reduce((n, o) => n + (o.quarry === hero && o.hp > 0 && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
+
 export function moveFoes(run: Run, tune: Tune) {
-  const { hero: h, area } = run
-  const alive = h.action.kind !== 'dead'
+  const { area } = run
   // Set off once everyone has moved, because a burst changes who is left.
   const bursting: Foe[] = []
   sing(run)
   for (const f of run.foes) {
+    if (f.held > 0) { f.held -= STEP; continue }
     const spec = specOf(f)
+    // Never in the middle of an attack, so a warning is always meant for whoever it was aimed at.
+    if (f.action.kind === 'move' && !asleep(run, f)) choose(run, f)
+    const h = run.heroes[f.quarry]
+    const alive = !isDown(h)
     const d = dist(f, h)
     const face = Math.atan2(h.x - f.x, h.z - f.z)
     f.flash = Math.max(0, f.flash - STEP)
@@ -62,10 +80,8 @@ export function moveFoes(run: Run, tune: Tune) {
         const side = Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
-        // Only a few may attack at once, so a crowd presses in without becoming unfair.
-        // Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none.
-        const busy = run.foes.reduce((n, o) => n + (o.hp > 0 && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
-        if (alive && seen && d < spec.range && f.wait <= 0 && busy < tune.attackers) {
+        // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
+        if (alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }
@@ -86,7 +102,8 @@ export function moveFoes(run: Run, tune: Tune) {
       case 'strike': {
         grip = 60
         want = { x: Math.sin(f.facing) * spec.lunge, z: Math.cos(f.facing) * spec.lunge }
-        if (spec.reach && d < spec.reach + HERO_SIZE * 0.5 && Math.abs(wrap(face - f.facing)) < spec.arc) hurtHero(run, f, spec.damage, tune)
+        // It hurts everyone in its path, whoever it was meant for.
+        if (spec.reach) for (const o of run.heroes) if (dist(f, o) < spec.reach + HERO_SIZE * 0.5 && Math.abs(wrap(Math.atan2(o.x - f.x, o.z - f.z) - f.facing)) < spec.arc) hurtHero(run, o, f, spec.damage, tune)
         if (t >= spec.strike) f.action = { kind: 'recover', t: 0 }
         break
       }
@@ -137,7 +154,7 @@ function cast(run: Run, f: Foe) {
 
 // ------------------------------------------------------------------ groups
 
-/** How near the hero must be for a group to be placed, which is well beyond what the screen shows. */
+/** How near a hero must be for a group to be placed, which is well beyond what the screen shows. */
 const PLACED = 20
 /** How near, and in sight, for a group to notice. */
 const NOTICE = 9
@@ -151,13 +168,15 @@ const REST = 10
 
 /** Moves every group on: places it, wakes it, and sends its next wave. The only writer of `run.groups`. */
 export function moveGroups(run: Run, tune: Tune) {
-  const { hero, area } = run
+  const { heroes, area } = run
+  const near = (p: { x: number; z: number }, d: number) => heroes.some((h) => dist(p, h) <= d)
+  const rest = () => { for (const h of heroes) if (!isDown(h)) h.hp = Math.min(tune.health, h.hp + REST) }
   area.groups.forEach((group, i) => {
     const now = run.groups[i]
-    if (now.kind === 'clear' || (now.kind === 'waiting' && dist(group.at, hero) > PLACED)) return
+    if (now.kind === 'clear' || (now.kind === 'waiting' && !near(group.at, PLACED))) return
     if (now.kind === 'waiting') {
       run.groups[i] = { kind: 'asleep' }
-      // From numbers of its own, so that a camp stands the same whenever the hero comes near, and again after coming back.
+      // From numbers of its own, so that a camp stands the same whenever a hero comes near, and again after coming back.
       const { rng } = run
       run.rng = (run.seed + (i + 1) * 104729) | 0
       send(run, i, 1, tune)
@@ -166,7 +185,7 @@ export function moveGroups(run: Run, tune: Tune) {
     }
     const here = run.foes.filter((f) => f.group === i)
     if (now.kind === 'asleep') {
-      const noticed = here.some((f) => (dist(f, hero) < NOTICE && sees(area, f, hero)) || run.events.some((e) => LOUD.includes(e.type) && dist(e, f) < HEARD))
+      const noticed = here.some((f) => heroes.some((h) => dist(f, h) < NOTICE && sees(area, f, h)) || run.events.some((e) => LOUD.includes(e.type) && dist(e, f) < HEARD))
       // Someone who stood alone may have been killed before noticing.
       if (!noticed && here.length) return
       run.groups[i] = { kind: 'awake', wave: 1 }
@@ -178,8 +197,8 @@ export function moveGroups(run: Run, tune: Tune) {
       if (Array.isArray(group.waves) && now.wave >= group.waves.length) {
         run.groups[i] = { kind: 'clear' }
         // The last wave is worth as much rest as the ones before it, or camps of one wave would give none.
-        hero.hp = Math.min(tune.health, hero.hp + REST)
-        emit(run, { type: 'clear', group: i, x: hero.x, z: hero.z })
+        rest()
+        emit(run, { type: 'clear', group: i, ...group.at })
         return
       }
       run.groups[i] = { kind: 'lull', wave: now.wave, t: LULL }
@@ -188,9 +207,9 @@ export function moveGroups(run: Run, tune: Tune) {
     if (lull.kind !== 'lull' || (lull.t -= STEP) > 0) return
     const wave = lull.wave + 1
     run.groups[i] = { kind: 'awake', wave }
-    if (wave > 1) hero.hp = Math.min(tune.health, hero.hp + REST)
+    if (wave > 1) rest()
     send(run, i, wave, tune)
-    emit(run, { type: 'wave', n: wave, x: hero.x, z: hero.z })
+    emit(run, { type: 'wave', n: wave, ...group.at })
   })
 }
 
@@ -201,10 +220,10 @@ function send(run: Run, group: number, wave: number, tune: Tune) {
 }
 
 function sendWave(run: Run, group: number, { elite, ...kinds }: Wave, tune: Tune) {
-  if (elite) spawn(run, elite, group, 1, true)
+  if (elite) spawn(run, elite, group, 1, tune, true)
   for (const [kind, n] of Object.entries(kinds) as [FoeKind, number][]) {
     let left = Math.max(1, Math.round((n * tune.crowd) / TUNING.Enemies.crowd[0]))
-    for (; left > 0; left -= FOES[kind].pack) spawn(run, kind, group, Math.min(left, FOES[kind].pack))
+    for (; left > 0; left -= FOES[kind].pack) spawn(run, kind, group, Math.min(left, FOES[kind].pack), tune)
   }
 }
 
@@ -216,7 +235,7 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
   const kinds = (Object.keys(roster) as FoeKind[]).filter((k) => roster[k]! <= wave)
   const send = (kind: FoeKind, elite?: true) => {
     budget -= specOf({ kind, elite }).cost * FOES[kind].pack
-    spawn(run, kind, group, FOES[kind].pack, elite)
+    spawn(run, kind, group, FOES[kind].pack, tune, elite)
   }
   // Whoever is new to this wave is sure to be in it.
   for (const k of kinds) if (wave > 1 && roster[k] === wave) send(k)
@@ -225,7 +244,7 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
     const worthy = kinds.filter((k) => FOES[k].pack === 1 && ELITES[k].cost <= budget * 0.6)
     if (worthy.length) {
       send(worthy[Math.floor(random(run) * worthy.length)], true)
-      emit(run, { type: 'omen', x: run.hero.x, z: run.hero.z })
+      emit(run, { type: 'omen', ...run.area.groups[group].at })
     }
   }
   while (budget >= 1 && run.foes.length < 40) {
@@ -236,7 +255,7 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
 }
 
 /** Brings in one enemy, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
-function spawn(run: Run, kind: FoeKind, group: number, pack: number, elite?: true) {
+function spawn(run: Run, kind: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
   const spec = specOf({ kind, elite })
   const { area } = run
   const { at, room }: Group = area.groups[group]
@@ -248,8 +267,8 @@ function spawn(run: Run, kind: FoeKind, group: number, pack: number, elite?: tru
     home.x = at.x + Math.sin(a) * r
     home.z = at.z + Math.cos(a) * r
     contain(home, spec.size, area)
-    // Nobody rises at the hero's feet. Those who are there already were there first.
-    if ((still || dist(home, run.hero) > 4.5) && sees(area, home, at)) break
+    // Nobody rises at a hero's feet. Those who are there already were there first.
+    if ((still || run.heroes.every((h) => dist(home, h) > 4.5)) && sees(area, home, at)) break
   }
   for (let i = 0; i < pack; i++) {
     const p = { ...home }
@@ -259,7 +278,7 @@ function spawn(run: Run, kind: FoeKind, group: number, pack: number, elite?: tru
       contain(p, spec.size, area)
     }
     run.foes.push({
-      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: spec.hp, flash: 0,
+      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: healthOf({ kind, elite }, tune), flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
       wait: 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
     })
     if (!still) emit(run, { type: 'rise', ...p })
