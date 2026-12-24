@@ -51,7 +51,7 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'warden' | 'bloat'
+export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'warden' | 'bloat' | 'choir'
 export type FoeAction =
   | { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
   /** Helpless for a while: the reward for beating an enemy at its own game. */
@@ -68,6 +68,10 @@ export type Foe = Vec & {
   wait: number
   phase: number
   action: FoeAction
+  /** Larger, tougher and crowned. */
+  elite?: true
+  /** The enemies a choir is singing to. Only a choir has this. */
+  holds?: number[]
 }
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** Enemies a shot has already gone through. */ hit?: number[] }
 export type Orb = Vec & { id: number; t: number }
@@ -86,6 +90,10 @@ export type RunEvent = Vec &
     /** A blow stopped by a shield, and one that knocked it aside. */
     | { type: 'block' | 'break'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'dash' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
+    /** An enemy whose choir just died. */
+    | { type: 'snap' }
+    /** An elite is on its way. */
+    | { type: 'omen' }
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
     | { type: 'wave'; n: number }

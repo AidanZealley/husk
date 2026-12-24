@@ -212,3 +212,27 @@ test('killing a bloat lights its fuse, and the blast hurts its own side', () => 
   assert.deepEqual(run.foes.map((f) => f.id), [101])
   assert.equal(run.kills, 2)
 })
+
+test('a choir shields three others until it dies, which stuns them', () => {
+  const run = duel('choir', 12)
+  const others = [13, 14, 15, 16].map((x, i) => ({ ...duel('husk', x).foes[0], id: 100 + i }))
+  run.foes.push(...others)
+  play(run, 0.1)
+  assert.deepEqual(run.foes[0].holds, [100, 101, 102])
+  hurtFoe(run, others[0], { x: 1, z: 0 }, 1, 1, 0, 'cut')
+  assert.equal(others[0].hp, FOES.husk.hp - 0.5)
+  assert.equal(others[0].action.kind, 'move', 'it does not flinch')
+  strike(run, 'cut', 1, 99)
+  assert.deepEqual(others.map((f) => f.action.kind), ['daze', 'daze', 'daze', 'move'])
+})
+
+test('elites arrive one at a time, and only in later waves', () => {
+  for (const wave of [4, 14]) {
+    const crowned = Array.from({ length: 12 }, (_, seed) => {
+      const run = newRun(seed, { ...tune, startingWave: wave })
+      play(run, 1.5)
+      return run.foes.filter((f) => f.elite).length
+    })
+    assert.equal(Math.max(...crowned), wave === 4 ? 0 : 1)
+  }
+})

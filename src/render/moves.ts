@@ -13,7 +13,7 @@ import { clamp01, smooth } from './rig'
 
 export function newBody(f: Foe, parts: number): Body {
   return {
-    kind: f.kind, x: f.x, z: f.z, facing: f.facing, seed: f.phase, cycle: f.phase / 6.29, now: { ...DESIGNS[f.kind].rest }, carry: { ...ZERO, heat: 0, aura: 0 },
+    kind: f.kind, grown: specOf(f).size / FOES[f.kind].size, x: f.x, z: f.z, facing: f.facing, seed: f.phase, cycle: f.phase / 6.29, now: { ...DESIGNS[f.kind].rest }, carry: { ...ZERO, heat: 0, aura: 0 },
     fade: 0, fadeTime: 1, doing: null, shock: Array.from({ length: 4 }, () => ({ at: 0, v: 0 })), blow: { ahead: -1, side: 0, spin: 0, power: 1 },
     trail: [], robe: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], spin: f.phase, shown: Array.from({ length: parts }, () => new THREE.Matrix4()),
   }
@@ -127,7 +127,7 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
   if (design.trails) drift(b, want, s, c, time, dt)
   const { bones } = model
   model.solve(want, b, bones)
-  root.compose(at.set(b.x, 0, b.z), spun.setFromAxisAngle(UP, b.facing), grown.setScalar(design.size))
+  root.compose(at.set(b.x, 0, b.z), spun.setFromAxisAngle(UP, b.facing), grown.setScalar(design.size * b.grown))
   for (let i = 0; i < b.shown.length; i++) {
     bones[i].updateMatrix()
     b.shown[i].multiplyMatrices(root, bones[i].matrix)
@@ -164,7 +164,7 @@ function reel(p: Pose, b: Body, t: number) {
 const LINK = [0.36, 0.33, 0.3]
 /** The robe hangs from the waist in the world, so it trails behind a glide and swings through a stop. */
 function drift(b: Body, p: Pose, s: number, c: number, time: number, dt: number) {
-  const { size } = DESIGNS[b.kind]
+  const size = DESIGNS[b.kind].size * b.grown
   let x = b.x + (p.hipX * c + p.hipZ * s) * size
   let y = p.hipY * size
   let z = b.z + (p.hipZ * c - p.hipX * s) * size

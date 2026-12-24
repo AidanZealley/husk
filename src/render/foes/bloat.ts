@@ -16,6 +16,7 @@ const BLOAT = key(ZERO, { hipY: 0.62, lean: 0.08, nod: 0.1, ...hands(1.02, 0.62,
 
 export const bloat: Design = {
   size: 1.05,
+  head: 2,
   loose: 1.1,
   stride: 1.25,
   rest: BLOAT,

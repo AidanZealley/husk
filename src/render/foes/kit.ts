@@ -66,6 +66,8 @@ export type Walk = { time: number; amount: number; ahead: number; side: number }
 /** Everything the renderer needs to know about one kind of enemy. */
 export type Design = {
   size: number
+  /** The part a crown floats above. */
+  head: number
   /** How far a blow throws its body about, where 1 is a husk. */
   loose: number
   /** Ground covered by one full cycle of steps. */
@@ -96,6 +98,8 @@ export type Design = {
 /** What the renderer remembers about an enemy between frames. The simulation knows nothing of it. */
 export type Body = {
   kind: FoeKind
+  /** Size against others of its kind. */
+  grown: number
   x: number
   z: number
   facing: number
@@ -128,6 +132,8 @@ export type Part = {
   /** Goes with the top half when a cut kills. */
   upper: boolean
   centre: V
+  /** The middle of its upper edge. */
+  top: V
   /** Height of the centre when lying flat. */
   low: number
 }
@@ -155,7 +161,8 @@ export function piece(upper: boolean, build: (g: THREE.Group) => void, twice = f
   const geometry = mergeGeometries(lift(group).map((p) => p.geometry))
   geometry.computeBoundingBox()
   const size = geometry.boundingBox!.getSize(v())
-  const p = { geometry, upper, centre: geometry.boundingBox!.getCenter(v()), low: Math.min(size.x, size.y, size.z) / 2 }
+  const centre = geometry.boundingBox!.getCenter(v())
+  const p = { geometry, upper, centre, top: v(centre.x, geometry.boundingBox!.max.y, centre.z), low: Math.min(size.x, size.y, size.z) / 2 }
   return twice ? [p, p] : [p]
 }
 /** A limb segment from the joint along +Z. */

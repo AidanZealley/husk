@@ -2,6 +2,8 @@
 export const NEWS = [
   'Two new looks in the armoury: Vesper, a moth knight, and Fathom, a deep-sea diver with an anchor for a hammer.',
   'Cloaks stream out behind you instead of standing up over your head.',
+  'Elites: from wave 5 a larger, tougher version of any enemy may turn up, wearing a burning crown. They always drop health.',
+  'The Choir floats at the back and sings to three others, who hurry, take half the harm and never flinch. Kill it and they are all stunned.',
   'The rifle and launcher are real now. The rifle is planted, steady and goes through the first enemy. The launcher drops a slow shell where you point, for half your ammo.',
   'Weapons and guns come in common, rare and legendary. Rarer ones burn hotter and grow horns, spires or shards, and legendaries are edged in gold.',
   'Reliquary enemies are gilded now, so they stand out from the pink floor.',

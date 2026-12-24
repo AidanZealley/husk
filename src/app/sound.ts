@@ -181,6 +181,19 @@ export class Sound {
           this.tone(0.35, 1.1, 931, 905, 'triangle')
           this.hiss(0.9, 0.35, 3800, 200, 'lowpass')
           break
+        // A chord drawn in, thrown out, and cut off sour.
+        case 'windup-choir': [220, 277, 330].forEach((f, i) => this.tone(0.12, 0.8, f, f * 1.5, 'triangle', i * 0.05)); break
+        case 'strike-choir':
+          [330, 415, 494, 660].forEach((f) => this.tone(0.24, 0.7, f, f * 0.98, 'triangle'))
+          this.hiss(0.4, 0.4, 1800, 300, 'bandpass', 0.8)
+          break
+        case 'kill-choir':
+          [494, 466, 330].forEach((f, i) => this.tone(0.24, 1, f, f * 0.38, 'sawtooth', i * 0.03))
+          this.hiss(0.6, 0.3, 2600 * v, 200, 'lowpass')
+          break
+        case 'snap': this.tone(0.2, 0.22, 1400 * v, 260, 'triangle'); break
+        // Two low notes: something larger is coming.
+        case 'omen': [65, 97].forEach((f, i) => this.tone(0.5, 1.5, f, f * 0.98, 'sawtooth', i * 0.35)); break
         case 'kill-bloat':
           this.hiss(1, 0.9, 2600, 60, 'lowpass')
           this.tone(1.2, 0.8, 140, 26)

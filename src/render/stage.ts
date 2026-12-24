@@ -237,6 +237,12 @@ export class Stage {
         this.burst(e.x, 0.2, e.z, 26, this.world.dust, 6, 0, 0, 0.24)
         this.next(this.scars, e.x, 0.12, e.z, 3, foe.glow, Math.random() * 6)
         this.jolt(0.32)
+      } else if (e.type === 'strike' && e.foe === 'choir') {
+        this.ring(e.x, e.z, 3.2, foe.glow)
+        this.burst(e.x, 1.4, e.z, 18, foe.glow, 6)
+        this.jolt(0.12)
+      } else if (e.type === 'snap') {
+        this.burst(e.x, 1.2, e.z, 7, foe.glow, 3.4)
       } else if (e.type === 'crash') {
         this.burst(e.x, 0.8, e.z, 22, this.world.dust, 6, 0, 0, 0.22)
         this.ring(e.x, e.z, 2.4, '#ffffff')

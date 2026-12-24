@@ -1,5 +1,5 @@
 import { dist, type Vec, wrap } from './math.ts'
-import type { Foe, FoeKind } from './run.ts'
+import type { Foe, FoeKind, Run } from './run.ts'
 
 export type FoeSpec = {
   hp: number
@@ -29,6 +29,8 @@ export type FoeSpec = {
   guard: number
   /** Damage it does to its own side when it bursts. Zero if it does not. */
   blast: number
+  /** How many others it can strengthen at once. */
+  tether: number
   /** What each costs to include in a wave, and how many arrive together. */
   cost: number
   pack: number
@@ -36,7 +38,7 @@ export type FoeSpec = {
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
-  warn: 'zone', reach: 2.1, arc: 0.75, lunge: 6, give: 1, guard: 0, blast: 0, cost: 1, pack: 1,
+  warn: 'zone', reach: 2.1, arc: 0.75, lunge: 6, give: 1, guard: 0, blast: 0, tether: 0, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -70,14 +72,28 @@ export const FOES: Record<FoeKind, FoeSpec> = {
     ...HUSK, hp: 4, speed: 2.4, turn: 6, size: 0.6, damage: 24, range: 2, hold: 0.8, windup: 1.15,
     reach: 3, arc: Math.PI, lunge: 0, give: 1.5, blast: 6, cost: 2,
   },
+  /** Stays back and sings to three others, who hurry, take half the harm and cannot be staggered. Killing it stuns them. Alone, it comes for the hero. */
+  choir: {
+    ...HUSK, hp: 5, speed: 2.7, turn: 5, size: 0.5, damage: 12, range: 2.6, hold: 6.4, windup: 0.85, strike: 0.14, recover: 1.1, rest: 1.4,
+    reach: 2.9, arc: Math.PI, lunge: 0, give: 0.9, tether: 3, cost: 3,
+  },
 }
 export const ORB_SPEED = 6.5
 
+const crowned = (s: FoeSpec): FoeSpec => ({
+  ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, lunge: s.lunge * 1.1,
+  give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
+})
+export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<FoeKind, FoeSpec>
+
 /** The numbers for one particular enemy. Ask this rather than `FOES`, which only knows the ordinary kind. */
-export const specOf = (f: Foe): FoeSpec => FOES[f.kind]
+export const specOf = (f: Pick<Foe, 'kind' | 'elite'>): FoeSpec => (f.elite ? ELITES : FOES)[f.kind]
 
 /** Whether its shield is up. */
 export const guarding = (f: Foe) => specOf(f).guard > 0 && (f.action.kind === 'move' || f.action.kind === 'windup')
+
+/** Whether a choir is singing to this enemy. */
+export const heldBy = (run: Run, f: Foe) => run.foes.some((o) => o.holds?.includes(f.id))
 
 /** The strip of floor a charge covers. */
 export const laneOf = (s: FoeSpec) => ({ length: s.lunge * s.strike + s.reach, width: s.size * 2 + 0.5 })

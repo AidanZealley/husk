@@ -1,4 +1,4 @@
-import { guarding, specOf } from './foes.ts'
+import { guarding, heldBy, specOf } from './foes.ts'
 import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Run } from './run.ts'
 import { toward } from './space.ts'
@@ -30,6 +30,8 @@ export function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
 const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'blast', 'burst']
 /** How long an enemy whose guard was broken stays helpless. */
 const BROKEN = 2.2
+/** How long the death of a choir stuns everyone it was singing to. */
+const SILENCED = 1.2
 
 export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow) {
   const spec = specOf(f)
@@ -44,7 +46,8 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   }
   // At no health and still here, its fuse is burning. It can be knocked about but not put out.
   const lit = f.hp <= 0
-  f.hp = Math.max(0, f.hp - damage)
+  const held = heldBy(run, f)
+  f.hp = Math.max(0, f.hp - damage * (held ? 0.5 : 1))
   f.flash = 0.09
   f.vx = dir.x * push * spec.give
   f.vz = dir.z * push * spec.give
@@ -58,7 +61,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     f.action = { kind: 'daze', t: 0, time: BROKEN }
     emit(run, { type: 'break', ...at })
   } else if (f.hp > 0) {
-    if (spec.give > 0.3 && f.action.kind !== 'daze') f.action = { kind: 'stagger', t: 0 }
+    if (spec.give > 0.3 && !held && f.action.kind !== 'daze') f.action = { kind: 'stagger', t: 0 }
   } else if (!lit) {
     f.action = { kind: 'windup', t: 0 }
     emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
@@ -69,8 +72,13 @@ function slay(run: Run, f: Foe, at: Vec & { id: number; dx: number; dz: number; 
   run.freeze = Math.max(run.freeze, stop * 1.5)
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
-  if (f.kind === 'brute' || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
+  if (f.kind === 'brute' || f.elite || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
   emit(run, { type: 'kill', ...at })
+  for (const o of run.foes)
+    if (f.holds?.includes(o.id) && o.hp > 0) {
+      o.action = { kind: 'daze', t: 0, time: SILENCED }
+      emit(run, { type: 'snap', x: o.x, z: o.z })
+    }
 }
 
 /** Goes off, hurting everyone near it. Others like it are lit in turn, so they go one after another. */

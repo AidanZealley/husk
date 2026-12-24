@@ -7,12 +7,12 @@ export type ArenaId = 'crypt' | 'reliquary' | 'wilds'
 export const ARENAS: Record<ArenaId, Arena> = {
   crypt: {
     radius: 10.5, front: 7.2,
-    roster: { husk: 1, acolyte: 2, brute: 3, warden: 4, bloat: 6 },
+    roster: { husk: 1, acolyte: 2, brute: 3, warden: 4, bloat: 6, choir: 8 },
     blockers: [at(0, 0, 3.1), at(-5.4, 4.6, 0.95), at(5.4, 4.6, 0.95), at(-7, -1.6, 0.95), at(7, -1.6, 0.95), at(-3.6, -7, 0.9), at(4.8, -6.4, 0.9)],
   },
   reliquary: {
     radius: 9.6, front: 7.2,
-    roster: { husk: 1, mite: 2, acolyte: 3, ram: 4, warden: 6 },
+    roster: { husk: 1, mite: 2, acolyte: 3, ram: 4, choir: 5, warden: 7 },
     blockers: [at(0, 4.4, 2), at(-6.6, 2.6, 0.9), at(6.6, 2.6, 0.9), at(-7.2, -2.6, 0.7), at(7.2, -2.6, 0.7)],
   },
   wilds: {

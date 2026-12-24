@@ -28,7 +28,7 @@ export function makeBot(seed: number, skill: number) {
       return input
     }
     const near = live[0]
-    const caster = live.find((f) => f.kind === 'acolyte')
+    const caster = live.find((f) => f.kind === 'acolyte' || f.kind === 'choir')
     if (!near) return input
     const { cost } = GUNS[h.loadout.gun]
     const target = h.ammo < cost ? null : (caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))

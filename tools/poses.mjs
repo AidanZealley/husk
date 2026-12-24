@@ -4,6 +4,7 @@
 // A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
 // It also reports any swing where the left hand comes off a weapon it should be holding.
 // Enemies: <kind>-<rise|walk|attack|daze|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>. A kind alone, such as `ram`, films everything it does.
+// Put `elite-` in front of a move for the crowned version, as in elite-husk-walk. A choir walks with two husks to sing to.
 // A shield is up for blows and down for kills.
 // Add @away, @left or @near to see an enemy from another side.
 import { readdir } from 'node:fs/promises'
@@ -100,7 +101,8 @@ function film({ names, WEAPONS, GUNS, specs }) {
       husk.film({ ...input, attack: true }, 1 / 120)
       hero.buffer = null
     }
-    const [kind, ...move] = name.split('-')
+    const crowned = name.startsWith('elite-')
+    const [kind, ...move] = name.replace('elite-', '').split('-')
     if (!move.length) {
       const ahead = /^(swing|fight|shoot|volley)/.test(name) ? 1.3 : 0
       const me = () => husk.spot(hero.x + dx * ahead, hero.z + dz * ahead)
@@ -141,10 +143,11 @@ function film({ names, WEAPONS, GUNS, specs }) {
     const away = what === 'walk' ? 6 : what === 'attack' ? Math.min(4.5, spec.range * 0.92) : what === 'rise' || what === 'daze' ? 6 : 1.9
     husk.film(go, 0.3)
     const foe = {
-      id: 900, kind, x: hero.x + dx * away, z: hero.z + dz * away, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: kill ? 0.1 : 1e6, flash: 0,
+      id: 900, kind, elite: crowned || undefined, x: hero.x + dx * away, z: hero.z + dz * away, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: kill ? 0.1 : 1e6, flash: 0,
       wait: what === 'attack' ? 0 : 1e9, phase: 1, action: { kind: what === 'rise' || what === 'daze' ? what : kill && spec.guard ? 'daze' : 'move', t: 0, time: 9 },
     }
     r.foes = [foe]
+    if (kind === 'choir' && what === 'walk') r.foes.push(...[-1, 1].map((s) => ({ ...foe, id: 950 + s, kind: 'husk', x: foe.x - dx * 1.2 - dz * s * 2.4, z: foe.z - dz * 1.2 + dx * s * 2.4, wait: 1e9, action: { kind: 'move', t: 0 } })))
     husk.film(go, 1 / 120)
     const it = () => husk.spot(foe.x, foe.z)
     if (what === 'rise') { shoot(row, even(0.13), go, it); continue }

@@ -20,6 +20,7 @@ const SPENT = key(WARDEN, {
 
 export const warden: Design = {
   size: 1.12,
+  head: 2,
   loose: 0.7,
   stride: 1.7,
   rest: WARDEN,
