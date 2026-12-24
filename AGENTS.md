@@ -25,6 +25,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
 - `src/app/pad.ts` reads the controller and turns it into the same `Input` as the keys. `Controls.device` is whatever was touched last, and only that is listened to. `menu.ts` works any panel by moving the browser's focus, so new buttons, sliders and lists need nothing extra.
 - Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
+- `src/app/combat/` is how combat could sound instead, in three directions (`thick.ts`, `crunch.ts`, `huge.ts`) to choose from in the options. `cues.ts` says once what each sound is made of, and each direction says how it makes a blow, a boom, a swing and so on. They are made ahead of time (`layers.ts`), so in a fight each costs three audio nodes however rich it is. When one is chosen, delete the other two files, the setting, and the combat cases in `sound.ts`.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 
 ## Rendering
@@ -81,7 +82,8 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
 - `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
-- `smoke`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `pnpm sounds table`, `crowd` or `fight <folder> [ffmpeg]` renders the game's own sound code to files and measures it, because nobody can listen here. The numbers show clipping, buried warnings and where the weight is. They do not show whether it sounds good.
+- `smoke`, `sounds`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

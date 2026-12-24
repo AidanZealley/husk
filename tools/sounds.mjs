@@ -76,9 +76,8 @@ if (what === 'fight') {
   await page.exposeFunction('take', async (jpg) => { if (!film.p.stdin.write(Buffer.from(jpg.split(',')[1], 'base64'))) await new Promise((go) => film.p.stdin.once('drain', go)) })
   const { script, seconds } = await page.evaluate((films) => sounds.fight(document.querySelector('canvas'), films ? (c) => take(c.toDataURL('image/jpeg', 0.92)) : undefined), !!film)
   if (film) { film.p.stdin.end(); await film.done }
-  const tally = {}
-  for (const s of script) for (const e of s.events) { const k = e.blow ? `${e.type}-${e.blow}` : e.type; tally[k] = (tally[k] ?? 0) + 1 }
-  console.log(JSON.stringify(tally))
+  const said = (e) => [e.type, e.weapon ?? e.gun ?? e.blow ?? e.foe].filter(Boolean).join('-')
+  for (const s of script) { const names = s.events.map(said).filter((k) => !/^(land|sweep)/.test(k)); if (names.length) console.log(s.t.toFixed(2), [...new Set(names)].map((k) => { const n = names.filter((o) => o === k).length; return n > 1 ? `${k} x${n}` : k }).join(', ')) }
   const mixes = await page.evaluate(async ([ids, script, seconds]) => {
     const all = []
     for (const id of ids) { const { left, right } = await sounds.render(id, script, seconds); all.push({ id, ch: [left, right], loud: sounds.loudness([left, right]), peak: sounds.peakOf([left, right]), small: sounds.loudness([sounds.laptop(left), sounds.laptop(right)]) }) }

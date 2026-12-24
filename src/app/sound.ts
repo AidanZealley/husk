@@ -1,9 +1,9 @@
 import type { Moment } from '../render/crowd'
 import type { Vec } from '../sim/math'
 import type { RunEvent } from '../sim/run'
-import { Combat, type KitId, KITS, sideOf } from './combat'
+import { Combat, type KitId, KITS, roof, sideOf } from './combat'
 
-/** How combat sounds: as it did, or one of the three directions Aidan is choosing between. */
+/** How combat sounds: as it did, or one of three directions to choose between. */
 export type CombatSound = 'now' | KitId
 
 /** Every sound is synthesised, so there are no files to load. */
@@ -33,7 +33,9 @@ export class Sound {
     this.ctx = c
     this.to = this.out = c.createGain()
     this.front = c.createGain()
-    this.front.connect(c.destination)
+    const { into, bend } = roof(c)
+    this.front.connect(into)
+    bend.connect(c.destination)
     this.out.gain.value = this.front.gain.value = this.volume
     this.bed = c.createGain()
     this.bed.connect(this.out)
@@ -149,14 +151,14 @@ export class Sound {
       this.to = this.out
       // Which side a warning comes from is worth knowing.
       if (kit && e.type === 'windup') {
-        // Blows are thicker than they were, so warnings step forward too.
+        // Blows are thicker than they were, so warnings step forward too, and come out beside them.
         const lift = this.ctx.createGain()
-        lift.gain.value = 1.8
+        lift.gain.value = kit.warnings
         const side = this.ctx.createStereoPanner()
         // In stereo already, or the middle would come out quieter than it went in.
         side.channelCountMode = 'explicit'
         side.pan.value = sideOf(e, hero) * 0.75
-        lift.connect(side).connect(this.out)
+        lift.connect(side).connect(this.front)
         this.to = lift
       }
       const v = 0.92 + Math.random() * 0.16

@@ -5,12 +5,13 @@ export const huge: Kit = {
   rate: 44100,
   // A few hard returns off the nearest walls, then the hall.
   room: { seconds: 1.5, shape: (t) => (t < 0.012 ? 0 : [0.018, 0.031, 0.047].some((r) => Math.abs(t - r) < 0.0012) ? 2.6 : Math.exp(-t * 5.5)), dark: 1150, send: 0.7 },
-  level: 1,
+  level: 0.69,
+  warnings: 2.4,
   dip: 0.85,
   blow: ({ weight: w, note, edge, rubble }) => ({
     heat: 1.7 + w * 1.7,
     layers: [
-      { make: 'sine', from: note * 4.2, to: note * 1.4, glide: 0.02, level: 0.45 + edge * 0.35, hold: 0.004, fall: 0.012, clean: true },
+      { make: 'sine', from: note * 4.2, to: note * 1.4, glide: 0.02, level: 0.8 + edge * 0.4, hold: 0.005, fall: 0.012, clean: true },
       { make: 'noise', from: 1500, to: 500, glide: 0.04, q: 0.5, level: 0.7 * edge, hold: 0.004, fall: 0.009, clean: true },
       { make: 'sine', from: note * 2.6, to: note * 0.9, glide: 0.06 + w * 0.05, level: 0.9, hold: 0.012 + w * 0.024, fall: 0.034 + w * 0.045 },
       // Two that disagree slightly, which growls.
@@ -22,7 +23,7 @@ export const huge: Kit = {
   boom: ({ note, size, edge }) => ({
     heat: 3,
     layers: [
-      { make: 'sine', from: note * 4.5, to: note * 1.4, glide: 0.03, level: 0.55 + 0.2 * edge, hold: 0.006, fall: 0.018, clean: true },
+      { make: 'sine', from: note * 4.5, to: note * 1.4, glide: 0.03, level: 1.1 + 0.4 * edge, hold: 0.008, fall: 0.018, clean: true },
       { make: 'noise', from: 1700, to: 500, glide: 0.06, q: 0.5, level: 0.5 + 0.3 * edge, hold: 0.006, fall: 0.014, clean: true },
       { make: 'sine', from: note * 3.4, to: note * 0.85, glide: 0.16 * size, level: 0.95, hold: 0.045 * size, fall: 0.1 * size },
       { make: 'sawtooth', from: note * 1.5, to: note * 0.85, glide: 0.18 * size, dull: 5, level: 0.38, hold: 0.04 * size, fall: 0.1 * size },

@@ -45,6 +45,8 @@ export type Kit = {
   room: { seconds: number; shape: (t: number) => number; dark: number; send: number }
   /** Matches the three in loudness, by `pnpm sounds`. */
   level: number
+  /** How much louder warnings are made, to stand out from it. */
+  warnings: number
   /** How far the drone falls under the heaviest blow, from 0 to 1. */
   dip: number
   blow(o: Blow): Voice

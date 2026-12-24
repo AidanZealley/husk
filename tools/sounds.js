@@ -39,7 +39,10 @@ export async function render(combat, script, seconds, { drone = true, timed = fa
     void c.suspend(t).then(() => { const from = performance.now(); sound.play(events, hero); ms.push(performance.now() - from); return c.resume() })
   const from = performance.now()
   const b = await c.startRendering()
-  return { left: b.getChannelData(0), right: b.getChannelData(1), ms, took: timed ? performance.now() - from : 0 }
+  const [left, right] = [b.getChannelData(0), b.getChannelData(1)]
+  // A real speaker is given nothing above full, so neither is a file.
+  const clipped = [left, right].reduce((k, d) => { for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 1) { k++; d[i] = Math.sign(d[i]) } return k }, 0)
+  return { left, right, clipped, ms, took: timed ? performance.now() - from : 0 }
 }
 
 // ------------------------------------------------------------------ measuring
@@ -156,30 +159,36 @@ export async function fight(canvas, film) {
   const swordpistol = { weapon: 'sword', gun: 'pistol' }
   const keep = { attack: false, shoot: false, equip: swordpistol, aim: [3, 0] }
   let hold = { ...keep }
+  const heavy = { weapon: 'heavy', gun: 'mortar' }
   const beats = [
-    [0, () => { hold = { ...keep, aim: [-3, 0.4] }; many('husk', 3, -2.6, 0, { wait: 9, hp: 5 }) }],
+    [0, () => { hold = { ...keep, aim: [-3, 0.4] }; many('husk', 3, -2.2, 0.2, { wait: 9, hp: 5 }) }],
     // Quick cuts on a few, and the slam that ends them.
     [0.5, () => { hold.attack = true }],
-    [2.35, () => { hold.attack = false; run.foes = run.foes.filter((f) => f.hp <= 0) }],
+    [1.5, () => { hold.attack = false }],
     // Shots into two on their way in.
-    [2.4, () => { hold.aim = [4, 0.6]; h.ammo = 8; foe('acolyte', 6, 1, { wait: 9 }); foe('husk', 5, 0.2, { wait: 9, hp: 2 }) }],
-    [2.7, () => { hold.shoot = true }],
-    [3.8, () => { hold.shoot = false; run.foes = [] }],
-    // A shield: two cuts stopped, and the slam breaks it.
-    [3.85, () => { hold.aim = [3, -0.5]; foe('bulwark', 2.3, -0.4, { wait: 9 }) }],
+    [1.8, () => { run.foes = []; hold.aim = [6, 0.6]; h.ammo = 8; foe('acolyte', 6, 0.6, { wait: 9 }); foe('husk', 4.4, 0.44, { wait: 9, hp: 2 }) }],
+    [2.05, () => { hold.shoot = true }],
+    [2.95, () => { hold.shoot = false }],
+    // A shield: two cuts stopped, then the heavy sword breaks it.
+    [3.1, () => { run.foes = []; hold.aim = [3, -0.5]; foe('bulwark', 2.6, -0.4, { wait: 9 }) }],
+    [3.3, () => { hold.attack = true }],
+    [3.7, () => { hold.attack = false; hold.equip = heavy }],
     [4.2, () => { hold.attack = true }],
-    [5.6, () => { hold.attack = false; run.foes = [] }],
-    // The heavy sword, through a crowd.
-    [5.65, () => { hold.equip = { weapon: 'heavy', gun: 'mortar' }; hold.aim = [-3, 0]; many('husk', 8, -2.3, -0.3, { wait: 9, hp: 7 }) }],
-    [6, () => { hold.attack = true }],
-    [8.6, () => { hold.attack = false; hold.aim = [3, 0.4]; run.foes = run.foes.filter((f) => f.hp > 0).slice(0, 2); foe('brute', 2.2, 0.3, { wait: 0 }) }],
-    // Its blow lands, a shell goes into the next crowd, and the way out is cut.
-    [9.95, () => { run.foes = run.foes.filter((f) => f.kind !== 'brute'); h.ammo = 8; hold.aim = [5.4, 1]; many('husk', 6, 5.4, 0.7, { wait: 9 }) }],
-    [10.15, () => { hold.shoot = true }],
-    [10.45, () => { hold.shoot = false }],
-    [10.9, () => { hold.equip = swordpistol; hold.aim = [-3, 0.4]; many('husk', 5, -2.2, 0.1, { wait: 9, hp: 1 }) }],
+    [4.5, () => { hold.attack = false }],
+    // The whole of its chain, through a crowd.
+    [5, () => { run.foes = []; hold.aim = [-3, 0]; many('husk', 8, -2.2, -0.3, { wait: 9, hp: 7 }) }],
+    [5.3, () => { hold.attack = true }],
+    [6.9, () => { hold.attack = false }],
+    // Something large warns, and lands its blow. Then it dies.
+    [7.9, () => { run.foes = []; hold.aim = [3, 0.4]; foe('brute', 2, 0.3, { wait: 0, hp: 3 }) }],
+    [9, () => { hold.attack = true }],
+    [9.25, () => { hold.attack = false }],
+    [9.7, () => { h.ammo = 8; hold.aim = [3.9, 1]; many('husk', 6, 5.4, 0.7, { wait: 9 }) }],
+    [10, () => { hold.shoot = true }],
+    [10.3, () => { hold.shoot = false }],
+    [11, () => { run.foes = []; hold.equip = swordpistol; hold.aim = [-3, 0.4]; many('husk', 5, -2, 0.1, { wait: 9, hp: 2 }) }],
     [11.3, () => { hold.attack = true }],
-    [11.75, () => { hold.attack = false }],
+    [12.3, () => { hold.attack = false }],
   ]
   const FRAMES = 13 * 60
   for (let i = 0; i < FRAMES; i++) {
@@ -269,5 +278,5 @@ export async function clarity(id) {
   const both = [full.left, full.right]
   const stand = script.flatMap((s) => (s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
   const { peak, low, body } = measure(both)
-  return { peak, low, body, loud: loudness(both), clipped: both.reduce((k, d) => k + d.reduce((n, v) => n + (Math.abs(v) >= 0.999 ? 1 : 0), 0), 0), warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
+  return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
 }

@@ -21,6 +21,17 @@ export const sideOf = (at: Vec, hero: Vec) => Math.max(-1, Math.min(1, (at.x - h
 /** Full in the middle of the fight, and quieter from there. */
 const nearness = (at: Vec, hero: Vec) => 1 / (1 + (Math.max(0, Math.hypot(at.x - hero.x, at.z - hero.z) - 4) / 8) ** 2)
 
+/** Rounds off whatever is too loud, so that combat never clips and leaves the drone and the warnings some room above it. */
+export function roof(ctx: BaseAudioContext) {
+  // The shape only covers -1 to 1, so the sound is made four times quieter on its way in.
+  const into = ctx.createGain()
+  into.gain.value = 1 / 4
+  const bend = ctx.createWaveShaper()
+  bend.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 4; return Math.abs(x) < 0.5 ? x : Math.sign(x) * (0.5 + 0.25 * Math.tanh((Math.abs(x) - 0.5) / 0.25)) })
+  into.connect(bend)
+  return { into, bend }
+}
+
 /** Plays combat from a kit's tapes. Each sound is three nodes, whatever went into making it. */
 export class Combat {
   /** Swings, which a landing blow pushes aside, and everything else, which the room answers. */
@@ -28,6 +39,11 @@ export class Combat {
   private hard: GainNode
   private last = new Map<string, number>()
   private playing: Playing[] = []
+
+  /** How much louder than it was a warning has to be, to stand out from this kit. */
+  get warnings() {
+    return this.kit.warnings
+  }
 
   static async load(ctx: BaseAudioContext, kit: Kit, out: AudioNode, bed: AudioParam) {
     return new Combat(ctx, kit, await record(kit, CUES), out, bed)
@@ -39,22 +55,17 @@ export class Combat {
     this.hard = ctx.createGain()
     // Only a pile-up reaches this. It lets the first instant through, because that is where the weight is.
     const squash = ctx.createDynamicsCompressor()
-    squash.threshold.value = -7
+    squash.threshold.value = -3
     squash.knee.value = 6
-    squash.ratio.value = 5
+    squash.ratio.value = 4
     squash.attack.value = 0.008
     squash.release.value = 0.12
     const level = ctx.createGain()
     level.gain.value = kit.level
-    // Rounds off what is left over, so that nothing ever clips.
-    const roof = ctx.createWaveShaper()
-    roof.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 4; return Math.abs(x) < 0.6 ? x : Math.sign(x) * (0.6 + 0.3 * Math.tanh((Math.abs(x) - 0.6) / 0.3)) })
-    const into = ctx.createGain()
-    into.gain.value = 1 / 4
     this.air.connect(squash)
     this.hard.connect(squash)
     this.room(squash)
-    squash.connect(level).connect(into).connect(roof).connect(out)
+    squash.connect(level).connect(out)
   }
 
   /** Lets the place answer whatever is hard. */

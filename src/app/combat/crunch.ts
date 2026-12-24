@@ -6,13 +6,14 @@ export const crunch: Kit = {
   steps: 9,
   // Stays level, then stops: the shut-off echo of old drum records.
   room: { seconds: 0.13, shape: (t) => 1 - t * 0.35, dark: 3600, send: 0.34 },
-  level: 1,
+  level: 0.8,
+  warnings: 3.6,
   dip: 0.45,
   blow: ({ weight: w, note, edge, rubble }) => ({
     heat: 2 + w * 1.8,
     layers: [
       // One full-width burst, louder than all that follows, then the pitch falls out from under it.
-      { make: 'grit', from: 5500, to: 2600, glide: 0.02, level: 0.75 * (0.4 + edge * 0.6), hold: 0.009, fall: 0.003, clean: true },
+      { make: 'grit', from: 5500, to: 2600, glide: 0.02, level: 1.2 * (0.4 + edge * 0.6), hold: 0.01, fall: 0.003, clean: true },
       { make: 'square', from: note * 4, to: note * 0.95, glide: 0.05 + w * 0.04, level: 0.52, hold: 0.022 + w * 0.045, fall: 0.012 + w * 0.016 },
       { make: 'square', from: note * 2.02, to: note * 1.42, glide: 0.09, level: 0.26, hold: 0.02 + w * 0.04, fall: 0.012 + w * 0.012 },
       { make: 'grit', from: 4200, to: 1300, glide: 0.05 + w * 0.05, level: 0.42 * edge, hold: 0.016 + w * 0.012, fall: 0.012 + w * 0.01 },
@@ -22,10 +23,10 @@ export const crunch: Kit = {
   boom: ({ note, size, edge }) => ({
     heat: 3.4,
     layers: [
-      { make: 'grit', from: 5500, to: 2200, glide: 0.03, level: 0.5 + 0.25 * edge, hold: 0.014, fall: 0.004, clean: true },
-      { make: 'square', from: note * 5, to: note, glide: 0.11 * size, level: 0.5, hold: 0.08 * size, fall: 0.03 * size },
-      { make: 'triangle', from: note * 2.5, to: note * 1.02, glide: 0.08, level: 0.7, hold: 0.085 * size, fall: 0.036 * size },
-      { make: 'grit', from: 5000, to: 380, glide: 0.26 * size, level: 0.5 + edge * 0.1, hold: 0.05 * size, fall: 0.045 * size },
+      { make: 'grit', from: 5500, to: 2200, glide: 0.03, level: 1 + 0.4 * edge, hold: 0.016, fall: 0.004, clean: true },
+      { make: 'square', from: note * 5, to: note, glide: 0.11 * size, level: 0.5, hold: 0.045 * size, fall: 0.034 * size },
+      { make: 'triangle', from: note * 2.5, to: note * 1.02, glide: 0.08, level: 0.7, hold: 0.05 * size, fall: 0.04 * size },
+      { make: 'grit', from: 5000, to: 380, glide: 0.26 * size, level: 0.5 + edge * 0.1, hold: 0.03 * size, fall: 0.036 * size },
       { make: 'grit', from: 900, to: 300, glide: 0.2 * size, level: 0.16, after: 0.12 * size, hold: 0.1 * size, fall: 0.03 * size, clean: true },
     ],
   }),
@@ -51,8 +52,8 @@ export const crunch: Kit = {
   cry: ({ from, to, length, rough }) => ({
     heat: 1.5 + rough * 2,
     layers: [
-      { make: 'square', from, to, glide: length, level: 0.42, hold: length * 0.75, fall: length * 0.06 },
-      { make: 'sawtooth', from: from * 1.34, to: to * 1.31, glide: length, level: 0.34 * rough, hold: length * 0.7, fall: length * 0.06 },
+      { make: 'square', from, to, glide: length, level: 0.42, hold: length * 0.5, fall: length * 0.1 },
+      { make: 'sawtooth', from: from * 1.34, to: to * 1.31, glide: length, level: 0.34 * rough, hold: length * 0.45, fall: length * 0.1 },
     ],
   }),
 }
