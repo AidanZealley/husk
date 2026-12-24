@@ -1,7 +1,7 @@
 import { FOES, specOf } from './foes.ts'
 import { hurtFoe, hurtHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
-import { isOpen } from './area.ts'
+import { type Area, isOpen } from './area.ts'
 import { moveFoes, moveGroups } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Input, type Run, STEP } from './run.ts'
@@ -148,6 +148,14 @@ function raise(run: Run, aim: Vec) {
   if (!live) emit(run, { type: 'empty', x: h.x, z: h.z })
 }
 
+/** Where a shell comes down. The mark that shows it before firing asks here too. */
+export function landing(h: Vec, facing: number, aim: Vec, area: Area): Vec {
+  const far = Math.min(LOB[1], Math.max(LOB[0], dist(h, aim)))
+  const land = { x: h.x + Math.sin(facing) * far, z: h.z + Math.cos(facing) * far }
+  contain(land, 0.2, area)
+  return land
+}
+
 function fire(run: Run, aim: Vec) {
   const h = run.hero
   const id = h.loadout.gun
@@ -158,9 +166,7 @@ function fire(run: Run, aim: Vec) {
   const [x, z] = [h.x + s * gun.muzzle, h.z + c * gun.muzzle]
   let [vx, vz] = [s * gun.speed, c * gun.speed]
   if (gun.blast) {
-    const far = Math.min(LOB[1], Math.max(LOB[0], dist(h, aim)))
-    const land = { x: h.x + s * far, z: h.z + c * far }
-    contain(land, 0.2, run.area)
+    const land = landing(h, a, aim, run.area)
     vx = (land.x - x) / gun.life
     vz = (land.z - z) / gun.life
   }

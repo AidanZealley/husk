@@ -11,6 +11,7 @@ export const NEWS = [
   'Tempered armour keeps its own colour while it shines, and level 5 now stands well clear of level 4.',
   'Make the hero as tall or as stocky as you like, with the Body slider in the armoury, the options and the gear gallery.',
   'Play with a controller, menus included. Left stick runs, right stick aims a lance of light, and RT fires along it. X or RB attacks, A or LT dashes.',
+  'Play with a controller, menus included. Left stick runs, right stick aims a lance of light, and RT fires along it. With a mortar the lance bends to show where the shell will land. X or RB attacks, A or LT dashes.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then sparks and faint smoke lifting off your armour. Gear you had tempered keeps its place.',
