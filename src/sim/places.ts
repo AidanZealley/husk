@@ -235,6 +235,8 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => {
     const { at } = room.groups[0]
     return {
       ...room, id: `${grade}-${i + 1}`, name: `Dungeon, room ${i + 1} of ${rooms.length}`,
+      // No health lies about down here, so what the hero came in with matters.
+      orbs: [],
       groups: [{ ...room.groups[0], waves }],
       exits: [{ at: room.exits[0].at, to: last ? null : `${grade}-${i + 2}`, sign: last ? 'Back up' : 'Deeper', needs: [0] }],
       finds: last ? [{ trove, temper, at, after: 0, prize: true }] : [],

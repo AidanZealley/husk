@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { KEY, openSave, read, Save } from '../src/app/save.ts'
-import { newProfile, type ProfileEvent } from '../src/profile/profile.ts'
+import { apply, newProfile, type ProfileEvent } from '../src/profile/profile.ts'
 import { begin } from '../src/sim/dive.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
@@ -28,8 +28,11 @@ const dive = begin('rooms', 7, defaultTune())
 const find = (n: number): ProfileEvent => ({ type: 'find', find: { id: `7:hall:${n}`, item: 'helm/hound' } })
 const events: ProfileEvent[] = [
   { type: 'begin', dive }, find(0), find(1), { type: 'keep', ids: ['7:hall:0'] }, { type: 'show', items: ['helm/hound'] },
-  { type: 'enter', dive: { ...dive, path: ['way-in', 'first-crowd'], hp: 40 } }, { type: 'end' },
+  { type: 'enter', dive: { ...dive, where: { kind: 'delve', path: ['way-in', 'first-crowd'], kept: null }, hp: 40 } }, { type: 'end' },
 ]
+/** The same dive as version 1 wrote it. */
+const { grade: _, where, ...rest } = dive
+const first = { ...rest, path: where.path }
 
 
 test('loading gives the profile that was saved, after every event', () => {
@@ -44,8 +47,8 @@ test('loading gives the profile that was saved, after every event', () => {
 })
 
 test('a save that cannot be read is set aside, and each one is kept', () => {
-  const good = JSON.stringify({ version: 1, profile: newProfile() })
-  const bad = ['', '{"version":1,"prof', 'null', good.replace('"version":1', '"version":2'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', '')]
+  const good = JSON.stringify({ version: 2, profile: newProfile() })
+  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":2', '"version":3'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', '')]
   const s = shelf()
   for (const [i, text] of bad.entries()) {
     assert.notEqual(text, good)
@@ -71,11 +74,20 @@ test('with no room to set it aside, a save that cannot be read is left alone', (
 test('things from a set that is gone survive a load and a write, and so does everything else when a room is gone', () => {
   const p = newProfile()
   const bag = [{ id: '7:hall:0', item: 'helm/gone' }]
-  const s = shelf(JSON.stringify({ version: 1, profile: { ...p, owned: { ...p.owned, 'helm/gone': 3 }, bag, dive: { at: { ...dive, path: ['gone'] }, found: bag } } }))
+  const s = shelf(JSON.stringify({ version: 2, profile: { ...p, owned: { ...p.owned, 'helm/gone': 3 }, bag, dive: { at: { ...dive, where: { ...dive.where, path: ['gone'] } }, found: bag } } }))
   assert.equal(open(s).profile.dive, null)
   open(s).apply(events[0])
   const now = open(s).profile
   assert.deepEqual([now.owned['helm/gone'], now.bag, now.dive?.at], [3, bag, dive])
+})
+
+test('a save from before there were dungeons keeps everything, its dive included', () => {
+  const p = apply(newProfile(), find(0))
+  for (const at of [null, first]) {
+    const s = shelf(JSON.stringify({ version: 1, profile: { ...p, dive: at && { at, found: p.bag } } }))
+    assert.deepEqual(open(s).profile, { ...p, dive: at && { at: dive, found: p.bag } })
+    assert.equal(s.getItem(`${KEY}.aside.1`), null)
+  }
 })
 
 test('when storage fills up the last save stays, and the next change writes everything', () => {

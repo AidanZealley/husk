@@ -19,7 +19,7 @@ const tune = defaultTune()
 const LAYOUTS = Object.keys(DIVES) as DiveId[]
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, flash: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
-const items = (id: DiveId, seed: number) => Object.values(findsOf({ id, seed })).flat()
+const items = (id: DiveId, seed: number) => DIVES[id].flatMap((area) => findsOf({ id, seed, grade: 'low' })[area.id])
 type Found = Extract<RunEvent, { type: 'find' }>
 
 /** Plays on for a while, and gives back every pick-up. */
@@ -129,7 +129,7 @@ for (const id of LAYOUTS)
   test(`a bot brings home everything on its way through the ${id}, even when the tab is closed on the way`, () => {
     const p = journey(id, 4)
     const all = items(id, 4)
-    const passed = all.filter((f) => p.dive!.at.path.includes(f.id.split(':')[1]))
+    const passed = all.filter((f) => p.dive!.at.where.path.includes(f.id.split(':')[1]))
     const sorted = (finds: readonly { id: string }[]) => finds.map((f) => f.id).sort()
     assert.deepEqual(sorted(p.bag), sorted(passed))
     assert.ok(p.bag.length >= 4)

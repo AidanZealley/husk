@@ -24,26 +24,26 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
   low: {
     prize: 'A piece of gear', danger: 'Hard', trove: 'hound', temper: [1, 1],
     rooms: [
-      { layout: 'way-in', waves: [{ husk: 12, ram: 2 }, { husk: 10, acolyte: 3, bulwark: 2 }] },
-      { layout: 'quiet-room', waves: [{ husk: 10, mite: 20, brute: 1 }, { husk: 10, choir: 2, ram: 3 }] },
-      { layout: 'hard-room', waves: [{ husk: 12, bloat: 3, brute: 2 }, { elite: 'ram', husk: 12, acolyte: 3, bulwark: 2 }] },
+      { layout: 'way-in', waves: [{ husk: 12, ram: 4, brute: 1 }, { husk: 10, acolyte: 4, bulwark: 3 }] },
+      { layout: 'quiet-room', waves: [{ husk: 10, brute: 3, acolyte: 3 }, { elite: 'ram', husk: 10, choir: 2, ram: 3 }] },
+      { layout: 'hard-room', waves: [{ husk: 12, bloat: 4, brute: 3 }, { husk: 10, ram: 5, acolyte: 4 }, { elite: 'brute', husk: 12, mite: 20, choir: 2, ram: 2 }] },
     ],
   },
   middle: {
     prize: 'Gear already tempered', danger: 'Harder', trove: 'hound', temper: [2, 3],
     rooms: [
-      { layout: 'way-in', waves: [{ husk: 12, ram: 4, brute: 1 }, { husk: 10, acolyte: 4, bulwark: 3 }] },
-      { layout: 'quiet-room', waves: [{ husk: 10, brute: 3, acolyte: 3 }, { elite: 'bulwark', husk: 10, choir: 2, ram: 3 }] },
-      { layout: 'hard-room', waves: [{ husk: 12, bloat: 4, brute: 3 }, { husk: 10, ram: 5, acolyte: 4 }, { elite: 'brute', husk: 12, mite: 20, choir: 2 }] },
+      { layout: 'way-in', waves: [{ husk: 10, ram: 6, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }] },
+      { layout: 'quiet-room', waves: [{ husk: 10, brute: 5, acolyte: 5 }, { elite: 'bulwark', husk: 10, choir: 4, ram: 5 }] },
+      { layout: 'hard-room', waves: [{ elite: 'ram', husk: 12, brute: 4, acolyte: 4 }, { husk: 10, ram: 7, choir: 3, bloat: 3 }, { elite: 'brute', husk: 12, mite: 25, acolyte: 5, ram: 2 }] },
     ],
   },
   high: {
     prize: 'Gear from the next set up', danger: 'Brutal', trove: 'drake', temper: [1, 1],
     rooms: [
-      { layout: 'way-in', waves: [{ husk: 10, ram: 5, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 4, bulwark: 3 }] },
-      { layout: 'quiet-room', waves: [{ husk: 10, brute: 4, acolyte: 4 }, { elite: 'bulwark', husk: 10, choir: 3, ram: 4 }] },
-      { layout: 'two-doors', waves: [{ husk: 10, bloat: 5, ram: 4 }, { elite: 'acolyte', husk: 12, brute: 3, bulwark: 3 }] },
-      { layout: 'hard-room', waves: [{ elite: 'ram', husk: 12, brute: 3, acolyte: 3 }, { husk: 10, ram: 5, choir: 3 }, { elite: 'brute', husk: 12, mite: 20, acolyte: 4 }] },
+      { layout: 'way-in', waves: [{ husk: 10, ram: 6, brute: 4 }, { elite: 'ram', husk: 10, acolyte: 6, bulwark: 4 }] },
+      { layout: 'quiet-room', waves: [{ husk: 10, brute: 5, acolyte: 5 }, { elite: 'bulwark', husk: 10, choir: 4, ram: 6 }] },
+      { layout: 'two-doors', waves: [{ husk: 10, bloat: 6, ram: 6 }, { elite: 'ram', husk: 12, acolyte: 6, bulwark: 5 }] },
+      { layout: 'hard-room', waves: [{ elite: 'ram', husk: 12, brute: 5, acolyte: 5 }, { husk: 10, ram: 8, choir: 4 }, { elite: 'brute', husk: 12, mite: 25, acolyte: 7, ram: 6 }] },
     ],
   },
 }
