@@ -101,8 +101,11 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const left = groups.some(({ kind }) => kind !== 'clear')
     if (dare && run.pit?.now.kind === 'open' && ((h.hp >= BOLD && walk(area, area.pit!, h) < 14) || !left)) return area.pit!
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
-    const minded = (i: number) => { const { after } = area.groups[i]; return after !== undefined && groups[after].kind !== 'clear' }
-    const next = near(wanted.filter((i) => !minded(i) && (groups[i].kind === 'waiting' || groups[i].kind === 'asleep')), (i) => area.groups[i].at)
+    const up = (i: number) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'
+    // A boss comes after the crowd it waits behind, and both come after everyone else, because the fight may end in the open way out.
+    const last = wanted.flatMap((i) => area.groups[i].after ?? []).concat(wanted.filter((i) => area.groups[i].after !== undefined))
+    const first = wanted.filter((i) => up(i) && !last.includes(i))
+    const next = near(first, (i) => area.groups[i].at) ?? last.find((i) => up(i)) ?? null
     if (next !== null) return run.foes.filter((f) => f.group === next).sort((a, b) => dist(a, h) - dist(b, h))[0] ?? area.groups[next].at
     const open = area.exits.filter((e) => isOpen(run, e))
     if (!chosen || !open.includes(chosen)) chosen = open[Math.floor(random(s) * open.length)]

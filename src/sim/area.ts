@@ -10,8 +10,12 @@ export type Area = {
   id: string
   name: string
   /** Which of the renderer's worlds it is drawn in. */
-  world: 'crypt' | 'reliquary' | 'wilds' | 'grey'
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone'
   shape: Hall | Plan
+  /** What its scenery should make of its largest part, if not whatever suits it. Like `world`, only the renderer reads this and `deep`. */
+  kind?: Kind
+  /** Underground, where it is darker and fires are fewer. */
+  deep?: true
   start: Vec
   groups: Group[]
   exits: Exit[]
@@ -22,6 +26,9 @@ export type Area = {
   /** Health lying about. */
   orbs: Vec[]
 }
+
+/** What a part of a place once was. `src/render/kit/kinds.ts` says what each looks like. */
+export type Kind = 'hall' | 'god' | 'chapel' | 'ossuary' | 'engine' | 'flooded' | 'threshold'
 
 export type Lair = {
   trove: Trove

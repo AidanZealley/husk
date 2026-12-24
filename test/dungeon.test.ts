@@ -243,7 +243,8 @@ function journey(seed: number, closing = Infinity) {
 }
 test('a bot goes down, comes back up and brings everything home, however often the page is closed', () => {
   const all = Object.values(findsOf({ id: 'zone', seed: 5, grade: 'low' })).flat().map((f) => f.id).sort()
-  for (const { bag, places } of [journey(5), journey(5, 45)]) {
+  // Longer than the boss lasts, because a fight that is not over starts again.
+  for (const { bag, places } of [journey(5), journey(5, 110)]) {
     assert.deepEqual(places, ['zone', 'low-1', 'low-2', 'low-3', 'zone'])
     assert.deepEqual(bag.map((f) => f.id).sort(), all)
   }

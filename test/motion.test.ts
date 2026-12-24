@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { type Act, type Case, type Frame, play } from './hero.ts'
+
+const [NORTH, SOUTH, EAST] = [{ x: 0, z: 1 }, { x: 0, z: -1 }, { x: 1, z: 0 }]
+/** The knights' own arms and armour, which between them have every weapon in play and the narrowest and widest bodies. */
+const KNIGHTS = [
+  { set: 'leather', weapon: 'worn', gun: 'old' },
+  { set: 'hound', weapon: 'houndstooth', gun: 'scent' },
+  { set: 'drake', weapon: 'hookfang', gun: 'firedrake' },
+  { set: 'wyrm', weapon: 'oathbreaker', gun: 'spur' },
+]
+const EVERY: Case[] = (['a', 'b'] as const).flatMap((way) => KNIGHTS.map((k) => ({ way, ...k })))
+const GOING: Record<string, Act[]> = {
+  'start and stop': [[1, { move: NORTH }], [1, {}]],
+  'a tap': [[.1, { move: NORTH }], [.6, {}]],
+  'a turn and back': [[.6, { move: NORTH }], [.5, { move: EAST }], [.5, { move: NORTH }]],
+  'right about': [[.6, { move: NORTH }], [.8, { move: SOUTH }]],
+}
+const STRAFES: Record<string, Act[]> = {
+  sideways: [[.3, { shoot: true, aim: NORTH }], [1.2, { shoot: true, aim: NORTH, move: EAST }]],
+  backwards: [[.3, { shoot: true, aim: NORTH }], [1.2, { shoot: true, aim: NORTH, move: SOUTH }]],
+}
+const CUT: Act[] = [[.7, { move: NORTH }], [.05, { move: NORTH, attack: true }], [1.4, { move: NORTH }]]
+
+const range = (frames: Frame[]) => { const w = frames.map((f) => f.wrist); return Math.max(...w) - Math.min(...w) }
+/** The furthest the blade turns in the hand between two frames of a 60 Hz screen. */
+const jump = (frames: Frame[]) => Math.max(...frames.slice(1).map((f, i) => Math.abs(f.wrist - frames[i].wrist)))
+
+/**
+ * A closed fist on a hilt can only tip the blade so far before the grip has to open and turn it over, which is what looked wrong. A wrist
+ * goes about 55 degrees from one side to the other, and 40 of them leave some over. Within that, 15 in one frame is as much as the hero's
+ * quickest turn needs, and little enough that the blade is seen to move and not to jump. The first run went 80 degrees, and 17 in a frame.
+ */
+const [KEEPS, STEADY] = [40, 15]
+/** A cut is a throw of the wrist, and is meant to be fast. Past 60 degrees in a frame there is nothing left to see but a flip. */
+const [THROWN, SNAP] = [125, 60]
+
+test('setting off, stopping and turning never turn the blade over in the hand', () => {
+  for (const who of EVERY) for (const [name, acts] of Object.entries(GOING)) {
+    const frames = play(who, acts)
+    assert.ok(range(frames) <= KEEPS, `${who.way} ${who.weapon}, ${name}: ${range(frames).toFixed(0)} degrees in all`)
+    assert.ok(jump(frames) <= STEADY, `${who.way} ${who.weapon}, ${name}: ${jump(frames).toFixed(0)} degrees in a frame`)
+  }
+})
+
+test('a blow out of a run keeps to what a wrist can do, and the blade comes back to where it was', () => {
+  for (const who of EVERY) {
+    const frames = play(who, CUT)
+    const label = `${who.way} ${who.weapon}`
+    assert.ok(Math.max(...frames.map((f) => f.wrist)) <= THROWN, `${label}: bent ${Math.max(...frames.map((f) => f.wrist)).toFixed(0)} degrees`)
+    assert.ok(jump(frames) <= SNAP, `${label}: ${jump(frames).toFixed(0)} degrees in a frame`)
+    const last = frames.findLastIndex((f) => f.act === 'swing')
+    const [before, after] = [frames.filter((f) => f.t < .7), frames.slice(last).filter((f) => f.t > frames[last].t + .3)]
+    assert.ok(range([...before, ...after]) <= KEEPS, `${label}: ${range([...before, ...after]).toFixed(0)} degrees from one run to the next`)
+  }
+})
+
+test('a foot that is down stays where it is', () => {
+  for (const who of EVERY) for (const [name, acts] of Object.entries({ ...GOING, ...STRAFES, cut: CUT })) {
+    const frames = play(who, acts)
+    const moved = frames.slice(1).flatMap((f, i) => f.feet.flatMap((foot, n) => {
+      const was = frames[i].feet[n]
+      return foot.down && was.down ? [Math.hypot(foot.ball.x - was.ball.x, foot.ball.z - was.ball.z) * 60] : []
+    }))
+    const mean = moved.reduce((a, b) => a + b, 0) / moved.length
+    // The hero runs at 6.4, and faster in a lunge. What is left is a leg at full stretch, giving a little as it pushes off.
+    assert.ok(mean < .15, `${who.way} ${who.set}, ${name}: slides at ${mean.toFixed(2)}`)
+  }
+})
+
+test('the point stays off the floor on the move', () => {
+  for (const who of EVERY) for (const [name, acts] of Object.entries({ ...GOING, ...STRAFES })) {
+    const low = Math.min(...play(who, acts).map((f) => f.tip.y))
+    assert.ok(low > .1, `${who.way} ${who.weapon}, ${name}: ${low.toFixed(2)}`)
+  }
+})

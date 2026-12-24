@@ -1,8 +1,10 @@
 // Renders the game's sounds to files and measures them, because nobody can listen on this machine. Needs no build.
-// Usage: pnpm sounds table [now,a,b,c]        every blow alone: peak, punch, where its energy is, how it starts and rings
-//        pnpm sounds crowd                    forty busy seconds: clipping, whether warnings can be heard, and what it costs
+// Usage: pnpm sounds table [now,layered,a,b,c]        every blow alone: peak, punch, where its energy is, how it starts and rings
+//        pnpm sounds crowd [now,layered,...]  forty busy seconds: clipping, whether warnings can be heard, and what it costs
+//        pnpm sounds layers [folder ffmpeg]   every weapon on every material: level, where its energy is, and whether its layers line up.
+//                                             With a folder, also three blows of each as an mp3 in both kinds of place, all at one volume
 //        pnpm sounds fight <folder> [ffmpeg]  one fight as combat-now.wav and so on, equally loud, and as films if given an ffmpeg with x264
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +12,7 @@ import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
 const [what = 'table', ...words] = process.argv.slice(2)
-const ALL = ['now', 'a', 'b', 'c']
+const ALL = ['now', 'layered', 'a', 'b', 'c']
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
@@ -55,15 +57,45 @@ if (what === 'table') {
 
 if (what === 'crowd') {
   const alone = await open()
-  for (const id of ['a', 'b', 'c']) { const b = await alone.evaluate((id) => sounds.bake(id), id); console.log(`${id}: made ${b.seconds.toFixed(0)} s of sound in ${b.all.toFixed(0)} ms, holding the page up for ${b.worst.toFixed(0)} ms at most`) }
+  const ids = words[0]?.split(',') ?? ALL
+  for (const id of ids.filter((id) => id !== 'now')) { const b = await alone.evaluate((id) => sounds.bake(id), id); console.log(`${id}: made ${b.seconds.toFixed(0)} s of sound in ${b.all.toFixed(0)} ms, holding the page up for ${b.worst.toFixed(0)} ms at most`) }
   // What it costs is timed one kit at a time, and the rest is measured on a page each.
   const costs = []
-  for (const id of ALL) costs.push(await alone.evaluate((id) => sounds.cost(id), id))
-  await Promise.all(ALL.map(async (id, i) => {
+  for (const id of ids) costs.push(await alone.evaluate((id) => sounds.cost(id), id))
+  await Promise.all(ids.map(async (id, i) => {
     const o = await (await open()).evaluate((id) => sounds.clarity(id), id)
     const c = costs[i]
     console.log(`${id}: ${n(o.loud, 1)} LUFS, peak ${n(o.peak, 1)} dB, ${o.clipped} samples clipped, ${n(o.low * 100)}% below 90 Hz, ${n(o.body * 100)}% in 90 to 300 | ${o.warns} warnings, standing out by ${n(o.middle, 1)} dB in the middle case, ${o.buried} buried | page ${c.mean.toFixed(2)} ms a call, p95 ${c.p95.toFixed(2)}, worst ${c.top.toFixed(2)} | audio thread ${c.load.toFixed(1)}%`)
   }))
+}
+
+/** The two ears as a wav file. */
+function wavOf(data) {
+  const head = Buffer.alloc(44)
+  head.write('RIFF'); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22)
+  head.writeUInt32LE(44100, 24); head.writeUInt32LE(44100 * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40)
+  return Buffer.concat([head, data])
+}
+
+if (what === 'layers') {
+  const page = await open()
+  const [folder, ffmpeg] = words
+  if (folder) {
+    await mkdir(folder, { recursive: true })
+    for (const place of ['open', 'deep']) {
+      const clips = await page.evaluate((place) => sounds.layerClips(place, 1.3), place)
+      for (const { by, what, data } of clips) execFileSync(ffmpeg, ['-v', 'error', '-y', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '128k', join(folder, `${place}-${by}-${what}.mp3`)], { input: wavOf(Buffer.from(data, 'base64')) })
+      console.log(`${place}: ${clips.length} clips, loudest peak ${Math.max(...clips.map((c) => 20 * Math.log10(c.peak))).toFixed(1)} dB`)
+    }
+  } else {
+    const tables = await Promise.all(['open', 'deep'].map(async (place) => ({ place, ...(await (await open()).evaluate((place) => sounds.layerTable(place), place)) })))
+    for (const { place, clipped, rows } of tables) {
+      console.log(`\n${place.toUpperCase()}`.padEnd(20), ' peak  punch |  <80  -250  -600 -1200 -4000 4000+ % | rise thick  ring after | small  lost', clipped ? `(${clipped} samples clipped)` : '')
+      for (const m of rows) console.log(`${m.by} ${m.what}`.padEnd(19), n(m.peak, 1), n(m.punch, 1), '|', m.parts.map((p) => n(p * 100, 0, 5)).join(' '), '  |', n(m.rise, 0, 4), n(m.thick, 0, 5), n(m.ring, 0, 5), n(m.after, 0, 5), '|', n(m.laptop, 1, 5), n(m.lost, 1, 5))
+    }
+    console.log('\nMilliseconds from the start of each take to its blow')
+    for (const { id, ms } of await page.evaluate(() => sounds.onsets())) console.log(id.padEnd(14), ms.map((v) => n(v, 1)).join(' '))
+  }
 }
 
 if (what === 'fight') {
@@ -81,17 +113,13 @@ if (what === 'fight') {
   const mixes = await page.evaluate(async ([ids, script, seconds]) => {
     const all = []
     for (const id of ids) { const { left, right } = await sounds.render(id, script, seconds); all.push({ id, ch: [left, right], loud: sounds.loudness([left, right]), peak: sounds.peakOf([left, right]), small: sounds.loudness([sounds.laptop(left), sounds.laptop(right)]) }) }
-    // As loud as all four can be at once without any of them clipping.
+    // As loud as all can be at once without any of them clipping.
     const target = Math.min(...all.map((m) => m.loud - 20 * Math.log10(m.peak) - 0.8))
     return all.map((m) => { const gain = 10 ** ((target - m.loud) / 20); return { id: m.id, loud: m.loud, peak: m.peak, small: m.small, target, gain, data: sounds.pack(m.ch, gain) } })
   }, [ALL, script, seconds])
   for (const m of mixes) {
-    const data = Buffer.from(m.data, 'base64')
-    const head = Buffer.alloc(44)
-    head.write('RIFF'); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22)
-    head.writeUInt32LE(44100, 24); head.writeUInt32LE(44100 * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40)
     const wav = join(folder, `combat-${m.id}.wav`)
-    await writeFile(wav, Buffer.concat([head, data]))
+    await writeFile(wav, wavOf(Buffer.from(m.data, 'base64')))
     console.log(`${m.id}: in the game ${m.loud.toFixed(1)} LUFS, peak ${(20 * Math.log10(m.peak)).toFixed(1)} dB, on a small speaker ${m.small.toFixed(1)} LUFS. Saved at ${m.target.toFixed(1)} LUFS, peak ${(20 * Math.log10(m.peak * m.gain)).toFixed(1)} dB`)
     if (ffmpeg) await run(['-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', join(folder, `combat-${m.id}.mp4`)]).done
   }
