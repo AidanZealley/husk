@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { FOES } from '../sim/foes'
-import type { Vec } from '../sim/math'
-import type { Hero, Run, RunEvent } from '../sim/run'
+import { dist, type Vec } from '../sim/math'
+import { type Hero, isDown, type Run, type RunEvent, type Shot } from '../sim/run'
+import { HELP, REACH_OUT } from '../sim/step'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { Crowd, type Moment } from './crowd'
@@ -13,6 +14,7 @@ import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Pipeline, PLAY_HEIGHT } from './pipeline'
 import { mix } from './rig'
+import { lit, newLit } from './temper'
 import { lobHeight, Sight } from './sight'
 import { MUZZLE } from './swings'
 import { F, R } from './view'
@@ -22,6 +24,26 @@ type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: num
 /** How each gun's shot stretches the same plain bolt. */
 const SHELL: Record<GunId, THREE.Vector3> = { pistol: new THREE.Vector3(1, 1, 1), piercer: new THREE.Vector3(0.9, 0.9, 2.4), mortar: new THREE.Vector3(3, 3, 0.55) }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
+/** How far from the middle of the view something can be and still shake it. The corners are about this far away. */
+const NEARBY = 14
+/** How far past the edge of the screen bodies are still drawn, for their height, their shadows and the way a camera leans. */
+const MARGIN = 4.5
+const C = new THREE.Color()
+
+/** The ring under every hero but the player's. Violet is no world's enemy colour, and far from the red of a warning. */
+export const FRIEND = '#a45cf0'
+/** What a hero wears and carries. */
+export type Kit = { look: Look; arms: Arms }
+/** What the stage has for each hero. */
+type Player = {
+  group: THREE.Group
+  view: HeroView
+  /** A ring under them, over everything else on the floor, so a glance always finds them. */
+  mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+  /** Where to stand to help them up, filling as they rise. */
+  help: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+  kit: Kit
+}
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
 export type View = { at: THREE.Vector3; height: number }
@@ -30,9 +52,11 @@ export type View = { at: THREE.Vector3; height: number }
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
   private scene = new THREE.Scene()
+  private me: number
   private world
   private built
-  private hero: HeroView
+  /** One for each hero, in the run's order. */
+  private players: Player[]
   private crowd: Crowd
   private bolts: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private casts: THREE.InstancedMesh
@@ -53,20 +77,21 @@ export class Stage {
    * then the dead, so each further death gets a smaller show.
    */
   private deaths = 0
-  /** A ring under the hero, over everything else on the floor, so a glance always finds them. */
-  private mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private sight: Sight
-  private look = PLAIN
-  private arms = FIRST_ARMS
+  /** How strongly the effect being shown shakes the view: fully for what the player does or is near, and not at all for the rest. */
+  private loud = 1
 
-  /** With `later`, nothing is compiled or drawn yet, so that `pipe.compile` can do it without a pause. */
-  constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment) => void, later = false) {
+  /**
+   * `me` is which of the run's `heroes` the player is: the one the camera follows and whose blows shake it.
+   * With `later`, nothing is compiled or drawn yet, so that `pipe.compile` can do it without a pause.
+   */
+  constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment) => void, { heroes = 1, me = 0, later = false } = {}) {
+    this.me = me
     const w = (this.world = WORLDS[id])
     pipe.setLook(w.look)
     this.built = w.build(this.scene)
-    this.hero = new HeroView(this.scene)
     this.scene.add(this.flash)
-    this.crowd = new Crowd(this.scene, w.foe, (m) => this.moment(m))
+    this.crowd = new Crowd(this.scene, w.foe, (m) => this.moment(m), heroes)
 
     const pool = (n: number, g: THREE.BufferGeometry, fragment: string, make: typeof decal = additive): Fx[] => Array.from({ length: n }, () => {
       const m = new THREE.Mesh(g, make(fragment, { p: { value: 0 }, turn: { value: 0 }, c: { value: new THREE.Color() } }))
@@ -96,20 +121,41 @@ export class Stage {
       return im
     }
     this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon('#ffffff', 3), 40)
-    this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40)
+    this.bolts.setColorAt(0, new THREE.Color())
+    this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40 * heroes)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
-    this.mark = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32).rotateX(-Math.PI / 2), additive(`uniform vec3 c; void main(){
+    const under = (radius: number, fragment: string) => {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, p: { value: 0 } }))
+      m.renderOrder = 1
+      return m
+    }
+    this.players = Array.from({ length: heroes }, (_, i) => {
+      const group = new THREE.Group()
+      const mark = under(0.85, `uniform vec3 c; void main(){
         float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
-        if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`, { c: { value: new THREE.Color() } }))
-    this.mark.renderOrder = 1
-    this.sight = new Sight(this.mark.material.uniforms.c)
-    this.scene.add(this.mark, this.sight.group, this.sparks.mesh)
+        if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`)
+      const help = under(REACH_OUT, `uniform vec3 c; uniform float p; void main(){
+        float r=length(vP.xz)/${REACH_OUT.toFixed(2)}, a=atan(vP.x,-vP.z)/6.2832+.5; bool done=a<p;
+        if(r<.94) { if(!done) discard; gl_FragColor=vec4(c,.16); return; }
+        gl_FragColor=vec4(c*(done?2.4:1.),done?1.:.35+.2*sin(uTime*5.)); }`)
+      // In a stage for one there is nobody to help, so it is left out.
+      group.add(mark, ...(heroes > 1 ? [help] : []))
+      this.scene.add(group)
+      return { group, mark, help, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS } }
+    })
+    this.sight = new Sight(this.players[me].mark.material.uniforms.c)
+    this.scene.add(this.sight.group, this.sparks.mesh)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene)
     // One frame with everything visible compiles every shader now, not during the first fight.
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
     if (!later) pipe.render(this.focus, 0)
+  }
+
+  /** How many heroes this stage can show. */
+  get heroes() {
+    return this.players.length
   }
 
   /** Takes the shape of the area a new run is in. A no-op in worlds built for one arena. */
@@ -147,6 +193,7 @@ export class Stage {
   /** Effects for what enemies' bodies do on their own, between the simulation's events. */
   private moment(m: Moment) {
     this.tell(m)
+    this.loud = this.nearby(m) ? 1 : 0
     const { foe, dust } = this.world
     if (m.type === 'step') {
       this.burst(m.x, 0.1, m.z, 5, dust, 2, 0, 0, 0.17)
@@ -173,7 +220,13 @@ export class Stage {
     return 1 / (1 + 0.7 * Math.max(0, this.deaths - 1))
   }
 
+  /** Whether something is on the screen or just off it. */
+  private nearby(p: Vec) {
+    return dist(p, this.focus) < NEARBY
+  }
+
   private light(x: number, z: number, color: string, power: number) {
+    if (!this.loud) return
     this.flash.position.set(x, 1.4, z)
     this.flash.color.set(color)
     this.flash.intensity = Math.max(this.flash.intensity, power)
@@ -181,8 +234,11 @@ export class Stage {
 
   show(events: RunEvent[]) {
     const { foe } = this.world
-    const { weapon: edge, gun: bolt } = glowsOf(this.arms)
     for (const e of events) {
+      const who = 'hero' in e ? e.hero : undefined
+      this.loud = who === undefined ? (this.nearby(e) ? 1 : 0) : who === this.me ? 1 : 0
+      const kit = this.players[who ?? this.me].kit
+      const { weapon: edge, gun: bolt } = glowsOf(kit.arms)
       if (e.type === 'block' || e.type === 'break') {
         // White sparks thrown back off the shield, on the side it was struck from.
         const [x, z] = [e.x - e.dx * 0.7, e.z - e.dz * 0.7]
@@ -196,7 +252,8 @@ export class Stage {
         const kill = e.type === 'kill'
         if (kill) this.deaths++
         const k = kill ? this.room() : 1
-        this.crowd[e.type](e.id, e.blow, e.dx, e.dz)
+        if (kill) this.crowd.kill(e.id, e.blow, e.dx, e.dz, e.held)
+        else this.crowd.hit(e.id, e.blow, e.dx, e.dz)
         if (kill && e.blow === 'burst' && FOES[e.foe].blast) this.blast(e.x, e.z, FOES[e.foe].reach, 0, 0)
         else if (e.blow === 'bolt') {
           // Small and sharp: a puncture that sprays out of the far side.
@@ -273,7 +330,12 @@ export class Stage {
         if (e.type === 'hurt') this.shove(e.dx, e.dz, 0.45)
       } else if (e.type === 'dash') {
         this.burst(e.x, 0.12, e.z, 12, this.world.dust, 3, 0, 0, 0.17)
-        this.ring(e.x, e.z, 1.2, glowOf(this.look.chest))
+        this.ring(e.x, e.z, 1.2, glowOf(kit.look.chest))
+      } else if (e.type === 'up') {
+        const color = who === this.me ? glowOf(kit.look.chest) : FRIEND
+        this.burst(e.x, 0.6, e.z, 24, color, 5)
+        this.ring(e.x, e.z, 2.4, color)
+        this.light(e.x, e.z, color, 20)
       }
       else if (e.type === 'shot') {
         const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)]
@@ -298,31 +360,41 @@ export class Stage {
   }
 
   private shove(dx: number, dz: number, power: number) {
-    this.kick.x += dx * power
-    this.kick.z += dz * power
+    this.kick.x += dx * power * this.loud
+    this.kick.z += dz * power * this.loud
   }
 
   private jolt(power: number) {
-    this.shake = Math.max(this.shake, power)
+    this.shake = Math.max(this.shake, power * this.loud)
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; arms: Arms; build: number; warning: number; shake: number; reach: number; view?: View; sight?: Vec | null }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; warning: number; shake: number; reach: number; view?: View; sight?: Vec | null }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
-    const { hero } = run
-    this.mark.position.set(hero.x, 0.17, hero.z)
-    this.mark.rotation.y = hero.facing
-    this.mark.visible = hero.action.kind !== 'dead'
-    this.sight.draw(run, this.mark.visible ? opts.sight ?? null : null)
-    this.mark.material.uniforms.c.value.set(glowOf(opts.look.chest))
-    this.look = opts.look
-    this.arms = opts.arms
-    const bolt = glowsOf(opts.arms).gun
-    this.hero.wear(opts.look, opts.arms, opts.build)
-    this.bolts.material.color.set(bolt).multiplyScalar(3)
-    this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach)
+    const hero = run.heroes[this.me]
+    this.players.forEach((p, i) => {
+      const h = run.heroes[i]
+      // The bag shows the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
+      p.group.visible = !!h
+      if (!h) return
+      p.kit = opts.kits[i]
+      const { look, arms } = p.kit
+      const color = i === this.me ? glowOf(look.chest) : FRIEND
+      const { action } = h
+      p.mark.position.set(h.x, 0.17, h.z)
+      p.mark.rotation.y = h.facing
+      p.mark.visible = !isDown(h)
+      p.mark.material.uniforms.c.value.set(color)
+      p.help.position.set(h.x, 0.18, h.z)
+      p.help.visible = isDown(h)
+      p.help.material.uniforms.c.value.set(color)
+      p.help.material.uniforms.p.value = action.kind === 'dead' ? action.helped / HELP : 0
+      p.view.wear(look, arms, opts.build)
+      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.reach)
+    })
+    this.sight.draw(run, hero, isDown(hero) ? null : opts.sight ?? null)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {
@@ -339,7 +411,11 @@ export class Stage {
 
     const { shift } = this.built
     shift?.follow(run, this.focus, dt)
-    this.crowd.draw(run, this.time, dt, opts.warning, shift?.shows)
+    const [w, h] = this.pipe.extent
+    this.crowd.draw(run, this.time, dt, opts.warning, this.shows, (f) => {
+      const [x, z] = [f.x - this.focus.x, f.z - this.focus.z]
+      return Math.abs(x * R.x + z * R.z) < w / 2 + MARGIN && Math.abs(x * DEPTH.x + z * DEPTH.z) < h / 2 / -F.y + MARGIN
+    })
 
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
@@ -352,7 +428,9 @@ export class Stage {
       for (let i = 0; i < im.count; i++) { place(list[i]); im.setMatrixAt(i, m) }
       im.visible = im.instanceMatrix.needsUpdate = im.count > 0
     }
-    fill(this.bolts, run.shots.filter((s) => s.from !== 'foe'), (s) => {
+    const glow = (s: Shot) => glowsOf(this.players[s.by ?? this.me].kit.arms).gun
+    const bolts = run.shots.filter((s) => s.from !== 'foe')
+    fill(this.bolts, bolts, (s) => {
       const gun = s.from as GunId
       const at = new THREE.Vector3(s.x, MUZZLE, s.z)
       q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz))
@@ -361,12 +439,14 @@ export class Stage {
         const k = 1 - s.life / GUNS[gun].life
         at.y = lobHeight(k)
         q.multiply(spin.setFromAxisAngle(right, k * 9))
-        if (dt) this.burst(at.x, at.y, at.z, 1, bolt, 0.6, 0, 0, 0.14)
+        if (dt) this.burst(at.x, at.y, at.z, 1, glow(s), 0.6, 0, 0, 0.14)
       }
       m.compose(at, q, SHELL[gun])
     })
+    for (let i = 0; i < this.bolts.count; i++) this.bolts.setColorAt(i, C.set(glow(bolts[i])))
+    this.bolts.instanceColor!.needsUpdate = this.bolts.count > 0
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
-    fill(this.orbs, shift ? run.orbs.filter(shift.shows) : run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
+    fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
     this.finds.draw(run, this.time, this.shows)
 
@@ -393,7 +473,7 @@ export class Stage {
   shows = (p: { x: number; z: number }) => this.built.shift?.shows(p) ?? true
 
   /** How far the left hand has come off a weapon it should be holding, for tools/poses.mjs. */
-  slip = () => this.hero.slip
+  slip = () => this.players[this.me].view.slip
 
   dispose() {
     this.scene.traverse((o) => {

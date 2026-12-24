@@ -44,24 +44,31 @@ export const TEMPER: Record<Level, Finery> = {
   5: { name: 'Exalted', look: 'Sparks and faint smoke lift off armour and weapon', ...sparking },
 }
 
-/** The hero's row of the table, for the shaders. One set of values, and the hero is the only writer. */
-export const lit = {
+/**
+ * One hero's row of the table, for the shaders. That hero's view is the only writer. `uMark` is what their pixels write to alpha:
+ * 2 for the hero whose light spills past their outline, and 3 for one who stands beside them.
+ */
+export const newLit = (mark = 2) => ({
   uPolish: { value: 0 }, uBright: { value: 1 }, uGlow: { value: 1 }, uShimmer: { value: 0 }, uBurn: { value: 0 }, uSpill: { value: 0 }, uPool: { value: 0 },
   /** The light the hero gives off, and the light in the seams. */
   uTint: { value: new THREE.Color() }, uSeam: { value: new THREE.Color() },
-}
-/** Tempers the hero. It only sets uniforms, so it never compiles a shader. */
-export function temper(level: Level, own: THREE.ColorRepresentation, aura: THREE.ColorRepresentation) {
+  uMark: { value: mark },
+})
+export type Lit = ReturnType<typeof newLit>
+/** The player's own, which the pipeline reads too. */
+export const lit = newLit()
+/** Tempers a hero. It only sets uniforms, so it never compiles a shader. */
+export function temper(level: Level, own: THREE.ColorRepresentation, aura: THREE.ColorRepresentation, to: Lit) {
   const row = TEMPER[level]
-  lit.uPolish.value = row.polish
-  lit.uBright.value = row.bright
-  lit.uGlow.value = row.glow
-  lit.uShimmer.value = row.shimmer
-  lit.uBurn.value = row.burn
-  lit.uSpill.value = row.spill
-  lit.uPool.value = row.pool
+  to.uPolish.value = row.polish
+  to.uBright.value = row.bright
+  to.uGlow.value = row.glow
+  to.uShimmer.value = row.shimmer
+  to.uBurn.value = row.burn
+  to.uSpill.value = row.spill
+  to.uPool.value = row.pool
   // Armour that gives off no light of its own only catches the set's.
-  lit.uTint.value.set(row.spill ? aura : own)
-  lit.uSeam.value.set(own)
+  to.uTint.value.set(row.spill ? aura : own)
+  to.uSeam.value.set(own)
   return row
 }

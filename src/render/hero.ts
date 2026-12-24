@@ -10,7 +10,7 @@ import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Moti
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
-import { lit, temper, TEMPER } from './temper'
+import { type Lit, temper, TEMPER } from './temper'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { AIM, type Channel, CHANNELS, isArms, liftAt, type Pose, RECOIL, REST, STANCES, strike, timeAt } from './swings'
 
@@ -76,7 +76,8 @@ export class HeroView {
   slip = 0
   private ghostWait = 0
 
-  constructor(scene: THREE.Scene) {
+  /** `own` holds what this hero's temper sets. `lamp` is whether they carry a light: only one hero may, because the number of lights has to stay the same. */
+  constructor(scene: THREE.Object3D, private own: Lit, lamp = true) {
     scene.add(this.root)
     for (const n of JOINTS) Object.assign(this.joints[n].userData, { part: n, limb: /^(thigh|shin|upper|fore)/.test(n) })
     for (const [x, z, yaw] of [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const) {
@@ -102,7 +103,7 @@ export class HeroView {
       scene.add(m)
       return m
     }
-    this.figure = add(worn())
+    this.figure = add(worn(own))
     this.figure.castShadow = this.figure.receiveShadow = true
     this.figure.renderOrder = 2
     this.outline = add(new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(v(0, 1, 0), 0)] }))
@@ -127,8 +128,8 @@ export class HeroView {
 
     this.light = new THREE.PointLight('#ffffff', 1.8, 5, 1.5)
     this.light.position.set(0.4, 1.5, 1.2)
-    this.root.add(this.light)
-    this.shine = new Shine(scene)
+    if (lamp) this.root.add(this.light)
+    this.shine = new Shine(scene, own)
     this.wear(PLAIN, FIRST_ARMS)
   }
 
@@ -182,8 +183,8 @@ export class HeroView {
     this.outline.material.color.set(colors.tint).multiplyScalar(0.55)
     for (const g of this.ghosts) g.mesh.material.color.set(colors.tint)
     this.trail.material.uniforms.c.value.set(glowsOf(arms).weapon)
-    this.finery = temper(look.level, colors.tint, colors.aura)
-    this.light.color.copy(lit.uTint.value)
+    this.finery = temper(look.level, colors.tint, colors.aura, this.own)
+    this.light.color.copy(this.own.uTint.value)
     this.light.intensity = this.finery.lamp
     this.cape.wear(cloak)
     this.shoulders = cloak.width

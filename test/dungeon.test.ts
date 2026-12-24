@@ -161,9 +161,10 @@ test('closing the page in a dungeon starts its room again, with the least health
   const room = enter(down, tune)
   room.heroes[0].hp = 1e6
   const bot = makeBot(1, 0.9)
-  for (let i = 0; i < 10 / STEP; i++) step(room, [bot(room)], tune)
+  for (let i = 0; i < 8 / STEP; i++) step(room, [bot(room)], tune)
   assert.equal(room.groups[0].kind, 'awake')
-  room.heroes[0].hp = 33
+  // Safe for that moment, so that nothing takes them any lower.
+  Object.assign(room.heroes[0], { hp: 33, safe: 1 })
   wait(room, STEP)
   room.heroes[0].hp = 90
   const at = stored(mark(down, room, tune))

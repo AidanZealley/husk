@@ -3,7 +3,7 @@ import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
-import type { Run } from '../sim/run'
+import type { Hero, Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { GUNS } from '../sim/weapons'
 import { kindOf, nameOf } from '../profile/items'
@@ -21,7 +21,7 @@ export type Sum = { time: number; kills: number; falls: number; found: readonly 
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? 'Nothing more to gain' : `Temper ${to}`)
-type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -44,7 +44,7 @@ export class UI {
     volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
     this.sliders()
     $('#begin').onclick = () => hooks.begin()
-    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId)
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId, 'partner' in b.dataset)
     for (const b of document.querySelectorAll<HTMLButtonElement>('.again')) b.onclick = () => hooks.again()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.home')) b.onclick = () => hooks.title()
     $('#stand').onclick = () => hooks.stand()
@@ -90,13 +90,15 @@ export class UI {
       }))))
   }
 
-  /** `stands` is whether a hero who fell may get up again. */
-  mode(mode: Mode, run: Run, stands: boolean) {
+  /** `stands` is whether a hero who fell may get up again, and `beside` whether there is a partner. */
+  mode(mode: Mode, run: Run, stands: boolean, beside: boolean) {
     document.body.dataset.mode = mode
     const arena = isEndless(run.area)
     document.body.classList.toggle('diving', !arena)
     $('#stand').hidden = !stands
     $('#dead .over').hidden = arena || stands
+    $('#dead h1').textContent = beside ? 'You both fell' : 'You fell'
+    $('#dead .over').textContent = beside ? 'There was nobody left to help you up. This dive is over.' : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .open-bag').focus()
     if (mode === 'dead') $(stands ? '#stand' : '#dead .again').focus()
@@ -143,21 +145,21 @@ export class UI {
   }
 
   private shown = ''
-  hud(run: Run, tune: Tune) {
-    const hp = Math.max(0, run.hero.hp / tune.health)
+  hud(run: Run, hero: Hero, tune: Tune) {
+    const hp = Math.max(0, hero.hp / tune.health)
     const [first] = run.groups
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
     const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
-    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.gun}|${tune.ammo}|${place}|${left}`
+    const now = `${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     $('#hp i').style.width = $('#hp b').style.width = `${hp * 100}%`
-    $('#hp').setAttribute('aria-valuenow', String(Math.ceil(run.hero.hp)))
+    $('#hp').setAttribute('aria-valuenow', String(Math.ceil(hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
-    const { cost } = GUNS[run.hero.loadout.gun]
+    const { cost } = GUNS[hero.loadout.gun]
     // Only what the gun in hand can spend is lit, so an empty mortar looks empty.
-    const shots = Math.floor(run.hero.ammo / cost) * cost
+    const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
     $('#wave').textContent = place
     $('#left').textContent = left

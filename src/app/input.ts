@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Pipeline } from '../render/pipeline'
-import { dist } from '../sim/math'
-import type { Input, Run } from '../sim/run'
+import { dist, type Vec } from '../sim/math'
+import type { Hero, Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
 import { ATTACK, type Button, DASH, Pad, padInput, pointed, world } from './pad'
 import type { Settings } from './settings'
@@ -83,8 +83,8 @@ export class Controls {
   }
 
   /** Where the right stick is aiming, for the mark the stage draws. Null while it rests. */
-  sight(run: Run) {
-    return this.device === 'pad' && this.pad.aiming ? pointed(this.pad, run.hero) : null
+  sight(hero: Vec) {
+    return this.device === 'pad' && this.pad.aiming ? pointed(this.pad, hero) : null
   }
 
   private point(e: PointerEvent) {
@@ -96,10 +96,11 @@ export class Controls {
     this.look = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }
   }
 
-  read(run: Run, focus: THREE.Vector3, { scheme }: Settings): Input {
+  /** What the player asks of `hero`, who is theirs. */
+  read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme }: Settings): Input {
     const { tapped } = this
     this.tapped = { attack: false, dash: false }
-    if (this.device === 'pad') return padInput(this.pad, run, tapped)
+    if (this.device === 'pad') return padInput(this.pad, run, hero, tapped)
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const aim = this.pipe.ground(this.mouse.x, this.mouse.y, focus, this.aim)
     const press = this.mouse.left || tapped.attack
@@ -117,7 +118,7 @@ export class Controls {
       input.attack = false
       if (press) {
         const foe = run.foes.find((f) => dist(f, input.aim) < 1.2)
-        if (down('ShiftLeft') || (foe && dist(foe, run.hero) < 2.5)) {
+        if (down('ShiftLeft') || (foe && dist(foe, hero) < 2.5)) {
           input.attack = true
           this.goto = null
         } else this.goto = input.aim

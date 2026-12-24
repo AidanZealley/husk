@@ -18,6 +18,7 @@
   <p class="danger"></p>
   <button type="button" tabindex="-1"><span>Hold <kbd class="keys">F</kbd><kbd class="pad">B</kbd> or here to drop in</span></button>
 </div>
+<div id="friend" hidden><p></p><div role="progressbar" aria-label="Partner's health"><i></i></div><b></b></div>
 <div id="fade"></div>
 
 <div id="hud">
@@ -41,6 +42,7 @@
   <div class="choice ways">
     <button id="carry" class="big needs-save" hidden>Carry on<small></small></button>
     <button data-dive="zone" class="big needs-save">Dive<small>One large place, in your own order</small></button>
+    <button data-dive="zone" data-partner class="big quiet needs-save">With a partner<small>The same place, twice the monsters, and a friend</small></button>
     <button data-dive="rooms" class="big quiet needs-save">Rooms<small>A trial of the challenge rooms to come</small></button>
   </div>
   <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
@@ -58,7 +60,7 @@
 
 <section id="dead">
   <h1>You fell</h1>
-  <p class="over">Nobody climbs back out of a dungeon. This dive is over.</p>
+  <p class="over"></p>
   <p class="result"></p>
   <ul class="found"></ul>
   <p class="safe">All of it is in your bag.</p>

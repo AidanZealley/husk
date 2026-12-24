@@ -92,17 +92,18 @@ export const grey: World = {
     /** Which cells have been seen. The floor's brightness eases toward it. */
     let seen = new Uint8Array(1)
     let brightening: number[] = []
-    let stood = -1
+    /** The cell each hero last looked from. */
+    let stood: number[] = []
 
     function inView(a: Vec, b: Vec) {
       const n = Math.ceil(dist(a, b) / 0.7)
       for (let i = 1; i < n; i++) if (blocks[cellAt(plan, { x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n })]) return false
       return true
     }
-    function look(from: Vec) {
+    function look(from: Vec, who: number) {
       const here = cellAt(plan, from)
-      if (here === stood) return
-      stood = here
+      if (here === stood[who]) return
+      stood[who] = here
       const reach = Math.ceil(SIGHT / CELL)
       const [ci, cj] = [here % plan.cols, Math.floor(here / plan.cols)]
       const see = (cell: number) => { if (!seen[cell]) { seen[cell] = 1; brightening.push(cell) } }
@@ -128,7 +129,7 @@ export const grey: World = {
           const { cols, rows, solid } = plan
           seen = new Uint8Array(cols * rows)
           brightening = []
-          stood = -1
+          stood = []
           fog.uFog.value.dispose()
           const t = (fog.uFog.value = new THREE.DataTexture(new Uint8Array(cols * rows), cols, rows, THREE.RedFormat))
           t.minFilter = t.magFilter = THREE.LinearFilter
@@ -157,7 +158,7 @@ export const grey: World = {
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
-          look(run.hero)
+          run.heroes.forEach(look)
           if (brightening.length) {
             const t = fog.uFog.value
             const data = t.image.data as Uint8Array

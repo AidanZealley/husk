@@ -253,7 +253,7 @@ function draw(dt: number) {
   // In play the camera trails a little. Here the hero is all there is to see, so it never leaves them.
   stage.focus.copy(view.at)
   stage.show(events)
-  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, level).look, arms, build, warning: 1, shake: 0.3, reach: REACH, view })
+  stage.draw(run, dt, { x: 0, y: 0 }, { kits: [{ look: outfit(id, level).look, arms }], build, warning: 1, shake: 0.3, reach: REACH, view })
 }
 const REACH = 2.9
 /** Matches the picture's fineness to its size on the page. */
@@ -286,7 +286,7 @@ async function build() {
     stage?.dispose()
     stage = null
     await breathe()
-    const next = new Stage(pipe, shown.place, () => {}, true)
+    const next = new Stage(pipe, shown.place, () => {}, { later: true })
     await breathe()
     await pipe.compile()
     stage = next

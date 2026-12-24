@@ -45,7 +45,7 @@ test('shots go exactly where the right stick points, whichever way the hero runs
   const run = newRun(ARENAS.crypt, 1, tune)
   Object.assign(run.heroes[0], { x: 0, z: 0 })
   run.foes = [foe(-4, -4.5)]
-  const { move, aim, shoot } = padInput(pad, run, none)
+  const { move, aim, shoot } = padInput(pad, run, run.heroes[0], none)
   assert.ok(shoot && move.x > 0.7 && move.z < -0.7)
   assert.ok(Math.abs(aim.x - aim.z) < 1e-9 && aim.x < -5)
 })
@@ -57,7 +57,7 @@ test('without the right stick, the hero goes for an enemy roughly ahead', () => 
   const run = newRun(ARENAS.crypt, 1, tune)
   Object.assign(run.heroes[0], { x: 0, z: 0 })
   run.foes = [foe(-4, -3)]
-  assert.deepEqual(padInput(pad, run, none).aim, { x: -4, z: -3 })
+  assert.deepEqual(padInput(pad, run, run.heroes[0], none).aim, { x: -4, z: -3 })
   run.foes = [foe(4, 3)]
-  assert.ok(padInput(pad, run, none).aim.x < -5)
+  assert.ok(padInput(pad, run, run.heroes[0], none).aim.x < -5)
 })

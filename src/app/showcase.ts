@@ -135,7 +135,7 @@ export class Showcase {
   }
 
   /** What the player presses: a lap of the room, or a whole chain, a few shots and a walk back to the middle. */
-  private press({ hero }: Run, { weapon }: Loadout): Input {
+  private press({ heroes: [hero] }: Run, { weapon }: Loadout): Input {
     const home = HOMES[this.place]
     const input: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
     if (this.doing === 'run') {

@@ -1,5 +1,5 @@
 import { dist, type Vec } from '../sim/math.ts'
-import type { Input, Run } from '../sim/run.ts'
+import type { Hero, Input, Run } from '../sim/run.ts'
 
 const K = Math.SQRT1_2
 /** Screen-relative (right, up) to world axes. */
@@ -60,8 +60,7 @@ export const pointed = (pad: Pad, h: Vec): Vec => {
  * The right stick aims while the left one runs. Shots go exactly where it points, because the stage draws that line. Left
  * alone, the hero goes for whatever is roughly ahead.
  */
-export function padInput(pad: Pad, run: Run, tapped: { attack: boolean; dash: boolean }): Input {
-  const h = run.hero
+export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean; dash: boolean }): Input {
   const move = world(pad.move.x, pad.move.y)
   let aim = pointed(pad, h)
   if (!pad.aiming) {
