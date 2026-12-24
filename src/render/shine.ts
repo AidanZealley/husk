@@ -6,8 +6,15 @@ import { F } from './view'
 
 type Place = [joint: 'head' | 'chest' | 'hips' | 'hand' | 'foreL' | 'foreR' | 'shinL' | 'shinR', x: number, y: number, z: number]
 /** Where stars flash and smoke peels off. Places on the hero's joints, never on one set's shapes, so any set and any body can use them. */
-const PLATES: Place[] = [['head', 0, 0.2, 0], ['chest', 0.4, 0.58, 0], ['chest', -0.4, 0.58, 0], ['chest', 0, 0.36, 0.2], ['hand', 0, 0, 1.3], ['hand', 0, 0, 1.75], ['foreL', 0, 0, 0.2], ['foreR', 0, 0, 0.2], ['shinL', 0, 0, 0.2], ['shinR', 0, 0, 0.2]]
-const VENTS: Place[] = [['head', 0, 0.28, -0.05], ['chest', 0.44, 0.6, -0.05], ['chest', -0.44, 0.6, -0.05], ['chest', 0.2, 0.3, -0.35], ['hips', -0.2, -0.3, -0.4]]
+const PLATES: Place[] = [
+  ['head', 0, .134, .06], ['chest', .291, .485, .062], ['chest', -.291, .485, .062],
+  ['chest', 0, .368, .185], ['hand', 0, 0, 1.3], ['hand', 0, 0, 1.75],
+  ['foreL', 0, .06, .175], ['foreR', 0, .06, .175], ['shinL', 0, .09, .15], ['shinR', 0, .09, .15],
+]
+const VENTS: Place[] = [
+  ['head', 0, .132, -.05], ['chest', .29, .5, -.09], ['chest', -.29, .5, -.09],
+  ['chest', .14, .32, -.2], ['hips', -.145, -.154, -.19],
+]
 const pick = (from: Place[]) => from[Math.floor(Math.random() * from.length)]
 
 const [P, V, TIP, WAS] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
