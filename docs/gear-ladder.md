@@ -86,15 +86,15 @@ A replacement for the Iron column, built around creatures. Aidan asked for a hum
 
 The nine earlier themes stay in the armoury as looks outside the ladder until Aidan decides which to keep. Null is a favourite.
 
-## Weapons and off-hands
+## Weapons and guns
 
-Each set brings one weapon and one off-hand made for it, not one of every class:
+Weapons and guns are a collection of their own (`src/render/arms/`), and any of them goes with any set. A set may name a pair that suits it:
 
-- **Iron:** hammers and great blades, with heavy guns.
-- **Arcane:** staves (which fight as polearms), with catalysts.
-- **Edge:** blades and glaives, with a gun and a catalyst on alternate tiers.
+- **Iron:** heavy swords, with piercing guns and mortars.
+- **Arcane:** staffs, once there are spells.
+- **Edge:** quick swords, with pistols.
 
-Gun families are ours too, and each needs a look you can name from across the room: **Nailer** (rapid, stubby, belt fed), **Lance** (a long rail that charges before it fires), **Kiln** (a wide-mouthed flame thrower), **Frost bell** (a flared muzzle that bursts cold around it), **Choirgun** (a rack of pipes that fires a spread). The existing sidearm, rifle and launcher are the starting three.
+Gun families are ours too, and each needs a look you can name from across the room: **Nailer** (rapid, stubby, belt fed), **Lance** (a long rail that charges before it fires), **Kiln** (a wide-mouthed flame thrower), **Frost bell** (a flared muzzle that bursts cold around it), **Choirgun** (a rack of pipes that fires a spread). Pistol, piercing gun and mortar are the starting three, and all are held in one hand.
 
 ## Temper replaces rarity colours
 

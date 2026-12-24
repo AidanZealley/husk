@@ -22,7 +22,7 @@ The Drake piece is the hook. It sits in the armoury where you can look at it, an
 
 ## What it leaves out
 
-Relics, skills, catalysts, wings, random properties, more than one boss, and new scenery. Rooms use the three existing worlds with new layouts. Temper comes straight after this, once there is ore to spend.
+Relics, skills, staffs and spells, wings, random properties, more than one boss, and new scenery. Rooms use the three existing worlds with new layouts. Temper comes straight after this, once there is ore to spend.
 
 ## Shape
 

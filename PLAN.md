@@ -6,7 +6,7 @@ Status: approved 2026-12-23. Started from a look-development prototype, which is
 
 You dive through ruins built around dead machine-gods, killing what still worships them and wearing what they leave behind. There are no classes: your gear is your build.
 
-- **Combat:** Hades' dodge and readable attacks, Diablo's crowds and impact. Relaxed to fair difficulty. Move, attack combo, off-hand (a gun or a catalyst), dash, two skills.
+- **Combat:** Hades' dodge and readable attacks, Diablo's crowds and impact. Relaxed to fair difficulty. Move, attack combo, a gun or a spell on right click, dash, two skills.
 - **Mix of enemies:** weak swarms to carve through, plus a few dangerous ones worth dodging.
 - **Floor:** 3 to 5 minutes, generated. A boss every few floors. A 10-minute session always makes progress.
 
@@ -20,7 +20,7 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 - Take colour and theme from the concept art, not exact shapes. The favourites are Cinder, Reliquary, Verdant and the first weapon sheets, plus Null's matte black and violet. Wisp, Prism and the chrome weapons went too far.
 - What makes gear worth chasing, in Aidan's words: styling, increasing bulk, upgrades that get shinier, seeing the higher sets before you can have them, and finally being strong enough to wear them.
 - The first nine gear themes and their rarity steps were not impressive enough (2026-12-24). The gear ladder below replaces them as the main line.
-- Weapons come in classes that move differently: blade, hammer and polearm, and sidearm, rifle and launcher. Each class's animation is refined over time.
+- Weapons come in classes that move differently. Each class's animation is refined over time.
 
 ## Decided 2026-12-24, after the first knight sets
 
@@ -43,8 +43,7 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 
 ## Gear
 
-- Slots: weapon, off-hand, helm, chest, cloak, relic, and late in the game **wings**, which are very rare and made by combining materials and lesser wings, with some luck. All are visible on the hero.
-- The off-hand, called gun in the code so far, holds a gun or a catalyst.
+- Slots: weapon, gun, helm, chest, cloak, relic, and late in the game **wings**, which are very rare and made by combining materials and lesser wings, with some luck. All are visible on the hero.
 - **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels: a set asks for **might**, which comes from the gear you own and its temper, and never goes down. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
 - Items roll random properties. Sets give bonuses at 2 and 4 pieces. The top tier's bonus changes how a move works.
 - **Temper**, five levels from 1 to 5, replaces common, rare and legendary. Duplicates, ore and rare cores raise it. There are only four upgrades, so each costs a lot and gives the item a look it did not have before. Hunting for cores is what keeps the late game worth playing. Failing never damages an item.
@@ -56,19 +55,19 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 One hero can draw on every kind of fighting. What you carry decides which kinds are open to you.
 
 - **Weapon** (left click): the attack chain of its class.
-- **Off-hand** (right click): a **gun** or a **catalyst**, never both. Both spend charge, which only comes back by landing weapon blows, so neither replaces fighting up close.
+- **Right click** fires the **gun**, or casts when the weapon is a **staff**. Both spend charge, which only comes back by landing weapon blows, so neither replaces fighting up close.
   - Guns are quick, exact and hit what you point at. Best against single dangerous enemies.
-  - Catalysts are slower and shape the floor: areas, chains, slows. Best against crowds.
+  - Spells are slower and shape the floor: areas, chains, slows. Best against crowds.
 - **Two skills** (Q and E), each with a cooldown, found as drops and kept for good. Skills belong to a school:
 
 | School | Needs | First skills |
 | --- | --- | --- |
 | Iron | Any weapon | **Faultline**, a crack that runs ahead and throws what it meets. **Turbine**, a moving spin. **Breach**, a charge that breaks guards. **Brace**, a short stance that turns a blow into charge. |
-| Arcane | A catalyst | **Cinderfall**, a marked spot that bursts after a beat. **Arc lash**, lightning that jumps between enemies. **Gyre**, a slow whirl that drags them together. **Rime**, a ring of cold that slows. **Overload**, hold to build a blast around you. |
+| Arcane | A staff | **Cinderfall**, a marked spot that bursts after a beat. **Arc lash**, lightning that jumps between enemies. **Gyre**, a slow whirl that drags them together. **Rime**, a ring of cold that slows. **Overload**, hold to build a blast around you. |
 | Ballistic | A gun | **Barrage**, a rain of shots along a line. **Cold slug**, one heavy shot that freezes. **Sentry**, a small gun that holds a spot. **Overclock**, faster fire that costs movement. |
-| Edge | A catalyst or a gun | **Infuse**, the next chain carries your off-hand's element. **Recall**, step back to where you stood and strike everything between. |
+| Edge | A staff or a gun | **Infuse**, the next chain carries the element of your gun or spell. **Recall**, step back to where you stood and strike everything between. |
 
-- So the choice of off-hand also chooses a school: weapon and gun, or weapon and magic. Edge gear rewards switching between blow and cast, whichever you carry.
+- So the choice of weapon also chooses a school: sword and gun, or staff and magic. Edge gear rewards switching between blow and cast, whichever you carry.
 - Attack warnings always read above the player's own effects. They are red in every world, and no gear, skill or enemy light may glow that red.
 
 ## Death and saving
@@ -124,7 +123,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
 2. **Gear loop.** Drops, slots, looks, saving, codex. *Proposed as one short first dive with the first three knight sets: [docs/first-dive.md](docs/first-dive.md).*
-3. **Abilities.** Catalysts beside guns, then the first two skills of each school.
+3. **Abilities.** The first spells, which bring in staffs, then the first two skills of each school.
 4. **Generated floors** and the first biome, with one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.
 

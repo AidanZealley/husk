@@ -1,5 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Weapons and guns are their own things now, so carry any of them with any armour. Four swords and four guns are new or recut, from the Worn sword to Oathbreaker.',
+  'The heavy sword replaces the hammer: just as slow, just as hard, and it still breaks shields. Polearms are put away until there are spells to cast with them, and catalysts are gone.',
+  'Every gun is fired with one hand, so you move faster while shooting and your sword never leaves your grip.',
   'Armour comes in five pieces now: helm, chest, gloves, legs and boots, and a cloak besides. Mix Leather, Hound, Drake and Wyrm any way you like in the armoury.',
   'Leather, Hound, Drake and Wyrm have been recut in big, plain plates. Each has one thing you know it by: a strap, a wolf\'s head, a pale belly, a golden jaw.',
   'Tempered armour keeps its own colour while it shines, and level 5 now stands well clear of level 4.',

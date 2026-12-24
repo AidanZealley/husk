@@ -1,7 +1,7 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena.
 // Usage: pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,arms,mixed,cloaks,fights] [set ids]. Build first.
 // knight: Wyrm, the arming suit and both play resolutions. Use "pnpm gear <folder> crypt knight fast" for just the studio views.
-// block: a new set, at the build named after its id if any (6 to 7.5 heads), from four sides, its weapon and off-hand alone, in play at 540 rows, and between its neighbours on the ladder.
+// block: a new set, at the build named after its id if any (6 to 7.5 heads), from four sides, the weapon and gun that suit it alone, in play at 540 rows, and between its neighbours on the ladder.
 // sets: every set worn whole, from three sides up close, then small, running, swinging and shooting.
 // temper: every set at each temper from 1 to 5, close up from both sides, then at play size standing and running.
 // moving: ten moments of each set at rest, running and swinging, to judge what only shows in motion.

@@ -1,6 +1,6 @@
 # Fitting gear to the knight
 
-Start with [Wyrm](wyrm.ts). Each set supplies a helm, chest, gloves, legs, boots, cloak, weapon and off-hand, and each slot can come from a different set. `dress` in [index.ts](index.ts) puts the arming suit on once, under all of them, so no mix has a bare hole. The comment on `Limbs` in [kit.ts](kit.ts) says where each piece stops. Run a piece a little past the next joint, so that it overlaps whatever meets it. The helm owns everything above the neck, and the cloak owns its fastenings. Keep the arms on their weapon joints so the same set can fight with any loadout.
+Start with [Wyrm](wyrm.ts). Each set supplies a helm, chest, gloves, legs, boots and cloak, and each slot can come from a different set. `dress` in [index.ts](index.ts) puts the arming suit on once, under all of them, so no mix has a bare hole. The comment on `Limbs` in [kit.ts](kit.ts) says where each piece stops. Run a piece a little past the next joint, so that it overlaps whatever meets it. The helm owns everything above the neck, and the cloak owns its fastenings. Weapons and guns are not part of a set. They live in [../arms/](../arms/), and a set may name a pair that suits it in the catalogue.
 
 1. Add the set to [catalogue.ts](catalogue.ts) or use its planned slot. Register its model in `MODELS` in [index.ts](index.ts).
 2. Make it a `KnightSet`, so the compiler asks for all five pieces. Fit them over the arming suit, but never draw it: [body.ts](body.ts) has its measurements.
@@ -13,7 +13,7 @@ Aidan chose it: big plates with a few flat sides.
 - **One big feature and one accent colour for each set.** Leather has its strap, Hound the wolf's head, Drake the pale belly and Wyrm the golden jaw. Everything else is plain plate.
 - **No fine lines.** A stripe under about 13 mm in radius turns into noise in play. Give a rim only to the few plates that carry the accent.
 - **Fewer, bigger plates.** One plate for a shin, not four. If two neighbours merge at play size, make them one.
-- **The set decides.** Whatever is drawn is in the set's own file. Nothing is dropped behind its back, except on weapons, which `forge` still thins out until they are recut.
+- **The set decides.** Whatever is drawn is in the set's own file. Nothing is dropped behind its back.
 
 ## Measuring a piece
 
@@ -35,7 +35,6 @@ sweep(p.alloy, [[0, 162, 151, 2], [0, 376, 209, 9], [0, 488, 141, 1]])
 - `sweep` takes X, Y, Z and radius at each point. It has four sides. Use it for a horn, tooth or strap. Mirror X with `SIDES` for a pair.
 - `scale` takes the spine's X, Y, Z, half-width and the depth of its bevel. Vary the width along the spine. It makes a breastplate, a knee or a belly plate.
 - With `{ blade: true }`, `loft` runs forward instead of up, which is how Hound's muzzle is made. Then the numbers are distance ahead, half-height, half-width, and shifts across and up.
-- Use `forge(j.hand, { blade: true })` to build an upright sword with the grip at zero and the point at 1900. The helper turns its long axis onto +Z. Other weapon dimensions are in [kit.ts](kit.ts).
 
 Soft sleeves and trousers blend across the elbows and knees. The waist blends into the hips. For a plate that crosses a joint, fit two overlapping pieces, one on each bone. For a cloak, `weave` chooses the fabric or cuts a hole. Use `drape` for folds and a scalloped hem, and `ribs` for raised strips that follow the same cloth bones.
 
@@ -53,13 +52,13 @@ Build with `pnpm build`, then use an existing output folder. Substitute the new 
 pnpm gear /tmp crypt mixed leather,hound,drake,wyrm
 node tools/detail.mjs /tmp/line.png '[["leather","LEATHER"],["wyrm","WYRM"]]'
 pnpm gear /tmp all sets,fights wyrm
-pnpm poses /tmp crypt blade wyrm
-pnpm poses /tmp crypt hammer wyrm
-pnpm poses /tmp crypt polearm wyrm
+pnpm poses /tmp crypt sword wyrm
+pnpm poses /tmp crypt heavy wyrm
+pnpm poses /tmp crypt staff wyrm
 pnpm run profile all jitless top set=wyrm
 ```
 
-The pose sheets report a missed second grip. Check all three weapons because a player can equip any of them with the new chest. Look for zero shader links in play and on gear changes.
+The pose sheets report a missed second grip. Check every class because a player can equip any of them with the new chest. Look for zero shader links in play and on gear changes.
 
 ## What to measure in a first pass
 

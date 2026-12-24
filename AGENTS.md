@@ -31,11 +31,13 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Gear
 
-- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the class of weapon and off-hand it brings. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
-- A **loadout** (weapon and off-hand class) changes how the hero fights and belongs to the run. A **look** (which set each slot wears, and whose model is used for each class of arms) is only drawn. Neither may depend on the other. `outfit(id, temper)` gives both for a whole set.
+- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the weapon and gun that suit it, if any. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
+- **Weapons and guns are apart from armour**, in `src/render/arms/`. `catalogue.ts` there is plain data: each one's name and class. `swords.ts` and `guns.ts` hold the models, and `earlier.ts` those from before the house style. Any goes with any set.
+- **Arms** say which weapon and which gun the hero carries. The simulation only ever hears their classes, the **loadout**, which `classesOf(arms)` works out. A **look** is the set worn in each slot, and is only drawn. `outfit(id)` gives a set's look and the arms that suit it.
+- Weapons are built along +Z from the hand, with the edge facing down (-Y) and the point at about 1.9, or 2.15 for a heavy sword. A gun starts at the fist. Each must be told apart by outline alone at play size. `pnpm gear <folder> crypt arms` draws them alone, in hand and in play.
 - **The house style is blocky**: big plates with a few flat sides, one big feature and one accent colour for each set, and no fine lines. `src/render/gear/README.md` has the rules.
 - Armour is five pieces (helm, chest, gloves, legs, boots) and a cloak, each from any set. `dress` in `index.ts` alone puts on the arming suit under them. A set without gloves is from before the split: its chest covers everything below the neck.
-- Each set is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
+- Each set is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`. Changing gear swaps one geometry and some colours, so it never compiles a shader.
 - **Temper** is a level from 1 to 5 (`Look.level`), one number for the whole hero, and looks the same on every set. The table in `temper.ts` is the only place that says what a level looks like. `finish.ts` (surfaces), `pipeline.ts` (light spilling past the outline) and `shine.ts` (stars, smoke, sparks, the pool of light) read their numbers from it and never ask which level it is. It only sets uniforms, so it never compiles a shader. Judge it with `temper` and `moving`, and at 5 with a warning under the hero in `fights`.
 - Sparks, smoke and stars come from places on the hero's joints (`shine.ts`), never from a set's shapes.
 - Each set's `colors.aura` is the light it gives off from level 4. The glow, sparks and smoke read it. Seams keep `glow`. How to choose one is in `docs/gear-ladder.md`.
@@ -45,11 +47,11 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - The hero's proportions are one setting, `build`, in heads tall. `frame.ts` turns it into a skeleton and stretches every set to fit, so a set never asks for it. It is only drawn: reach, timing and collision don't know about it.
 - `vite build --mode preview` offers only the sets cut for the new body (`offered` in `catalogue.ts`), starting in Leather at 540 rows.
 - Bellows, Stormglass and Paradox are drafts. The hero is moving to realistic proportions and sculpted armour, so do not copy their shapes.
-- A catalyst can be carried but not cast. Until spells exist, the armoury and the charge bar say so.
+- Staffs work but are not offered (`armsOffered`) until there are spells. `step.ts` marks where right click will cast.
 - A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`), and no row may rise above the one it hangs from.
 - The pipeline gives the hero a lit edge and a dark outline by the 2 their material writes to alpha, and draws only them with the neutral colours in `WORN`. So a piece never has to solve standing out by itself. The edge colour (`rim` in `worlds.ts`) must differ from that world's enemies as well as its floor.
 - Take colour and theme from the concept art in `docs/gear-concepts/`, not exact shapes. The hero is about forty pixels tall, so silhouette and a few bright marks matter more than detail.
-- `pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,arms,mixed,cloaks,fights] [set ids]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas, and by `fights` last: a look that is clear alone can vanish in a crowd. An id can carry a temper there, as in `paradox+5`. Put a level 5 id first to see its smoke, because the fight is played in the first one.
+- `pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,mixed,cloaks,fights] [set ids]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas, and by `fights` last: a look that is clear alone can vanish in a crowd. An id can carry a temper there, as in `paradox+5`. Put a level 5 id first to see its smoke, because the fight is played in the first one.
 
 ## Animation
 
@@ -57,13 +59,13 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Each enemy has one file in `src/render/foes/` with its model, key poses and traits. `kit.ts` there has the shared limbs and helpers, and `moves.ts` blends poses and takes the shock of hits. To add an enemy: numbers in `src/sim/foes.ts`, a place in an arena's `roster`, a file there, and its sounds. Add `head`, the part an elite's crown floats above. `stand` and `hang` say where each world's outfit (`dress.ts`) goes on it. Blows that break a shield are listed in `harm.ts`. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
 - `crowd.ts` draws all enemies, living and dead. `puppets.ts` draws every body of one kind in a single call, with its joints rewritten every frame, so there is nothing to pool or recycle and more enemies cost no more draw calls.
 - How a weapon class fights, including its timing, is in `src/sim/weapons.ts`. How the hero stands, runs and swings with it is in `swings.ts`, as key poses placed on beats (0 press, 1 first instant that hurts, 2 last, 3 end). Change timing in the simulation and the animation follows. A new move is a list of keys there, never a special case in `hero.ts`.
-- An off-hand's fighting numbers are in `GUNS` in the same file and its stance and recoil in `HOLDS` in `swings.ts`. The sidearm is one-handed, and a catalyst floats over the palm. A rifle or launcher trades places with the melee weapon, so exactly one of them is on the back.
+- A gun's fighting numbers are in `GUNS` in the same file. Every gun is held in one hand and shares the pose `AIM` in `swings.ts`. Only its `RECOIL` differs. When the left hand goes to the weapon, the gun hangs at the hip.
 - Heavy weapons should be in contact at beat 1, because hit-stop holds that frame.
 
 ## Checks
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
-- `pnpm poses <folder> [arena|all] [hero|moves|hits|kills] [set] [heads]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
+- `pnpm poses <folder> [arena|all] [hero|moves|hits|kills] [set] [heads]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,heavy/swing1`, or everything one enemy or class does, such as `ram` or `heavy`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `smoke`, `profile`, `poses`, `gear` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 

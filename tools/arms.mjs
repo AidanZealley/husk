@@ -1,4 +1,4 @@
-// The sheet for judging weapons and guns: each pair alone, then in play at rest, swinging and shooting. Run it through tools/gear.mjs.
+// The sheet for judging weapons and guns: each pair alone and in hand, then in play at rest, swinging and shooting. Run it through tools/gear.mjs.
 import { build } from 'vite'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
@@ -20,7 +20,7 @@ export async function arms(open, folder, names) {
 /** Runs in the page. */
 function play(pairs) {
   const W = 2000
-  const [ALONE, PLAY] = [390, 340]
+  const [ALONE, PLAY] = [480, 340]
   const H = 34 + ALONE + PLAY * 2 + 14
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: pairs.length * H })
   const g = canvas.getContext('2d')
@@ -32,11 +32,13 @@ function play(pairs) {
   const idle = { move: { x: 0, z: 0 }, goto: null, attack: false, shoot: false, dash: false }
   pairs.forEach(([weapon, gun, set], row) => {
     const y = row * H
-    ;[['weapon', weapon, 0, 1240], ['gun', gun, 1244, 756]].forEach(([hand, id, x, w]) => {
+    ;[['weapon', weapon, 0, 960], ['gun', gun, 964, 540]].forEach(([hand, id, x, w]) => {
       const { name, class: kind } = husk.ARSENAL[hand][id]
       label(`${name}   /   ${kind}`, x + 14, y + 25)
       g.drawImage(studio(hand, id, w, ALONE), x, y + 34)
     })
+    label('in hand', 1522, y + 25)
+    g.drawImage(held(husk.outfit(set).look, { weapon, gun }, 492, ALONE), 1508, y + 34)
     Object.assign(husk.settings, { look: husk.outfit(set).look, arms: { weapon, gun } })
     const swing = (n) => { husk.run().hero.combo = { next: n, t: 1 }; return { attack: true } }
     const { fires, gap } = { pistol: { fires: 0, gap: 1 }, piercer: { fires: 0.1, gap: 1.8 }, mortar: { fires: 0.22, gap: 6 } }[husk.ARSENAL.gun[gun].class]
