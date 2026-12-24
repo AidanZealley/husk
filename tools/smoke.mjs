@@ -187,6 +187,9 @@ async function gallery() {
   ok('and the arrow goes back', (await shown()).id === made[0])
   await page.tap('#temper button:last-child')
   ok('temper steps up', (await shown()).temper === 1)
+  await page.tap('#closer button:first-child')
+  await page.waitForTimeout(700)
+  await shot('helm')
   for (const [i, name] of [[2, 'run'], [3, 'attack']]) {
     await page.tap(`#doing button:nth-child(${i})`)
     await page.waitForTimeout(name === 'run' ? 1200 : 300)

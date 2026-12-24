@@ -5,7 +5,7 @@ import { Stage } from '../render/stage'
 import { isWeapon, type Loadout, OFFHANDS, type OffhandId, WEAPONS, type WeaponId } from '../sim/weapons'
 import type { ArenaId } from '../sim/arenas'
 import { $, ARENA_NAMES, el, post, stale } from './page'
-import { type Doing, DOING, Showcase } from './showcase'
+import { type Doing, DOING, PIECES, Showcase } from './showcase'
 
 /**
  * The gear gallery, made for a phone. Everything it lists comes from the catalogue, so a new set appears here as soon as it is built.
@@ -51,6 +51,7 @@ function show(change: Partial<Shown>) {
   if (was.id !== shown.id) history.replaceState(null, '', '#' + shown.id)
   if (was.place !== shown.place) build()
   if (was.doing !== shown.doing) hero.begin(shown.place, shown.doing)
+  if (change.close) hero.whole()
   if (was.close !== shown.close) fit()
   paint(was.id !== shown.id)
   wake()
@@ -100,7 +101,7 @@ function paint(moved = false) {
     }
     const { rung: at, name } = entry(k)
     const b = press(`${name}${at ? `, tier ${at.tier}` : ''}${built(k) ? '' : ', not made yet'}`, k === id, () => show({ id: k }), at ? new Text(String(at.tier)) : mark, ...(at && built(k) ? [mark] : []))
-    b.className = !built(k) ? 'unmade' : sent[k] ? '' : 'new'
+    b.className = `${at ? '' : 'theme'} ${!built(k) ? 'unmade' : sent[k] ? '' : 'new'}`
     return b
   }))
   $('#tiers').scrollLeft = scrollLeft
@@ -128,7 +129,7 @@ function paint(moved = false) {
   const { weapon, offhand } = made ? held : entry(id)
   const { weaponName, offhandName } = entry(id)
   const own = (name: string | undefined, kind: string) => (name ? `${name} (${kind.toLowerCase()})` : kind)
-  const pieces = { Wears: 'Helm, chest, cloak', Weapon: own(weaponName, WEAPONS[weapon].name), 'Off-hand': own(offhandName, OFFHANDS[offhand].name) + (offhand === 'catalyst' ? '. Cannot be cast yet' : '') }
+  const pieces = { Weapon: own(weaponName, WEAPONS[weapon].name), 'Off-hand': own(offhandName, OFFHANDS[offhand].name) + (offhand === 'catalyst' ? '. Cannot be cast yet' : '') }
   $('#pieces').replaceChildren(...Object.entries(pieces).map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))))
   verdict()
 }
@@ -173,6 +174,10 @@ $('#note form').onsubmit = async (e) => {
   verdict('Sent. Thank you.')
 }
 
+$('#closer').append(...(Object.keys(PIECES) as (keyof typeof PIECES)[]).map((k) => el('button', {
+  type: 'button', textContent: PIECES[k].name,
+  onclick: () => { show({ doing: 'stand', close: true }); hero.inspect(k) },
+})))
 $('#prev').onclick = () => go(-1)
 $('#next').onclick = () => go(1)
 $('#temper button:first-child').onclick = () => show({ temper: Math.max(0, shown.temper - 1) })

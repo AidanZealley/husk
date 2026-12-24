@@ -10,8 +10,18 @@ import { GUNS, type Loadout, WEAPONS } from '../sim/weapons'
 
 export const DOING = { stand: 'Stand', run: 'Run', attack: 'Attack' } as const
 export type Doing = keyof typeof DOING
-/** World units across the shorter side of the picture, close up. Blows need more room than standing. */
-const ACROSS: Record<Doing, number> = { stand: 3.5, run: 3.8, attack: 5 }
+/** World units across the shorter side of the picture, close up. The same for every set, so that higher tiers look as much bigger as they are. */
+const ACROSS: Record<Doing, number> = { stand: 4.2, run: 4.4, attack: 5.2 }
+/** The height the view looks at, which leaves room for the crests and halos of the top tiers. */
+const MIDDLE = 1.2
+const [FRONT, BACK, SIDE] = [Math.PI / 4 + 0.35, Math.PI * 1.25 + 0.3, Math.PI * 0.75]
+/** Where to stand to see one piece well: how close, how far above the middle, and which way the hero faces. */
+export const PIECES = {
+  helm: { name: 'Helm', zoom: 2.7, lift: 0.85, facing: FRONT },
+  chest: { name: 'Chest', zoom: 2, lift: 0.3, facing: FRONT },
+  cloak: { name: 'Cloak', zoom: 1.5, lift: 0, facing: BACK },
+  arms: { name: 'Weapons', zoom: 1.35, lift: -0.55, facing: SIDE },
+} as const
 /** How tall the game's window is on a laptop, which sets the size things have in play. */
 const LAPTOP = 843
 /** The middle of the most open floor in each arena, and how far from it the hero runs. */
@@ -24,12 +34,14 @@ const HOMES: Record<ArenaId, { x: number; z: number; room: number }> = {
 const TUNE = { ...defaultTune(), ammo: 1e6 }
 
 /**
- * The hero on show, turned with one finger and zoomed with two. Running and attacking are real play in an empty room:
+ * The hero on show, turned with one finger, zoomed and moved up and down with two. Running and attacking are real play in an empty room:
  * this only decides what the player would press, and `step` does the rest.
  */
 export class Showcase {
-  facing = Math.PI / 4 + 0.35
+  facing: number = FRONT
   private zoom = 1
+  /** How far above the hero's middle the view looks. */
+  private lift = 0
   private place: ArenaId = 'crypt'
   private doing: Doing = 'stand'
   private run: Run = this.fresh()
@@ -40,9 +52,9 @@ export class Showcase {
   private turning = true
 
   constructor(private canvas: HTMLCanvasElement, touched: () => void) {
-    const spread = () => {
+    const pair = () => {
       const [a, b] = [...this.fingers.values()]
-      return Math.hypot(a.x - b.x, a.y - b.y)
+      return { apart: Math.hypot(a.x - b.x, a.y - b.y), y: (a.y + b.y) / 2 }
     }
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId)
@@ -52,13 +64,17 @@ export class Showcase {
     canvas.addEventListener('pointermove', (e) => {
       const at = this.fingers.get(e.pointerId)
       if (!at) return
-      const before = this.fingers.size === 2 ? spread() : 0
+      const before = this.fingers.size === 2 ? pair() : null
       if (this.fingers.size === 1) {
         this.facing += (e.clientX - at.x) * 0.012
         this.turning = false
       }
       Object.assign(at, { x: e.clientX, y: e.clientY })
-      if (before) this.scale(spread() / before)
+      if (before) {
+        const now = pair()
+        this.scale(now.apart / before.apart)
+        this.lift = THREE.MathUtils.clamp(this.lift + ((now.y - before.y) * this.frame(true).height) / canvas.clientHeight, -0.8, 1.8)
+      }
       touched()
     })
     for (const end of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(end, (e) => this.fingers.delete(e.pointerId))
@@ -70,7 +86,7 @@ export class Showcase {
   }
 
   private scale(by: number) {
-    this.zoom = THREE.MathUtils.clamp(this.zoom * by, 0.5, 2.6)
+    this.zoom = THREE.MathUtils.clamp(this.zoom * by, 0.5, 3)
   }
 
   private fresh() {
@@ -85,9 +101,21 @@ export class Showcase {
   begin(place: ArenaId, doing: Doing) {
     this.place = place
     this.doing = doing
-    this.zoom = 1
     this.clock = 0
     this.run = this.fresh()
+    this.whole()
+  }
+
+  /** Back to the whole hero. */
+  whole() {
+    this.zoom = 1
+    this.lift = 0
+  }
+
+  /** Goes up to one piece, and stops turning so that it can be looked at. */
+  inspect(piece: keyof typeof PIECES) {
+    const { zoom, lift, facing } = PIECES[piece]
+    Object.assign(this, { zoom, lift, facing, turning: false })
   }
 
   /** Moves on by `dt` seconds. */
@@ -141,6 +169,6 @@ export class Showcase {
 
   view(close: boolean): View {
     const { x, z } = this.run.hero
-    return { at: new THREE.Vector3(x, 0.92, z), height: this.frame(close).height }
+    return { at: new THREE.Vector3(x, MIDDLE + (close ? this.lift : 0), z), height: this.frame(close).height }
   }
 }
