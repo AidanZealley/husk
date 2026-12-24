@@ -31,7 +31,7 @@ const [iron, arcane, edge] = [on('iron'), on('arcane'), on('edge')]
 const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null, weapon: 'blade', offhand: 'sidearm' })
 
 export const CATALOGUE = {
-  rivet: iron(1, 'Rivet', 'hammer', 'rifle', 'Boiler plate strapped over work clothes, on one shoulder only.'),
+  leather: iron(1, 'Leather', 'blade', 'sidearm', 'Boiled leather over rolled linen sleeves.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
   bellows: iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }),
   drake: iron(3, 'Drake', 'polearm', 'launcher', 'The first horns and scales of a young dragon.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
