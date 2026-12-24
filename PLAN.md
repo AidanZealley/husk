@@ -36,6 +36,7 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 | Magic sword | Sword chain | Cast |
 
 - Swords come quick or heavy. The heavy ones take over the hammer's weight, and the staff takes over the polearm's moves. Every gun is one-handed, and passing through enemies or exploding belongs to a particular gun. There is no catalyst. Swords and guns come first, and staffs wait for the first spells.
+- **Weapons are drawn finer than armour.** Aidan found the first blocky ones too cartoonish. Long tapered blades with a real edge, slim guards drawn to a point, and guns with a barrel, a grip and a trigger. No thick cut-out shapes.
 - **Weapons are apart from armour.** They have their own collection and their own temper, and any of them goes with any armour. A set may have a weapon that suits it, but owes it nothing.
 - **An armour set has five pieces:** helm, chest, gloves, legs and boots. What hangs on the back, a cloak early on and wings later, is a slot of its own.
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.

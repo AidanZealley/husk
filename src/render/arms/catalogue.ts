@@ -17,8 +17,8 @@ const pistol = (of: string, name?: string) => early<GunId>(of, 'pistol', name)
 
 export const ARSENAL = {
   weapon: {
-    worn: { name: 'Worn sword', class: 'sword', idea: 'Broad, honest and snapped off short of its point.' },
-    houndstooth: { name: 'Houndstooth', class: 'heavy', idea: 'A slab of dark iron with a jaw of teeth down its back.' },
+    worn: { name: 'Worn sword', class: 'sword', idea: "A soldier's sword. Plain, straight and well looked after." },
+    houndstooth: { name: 'Houndstooth', class: 'heavy', idea: 'A great cleaver of dark iron, notched into barbs along its back.' },
     hookfang: { name: 'Hookfang', class: 'sword', idea: "One curved tooth from something that has not finished growing." },
     oathbreaker: { name: 'Oathbreaker', class: 'sword', idea: "A dragon-god's wings, folded round a blade edged in gold." },
     rod: { name: 'Plain staff', class: 'staff', idea: 'It waits for the first spells.' },
@@ -28,7 +28,7 @@ export const ARSENAL = {
   gun: {
     old: { name: 'Old pistol', class: 'pistol', idea: 'It has been mended more often than it has been cleaned.' },
     scent: { name: 'Long scent', class: 'piercer', idea: 'A long muzzle with its ears laid back. What it smells, it goes through.' },
-    firedrake: { name: 'Firedrake', class: 'mortar', idea: 'A young dragon, all throat. It coughs up fire.' },
+    firedrake: { name: 'Firedrake', class: 'mortar', idea: 'A short, wide barrel in red scales, with fangs round its mouth.' },
     spur: { name: 'Spur', class: 'pistol', idea: 'Six chambers under a golden crest.' },
     cinder: pistol('Cinder'), reliquary: pistol('Reliquary'), verdant: pistol('Verdant'), null: pistol('Null'), vesper: pistol('Vesper'), fathom: pistol('Fathom'),
     paradox: pistol('Paradox', 'The counterpart'), warden: pistol('Warden'), courier: pistol('Courier'), pilgrim: pistol('Pilgrim'),
