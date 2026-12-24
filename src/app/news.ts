@@ -1,6 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'Make the hero as tall or as stocky as you like, with the Body slider in the armoury, the options and the gear gallery.',
+  'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then sparks and faint smoke lifting off your armour. Gear you had tempered keeps its place.',
   'The three ladder drafts have been reworked.',
