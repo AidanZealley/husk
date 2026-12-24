@@ -49,7 +49,7 @@ export const CHARTS: Chart[] = [
       C: { size: 'field', camps: 'defgh', by: ['B', 'up'], orbs: 1 },
       T: { size: 'medium', camps: 'ij', by: ['C', 'up', [2, 5], [0.7, 1.1]], orbs: 1 },
       Q: { size: 'medium', camps: 'qr', by: ['C', 'up', [2, 5], [-1.1, -0.7]], orbs: 1 },
-      V: { size: 'alcove', by: ['C', 'left', [3, 5]] },
+      V: { size: 'alcove', by: ['C', 'left', [2, 3]] },
       U: { size: 'medium', camps: 'kl', by: ['T', 'up'], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up'], orbs: 2 },
       K: { size: 'hall', by: ['U', 'up', [2, 5], [-1, 0.1]], orbs: 1 },
@@ -69,7 +69,7 @@ export const CHARTS: Chart[] = [
       K: { size: 'hall', by: ['T', 'up', [2, 4], [-0.2, 0.2]], orbs: 1 },
       N: { size: 'nook', by: ['B', 'left', [2, 3], [-0.3, 0.3]], orbs: 2 },
       D: { size: 'medium', camps: 'gh', by: ['C', 'right', [2, 5], [0, 0.6]] },
-      V: { size: 'alcove', by: ['C', 'left', [3, 5], [0.4, 1]] },
+      V: { size: 'alcove', by: ['C', 'left', [2, 3], [0.4, 1]] },
       Q: { size: 'medium', camps: 'qr', by: ['C', 'left', [2, 5], [-1.1, -0.4]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up'], orbs: 2 },
       H: { size: 'medium', camps: 'mn', by: ['T', 'right', [2, 5], [-0.5, 0.4]], orbs: 1 },
@@ -89,7 +89,7 @@ export const CHARTS: Chart[] = [
       B: { size: 'medium', camps: 'bc', by: ['D', 'down', [3, 5], [-1, 0]], orbs: 1 },
       A: { size: 'mouth', camps: 'a', by: ['B', 'down', [3, 5], [-0.6, 0.8]] },
       N: { size: 'nook', by: ['B', 'left', [2, 3], [-0.3, 0.3]], orbs: 2 },
-      V: { size: 'alcove', by: ['D', 'left', [3, 5]] },
+      V: { size: 'alcove', by: ['D', 'left', [2, 3]] },
       Q: { size: 'medium', camps: 'qr', by: ['E', 'up', [3, 5], [-0.8, 0.2]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'right'], orbs: 2 },
       H: { size: 'medium', camps: 'mn', by: ['F', 'right'], orbs: 1 },
@@ -106,7 +106,7 @@ export const CHARTS: Chart[] = [
       A: { size: 'mouth', camps: 'a', by: ['B', 'down', [2, 5]] },
       N: { size: 'nook', by: ['B', 'right', [2, 3], [-0.3, 0.3]], orbs: 2 },
       K: { size: 'hall', by: ['C', 'up', [3, 5], [-0.6, 0.6]], orbs: 1 },
-      V: { size: 'alcove', by: ['C', 'left', [3, 5], [0.4, 0.8]] },
+      V: { size: 'alcove', by: ['C', 'left', [2, 3], [0.4, 0.8]] },
       Q: { size: 'medium', camps: 'qr', by: ['C', 'left', [2, 5], [-0.6, 0]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up', [2, 5], [0, 0.8]], orbs: 1 },
       H: { size: 'medium', camps: 'mn', by: ['C', 'right', [2, 5], [-0.4, 0.4]], orbs: 1 },
@@ -129,7 +129,7 @@ export const CHARTS: Chart[] = [
       B: { size: 'medium', camps: 'bc', by: ['C', 'down', [3, 5], [-0.5, 0.5]], orbs: 1 },
       A: { size: 'mouth', camps: 'a', by: ['B', 'down', [3, 5]] },
       N: { size: 'nook', by: ['B', 'right', [2, 3], [-0.3, 0.3]], orbs: 2 },
-      V: { size: 'alcove', by: ['D', 'down', [3, 5]] },
+      V: { size: 'alcove', by: ['D', 'down', [2, 3]] },
     },
     links: 'AB BN BC CD DV DT TU UK CQ QR RK TH HR', wide: [3, 5],
   },
@@ -148,7 +148,7 @@ export const CHARTS: Chart[] = [
       Q: { size: 'medium', camps: 'qr', by: ['T', 'left', [3, 7], [-0.3, 0.3]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'left', [3, 5]], orbs: 2 },
       N: { size: 'nook', by: ['B', 'down', [2, 3], [-0.3, 0.3]], orbs: 2 },
-      V: { size: 'alcove', by: ['C', 'right', [3, 5]] },
+      V: { size: 'alcove', by: ['C', 'right', [2, 3]] },
     },
     links: 'AB BN BC CT CD CV DQ QT QR TH HI TK', wide: [4, 6],
   },
@@ -161,7 +161,7 @@ export const CHARTS: Chart[] = [
       A: { size: 'mouth', camps: 'a', by: ['B', 'left', [2, 5]] },
       N: { size: 'nook', by: ['B', 'down', [2, 3], [-0.3, 0.3]], orbs: 2 },
       D: { size: 'medium', camps: 'gh', by: ['C', 'up', [3, 5], [-0.4, 0.2]] },
-      V: { size: 'alcove', by: ['C', 'left', [3, 5], [-0.5, 1]] },
+      V: { size: 'alcove', by: ['C', 'left', [2, 3], [-0.5, 1]] },
       T: { size: 'medium', camps: 'ij', by: ['D', 'right', [10, 16], [-0.5, 0.5]], orbs: 1 },
       U: { size: 'medium', camps: 'kl', by: ['T', 'down', [2, 5], [0.3, 1]], long: true, orbs: 1 },
       K: { size: 'hall', by: ['U', 'down', [2, 5], [-0.4, 0.6]], orbs: 1 },
@@ -298,9 +298,9 @@ class Ground {
       return sum[j1 * (cols + 1) + i1] - sum[j0 * (cols + 1) + i1] - sum[j1 * (cols + 1) + i0] + sum[j0 * (cols + 1) + i0] === 0
     }
     // Where on each place it would like its door. Costs are small whole numbers, so cells wait in one list for each.
-    // The door out of the first place is by its camp, and so is the one to the find in plain sight.
+    // The door out of the first place is by its camp, and so are those to the find in plain sight and to the way down, so that both are noticed.
     const [doorA, doorB] = [a, b].map((p) => {
-      if (!p.start && (to !== 'N' || p !== a)) return pick(s, this.cells(p))
+      if (!p.start && (!'NV'.includes(to) || p !== a)) return pick(s, this.cells(p))
       return p.spots.map(({ x, z }) => (p.z + z) * W + p.x + x).reduce((c, d) => (far(d, middleOf(b)) < far(c, middleOf(b)) ? d : c))
     })
     const liking = (c: number, door: number) => Math.min(18, (Math.abs((c % W) - (door % W)) + Math.abs(Math.floor(c / W) - Math.floor(door / W))))
@@ -517,6 +517,10 @@ export function* flaws(area: Area): Generator<string> {
   const aside = Math.min(...way.map((c) => dist(middle(plan, c), pit!)))
   if (aside < 9 || aside > 45) yield 'way down too near or far'
 
+  // Off the way, but whoever fights the camps along it sees it on the screen.
+  const passed = [...way.map((c) => middle(plan, c)), ...groups.filter((g) => ['way in', 'first crowd', 'two ways'].includes(g.part!)).map((g) => g.at)]
+  if (!floor.some((c) => { const p = middle(plan, c); return shows(p, pit!, -0.5) && passed.some((o) => dist(o, p) < STRAYS) })) yield 'way down never on the screen'
+
   for (const [i, g] of groups.entries()) {
     if (groups.some((o, j) => j < i && !(o.part === 'doorkeeper' && g.part === 'doorkeeper') && dist(o.at, g.at) < NOTICED && sees(area, o.at, g.at))) yield 'camps too close'
     if (floor.filter((c) => dist(middle(plan, c), g.at) <= DODGE).length < LEAST) yield 'no room to dodge'
@@ -529,8 +533,11 @@ export function* flaws(area: Area): Generator<string> {
   if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!)) yield 'nowhere for a fire'
 }
 
-/** Half of what a screen shows at play size and as far as firelight reaches past its edge, in metres along the floor. */
-const [SEEN_WIDE, SEEN_HIGH] = [11.5 + 1, (6.5 + 0.5) / Math.sin((35 * Math.PI) / 180)]
+/** Whether a place on the floor is on the screen of somebody standing here, with this much to spare past its edge. Half a screen is 11.5 by 6.5 m, seen from above at a slant. */
+function shows(from: Vec, to: Vec, past: number) {
+  const [x, z] = [to.x - from.x, to.z - from.z]
+  return Math.abs(x - z) * Math.SQRT1_2 < 11.5 + past && Math.abs(x + z) * Math.SQRT1_2 < (6.5 + past) / Math.sin((35 * Math.PI) / 180)
+}
 /**
  * Fires are how the player finds the way, and stand only on walls and on blocks of four cells or more. So all along every way there must
  * be one of those further on, close to it, and near enough to show. `src/render/kit/fires.ts` lights them.
@@ -548,8 +555,8 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Ve
     for (let c = next(cell); c !== undefined && path.length < 26; c = next(c)) path.push(middle(plan, c))
     const [p] = path
     const near = (f: Vec) => {
-      const [x, z] = [f.x - p.x, f.z - p.z]
-      if (Math.abs(x - z) * Math.SQRT1_2 > SEEN_WIDE || Math.abs(x + z) * Math.SQRT1_2 > SEEN_HIGH) return false
+      // Its light shows before it does.
+      if (!shows(p, f, 0.7)) return false
       const least = Math.min(...path.map((q) => dist(q, f)))
       return least < 11 && dist(p, f) - least > 0.6
     }

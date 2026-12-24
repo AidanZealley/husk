@@ -24,7 +24,7 @@ test('the same seed always gives the same zone, and others differ', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 1, sum: '' }
+const LAST = { edition: 1, sum: 'b14e43934cc9' }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
   const all: Area[] = seeds(12).flatMap((seed) => [zoneFrom(seed).zone, ...deepFrom(seed, 'high')])
   const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit]))).digest('hex').slice(0, 12)

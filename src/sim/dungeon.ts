@@ -49,11 +49,11 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
       ] },
       { layout: 'quiet-room', fights: [
         [{ husk: 10, brute: 5, acolyte: 5 }, { elite: 'bulwark', husk: 10, choir: 4, ram: 5 }],
-        [{ husk: 12, ram: 8, choir: 4 }, { elite: 'ram', husk: 10, brute: 3, bulwark: 4 }],
+        [{ husk: 12, ram: 5, choir: 2, acolyte: 4 }, { elite: 'ram', husk: 10, brute: 3, bulwark: 4 }],
       ] },
       { layout: 'hard-room', fights: [
         [{ elite: 'ram', husk: 12, brute: 4, acolyte: 4 }, { husk: 10, ram: 7, choir: 3, bloat: 3 }, { elite: 'brute', husk: 12, mite: 25, acolyte: 5, ram: 2 }],
-        [{ elite: 'bulwark', husk: 12, ram: 6, bloat: 6 }, { husk: 10, brute: 5, acolyte: 4 }, { elite: 'brute', husk: 12, ram: 6, choir: 3 }],
+        [{ elite: 'bulwark', husk: 12, ram: 4, bloat: 5 }, { husk: 10, brute: 4, acolyte: 4 }, { elite: 'brute', husk: 14, ram: 3, choir: 2, acolyte: 2 }],
       ] },
     ],
   },
@@ -66,7 +66,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
       ] },
       { layout: 'quiet-room', fights: [
         [{ husk: 10, brute: 5, acolyte: 5 }, { elite: 'bulwark', husk: 10, choir: 4, ram: 6 }],
-        [{ husk: 10, ram: 8, choir: 5 }, { elite: 'ram', husk: 10, brute: 4, acolyte: 4 }],
+        [{ husk: 10, ram: 5, choir: 3, bloat: 5 }, { elite: 'ram', husk: 10, brute: 4, acolyte: 4 }],
       ] },
       { layout: 'two-doors', fights: [
         [{ husk: 10, bloat: 6, ram: 6 }, { elite: 'ram', husk: 12, acolyte: 6, bulwark: 5 }],
@@ -74,7 +74,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
       ] },
       { layout: 'hard-room', fights: [
         [{ elite: 'ram', husk: 12, brute: 5, acolyte: 5 }, { husk: 10, ram: 8, choir: 4 }, { elite: 'brute', husk: 12, mite: 25, acolyte: 7, ram: 6 }],
-        [{ elite: 'bulwark', husk: 12, brute: 5, bloat: 5 }, { husk: 10, ram: 7, bulwark: 5 }, { elite: 'brute', husk: 14, ram: 8, choir: 5 }],
+        [{ elite: 'bulwark', husk: 12, brute: 3, bloat: 6 }, { husk: 10, ram: 5, bulwark: 5 }, { elite: 'brute', husk: 14, ram: 5, choir: 3, acolyte: 3 }],
       ] },
     ],
   },
