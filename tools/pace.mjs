@@ -15,7 +15,7 @@ const LIMIT = 30 * 60
 const BATCH = 3
 const BOTS = { careless: 0.25, middling: 0.6, careful: 0.9 }
 const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
 if (isMainThread) {
   const words = process.argv.slice(2)
