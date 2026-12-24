@@ -71,8 +71,8 @@ export type Foe = Vec & {
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: 'hero' | 'foe' }
 export type Orb = Vec & { id: number; t: number }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, or a gun bolt. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'bolt'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, or a gun bolt. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt'
 
 export type RunEvent = Vec &
   (

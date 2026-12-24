@@ -5,7 +5,7 @@ import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
-import { stepIn, WEAPONS } from './weapons.ts'
+import { stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
@@ -152,7 +152,8 @@ function swing(run: Run, s: { n: number; t: number; hit: number[] }, aim: Vec, t
       if (off > spec.arc && d > 0.9) continue
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
-      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop, spec.blow)
+      const tip = spec.tip && d > tune.reach * spec.reach * TIP ? spec.tip : 1
+      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow)
     }
   if (s.t >= 1) {
     h.combo = { next: s.n + 1, t: COMBO_WINDOW }

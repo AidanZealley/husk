@@ -11,6 +11,8 @@ export type Swing = {
   arc: number
   reach: number
   damage: number
+  /** Multiplies damage and hit-stop for an enemy caught by the far end, which rewards keeping distance. */
+  tip?: number
   push: number
   stop: number
   lunge: number
@@ -59,7 +61,17 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
       { time: 1.05, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
     ],
   },
-  polearm: { ...BLADE, name: 'Polearm' },
+  /** Long and rhythmic. Two thrusts, a wide sweep, then a whirl that clears the ring. The point hits hardest. */
+  polearm: {
+    name: 'Polearm',
+    drift: 0.3,
+    swings: [
+      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1, stop: 0.9, lunge: 0.7, blow: 'thrust' },
+      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.1, stop: 0.9, lunge: 0.7, blow: 'thrust' },
+      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.3, stop: 1.2, lunge: 0.5, blow: 'cut' },
+      { time: 0.9, active: [0.36, 0.62], chain: 0.84, arc: Math.PI, reach: 1.25, damage: 2.4, tip: 1.5, push: 2.4, stop: 2, lunge: 0.9, blow: 'heave', leap: true },
+    ],
+  },
 }
 
 export const GUNS: Record<GunId, Gun> = {
@@ -74,5 +86,7 @@ export const STARTER: Loadout = { weapon: 'blade', gun: 'sidearm' }
 
 /** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
 const STEP_IN = 0.08
+/** How far out the far end of a weapon starts, as a share of its reach. */
+export const TIP = 0.6
 /** When in a swing the hero steps in. A leap has to start at once to be there in time. */
 export const stepIn = ({ time, active, leap }: Swing) => (leap ? 0 : Math.max(0, active[0] - STEP_IN / time))

@@ -90,12 +90,12 @@ export class HeroView {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3))
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: TRAIL }, (_, i) => [i / (TRAIL - 1), 0, i / (TRAIL - 1), 1]).flat()), 2))
     g.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat())
-    this.trail = new THREE.Mesh(g, additive(`uniform vec3 c; uniform float a; void main(){
-        float k=vUv.x; float inner=mix(.95,.12,pow(k,.6)); float r=vUv.y;
+    this.trail = new THREE.Mesh(g, additive(`uniform vec3 c; uniform float a, lance; void main(){
+        float k=vUv.x; float inner=mix(.95,.12,pow(k,.6)); float r=lance>.5?1.-abs(vUv.y*2.-1.):vUv.y;
         if(r<inner) discard;
         float edge=(r-inner)/(1.-inner);
         float hot=step(.8-.35*k,edge)*step(.25,k);
-        gl_FragColor=vec4(mix(c*(.5+edge*.9),vec3(1.9),hot), a*k*(.35+.65*edge)); }`, { c: { value: new THREE.Color() }, a: { value: 0 } }))
+        gl_FragColor=vec4(mix(c*(.5+edge*.9),vec3(1.9),hot), a*k*(.35+.65*edge)); }`, { c: { value: new THREE.Color() }, a: { value: 0 }, lance: { value: 0 } }))
     this.trail.frustumCulled = false
     this.root.add(this.trail)
 
@@ -182,7 +182,6 @@ export class HeroView {
       strike(weapon, act.n, act.t, want)
       want.hipY += liftAt(weapon, act.n, act.t)
       trail = 1 - span(act.t, to, Math.min(1, to + 0.3))
-      if (!this.drawTrail(hero, act.n, act.t, reachTo)) trail = 0
     } else if (act.kind === 'dash') {
       ease = arms = 45
       Object.assign(want, stance.dash)
@@ -209,6 +208,7 @@ export class HeroView {
     const kArms = 1 - Math.exp(-dt * arms)
     for (const c of CHANNELS) p[c] = mix(p[c], want[c], isArms(c) ? kArms : k)
     this.solve(hero, p, run, ahead, side)
+    if (act.kind === 'swing' && !this.drawTrail(hero, act.n, act.t, reachTo)) trail = 0
 
     this.trail.material.uniforms.a.value = trail
     this.trail.visible = trail > 0
@@ -299,6 +299,24 @@ export class HeroView {
     const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute
     const outer = (reachTo * reach) / SCALE
     const p = this.sample
+    this.trail.material.uniforms.lance.value = trail.lance ? 1 : 0
+    if (trail.lance) {
+      // A spike of light lying along the shaft itself, widest behind the point and running on past it.
+      const { position: o, quaternion } = this.joints.hand
+      const d = v(0, 0, 1).applyQuaternion(quaternion)
+      const out = v(1, 0, 0).applyQuaternion(quaternion)
+      const tip = mix(1.2, 2.5, 1 - (1 - span(t, from, to)) ** 3)
+      for (let i = 0; i < TRAIL; i++) {
+        const k = i / (TRAIL - 1)
+        const along = mix(trail.inner, tip, k)
+        const w = 0.3 * Math.min(k ** 0.8, (1 - k) * 5)
+        const [x, y, z] = [o.x + d.x * along, o.y + d.y * along, o.z + d.z * along]
+        pos.setXYZ(i * 2, x + out.x * w, y + out.y * w, z + out.z * w)
+        pos.setXYZ(i * 2 + 1, x - out.x * w, y - out.y * w, z - out.z * w)
+      }
+      pos.needsUpdate = true
+      return true
+    }
     for (let i = 0; i < TRAIL; i++) {
       const at = mix(tail, head, i / (TRAIL - 1))
       strike(weapon, n, at, p, PATH)

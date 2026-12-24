@@ -96,6 +96,18 @@ test('a hammer swing carries on through a hit, and a blade swing does not', () =
   }
 })
 
+test('a thrust hits harder with the point, and only in a line', () => {
+  const hurt = (x: number, z: number) => {
+    const run = duel('brute', x)
+    run.foes[0].z = z
+    run.hero.loadout = { weapon: 'polearm', gun: 'sidearm' }
+    play(run, 0.25, (i) => idle({ attack: i === 0 }))
+    return FOES.brute.hp - (run.foes[0]?.hp ?? 0)
+  }
+  assert.ok(hurt(7, 3.1) > hurt(4.6, 3.1) && hurt(4.6, 3.1) > 0)
+  assert.equal(hurt(4.6, 5.6), 0)
+})
+
 test('a heavy swing can still be turned until the hero steps into it', () => {
   const run = duel('brute', 20)
   run.hero.loadout = { weapon: 'hammer', gun: 'sidearm' }

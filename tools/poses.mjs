@@ -38,7 +38,7 @@ await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
   for (const line of await page.evaluate(film, { names, WEAPONS, GUNS, specs: SPECS })) console.log(line)
-  await page.setViewportSize({ width: 3200, height: 350 * names.length })
+  await page.setViewportSize({ width: 3840, height: 340 * names.length })
   await page.locator('#sheet').screenshot({ path: join(out, `poses-${arena}-${SETS[which] ? which : 'some'}.png`) })
   await page.close()
 }))
@@ -49,7 +49,7 @@ server.close()
 function film({ names, WEAPONS, GUNS, specs }) {
   const report = []
   const sheet = document.createElement('canvas')
-  const [cols, w, h] = [8, 400, 350]
+  const [cols, w, h] = [8, 480, 340]
   sheet.width = cols * w
   sheet.height = names.length * h
   const g = sheet.getContext('2d')
@@ -62,17 +62,17 @@ function film({ names, WEAPONS, GUNS, specs }) {
   const BLOWS = ['cut', 'back', 'slam']
   /** Films to each time in turn, keeping `look` in the middle of the picture. */
   const shoot = (row, times, input, look) => {
-    let slip = 0
+    let slip = [0]
     let t = 0
     times.forEach((at, i) => {
       husk.film(typeof input === 'function' ? input(t) : input, at - t)
       t = at
-      slip = Math.max(slip, husk.slip())
+      if (husk.slip() > slip[0]) slip = [husk.slip(), Math.round(at * 1000)]
       const [x, y] = look()
       g.drawImage(game, Math.round(x - w / 2), Math.round(y - h * 0.72), w, h, i * w, row * h, w, h)
       g.fillText(`${i ? '' : names[row] + '  '}${Math.round(at * 1000)} ms`, i * w + 6, row * h + 14)
     })
-    if (slip > 0.05) report.push(`${names[row]}: left hand off by ${slip.toFixed(2)}`)
+    if (slip[0] > 0.05) report.push(`${names[row]}: left hand off by ${slip[0].toFixed(2)} at ${slip[1]} ms`)
   }
   const even = (gap) => Array.from({ length: cols }, (_, i) => (i + 1) * gap)
 
@@ -101,7 +101,8 @@ function film({ names, WEAPONS, GUNS, specs }) {
     }
     const [kind, ...move] = name.split('-')
     if (!move.length) {
-      const me = () => husk.spot(hero.x, hero.z)
+      const ahead = /^(swing|fight|shoot|volley)/.test(name) ? 1.3 : 0
+      const me = () => husk.spot(hero.x + dx * ahead, hero.z + dz * ahead)
       husk.film(go, 0.3)
       if (name === 'idle') shoot(row, even(0.3), go, me)
       if (name === 'run') { husk.film(run, 0.3); shoot(row, even(0.055), run, me) }
@@ -153,7 +154,7 @@ function film({ names, WEAPONS, GUNS, specs }) {
     shoot(row, kill ? [0.01, 0.12, 0.2, 0.3, 0.42, 0.56, 0.75, 1.05] : [0.01, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35, 0.5], go, it)
   }
   sheet.id = 'sheet'
-  sheet.style = 'position:fixed;inset:0;z-index:9;width:3200px;height:auto;cursor:auto'
+  sheet.style = 'position:fixed;inset:0;z-index:9;width:3840px;height:auto;cursor:auto'
   document.body.append(sheet)
   return report
 }

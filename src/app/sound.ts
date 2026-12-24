@@ -74,9 +74,9 @@ export class Sound {
     g.connect(this.out)
     return { g, t }
   }
-  private hiss(level: number, length: number, from: number, to: number, type: BiquadFilterType = 'bandpass', q = 1) {
+  private hiss(level: number, length: number, from: number, to: number, type: BiquadFilterType = 'bandpass', q = 1, delay = 0) {
     const c = this.ctx!
-    const { g, t } = this.envelope(level, length)
+    const { g, t } = this.envelope(level, length, delay)
     const s = c.createBufferSource()
     s.buffer = this.noise
     const f = c.createBiquadFilter()
@@ -124,6 +124,14 @@ export class Sound {
           this.hiss(0.62, 0.36, 170 * v, 950, 'bandpass', 0.8)
           this.tone(0.4, 0.3, 105 * v, 42)
           break
+        case 'sweep-polearm': {
+          // Thrusts are a quick hiss, the sweep a long one, and the whirl goes round twice.
+          const n = e.type === 'sweep' ? e.n : 0
+          if (n < 2) this.hiss(0.42, 0.13, (n ? 1700 : 1350) * v, 4200, 'bandpass', 1.4)
+          else if (n === 2) this.hiss(0.45, 0.3, 480 * v, 2300, 'bandpass', 1.1)
+          else for (const delay of [0, 0.13]) this.hiss(0.42, 0.24, 360 * v, 1900, 'bandpass', 1, delay)
+          break
+        }
         case 'hit-cut':
         case 'hit-back': {
           // The return cut bites a little higher, so the two do not sound like one sample twice.
@@ -137,6 +145,12 @@ export class Sound {
         case 'hit-slam':
           this.hiss(0.7, 0.32, 1100 * v, 90, 'lowpass')
           this.tone(1.1, 0.34, 140 * v, 32)
+          break
+        case 'hit-thrust':
+          this.hiss(0.6, 0.05, 7200 * v, 2600, 'highpass')
+          this.hiss(0.5, 0.12, 2100 * v, 260, 'lowpass')
+          this.tone(0.7, 0.13, 240 * v, 52)
+          this.tone(0.09, 0.4, 2500 * v, 2350, 'triangle')
           break
         case 'hit-heave':
           this.hiss(0.8, 0.22, 950 * v, 80, 'lowpass')

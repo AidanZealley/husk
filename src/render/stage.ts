@@ -165,6 +165,13 @@ export class Stage {
           this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 14 * k : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
           this.light(e.x, e.z, bolt, kill ? 16 * k : 8)
           this.shove(e.dx, e.dz, kill ? 0.14 : 0.04)
+        } else if (e.blow === 'thrust') {
+          // In one side and out of the other, in a line.
+          this.burst(e.x + e.dx * 0.4, 1.1, e.z + e.dz * 0.4, kill ? 20 * k : 9, foe.glow, kill ? 5 : 3.6, e.dx * 1.9, e.dz * 1.9, 0.1)
+          this.next(this.slashes, e.x, 1.1, e.z, kill ? 1.2 : 0.8, edge, Math.atan2(-(e.dx + e.dz) * 0.55, e.dx - e.dz))
+          this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 20 * k : 10)
+          this.jolt(kill ? 0.14 : 0.06)
+          this.shove(e.dx, e.dz, kill ? 0.4 : 0.2)
         } else if (e.blow === 'heave') {
           // A dull burst out of the far side, and the whole view goes with it.
           this.burst(e.x + e.dx * 0.3, 1, e.z + e.dz * 0.3, kill ? 20 * k : 10, foe.glow, kill ? 7 : 5, e.dx * 1.3, e.dz * 1.3, 0.14)

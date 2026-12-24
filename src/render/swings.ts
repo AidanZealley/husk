@@ -45,8 +45,8 @@ const haul: Ease = { arms: (k) => k ** 2, hips: lead(1.7), sink: lead(1.5), body
  */
 type Key = [at: number, pose: Partial<Pose>, ease?: Ease]
 /** The streak of light: which beats it covers, how far out it starts, and how much a steep swing is flattened. */
-type Trail = { from: number; to: number; inner: number; rise: number }
-type Move = { keys: Key[]; leap?: number; trail: Trail }
+type Trail = { from: number; to: number; inner: number; rise: number; /** A straight streak along the shaft, for a thrust. `inner` is then a place on the weapon. */ lance?: boolean }
+type Move = { keys: Key[]; /** How high the hero leaves the floor, and the beat they are back on it. */ leap?: { height: number; land: number }; trail: Trail }
 type Stance = {
   idle: Partial<Pose>
   run: Partial<Pose>
@@ -93,7 +93,7 @@ const BLADE: Stance = {
     cut(1, [-2.3, 0.45], [1.75, -0.3], [2.15, -0.5]),
     cut(-1, [2.5, -0.55], [-1.7, 0.55], [-2.1, 0.75]),
     {
-      leap: 0.95,
+      leap: { height: 0.95, land: 1.4 },
       keys: [
         [0, { az: 0, el: 2, grip: 0.56, both: 1, hipY: 0.88, lean: -0.38, twist: 0, nod: -0.1, step: 0.1 }],
         [0.75, { el: 2.5 }],
@@ -167,7 +167,66 @@ const HAMMER: Stance = {
   ],
 }
 
-export const STANCES: Record<WeaponId, Stance> = { blade: BLADE, hammer: HAMMER, polearm: BLADE }
+// -------------------------------------------------------------------- polearm
+
+/** The right hand drives from behind and the shaft runs through the left. `high` comes down from the shoulder instead of the hip. */
+const thrust = (high: 0 | 1): Move => ({
+  keys: [
+    // Side on, with the left shoulder toward the target.
+    [0, {
+      az: -0.06, el: 0.03 - high * 0.14, edge: 0, grip: 0.26, px: -0.3, py: -0.2 + high * 0.34, pz: -0.09, both: 1, hold: -0.3, right: -0.6, left: 0.05,
+      hipX: 0, hipY: 0.84, hipZ: -0.08, hipYaw: -0.55, twist: -0.45, lean: 0.12, roll: 0.05, look: 0.3, nod: -0.05, step: 0.24, spread: 0.18,
+    }],
+    [0.7, { grip: 0.08, hipY: 0.8, hipZ: -0.16, hipYaw: -0.65, twist: -0.52, lean: 0.02 }, slowOut],
+    // The back hand drives right through until it meets the front one.
+    [1.05, { az: 0, el: -0.05 - high * 0.13, grip: 0.42, px: 0.14, pz: 0.14, hold: -0.76, right: -0.88, left: -0.74, hipY: 0.7, hipZ: 0.26, hipYaw: 0.05, twist: 0.25, lean: 0.5, look: 0, nod: -0.2, step: 0.62 }, whip],
+    [2, { hipZ: 0.28 }],
+    [3, { grip: 0.28, px: -0.2, pz: 0, hold: -0.4, right: -0.65, left: -0.18, hipY: 0.82, hipZ: 0.05, hipYaw: -0.3, twist: -0.2, lean: 0.22, step: 0.35 }],
+  ],
+  trail: { from: 0.8, to: 1.5, inner: -0.4, rise: 1, lance: true },
+})
+const POLEARM: Stance = {
+  // Stood upright at the hero's side, taller than they are.
+  idle: { ...IDLE, az: -0.4, el: 1.5, edge: 0, px: -0.36, py: -0.46, pz: 0.02, hold: 0.1, right: 0.1, left: -0.2, offX: 0.4, offY: 0.95, offZ: 0.12 },
+  // Levelled like a lance.
+  run: { ...RUN, lean: 0.36, twist: -0.45, look: 0.25, both: 1, az: -0.12, el: 0.02, grip: 0.24, px: -0.2, py: -0.24, pz: -0.04, hold: -0.25, right: -0.48, left: -0.02 },
+  dash: { ...DASH, twist: -0.4, both: 1, az: -0.2, el: 0.12, grip: 0.24, px: -0.2, py: -0.16, hold: -0.25, right: -0.48, left: -0.05 },
+  hurt: { ...HURT, both: 1, az: -0.7, el: 0.8, hold: -0.2, right: -0.36, left: 0 },
+  heft: 13,
+  sway: 0.4,
+  twoHanded: true,
+  moves: [
+    thrust(0),
+    thrust(1),
+    {
+      keys: [
+        // Both hands go back to the butt, for all the length there is.
+        [0, { az: -1.7, el: 0.1, edge: FLAT, grip: 0.5, px: 0, py: -0.05, pz: 0, both: 1, hold: -0.6, right: -0.5, left: -0.85, hipX: 0, hipY: 0.84, hipZ: 0, hipYaw: -0.45, twist: -0.55, lean: 0.1, roll: 0.1, look: 0.3, nod: -0.05, step: 0, spread: 0.24 }],
+        [0.72, { az: -2.4, el: 0.22, hipZ: -0.12, hipYaw: -0.7, twist: -0.85, lean: -0.04, roll: 0.2, step: -0.2 }, slowOut],
+        [1, { az: -1.2, el: -0.04, hipY: 0.78, hipYaw: 0.1, twist: -0.2, lean: 0.2, step: 0.15 }, haul],
+        [2, { az: 1.8, el: -0.14, hipY: 0.72, hipZ: 0.1, hipYaw: 0.6, twist: 0.8, lean: 0.3, roll: -0.2, look: -0.25, step: 0.5 }, { ...all((k) => k), arms: (k) => 1 - (1 - k) ** 1.6 }],
+        [3, { az: 2.2, el: -0.05, hipY: 0.8, hipYaw: 0.7, twist: 0.9 }],
+      ],
+      trail: { from: 0.85, to: 2, inner: 1.2, rise: 0.55 },
+    },
+    {
+      leap: { height: 0.75, land: 2.15 },
+      keys: [
+        [0, { turn: 0, az: 2.1, el: -0.05, edge: FLAT, grip: 0.46, px: 0, py: 0, pz: 0, both: 1, hold: -0.6, right: -0.5, left: -0.85, hipX: 0, hipY: 0.72, hipZ: 0, hipYaw: 0.3, twist: 0.5, lean: 0.35, roll: 0, look: 0, nod: 0, step: 0.2, spread: 0.2 }],
+        // The body turns first and the pole is towed round after it, out at arm's length.
+        [0.45, { turn: 0.5, az: 1.2, el: 0.1, hipY: 0.76 }],
+        [1, { turn: 2.6, az: -0.7, el: 0.04, hipY: 0.9, hipYaw: 0.2, twist: 0.2, lean: 0.12, roll: -0.25, step: -0.25 }, all((k) => k ** 1.7)],
+        [2, { turn: 7.4, az: 0.3, el: -0.12, hipY: 0.86, step: 0.3 }, all((k) => k)],
+        // Lands low with the pole still pulling.
+        [2.35, { turn: Math.PI * 2 + 1, az: 0.2, el: -0.3, hipY: 0.6, hipYaw: 0.25, twist: 0.5, lean: 0.55, roll: -0.1, nod: -0.1, step: 0.5, spread: 0.3 }, slowOut],
+        [3, { turn: Math.PI * 2, az: 0.5, el: -0.2, hipY: 0.82, twist: 0.3, lean: 0.3, step: 0.3 }],
+      ],
+      trail: { from: 0.8, to: 2.1, inner: 1.2, rise: 0.4 },
+    },
+  ],
+}
+
+export const STANCES: Record<WeaponId, Stance> = { blade: BLADE, hammer: HAMMER, polearm: POLEARM }
 
 // -------------------------------------------------------------------- reading them
 
@@ -203,6 +262,6 @@ export function strike(weapon: WeaponId, n: number, t: number, out: Pose, only =
 }
 /** How high a leap has lifted the hero. */
 export function liftAt(weapon: WeaponId, n: number, t: number) {
-  const { leap = 0 } = STANCES[weapon].moves[n]
-  return leap && Math.sin(Math.PI * clamp01(t / (WEAPONS[weapon].swings[n].active[0] + 0.04))) * leap
+  const { leap } = STANCES[weapon].moves[n]
+  return leap ? Math.sin(Math.PI * clamp01(t / timeAt(leap.land, WEAPONS[weapon].swings[n].active))) * leap.height : 0
 }
