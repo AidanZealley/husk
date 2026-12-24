@@ -27,6 +27,9 @@ export type Channel = keyof Pose
 export const CHANNELS = Object.keys(REST) as Channel[]
 const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'hold', 'right', 'left', 'both', 'offX', 'offY', 'offZ', 'draw', 'pitch'])
 export const isArms = (c: Channel) => ARMS.has(c)
+/** The left arm and the gun in it. */
+const GUN_ARM = new Set<Channel>(['both', 'offX', 'offY', 'offZ', 'draw', 'pitch'])
+export const isGunArm = (c: Channel) => GUN_ARM.has(c)
 
 /** How a key pose is reached. The weapon, the hips, the drop of the body and everything else can each run ahead or behind. */
 export type Ease = { arms(k: number): number; hips(k: number): number; sink(k: number): number; body(k: number): number }

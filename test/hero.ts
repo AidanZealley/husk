@@ -27,9 +27,10 @@ export type Act = [seconds: number, input: Partial<Input> & { move?: Vec; /** St
 export type Case = { way: 'now' | 'a' | 'b'; /** How far down the blade points at rest under B. */ low?: 15 | 25 | 35; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number }
 type V = InstanceType<typeof THREE.Vector3>
 export type Frame = {
-  t: number; act: string; speed: number; hero: Vec & { facing: number }
+  t: number; act: string; /** Which blow, and how far through it. */ blow?: { n: number; t: number }; speed: number; hero: Vec & { facing: number }
   /** Degrees between the blade and the forearm, and the way the blade points from the chest. */
   wrist: number; blade: V
+  /** How far the left hand is from the grip it should have. */ slip: number
   tip: V; hand: V; head: V; chest: V; hips: V
   /** The gun: where its grip is, which way it points and its top faces, the left hand and the way ahead of the chest, and how far it is on the hip. */
   gun: { at: V; way: V; top: V; hand: V; ahead: V; holstered: number }
@@ -73,12 +74,12 @@ export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leath
       const [hand, tip] = [at('hand'), at('hand', 0, 0, long)]
       const chest = (joints.joints as Record<string, InstanceType<typeof THREE.Group>>).chest
       frames.push({
-        t: t - 1.5, act: h.action.kind, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
+        t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
         wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
         blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
         gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(way === 'now' ? joints.pose_ : joints.shown) },
         barrel: hero.barrel(new THREE.Vector3()), shots: { ...shots, true: run.shots.map((s) => ({ ...s })) }, foe: run.foes[0] && { x: run.foes[0].x, z: run.foes[0].z },
-        tip, hand, head: at('head'), chest: at('chest'), hips: at('hips'),
+        slip: hero.slip, tip, hand, head: at('head'), chest: at('chest'), hips: at('hips'),
         feet: ['L', 'R'].map((s, i) => ({ down: way === 'now' ? at(`foot${s}`).y < .006 : !!joints.stride.places[i].planted, ball: at(`foot${s}`, 0, 0, .13 * joints.size.f.foot), ankle: at(`foot${s}`, 0, joints.size.ankle, 0), knee: at(`shin${s}`), hip: at(`thigh${s}`) })),
       })
     }

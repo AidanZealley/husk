@@ -14,7 +14,7 @@ import { Shine } from './shine'
 import { type Lit, newLit, temper, TEMPER } from './temper'
 import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { AIM, beatAt, type Channel, CHANNELS, isArms, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt } from './swings'
+import { AIM, beatAt, type Channel, CHANNELS, isArms, isGunArm, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt } from './swings'
 import { HASTE, type Legs, type Place, STEP, Stride } from './stride'
 import type { Way } from './strides'
 import type { Threat } from './threat'
@@ -320,7 +320,7 @@ export class HeroView {
     for (const c in bearing) want[c as Channel] += bearing[c as Channel]!
     let ease = 16
     let arms = stance.heft
-    if (ready && act.kind === 'free') {
+    if (ready && free) {
       // Settles out of a blow without a hurry, unless there is somewhere to be.
       const k = mix(.4, 1, Math.max(run, span(this.rested, 0, .35)))
       ease *= k
@@ -343,6 +343,8 @@ export class HeroView {
     // Every other action says for itself what the arms do.
     if (act.kind !== 'free' && act.kind !== 'shoot') Object.assign(want, SLACK)
     let trail = 0
+    /** For the gun arm, where that has something of its own to do. */
+    let gunArm: number | undefined
     if (act.kind === 'swing') {
       const { active } = WEAPONS[weapon].swings[act.n]
       const [from, to] = active
@@ -373,8 +375,8 @@ export class HeroView {
       const { fires } = GUNS[gun]
       const { pitch, kick, fade } = RECOIL[gun]
       const fired = act.live && act.t >= fires
-      // A pistol goes off at once, so the arm has to be up in the same picture.
-      ;[ease, arms] = fired ? [60, 120] : [34, 34]
+      // A pistol goes off at once, so the arm has to be up in the same picture. The other brings its weapon home in its own time.
+      ;[ease, gunArm] = fired ? [60, 120] : [34, 34]
       Object.assign(want, AIM, { pitch, lean: want.lean * 0.5 })
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
@@ -387,7 +389,8 @@ export class HeroView {
     p.turn -= Math.round((p.turn - want.turn) / (Math.PI * 2)) * Math.PI * 2
     const k = 1 - Math.exp(-dt * ease)
     const kArms = 1 - Math.exp(-dt * arms)
-    for (const c of CHANNELS) p[c] = mix(p[c], want[c], isArms(c) ? kArms : k)
+    const kGun = gunArm ? 1 - Math.exp(-dt * gunArm) : kArms
+    for (const c of CHANNELS) p[c] = mix(p[c], want[c], isGunArm(c) ? kGun : isArms(c) ? kArms : k)
     if (set) {
       const leaping = act.kind === 'swing' && liftAt(stance.moves[act.n], WEAPONS[weapon].swings[act.n].active, act.t) > 0
       // Free, the legs walk by themselves. In a cut they step to where it puts them, and in the air they simply go with the body.
