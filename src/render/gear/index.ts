@@ -68,5 +68,5 @@ export function dress(joints: Joints, look: Look, loadout: Loadout) {
     const id = look.arms[arm]
     modelOf(id).arms[arm]!(joint, paints[id], joints.move)
   }
-  return { tint: glowOf(look.chest), weapon: glowOf(look.arms[loadout.weapon]), cloak, dye: paints[look.cloak], body: modelOf(look.chest).body ?? PLAIN_BODY }
+  return { tint: glowOf(look.chest), aura: modelOf(look.chest).colors.aura, weapon: glowOf(look.arms[loadout.weapon]), cloak, dye: paints[look.cloak], body: modelOf(look.chest).body ?? PLAIN_BODY }
 }

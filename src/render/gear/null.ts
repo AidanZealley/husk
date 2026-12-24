@@ -8,7 +8,7 @@ const shell = (top: number, hem: number, height: number, from: number, to: numbe
 
 /** Smooth black ceramic with light in the seams. Nothing sticks out but the half cape, so the outline is one clean triangle. */
 export const nul: GearSet = {
-  colors: { body: '#0e0d13', trim: '#1b1926', edge: '#3a3750', cloth: '#1b1926', bone: '#3a3750', glow: '#8b3dff' },
+  colors: { body: '#0e0d13', trim: '#1b1926', edge: '#3a3750', cloth: '#1b1926', bone: '#3a3750', glow: '#8b3dff', aura: '#38e0d0' },
 
   helm({ head }, p) {
     // A pointed almond, longer at the back, with a V of light for a face.

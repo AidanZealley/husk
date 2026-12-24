@@ -3,7 +3,7 @@ import { barrel, drum, FORE, type GearSet, gem, LIMBS, plate, ring, shaft, SHIN,
 
 /** A cathedral warden: tall and narrow, all spires, with a halo and cold light in the windows. */
 export const reliquary: GearSet = {
-  colors: { body: '#141724', trim: '#3c425a', edge: '#949cb8', cloth: '#174a57', bone: '#a9b1c8', glow: '#19cdfa' },
+  colors: { body: '#141724', trim: '#3c425a', edge: '#949cb8', cloth: '#174a57', bone: '#a9b1c8', glow: '#19cdfa', aura: '#7affc0' },
 
   helm({ head }, p) {
     part(head, drum(0.1, 0.155, 0.34, 6), p.trim, 0, 0.03, 0)

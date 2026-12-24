@@ -1,8 +1,8 @@
 import '@fontsource/jersey-10/latin.css'
-import { BUILT, type BuiltId, outfit } from '../render/gear'
+import { BUILT, type BuiltId, modelOf, outfit } from '../render/gear'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
-import type { Level } from '../render/temper'
+import { type Level, TEMPER } from '../render/temper'
 import { type ArenaId, ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
@@ -192,4 +192,4 @@ if (!location.search.includes('film')) requestAnimationFrame(frame)
 setInterval(async () => { if (await stale()) ui.update() }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { temper: TEMPER, model: modelOf, run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

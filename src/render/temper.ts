@@ -27,15 +27,15 @@ type Finery = {
   /** Light on the floor. Much more than this hides attack warnings under the hero. */
   pool: number
   lamp: number
-  /** Wisps of smoke and rising sparks, each second. */
-  wisps: number
+  /** Sparks that lift off armour and weapon, and puffs of dim smoke round the shoulders, cloak and blade, each second. */
   sparks: number
+  smoke: number
 }
-const made = { polish: 0, bright: 0.8, glow: 0.72, stars: 0, shimmer: 0, burn: 0, spill: 0, pool: 0, lamp: 1.8, wisps: 0, sparks: 0 }
+const made = { polish: 0, bright: 0.8, glow: 0.72, stars: 0, shimmer: 0, burn: 0, spill: 0, pool: 0, lamp: 1.8, sparks: 0, smoke: 0 }
 const polished = { ...made, polish: 1, bright: 1.22, glow: 1, stars: 5 }
 const shimmering = { ...polished, bright: 0.8, shimmer: 1, stars: 1 }
 const glowing = { ...shimmering, bright: 0.95, glow: 1.4, shimmer: 0.55, burn: 1.2, spill: 0.95, pool: 0.17, lamp: 2.7 }
-const smoking = { ...glowing, wisps: 8, sparks: 18 }
+const sparking = { ...glowing, sparks: 150, smoke: 14 }
 /**
  * Everything a level changes. Each keeps what came before and adds one thing. The shaders and `shine.ts` only read their row, and
  * none of them asks which level it is.
@@ -45,16 +45,17 @@ export const TEMPER: Record<Level, Finery> = {
   2: { name: 'Polished', look: 'Mirror bright, with light flashing off every plate', ...polished },
   3: { name: 'Shimmering', look: 'Bands of light and colour slide over the metal', ...shimmering },
   4: { name: 'Glowing', look: 'Armour and weapon give off a light of their own', ...glowing },
-  5: { name: 'Exalted', look: 'Wisps of coloured smoke and sparks rise off it', ...smoking },
+  5: { name: 'Exalted', look: 'Sparks and embers lift off armour and weapon', ...sparking },
 }
 
 /** The hero's row of the table, for the shaders. One set of values, and the hero is the only writer. */
 export const lit = {
   uPolish: { value: 0 }, uBright: { value: 1 }, uGlow: { value: 1 }, uShimmer: { value: 0 }, uBurn: { value: 0 }, uSpill: { value: 0 }, uPool: { value: 0 },
-  uTint: { value: new THREE.Color() },
+  /** The light the hero gives off, and the light in the seams. */
+  uTint: { value: new THREE.Color() }, uSeam: { value: new THREE.Color() },
 }
 /** Tempers the hero. It only sets uniforms, so it never compiles a shader. */
-export function temper(level: Level, tint: THREE.ColorRepresentation) {
+export function temper(level: Level, own: THREE.ColorRepresentation, aura: THREE.ColorRepresentation) {
   const row = TEMPER[level]
   lit.uPolish.value = row.polish
   lit.uBright.value = row.bright
@@ -63,6 +64,8 @@ export function temper(level: Level, tint: THREE.ColorRepresentation) {
   lit.uBurn.value = row.burn
   lit.uSpill.value = row.spill
   lit.uPool.value = row.pool
-  lit.uTint.value.set(tint)
+  // Armour that gives off no light of its own only catches the set's.
+  lit.uTint.value.set(row.spill ? aura : own)
+  lit.uSeam.value.set(own)
   return row
 }

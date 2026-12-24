@@ -15,7 +15,7 @@ const ribs = (at: THREE.Object3D, copper: THREE.Material, fire: THREE.Material, 
 /** A foundry hand in the first whole suit they ever owned: soot, copper, and a chest that heaves like the forge. */
 export const bellows: GearSet = {
   // Iron first and copper second: copper alone vanishes into the crypt's floor.
-  colors: { body: '#1a2030', trim: '#b8643a', edge: '#e8a878', cloth: '#2a3044', bone: '#56607a', glow: '#ff7a24', alloy: '#48546e' },
+  colors: { body: '#1a2030', trim: '#b8643a', edge: '#e8a878', cloth: '#2a3044', bone: '#56607a', glow: '#ff7a24', aura: '#1fd0e8', alloy: '#48546e' },
   finish: { glow: 'ember' },
   body: { size: 1.03, broad: 1.1, bearing: { spread: 0.04, lean: 0.05, hipY: -0.02 } },
 

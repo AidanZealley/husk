@@ -8,7 +8,7 @@ import { type Body, dress, type Drive, FORE, JOINTS, type Joints, type Look, typ
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
-import { temper, TEMPER } from './temper'
+import { lit, temper, TEMPER } from './temper'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { type Channel, CHANNELS, HOLDS, isArms, liftAt, type Pose, REST, type Slot, STANCES, strike, timeAt } from './swings'
 
@@ -181,8 +181,8 @@ export class HeroView {
     this.outline.material.color.set(colors.tint).multiplyScalar(0.55)
     for (const g of this.ghosts) g.mesh.material.color.set(colors.tint)
     this.trail.material.uniforms.c.value.set(colors.weapon)
-    this.light.color.set(colors.tint)
-    this.finery = temper(look.level, colors.tint)
+    this.finery = temper(look.level, colors.tint, colors.aura)
+    this.light.color.copy(lit.uTint.value)
     this.light.intensity = this.finery.lamp
     this.cape.wear(colors.cloak)
     this.shoulders = colors.cloak.width

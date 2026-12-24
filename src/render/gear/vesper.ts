@@ -6,7 +6,7 @@ const leaf = (side: number, outline: [number, number][], thick = 0.04) => plate(
 
 /** A moth knight: feathered antennae, a ruff of pale fur, and patterned wings for a cloak. */
 export const vesper: GearSet = {
-  colors: { body: '#2a2028', trim: '#5f473c', edge: '#c2a684', cloth: '#dcc6a4', bone: '#f1e6cf', glow: '#ff6fa3' },
+  colors: { body: '#2a2028', trim: '#5f473c', edge: '#c2a684', cloth: '#dcc6a4', bone: '#f1e6cf', glow: '#ff6fa3', aura: '#40d8d0' },
 
   helm({ head }, p) {
     part(head, ico(0.18, 0.95, 1.08, 1), p.trim, 0, 0.03, -0.01)

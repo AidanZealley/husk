@@ -135,7 +135,7 @@ function harness(j: Joints, p: Paint) {
 export const wyrm: GearSet = {
   colors: {
     body: '#10131c', cloth: '#10212c', bone: '#070b11', trim: '#102330',
-    edge: '#ffdb82', alloy: '#b6853e', glow: '#f7bf69',
+    edge: '#ffdb82', alloy: '#b6853e', glow: '#f7bf69', aura: '#1fd0e8',
     // Use the two spare inks for the high crown and the raised plates. Neither emits light.
     glass: '#416982', spark: '#203e52',
   },

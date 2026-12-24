@@ -50,7 +50,7 @@ export function worn() {
     grime: 0, outline: 'hero',
     vertexHead: 'attribute vec4 stuff; varying vec4 vStuff; varying vec3 vOwn;',
     vertex: 'vStuff = stuff; vOwn = position;',
-    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uBright,uGlow,uShimmer,uBurn; uniform vec3 uTint;
+    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uBright,uGlow,uShimmer,uBurn; uniform vec3 uTint,uSeam;
       const vec3 SKY = vec3(0., .819, .574);
       float room(vec3 n){
         vec3 r = reflect(vec3(0.,0.,-1.), n);
@@ -143,11 +143,11 @@ export function worn() {
         vec3 oil = hue < 1. ? vec3(.42, .26, 1.) : hue < 2. ? vec3(.12, .72, 1.) : vec3(1., .34, .62);
         float bright = dot(o, vec3(.3, .6, .1));
         o = mix(o, oil*(.2 + bright*2.9), smoothstep(.42, .5, fract(turn*1.5))*uShimmer*.85*(shiny ? 1. : .75));
-        // The seams burn in the set's own colour, and the foot of every plate catches it.
+        // The seams burn in the set's own light, so line work keeps its colour, and the aura lights the foot of every plate.
         // It takes the place of the colour under it, because gold light added to blue steel is only grey.
         float run = .8 + .2*sin(vOwn.y*7. + vOwn.z*7. + own*6. - uTime*3.4), alight = min(1., uBurn);
         o = mix(o, uTint*.68*uBurn*run, alight*(1. - vStuff.z)*smoothstep(.4, .26, lay)*(shiny ? .78 : .45));
-        o = mix(o, (uTint + .03)*1.6*uBurn*run, vStuff.z*alight);
+        o = mix(o, (uSeam + .03)*1.6*uBurn*run, vStuff.z*alight);
       }`,
   }, lit)
   m.vertexColors = true

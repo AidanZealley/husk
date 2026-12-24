@@ -203,7 +203,7 @@ const blanket: GearSet['cloak'] = {
 /** The three looks the game began with: humble next to the themed sets, and all carrying the same plain weapons. */
 export const starters = {
   warden: {
-    colors: { body: '#33293f', trim: '#cfd8e2', cloth: '#2f86a8', edge: '#ffffff', bone: '#e0b090', glow: '#58d6f5' },
+    colors: { body: '#33293f', trim: '#cfd8e2', cloth: '#2f86a8', edge: '#ffffff', bone: '#e0b090', glow: '#58d6f5', aura: '#1fd0e8' },
     chest: wardenChest, cloak: wardenCloak, arms,
     helm({ head }, p) {
       part(head, cyl(0.16, 0.18, 0.32, 8), p.trim)
@@ -216,7 +216,7 @@ export const starters = {
     },
   },
   courier: {
-    colors: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#eef0ff', edge: '#ffffff', bone: '#b98a62', glow: '#2ff5e0' },
+    colors: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#eef0ff', edge: '#ffffff', bone: '#b98a62', glow: '#2ff5e0', aura: '#38e0d0' },
     chest: courierChest, cloak: scarf, arms,
     helm({ head }, p) {
       part(head, new THREE.IcosahedronGeometry(0.17, 1).scale(0.92, 1.12, 1), p.body)
@@ -226,7 +226,7 @@ export const starters = {
     },
   },
   pilgrim: {
-    colors: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#a8322e', edge: '#ffffff', bone: '#e6cfa6', glow: '#ffb548' },
+    colors: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#a8322e', edge: '#ffffff', bone: '#e6cfa6', glow: '#ffb548', aura: '#58d8e8' },
     chest: pilgrimChest, cloak: blanket, arms,
     helm({ head }, p) {
       part(head, new THREE.IcosahedronGeometry(0.14, 1), p.bone, 0, 0, 0.03)

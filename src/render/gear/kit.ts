@@ -48,7 +48,16 @@ export function loose(pull: number, drag: number, most = 0.4) {
  */
 export const INKS = ['body', 'trim', 'edge', 'cloth', 'bone', 'glow', 'alloy', 'glass', 'spark'] as const
 export type Ink = (typeof INKS)[number]
-export type Palette = Record<Exclude<Ink, 'alloy' | 'glass' | 'spark'>, string> & { alloy?: string; glass?: string; spark?: string }
+export type Palette = Record<Exclude<Ink, 'alloy' | 'glass' | 'spark'>, string> & {
+  alloy?: string
+  glass?: string
+  spark?: string
+  /**
+   * The light a tempered hero gives off, and the colour of their sparks and smoke. Not a paint. Choose it by eye to set the armour
+   * off, apart from both the plates and the line work, and never near an attack warning: violet, orange or red.
+   */
+  aura: string
+}
 /** Paints only carry a colour and a finish to the hero's mesh. They are never drawn. */
 export type Paint = Record<Ink, Dye>
 

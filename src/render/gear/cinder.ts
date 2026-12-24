@@ -15,7 +15,7 @@ const grate = (parent: THREE.Object3D, glow: THREE.Material, x: number, y: numbe
 
 /** A furnace knight: square, heavy and wide, with fire behind every grate. */
 export const cinder: GearSet = {
-  colors: { body: '#15141b', trim: '#383745', edge: '#8f8e9c', cloth: '#a32a2c', bone: '#cdb18c', glow: '#ff6410' },
+  colors: { body: '#15141b', trim: '#383745', edge: '#8f8e9c', cloth: '#a32a2c', bone: '#cdb18c', glow: '#ff6410', aura: '#1fd0e8' },
 
   helm({ head }, p) {
     part(head, wedge([0.32, 0.34], [0.27, 0.28], 0.3), p.trim, 0, 0.02, 0)

@@ -10,7 +10,7 @@ const lamp = (parent: THREE.Object3D, ringInk: THREE.Material, glow: THREE.Mater
 
 /** A guardian that the forest has grown through: broad, stooped with moss, and crowned with antlers. */
 export const verdant: GearSet = {
-  colors: { body: '#1c1b1a', trim: '#3a3735', edge: '#8f887d', cloth: '#2f3d1b', bone: '#dcc49a', glow: '#a8f51c' },
+  colors: { body: '#1c1b1a', trim: '#3a3735', edge: '#8f887d', cloth: '#2f3d1b', bone: '#dcc49a', glow: '#a8f51c', aura: '#5ee8d8' },
 
   helm({ head }, p) {
     part(head, ico(0.185, 0.95, 1.05, 1.05), p.trim, 0, 0.03, -0.01)

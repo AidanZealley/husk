@@ -13,7 +13,7 @@ const spire = (h: number, w: number, bend: number, thick = 0.05) =>
  * seam holds them together. Nothing may cross the seam except the belt.
  */
 export const paradox: GearSet = {
-  colors: { body: '#121629', trim: '#3d5288', edge: '#ffc54a', cloth: '#232c56', bone: '#efe7d6', glow: '#ffbe3a', alloy: '#eda92e', glass: '#3fc4b4', spark: '#7ff7e2' },
+  colors: { body: '#121629', trim: '#3d5288', edge: '#ffc54a', cloth: '#232c56', bone: '#efe7d6', glow: '#ffbe3a', aura: '#8ff4ff', alloy: '#eda92e', glass: '#3fc4b4', spark: '#7ff7e2' },
   finish: { glass: 'radiant', bone: 'metal' },
   body: { size: 1.2, broad: 1.16, bearing: { hipY: 0.05, lean: -0.05, nod: 0.02, spread: 0.02 } },
 

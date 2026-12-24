@@ -11,7 +11,7 @@ const spark = (at: THREE.Object3D, p: Paint, path: [number, number, number][]) =
 
 /** A lightning-catcher: tall, robed and upright, with the last storm still going round in the glass. */
 export const stormglass: GearSet = {
-  colors: { body: '#121828', trim: '#33425f', edge: '#9db8d6', cloth: '#26376a', bone: '#c8d4e2', glow: '#74bcff', alloy: '#70829f', glass: '#1f4080', spark: '#cfeaff' },
+  colors: { body: '#121828', trim: '#33425f', edge: '#9db8d6', cloth: '#26376a', bone: '#c8d4e2', glow: '#74bcff', aura: '#b8f4ff', alloy: '#70829f', glass: '#1f4080', spark: '#cfeaff' },
   finish: { spark: 'arc' },
   body: { size: 1.07, broad: 1.04, bearing: { hipY: 0.05, lean: -0.05, nod: 0.03, spread: -0.03 } },
 
