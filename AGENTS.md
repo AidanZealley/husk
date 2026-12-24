@@ -26,6 +26,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
 - `src/app/pad.ts` reads the controller and turns it into the same `Input` as the keys. `Controls.device` is whatever was touched last, and only that is listened to. `menu.ts` works any panel by moving the browser's focus, so new buttons, sliders and lists need nothing extra.
 - Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
+- `src/app/combat/` is how combat could sound instead, in three directions (`thick.ts`, `crunch.ts`, `huge.ts`) to choose from in the options. `cues.ts` says once what each sound is made of, and each direction says how it makes a blow, a boom, a swing and so on. They are made ahead of time (`layers.ts`), so in a fight each costs three audio nodes however rich it is. When one is chosen, delete the other two files, the setting, and the combat cases in `sound.ts`.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 
 ## Rendering
@@ -70,6 +71,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Each enemy has one file in `src/render/foes/` with its model, key poses and traits. `kit.ts` there has the shared limbs and helpers, and `moves.ts` blends poses and takes the shock of hits. To add an enemy: numbers in `src/sim/foes.ts`, a place in an arena's `roster`, a file there, and its sounds. Add `head`, the part an elite's crown floats above. `stand` and `hang` say where each world's outfit (`dress.ts`) goes on it. Blows that break a shield are listed in `harm.ts`. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
 - `crowd.ts` draws all enemies, living and dead. `puppets.ts` draws every body of one kind in a single call, with its joints rewritten every frame, so there is nothing to pool or recycle and more enemies cost no more draw calls.
 - How a weapon class fights, including its timing, is in `src/sim/weapons.ts`. How the hero stands, runs and swings with it is in `swings.ts`, as key poses placed on beats (0 press, 1 first instant that hurts, 2 last, 3 end). Change timing in the simulation and the animation follows. A new move is a list of keys there, never a special case in `hero.ts`.
+- On trial until Aidan picks: `src/render/trial.ts` has two other ways for the quick sword to cut and for both swords to stand ready, chosen by "Sword feel" in the options and by `feel=a` in `balance` and `profile`. `pnpm feel` films them. `git grep -n "trial\|[Ff]eel"` finds all there is to remove.
 - A gun's fighting numbers are in `GUNS` in the same file. Every gun is held in one hand and shares the pose `AIM` in `swings.ts`. Only its `RECOIL` differs. When the left hand goes to the weapon, the gun hangs at the hip.
 - Heavy weapons should be in contact at beat 1, because hit-stop holds that frame.
 
@@ -83,7 +85,8 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm pace partner` plays dives for two, and `pnpm pace alone` fells the player in big crowds and beside lone elites, and compares a partner who fights to save them with one who only stays alive.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
 - `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
-- `smoke`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `pnpm sounds table`, `crowd` or `fight <folder> [ffmpeg]` renders the game's own sound code to files and measures it, because nobody can listen here. The numbers show clipping, buried warnings and where the weight is. They do not show whether it sounds good.
+- `smoke`, `sounds`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

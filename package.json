@@ -18,6 +18,8 @@
     "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
     "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",
+    "sounds": "flock /tmp/husk-browser.lock node tools/sounds.mjs",
+    "feel": "flock /tmp/husk-browser.lock node tools/feel.mjs",
     "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
   },
   "dependencies": {

@@ -2,6 +2,8 @@
 export const NEWS = [
   'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and half a minute. Sliders under Partner change all of it.',
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',
+  'Two new quick sword swings, each with its own way of standing ready. Pick A or B under Sword feel in the options, and say which you like.',
+  'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',
   'There is a way down in the open zone now, if you spot it. It drops you into a small, hard dungeon with a prize at the end. The sign tells you what sort of prize and how hard, never which piece. Fall in there and the dive is over, but you keep everything you found.',
   'Closing the page in the zone keeps what you have beaten. Only a fight you had not finished starts again.',
   'You find gear now. The last enemy of a fight may drop a piece, and running over it is enough. A copy of something you own makes it stronger. Everything is saved the moment you pick it up.',

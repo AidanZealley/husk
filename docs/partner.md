@@ -72,7 +72,7 @@ The details:
 Nothing here is fixed. It is a list for whoever adds the network.
 
 1. **Arithmetic that browsers may round differently.** `Math.sin`, `cos`, `atan2`, `asin` and `hypot` are used in some fifty places in `src/sim/`, and the standard lets each engine round them its own way. Chrome and Safari could drift apart within seconds. Either everyone uses the same engine, or these need versions of our own in `math.ts`, where plain arithmetic and `Math.sqrt` are exact everywhere.
-2. **Sliders.** `tune` is an argument of every step, so both machines need the same one. It has to be fixed when the dive begins, or travel with the inputs.
+2. **Sliders.** `tune` is an argument of every step, so both machines need the same one. It has to be fixed when the dive begins, or travel with the inputs. The sword trial (`trial.feel` in `weapons.ts`) is a setting the simulation reads from outside the run, and needs the same.
 3. **What an input carries.** `equip` and `strength` come from each player's own profile. They are part of the input, so they must be sent too, at least when they change.
 4. **Copying a run.** Rolling back means keeping copies. A run is plain data apart from `area`, which never changes and can be shared. `structuredClone` of one with 170 enemies takes about 0.4 ms on the VM, as long as a heavy step, so copying every step doubles the simulation's cost. Fewer copies or one written by hand would do.
 5. **Doing the same step twice** gives its events again. Sound, sparks, camera shakes, finds and the page's own records are all driven by events, so they may only follow steps that are certain, or must be recognised as already shown.

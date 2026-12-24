@@ -17,6 +17,7 @@ import { mix } from './rig'
 import { lit, newLit } from './temper'
 import { lobHeight, Sight } from './sight'
 import { MUZZLE } from './swings'
+import { threatTo } from './threat'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
@@ -161,6 +162,12 @@ export class Stage {
   /** How many heroes this stage can show. */
   get heroes() {
     return this.players.length
+  }
+
+  /** Whom the camera and the ears are with. Whoever is down or dead watches whoever is left, and stays with them when they fall too. */
+  seen({ heroes }: Run): Hero {
+    const hero = heroes[this.me]
+    return stands(hero) ? hero : heroes.find(stands) ?? heroes.reduce((a, b) => (fell(b) < fell(a) ? b : a))
   }
 
   /** Takes the shape of the area a new run is in. A no-op in worlds built for one arena. */
@@ -407,7 +414,7 @@ export class Stage {
         p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
       }
       p.view.wear(look, arms, opts.build)
-      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, h.action.kind === 'dead' && run.heroes.some(stands))
+      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
     })
     this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null)
 
@@ -468,8 +475,7 @@ export class Stage {
     this.built.tick(this.time)
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
-    // Whoever is down or dead watches whoever is left, and stays with them when they fall too.
-    const seen = stands(hero) ? hero : run.heroes.find(stands) ?? run.heroes.reduce((a, b) => (fell(b) < fell(a) ? b : a))
+    const seen = this.seen(run)
     const lead = new THREE.Vector3(seen.x, 0, seen.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
     const ease = 1 - Math.exp(-dt * 7)
     this.focus.lerp(opts.view?.at ?? lead, ease)

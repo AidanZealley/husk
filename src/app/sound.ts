@@ -1,20 +1,44 @@
 import type { Moment } from '../render/crowd'
+import type { Vec } from '../sim/math'
 import type { RunEvent } from '../sim/run'
+import { Combat, type KitId, KITS, roof, sideOf } from './combat'
+
+/** How combat sounds: as it did, or one of three directions to choose between. */
+export type CombatSound = 'now' | KitId
 
 /** Every sound is synthesised, so there are no files to load. */
 export class Sound {
   private ctx?: AudioContext
   private out!: GainNode
+  /** The drone goes through this, so that heavy blows can push it down. */
+  private bed!: GainNode
+  /** Where the new combat comes out. It does not share the squash below with the drone. */
+  private front!: GainNode
+  /** The kits asked for so far. Until the chosen one is ready, combat sounds as it did. */
+  private kits = new Map<KitId, { ready?: Combat }>()
+  /** Where the sounds below go: `out`, or a place to the left or right on the way there. */
+  private to!: AudioNode
   private noise!: AudioBuffer
   private last = new Map<string, number>()
-  constructor(private volume: number) {}
+  constructor(private volume: number, private combat: CombatSound = 'now') {}
 
   /** Browsers only allow audio after a click or key press. */
   start() {
     if (this.ctx) return void this.ctx.resume()
-    const c = (this.ctx = new AudioContext())
-    this.out = c.createGain()
-    this.out.gain.value = this.volume
+    void this.open(new AudioContext())
+  }
+
+  /** Builds everything in a context, which for tools/sounds.mjs is one that is not heard. */
+  open(c: AudioContext) {
+    this.ctx = c
+    this.to = this.out = c.createGain()
+    this.front = c.createGain()
+    const { into, bend } = roof(c)
+    this.front.connect(into)
+    bend.connect(c.destination)
+    this.out.gain.value = this.front.gain.value = this.volume
+    this.bed = c.createGain()
+    this.bed.connect(this.out)
     const squash = c.createDynamicsCompressor()
     squash.threshold.value = -16
     squash.ratio.value = 6
@@ -23,6 +47,16 @@ export class Sound {
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     this.drone()
+    return this.setCombat(this.combat)
+  }
+
+  /** Makes the sounds of a direction the first time it is chosen, which takes about a second, away from the page's own thread. */
+  async setCombat(id: CombatSound) {
+    this.combat = id
+    if (!this.ctx || id === 'now' || this.kits.has(id)) return
+    const kit: { ready?: Combat } = {}
+    this.kits.set(id, kit)
+    kit.ready = await Combat.load(this.ctx, KITS[id], this.front, this.bed.gain)
   }
 
   /** Carries on once the browser allows it, if it did not at the start. */
@@ -32,7 +66,7 @@ export class Sound {
 
   setVolume(v: number) {
     this.volume = v
-    if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
+    if (this.ctx) for (const g of [this.out, this.front]) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
   }
 
   private drone() {
@@ -55,7 +89,7 @@ export class Sound {
     depth.gain.value = 90
     sway.connect(depth).connect(low.frequency)
     sway.start()
-    low.connect(g).connect(this.out)
+    low.connect(g).connect(this.bed)
     const fire = c.createBufferSource()
     fire.buffer = this.noise
     fire.loop = true
@@ -65,7 +99,7 @@ export class Sound {
     band.frequency.value = 420
     const fg = c.createGain()
     fg.gain.value = 0.028
-    fire.connect(band).connect(fg).connect(this.out)
+    fire.connect(band).connect(fg).connect(this.bed)
     fire.start()
   }
 
@@ -76,7 +110,7 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t)
     g.gain.exponentialRampToValueAtTime(level, t + 0.004)
     g.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    g.connect(this.out)
+    g.connect(this.to)
     return { g, t }
   }
   private hiss(level: number, length: number, from: number, to: number, type: BiquadFilterType = 'bandpass', q = 1, delay = 0) {
@@ -106,13 +140,27 @@ export class Sound {
   }
 
   /** Moments come from the enemies' bodies, so a footstep or a blast is heard when it is seen. */
-  play(events: (RunEvent | Moment)[]) {
+  play(events: (RunEvent | Moment)[], hero: Vec) {
     if (!this.ctx || this.ctx.state !== 'running') return
-    for (const e of events) {
+    const kit = this.combat === 'now' ? undefined : this.kits.get(this.combat)?.ready
+    for (const e of kit ? kit.play(events, hero) : events) {
       const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
+      this.to = this.out
+      // Which side a warning comes from is worth knowing.
+      if (kit && e.type === 'windup') {
+        // Blows are thicker than they were, so warnings step forward too, and come out beside them.
+        const lift = this.ctx.createGain()
+        lift.gain.value = kit.warnings
+        const side = this.ctx.createStereoPanner()
+        // In stereo already, or the middle would come out quieter than it went in.
+        side.channelCountMode = 'explicit'
+        side.pan.value = sideOf(e, hero) * 0.75
+        lift.connect(side).connect(this.front)
+        this.to = lift
+      }
       const v = 0.92 + Math.random() * 0.16
       switch (name) {
         case 'swing-sword': {
