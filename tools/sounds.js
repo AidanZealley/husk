@@ -27,12 +27,12 @@ function reseed(seed = 7) {
 }
 
 /** Plays `script`, a list of { t, events, hero } or, for two, { t, events, heroes }, with one of the combat sounds. `ms` is what each call cost the page. */
-export async function render(combat, script, seconds, { drone = true, timed = false, place = 'deep', muted = false } = {}) {
+export async function render(combat, script, seconds, { drone = true, timed = false, place = 'deep', muted = false, air = 0 } = {}) {
   reseed()
   const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE)
   // It only plays while running, and this one stands still while it is told what to play.
   Object.defineProperty(c, 'state', { value: 'running' })
-  const sound = new Sound(0.7, combat)
+  const sound = new Sound(0.7, combat, air)
   if (!drone) sound.drone = () => {}
   sound.enter(PLACES[place])
   await sound.open(c)
@@ -266,9 +266,11 @@ export function clear(warn, rest, t) {
 }
 
 /** What the crowd costs: the page's time for each call, and the share of one core the audio thread needs. */
+/** As loud as the ambience is until someone changes it. */
+const AIR = 0.5
 export async function cost(id) {
   const { script, seconds } = crowd()
-  const { ms, took } = await render(id, script, seconds, { timed: true })
+  const { ms, took } = await render(id, script, seconds, { timed: true, air: AIR })
   ms.sort((a, b) => a - b)
   return { mean: ms.reduce((a, b) => a + b, 0) / ms.length, p95: ms[Math.floor(ms.length * 0.95)], top: ms.at(-1), load: took / seconds / 10 }
 }
@@ -277,14 +279,26 @@ export async function clarity(id) {
   const { script, seconds } = crowd()
   const isWarning = (e) => e.type === 'windup'
   const some = (keep) => script.map((s) => ({ ...s, events: s.events.filter(keep) }))
-  const full = await render(id, script, seconds)
+  const full = await render(id, script, seconds, { air: AIR })
   // The same fight with only its warnings, and with everything but.
   const only = await render(id, some(isWarning), seconds, { drone: false })
-  const rest = id === 'layered' ? await render(id, script, seconds, { muted: true }) : await render(id, some((e) => !isWarning(e)), seconds)
+  const rest = id === 'layered' ? await render(id, script, seconds, { muted: true, air: AIR }) : await render(id, some((e) => !isWarning(e)), seconds, { air: AIR })
   const both = [full.left, full.right]
   const stand = script.flatMap((s) => (s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
   const { peak, low, body } = measure(both)
   return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
+}
+
+/** What is heard in a place while nothing happens: the drone, with none of the ambience, as much as there is at first, and all of it. */
+export async function quiet(place, gain) {
+  const all = []
+  for (const [name, options] of Object.entries({ drone: {}, both: { air: AIR }, most: { air: 1 }, bed: { air: AIR, drone: false } })) {
+    const { left, right } = await render('now', [], 26, { place, ...options })
+    // It fades in, and that is not what it is like to be there.
+    const channels = [left, right].map((d) => d.slice(2 * RATE))
+    all.push({ name, loud: loudness(channels), small: loudness(channels.map(laptop)), data: gain ? pack(channels, gain) : '' })
+  }
+  return all
 }
 
 // ------------------------------------------------------------------ layers

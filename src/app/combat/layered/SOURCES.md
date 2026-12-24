@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3` is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 December 2026. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the two beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 December 2026. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -19,6 +19,9 @@ Every recording on `tape.mp3` is CC0: free for any use, no credit required. The 
 | `clips2/anvil` | [Hammer on Anvil](https://opengameart.org/content/hammer-on-anvil) | themightyglider, from a recording by Duasun |
 | `clips2/smith` | [Blacksmith's Hammer](https://opengameart.org/content/blacksmiths-hammer) | vishwajai |
 | `clips2/cc0sfx2` | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck |
+| `clips2/wind1` | [wind1](https://opengameart.org/content/wind1) | Luke.RUSTLTD, made in Pure Data after a tutorial by Andy Farnell |
+| `clips2/mildwind` | [Mild Wind Background Noise](https://opengameart.org/content/mild-wind-background-noise) | Bashar3A |
+| `clips2/dungeon` | [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |

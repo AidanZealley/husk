@@ -401,3 +401,21 @@ export const RECIPES = {
   // Under stone: walls close by, then a long dark hall.
   deep: { echo: { seconds: 2.6, after: 0.035, wash: 0.42, bright: 4500, dull: 700, returns: [[0.018, 0.7, 0.002], [0.029, 0.6, 0.003], [0.043, 0.5, 0.004], [0.061, 0.4, 0.006]] } },
 }
+
+/**
+ * The quiet beds, one for each kind of place. They sit under everything, so they stay out of the way of blows and warnings:
+ * little between 1 and 5 kHz, where warnings live, and nothing that could be taken for a step or an enemy.
+ */
+export const BEDS = {
+  // Open ground: wind that comes and goes, and a thinner one above it.
+  open: { loud: -24, layers: [
+    [`${MORE}/wind1/wind1.wav`, { from: 4, rate: 0.62, hp: 110, lp: 1500, cut: [[450, -4, 0.8]] }],
+    [`${MORE}/wind1/wind2.wav`, { from: 9, rate: 1.25, hp: 900, lp: 5000, db: -15 }],
+    [`${MORE}/mildwind/wind-background-2.wav`, { from: 1, hp: 70, lp: 260, db: -6 }],
+  ] },
+  // Under stone: air moving somewhere far below, and water now and then.
+  deep: { loud: -24, layers: [
+    [`${MORE}/dungeon/dungeon.ogg`, { from: 28, rate: 0.8, hp: 60, lp: 9000, cut: [[200, -8, 1.2]], calm: 2 }],
+    [`${MORE}/wind1/wind3.wav`, { from: 5, rate: 0.3, hp: 90, lp: 420, db: -4 }],
+  ] },
+}

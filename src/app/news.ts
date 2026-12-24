@@ -1,5 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Places have a sound of their own: wind over the zone, and deep air and dripping water in the dungeons. It is a trial, with a slider of its own beside Volume. Say whether you want more of it, less, or none.',
+  'All of combat is made of real recordings now. The staff, the piercing gun and the mortar each have their own weight, every enemy its own warning, and a partner\'s blows sound like the partner\'s weapon, a little further off. Your feet sound like the ground you are on. Finds, orbs and health still sound the way they did.',
   'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',
   'Health bars. Anyone you have hurt shows what is left of them, and an elite has a large bar across the top.',

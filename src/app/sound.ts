@@ -1,5 +1,6 @@
 import type { Moment } from '../render/crowd'
 import type { RunEvent } from '../sim/run'
+import { Ambience } from './ambience'
 import { Combat, roof, sideOf, type StyleId, STYLES } from './combat'
 import { isHeard } from './combat/gather'
 import type { Place, Scene } from './combat/style'
@@ -7,12 +8,13 @@ import type { Place, Scene } from './combat/style'
 /** How combat sounds: as it did, or one of the directions to choose between. */
 export type CombatSound = 'now' | StyleId
 
-/** Everything here is made by code. Only layered combat has a file to load. */
+/** Everything here is made by code. Only layered combat and the ambience have files to load. */
 export class Sound {
   private ctx?: AudioContext
   private out!: GainNode
   /** The drone goes through this, so that heavy blows can push it down. */
   private bed!: GainNode
+  private ambience?: Ambience
   /** Where the new combat comes out. It does not share the squash below with the drone. */
   private front!: GainNode
   /** The styles asked for so far. Until the chosen one is ready, combat sounds as it did. */
@@ -23,7 +25,7 @@ export class Sound {
   private to!: AudioNode
   private noise!: AudioBuffer
   private last = new Map<string, number>()
-  constructor(private volume: number, private combat: CombatSound = 'now') {}
+  constructor(private volume: number, private combat: CombatSound = 'now', private air = 0) {}
 
   /** Browsers only allow audio after a click or key press. */
   start() {
@@ -52,7 +54,8 @@ export class Sound {
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     this.drone()
-    return this.setCombat(this.combat)
+    this.ambience = new Ambience(c, this.bed, this.air)
+    return Promise.all([this.setCombat(this.combat), this.ambience.enter(this.place.hall)])
   }
 
   /** Makes a style ready the first time it is chosen, which takes about a second, away from the page's own thread. */
@@ -74,6 +77,7 @@ export class Sound {
   enter(place: Place) {
     this.place = place
     for (const { ready } of this.styles.values()) ready?.enter(place)
+    void this.ambience?.enter(place.hall)
   }
 
   /** Carries on once the browser allows it, if it did not at the start. */
@@ -84,6 +88,12 @@ export class Sound {
   setVolume(v: number) {
     this.volume = v
     if (this.ctx) for (const g of [this.out, this.front]) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
+  }
+
+  /** The bed of the place alone. The drone stays as it is. */
+  setAmbience(v: number) {
+    this.air = v
+    this.ambience?.setLevel(v)
   }
 
   private drone() {

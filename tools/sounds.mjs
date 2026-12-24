@@ -4,6 +4,7 @@
 //        pnpm sounds layers [folder ffmpeg]   every weapon on every material: level, where its energy is, and whether its layers line up.
 //                                             With a folder, also three blows of each as an mp3 in both kinds of place, all at one volume
 //        pnpm sounds warnings                how loud each enemy's warning is, and which other one is most like it
+//        pnpm sounds places [folder ffmpeg]  how loud each place is while nothing happens, with and without its ambience
 //        pnpm sounds fight <folder> [ffmpeg]  one fight as combat-now.wav and so on, equally loud, and as films if given an ffmpeg with x264
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
@@ -103,6 +104,18 @@ if (what === 'layers') {
     console.log('\nMilliseconds from the start of each take to its blow')
     for (const { id, ms } of await page.evaluate(() => sounds.onsets())) console.log(id.padEnd(14), ms.map((v) => n(v, 1)).join(' '))
   }
+}
+
+if (what === 'places') {
+  const [folder, ffmpeg] = words
+  if (folder) await mkdir(folder, { recursive: true })
+  await Promise.all(['open', 'deep'].map(async (place) => {
+    // Turned up in the files, by as much for every one of them.
+    for (const { name, loud, small, data } of await (await open()).evaluate(([place, gain]) => sounds.quiet(place, gain), [place, folder ? 4 : 0])) {
+      console.log(`${place} ${name}`.padEnd(12), n(loud, 1), 'LUFS, on a small speaker', n(small, 1))
+      if (folder) execFileSync(ffmpeg, ['-v', 'error', '-y', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '128k', join(folder, `${place}-quiet-${name}.mp3`)], { input: wavOf(Buffer.from(data, 'base64')) })
+    }
+  }))
 }
 
 if (what === 'fight') {

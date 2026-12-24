@@ -37,7 +37,7 @@ const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
 const menu = new Menu()
-const sound = new Sound(settings.volume, settings.blows)
+const sound = new Sound(settings.volume, settings.blows, settings.ambience)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
 const signs = new Signs(pipe)
@@ -197,9 +197,9 @@ function openWorld(id: Run['area']['world'], heroes: number) {
 }
 
 const ui: UI = new UI(settings, {
-  carryOn: () => { sound.start(); carryOn() },
-  begin: () => { sound.start(); start('playing') },
-  descend: (id, beside) => { sound.start(); descend(id, beside) },
+  carryOn: () => { carryOn(); sound.start() },
+  begin: () => { start('playing'); sound.start() },
+  descend: (id, beside) => { descend(id, beside); sound.start() },
   again: () => (dive ? descend(dive.id, !!partner) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
@@ -210,6 +210,7 @@ const ui: UI = new UI(settings, {
     saveSettings(settings)
     motion.way = settings.motion
     sound.setVolume(settings.volume)
+    sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)
     pipe.setRows(settings.rows)
     // Positions from one arena mean nothing in another. A dive is not in an arena, so it carries on.

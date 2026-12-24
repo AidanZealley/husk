@@ -46,9 +46,11 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
     $('#leave').onclick = () => hooks.leave()
-    const volume = $<HTMLInputElement>('#volume')
-    volume.value = String(settings.volume)
-    volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
+    for (const id of ['volume', 'ambience'] as const) {
+      const slider = $<HTMLInputElement>(`#${id}`)
+      slider.value = String(settings[id])
+      slider.oninput = () => { settings[id] = Number(slider.value); hooks.change() }
+    }
     this.sliders()
     $('#begin').onclick = () => hooks.begin()
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId, 'partner' in b.dataset)

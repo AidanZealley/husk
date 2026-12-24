@@ -1,4 +1,5 @@
 // Builds the tape of recordings that layered combat plays from: src/app/combat/layered/tape.mp3, and tape.json that says what lies where.
+// Also the quiet beds under everything, one for each kind of place: src/app/ambience/open.mp3 and deep.mp3.
 // Usage: pnpm tape <ffmpeg> [folder for a wav of each take]
 // The recordings are not in the repo. They are looked for in ~/.local/share/husk, and src/app/combat/layered/SOURCES.md says where each came from.
 // A take is a list of layers that all start at one instant. A layer is [file, options]:
@@ -13,7 +14,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { RECIPES } from './tape-recipes.mjs'
+import { BEDS, RECIPES } from './tape-recipes.mjs'
 import { HOME } from './server.mjs'
 
 const [ffmpeg, folder] = process.argv.slice(2)
@@ -134,6 +135,29 @@ function echo({ seconds, returns, wash, bright, dull, after }) {
   return y.map((v, i) => (v / p) * 0.6 * Math.min(1, (n - i) / (0.1 * R)))
 }
 
+/** A bed: a stretch with no start and no end. Its layers are as loud as their db says on average, because nothing in them is a blow. calm holds back what stands out, to that many times the average. */
+function bed({ layers, loud }) {
+  const n = LOOP.seconds * R, over = 3 * R
+  const y = new Float32Array(n)
+  for (const [f, { from = 0, rate = 1, hp = 40, lp = 16000, cut = [], db = 0, calm }] of layers) {
+    const s = load(f), a = Math.round(from * R)
+    if (a + (n + over) * rate + 2 > s.length) throw new Error(`${f} is too short from ${from}`)
+    let x = Float32Array.from({ length: n + over }, (_, i) => { const p = a + i * rate, k = p | 0; return s[k] + (s[k + 1] - s[k]) * (p - k) })
+    x = filter(filter(filter(filter(x, 'hp', hp), 'hp', hp), 'lp', lp), 'lp', lp)
+    for (const [f, db, q] of cut) x = filter(x, 'bell', f, db, q)
+    const mean = () => Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length)
+    if (calm) { const most = mean() * calm; x = x.map((v) => Math.tanh(v / most) * most) }
+    const g = 10 ** (db / 20) / mean()
+    // What comes after the end fades out under the start, so going round is never heard.
+    for (let i = 0; i < n; i++) { const t = Math.min(1, i / over) * Math.PI / 2; y[i] += g * (i < over ? x[i] * Math.sin(t) + x[n + i] * Math.cos(t) : x[i]) }
+  }
+  const g = 10 ** (loud / 20) / Math.sqrt(y.reduce((t, v) => t + v * v, 0) / n)
+  if (top(y)[0] * g > 0.95) throw new Error('A bed is too loud')
+  return y.map((v) => v * g)
+}
+/** Must match src/app/ambience/index.ts. A little of the end comes before the start and the other way round, so a browser that starts an mp3 late still goes round exactly. */
+const LOOP = { seconds: 24, spare: 0.3 }
+
 const CLICK = 0.05
 const parts = [new Float32Array(Math.round(0.25 * R))]
 parts[0][Math.round(CLICK * R)] = 0.95
@@ -157,3 +181,9 @@ for (const p of parts) { all.set(p, at); at += p.length }
 execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', '-map_metadata', '-1', join(OUT, 'tape.mp3')], { input: Buffer.from(all.buffer) })
 await writeFile(join(OUT, 'tape.json'), `{\n  "click": ${CLICK},\n  "takes": {\n${Object.entries(takes).map(([id, t]) => `    "${id}": ${JSON.stringify(t)}`).join(',\n')}\n  }\n}\n`)
 console.log(`${Object.keys(takes).length} layers, ${Object.values(takes).flat().length} takes, ${(end / R).toFixed(1)} s, from ${files.size} recordings`)
+for (const [id, recipe] of Object.entries(BEDS)) {
+  const x = bed(recipe), spare = LOOP.spare * R
+  const y = Float32Array.from({ length: x.length + 2 * spare }, (_, i) => x[(i - spare + x.length) % x.length])
+  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '56k', '-map_metadata', '-1', `src/app/ambience/${id}.mp3`], { input: Buffer.from(y.buffer) })
+  console.log(`The bed for ${id} is ${LOOP.seconds} s`)
+}
