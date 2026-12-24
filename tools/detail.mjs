@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
-const LINE = [['cinder', 'AN ORIGINAL: CINDER'], ['drake', '1  DRAKE NOW'], ['calm', '2  CALMER'], ['bold', '3  BOLD']]
+const LINE = JSON.parse(process.argv[3]) // [set, label, flat sides or 0 for smooth]
 const cache = join(homedir(), '.cache/ms-playwright')
 const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
@@ -25,7 +25,12 @@ const data = await page.evaluate((LINE) => {
   g.imageSmoothingEnabled = false
   const game = document.querySelector('canvas')
   const idle = { move: { x: 0, z: 0 }, goto: null, attack: false, shoot: false, dash: false }
-  LINE.forEach(([id], i) => {
+  const idle0 = { ...idle, aim: { x: 0, z: 0 } }
+  LINE.forEach(([id, , sides = 0], i) => {
+    // Gear is only built when it changes, so put on something else first.
+    Object.assign(husk.settings, husk.outfit('warden'))
+    husk.film(idle0, 1 / 120, true)
+    husk.cut.sides = sides
     Object.assign(husk.settings, husk.outfit(id))
     ;[[1, 1, {}, 0.6], [-1, -1, {}, 0.6], [1, -1, { move: { x: Math.SQRT1_2, z: -Math.SQRT1_2 } }, 0.33], [1, 1, { attack: true }, 0.3]].forEach(([dx, dz, input, seconds], n) => {
       const aim = { x: 4.2 + dx * 90, z: 5.2 + dz * 90 }

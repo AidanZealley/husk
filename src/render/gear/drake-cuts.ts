@@ -8,7 +8,7 @@ import { type GearSet, LIMBS, SIDES } from './kit'
  * Two calmer Drakes, to find out how much detail suits the game. Both drop the line work and tell plates apart by two reds.
  * `calm` keeps the ribs, but few and broad. `bold` has no ribs: a pale belly like a dragon's is its one big mark.
  */
-const dragon = (cut: 'calm' | 'bold'): GearSet => ({
+const dragon = (cut: 'calm' | 'bold', big = 1): GearSet => ({
   ...drake,
   colors: { ...drake.colors, trim: '#6e121c', glass: '#2c080d' },
   helm({ head }, p) {
@@ -60,10 +60,10 @@ const dragon = (cut: 'calm' | 'bold'): GearSet => ({
     for (const [k, s] of LIMBS) {
       // One plate over the arm, and one tall fin that leans back like a folded wing.
       loft(p.glass, [[286, 100, 128, 0, s * 316, 44], [360, 112, 142, -4, s * 306], [440, 80, 104, -14, s * 284]], cut === 'calm' ? p.edge : undefined, 18)
-      loft(p.trim, [[392, 126, 158, -2, s * 306, 48, 10], [470, 126, 154, -10, s * 316, 0, 8], [548, 92, 126, -34, s * 340], [640, 50, 82, -72, s * 376], [752, 1, 2, -132, s * 420]], undefined, 20)
+      loft(p.trim, [[392 - 60 * (big - 1), 126 * big, 158 * big, -2, s * 306 * (1 + (big - 1) * .35), 48, 10], [470, 130 * big, 156 * big, -10, s * 316 * (1 + (big - 1) * .4), 0, 8], [548, 98 * big, 130 * big, -34, s * 340 * (1 + (big - 1) * .45)], [640, 58 * big, 90 * big, -72, s * 376 * (1 + (big - 1) * .5)], [752 + 120 * (big - 1), 1, 2, -132, s * 420 * (1 + (big - 1) * .6)]], undefined, 20)
       // The ridge of the fin, and one horn below it.
       if (cut === 'calm') sweep(p.spark, [[s * 418, 420, 70, 6], [s * 440, 500, 30, 17], [s * 424, 600, -30, 14], [s * 420, 752, -132, 0]], 6)
-      sweep(p.spark, [[s * 400, 420, -6, 34], [s * 456, 436, -28, 28], [s * 506, 476, -54, 15], [s * 536, 536, -78, 0]], 7)
+      { const o = 180 * (big - 1); sweep(p.spark, [[s * (400 + o), 420, -6, 34 * big], [s * (456 + o), 436, -28, 28 * big], [s * (512 + o), 480, -54, 15 * big], [s * (546 + o), 550, -78, 0]], 7) }
       const arm = forge(j[`upper${k}`])
       arm.loft(p.glass, [[-250, 64, 70, 0, 0, 22, 6], [-170, 74, 82], [-80, 72, 80]], undefined, 16)
       const thigh = forge(j[`thigh${k}`])
@@ -71,13 +71,20 @@ const dragon = (cut: 'calm' | 'bold'): GearSet => ({
       thigh.loft(p.trim, [[-300, 100, 120, 4, s * 18, 62, 16], [-190, 114, 136, 0, s * 20, 20, 14], [-60, 112, 130, -4, s * 14]], cut === 'calm' ? p.edge : undefined, 18)
       const shin = forge(j[`shin${k}`])
       shin.loft(p.trim, [[-406, 62, 76, -2, 0, 24, 18], [-290, 68, 84, -6, 0, 0, 26], [-160, 86, 100, -11, 0, 0, 30], [-60, 82, 92]])
+      if (big > 1) {
+        // A cuff over the fist and a cap over the boot.
+        forge(j[`fore${k}`]).loft(p.trim, [[-372, 70, 78, 0, 0, 0, 0], [-300, 82, 90], [-190, 74, 80], [-150, 60, 66]], undefined, 16)
+        shin.loft(p.trim, [[-440, 84, 104, 6, 0, 0, 10], [-330, 78, 94, -4], [-250, 72, 88, -8]], undefined, 16)
+        forge(j[`foot${k}`]).loft(p.trim, [[34, 82, 172, 58], [76, 80, 156, 54], [124, 64, 104, 20], [160, 56, 66]], undefined, 16)
+      }
       const foot = forge(j[`foot${k}`])
       for (const x of [-32, 32]) foot.sweep(p.spark, [[x * .7, 104, 90, 6], [x, 74, 172, 16], [x * 1.05, 38, 236, 12], [x * 1.05, 12, 268, 0]], 6)
     }
     boots(j, p.glass, p.bone, 200)
-    points(j, p.trim, cut === 'calm' ? p.edge : p.trim, 1.5)
+    points(j, p.trim, cut === 'calm' ? p.edge : p.trim, 1.5 * big)
     belt(j, p.glass, cut === 'calm' ? p.edge : p.spark, 200, 58)
   },
 })
 export const calm = dragon('calm')
 export const bold = dragon('bold')
+export const block = dragon('bold', 1.22)

@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { HeroView } from '../src/render/hero'
 import { outfit } from '../src/render/gear'
+import { cut } from '../src/render/gear/forge'
 window.detail = (line, heads) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: 500 * line.length, height: 2032 })
   const g = canvas.getContext('2d')
@@ -16,7 +17,8 @@ window.detail = (line, heads) => {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb3caff, 1.6), key)
   const tall = 2.75, wide = (tall * 496) / 720
   const camera = new THREE.OrthographicCamera(-wide / 2, wide / 2, tall / 2, -tall / 2, 0.1, 16)
-  line.forEach(([id, name], i) => {
+  line.forEach(([id, name, sides = 0], i) => {
+    cut.sides = sides
     const { look, loadout } = outfit(id)
     const knight = new HeroView(scene)
     knight.wear(look, loadout, heads)
