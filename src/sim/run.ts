@@ -99,9 +99,11 @@ export type Run = {
   events: RunEvent[]
 }
 
+export const emit = (run: Run, e: RunEvent) => run.events.push(e)
+
 export function newRun(seed: number, tune: Tune, loadout = STARTER): Run {
   return {
-    seed, rng: seed, time: 0, freeze: 0, wave: 0, lull: 1.2, kills: 0, nextId: 1,
+    seed, rng: seed, time: 0, freeze: 0, wave: Math.round(tune.startingWave) - 1, lull: 1.2, kills: 0, nextId: 1,
     hero: {
       x: 3.1, z: 3.1, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout,
       action: { kind: 'free' }, safe: 0, dashWait: 0, shotWait: 0, buffer: null, combo: { next: 0, t: 0 },

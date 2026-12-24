@@ -50,6 +50,12 @@ test('dashing as the strike lands avoids it', () => {
   assert.equal(run.hero.hp, tune.health)
 })
 
+test('a run can start at a later wave', () => {
+  const run = newRun(1, { ...tune, startingWave: 9 })
+  play(run, 1.5)
+  assert.equal(run.wave, 9)
+})
+
 test('one press is one swing, and an early second press is remembered', () => {
   const run = duel('brute', 20)
   const swings = play(run, 1.2, (i) => idle({ attack: i === 0 || i === 20 })).filter((e) => e.type === 'swing')

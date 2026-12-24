@@ -1,4 +1,4 @@
-import type { FoeKind } from './run.ts'
+import type { Foe, FoeKind } from './run.ts'
 
 export type FoeSpec = {
   hp: number
@@ -39,4 +39,6 @@ export const FOES: Record<FoeKind, FoeSpec> = {
     reach: 3, arc: Math.PI, lunge: 0, give: 0.22, cost: 6, from: 3,
   },
 }
+/** The numbers for one particular enemy. Ask this rather than `FOES`, which only knows the ordinary kind. */
+export const specOf = (f: Foe): FoeSpec => FOES[f.kind]
 export const ORB_SPEED = 6.5

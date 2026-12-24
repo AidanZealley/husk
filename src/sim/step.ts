@@ -1,14 +1,15 @@
-import { FOES, ORB_SPEED } from './foes.ts'
+import { FOES, specOf } from './foes.ts'
+import { hurtFoe, hurtHero } from './harm.ts'
+import { moveFoes, nextWave } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { type Arena, type Blow, type Foe, type FoeKind, type Input, type Run, type RunEvent, STEP } from './run.ts'
+import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
+import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
 import { WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
-const HERO_SIZE = 0.4
 const HURT_TIME = 0.22
-const SAFE_TIME = 0.8
 const BOLT_SPEED = 24
 const HEAL = 14
 
@@ -29,8 +30,6 @@ export function step(run: Run, input: Input, arena: Arena, tune: Tune) {
   collectOrbs(run, tune)
   if (run.hero.action.kind !== 'dead') nextWave(run, arena, tune)
 }
-
-const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 function remember(run: Run, input: Input) {
   const h = run.hero
@@ -141,7 +140,7 @@ function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tu
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || f.action.kind === 'rise') continue
       const d = dist(h, f)
-      if (d > tune.reach * weapon.reach + FOES[f.kind].size) continue
+      if (d > tune.reach * weapon.reach + specOf(f).size) continue
       const off = Math.abs(wrap(Math.atan2(f.x - h.x, f.z - h.z) - h.facing))
       if (off > spec.arc && d > 0.9) continue
       s.hit.push(f.id)
@@ -154,126 +153,7 @@ function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tu
   }
 }
 
-function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
-  const h = run.hero
-  if (h.safe > 0 || h.action.kind === 'dead') return false
-  const d = toward(from, h) ?? { x: 0, z: 1 }
-  h.hp = Math.max(0, h.hp - damage * tune.enemyDamage)
-  h.safe = SAFE_TIME
-  h.vx = d.x * 9
-  h.vz = d.z * 9
-  h.buffer = null
-  h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : { kind: 'dead', t: 0 }
-  run.freeze = Math.max(run.freeze, h.hp > 0 ? 0.07 : 0.25)
-  emit(run, h.hp > 0 ? { type: 'hurt', x: h.x, z: h.z, dx: d.x, dz: d.z } : { type: 'dead', x: h.x, z: h.z })
-  return true
-}
-
-// ------------------------------------------------------------------ foes
-
-function moveFoes(run: Run, arena: Arena, tune: Tune) {
-  const h = run.hero
-  const alive = h.action.kind !== 'dead'
-  for (const f of run.foes) {
-    const spec = FOES[f.kind]
-    const d = dist(f, h)
-    const face = Math.atan2(h.x - f.x, h.z - f.z)
-    f.flash = Math.max(0, f.flash - STEP)
-    f.wait -= STEP
-    f.action.t += STEP
-    const t = f.action.t
-    let want = { x: 0, z: 0 }
-    let grip = 6
-    switch (f.action.kind) {
-      case 'rise':
-        if (t > 0.9) f.action = { kind: 'move', t: 0 }
-        break
-      case 'move': {
-        const speed = spec.speed * tune.enemySpeed
-        const to = steer(f, h, arena, spec.size)
-        const ahead = !alive ? 0 : d > spec.hold + 0.4 ? 1 : d < spec.hold - 0.6 ? -0.8 : 0
-        const side = Math.sin(run.time * 0.8 + f.phase) * 0.35
-        want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
-        f.facing = turn(f.facing, face, STEP * 8)
-        // Only a few may attack at once, so a crowd presses in without becoming unfair.
-        const busy = run.foes.filter((o) => o.action.kind === 'windup' || o.action.kind === 'strike').length
-        if (alive && d < spec.range && f.wait <= 0 && busy < tune.attackers) {
-          f.action = { kind: 'windup', t: 0 }
-          emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
-        }
-        break
-      }
-      case 'windup': {
-        const total = spec.windup * tune.warning
-        // Aim locks for the last stretch, which is the window to dodge.
-        if (t < total * 0.55) f.facing = turn(f.facing, face, STEP * 7)
-        if (t >= total) {
-          f.action = { kind: 'strike', t: 0 }
-          emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind })
-          if (f.kind === 'acolyte') cast(run, f)
-        }
-        break
-      }
-      case 'strike': {
-        grip = 60
-        want = { x: Math.sin(f.facing) * spec.lunge, z: Math.cos(f.facing) * spec.lunge }
-        if (spec.reach && d < spec.reach + HERO_SIZE * 0.5 && Math.abs(wrap(face - f.facing)) < spec.arc) hurtHero(run, f, spec.damage, tune)
-        if (t >= spec.strike) f.action = { kind: 'recover', t: 0 }
-        break
-      }
-      case 'recover':
-        if (t >= spec.recover) {
-          f.action = { kind: 'move', t: 0 }
-          f.wait = spec.rest * (0.6 + random(run) * 0.9)
-        }
-        break
-      case 'stagger':
-        grip = 5
-        if (t >= 0.32) f.action = { kind: 'move', t: 0 }
-    }
-    const k = Math.min(1, STEP * grip)
-    f.vx += (want.x - f.vx) * k
-    f.vz += (want.z - f.vz) * k
-    for (const o of run.foes) {
-      const gap = spec.size + FOES[o.kind].size + 0.25
-      const q = dist(f, o)
-      if (o === f || q >= gap || q === 0) continue
-      f.vx += ((f.x - o.x) / q) * 14 * STEP * FOES[o.kind].size
-      f.vz += ((f.z - o.z) / q) * 14 * STEP * FOES[o.kind].size
-    }
-    f.x += f.vx * STEP
-    f.z += f.vz * STEP
-    contain(f, spec.size, arena)
-  }
-}
-
-function cast(run: Run, f: Foe) {
-  const [s, c] = [Math.sin(f.facing), Math.cos(f.facing)]
-  run.shots.push({ id: run.nextId++, x: f.x + s * 0.7, z: f.z + c * 0.7, vx: s * ORB_SPEED, vz: c * ORB_SPEED, life: 2.6, from: 'foe' })
-  emit(run, { type: 'cast', x: f.x, z: f.z })
-}
-
-function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow) {
-  const spec = FOES[f.kind]
-  f.hp -= damage
-  f.flash = 0.09
-  f.vx = dir.x * push * spec.give
-  f.vz = dir.z * push * spec.give
-  run.freeze = Math.max(run.freeze, stop)
-  const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow }
-  if (f.hp > 0) {
-    if (spec.give > 0.3) f.action = { kind: 'stagger', t: 0 }
-    emit(run, { type: 'hit', ...at })
-    return
-  }
-  run.freeze = Math.max(run.freeze, stop * 1.5)
-  run.foes = run.foes.filter((o) => o !== f)
-  run.kills++
-  if (f.kind === 'brute' || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
-  emit(run, { type: 'kill', ...at })
-}
-
-// ------------------------------------------------------------------ shots, orbs, waves
+// ------------------------------------------------------------------ shots, orbs
 
 function moveShots(run: Run, arena: Arena, tune: Tune) {
   for (const s of run.shots) {
@@ -286,7 +166,7 @@ function moveShots(run: Run, arena: Arena, tune: Tune) {
     } else if (s.from === 'foe') {
       if (dist(s, run.hero) < 0.6 && hurtHero(run, s, FOES.acolyte.damage, tune)) s.life = 0
     } else {
-      const f = run.foes.find((o) => o.action.kind !== 'rise' && dist(o, s) < FOES[o.kind].size + 0.25)
+      const f = run.foes.find((o) => o.action.kind !== 'rise' && dist(o, s) < specOf(o).size + 0.25)
       if (f) {
         s.life = 0
         hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage, 3, 0, 'bolt')
@@ -323,93 +203,4 @@ function collectOrbs(run: Run, tune: Tune) {
     }
     return true
   })
-}
-
-function nextWave(run: Run, arena: Arena, tune: Tune) {
-  if (run.foes.length) return
-  run.lull -= STEP
-  if (run.lull > 0) return
-  run.lull = 1.6
-  run.wave++
-  if (run.wave > 1) run.hero.hp = Math.min(tune.health, run.hero.hp + 10)
-  let budget = (4 + run.wave * 1.8) * tune.crowd
-  const kinds = (Object.keys(FOES) as FoeKind[]).filter((k) => FOES[k].from <= run.wave)
-  while (budget >= 1 && run.foes.length < 40) {
-    // Heavier foes are capped at a share of the wave so there is always a crowd to carve through.
-    const options = kinds.filter((k) => FOES[k].cost <= Math.max(1, budget * 0.6))
-    const kind = options[Math.floor(random(run) * options.length)]
-    budget -= FOES[kind].cost
-    spawn(run, kind, arena)
-  }
-  emit(run, { type: 'wave', n: run.wave, x: run.hero.x, z: run.hero.z })
-}
-
-function spawn(run: Run, kind: FoeKind, arena: Arena) {
-  const spec = FOES[kind]
-  const p = { x: 0, z: 0 }
-  for (let i = 0; i < 12; i++) {
-    const a = random(run) * Math.PI * 2
-    const r = arena.radius * (0.45 + random(run) * 0.5)
-    p.x = Math.sin(a) * r
-    p.z = Math.cos(a) * r
-    contain(p, spec.size, arena)
-    if (dist(p, run.hero) > 4.5) break
-  }
-  run.foes.push({
-    ...p, id: run.nextId++, kind, vx: 0, vz: 0, facing: random(run) * 6.28, hp: spec.hp, flash: 0,
-    wait: 0.4 + random(run), phase: random(run) * 6.28, action: { kind: 'rise', t: -random(run) * 0.6 },
-  })
-  emit(run, { type: 'rise', ...p })
-}
-
-// ------------------------------------------------------------------ movement helpers
-
-function toward(a: Vec, b: Vec): Vec | null {
-  const d = dist(a, b)
-  return d < 1e-4 ? null : { x: (b.x - a.x) / d, z: (b.z - a.z) / d }
-}
-const unit = (v: Vec) => { const l = Math.hypot(v.x, v.z) || 1; return { x: v.x / l, z: v.z / l } }
-const clampUnit = (v: Vec) => (Math.hypot(v.x, v.z) > 1 ? unit(v) : v)
-
-function glide(o: { vx: number; vz: number }, want: Vec, speed: number, grip = 1) {
-  const k = Math.min(1, STEP * 13 * grip)
-  o.vx += (want.x * speed - o.vx) * k
-  o.vz += (want.z * speed - o.vz) * k
-}
-
-/** Direction to a target that bends around the nearest obstacle in the way. */
-export function steer(from: Vec, to: Vec, arena: Arena, size: number): Vec {
-  const dir = toward(from, to)
-  if (!dir) return { x: 0, z: 0 }
-  const far = dist(from, to)
-  let best = Infinity
-  let out = dir
-  for (const b of arena.blockers) {
-    const [x, z] = [b.x - from.x, b.z - from.z]
-    const along = x * dir.x + z * dir.z
-    const off = x * dir.z - z * dir.x
-    const clear = b.r + size + 0.15
-    if (along <= 0 || along > far || Math.abs(off) >= clear || along - clear > 2.5 || along >= best) continue
-    best = along
-    // Follow the tangent on whichever side is already closer.
-    const d = Math.max(clear, Math.hypot(x, z))
-    const a = Math.asin(Math.min(1, clear / d)) * (off > 0 ? -1 : 1)
-    const base = Math.atan2(x, z) + a
-    out = { x: Math.sin(base), z: Math.cos(base) }
-  }
-  return out
-}
-
-function contain(o: Vec, size: number, arena: Arena) {
-  for (const b of arena.blockers) {
-    const d = dist(o, b) || 1e-3
-    if (d >= b.r + size) continue
-    o.x = b.x + ((o.x - b.x) / d) * (b.r + size)
-    o.z = b.z + ((o.z - b.z) / d) * (b.r + size)
-  }
-  const d = Math.hypot(o.x, o.z)
-  const max = arena.radius - size
-  if (d > max) { o.x *= max / d; o.z *= max / d }
-  const over = (o.x + o.z) * Math.SQRT1_2 - arena.front
-  if (over > 0) { o.x -= over * Math.SQRT1_2; o.z -= over * Math.SQRT1_2 }
 }

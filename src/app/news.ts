@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'A starting wave slider in the options, so a new run can begin with the tougher enemies.',
   'Cuts, slams and bolts each sound different, brutes thud as they walk, and their blast is heard when it is seen.',
   'Smoother fights: the hero is far cheaper to draw, and getting hit no longer causes a hitch. Please run the speed test on your Mac again.',
   'The hero leans into runs, skids to a stop, rests side-on, and throws the hips into every cut.',

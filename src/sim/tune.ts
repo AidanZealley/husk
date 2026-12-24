@@ -25,6 +25,8 @@ export const TUNING = {
     ammoPerHit: [1, 0, 4],
   },
   'Enemies': {
+    /** Takes effect on the next run. */
+    startingWave: [1, 1, 25],
     enemySpeed: [1, 0.4, 2],
     warning: [0.9, 0.5, 2],
     enemyDamage: [1, 0, 3],
