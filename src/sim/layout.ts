@@ -10,7 +10,8 @@ import { sees } from './space.ts'
 
 // ------------------------------------------------------------------ charts
 
-type Side = 'up' | 'down' | 'left' | 'right'
+const SIDES = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] } as const
+type Side = keyof typeof SIDES
 type Span = readonly [number, number]
 type Place = {
   size: Size
@@ -34,7 +35,7 @@ type Chart = {
 }
 
 /**
- * Up is the way on here. The whole drawing is turned or mirrored afterwards. In every chart, `A` holds the start, `K` the way out, `N` a find
+ * Up is the way on here, but a drawing may be turned or mirrored whole. In every chart, `A` holds the start, `K` the way out, `N` a find
  * in plain sight and `V` the way down into the dungeon.
  */
 const CHARTS: Chart[] = [
@@ -44,18 +45,18 @@ const CHARTS: Chart[] = [
     places: {
       A: { size: 'mouth', camps: 'a' },
       B: { size: 'medium', camps: 'bc', by: ['A', 'up'], orbs: 1 },
-      N: { size: 'nook', by: ['B', 'right', [2, 5]], orbs: 2 },
+      N: { size: 'nook', by: ['B', 'right', [2, 3], [-0.3, 0.3]], orbs: 2 },
       C: { size: 'field', camps: 'defgh', by: ['B', 'up'], orbs: 1 },
-      T: { size: 'medium', camps: 'ij', by: ['C', 'up', [3, 6], [0.7, 1.1]], orbs: 1 },
-      Q: { size: 'medium', camps: 'qr', by: ['C', 'up', [3, 6], [-1.1, -0.7]], orbs: 1 },
+      T: { size: 'medium', camps: 'ij', by: ['C', 'up', [2, 5], [0.7, 1.1]], orbs: 1 },
+      Q: { size: 'medium', camps: 'qr', by: ['C', 'up', [2, 5], [-1.1, -0.7]], orbs: 1 },
       V: { size: 'alcove', by: ['C', 'left', [3, 5]] },
       U: { size: 'medium', camps: 'kl', by: ['T', 'up'], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up'], orbs: 2 },
-      K: { size: 'hall', by: ['U', 'up', [3, 6], [-1.1, -0.5]], orbs: 1 },
+      K: { size: 'hall', by: ['U', 'up', [2, 5], [-1.1, -0.5]], orbs: 1 },
       H: { size: 'medium', camps: 'mn', by: ['T', 'right'], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'up'], orbs: 1 },
     },
-    links: 'AB BN BC CT CQ CV TU QR UK RK TH HI', wide: [4, 5],
+    links: 'AB BN BC CT CQ CV TU QR UK RK TH HI', wide: [3, 5],
   },
   {
     // Great halls one behind the other, with chapels on both sides.
@@ -63,41 +64,38 @@ const CHARTS: Chart[] = [
     places: {
       A: { size: 'mouth', camps: 'a', long: true },
       B: { size: 'medium', camps: 'bc', by: ['A', 'up', [2, 3], [-0.2, 0.2]], orbs: 1 },
-      C: { size: 'large', camps: 'def', by: ['B', 'up', [2, 3], [-0.2, 0.2]], long: true, orbs: 1 },
+      C: { size: 'large', camps: 'def', by: ['B', 'up', [2, 4], [-0.2, 0.2]], long: true, orbs: 1 },
       T: { size: 'large', camps: 'ijkl', by: ['C', 'up', [2, 3], [-0.2, 0.2]], long: true, orbs: 2 },
       K: { size: 'hall', by: ['T', 'up', [2, 4], [-0.2, 0.2]], orbs: 1 },
-      N: { size: 'nook', by: ['B', 'left', [2, 5]], orbs: 2 },
+      N: { size: 'nook', by: ['B', 'left', [2, 3], [-0.3, 0.3]], orbs: 2 },
       D: { size: 'medium', camps: 'gh', by: ['C', 'right', [2, 5], [0, 0.6]] },
-      V: { size: 'alcove', by: ['D', 'right', [3, 5]] },
-      Q: { size: 'medium', camps: 'qr', by: ['C', 'left', [2, 5], [-0.5, 0.3]], orbs: 1 },
+      V: { size: 'alcove', by: ['C', 'left', [3, 5], [0.4, 1]] },
+      Q: { size: 'medium', camps: 'qr', by: ['C', 'left', [2, 5], [-1.1, -0.4]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up'], orbs: 2 },
       H: { size: 'medium', camps: 'mn', by: ['T', 'right', [2, 5], [-0.5, 0.4]], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'up'], orbs: 1 },
     },
-    links: 'AB BC CT TK BN CD DV CQ QR RT TH HI', wide: [5, 7],
+    links: 'AB BC CT TK BN CD CV CQ QR RT TH HI', wide: [5, 6],
   },
   {
     // One narrow way that winds round the hall before it finds the way in.
     name: 'The coil',
     places: {
       K: { size: 'hall', orbs: 1 },
-      E: { size: 'small', camps: 'f', by: ['K', 'up', [4, 7], [-0.3, 0.3]] },
-      D: { size: 'small', camps: 'e', by: ['E', 'left', [3, 6], [-0.6, 0.6]] },
-      F: { size: 'medium', camps: 'gh', by: ['E', 'right', [3, 6], [-0.6, 0.6]], orbs: 1 },
-      C: { size: 'small', camps: 'd', by: ['D', 'down', [3, 6], [-1, 0]] },
-      B: { size: 'medium', camps: 'bc', by: ['C', 'down', [3, 6], [-0.8, 0]], orbs: 1 },
-      A: { size: 'mouth', camps: 'a', by: ['B', 'down', [3, 6], [-0.6, 0.8]] },
-      G: { size: 'small', camps: 'i', by: ['F', 'down', [3, 6], [0, 1]], orbs: 1 },
-      J: { size: 'medium', camps: 'jk', by: ['G', 'down', [3, 6], [-0.5, 0.5]] },
-      L: { size: 'small', camps: 'l', by: ['K', 'down', [4, 7], [-0.2, 1]], orbs: 1 },
-      N: { size: 'nook', by: ['B', 'left', [3, 5]], orbs: 2 },
-      V: { size: 'alcove', by: ['D', 'up', [3, 5]] },
-      Q: { size: 'medium', camps: 'qr', by: ['E', 'up', [3, 6], [0, 1]], orbs: 1 },
+      D: { size: 'medium', camps: 'de', by: ['K', 'left', [4, 6], [-0.4, 0.4]], long: true, orbs: 1 },
+      E: { size: 'large', camps: 'fgh', by: ['K', 'up', [3, 5], [-0.5, 0.3]] },
+      F: { size: 'medium', camps: 'ij', by: ['K', 'right', [3, 5], [-0.6, 0.6]], orbs: 1 },
+      L: { size: 'medium', camps: 'kl', by: ['K', 'down', [3, 5], [0, 0.8]], orbs: 1 },
+      B: { size: 'medium', camps: 'bc', by: ['D', 'down', [3, 5], [-1, 0]], orbs: 1 },
+      A: { size: 'mouth', camps: 'a', by: ['B', 'down', [3, 5], [-0.6, 0.8]] },
+      N: { size: 'nook', by: ['B', 'left', [2, 3], [-0.3, 0.3]], orbs: 2 },
+      V: { size: 'alcove', by: ['D', 'left', [3, 5]] },
+      Q: { size: 'medium', camps: 'qr', by: ['E', 'right', [3, 5], [-1.2, -0.5]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'right'], orbs: 2 },
-      H: { size: 'medium', camps: 'mn', by: ['G', 'right'], orbs: 1 },
+      H: { size: 'medium', camps: 'mn', by: ['F', 'right'], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'down'], orbs: 1 },
     },
-    links: 'AB BC CD DE EF FG GJ JL LK BN DV EQ QR RF GH HI', wide: [3, 4],
+    links: 'AB BD DE EF FL LK BN DV EQ QR RF FH HI', wide: [3, 4],
   },
   {
     // Nearly everything lies about one great open ground.
@@ -106,7 +104,7 @@ const CHARTS: Chart[] = [
       C: { size: 'vast', camps: 'defghijkl', orbs: 4 },
       B: { size: 'medium', camps: 'bc', by: ['C', 'down', [2, 4], [-0.6, 0.6]], orbs: 1 },
       A: { size: 'mouth', camps: 'a', by: ['B', 'down', [2, 5]] },
-      N: { size: 'nook', by: ['B', 'right', [2, 5]], orbs: 2 },
+      N: { size: 'nook', by: ['B', 'right', [2, 3], [-0.3, 0.3]], orbs: 2 },
       K: { size: 'hall', by: ['C', 'up', [3, 5], [-0.6, 0.6]], orbs: 1 },
       V: { size: 'alcove', by: ['C', 'left', [3, 5], [0.4, 0.8]] },
       Q: { size: 'medium', camps: 'qr', by: ['C', 'left', [2, 5], [-0.6, 0]], orbs: 1 },
@@ -121,19 +119,19 @@ const CHARTS: Chart[] = [
     name: 'The ring',
     places: {
       H: { size: 'large', camps: 'mnop', orbs: 2 },
-      C: { size: 'medium', camps: 'de', by: ['H', 'down', [3, 6], [-0.4, 0.4]], orbs: 1 },
-      K: { size: 'hall', by: ['H', 'up', [3, 6], [-0.4, 0.4]], orbs: 1 },
-      D: { size: 'large', camps: 'fgh', by: ['C', 'left', [3, 6], [-0.8, 0.2]] },
-      T: { size: 'medium', camps: 'ij', by: ['D', 'up', [3, 6], [-0.8, 0]], orbs: 1 },
-      U: { size: 'medium', camps: 'kl', by: ['T', 'up', [3, 6], [-0.3, 0.6]], orbs: 1 },
-      Q: { size: 'medium', camps: 'qr', by: ['C', 'right', [3, 6], [-1, 0]], orbs: 1 },
+      C: { size: 'medium', camps: 'de', by: ['H', 'down', [2, 5], [-0.4, 0.4]], orbs: 1 },
+      K: { size: 'hall', by: ['H', 'up', [2, 5], [-0.4, 0.4]], orbs: 1 },
+      D: { size: 'large', camps: 'fgh', by: ['C', 'left', [2, 5], [-0.8, 0.2]] },
+      T: { size: 'medium', camps: 'ij', by: ['D', 'up', [2, 5], [-0.8, 0]], orbs: 1 },
+      U: { size: 'medium', camps: 'kl', by: ['T', 'up', [2, 5], [-0.3, 0.6]], orbs: 1 },
+      Q: { size: 'medium', camps: 'qr', by: ['C', 'right', [2, 5], [-1, 0]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up', [3, 9], [0, 0.8]], orbs: 2 },
       B: { size: 'medium', camps: 'bc', by: ['C', 'down', [3, 5], [-0.5, 0.5]], orbs: 1 },
       A: { size: 'mouth', camps: 'a', by: ['B', 'down', [3, 5]] },
-      N: { size: 'nook', by: ['B', 'right', [2, 5]], orbs: 2 },
+      N: { size: 'nook', by: ['B', 'right', [2, 3], [-0.3, 0.3]], orbs: 2 },
       V: { size: 'alcove', by: ['D', 'down', [3, 5]] },
     },
-    links: 'AB BN BC CD DV DT TU UK CQ QR RK TH HR', wide: [4, 5],
+    links: 'AB BN BC CD DV DT TU UK CQ QR RK TH HR', wide: [3, 5],
   },
   {
     // Four arms from a crossing in the middle.
@@ -146,13 +144,13 @@ const CHARTS: Chart[] = [
       I: { size: 'medium', camps: 'op', by: ['H', 'right', [3, 5]], orbs: 1 },
       D: { size: 'large', camps: 'fgh', by: ['C', 'left', [3, 7], [-0.5, 0.5]] },
       B: { size: 'medium', camps: 'bc', by: ['C', 'down', [3, 7], [-1, 1]], orbs: 1 },
-      A: { size: 'mouth', camps: 'a', by: ['B', 'right', [3, 6]] },
+      A: { size: 'mouth', camps: 'a', by: ['B', 'right', [2, 5]] },
       Q: { size: 'medium', camps: 'qr', by: ['T', 'left', [3, 7], [-0.3, 0.3]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'left', [3, 5]], orbs: 2 },
-      N: { size: 'nook', by: ['B', 'down', [2, 5]], orbs: 2 },
-      V: { size: 'alcove', by: ['D', 'left', [3, 5]] },
+      N: { size: 'nook', by: ['B', 'down', [2, 3], [-0.3, 0.3]], orbs: 2 },
+      V: { size: 'alcove', by: ['C', 'right', [3, 5]] },
     },
-    links: 'AB BN BC CT CD DV DQ QT QR TH HI TK', wide: [4, 6],
+    links: 'AB BN BC CT CD CV DQ QT QR TH HI TK', wide: [4, 6],
   },
   {
     // Up one side and back down the other, to a hall beside where it all began.
@@ -160,19 +158,19 @@ const CHARTS: Chart[] = [
     places: {
       C: { size: 'large', camps: 'def', long: true, orbs: 1 },
       B: { size: 'medium', camps: 'bc', by: ['C', 'down', [3, 5], [-0.6, 0.2]], orbs: 1 },
-      A: { size: 'mouth', camps: 'a', by: ['B', 'left', [3, 6]] },
-      N: { size: 'nook', by: ['B', 'down', [2, 5]], orbs: 2 },
+      A: { size: 'mouth', camps: 'a', by: ['B', 'left', [2, 5]] },
+      N: { size: 'nook', by: ['B', 'down', [2, 3], [-0.3, 0.3]], orbs: 2 },
       D: { size: 'medium', camps: 'gh', by: ['C', 'up', [3, 5], [-0.4, 0.2]] },
-      V: { size: 'alcove', by: ['D', 'left', [3, 5]] },
+      V: { size: 'alcove', by: ['C', 'left', [3, 5], [-0.5, 1]] },
       T: { size: 'medium', camps: 'ij', by: ['D', 'right', [8, 15], [-0.5, 0.5]], orbs: 1 },
       Q: { size: 'medium', camps: 'qr', by: ['C', 'right', [3, 5], [-0.6, 0.1]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'down', [3, 5], [0, 0.6]], orbs: 2 },
-      U: { size: 'medium', camps: 'kl', by: ['T', 'down', [3, 6], [0.3, 1]], long: true, orbs: 1 },
-      K: { size: 'hall', by: ['U', 'down', [3, 6], [-0.4, 0.6]], orbs: 1 },
-      H: { size: 'medium', camps: 'mn', by: ['T', 'right', [3, 6], [-0.5, 0.2]], orbs: 1 },
-      I: { size: 'medium', camps: 'op', by: ['H', 'down', [3, 6], [0, 0.8]], orbs: 1 },
+      U: { size: 'medium', camps: 'kl', by: ['T', 'down', [2, 5], [0.3, 1]], long: true, orbs: 1 },
+      K: { size: 'hall', by: ['U', 'down', [2, 5], [-0.4, 0.6]], orbs: 1 },
+      H: { size: 'medium', camps: 'mn', by: ['T', 'right', [2, 5], [-0.5, 0.2]], orbs: 1 },
+      I: { size: 'medium', camps: 'op', by: ['H', 'down', [2, 5], [0, 0.8]], orbs: 1 },
     },
-    links: 'AB BN BC CD DV DT TU UK CQ QR RK TH HI', wide: [4, 5],
+    links: 'AB BN BC CD CV DT TU UK CQ QR RK TH HI', wide: [3, 5],
   },
 ]
 
@@ -217,6 +215,13 @@ const NEXT = [1, W, -1, -W]
 /** The least rock between two places, so that scenery has a wall to build in. */
 const THICK = 2
 
+/** A direction after turning and mirroring the whole chart. */
+function facing([x, z]: readonly [number, number], way: number): [number, number] {
+  if (way >= 4) x = -x
+  for (let n = way % 4; n > 0; n--) [x, z] = [-z, x]
+  return [x, z]
+}
+
 type Set = Piece & { name: string; x: number; z: number; id: number }
 
 /** Rock with floor cut into it. `own` says whose each cell is: 0 for rock, then one number for each place and passage. */
@@ -233,24 +238,27 @@ class Ground {
     return true
   }
 
-  /** Sets a piece down beside another. The more often it fails, the further off it tries. */
-  set(s: Rng, name: string, { size, camps = '', by, long }: Place) {
+  /** Sets a piece down beside another, with the whole chart turned a quarter as often as `way` says, and mirrored from 4 on. The more often it fails, the further off it tries. */
+  set(s: Rng, name: string, { size, camps = '', by, long }: Place, way = 0) {
     const used = this.places.map((p) => p.floor.length * 1000 + p.spots.length)
     const fresh = PIECES[size].filter((p) => p.spots.length >= camps.length && !used.includes(p.floor.length * 1000 + p.spots.length))
     const options = fresh.length ? fresh : PIECES[size].filter((p) => p.spots.length >= camps.length)
-    const upright = !by || by[1] === 'up' || by[1] === 'down'
+    const [dx, dz] = facing(SIDES[by?.[1] ?? 'up'], way)
+    const upright = dx === 0
     for (let t = 0; t < 30; t++) {
       const piece = turned(pick(s, options), roll(s, [0, 7]))
       if (long && piece.cols !== piece.rows && piece.rows > piece.cols !== upright) continue
       const p: Set = { ...piece, name, id: this.touches.length, x: (W - piece.cols) >> 1, z: (W - piece.rows) >> 1 }
       if (by) {
-        const [to, side, gap = [3, 6], slide = [-0.6, 0.6]] = by
+        const [to, side, gap = [2, 5], slide = [-0.6, 0.6]] = by
         const o = this.places.find((q) => q.name === to)!
         const off = roll(s, gap) + (t >> 1)
-        const by1 = within(s, slide)
-        const beside = (from: number, a: number, b: number) => Math.round(from + (a - b) / 2 + (by1 * (a + b)) / 2 * 0.7)
-        p.x = side === 'left' ? o.x - off - p.cols : side === 'right' ? o.x + o.cols + off : beside(o.x, o.cols, p.cols)
-        p.z = side === 'up' ? o.z - off - p.rows : side === 'down' ? o.z + o.rows + off : beside(o.z, o.rows, p.rows)
+        // To the right of an upward chart, or down it, may be any way at all in the drawing.
+        const [ax, az] = facing(side === 'up' || side === 'down' ? SIDES.right : SIDES.down, way)
+        const aside = within(s, slide) * (ax + az) * 0.35
+        const [mx, mz] = [(o.cols - p.cols) / 2, (o.rows - p.rows) / 2]
+        p.x = dx ? (dx > 0 ? o.x + o.cols + off : o.x - off - p.cols) : Math.round(o.x + mx + aside * (o.cols + p.cols))
+        p.z = dz ? (dz > 0 ? o.z + o.rows + off : o.z - off - p.rows) : Math.round(o.z + mz + aside * (o.rows + p.rows))
         if (p.x < 4 || p.z < 4 || p.x + p.cols > W - 4 || p.z + p.rows > W - 4) return false
       }
       if (!this.fits(p)) continue
@@ -383,9 +391,10 @@ const EDGE = 3
 /** Draws one zone, or gives nothing when something would not fit. The marks are those of every zone in `places.ts`. */
 export function drawZone(s: Rng): { name: string; drawing: string } | null {
   const chart = pick(s, CHARTS)
+  const way = roll(s, [0, 7])
   const g = new Ground()
-  for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place)) return null
-  for (const [from, to] of chart.links.split(' ')) if (!g.cut(s, from, to, roll(s, chart.wide), 26)) return null
+  for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
+  for (const [from, to] of chart.links.split(' ')) if (!g.cut(s, from, to, roll(s, chart.wide), 32)) return null
   g.tidy()
   const { own } = g
   const place = (name: string) => g.places.find((p) => p.name === name)!
@@ -432,7 +441,17 @@ export function drawZone(s: Rng): { name: string; drawing: string } | null {
   const beside = (mark: string) => { const [at] = [...marks].find(([, m]) => m === mark)!; return shuffled(s, [1, 2, W, 2 * W, -1, -W, W + 1, W - 1].map((n) => at + n)).filter((c) => !wall(c)) }
   for (const [find, camp] of ['Ea', 'Gd', 'Hp', 'Is', 'DJ']) if (put(find, beside(camp)) === undefined) return null
   // The one in plain sight has a wall behind it, for its shrine.
-  const shrine = gates(cells('N'), W, wall, 1).map(({ at, out }) => at + out)
+  const trunk = [gate.at]
+  while (steps[trunk.at(-1)!]) trunk.push(NEXT.map((n) => trunk.at(-1)! + n).find((c) => steps[c] === steps[trunk.at(-1)!] - 1)!)
+  const seen = (a: number, b: number) => {
+    const [n, x, z] = [Math.ceil(far(a, b) * 2), (b % W) - (a % W), Math.floor(b / W) - Math.floor(a / W)]
+    // As wide as a body on either side, as `sees` asks for.
+    for (const side of [-0.37, 0.37]) for (let k = 1; k < n; k++) if (wall(a + Math.round((x * k) / n + (z * side * 2) / n) + Math.round((z * k) / n - (x * side * 2) / n) * W)) return false
+    return true
+  }
+  // From the way on, or from the first camps, which nobody passes by.
+  const watched = [...trunk, ...[...marks].filter(([, m]) => 'abc'.includes(m)).map(([c]) => c)]
+  const shrine = gates(cells('N'), W, wall, 1).flatMap(({ at, out }) => [1, 2, 3].map((n) => at + n * out)).filter((c) => !wall(c) && watched.some((w) => far(w, c) < 10 && seen(w, c)))
   if (put('F', shuffled(s, shrine)) === undefined) return null
   for (const p of g.places) {
     const corners = shuffled(s, g.cells(p)).filter((c) => NEXT.some((n) => wall(c + n)) && steps[c] > 0 && [...marks.keys()].every((m) => apart(m, c) > (p.name === 'N' ? 1 : 2)))
@@ -445,7 +464,7 @@ export function drawZone(s: Rng): { name: string; drawing: string } | null {
 // ------------------------------------------------------------------ checking
 
 /** The least and most of what may differ from one zone to the next, set around the hand-drawn one: its cells of floor, and steps from start to way out. */
-const [ROOM, WAY]: Span[] = [[1450, 2150], [75, 135]]
+const [ROOM, WAY]: Span[] = [[1450, 2150], [70, 150]]
 /** How near an enemy notices the hero, and how far from the middle of its camp it may stand. */
 const [NOTICED, STRAYS] = [9, 4.75]
 /** Within this far of a camp there has to be this much floor, in cells, to dodge on. */
@@ -494,11 +513,11 @@ export function flaws(area: Area): string[] {
   const aside = Math.min(...way.map((c) => { const { x, z } = middle(plan, c); return Math.hypot(x - pit!.x, z - pit!.z) }))
   wrong(aside < 9 || aside > 45, 'way down too near or far')
   groups.forEach((g, i) => {
-    wrong(groups.some((o, j) => j < i && !(o.part === 'doorkeeper' && g.part === 'doorkeeper') && dist(o.at, g.at) < 10 && sees(area, o.at, g.at)), 'camps too close')
+    wrong(groups.some((o, j) => j < i && !(o.part === 'doorkeeper' && g.part === 'doorkeeper') && dist(o.at, g.at) < NOTICED && sees(area, o.at, g.at)), 'camps too close')
     wrong(floor.filter((c) => dist(middle(plan, c), g.at) <= DODGE).length < LEAST, 'no room to dodge')
   })
   const [lying] = finds.filter((f) => f.after === undefined)
-  wrong(!way.some((c) => dist(middle(plan, c), lying.at) < 16 && sees(area, middle(plan, c), lying.at)), 'find out of sight')
+  wrong(![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 16 && sees(area, p, lying.at)), 'find out of sight')
   return out
 }
 
@@ -516,7 +535,6 @@ export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
     const cells = g.cells(room)
     const from = (c: number) => { let r = 0; while (r < 5 && cells.length && [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => !wall(c + (a + b * W) * (r + 1))))) r++; return r }
     const middle = (room.z + (room.rows >> 1)) * W + room.x + (room.cols >> 1)
-    const far = (a: number, b: number) => Math.hypot((a % W) - (b % W), Math.floor(a / W) - Math.floor(b / W))
     // The fight is where there is most room, the door out in a wall that faces the camera, and the way in as far from both as it can be.
     const fight = cells.reduce((a, b) => (from(b) * 3 - far(b, middle) > from(a) * 3 - far(a, middle) ? b : a))
     const doors = gates(cells, W, wall, 2).filter(({ at }) => far(at, fight) > 4)
@@ -531,6 +549,7 @@ export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
   }
 }
 
+const far = (a: number, b: number) => Math.hypot((a % W) - (b % W), Math.floor(a / W) - Math.floor(b / W))
 const apart = (a: number, b: number) => Math.max(Math.abs((a % W) - (b % W)), Math.abs(Math.floor(a / W) - Math.floor(b / W)))
 
 /** Every cell of floor with a straight wall behind it that faces the camera, this many cells to either side, and rock behind that. */
