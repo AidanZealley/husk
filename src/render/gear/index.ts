@@ -1,7 +1,7 @@
 import { type ArmId, isWeapon, type Loadout } from '../../sim/weapons'
-import type { Level } from '../temper'
-import { entry, type SetId } from './catalogue'
-import { type Armour, type Body, type GearSet, type Joints, mixPaint } from './kit'
+import { type BuiltId, entry } from './catalogue'
+import { type Body, type GearSet, type Joints, mixPaint } from './kit'
+import { type Level, type Look, PLAIN } from './look'
 import { bellows } from './bellows'
 import { cinder } from './cinder'
 import { fathom } from './fathom'
@@ -15,27 +15,12 @@ import { vesper } from './vesper'
 
 export * from './catalogue'
 export * from './kit'
+export * from './look'
 
-/** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
-const MODELS = { bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
-export type BuiltId = keyof typeof MODELS
-export const BUILT = Object.keys(MODELS) as BuiltId[]
-export const built = (id: string): id is BuiltId => id in MODELS
+/** Every set in `BUILT`. Adding one here and there is all it takes for the armoury and the gallery to offer it. */
+const MODELS = { bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Record<BuiltId, GearSet>
 export const modelOf = (id: BuiltId): GearSet => MODELS[id]
 export const glowOf = (id: BuiltId) => MODELS[id].colors.glow
-
-export const SLOTS = ['helm', 'chest', 'cloak'] as const satisfies readonly (keyof Armour)[]
-export type Slot = (typeof SLOTS)[number]
-/**
- * What the hero looks like, kept apart from how they fight, so the best build never has to be ugly. `arms` says whose model is
- * used for each class of weapon and off-hand, so whatever the loadout is, there is always something to draw.
- * `level` is how far it has been tempered (`temper.ts`), and changes the whole hero.
- */
-export type Look = Record<Slot, BuiltId> & { arms: Record<ArmId, BuiltId>; level: Level }
-export const PLAIN: Look = {
-  helm: 'warden', chest: 'warden', cloak: 'warden', level: 1,
-  arms: { blade: 'warden', hammer: 'warden', polearm: 'warden', sidearm: 'warden', rifle: 'warden', launcher: 'warden', catalyst: 'warden' },
-}
 
 /** The arms one set has a model for. */
 export const armsOf = (id: BuiltId) => Object.keys(MODELS[id].arms) as ArmId[]

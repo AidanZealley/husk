@@ -11,6 +11,7 @@ import { defaultTune } from '../sim/tune'
 import { Armoury } from './armoury'
 import { Controls } from './input'
 import { post, stale } from './page'
+import { openSave, type Save } from './save'
 import { loadSettings, saveSettings } from './settings'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
@@ -24,6 +25,9 @@ const controls = new Controls(canvas, pipe)
 const sound = new Sound(settings.volume)
 const log = new FrameLog()
 const armoury = new Armoury(canvas)
+/** What the player owns, or null while another tab holds it. Nothing in the game reads it yet. */
+let save: Save | null = null
+openSave().then((s) => { save = s })
 
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
 let mode: Mode = 'title'
@@ -192,4 +196,4 @@ if (!location.search.includes('film')) requestAnimationFrame(frame)
 setInterval(async () => { if (await stale()) ui.update() }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

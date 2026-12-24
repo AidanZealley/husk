@@ -69,3 +69,10 @@ export type SetId = keyof typeof CATALOGUE
 export const SET_IDS = Object.keys(CATALOGUE) as SetId[]
 /** The same data, for code that only knows it has some set. */
 export const entry = (id: SetId): Entry => CATALOGUE[id]
+
+/** The sets that have a model in `index.ts`, which the compiler holds to this list. Only these can be worn. */
+export const BUILT = [
+  'bellows', 'stormglass', 'paradox', 'cinder', 'reliquary', 'verdant', 'null', 'vesper', 'fathom', 'warden', 'courier', 'pilgrim',
+] as const satisfies readonly SetId[]
+export type BuiltId = (typeof BUILT)[number]
+export const built = (id: string): id is BuiltId => (BUILT as readonly string[]).includes(id)

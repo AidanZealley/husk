@@ -12,6 +12,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 - `src/sim/` is the whole game with no browser or rendering code. `step()` is the only writer of a run. `step.ts` has the hero and shots, `horde.ts` how enemies think and arrive, `foes.ts` their numbers (ask `specOf(foe)`, because an elite's differ from its kind's), and `harm.ts` everything that takes health. Randomness comes from `random(run)`, never `Math.random()`.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
+- `src/profile/profile.ts` is what the player owns. `apply()` is its only writer, and it imports no browser or Three.js code, so tests run it in Node. `src/app/save.ts` stores it. The rules are in PLAN.md under "Profile and saving". A change to what is stored needs a new `VERSION` there and a way to read the old one.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
@@ -30,7 +31,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Gear
 
-- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the class of weapon and off-hand it brings. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
+- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the class of weapon and off-hand it brings. The armoury and the gallery read it. `BUILT` there lists what is built, and the compiler makes sure `MODELS` in `index.ts` has a model for each. `look.ts` says what a look is. Neither file may import Three.js, because the profile reads both.
 - A **loadout** (weapon and off-hand class) changes how the hero fights and belongs to the run. A **look** (which set each slot wears, and whose model is used for each class of arms) is only drawn. Neither may depend on the other. `outfit(id, temper)` gives both for a whole set.
 - Each set is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
 - **Temper** is a level from 1 to 5 (`Look.level`), one number for the whole hero, and looks the same on every set. The table in `temper.ts` is the only place that says what a level looks like. `finish.ts` (surfaces), `pipeline.ts` (light spilling past the outline) and `shine.ts` (stars, smoke, sparks, the pool of light) read their numbers from it and never ask which level it is. It only sets uniforms, so it never compiles a shader. Judge it with `temper` and `moving`, and at 5 with a warning under the hero in `fights`.
@@ -57,9 +58,10 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Checks
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
+- `pnpm saves` checks saving with two real tabs in about ten seconds. It needs a build. Release runs it too.
 - `pnpm poses <folder> [arena|all] [hero|moves|hits|kills]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
-- `smoke`, `profile`, `poses`, `gear` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `smoke`, `saves`, `profile`, `poses`, `gear` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

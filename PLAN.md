@@ -66,11 +66,12 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Run (room, hero, enemies, projectiles, drops, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
-| Profile (owned items, equipped items, looks, codex, checkpoint) | `profile.apply(event)` | Sim at room start or on equip, interface |
+| Profile (every find ever picked up, what is worn, the looks shown over it, ore, later the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | Sim at room start or on equip, interface. Nothing yet |
 | Loadout (weapon, off-hand and skills in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, renderer |
-| Look (theme worn in each slot) | Armoury, later Profile | Renderer only |
+| Look (theme worn in each slot) | Armoury for now, later worked out from Profile by `equipped` | Renderer only |
 | Input for this step | Input module: keyboard and mouse, or controller | Sim |
-| Saved copy in browser storage | Save module, a snapshot of Profile | Loaded once at start |
+| Saved copy in browser storage (`husk.profile`) | `Save` in `src/app/save.ts`, a whole snapshot of Profile after each event | Loaded once, when the tab gets the lock |
+| Whether the saved copy is up to date (`saved`, `behind` or `never`) | `Save` | Interface, later |
 | Content (items, enemies, rooms) | Files in the repo | Everything |
 | Settings (controls, pixels, volume, tuning) | Options panel | Sim, renderer, sound |
 
@@ -81,6 +82,20 @@ Must always hold:
 3. A pickup or room clear is one Profile event, saved as one write, so an item can never be half-owned or duplicated.
 4. Game state is one explicit value: `title`, `hub`, `diving`, `dead`. Not a set of flags.
 5. Only one tab may play a save at a time, enforced with the browser's Web Locks.
+
+### Profile and saving
+
+Problem class: durable state with one writer. Pattern: a pure reducer, with a snapshot written after each event. Built, tested and loaded by the page, but nothing in the game uses it yet.
+
+- **Each find has one value:** not in the profile (still on the floor), an item (owned), or `used` (it was ore, or a duplicate that has been spent). So it can never be in two of these at once. Used finds stay listed, or playing a room again would hand them out again. Their ids come from the dive's seed, so every dive needs a new one.
+- **Tempering** raises an item one level by using up a duplicate that is not worn and not better than it. The item raised is itself the copy that remains, so the last or best of a kind can never go and might never falls.
+- **Worked out when asked, never stored:** might, which looks are owned, and the hero's `Look` and `Loadout`.
+- **A tab without the lock has no profile at all**, so it cannot hold a stale one. It waits, and loads the save when the first tab closes.
+- **Storage full:** play goes on, the last good save stays as it was, and the next change tries to write everything again. What was found since then is lost only if the tab closes first.
+- **Storage or locks blocked:** the game plays with a new profile that lasts for the visit. Browsers offer locks only on https and localhost.
+- **A save that cannot be read**, including one from a newer version, moves to `husk.profile.aside.1`, or the next free number. If there is no room for that it stays where it is, and nothing is written during that visit.
+
+Still to be decided: what tempering costs in ore and cores, how much might a set asks for, and what each piece is worth. Until then a piece is worth its tier plus one for each time it was tempered, and nothing asks for might.
 
 Stack: TypeScript, Three.js, Vite. No game engine and no physics library, since circles and room edges are enough.
 
