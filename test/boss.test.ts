@@ -8,7 +8,7 @@ import { hurtFoe, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist, type Vec, wrap } from '../src/sim/math.ts'
 import { DIVES } from '../src/sim/places.ts'
 import { type AttackId, type Foe, type Input, join, type Run, STEP } from '../src/sim/run.ts'
-import { sees, stops } from '../src/sim/space.ts'
+import { stops } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
 import { STARTER } from '../src/sim/weapons.ts'
@@ -181,7 +181,11 @@ test('two heroes take turns, whoever is standing, and it has twice the health', 
   assert.equal(run.foes.length, 1)
   f.wait = 0
   const whom: number[] = []
-  go(run, 30, () => { for (const e of run.events) if (e.type === 'windup') { whom.push(f.quarry); console.log(run.time.toFixed(1), f.quarry, run.heroes.map((h) => [dist(h, f).toFixed(1), sees(run.area, f, h), h.action.kind, h.x.toFixed(1), h.z.toFixed(1)].join())) } })
+  go(run, 30, () => {
+    for (const e of run.events) if (e.type === 'windup') whom.push(f.quarry)
+    // Back to the middle of the hall, so that no pillar hides anyone.
+    if (f.action.kind === 'recover') { Object.assign(f, middleOfHall(run)); run.heroes.forEach((h, i) => Object.assign(h, { x: f.x + i * 4 - 2, z: f.z + 3 })) }
+  })
   assert.ok(whom.length > 4)
   whom.forEach((q, i) => { if (i) assert.notEqual(q, whom[i - 1]) })
   // Someone who is down is left alone.
