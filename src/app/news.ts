@@ -5,6 +5,7 @@ export const NEWS = [
   'Health bars. Anyone you have hurt shows what is left of them, and an elite has a large bar across the top.',
   'Guns hit harder. Two pistol shots break a husk instead of three, and one from a piercing gun does it, then carries on into the next.',
   'Two new quick sword swings, each with its own way of standing ready. Pick A or B under Sword feel in the options, and say which you like.',
+  'Your hero stands, runs and swings the everyday sword in a new way. Now, A and B are under Motion in the options. Say which you like.',
   'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',
   'There is a way down in the open zone now, if you spot it. It drops you into a small, hard dungeon with a prize at the end. The sign tells you what sort of prize and how hard, never which piece. Fall in there and the dive is over, but you keep everything you found.',
   'Closing the page in the zone keeps what you have beaten. Only a fight you had not finished starts again.',

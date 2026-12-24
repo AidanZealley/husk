@@ -1,4 +1,4 @@
-// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun ...] [feel=a|b, while the sword is on trial]
+// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun ...]
 // "Pace" is seconds of fighting per wave over waves 1 to 8, which is how quickly a class clears. "Hurt" is health lost per wave.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
@@ -7,16 +7,15 @@ import { makeBot } from '../src/sim/bot.ts'
 import { newRun, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
-import { GUNS, trial, WEAPONS } from '../src/sim/weapons.ts'
+import { GUNS, WEAPONS } from '../src/sim/weapons.ts'
 
-trial.feel = (isMainThread ? process.argv.find((a) => a.startsWith('feel='))?.slice(5) : workerData.feel) ?? 'now'
 const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]
 if (isMainThread) {
   const args = process.argv.slice(2)
   const runs = Number(args.find((a) => /^\d+$/.test(a)) ?? 12)
   const pairs = args.filter((a) => a.includes('/'))
   const names = pairs.length ? pairs : [...Object.keys(WEAPONS).map((w) => `${w}/pistol`), ...Object.keys(GUNS).filter((g) => g !== 'pistol').map((g) => `sword/${g}`)]
-  const jobs = names.flatMap((name) => [0.25, 0.9].map((skill) => ({ name, skill, runs, feel: trial.feel })))
+  const jobs = names.flatMap((name) => [0.25, 0.9].map((skill) => ({ name, skill, runs })))
   console.log('class'.padEnd(20), 'bot       median wave   pace   hurt')
   const rows = []
   const work = async () => {
