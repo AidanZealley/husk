@@ -1,13 +1,12 @@
 // Runs in the page. The Doorkeeper's looks close up and in the real game picture, and its attacks played against a scripted hero.
 import * as THREE from 'three'
 import { ATTACKS, Figure, LOOKS, outline } from '../src/render/boss'
-import { blend, playTrack, STILL } from '../src/render/boss/figure'
+import { playTrack, STILL } from '../src/render/boss/figure'
 import { classesOf } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { HeroView } from '../src/render/hero'
-import { DANGER } from '../src/render/materials'
 import { Pipeline } from '../src/render/pipeline'
-import { smooth } from '../src/render/rig'
+import { clamp01, smooth } from '../src/render/rig'
 import { Stage } from '../src/render/stage'
 import { S } from '../src/render/view'
 import { WORLDS } from '../src/render/worlds'
@@ -15,7 +14,7 @@ import { ARENAS } from '../src/sim/arenas'
 import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
-import { film } from './mp4.js'
+import { Film } from './mp4.js'
 
 const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
 const DRESS = outfit('hound')
@@ -148,4 +147,231 @@ function warning(id, x, z, facing, t) {
   return (crowd) => warn.shape === 'lane' ? crowd.warn(crowd.lanes, at(0, warn.width, warn.length), wind, 1, warn.length)
     : crowd.warn(crowd.zones, at(warn.ahead, warn.reach, warn.reach), wind, 0, Math.PI)
 }
-void DANGER; void blend; void STILL; void smooth; void film
+
+// ---------------------------------------------------------------- the fights
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+const dir = (r, d) => { const [x, z] = S(r, d); const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l } }
+const BONE = '#ffe3ad'
+
+/**
+ * A boss that does what it is told, one thing after another, against a hero who presses real buttons in the real simulation.
+ * The simulation knows nothing of the boss, so here its body is a round obstacle that is moved along, and blows on it are only shown.
+ */
+class Bout {
+  constructor({ boss, hero, plan, play }) {
+    hall.enter(LOOKS.A)
+    const [x, z] = S(...boss), [hx, hz] = S(...hero)
+    const face = Math.atan2(hx - x, hz - z)
+    Object.assign(this, { x, z, facing: face, plan, play, at: 0, t: 0, i: 0, cycle: 0.2, want: { ...STILL }, carry: null, fade: 0, flash: 0, slid: 0 })
+    Object.assign(hall.run.hero, { x: hx, z: hz, facing: face + Math.PI })
+    this.solid = [0, 1, 2].map(() => ({ x: 0, z: 0, r: 0.01 }))
+    hall.run.area.shape.blockers.push(...this.solid)
+    hall.warn = (crowd) => { if (this.doing in ATTACKS) warning(this.doing, this.x, this.z, this.facing, this.t)?.(crowd) }
+    this.stand()
+    const f = hall.stage.focus
+    f.set(hx * 0.75, 0, hz * 0.75)
+    Object.assign(hall.boss.now, hall.boss.look.rest)
+    for (let n = 0; n < 60; n++) { hall.boss.place(this.x, this.z, this.facing); hall.draw(1 / 60) }
+  }
+  get doing() { return this.plan[this.i][0] }
+  get hero() { return hall.run.hero }
+  ahead(a, side = 0) { return { x: this.x + Math.sin(this.facing) * a + Math.cos(this.facing) * side, z: this.z + Math.cos(this.facing) * a - Math.sin(this.facing) * side } }
+  stand() {
+    const stuck = this.doing === 'wedge' && this.t > 1.36 && this.t < 3.6
+    Object.assign(this.solid[0], { x: this.x, z: this.z, r: 1.25 })
+    for (const i of [1, 2]) Object.assign(this.solid[i], this.ahead(stuck ? 1.4 + i * 1.5 : 0), { r: stuck ? 0.55 : 0.01 })
+  }
+  turn(rate, dt) {
+    const off = wrap(Math.atan2(this.hero.x - this.x, this.hero.z - this.z) - this.facing)
+    this.facing += Math.max(-rate * dt, Math.min(rate * dt, off))
+  }
+  go(speed, dt) { this.x += Math.sin(this.facing) * speed * dt; this.z += Math.cos(this.facing) * speed * dt; this.cycle += (speed * dt) / (hall.boss.look.stride * 1.16) }
+
+  tick(dt) {
+    const { boss, stage, run } = hall
+    this.at += dt
+    const input = this.play(this)
+    hall.step({ aim: { x: this.x, z: this.z }, ...input })
+    for (const e of run.events) if (e.type === 'sweep') this.struck()
+    // Whatever freezes the hero on a hit freezes the boss as well.
+    if (run.freeze > 0) return
+    const was = this.t
+    this.t += dt
+    let [doing, lasts] = this.plan[this.i]
+    lasts ??= ATTACKS[doing].lasts
+    if (this.t >= lasts && this.i < this.plan.length - 1) {
+      this.carry = { ...boss.now }
+      this.fade = 0.25
+      this.i++
+      this.t = 0
+      doing = this.doing
+    }
+    const { t, want } = this
+    const { look } = boss
+    if (doing === 'stand' || doing === 'walk') {
+      Object.assign(want, look.rest)
+      this.turn(2.4, dt)
+      if (doing === 'walk') this.go(2.1, dt)
+      look.walk(want, { time: this.at, cycle: this.cycle, amount: doing === 'walk' ? 1 : 0 })
+    } else {
+      playTrack(look.attacks[doing], t, want)
+      this[doing](t, was, dt)
+    }
+    // The head stays on the hero for as long as the body can bear it.
+    const off = wrap(Math.atan2(this.hero.x - this.x, this.hero.z - this.z) - this.facing)
+    want.look += Math.max(-0.7, Math.min(0.7, off)) * (doing === 'wedge' && t > 1.3 ? 0.2 : 0.8)
+    // What was left over from the last thing it did fades out, as it does for every enemy.
+    this.fade = Math.max(0, this.fade - dt)
+    if (t === 0 && this.carry) for (const k in this.carry) this.carry[k] -= want[k]
+    const left = this.carry ? smooth(this.fade / 0.25) : 0
+    for (const k in want) boss.now[k] = want[k] + (left ? this.carry[k] * left : 0)
+    this.stand()
+    void stage
+  }
+  knock(t, was, dt) {
+    if (t < 0.7) this.turn(2, dt)
+    if (was < 1.2 && t >= 1.2) {
+      const p = this.ahead(1.9)
+      this.thud(p.x, p.z, 1)
+      hall.stage.ring(this.x, this.z, 5.4, BONE)
+      hall.stage.ring(this.x, this.z, 4.4, hall.boss.look.colors.glow)
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; hall.stage.burst(this.x + Math.sin(a) * 4, 0.15, this.z + Math.cos(a) * 4, 4, '#7a5648', 3.4, Math.sin(a), Math.cos(a), 0.22) }
+    }
+  }
+  charge(t, was, dt) {
+    const { want } = this
+    if (t < 0.84) this.turn(3, dt)
+    for (const at of [0.58, 0.84]) if (was < at && t >= at) { const p = this.ahead(-0.8, -0.75); hall.stage.burst(p.x, 0.1, p.z, 10, '#7a5648', 3, -Math.sin(this.facing) * 1.4, -Math.cos(this.facing) * 1.4, 0.2) }
+    const run = t - 1.14
+    if (run > 0 && run < 1.0) {
+      const speed = run < 0.7 ? 10.6 : 10.6 * (1 - (run - 0.7) / 0.3) ** 2
+      const before = Math.floor(this.cycle * 2)
+      this.go(speed, dt)
+      this.cycle -= (speed * dt) / (hall.boss.look.stride * 1.16) * 0.12
+      if (run < 0.8) {
+        // Long bounding strides under the leaning door.
+        for (const [f, off] of [['fr', 0], ['fl', 0.5]]) {
+          const u = (this.cycle + off) % 1, down = u < 0.42, k = down ? u / 0.42 : (u - 0.42) / 0.58, w = 1 - clamp01((run - 0.68) / 0.12)
+          want[`${f}z`] += (down ? 0.85 - 1.9 * k : -1.05 + 1.9 * smooth(k)) * w
+          want[`${f}y`] += down ? 0 : Math.sin(Math.PI * k) * 0.5 * w
+        }
+        const c = this.cycle * Math.PI * 4
+        want.hipY += Math.sin(c) * 0.09; want.lean += Math.sin(c + 1) * 0.05; want.dy += Math.sin(c + 0.6) * 0.07 + 0.08
+        want.roll += Math.sin(c / 2) * 0.07
+        if (Math.floor(this.cycle * 2) !== before) { hall.stage.burst(this.x, 0.1, this.z, 12, '#7a5648', 3.2, -Math.sin(this.facing), -Math.cos(this.facing), 0.22); hall.stage.jolt(0.14) }
+      } else hall.stage.burst(this.ahead(1.6).x, 0.1, this.ahead(1.6).z, 2, '#7a5648', 2.6, Math.sin(this.facing), Math.cos(this.facing), 0.2)
+    }
+  }
+  wedge(t, was, dt) {
+    if (t < 0.8) this.turn(3.4, dt)
+    if (was < 1.36 && t >= 1.36) {
+      const p = this.ahead(4.4)
+      this.thud(p.x, p.z, 0.8)
+      const q = this.ahead(3)
+      hall.stage.next(hall.stage.scars, q.x, 0.12, q.z, 2, hall.boss.look.colors.glow, 2)
+    }
+    for (const at of [1.95, 2.65, 3.35]) if (was < at && t >= at) { const p = this.ahead(4.6); hall.stage.burst(p.x, 0.2, p.z, 9, '#7a5648', 2.6, 0, 0, 0.18); hall.stage.jolt(0.05) }
+  }
+  thud(x, z, size) {
+    const { stage } = hall
+    stage.next(stage.scars, x, 0.12, z, 3.6 * size, hall.boss.look.colors.glow, 1)
+    stage.ring(x, z, 3 * size, BONE)
+    stage.burst(x, 0.2, z, 40 * size, '#7a5648', 7, 0, 0, 0.26)
+    stage.burst(x, 0.2, z, 16 * size, BONE, 6, 0, 0, 0.12)
+    stage.light(x, z, BONE, 50 * size)
+    stage.jolt(0.62 * size)
+  }
+  /** The hero's blade came through. From the front the door takes it. */
+  struck() {
+    const { hero } = this
+    const [dx, dz] = [this.x - hero.x, this.z - hero.z]
+    const far = Math.hypot(dx, dz)
+    if (far > 4.1) return
+    const off = Math.abs(wrap(Math.atan2(-dx, -dz) - this.facing))
+    const open = (this.doing === 'wedge' && this.t > 1.36) || (this.doing === 'knock' && this.t > 1.2) || off > 1.25
+    const on = { x: this.x - (dx / far) * 1.05, z: this.z - (dz / far) * 1.05, dx: dx / far, dz: dz / far, id: -1, foe: 'brute', blow: hero.action.n === 1 ? 'back' : 'cut' }
+    if (!open) return hall.stage.show([{ type: 'block', ...on, x: this.x - (dx / far) * 1.9, z: this.z - (dz / far) * 1.9 }])
+    hall.stage.show([{ type: 'hit', ...on }])
+    this.flash = 1
+    hall.run.freeze = 0.055
+  }
+  draw(dt) {
+    const { boss } = hall
+    this.flash *= Math.exp(-dt * 12)
+    boss.place(this.x + Math.sin(this.at * 120) * 0.05 * this.flash, this.z, this.facing)
+    boss.lights.uBright.value = 0.95 + this.flash * 1.6
+    hall.draw(dt)
+  }
+}
+
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const to = (a, b) => { const l = far(a, b) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l } }
+/** Goes round the boss to one of its flanks, then strikes for as long as it is told to. */
+const punish = (b, side) => {
+  const spot = b.ahead(-0.2, side * 2.5)
+  return far(b.hero, spot) > 0.5 && far(b.hero, b) > 2.75 ? { move: to(b.hero, spot) } : { attack: true }
+}
+
+const BOUTS = {
+  // Two blows ring off the door. Then it lifts the door, and the hero dashes out of the ring and comes back in.
+  knock: { boss: [1.4, 0.4], hero: [-1.6, -0.9], long: 5.2, plan: [['stand', 0.95], ['knock'], ['stand', 9]], play(b) {
+    if (b.doing === 'stand' && b.i === 0) return { attack: b.at > 0.12 && b.at < 0.5 }
+    if (b.doing !== 'knock') return b.t < 0.35 ? { attack: true } : { move: b.t < 1 ? dir(-1, -0.3) : { x: 0, z: 0 } }
+    if (b.t < 0.72) return {}
+    if (b.t < 1.02) return { move: dir(-1, -0.45), dash: b.t < 0.76 }
+    if (b.t < 1.3) return {}
+    return far(b.hero, b) > 2.9 ? { move: to(b.hero, b) } : { attack: true }
+  } },
+  // It squares up behind the door from across the hall. The hero steps out of the lane, lets it pass, and catches it from behind.
+  charge: { boss: [-6.4, -0.4], hero: [2.2, -1.2], long: 5, plan: [['walk', 0.7], ['charge'], ['stand', 9]], play(b) {
+    if (b.doing === 'walk') return {}
+    if (b.doing === 'charge') {
+      if (b.t < 0.72) return {}
+      if (b.t < 1.24) return { move: dir(-0.12, -1) }
+      if (b.t < 1.62) return {}
+      return far(b.hero, b) > 2.7 ? { move: to(b.hero, b.ahead(-1)) } : { attack: b.t < 3 }
+    }
+    return b.t < 0.7 ? { move: dir(-0.8, -0.6) } : {}
+  } },
+  // The mark follows the hero and stops. One step out of it, and the door is stuck in the floor.
+  wedge: { boss: [-3.2, 1], hero: [0.6, -0.6], long: 6, plan: [['stand', 0.4], ['wedge'], ['stand', 9]], play(b) {
+    if (b.doing === 'stand') return b.i ? (b.t < 0.5 ? { move: dir(0.6, -0.8) } : {}) : { move: dir(0.3, 0.5) }
+    if (b.t < 0.5) return { move: dir(0.25, 1) }
+    if (b.t < 0.98) return {}
+    if (b.t < 1.42) return { move: dir(0.35, -1) }
+    if (b.t < 3.55) return punish(b, -1)
+    return { move: dir(0.5, -1), dash: b.t < 3.62 }
+  } },
+}
+
+window.clip = async (id, fps = 60) => {
+  const { long, ...rest } = BOUTS[id]
+  const bout = new Bout(rest)
+  const game = document.querySelector('canvas')
+  const film = new Film(game.width, game.height, fps)
+  for (let n = 0; n < long * fps; n++) {
+    for (let k = 0; k < 120 / fps; k++) bout.tick(STEP)
+    bout.draw(1 / fps)
+    await film.add(game)
+  }
+  return film.done()
+}
+/** The same fight as a sheet of moments, to judge its poses by. */
+window.strip = (id, times, cols, W, H) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: W * cols, height: H * Math.ceil(times.length / cols) })
+  const g = canvas.getContext('2d')
+  const game = document.querySelector('canvas')
+  const bout = new Bout(BOUTS[id])
+  g.font = '16px monospace'
+  g.fillStyle = '#fff'
+  let n = 0
+  times.forEach((time, i) => {
+    for (; n < time * 60; n++) { bout.tick(STEP); bout.tick(STEP); bout.draw(1 / 60) }
+    const [x, y] = hall.spot((bout.x + bout.hero.x) / 2, (bout.z + bout.hero.z) / 2)
+    const [cx, cy] = [(i % cols) * W, Math.floor(i / cols) * H]
+    g.drawImage(game, Math.round(x - W / 2), Math.round(y - H * 0.66), W, H, cx, cy, W, H)
+    g.fillText(`${time.toFixed(2)}  ${bout.doing} ${bout.t.toFixed(2)}`, cx + 8, cy + 18)
+  })
+  return canvas.toDataURL()
+}

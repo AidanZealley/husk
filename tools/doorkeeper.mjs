@@ -20,8 +20,18 @@ await page.addScriptTag({ content: output[0].code })
 const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
 const ids = [...which]
 if (what === 'rough') {
-  await save('rough-close.png', await page.evaluate((ids) => close(ids, 640, 640, [{ angle: 0.5 }, { angle: -1.2 }, { angle: 2.6 }, { angle: 0.5, at: ['knock', 1.0], tall: 6.4 }, { angle: 0.9, at: ['wedge', 1.7], tall: 6.4 }]), ids))
+  await save('rough-close.png', await page.evaluate((ids) => close(ids, 640, 640, [{ angle: 0.5, tall: 6 }, { angle: -1.2, tall: 6 }, { angle: 2.6, tall: 6 }, { angle: 0.9, at: ['wedge', 1.7], tall: 6 }]), ids))
   await page.evaluate(() => open_())
   for (const id of ids) await save(`rough-play-${id}.png`, await page.evaluate((id) => inPlay(id, 640, 560, [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.85, does: 'walk', t: 0.1 }, { facing: 0.2, does: 'knock', t: 1.02 }]), id))
+}
+if (what.startsWith('strip')) {
+  const id = what.split('-')[1]
+  await page.evaluate(() => open_())
+  const [from, gap] = { knock: [0.3, 0.17], charge: [0.7, 0.17], wedge: [0.5, 0.22] }[id]
+  await save(`strip-${id}.png`, await page.evaluate(([id, times]) => strip(id, times, 5, 700, 560), [id, Array.from({ length: 20 }, (_, i) => from + i * gap)]))
+}
+if (['knock', 'charge', 'wedge'].includes(what)) {
+  await page.evaluate(() => open_())
+  await save(`doorkeeper-${what}.mp4`, await page.evaluate((id) => clip(id), what))
 }
 await browser.close()

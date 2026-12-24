@@ -2,19 +2,19 @@ import * as THREE from 'three'
 import { arms, hands, type Limbs, slowIn, slowOut, v } from '../foes/kit'
 import { forge } from '../gear/forge'
 import { facet, SIDES } from '../gear/kit'
-import { box, part } from '../parts'
+import { part } from '../parts'
 import { mix, smooth } from '../rig'
 import { type Beat, type Look, pose, STILL } from './figure'
-import { bar, slab } from './shapes'
+import { slab } from './shapes'
 
 /** Tall and robed, with a stag's skull, and antlers that meet over its head in the shape of the gate it keeps. Its one big mark is a key as tall as itself. */
-const LIMBS: Limbs = { thigh: 1, shin: 1, upper: 0.98, fore: 1.06, hip: 0.3, shoulder: [0.74, 0.86, 0.02], neck: [0, 1.06, 0.34], knee: v(0, 0, 1), elbow: v(1, -0.3, -0.5) }
+const LIMBS: Limbs = { thigh: 1, shin: 1, upper: 0.98, fore: 1.06, hip: 0.3, shoulder: [0.92, 0.92, 0.02], neck: [0, 1.02, 0.5], knee: v(0, 0, 1), elbow: v(1, -0.3, -0.5) }
 const JOINTS = ['hips', 'chest', 'head', 'skirt', 'hem', 'upperR', 'upperL', 'foreR', 'foreL', 'key'] as const
 
 // `swing` and `tip` say how far the hem has been left behind. The key's `d` is where the right hand holds it.
 const REST = pose(STILL, {
-  hipY: 2.36, lean: 0.12, nod: 0.24, twist: 0.1, ...hands(0.9, 2.2, 0.86), lx: 0.62, ly: 2.02, lz: 0.98,
-  dx: -1.2, dy: 2.55, dz: 0.78, dpitch: 0.03, dyaw: 0.4, heat: 0.8,
+  hipY: 2.36, lean: 0.12, nod: 0.24, twist: 0.1, ...hands(0.9, 2.2, 0.86), lx: 0.9, ly: 1.95, lz: 1.05,
+  dx: -1.5, dy: 2.5, dz: 0.8, dpitch: 0.03, dyaw: 0.3, heat: 0.8,
 })
 const HIGH = pose(REST, { hipY: 2.74, lean: -0.24, nod: 0.3, twist: 0, dx: -0.24, dy: 4.15, dz: 0.95, dpitch: -0.16, dyaw: 0, grip: 1, tip: -0.12, heat: 1.2 })
 const STRUCK = pose(REST, { hipY: 1.86, lean: 0.62, nod: 0.5, twist: 0, dx: -0.14, dy: 2.2, dz: 1.44, dpitch: 0.06, dyaw: 0, grip: 1, tip: 0.1 })
@@ -52,11 +52,11 @@ const FREE = v()
 
 export const ferryman: Look<(typeof JOINTS)[number]> = {
   name: 'The Turnkey',
-  size: 1.05,
+  size: 1.08,
   joints: JOINTS,
   limbs: ['upperR', 'upperL', 'foreR', 'foreL'],
   // `cloth` is the shroud, `glass` the lighter shroud over it, `body` the dark inside the hood, `trim` the mantle's plates, `alloy` the key, `bone` skull and antler.
-  colors: { body: '#07080c', cloth: '#4d4a44', trim: '#2f3a44', edge: '#6b7d88', alloy: '#5d8fb0', glass: '#8b8271', bone: '#d9cba6', glow: '#bfe9ff', aura: '#bfe9ff' },
+  colors: { body: '#07080c', cloth: '#2f2d2c', trim: '#2a2725', edge: '#47423b', alloy: '#47809a', glass: '#6d6455', bone: '#d9cba6', glow: '#bfe9ff', aura: '#bfe9ff' },
   finish: { glass: 'matte', bone: 'matte', cloth: 'matte' },
   rest: REST,
   stride: 3,
@@ -116,14 +116,15 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
     skirt.loft(p.glass, [[-1700, 420, 200, -1050, 0], [-900, 460, 220, -720, 0], [80, 360, 200, -330, 0]])
     // -------------------------------------------------- body and mantle
     const chest = forge(j.chest)
-    chest.loft(p.cloth, [[-160, 440, 380], [300, 480, 410], [700, 620, 440], [980, 460, 360], [1120, 260, 260]])
-    chest.sweep(p.glow, [[0, 120, 400, 6], [0, 330, 440, 60], [0, 560, 460, 6]])
+    chest.loft(p.cloth, [[-160, 520, 440], [300, 620, 500], [740, 820, 540, -20], [1080, 640, 480, -80], [1260, 300, 300, -60]])
+    chest.sweep(p.glow, [[0, 60, 450, 6], [0, 330, 530, 70], [0, 600, 540, 6]])
+    // The mantle lies in three heavy layers, like wings folded over the shoulders, and rises behind the head.
     for (const s of SIDES) {
-      // The mantle lies in three heavy layers, like wings folded over the shoulders.
-      chest.loft(p.trim, [[80, 200, 420, -80, s * 940, 60], [480, 330, 540, -60, s * 830], [900, 330, 440, -40, s * 620], [1080, 160, 240, -40, s * 460]])
-      chest.loft(p.edge, [[520, 220, 430, -40, s * 1010, 70, 20], [820, 330, 500, -40, s * 840], [1130, 260, 340, -60, s * 560], [1240, 120, 190, -60, s * 400]])
-      chest.loft(p.glass, [[860, 250, 400, 20, s * 740, 90, 40], [1090, 300, 400, -20, s * 560], [1300, 170, 240, -40, s * 330]])
+      chest.loft(p.trim, [[-240, 240, 460, -160, s * 1180, 90], [320, 440, 640, -120, s * 1020], [880, 440, 560, -90, s * 800], [1180, 200, 300, -90, s * 560]])
+      chest.loft(p.edge, [[360, 300, 520, -40, s * 1210, 110, 30], [780, 440, 600, -60, s * 1000], [1190, 340, 430, -100, s * 660], [1360, 150, 220, -120, s * 430]])
+      chest.loft(p.glass, [[800, 320, 480, 40, s * 860, 120, 50], [1100, 390, 480, -40, s * 640], [1370, 230, 300, -110, s * 380], [1500, 1, 2, -160, s * 260]])
     }
+    chest.loft(p.trim, [[-300, 520, 260, -420, 0], [500, 700, 340, -400, 0], [1200, 480, 260, -330, 0], [1420, 1, 2, -260, 0]])
     // -------------------------------------------------- skull and antlers
     const head = forge(j.head), snout = forge(j.head, { blade: true })
     head.loft(p.cloth, [[-330, 330, 290, -190], [20, 370, 360, -170], [280, 310, 330, -170], [440, 130, 200, -190]])
@@ -131,8 +132,10 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
     snout.loft(p.bone, [[-40, 200, 230, 0, 120], [180, 190, 225, 0, 90], [380, 130, 150, 0, 0], [640, 95, 105, 0, -110], [820, 75, 90, 0, -170], [860, 40, 60, 0, -180]])
     snout.loft(p.body, [[560, 40, 60, 0, -40], [760, 40, 55, 0, -110], [872, 20, 40, 0, -150]])
     for (const s of SIDES) {
-      head.loft(p.body, [[60, 60, 90, 250, s * 178], [130, 80, 100, 240, s * 184], [200, 40, 60, 220, s * 170]])
-      head.sweep(p.glow, [[s * 205, 100, 320, 4], [s * 236, 128, 250, 34], [s * 225, 150, 180, 4]])
+      // Deep sockets with a cold light at the back, under a ridge of bone.
+      head.loft(p.body, [[40, 60, 110, 260, s * 178], [120, 84, 130, 250, s * 186], [190, 40, 80, 230, s * 170]])
+      head.loft(p.glow, [[70, 14, 30, 268, s * 262], [110, 26, 44, 266, s * 266], [140, 10, 24, 262, s * 262]])
+      head.sweep(p.bone, [[s * 110, 170, 420, 20], [s * 230, 210, 290, 52], [s * 250, 190, 120, 26]])
       snout.sweep(p.bone, [[s * 60, 330, -150, 34], [s * 60, 560, -200, 30], [s * 40, 720, -230, 0]])
       // Each antler goes out and up, and comes back to meet the other: a pointed arch, like every gate down here.
       head.sweep(p.bone, [[s * 130, 260, 40, 90], [s * 420, 420, -60, 96], [s * 700, 760, -110, 88], [s * 740, 1130, -100, 74], [s * 520, 1500, -60, 58], [s * 60, 1830, -10, 26]])
@@ -140,14 +143,13 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
         head.sweep(p.bone, [[s * x, y, z, r], [s * mix(x, tx, .55), mix(y, ty, .4), mix(z, tz, .6), r * .8], [s * tx, ty, tz, 0]])
     }
     // -------------------------------------------------- arms
-    for (const [k, s] of [['L', 1], ['R', -1]] as const) {
+    for (const k of ['L', 'R'] as const) {
       const upper = forge(j[`upper${k}`]), fore = forge(j[`fore${k}`])
       upper.loft(p.cloth, [[-1020, 210, 230], [-400, 230, 260], [40, 250, 260]])
       // Wide sleeves, and long dark hands.
       fore.loft(p.glass, [[-780, 300, 330, -60, 0, 0, 0], [-420, 230, 250, -20], [20, 210, 230]])
       fore.loft(p.body, [[-1000, 90, 100], [-740, 80, 90]])
       fore.loft(p.bone, [[-1200, 100, 110, -30], [-1130, 135, 140, -20], [-960, 110, 120]])
-      void s
     }
     // -------------------------------------------------- the key
     const { key } = j
@@ -155,11 +157,10 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
     shaft(4.5, 0.095, -0.1)
     for (const y of [-1.3, 1.05]) shaft(0.2, 0.17, y, p.edge)
     // The bit, cut in wards, is heavy enough to be an axe.
-    slab(key, p.alloy, [[0, 0], [0.5, -0.12], [1.02, -0.2], [1.02, 0.22], [0.66, 0.22], [0.66, 0.44], [1.02, 0.44], [1.02, 0.92], [0.5, 0.84], [0, 0.78]], 0.2, 0.05, 1.3, 0)
-    slab(key, p.edge, [[-0.36, 0.1], [0, 0], [0, 0.78], [-0.36, 0.6]], 0.16, -0.04, 1.3, 0)
+    slab(key, p.alloy, [[0, 0.78], [-0.5, 0.86], [-1.04, 0.98], [-1.04, 0.46], [-0.66, 0.46], [-0.66, 0.24], [-1.04, 0.24], [-1.04, -0.24], [-0.5, -0.12], [0, 0]], 0.2, -0.05, 1.3, 0)
+    slab(key, p.edge, [[0.36, 0.6], [0, 0.78], [0, 0], [0.36, 0.1]], 0.16, 0.04, 1.3, 0)
     part(key, facet(new THREE.ConeGeometry(0.17, 0.6, 4)), p.edge, 0, 2.4, 0)
     // The bow, at the foot.
     slab(key, p.alloy, [[-0.34, 0], [0.34, 0], [0.46, -0.32], [0.24, -0.64], [-0.24, -0.64], [-0.46, -0.32]], 0.16, 0, -1.9, 0, [[-0.17, -0.14], [0.17, -0.14], [0.24, -0.32], [0.12, -0.48], [-0.12, -0.48], [-0.24, -0.32]])
   },
 }
-void bar; void box

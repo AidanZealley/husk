@@ -15,8 +15,8 @@ const HOLD = { l: [v(0.1, 0.25, -0.3), v(0.12, -1, -0.24)], r: [v(-0.78, 0.35, -
 const JOINTS = ['hips', 'chest', 'head', 'thighR', 'thighL', 'shinR', 'shinL', 'upperR', 'upperL', 'foreR', 'foreL', 'footR', 'footL', 'door'] as const
 
 const REST = pose(STILL, {
-  hipY: 1.44, hipZ: -0.1, lean: 0.38, nod: -0.12, twist: -0.16, ...hands(1.5, 1.02, 0.62), ...feet(0.66, 0.16, -0.34, 0.3),
-  dx: 1.2, dy: 1.78, dz: 1.06, dyaw: 0.5, dpitch: -0.1, heat: 0.8,
+  hipY: 1.44, hipZ: -0.1, lean: 0.38, nod: -0.2, twist: -0.12, ...hands(1.5, 1.02, 0.62), ...feet(0.66, 0.16, -0.34, 0.3),
+  dx: 1.46, dy: 1.76, dz: 0.94, dyaw: 0.6, dpitch: -0.1, heat: 0.8,
 })
 
 const RAISED = pose(REST, {
@@ -69,7 +69,7 @@ const AXE = pose(REST, {
 })
 const STUCK = pose(REST, {
   ...HAFT, hipY: 1.02, hipZ: 0.34, lean: 0.86, nod: 0.4, twist: 0, ...feet(0.86, 0.16, -0.7, 0.66),
-  dx: 0, dy: 1.42, dz: 1.86, dyaw: 0, dpitch: 1.86, heat: 2.6,
+  dx: 0, dy: 1.42, dz: 2.12, dyaw: 0, dpitch: 1.86, heat: 2.6,
 })
 /** Hauling on the door: the whole body goes back and the door hardly gives. */
 const haul = (k: number) => pose(STUCK, { hipY: 1.02 + k * 0.12, hipZ: 0.34 - k * 0.46, lean: 0.86 - k * 0.5, nod: 0.4 - k * 0.6, dy: 1.42 + k * 0.05, dpitch: 1.86 - k * 0.03, roll: k * 0.06, heat: 2.6 + k * 0.8 })
@@ -159,12 +159,14 @@ export const bull: Look<(typeof JOINTS)[number]> = {
     const chest = forge(j.chest)
     chest.loft(p.body, [[-60, 560, 450], [320, 660, 520, 20], [760, 900, 640, 10], [1080, 960, 640, -40], [1330, 700, 500, -60], [1440, 380, 330, -40]])
     // Two plates over the chest and one on the belly.
-    for (const s of SIDES) chest.scale(p.trim, [[s * 300, 560, 560, 150, 60], [s * 340, 660, 640, 320, 170], [s * 380, 960, 640, 350, 200], [s * 360, 1160, 520, 260, 130]])
+    for (const s of SIDES) chest.scale(p.trim, [[s * 330, 520, 560, 150, 60], [s * 400, 640, 640, 330, 170], [s * 460, 940, 640, 360, 200], [s * 440, 1140, 520, 260, 130]])
     chest.scale(p.edge, [[0, 60, 470, 40, 10], [0, 160, 530, 240, 90], [0, 420, 590, 270, 120], [0, 540, 590, 190, 80]])
     // A bison's hump and mane: big dark locks that lie back over one another.
     chest.loft(p.cloth, [[700, 640, 420, -420, 0, 0, 0], [1100, 780, 520, -380], [1460, 560, 440, -300], [1660, 260, 240, -240], [1700, 1, 2, -240]])
-    for (const [x, y, z, w, long, out] of [[0, 1500, 130, 300, 620, 120], [-420, 1430, 60, 260, 640, 90], [420, 1430, 60, 260, 640, 90], [-720, 1290, -160, 240, 600, 60], [720, 1290, -160, 240, 600, 60]] as const)
-      chest.scale(p.cloth, [[x * 1.12, y - long, z + out + 170, 1, 2], [x * 1.1, y - long * .6, z + out + 160, w * .62, 60], [x * 1.04, y - long * .2, z + out + 60, w, 110], [x, y + 90, z - 90, w * .7, 60]])
+    for (const [x, y, w, long] of [[-640, 1300, 260, 560], [640, 1300, 260, 560], [-330, 1330, 280, 760], [330, 1330, 280, 760], [0, 1290, 300, 940]] as const) {
+      const z = 610 - Math.abs(x) * 0.42
+      chest.scale(p.cloth, [[x * 0.92, y - long, z + 130, 2, 2], [x * 0.96, y - long * 0.6, z + 170, w * 0.66, 90], [x, y - long * 0.22, z + 120, w, 150], [x, y + 110, z - 160, w * 0.8, 110]])
+    }
     // Light shows through the seam down its back, where the door does not cover it.
     chest.sweep(p.glow, [[0, 420, -520, 10], [0, 700, -850, 70], [0, 1100, -915, 80], [0, 1460, -760, 60], [0, 1620, -520, 5]])
     for (const y of [640, 940, 1240]) chest.scale(p.edge, [[0, y - 90, -700, 20, -10], [0, y, -860, 210, -60], [0, y + 90, -820, 160, -40], [0, y + 130, -720, 40, -10]])
@@ -176,17 +178,18 @@ export const bull: Look<(typeof JOINTS)[number]> = {
     // -------------------------------------------------- head
     const head = forge(j.head)
     const snout = forge(j.head, { blade: true })
-    snout.loft(p.cloth, [[-420, 260, 330, 0, 60], [-120, 340, 400, 0, 60], [60, 300, 330, 0, 80]])
-    snout.loft(p.body, [[-60, 270, 300, 0, 60], [200, 250, 280, 0, 30], [430, 190, 200, 0, -50], [620, 180, 205, 0, -100], [730, 130, 160, 0, -110]])
+    snout.loft(p.cloth, [[-460, 300, 380, 0, 60], [-160, 390, 460, 0, 60], [60, 330, 380, 0, 60]])
+    snout.loft(p.body, [[-60, 310, 340, 0, 60], [220, 300, 330, 0, 30], [420, 240, 260, 0, -40], [600, 200, 235, 0, -100]])
+    snout.loft(p.cloth, [[560, 205, 240, 0, -98], [690, 180, 215, 0, -108], [730, 110, 140, 0, -112]])
     // An iron faceplate from the horns to the nose.
-    head.scale(p.trim, [[0, -40, 780, 80, 20], [0, 40, 700, 160, 60], [0, 190, 450, 180, 80], [0, 330, 200, 270, 130], [0, 420, 20, 240, 90], [0, 430, -120, 120, 40]])
-    snout.loft(p.cloth, [[120, 90, 190, 0, -260], [460, 80, 140, 0, -290], [600, 40, 100, 0, -270]])
-    hoop(j.head, p.alloy, 0.15, 0.036, 0, -0.27, 0.74, [0.25, 0, 0], 8)
+    head.scale(p.trim, [[0, 0, 730, 110, 30], [0, 90, 650, 190, 70], [0, 230, 420, 200, 90], [0, 380, 220, 300, 140], [0, 480, 20, 270, 100], [0, 500, -140, 140, 40]])
+    snout.loft(p.cloth, [[60, 110, 250, 0, -270], [440, 100, 200, 0, -320], [590, 60, 150, 0, -310]])
     for (const s of SIDES) {
-      head.sweep(p.glow, [[s * 150, 150, 440, 6], [s * 225, 185, 330, 40], [s * 290, 220, 190, 6]])
-      head.sweep(p.trim, [[s * 120, 200, 480, 20], [s * 230, 260, 320, 62], [s * 310, 290, 120, 30]])
-      head.sweep(p.bone, [[s * 220, 270, 0, 130], [s * 520, 330, -20, 135], [s * 800, 440, 60, 105], [s * 930, 650, 210, 66], [s * 900, 900, 370, 0]])
-      head.loft(p.trim, [[190, 150, 150, 0, s * 420], [440, 160, 160, -10, s * 430]])
+      head.sweep(p.glow, [[s * 170, 170, 440, 6], [s * 262, 200, 320, 44], [s * 330, 240, 180, 6]])
+      // The brow comes down over the eye, so it scowls from every side.
+      head.sweep(p.trim, [[s * 90, 210, 540, 24], [s * 250, 296, 350, 84], [s * 370, 360, 110, 50]])
+      head.sweep(p.bone, [[s * 260, 330, -20, 165], [s * 620, 370, -60, 168], [s * 960, 470, 30, 135], [s * 1110, 700, 240, 86], [s * 1060, 1010, 450, 0]])
+      head.loft(p.trim, [[190, 190, 190, -20, s * 480], [540, 200, 200, -40, s * 500]])
       head.scale(p.body, [[s * 560, -10, -140, 10, 10], [s * 480, 90, -120, 110, 40], [s * 330, 160, -100, 90, 30]])
     }
 
@@ -207,7 +210,7 @@ export const bull: Look<(typeof JOINTS)[number]> = {
       fore.loft(p.trim, [[-880, 240, 250, 0, 0, 0, 0], [-560, 300, 310, 0], [-260, 300, 310, 0, 0, 0, 60], [-180, 250, 260]])
       // A fist: one block, and a thumb across it.
       fore.loft(p.body, [[-1290, 190, 170, -20], [-1220, 240, 220, -20], [-1010, 240, 220], [-880, 170, 170]])
-      fore.loft(p.cloth, [[-1200, 70, 90, -150, -s * 170], [-1010, 90, 100, -130, -s * 200], [-940, 60, 70, -90, -s * 180]])
+      fore.loft(p.body, [[-1200, 70, 90, -150, -s * 170], [-1010, 90, 100, -130, -s * 200], [-940, 60, 70, -90, -s * 180]])
     }
 
     // -------------------------------------------------- the door

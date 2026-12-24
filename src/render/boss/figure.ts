@@ -73,7 +73,7 @@ export class Figure {
   readonly now: Stance
   /** Its own, because the hero's temper must not polish the boss. */
   readonly lights = {
-    uPolish: { value: 0.2 }, uBright: { value: 0.95 }, uGlow: { value: 1 }, uShimmer: { value: 0 }, uBurn: { value: 0 },
+    uPolish: { value: 0 }, uBright: { value: 0.95 }, uGlow: { value: 1 }, uShimmer: { value: 0 }, uBurn: { value: 0 },
     uTint: { value: new THREE.Color() }, uSeam: { value: new THREE.Color() },
   }
 

@@ -18,5 +18,5 @@ export const ATTACKS: Record<AttackId, { hits: number; lasts: number; warn: { sh
   /** Runs behind the door. Step out of its path. */
   charge: { hits: 1.14, lasts: 3.1, warn: { shape: 'lane', length: 10, width: 3, time: 0.76 } },
   /** Follows the hero, stops, then falls there and sticks. Step out, then strike. */
-  wedge: { hits: 1.36, lasts: 4.4, warn: { shape: 'round', reach: 2.1, ahead: 3.7, locks: 0.8 } },
+  wedge: { hits: 1.36, lasts: 4.4, warn: { shape: 'round', reach: 2.1, ahead: 4.1, locks: 0.8 } },
 }

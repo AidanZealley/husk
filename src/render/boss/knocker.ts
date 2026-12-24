@@ -17,13 +17,13 @@ const JOINTS = ['rump', 'chest', 'neck', 'head', 'jaw', 'ring', 'tail', 'tuft', 
 // Its hands are its front paws. `hipY` is the height of the shoulders, `tip` opens the jaw, `swing` and `el` move the tail, and `dpitch` swings the ring.
 const REST = pose(STILL, { hipY: 1.72, lean: 0.03, nod: 0.12, ...hands(0.6, 0.13, 1), ...feet(0.6, 0.12, -1.5, -1.15), rz: 0.78, tip: 0.42, el: 0.5, heat: 0.8 })
 
-const REAR = pose(REST, { hipY: 2.75, hipZ: -0.75, lean: -0.95, nod: -0.25, rx: -0.74, ry: 2.65, rz: 0.75, lx: 0.74, ly: 2.95, lz: 0.6, ...feet(0.72, 0.12, -1.35, -1.05), dpitch: -0.5, el: 0.1, heat: 1.2 })
+const REAR = pose(REST, { hipY: 2.6, hipZ: -0.62, lean: -0.78, nod: -0.05, rx: -0.8, ry: 2.35, rz: 1.1, lx: 0.86, ly: 2.75, lz: 0.95, ...feet(0.72, 0.12, -1.35, -1.05), dpitch: -0.5, el: 0.1, heat: 1.2 })
 const DOWN = pose(REST, { hipY: 1.24, hipZ: 0.1, lean: 0.24, nod: 0.36, ...hands(0.82, 0.13, 1.35), ...feet(0.72, 0.12, -1.35, -1.1), dpitch: 0.3, el: 1, heat: 1 })
 const KNOCK: Beat[] = [
   [0, REST],
   [0.34, pose(REST, { hipY: 1.38, hipZ: -0.25, lean: 0.16, nod: 0.3, ...hands(0.62, 0.13, 0.86) })],
   [0.9, REAR, slowOut],
-  [1.06, pose(REAR, { hipY: 2.84, hipZ: -0.82, lean: -1.04, ry: 2.8, ly: 3.1, dpitch: -0.8 })],
+  [1.06, pose(REAR, { hipY: 2.7, hipZ: -0.7, lean: -0.86, ry: 2.5, ly: 2.9, dpitch: -0.8 })],
   [1.2, DOWN, slowIn],
   [1.36, pose(DOWN, { hipY: 1.34, nod: 0.2, dpitch: -0.2 }), slowOut],
   [1.8, pose(DOWN, { hipY: 1.28, dpitch: 0 })],
@@ -63,7 +63,7 @@ export const knocker: Look<(typeof JOINTS)[number]> = {
   joints: JOINTS,
   limbs: ['armR', 'armL', 'wristR', 'wristL', 'thighR', 'thighL', 'shinR', 'shinL', 'heelR', 'heelL'],
   // `body` is the hide, `cloth` the dark under the mane, `trim` the mane's plates, `edge` its lit front row, `alloy` the ring, `bone` tooth and claw.
-  colors: { body: '#27313f', cloth: '#0e1118', trim: '#5a4022', edge: '#8d6a35', alloy: '#d3a04a', glass: '#39475a', bone: '#d6c7a2', glow: '#ffe08a', aura: '#ffe08a' },
+  colors: { body: '#282d3b', cloth: '#0e1118', trim: '#5a4022', edge: '#8d6a35', alloy: '#d3a04a', glass: '#3c4456', bone: '#d6c7a2', glow: '#ffe08a', aura: '#ffe08a' },
   finish: { glass: 'matte', bone: 'matte', cloth: 'matte', body: 'matte' },
   rest: REST,
   stride: 3.4,
@@ -95,7 +95,9 @@ export const knocker: Look<(typeof JOINTS)[number]> = {
     neck.updateMatrix()
     head.position.set(0, 0.1, 0.42).applyMatrix4(neck.matrix)
     head.rotation.set(p.nod, p.yaw + p.look + p.twist * 0.3, p.cock, 'YXZ')
+    head.scale.setScalar(1.2)
     head.updateMatrix()
+    jaw.scale.setScalar(1.2)
     jaw.position.set(0, -0.2, 0.12).applyMatrix4(head.matrix)
     jaw.rotation.set(p.nod + p.tip, p.yaw + p.look, p.cock, 'YXZ')
     // The ring hangs straight down from the teeth, whatever the head does.
@@ -145,22 +147,21 @@ export const knocker: Look<(typeof JOINTS)[number]> = {
         j.neck.add(mesh)
       }
     }
-    leaves(9, p.trim, 330, 1240, 300, -60, 420, 0)
-    leaves(9, p.edge, 240, 900, 240, 200, 300, 0.5)
+    leaves(9, p.trim, 330, 1420, 350, -80, 460, 0)
+    leaves(9, p.edge, 280, 1060, 290, 190, 320, 0.5)
 
     // -------------------------------------------------- head
     const head = forge(j.head), snout = along(j.head)
-    snout.loft(p.body, [[-160, 330, 360, 0, 40], [120, 350, 380, 0, 60], [340, 270, 320, 0, 20], [600, 210, 270, 0, -30], [760, 180, 240, 0, -40], [800, 110, 170, 0, -40]])
-    head.scale(p.edge, [[0, 60, 840, 150, 40], [0, 170, 760, 170, 70], [0, 270, 460, 140, 60], [0, 420, 260, 210, 90], [0, 500, 40, 160, 80], [0, 520, -80, 60, 30]])
-    snout.loft(p.cloth, [[700, 90, 130, 0, 60], [830, 70, 110, 0, 50], [850, 30, 50, 0, 40]])
+    snout.loft(p.body, [[-160, 330, 360, 0, 40], [120, 350, 380, 0, 60], [320, 300, 370, 0, 10], [560, 240, 330, 0, -40], [690, 210, 300, 0, -50], [740, 120, 200, 0, -50]])
+    head.scale(p.edge, [[0, 50, 780, 170, 40], [0, 170, 690, 200, 80], [0, 280, 440, 180, 80], [0, 420, 260, 250, 110], [0, 500, 40, 160, 80], [0, 520, -80, 60, 30]])
+    snout.loft(p.cloth, [[640, 90, 160, 0, 60], [780, 76, 140, 0, 50], [800, 30, 60, 0, 40]])
     forge(j.jaw, { blade: true }).loft(p.body, [[-120, 120, 300, 0, -60], [280, 110, 240, 0, -60], [560, 100, 200, 0, -40], [640, 50, 130, 0, -30]])
     snout.loft(p.cloth, [[0, 110, 270, 0, -210], [560, 80, 190, 0, -190]])
     for (const s of SIDES) {
       head.sweep(p.glow, [[s * 130, 210, 430, 6], [s * 230, 235, 350, 44], [s * 310, 270, 200, 6]])
       head.sweep(p.edge, [[s * 90, 270, 500, 30], [s * 240, 330, 340, 74], [s * 350, 360, 120, 40]])
       // Fangs that close in front of the ring.
-      head.sweep(p.bone, [[s * 200, -90, 640, 62], [s * 215, -260, 670, 44], [s * 200, -430, 640, 0]])
-      head.sweep(p.bone, [[s * 100, -120, 740, 34], [s * 100, -230, 745, 0]])
+      head.sweep(p.bone, [[s * 250, -90, 600, 66], [s * 265, -270, 630, 46], [s * 250, -460, 600, 0]])
       forge(j.jaw).sweep(p.bone, [[s * 160, 0, 500, 46], [s * 180, 160, 520, 30], [s * 170, 260, 500, 0]])
       // Cheeks: broad, as cats' are.
       snout.loft(p.glass, [[300, 150, 120, -s * 0, -60], [460, 170, 130, 0, -70], [680, 120, 90, 0, -80]])
@@ -189,4 +190,3 @@ export const knocker: Look<(typeof JOINTS)[number]> = {
     }
   },
 }
-void slowIn
