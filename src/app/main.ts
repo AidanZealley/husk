@@ -273,8 +273,8 @@ addEventListener('keydown', (e) => {
 })
 // A controller that runs flat or drops out should not cost the run.
 addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot && controls.device === 'pad') setMode('paused') })
-// A run begun with a controller may start silent, because browsers want a click or a key before any sound.
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.wake())
+// A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
 const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', bag: '#bag', dead: '#dead', done: '#done' }
 function usePad(now: number) {

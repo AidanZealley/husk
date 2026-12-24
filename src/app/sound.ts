@@ -80,9 +80,10 @@ export class Sound {
     void this.ambience?.enter(place.hall)
   }
 
-  /** Carries on once the browser allows it, if it did not at the start. */
+  /** Carries on once the browser allows it, if it did not at the start. An iPhone also interrupts sound for a call or another app, which is a state of its own. */
   wake() {
-    if (this.ctx?.state === 'suspended') void this.ctx.resume()
+    // Refused while a call goes on. The next press asks again.
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
   }
 
   setVolume(v: number) {
