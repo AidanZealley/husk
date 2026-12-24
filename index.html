@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Husk</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23110d1f' d='M0 0h8v8H0z'/><path fill='%23f38335' d='M2 1h4v1H2zM1 2h6v3H1zM2 5h4v2H2z'/><path fill='%23110d1f' d='M2 3h1v1H2zM5 3h1v1H5zM3 6h2v1H3z'/></svg>">
+<link rel="stylesheet" href="/src/app/base.css">
 <link rel="stylesheet" href="/src/app/style.css">
 </head>
 <body data-mode="title">
@@ -25,7 +26,7 @@
 <main id="title">
   <h1>Husk</h1>
   <p>The gods were machines. They are dead, and their congregation is not.</p>
-  <div class="choice"><button id="begin" class="big">Descend</button><button class="armoury big quiet">Armoury</button><button id="speed">Run speed test (25s)</button></div>
+  <div class="choice"><button id="begin" class="big">Descend</button><button class="armoury big quiet">Armoury</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd>WASD</dd></div>
     <div><dt>Attack</dt><dd>Left click</dd></div>
@@ -53,7 +54,7 @@
   <h2>Earlier looks</h2>
   <div id="earlier" class="choice"></div>
   <div id="scene"><div id="halls" class="choice" role="group" aria-label="Place"></div><div id="view" class="choice" role="group" aria-label="View"></div></div>
-  <small>Drag to turn.</small>
+  <small>Drag to turn. The <a href="/gear.html">gear gallery</a> shows one set at a time and works on a phone.</small>
 </section>
 
 <section id="options" class="panel" aria-label="Options">

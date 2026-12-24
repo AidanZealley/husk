@@ -1,0 +1,21 @@
+import type { ArenaId } from '../sim/arenas'
+
+/** What both pages, the game and the gear gallery, are built with. */
+export const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
+type Props = { textContent?: string; className?: string; type?: string; min?: string; max?: string; step?: string; onclick?: () => void }
+export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: (Node | string)[]) => {
+  const e = document.createElement(tag)
+  Object.assign(e, props)
+  e.append(...kids)
+  return e
+}
+
+export const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds' }
+
+/** Saves a note for the next session to read. False if it did not arrive. */
+export const post = (body: object) =>
+  fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, build: __VERSION__ }) }).then((r) => r.ok, () => false)
+
+/** Whether the live build is newer than this page. */
+export const stale = () =>
+  fetch('/version.json', { cache: 'no-store' }).then((r) => r.json(), () => null).then((v) => !!v && v.version !== __VERSION__)

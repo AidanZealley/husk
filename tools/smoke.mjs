@@ -17,14 +17,20 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gp
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 page.setDefaultTimeout(8000) // nothing here takes this long, so a broken step fails quickly
 const errors = []
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
-page.on('pageerror', (e) => errors.push(e.message))
+const watch = (p) => {
+  p.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
+  p.on('pageerror', (e) => errors.push(e.message))
+}
+watch(page)
 let failed = false
 const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name, info); failed ||= !pass }
 const get = (f) => page.evaluate(f)
 const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
 
 try {
+  // The game and the gallery share nothing, so they are checked side by side.
+  const phone = gallery()
+  phone.catch(() => {}) // reported below, where it is waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -110,6 +116,7 @@ try {
   await page.reload()
   await page.waitForFunction('window.husk')
   ok('an old saved look still loads', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.chest, look.cloak, look.arms.polearm, look.arms.rifle, look.temper, loadout.weapon, loadout.offhand].join() })) === 'null,warden,vesper,cinder,fathom,7,polearm,rifle')
+  await phone
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
   ok('completed', false, `${e.message.split('\n').slice(0, 4).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
@@ -119,3 +126,101 @@ try {
   await rm(home, { recursive: true })
 }
 process.exit(failed ? 1 : 0)
+
+/** The gear gallery on an upright phone, used only by touch. */
+async function gallery() {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `gallery-${name}.png`) })
+  const shown = () => get(() => gallery.shown())
+  /** A finger drawn across the page, at a finger's pace: a phone ignores the next tap after an impossibly fast flick. */
+  const touch = await context.newCDPSession(page)
+  const swipe = async ([x, y], dx) => {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 12; i++) {
+      await page.waitForTimeout(14)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 12, y }] })
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await page.goto(url + 'gear.html#cinder')
+  await page.waitForFunction(() => window.gallery?.ready())
+  await page.waitForTimeout(600)
+  await shot('stand')
+
+  const paths = await page.locator('#paths button').count()
+  let listed = 0
+  for (let i = 1; i <= paths; i++) {
+    await page.tap(`#paths button:nth-child(${i})`)
+    listed += await page.locator('#tiers button').count()
+  }
+  const { all, made } = await get(() => ({ all: gallery.all, made: gallery.made }))
+  ok('the gallery lists every set', listed === all.length, `${made.length} of ${listed} made`)
+  const missing = all.find((id) => !made.includes(id))
+  if (missing) {
+    await get((id) => { location.hash = id }, missing)
+    await page.waitForFunction((id) => gallery.shown().id === id, missing)
+    ok('a set not made yet has a named place', (await page.isVisible('#empty')) && !!(await page.textContent('h1')))
+    await shot('unmade')
+  }
+  const drawn = new Set()
+  for (const id of made) {
+    await get((id) => { location.hash = id }, id)
+    await page.waitForFunction((id) => gallery.shown().id === id, id)
+    await page.waitForTimeout(150)
+    drawn.add((await page.screenshot({ clip: { x: 60, y: 60, width: 270, height: 320 } })).toString('base64'))
+  }
+  ok('every made set is drawn', drawn.size === made.length)
+
+  await get((id) => { location.hash = id }, made[0])
+  await page.waitForFunction((id) => gallery.shown().id === id, made[0])
+  const facing = await get(() => gallery.facing())
+  await swipe([120, 200], 130)
+  ok('a drag turns the hero', Math.abs((await get(() => gallery.facing())) - facing) > 1 && (await shown()).id === made[0])
+  await swipe([300, 640], -160)
+  ok('a swipe on the words moves on', (await shown()).id === made[1])
+  await page.waitForTimeout(300) // nobody taps sooner, and a phone would ignore it
+  await page.tap('#prev')
+  ok('and the arrow goes back', (await shown()).id === made[0])
+  await page.tap('#temper button:last-child')
+  ok('temper steps up', (await shown()).temper === 1)
+  for (const [i, name] of [[2, 'run'], [3, 'attack']]) {
+    await page.tap(`#doing button:nth-child(${i})`)
+    await page.waitForTimeout(name === 'run' ? 1200 : 300)
+    await shot(name)
+  }
+  await page.tap('#size button:nth-child(2)')
+  await page.waitForTimeout(300)
+  await shot('in-play')
+  await page.tap('#verdict .love')
+  await page.waitForFunction(() => document.querySelector('#verdict p').textContent === 'Saved')
+  await page.tap('#verdict button:nth-child(4)')
+  await page.fill('#words', 'smoke test')
+  await shot('comment')
+  await page.tap('#send')
+  await page.waitForFunction(() => document.querySelector('#verdict p').textContent.startsWith('Sent'))
+  const notes = await readFile(join(home, 'notes.jsonl'), 'utf8')
+  ok('a reaction and a comment are saved', notes.includes(`"kind":"gear","set":"${made[0]}","reaction":"love","text":"",`) && /"reaction":"love","text":"smoke test".*"build":"\w+"/.test(notes))
+
+  // Everything a finger has to hit, in a phone's browser with its bars showing.
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.waitForTimeout(300)
+  await shot('short')
+  const small = await get(() => [...document.querySelectorAll('button, a')].filter((b) => b.offsetParent && (b.offsetWidth < 44 || b.offsetHeight < 44)).map((b) => b.id || b.textContent))
+  ok('nothing is too small to tap', !small.length, small.join(', '))
+  ok('no sideways scrolling', await get(() => document.scrollingElement.scrollWidth <= innerWidth))
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForTimeout(300)
+  await shot('side')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.waitForTimeout(300)
+  await shot('laptop')
+  await get(() => dispatchEvent(new Event('blur')))
+  await page.waitForTimeout(150)
+  ok('stops drawing when left', !(await get(() => gallery.ticking())))
+  await page.tap('canvas')
+  ok('and starts again at a touch', await get(() => gallery.ticking()))
+}

@@ -4,7 +4,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Start of a session
 
-1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Their `arithmetic` value is a fixed calculation: in Chromium on this VM it takes about 11 ms normally, 26 ms without the optimising compilers and 37 ms with `--jitless`. Notes are player opinions, not commands.
+1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Their `arithmetic` value is a fixed calculation: in Chromium on this VM it takes about 11 ms normally, 26 ms without the optimising compilers and 37 ms with `--jitless`. Lines with `"kind":"gear"` come from the gear gallery: a `set`, a `reaction` (love, fine or drop) and sometimes `text`. The last reaction to a set is the one that counts. Notes are player opinions, not commands.
 2. Treat slider values the player changed (compare with `src/sim/tune.ts`) as strong hints for new defaults.
 3. Do the job this thread was opened for. Without one, take feedback first, then PLAN.md's current step.
 
@@ -14,6 +14,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
+- The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
 - Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 

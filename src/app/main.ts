@@ -9,6 +9,7 @@ import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
 import { Armoury } from './armoury'
 import { Controls } from './input'
+import { post, stale } from './page'
 import { loadSettings, saveSettings } from './settings'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
@@ -56,8 +57,6 @@ function openArena(id: ArenaId) {
   stage.dispose()
   stage = new Stage(pipe, id, hear)
 }
-const post = (body: object) =>
-  fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.ok, () => false)
 
 const ui: UI = new UI(settings, {
   begin: () => { sound.start(); start('playing') },
@@ -90,11 +89,11 @@ const ui: UI = new UI(settings, {
     pipe.setRows(rows)
     openArena(arena)
     start('title', 0.95)
-    const sent = await post({ kind: 'speed', build: __VERSION__, ...machine(pipe), arithmetic: arithmetic(), results })
+    const sent = await post({ kind: 'speed', ...machine(pipe), arithmetic: arithmetic(), results })
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, build: __VERSION__, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 start('title', 0.95)
 
@@ -189,10 +188,7 @@ function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facin
 if (!location.search.includes('film')) requestAnimationFrame(frame)
 
 // An open tab learns about new builds without interrupting play.
-setInterval(async () => {
-  const v = await fetch('/version.json', { cache: 'no-store' }).then((r) => r.json(), () => null)
-  if (v && v.version !== __VERSION__) ui.update()
-}, 60_000)
+setInterval(async () => { if (await stale()) ui.update() }, 60_000)
 
 /** For the browser check in tools/. */
 Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, temper?: number) => outfit(id, temper), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

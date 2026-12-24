@@ -53,7 +53,8 @@ export class Stage {
   private look = PLAIN
   private wields = STARTER
 
-  constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void) {
+  /** With `later`, nothing is compiled or drawn yet, so that `pipe.compile` can do it without a pause. */
+  constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void, later = false) {
     const w = (this.world = WORLDS[id])
     pipe.setLook(w.look)
     this.built = w.build(this.scene)
@@ -99,7 +100,7 @@ export class Stage {
     // One frame with everything visible compiles every shader now, not during the first fight.
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
-    pipe.render(this.focus, 0)
+    if (!later) pipe.render(this.focus, 0)
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {

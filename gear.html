@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0814">
+<title>Husk gear</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23110d1f' d='M0 0h8v8H0z'/><path fill='%23f38335' d='M2 1h4v1H2zM1 2h6v3H1zM2 5h4v2H2z'/><path fill='%23110d1f' d='M2 3h1v1H2zM5 3h1v1H5zM3 6h2v1H3z'/></svg>">
+<link rel="stylesheet" href="/src/app/base.css">
+<link rel="stylesheet" href="/src/app/gallery.css">
+</head>
+<body class="gallery">
+<main>
+  <section id="show" aria-label="The hero">
+    <canvas aria-label="The hero wearing the set. Drag to turn, pinch to zoom."></canvas>
+    <div id="empty" hidden><b></b><p>Not made yet</p></div>
+    <p id="hint" role="status">Getting ready</p>
+    <a id="play" href="/">Play Husk</a>
+    <button id="fresh" hidden>New gear. Refresh</button>
+    <div id="poses"><div id="doing" class="choice" role="group" aria-label="What the hero does"></div><div id="size" class="choice" role="group" aria-label="Size"></div></div>
+  </section>
+  <section id="sheet">
+    <nav aria-label="Sets"><div id="paths" role="group" aria-label="Path"></div><div id="tiers" role="group" aria-label="Set"></div></nav>
+    <div id="about">
+      <header><button id="prev" aria-label="Previous made set">&lt;</button><div><h1></h1><p id="rung"></p></div><button id="next" aria-label="Next made set">&gt;</button></header>
+      <p id="idea"></p>
+      <div id="temper"><button aria-label="Less temper">-</button><p role="status"><b></b><i></i></p><button aria-label="More temper">+</button></div>
+      <div id="weapons" class="choice" role="group" aria-label="Weapon"></div>
+      <div id="offhands" class="choice" role="group" aria-label="Off-hand"></div>
+      <dl id="pieces"></dl>
+      <h2>Place</h2>
+      <div id="places" class="choice" role="group" aria-label="Place"></div>
+    </div>
+  </section>
+  <footer id="verdict" role="group" aria-label="What do you think of this set?"></footer>
+</main>
+<dialog id="note" aria-labelledby="note-title">
+  <form method="dialog">
+    <label for="words"><h2 id="note-title"></h2></label>
+    <textarea id="words" rows="3" placeholder="The shoulders are great. The helm is too plain."></textarea>
+    <div><button type="button" id="cancel">Cancel</button><button id="send">Send</button></div>
+    <p role="status"></p>
+  </form>
+</dialog>
+<script type="module" src="/src/app/gallery.ts"></script>
+</body>
+</html>

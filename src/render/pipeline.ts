@@ -58,6 +58,7 @@ export class Pipeline {
   /** Turned off one at a time by the speed test, to find what a machine struggles with. */
   readonly enabled = { mirror: true, lampShadow: true, bloom: true }
   private rows = 360
+  private play = PLAY_HEIGHT
   private height = PLAY_HEIGHT
   private scale = 1
   private w = 1
@@ -151,8 +152,10 @@ export class Pipeline {
     addEventListener('resize', () => this.resize())
   }
 
-  setRows(rows: number) {
+  /** `play` is how many world units the canvas shows at the size things have in play, which is fewer when it fills less than the window. */
+  setRows(rows: number, play = PLAY_HEIGHT) {
     this.rows = rows
+    this.play = play
     this.resize()
   }
 
@@ -180,8 +183,9 @@ export class Pipeline {
 
   private resize() {
     const dpr = devicePixelRatio
-    const cw = Math.max(1, Math.round(innerWidth * dpr))
-    const ch = Math.max(1, Math.round(innerHeight * dpr))
+    const { clientWidth, clientHeight } = this.renderer.domElement
+    const cw = Math.max(1, Math.round(clientWidth * dpr))
+    const ch = Math.max(1, Math.round(clientHeight * dpr))
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(cw, ch, false)
     this.scale = Math.max(1, Math.round(ch / this.rows))
@@ -210,7 +214,7 @@ export class Pipeline {
   zoom(height: number) {
     this.height = height
     // Creases are found from how fast depth changes per pixel, which shrinks as the view does.
-    this.grade.uniforms.zoom.value = PLAY_HEIGHT / height
+    this.grade.uniforms.zoom.value = this.play / height
     const texel = this.texel()
     for (const c of [this.camera, this.mirrorCam]) {
       c.right = (this.w * texel) / 2
@@ -270,6 +274,20 @@ export class Pipeline {
       if (!kinds.has(kind)) kinds.set(kind, [new THREE.MeshDepthMaterial(), new THREE.MeshDistanceMaterial()])
       ;[o.customDepthMaterial, o.customDistanceMaterial] = kinds.get(kind)!
     })
+  }
+
+  /** Compiles every shader without holding up the page, where the browser can. Drawing before it is done waits for the rest. */
+  async compile() {
+    const r = this.renderer
+    // A shader also depends on what it draws into.
+    r.setRenderTarget(this.main)
+    const jobs: Promise<unknown>[] = [r.compileAsync(this.scene, this.camera)]
+    for (const m of [this.bright, this.blur, this.grade, this.blit]) {
+      if (m === this.blit) r.setRenderTarget(null)
+      quad.material = m
+      jobs.push(r.compileAsync(quad, quadCam))
+    }
+    await Promise.all(jobs)
   }
 
   render(focus: THREE.Vector3, time: number) {

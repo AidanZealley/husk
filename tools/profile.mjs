@@ -108,11 +108,8 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
     // Change every piece of gear mid-fight, which must not compile anything.
     const before = bench.links
     const { settings } = husk
-    husk.themes.forEach((id, i) => setTimeout(() => {
-      for (const slot of ['helm', 'chest', 'cloak', 'weapon', 'gun']) settings.look = { ...settings.look, [slot]: id, weaponRank: i % 3, gunRank: i % 3 }
-      settings.loadout = { weapon: ['blade', 'hammer', 'polearm'][i % 3], offhand: ['sidearm', 'rifle', 'launcher'][i % 3] }
-    }, i * 60))
-    await new Promise((done) => setTimeout(done, husk.themes.length * 60))
+    husk.sets.forEach((id, i) => setTimeout(() => Object.assign(settings, husk.outfit(id, i)), i * 60))
+    await new Promise((done) => setTimeout(done, husk.sets.length * 60))
     await bench.play(10)
     c.links = bench.links - before
     return c

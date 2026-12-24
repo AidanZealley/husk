@@ -14,6 +14,6 @@ const extras: Plugin = {
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(version) },
   plugins: [extras],
-  build: { chunkSizeWarningLimit: 1200 },
+  build: { chunkSizeWarningLimit: 1200, rolldownOptions: { input: ['index.html', 'gear.html'] } },
   server: { port: Number(process.env.PORT) || 5199, strictPort: true, host: true, allowedHosts: true },
 })

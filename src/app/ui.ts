@@ -4,19 +4,11 @@ import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type ArmId, gunOf, isWeapon, OFFHANDS, WEAPONS } from '../sim/weapons'
 import { NEWS } from './news'
+import { $, ARENA_NAMES, el } from './page'
 import type { Settings } from './settings'
 
-const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
-type Props = { textContent?: string; className?: string; type?: string; min?: string; max?: string; step?: string; onclick?: () => void }
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: (Node | string)[]) => {
-  const e = document.createElement(tag)
-  Object.assign(e, props)
-  e.append(...kids)
-  return e
-}
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds' }
 export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'testing' | 'armoury'
 type Hooks = { change(): void; armoury(): void; leave(): void; begin(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 

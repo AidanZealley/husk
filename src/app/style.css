@@ -1,18 +1,4 @@
-:root { --ink: #f7ecd2; --dim: #b9a9c4; --night: #0b0814; --panel: #120e1ff0; --line: #453a5c; --ember: #f38335; --gold: #ffb24c; --blood: #d8303c }
-* { box-sizing: border-box; margin: 0 }
-html, body { height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font: 22px/1.25 'Jersey 10', monospace; -webkit-font-smoothing: none }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: crosshair; image-rendering: pixelated; touch-action: none }
-h1 { font-size: 64px; font-weight: 400; line-height: 1 }
-h2 { font-size: 24px; font-weight: 400; color: var(--gold) }
-button { font: inherit; color: var(--ink); background: #2a2140; border: 0; padding: 6px 14px; cursor: pointer; box-shadow: inset 0 -4px #0005 }
-button:hover { background: #3c3059 }
-button:active { transform: translateY(2px); box-shadow: none }
-button.big { font-size: 32px; padding: 8px 28px; background: var(--ember); color: #1b0d08 }
-button.big:hover { background: var(--gold) }
-button.quiet { background: #2a2140; color: var(--ink) }
-button.quiet:hover { background: #3c3059 }
-:focus-visible { outline: 4px solid var(--ink); outline-offset: 2px }
-
+canvas { position: fixed; inset: 0; cursor: crosshair }
 #title, #dead, #options, #armoury, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead { display: flex }
@@ -53,8 +39,6 @@ button.quiet:hover { background: #3c3059 }
 .panel { position: fixed; inset: 0 0 0 auto; width: min(560px, 100%); overflow-y: auto; padding: 24px; background: var(--panel) }
 .panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px }
 .row { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 10px }
-.choice { display: flex; flex-wrap: wrap; gap: 6px }
-.choice [aria-pressed=true] { background: var(--ink); color: var(--night) }
 [data-mode=armoury] canvas { cursor: grab }
 #ladder { width: 100%; margin-bottom: 6px; border-spacing: 4px; table-layout: fixed }
 #ladder th { font-weight: 400; color: var(--dim) }
@@ -79,7 +63,6 @@ select { font: inherit; font-size: 22px; width: 100%; color: var(--ink); backgro
 #scene button { font-size: 20px; padding: 6px 12px }
 #notes { margin: 22px 0 }
 #notes div { display: flex; gap: 14px; align-items: center }
-textarea { width: 100%; font: inherit; color: var(--ink); background: #0b0814; border: 0; box-shadow: inset 0 0 0 4px var(--line); padding: 10px 12px; margin: 6px 0; resize: vertical }
 small { font-size: 18px; color: var(--dim) }
 fieldset { border: 0; padding: 0; margin: 10px 0 14px }
 legend { color: var(--dim); padding: 0 }
