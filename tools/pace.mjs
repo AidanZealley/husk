@@ -9,7 +9,7 @@ import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
-import { atBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
+import { atBoss, beforeBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
 import { piecesOf } from '../src/profile/items.ts'
@@ -266,7 +266,8 @@ function gearOf(name) {
 function bout({ seed, bot, gear, place, loadout, skill }) {
   const tune = skill === undefined ? defaultTune() : together(defaultTune())
   const strength = gearOf(gear)
-  const run = enter(atBoss(place, seed, tune), tune, loadout)
+  const dive = atBoss(place, seed, tune)
+  const run = enter(dive, tune, loadout, beforeBoss(dive))
   const plays = [makeBot(seed, BOTS[bot])]
   if (skill !== undefined) { join(run, tune, undefined, { gathers: false }); plays.push(makePartner(seed, () => skill)) }
   const r = { woke: null, won: false, hits: 0, did: {}, crashes: 0, stuck: 0, open: 0, harm: 0, least: 100, turns: [0, 0], left: 1 }

@@ -9,7 +9,7 @@ import { HeroView } from '../src/render/hero'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
-import { atBoss, enter } from '../src/sim/dive'
+import { atBoss, beforeBoss, enter } from '../src/sim/dive'
 import { ATTACKS, isBoss, middleOf } from '../src/sim/foes'
 import { asleep } from '../src/sim/horde'
 import { makePartner } from '../src/sim/partner'
@@ -28,7 +28,8 @@ const game = () => document.querySelector('canvas')
 class Fight {
   constructor({ seed = 4, skill = 0.85, pair = false }) {
     this.tune = pair ? together(defaultTune()) : defaultTune()
-    this.run = enter(atBoss('zone', seed, this.tune), this.tune, classesOf(DRESS.arms))
+    const dive = atBoss('zone', seed, this.tune)
+    this.run = enter(dive, this.tune, classesOf(DRESS.arms), beforeBoss(dive))
     if (pair) join(this.run, this.tune, classesOf(FRIEND.arms), { gathers: false })
     this.bots = [makeBot(seed, skill), ...(pair ? [makePartner(seed + 1, () => skill, 1, 0)] : [])]
     this.kits = [DRESS, FRIEND].map(({ look, arms }) => ({ look, arms }))

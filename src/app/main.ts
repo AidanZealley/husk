@@ -9,7 +9,7 @@ import { type Kit, Stage } from '../render/stage'
 import type { Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { atBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
+import { atBoss, beforeBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { makePartner } from '../sim/partner'
 import type { DiveId } from '../sim/places'
@@ -115,7 +115,7 @@ function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
 function delve(next: Dive, from?: Run) {
-  const run = enter(next, rules(), classesOf(gear().arms), profile().dive?.found)
+  const run = enter(next, rules(), classesOf(gear().arms), [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])])
   // The partner comes along as they are, but what is found is the player's.
   if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
   if (partner && from) carry(run, from)

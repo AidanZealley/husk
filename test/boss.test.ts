@@ -2,15 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isOpen } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
-import { atBoss, enter } from '../src/sim/dive.ts'
+import { atBoss, beforeBoss, enter } from '../src/sim/dive.ts'
 import { ATTACKS, BOSS, bodyOf, guarding, isBoss, middleOf, threatens } from '../src/sim/foes.ts'
 import { hurtFoe, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist, type Vec, wrap } from '../src/sim/math.ts'
-import { DIVES } from '../src/sim/places.ts'
+import { type DiveId, DIVES } from '../src/sim/places.ts'
 import { type AttackId, type Foe, type Input, join, type Run, STEP } from '../src/sim/run.ts'
 import { stops } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
-import { defaultTune, together } from '../src/sim/tune.ts'
+import { defaultTune, together, type Tune } from '../src/sim/tune.ts'
 import { STARTER } from '../src/sim/weapons.ts'
 
 const tune = defaultTune()
@@ -20,10 +20,11 @@ const bossOf = (run: Run) => run.foes.find(isBoss)!
 const go = (run: Run, seconds: number, each: (f: Foe) => void = () => {}, inputs: () => Input[] = () => run.heroes.map(() => still()), t = tune) => {
   for (let i = 0; i < Math.round(seconds / STEP) && !run.left; i++) { step(run, inputs(), t); if (bossOf(run)) each(bossOf(run)) }
 }
+const start = (id: DiveId, seed: number, t: Tune) => { const dive = atBoss(id, seed, t); return enter(dive, t, undefined, beforeBoss(dive)) }
 /** The boss awake in the middle of its hall with the hero ahead of it, about to begin whatever `action` says. */
 function facing(far: number, action: Foe['action'] = { kind: 'move', t: 0 }, pair = false) {
   const t = pair ? together(tune) : tune
-  const run = enter(atBoss('zone', 3, t), t)
+  const run = start('zone', 3, t)
   if (pair) join(run, t, STARTER)
   go(run, 0.1, undefined, undefined, t)
   const f = bossOf(run)
@@ -43,7 +44,7 @@ const wind = (attack: AttackId, t = 0): Foe['action'] => ({ kind: 'windup', t, a
 test('there is one boss at the end of each dive, and it sleeps until its crowd is beaten or somebody strikes it', () => {
   for (const areas of Object.values(DIVES)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
   for (const struck of [false, true]) {
-    const run = enter(atBoss('zone', 3, tune), tune)
+    const run = start('zone', 3, tune)
     const boss = run.area.groups.findIndex((g) => g.after !== undefined)
     run.groups[run.area.groups[boss].after!] = { kind: 'waiting' }
     go(run, 0.1)
@@ -136,7 +137,7 @@ test('a wedge always sticks, and so does a charge that meets a wall. Both come l
 
 test('nobody is ever left inside its body or the wedged door, or pushed into a wall', () => {
   for (const seed of [1, 2, 3]) {
-    const run = enter(atBoss('zone', seed, tune), tune)
+    const run = start('zone', seed, tune)
     const bot = makeBot(seed, 0.4)
     go(run, 40, (f) => {
       const [h] = run.heroes
@@ -165,14 +166,22 @@ test('beaten, it can neither hurt nor be hurt, and the way out opens once it is 
   assert.equal(run.kills, 1)
 })
 
-test('it never does the same thing twice running, and does all three', () => {
-  const { run, f } = facing(4)
-  f.wait = 0
-  const done: AttackId[] = []
-  go(run, 60, () => { for (const e of run.events) if (e.type === 'windup') done.push(e.attack!) })
-  assert.ok(done.length > 8)
-  assert.equal(new Set(done).size, 3)
-  done.forEach((id, i) => assert.notEqual(id, done[i - 1]))
+test('it never does the same thing twice running, and does all three to someone near', () => {
+  const seen = new Set<AttackId>()
+  for (const rng of [1, 2, 3]) {
+    const { run, f, h } = facing(4)
+    run.rng = rng
+    f.wait = 0
+    const done: AttackId[] = []
+    go(run, 40, () => {
+      for (const e of run.events) if (e.type === 'windup') done.push(e.attack!)
+      // Someone who fights it up close. From further off it cannot reach with the knock.
+      if (f.action.kind === 'recover') { Object.assign(f, middleOfHall(run)); Object.assign(h, { x: f.x, z: f.z + 3 }) }
+    })
+    assert.ok(done.length > 6)
+    done.forEach((id, i) => { seen.add(id); assert.notEqual(id, done[i - 1]) })
+  }
+  assert.equal(seen.size, 3)
 })
 
 test('two heroes take turns, whoever is standing, and it has twice the health', () => {
@@ -195,6 +204,15 @@ test('two heroes take turns, whoever is standing, and it has twice the health', 
   assert.ok(whom.length && whom.slice(1).every((q) => q === 0))
 })
 
+test('starting at the boss brings nothing along but what it guards', () => {
+  const run = start('zone', 3, tune)
+  go(run, 0.1)
+  assert.ok(!run.events.some((e) => e.type === 'drop'))
+  const boss = run.area.groups.findIndex((g) => g.after !== undefined)
+  assert.deepEqual(run.finds.filter((f) => f.now.kind === 'guarded').map((f) => f.after), run.finds.filter((f) => f.after === boss).map((f) => f.after))
+  assert.ok(run.finds.some((f) => f.after === boss && f.item === 'cores'))
+})
+
 test('a lost fight starts again whole, and the same fight always goes the same way', () => {
   const { run, f, h } = facing(3)
   f.hp = 40
@@ -204,7 +222,7 @@ test('a lost fight starts again whole, and the same fight always goes the same w
   assert.equal(h.action.kind, 'free')
   assert.ok(!bossOf(run) || bossOf(run).hp === BOSS.hp)
   const fight = () => {
-    const run = enter(atBoss('rooms', 8, tune), tune)
+    const run = start('rooms', 8, tune)
     const bot = makeBot(8, 0.7)
     go(run, 25, undefined, () => [bot(run)])
     return { ...run, area: null }

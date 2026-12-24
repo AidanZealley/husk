@@ -17,7 +17,7 @@ Times are in seconds from the start of the warning, before the `warning` slider 
 | Charge | It squares up behind the door and rakes the floor. A red lane, 10 m by 3 m, that stops turning at 0.84 | 1.14 | Step sideways, then hit it from behind | Its back, until 3.1. Longer if it ran into a wall |
 | Wedge | It swings the door up like an axe. A red circle, 2.1 m, that follows until 0.8 | 1.36 | Step out, then hit it while the door is stuck | Stuck, until 3.5 |
 
-**Which one comes next** depends on how far off the hero is and on what it did last. It never does the same thing twice running. Up close all three fit, from further off only the wedge and the charge, and beyond 7.5 m only the charge.
+**Which one comes next** depends on how far off the hero is and on what it did last. It never does the same thing twice running. Up close all three fit, from further off only the wedge and the charge, and beyond 7.5 m only the charge. So whoever only ever shoots from afar sees the same two, one after the other.
 
 **Whom it goes for, with two heroes: they take turns.** After each attack it turns to the next hero who is standing and in sight, so the other one always gets its back. It never changes its mind during an attack.
 
@@ -79,9 +79,9 @@ From `pnpm pace 12 boss`. A bot is about 1.9 times as fast as Aidan, so times ar
 
 | | Time | Hits taken |
 | --- | --- | --- |
-| Everyday sword, usual gear | 1:48 to 2:01 | 2 for a careful bot, 4 for a middling one, 6 for a careless one |
-| Everyday sword, good gear | 1:35 to 1:47 | The same |
-| Heavy sword and piercing gun | 1:25 | The same |
-| Two heroes, so twice the health | 1:59 to 2:11 | 6 to 11 between them |
+| Everyday sword, usual gear | 1:56 to 2:02 | 2 for a careful bot, 3 or 4 for a middling one, 6 for a careless one |
+| Everyday sword, good gear | 1:38 to 1:43 | 2, 3 and 5 |
+| Heavy sword and piercing gun | 1:21 to 1:25 | 2, 4 and 7 |
+| Two heroes, so twice the health | 2:04 to 2:08 | 8 to 10 between them |
 
-A careless bot in its first gear loses one fight in three. Every other bot wins every time. The boss is stuck for about a fifth of the fight, and that is where about 40% of the harm is done.
+In its first gear a careless bot loses one fight in four and a middling one hardly ever. In better gear every bot wins every time. The boss is stuck for about a fifth of the fight, and that is where about 40% of the harm is done.

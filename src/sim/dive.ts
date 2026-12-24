@@ -54,6 +54,12 @@ export function atBoss(id: DiveId, seed: number, tune: Tune): Dive {
   return { ...begin(id, seed, tune), where: { kind: 'delve', path: [area.id], kept } }
 }
 
+/** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */
+export const beforeBoss = (dive: Dive) => {
+  const area = placeOf(dive)
+  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && area.groups[after].after === undefined)
+}
+
 export const placeOf = ({ where }: Dive): Area => areaOf(where.path.at(-1)!)!
 
 /**
