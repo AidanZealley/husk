@@ -1,6 +1,6 @@
 # The first dive
 
-Status: **proposal, waiting for Aidan.** Nothing here is built yet.
+Status: approved 2026-12-24. Step 1 is being built twice, as rooms and as one open zone in the style of Diablo, so Aidan can play both and choose.
 
 The aim is one complete ten-minute dive that shows the whole loop: fight, find, wear, get stronger, come back. It uses the first three knight sets.
 
