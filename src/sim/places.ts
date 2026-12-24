@@ -1,6 +1,6 @@
 import { type Area, draw, type Kind, type Marks, type Wave } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
-import { drawRoom, drawZone, flaws, pick, type Rng, shuffled } from './layout.ts'
+import { CHARTS, drawRoom, drawZone, flaws, pick, type Rng, shuffled } from './layout.ts'
 
 /**
  * Every place there is. The first dive is drawn by hand twice, as rooms joined by doors and as one open zone, and `layout.ts` draws a zone for
@@ -34,9 +34,9 @@ export const ROOMS: Area[] = [
 #............#
 #.....1......#
 #...F........#
-#..##........#
 #..##....##..#
-#........##..#
+#..##....##..#
+#............#
 #...........S#
 ##############`, {
     groups: { 1: { waves: WAY_IN } },
@@ -97,9 +97,9 @@ export const ROOMS: Area[] = [
 #..##.....##..#
 #......1......#
 #......F......#
+#..##.........#
+#..##.........#
 #.............#
-#..##.........#
-#..##.........#
 #+...........S#
 ###############`, {
     groups: { 1: { waves: SAFER } },
@@ -195,15 +195,15 @@ export const ZONE: Area = zone('zone', 'The open zone', `
 #####....#########..+.....i......+.#############.F......##
 #####..+.#########.................#############........##
 #####.+..###############.....###################........##
-#####....###############............###############....###
-#####....###############........#.#.###############....###
-#####....##########..............V...##############....###
-#####....##########.............#....##############....###
-#####....########....................######.............##
+#####....###############.............##############....###
+#####....###############.............##############....###
+#####....##########.............###..##############....###
+#####....##########.............#V...##############....###
+#####....########...............#....######.............##
 #####....########.......f............######.............##
-#####....########....##........##....####...........#...##
+#####....########....................####...........#...##
 ###..........####....##........##....####....##.....#...##
-###..........####....................####....##.........##
+###..........####....##........##....####....##.........##
 ##...........####.........##....................b.......##
 ##.+.........####..h......##.....e......................##
 ##....##..................##......................##....##
@@ -266,8 +266,11 @@ export const TRIES = 300
 /** The zone of one seed, and how many tries it took. */
 export function zoneFrom(seed: number): { zone: Area; tries: number } {
   const s: Rng = { rng: seed ^ 0x1a7e }
+  let chart = pick(s, CHARTS)
   for (let tries = 1; tries <= TRIES; tries++) {
-    const sketch = drawZone(s)
+    // Every chart comes up as often as any other, however hard it is to draw. One that will not come out in the end gives way.
+    if (tries % 60 === 0) chart = pick(s, CHARTS)
+    const sketch = drawZone(s, chart)
     const drawn = sketch && zone(DELVE, sketch.name, sketch.drawing)
     if (drawn && !flaws(drawn).length) return { zone: drawn, tries }
   }

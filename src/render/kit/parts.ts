@@ -258,7 +258,7 @@ export function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: 
 }
 
 /**
- * The way down into a dungeon: an iron lid sunk in a stone surround, and broken posts on the blocks around it. Every grade is built the
+ * The way down into a dungeon: an iron lid sunk in a stone surround, and broken posts on the blocks at its corners. Every grade is built the
  * same. Its light, its colour and which posts carry a lantern depend on the run, and are drawn by `PitMark`.
  */
 export function pit(kit: Kit, x: number, z: number, posts: readonly { x: number; z: number }[]) {
@@ -273,6 +273,8 @@ export function pit(kit: Kit, x: number, z: number, posts: readonly { x: number;
   for (const a of [-1, 0, 1]) kit.put('slab', x + a * 0.63 * 1.9, 0.026, z, 0.1, 0.125, 2.6, METAL.dull)
   for (const p of posts) {
     kit.put('wall', p.x, 0.19, p.z, CELL, 0.38, CELL, STONE.trim)
+    // Only corners carry a post. What joins them is a kerb.
+    if (Math.abs(p.x - x) < CELL / 2 || Math.abs(p.z - z) < CELL / 2) continue
     kit.put('wall', p.x + POST, 0.62, p.z + POST, 0.46, 0.48, 0.46, STONE.worn)
     kit.put('wall', p.x + POST, 0.9, p.z + POST, 0.56, 0.1, 0.56, METAL.brass)
   }

@@ -28,7 +28,7 @@ type Chart = {
   name: string
   /** In the order they are set down. Later ones find room around earlier ones. */
   places: Record<string, Place>
-  /** Which places a passage joins. */
+  /** Which places a passage joins. One with a `?` closes a loop, and is left out where nothing fits. */
   links: string
   /** How many cells wide passages are. */
   wide: Span
@@ -38,7 +38,7 @@ type Chart = {
  * Up is the way on here, but a drawing may be turned or mirrored whole. In every chart, `A` holds the start, `K` the way out, `N` a find
  * in plain sight and `V` the way down into the dungeon.
  */
-const CHARTS: Chart[] = [
+export const CHARTS: Chart[] = [
   {
     // An open ground that two ways lead on from, one easier than the other. They meet again at the hall.
     name: 'The parted way',
@@ -52,7 +52,7 @@ const CHARTS: Chart[] = [
       V: { size: 'alcove', by: ['C', 'left', [3, 5]] },
       U: { size: 'medium', camps: 'kl', by: ['T', 'up'], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up'], orbs: 2 },
-      K: { size: 'hall', by: ['U', 'up', [2, 5], [-1.1, -0.5]], orbs: 1 },
+      K: { size: 'hall', by: ['U', 'up', [2, 5], [-1, 0.1]], orbs: 1 },
       H: { size: 'medium', camps: 'mn', by: ['T', 'right'], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'up'], orbs: 1 },
     },
@@ -75,7 +75,7 @@ const CHARTS: Chart[] = [
       H: { size: 'medium', camps: 'mn', by: ['T', 'right', [2, 5], [-0.5, 0.4]], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'up'], orbs: 1 },
     },
-    links: 'AB BC CT TK BN CD CV CQ QR RT TH HI', wide: [5, 6],
+    links: 'AB BC CT TK BN CD CV CQ QR RT? TH HI', wide: [5, 6],
   },
   {
     // One narrow way that winds round the hall before it finds the way in.
@@ -90,12 +90,12 @@ const CHARTS: Chart[] = [
       A: { size: 'mouth', camps: 'a', by: ['B', 'down', [3, 5], [-0.6, 0.8]] },
       N: { size: 'nook', by: ['B', 'left', [2, 3], [-0.3, 0.3]], orbs: 2 },
       V: { size: 'alcove', by: ['D', 'left', [3, 5]] },
-      Q: { size: 'medium', camps: 'qr', by: ['E', 'right', [3, 5], [-1.2, -0.5]], orbs: 1 },
+      Q: { size: 'medium', camps: 'qr', by: ['E', 'up', [3, 5], [-0.8, 0.2]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'right'], orbs: 2 },
       H: { size: 'medium', camps: 'mn', by: ['F', 'right'], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'down'], orbs: 1 },
     },
-    links: 'AB BD DE EF FL LK BN DV EQ QR RF FH HI', wide: [3, 4],
+    links: 'AB BD DE EF FL LK BN DV EQ QR RE? FH HI', wide: [3, 4],
   },
   {
     // Nearly everything lies about one great open ground.
@@ -112,7 +112,7 @@ const CHARTS: Chart[] = [
       H: { size: 'medium', camps: 'mn', by: ['C', 'right', [2, 5], [-0.4, 0.4]], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'up', [2, 5], [-0.8, 0.2]], orbs: 1 },
     },
-    links: 'AB BC BN CK CV CQ QR RC CH HI IC', wide: [5, 6],
+    links: 'AB BC BN CK CV CQ QR RC? CH HI IC?', wide: [5, 6],
   },
   {
     // A ring of places, with the hardest of them in the middle of it.
@@ -162,11 +162,11 @@ const CHARTS: Chart[] = [
       N: { size: 'nook', by: ['B', 'down', [2, 3], [-0.3, 0.3]], orbs: 2 },
       D: { size: 'medium', camps: 'gh', by: ['C', 'up', [3, 5], [-0.4, 0.2]] },
       V: { size: 'alcove', by: ['C', 'left', [3, 5], [-0.5, 1]] },
-      T: { size: 'medium', camps: 'ij', by: ['D', 'right', [8, 15], [-0.5, 0.5]], orbs: 1 },
-      Q: { size: 'medium', camps: 'qr', by: ['C', 'right', [3, 5], [-0.6, 0.1]], orbs: 1 },
-      R: { size: 'small', camps: 's', by: ['Q', 'down', [3, 5], [0, 0.6]], orbs: 2 },
+      T: { size: 'medium', camps: 'ij', by: ['D', 'right', [10, 16], [-0.5, 0.5]], orbs: 1 },
       U: { size: 'medium', camps: 'kl', by: ['T', 'down', [2, 5], [0.3, 1]], long: true, orbs: 1 },
       K: { size: 'hall', by: ['U', 'down', [2, 5], [-0.4, 0.6]], orbs: 1 },
+      Q: { size: 'medium', camps: 'qr', by: ['C', 'right', [3, 5], [-0.6, 0.1]], orbs: 1 },
+      R: { size: 'small', camps: 's', by: ['Q', 'down', [3, 5], [0, 0.6]], orbs: 2 },
       H: { size: 'medium', camps: 'mn', by: ['T', 'right', [2, 5], [-0.5, 0.2]], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'down', [2, 5], [0, 0.8]], orbs: 1 },
     },
@@ -248,6 +248,9 @@ class Ground {
     for (let t = 0; t < 30; t++) {
       const piece = turned(pick(s, options), roll(s, [0, 7]))
       if (long && piece.cols !== piece.rows && piece.rows > piece.cols !== upright) continue
+      // Where a zone begins, its first camp lies toward the rest of it, so that nobody walks past the first fight.
+      const { start, spots: [first] } = piece
+      if (start && ((first.x - start.x) * dx + (first.z - start.z) * dz) * (by ? -1 : 1) < 5) continue
       const p: Set = { ...piece, name, id: this.touches.length, x: (W - piece.cols) >> 1, z: (W - piece.rows) >> 1 }
       if (by) {
         const [to, side, gap = [2, 5], slide = [-0.6, 0.6]] = by
@@ -295,8 +298,12 @@ class Ground {
       return sum[j1 * (cols + 1) + i1] - sum[j0 * (cols + 1) + i1] - sum[j1 * (cols + 1) + i0] + sum[j0 * (cols + 1) + i0] === 0
     }
     // Where on each place it would like its door. Costs are small whole numbers, so cells wait in one list for each.
-    const [doorA, doorB] = [a, b].map((p) => pick(s, this.cells(p)))
-    const liking = (c: number, door: number) => Math.min(9, (Math.abs((c % W) - (door % W)) + Math.abs(Math.floor(c / W) - Math.floor(door / W))) >> 1)
+    // The door out of the first place is by its camp, and so is the one to the find in plain sight.
+    const [doorA, doorB] = [a, b].map((p) => {
+      if (!p.start && (to !== 'N' || p !== a)) return pick(s, this.cells(p))
+      return p.spots.map(({ x, z }) => (p.z + z) * W + p.x + x).reduce((c, d) => (far(d, middleOf(b)) < far(c, middleOf(b)) ? d : c))
+    })
+    const liking = (c: number, door: number) => Math.min(18, (Math.abs((c % W) - (door % W)) + Math.abs(Math.floor(c / W) - Math.floor(door / W))))
     const best = new Uint16Array(cols * rows * 4).fill(65535)
     const back = new Int32Array(cols * rows * 4).fill(-1)
     const waiting: number[][] = []
@@ -389,12 +396,11 @@ const PARAPET = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [1, -1]].map(([x, z]) => z
 const EDGE = 3
 
 /** Draws one zone, or gives nothing when something would not fit. The marks are those of every zone in `places.ts`. */
-export function drawZone(s: Rng): { name: string; drawing: string } | null {
-  const chart = pick(s, CHARTS)
+export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string } | null {
   const way = roll(s, [0, 7])
   const g = new Ground()
   for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
-  for (const [from, to] of chart.links.split(' ')) if (!g.cut(s, from, to, roll(s, chart.wide), 32)) return null
+  for (const [from, to, spare] of chart.links.split(' ')) if (!g.cut(s, from, to, roll(s, chart.wide), 32) && !spare) return null
   g.tidy()
   const { own } = g
   const place = (name: string) => g.places.find((p) => p.name === name)!
@@ -451,7 +457,7 @@ export function drawZone(s: Rng): { name: string; drawing: string } | null {
   }
   // From the way on, or from the first camps, which nobody passes by.
   const watched = [...trunk, ...[...marks].filter(([, m]) => 'abc'.includes(m)).map(([c]) => c)]
-  const shrine = gates(cells('N'), W, wall, 1).flatMap(({ at, out }) => [1, 2, 3].map((n) => at + n * out)).filter((c) => !wall(c) && watched.some((w) => far(w, c) < 10 && seen(w, c)))
+  const shrine = gates(cells('N'), W, wall, 1).flatMap(({ at, out }) => [1, 2, 3, 4].map((n) => at + n * out)).filter((c) => !wall(c) && watched.some((w) => far(w, c) < 12 && seen(w, c)))
   if (put('F', shuffled(s, shrine)) === undefined) return null
   for (const p of g.places) {
     const corners = shuffled(s, g.cells(p)).filter((c) => NEXT.some((n) => wall(c + n)) && steps[c] > 0 && [...marks.keys()].every((m) => apart(m, c) > (p.name === 'N' ? 1 : 2)))
@@ -501,6 +507,7 @@ export function flaws(area: Area): string[] {
   const met = way.map((c) => groups.findIndex((g) => dist(g.at, middle(plan, c)) < NOTICED && sees(area, g.at, middle(plan, c))))
   const parts = [...new Set(met.filter((g) => g >= 0).map((g) => groups[g].part))]
   const order = parts.map((p) => ({ 'way in': 0, 'first crowd': 1, 'two ways': 2, safer: 2, harder: 9, doorkeeper: 3 })[p!])
+  wrong(met.find((g) => g >= 0) !== 0, 'past the first fight')
   wrong(order[0] !== 0 || order.at(-1) !== 3 || order.length < 3 || order.some((o, i) => i && o < order[i - 1]) || !order.includes(1) || !order.includes(2), 'order')
 
   // Every part begins, and on the whole lies, further in than the one before.
@@ -517,7 +524,7 @@ export function flaws(area: Area): string[] {
     wrong(floor.filter((c) => dist(middle(plan, c), g.at) <= DODGE).length < LEAST, 'no room to dodge')
   })
   const [lying] = finds.filter((f) => f.after === undefined)
-  wrong(![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 16 && sees(area, p, lying.at)), 'find out of sight')
+  wrong(![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 18 && sees(area, p, lying.at)), 'find out of sight')
   return out
 }
 
@@ -534,7 +541,7 @@ export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
     const wall = (c: number) => own[c] === 0
     const cells = g.cells(room)
     const from = (c: number) => { let r = 0; while (r < 5 && cells.length && [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => !wall(c + (a + b * W) * (r + 1))))) r++; return r }
-    const middle = (room.z + (room.rows >> 1)) * W + room.x + (room.cols >> 1)
+    const middle = middleOf(room)
     // The fight is where there is most room, the door out in a wall that faces the camera, and the way in as far from both as it can be.
     const fight = cells.reduce((a, b) => (from(b) * 3 - far(b, middle) > from(a) * 3 - far(a, middle) ? b : a))
     const doors = gates(cells, W, wall, 2).filter(({ at }) => far(at, fight) > 4)
@@ -549,6 +556,7 @@ export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
   }
 }
 
+const middleOf = (p: Set) => (p.z + (p.rows >> 1)) * W + p.x + (p.cols >> 1)
 const far = (a: number, b: number) => Math.hypot((a % W) - (b % W), Math.floor(a / W) - Math.floor(b / W))
 const apart = (a: number, b: number) => Math.max(Math.abs((a % W) - (b % W)), Math.abs(Math.floor(a / W) - Math.floor(b / W)))
 
