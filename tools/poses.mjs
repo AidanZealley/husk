@@ -1,6 +1,8 @@
 // Films moves frame by frame, close up, into one sheet per arena.
 // Usage: pnpm poses <folder> [arena|all] [names]. Build first.
-// Hero: idle, run, stop, swing1, swing2, slam, combo, dash.
+// Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot, and swing1, swing2 and so on. Put a class in front to film it, as in hammer/swing1.
+// A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
+// It also reports any swing where the left hand comes off a weapon it should be holding.
 // Enemies: <husk|acolyte|brute>-<rise|walk|attack|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>.
 // Add @away, @left or @near to see an enemy from another side.
 import { readdir } from 'node:fs/promises'
@@ -9,8 +11,12 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
 const FOES = 'husk,acolyte,brute'.split(',')
+const { WEAPONS, GUNS } = await import('../src/sim/weapons.ts')
+const all = (prefix, names) => names.map((n) => `${prefix}/${n}`).join()
 const SETS = {
-  hero: 'idle,run,stop,swing1,swing2,slam,combo,dash',
+  hero: 'idle,run,stop,swing1,swing2,swing3,combo,dash',
+  ...Object.fromEntries(Object.entries(WEAPONS).map(([id, w]) => [id, all(id, ['idle', 'run', 'stop', ...w.swings.map((_, i) => `swing${i + 1}`), 'combo', 'fight', 'dash'])])),
+  ...Object.fromEntries(Object.keys(GUNS).map((id) => [id, all(id, ['idle', 'run', 'shoot', 'strafe', 'retreat', 'volley'])])),
   moves: FOES.flatMap((f) => ['rise', 'walk', 'attack'].map((m) => `${f}-${m}`)).join(),
   hits: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-${m}`)).join(),
   kills: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-kill-${m}`)).join(),
@@ -24,13 +30,13 @@ const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]s
 const server = await serve('dist', 0)
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
 await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).map(async (arena) => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
-  await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 360 })), arena)
+  await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540 })), arena)
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
-  await page.evaluate(film, names)
-  await page.setViewportSize({ width: 1920, height: 220 * names.length })
+  for (const line of await page.evaluate(film, { names, WEAPONS, GUNS })) console.log(line)
+  await page.setViewportSize({ width: 3200, height: 350 * names.length })
   await page.locator('#sheet').screenshot({ path: join(out, `poses-${arena}-${SETS[which] ? which : 'some'}.png`) })
   await page.close()
 }))
@@ -38,12 +44,15 @@ await browser.close()
 server.close()
 
 /** Runs in the page. */
-function film(names) {
+function film({ names, WEAPONS, GUNS }) {
+  const report = []
   const sheet = document.createElement('canvas')
-  const [cols, w, h] = [8, 240, 220]
+  const [cols, w, h] = [8, 400, 350]
   sheet.width = cols * w
   sheet.height = names.length * h
   const g = sheet.getContext('2d')
+  g.font = '13px monospace'
+  g.fillStyle = '#fff'
   const game = document.querySelector('canvas')
   const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
   const K = Math.SQRT1_2
@@ -51,18 +60,26 @@ function film(names) {
   const BLOWS = ['cut', 'back', 'slam']
   /** Films to each time in turn, keeping `look` in the middle of the picture. */
   const shoot = (row, times, input, look) => {
+    let slip = 0
     let t = 0
     times.forEach((at, i) => {
       husk.film(typeof input === 'function' ? input(t) : input, at - t)
       t = at
+      slip = Math.max(slip, husk.slip())
       const [x, y] = look()
-      g.drawImage(game, Math.round(x - w / 2), Math.round(y - h * 0.68), w, h, i * w, row * h, w, h)
+      g.drawImage(game, Math.round(x - w / 2), Math.round(y - h * 0.72), w, h, i * w, row * h, w, h)
+      g.fillText(`${i ? '' : names[row] + '  '}${Math.round(at * 1000)} ms`, i * w + 6, row * h + 14)
     })
+    if (slip > 0.05) report.push(`${names[row]}: left hand off by ${slip.toFixed(2)}`)
   }
   const even = (gap) => Array.from({ length: cols }, (_, i) => (i + 1) * gap)
 
   for (const [row, title] of names.entries()) {
-    const [name, side = 'right'] = title.split('@')
+    const [what_, side = 'right'] = title.split('@')
+    const name = what_.split('/').at(-1)
+    const gear = what_.includes('/') ? what_.split('/')[0] : 'blade'
+    husk.settings.loadout = { weapon: gear in WEAPONS ? gear : 'blade', gun: gear in GUNS ? gear : 'sidearm' }
+    const { swings } = WEAPONS[husk.settings.loadout.weapon]
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
     const hero = r.hero
@@ -88,10 +105,20 @@ function film(names) {
       if (name === 'run') { husk.film(run, 0.3); shoot(row, even(0.055), run, me) }
       if (name === 'stop') { husk.film(run, 0.4); shoot(row, [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.45], (t) => (t ? go : run), me) }
       if (name === 'dash') { husk.film({ ...run, dash: true }, 1 / 120); shoot(row, even(0.03), run, me) }
-      if (name === 'slam') { attack(2); shoot(row, even(0.08), go, me) }
-      if (name.startsWith('swing')) { attack(name === 'swing1' ? 0 : 1); shoot(row, even(0.043), go, me) }
+      // Four moments of the wind-up, then the contact, the end of the strike, and the follow-through.
+      const beats = ({ time, active: [from, to] }) => [from * 0.3, from * 0.6, from * 0.9, from + 0.01 / time, (from + to) / 2, to, (to * 2 + 1) / 3, 1].map((t) => t * time)
+      if (name.startsWith('swing')) { const n = Number(name.slice(5)) - 1; attack(n); shoot(row, beats(swings[n]), go, me) }
       // The attack button held down through the whole chain, which is how it is really played.
-      if (name === 'combo') { attack(0); shoot(row, [0.05, 0.12, 0.2, 0.27, 0.34, 0.42, 0.52, 0.62], { ...go, attack: true }, me) }
+      if (name === 'fight') {
+        // Tough enemies, so every blow of the chain has something to land on and its hit-stop shows.
+        const foe = (i, ahead, side) => ({
+          id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * side, z: hero.z + dz * ahead + dx * side, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 5, flash: 0, wait: 1e9, phase: i, action: { kind: 'move', t: 0 },
+        })
+        r.foes = [foe(0, 2.3, 0), foe(1, 1.9, 1.4), foe(2, 1.9, -1.4)]
+        attack(0)
+        shoot(row, swings.flatMap((s, i) => { const at = swings.slice(0, i).reduce((t, w) => t + w.time * w.chain, 0); const hit = at + s.time * s.active[0]; return [hit - 0.02, hit + 0.03, hit + 0.15] }).slice(0, cols), { ...go, attack: true }, me)
+      }
+      if (name === 'combo') { attack(0); shoot(row, even(swings.reduce((s, w) => s + w.time * w.chain, 0) / cols), { ...go, attack: true }, me) }
       continue
     }
 
@@ -122,6 +149,7 @@ function film(names) {
     shoot(row, kill ? [0.01, 0.12, 0.2, 0.3, 0.42, 0.56, 0.75, 1.05] : [0.01, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35, 0.5], go, it)
   }
   sheet.id = 'sheet'
-  sheet.style = 'position:fixed;inset:0;z-index:9;width:1920px;height:auto;cursor:auto'
+  sheet.style = 'position:fixed;inset:0;z-index:9;width:3200px;height:auto;cursor:auto'
   document.body.append(sheet)
+  return report
 }

@@ -269,7 +269,7 @@ export function newBody(f: Foe, parts: number): Body {
   }
 }
 
-const POWER: Record<Blow, number> = { cut: 1, back: 1.1, slam: 1.9, bolt: 0.55 }
+const POWER: Record<Blow, number> = { cut: 1, back: 1.1, slam: 1.9, heave: 1.7, bolt: 0.55 }
 
 /** Knocks a body in the direction of a blow. */
 export function impact(b: Body, blow: Blow, dx: number, dz: number) {

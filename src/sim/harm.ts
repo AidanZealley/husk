@@ -3,6 +3,7 @@ import { random, type Vec } from './math.ts'
 import { type Blow, emit, type Foe, type Run } from './run.ts'
 import { toward } from './space.ts'
 import type { Tune } from './tune.ts'
+import { WEAPONS } from './weapons.ts'
 
 /** Everything that takes health, from either side. */
 
@@ -14,10 +15,12 @@ export function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
   const d = toward(from, h) ?? { x: 0, z: 1 }
   h.hp = Math.max(0, h.hp - damage * tune.enemyDamage)
   h.safe = SAFE_TIME
-  h.vx = d.x * 9
-  h.vz = d.z * 9
-  h.buffer = null
-  h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : { kind: 'dead', t: 0 }
+  if (h.hp <= 0 || h.action.kind !== 'swing' || !WEAPONS[h.loadout.weapon].steady) {
+    h.vx = d.x * 9
+    h.vz = d.z * 9
+    h.buffer = null
+    h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : { kind: 'dead', t: 0 }
+  }
   run.freeze = Math.max(run.freeze, h.hp > 0 ? 0.07 : 0.25)
   emit(run, h.hp > 0 ? { type: 'hurt', x: h.x, z: h.z, dx: d.x, dz: d.z } : { type: 'dead', x: h.x, z: h.z })
   return true

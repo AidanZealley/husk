@@ -5,11 +5,12 @@ import { makeBot } from '../src/sim/bot.ts'
 import { newRun, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
+import { STARTER } from '../src/sim/weapons.ts'
 
 const tune = defaultTune()
 
-export function botRun(seed: number, skill: number, id: ArenaId, minutes: number) {
-  const run = newRun(seed, tune)
+export function botRun(seed: number, skill: number, id: ArenaId, minutes: number, loadout = STARTER) {
+  const run = newRun(seed, tune, loadout)
   const bot = makeBot(seed, skill)
   for (let i = 0; i < (minutes * 60) / STEP && run.hero.action.kind !== 'dead'; i++) step(run, bot(run, ARENAS[id]), ARENAS[id], tune)
   return run

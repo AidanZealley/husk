@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The hammer is a weapon of its own: slow, huge, hard to interrupt, and it bats a whole crowd away.',
   'An armoury, on the title and pause screens. See the hero close up, mix gear looks and pick a weapon and gun.',
   'Busy fights are easier to follow: a ring marks the hero, struck enemies no longer flash solid white, and deaths get smaller when many come at once.',
   'A starting wave slider in the options, so a new run can begin with the tougher enemies.',

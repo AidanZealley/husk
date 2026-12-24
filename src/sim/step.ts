@@ -5,7 +5,7 @@ import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
-import { WEAPONS } from './weapons.ts'
+import { stepIn, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
@@ -53,7 +53,7 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
   const moving = Math.hypot(want.x, want.z) > 0.1
 
   if (input.equip && h.action.kind === 'free') h.loadout = input.equip
-  const { swings } = WEAPONS[h.loadout.weapon]
+  const { swings, drift } = WEAPONS[h.loadout.weapon]
   const act = h.action
   const canAct = act.kind === 'free' || act.kind === 'swing'
   if (h.buffer?.want === 'dash' && canAct && h.dashWait <= 0) {
@@ -62,13 +62,11 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
     h.buffer = null
     emit(run, { type: 'dash', x: h.x, z: h.z })
   } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || (act.kind === 'swing' && act.t >= swings[act.n].chain))) {
-    const n = act.kind === 'swing' ? after(act.n) : h.combo.t > 0 ? h.combo.next : 0
+    const n = (act.kind === 'swing' ? act.n + 1 : h.combo.t > 0 ? h.combo.next : 0) % swings.length
     h.action = { kind: 'swing', n, t: 0, hit: [] }
     h.buffer = null
     h.facing = Math.atan2(aim.x, aim.z)
-    h.vx = aim.x * tune.lunge * swings[n].lunge
-    h.vz = aim.z * tune.lunge * swings[n].lunge
-    emit(run, { type: 'swing', x: h.x, z: h.z, n })
+    emit(run, { type: 'swing', x: h.x, z: h.z, weapon: h.loadout.weapon, n, facing: h.facing })
   } else if (input.shoot && act.kind === 'free' && h.shotWait <= 0) shoot(run, aim, tune)
 
   switch (h.action.kind) {
@@ -86,10 +84,9 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       break
     case 'swing': {
       const cut = h.action
-      const { blow, active } = swings[cut.n]
-      swing(run, cut, tune)
-      // A slam keeps its leap; the cuts let the player drift.
-      if (blow !== 'slam' || cut.t > active[0]) glide(h, want, tune.moveSpeed * 0.2)
+      const { leap, active } = swings[cut.n]
+      swing(run, cut, aim, tune)
+      if (!leap || cut.t > active[0]) glide(h, want, tune.moveSpeed * drift)
       break
     }
     case 'hurt':
@@ -126,21 +123,31 @@ function shoot(run: Run, aim: Vec, tune: Tune) {
   emit(run, { type: 'shot', x, z })
 }
 
-const after = (n: 0 | 1 | 2) => ((n + 1) % 3) as 0 | 1 | 2
-
-function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tune) {
+function swing(run: Run, s: { n: number; t: number; hit: number[] }, aim: Vec, tune: Tune) {
   const h = run.hero
-  const weapon = WEAPONS[h.loadout.weapon]
-  const spec = weapon.swings[s.n]
+  const { weapon } = h.loadout
+  const spec = WEAPONS[weapon].swings[s.n]
   const before = s.t
   s.t += (STEP / spec.time) * tune.swingSpeed
   const [from, to] = spec.active
-  if (spec.blow === 'slam' && before < from && s.t >= from) emit(run, { type: 'slam', x: h.x + Math.sin(h.facing) * 1.3, z: h.z + Math.cos(h.facing) * 1.3 })
+  const go = stepIn(spec)
+  if (before <= go) {
+    h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
+    if (s.t > go) {
+      h.vx = Math.sin(h.facing) * tune.lunge * spec.lunge
+      h.vz = Math.cos(h.facing) * tune.lunge * spec.lunge
+    }
+  }
+  if (before < from && s.t >= from) {
+    emit(run, { type: 'sweep', x: h.x, z: h.z, weapon, n: s.n, facing: h.facing })
+    const { ground } = spec
+    if (ground) emit(run, { type: 'slam', x: h.x + Math.sin(h.facing) * ground.ahead, z: h.z + Math.cos(h.facing) * ground.ahead, size: ground.size })
+  }
   if (s.t >= from && s.t <= to)
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || f.action.kind === 'rise') continue
       const d = dist(h, f)
-      if (d > tune.reach * weapon.reach + specOf(f).size) continue
+      if (d > tune.reach * spec.reach + specOf(f).size) continue
       const off = Math.abs(wrap(Math.atan2(f.x - h.x, f.z - h.z) - h.facing))
       if (off > spec.arc && d > 0.9) continue
       s.hit.push(f.id)
@@ -148,7 +155,7 @@ function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tu
       hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop, spec.blow)
     }
   if (s.t >= 1) {
-    h.combo = { next: after(s.n), t: COMBO_WINDOW }
+    h.combo = { next: s.n + 1, t: COMBO_WINDOW }
     h.action = { kind: 'free' }
   }
 }
@@ -175,10 +182,10 @@ function moveShots(run: Run, arena: Arena, tune: Tune) {
   }
   // Swinging through an orb cuts it out of the air.
   const h = run.hero
-  const weapon = WEAPONS[h.loadout.weapon]
-  if (h.action.kind === 'swing' && h.action.t < weapon.swings[h.action.n].active[1])
+  const spec = h.action.kind === 'swing' ? WEAPONS[h.loadout.weapon].swings[h.action.n] : null
+  if (h.action.kind === 'swing' && spec && h.action.t > stepIn(spec) && h.action.t < spec.active[1])
     for (const s of run.shots)
-      if (s.from === 'foe' && s.life > 0 && dist(s, h) < tune.reach * weapon.reach) {
+      if (s.from === 'foe' && s.life > 0 && dist(s, h) < tune.reach * spec.reach) {
         s.life = 0
         emit(run, { type: 'spark', x: s.x, z: s.z })
       }

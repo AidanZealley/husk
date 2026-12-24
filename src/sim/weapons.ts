@@ -1,38 +1,78 @@
 import type { Blow } from './run.ts'
 
 /**
- * One blow of a weapon's chain. `active` is the part of the swing that hurts, `chain` is when the next press may cut it short,
- * and `arc` is how far to each side it reaches. Damage, push, stop and lunge multiply the sliders in `tune.ts`.
+ * One blow of a weapon's chain. `active` is the part of the swing that hurts and `chain` is when the next press may cut it short.
+ * `arc` is how far to each side it hits. Reach, damage, push, stop and lunge multiply the sliders in `tune.ts`.
  */
-export type Swing = { time: number; active: readonly [number, number]; chain: number; arc: number; damage: number; push: number; stop: number; lunge: number; blow: Blow }
-export type Weapon = { name: string; /** Multiplies the reach slider. */ reach: number; swings: readonly [Swing, Swing, Swing] }
+export type Swing = {
+  time: number
+  active: readonly [number, number]
+  chain: number
+  arc: number
+  reach: number
+  damage: number
+  push: number
+  stop: number
+  lunge: number
+  blow: Blow
+  /** Leaves the ground, so the lunge carries the hero until it lands. */
+  leap?: boolean
+  /** Strikes the floor this far ahead as it lands, cracking it. */
+  ground?: { ahead: number; size: number }
+}
+export type Weapon = {
+  name: string
+  /** Share of normal speed the hero may still move at while swinging. */
+  drift: number
+  /** A hit taken mid-swing still hurts, but does not knock the hero out of it. */
+  steady?: boolean
+  /** Any number of blows. The last is the finisher. */
+  swings: readonly Swing[]
+}
 export type Gun = { name: string }
 
-/** Two wide cuts, then a leaping slam that hits all around. */
+export type WeaponId = 'blade' | 'hammer' | 'polearm'
+export type GunId = 'sidearm' | 'rifle' | 'launcher'
+
+/** Quick and close. Two wide cuts, then a leaping slam that hits all around. */
 const BLADE: Weapon = {
   name: 'Blade',
-  reach: 1,
+  drift: 0.2,
   swings: [
-    { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, damage: 1, push: 1, stop: 1, lunge: 1, blow: 'cut' },
-    { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1, blow: 'back' },
-    { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5, blow: 'slam' },
+    { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, reach: 1, damage: 1, push: 1, stop: 1, lunge: 1, blow: 'cut' },
+    { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, reach: 1, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1, blow: 'back' },
+    { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, reach: 1, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5, blow: 'slam', leap: true, ground: { ahead: 1.3, size: 1 } },
   ],
 }
 
-/** How each class of weapon fights. How it looks is in `render/gear.ts`. */
-export const WEAPONS = {
+/** How each class of weapon fights. How it moves is in `render/swings.ts` and how it looks is in `render/gear.ts`. */
+export const WEAPONS: Record<WeaponId, Weapon> = {
   blade: BLADE,
-  hammer: { ...BLADE, name: 'Hammer' },
+  /** Slow and huge. A haul across, a scoop that throws them, then the floor gives way. */
+  hammer: {
+    name: 'Hammer',
+    drift: 0.12,
+    steady: true,
+    swings: [
+      { time: 0.78, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 0.95, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
+      { time: 0.72, active: [0.36, 0.5], chain: 0.8, arc: 1.4, reach: 0.95, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
+      { time: 1.05, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
+    ],
+  },
   polearm: { ...BLADE, name: 'Polearm' },
-} satisfies Record<string, Weapon>
-export const GUNS = {
+}
+
+export const GUNS: Record<GunId, Gun> = {
   sidearm: { name: 'Sidearm' },
   rifle: { name: 'Rifle' },
   launcher: { name: 'Launcher' },
-} satisfies Record<string, Gun>
+}
 
-export type WeaponId = keyof typeof WEAPONS
-export type GunId = keyof typeof GUNS
 /** The parts of the equipment that change how the hero fights. */
 export type Loadout = { weapon: WeaponId; gun: GunId }
 export const STARTER: Loadout = { weapon: 'blade', gun: 'sidearm' }
+
+/** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
+const STEP_IN = 0.08
+/** When in a swing the hero steps in. A leap has to start at once to be there in time. */
+export const stepIn = ({ time, active, leap }: Swing) => (leap ? 0 : Math.max(0, active[0] - STEP_IN / time))

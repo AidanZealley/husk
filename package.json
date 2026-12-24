@@ -11,6 +11,7 @@
     "profile": "flock /tmp/husk-browser.lock node tools/profile.mjs",
     "release": "flock /tmp/husk-release.lock node tools/release.mjs",
     "live": "node tools/server.mjs",
+    "balance": "node tools/balance.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs"
   },
   "dependencies": {

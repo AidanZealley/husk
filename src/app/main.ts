@@ -172,4 +172,4 @@ setInterval(async () => {
 }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, spot, mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

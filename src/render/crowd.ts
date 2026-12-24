@@ -156,7 +156,7 @@ export class Crowd {
     this.dying = this.dying.filter((d) => {
       d.t += step
       const { body } = d
-      const k = d.t / (d.blow === 'slam' ? THROES * 0.7 : THROES)
+      const k = d.t / (d.blow === 'slam' || d.blow === 'heave' ? THROES * 0.7 : THROES)
       if (k >= 1) {
         this.wreck(body, d.blow, d.dx, d.dz)
         this.tell({ type: 'erupt', x: body.x, z: body.z, dx: d.dx, dz: d.dz })
@@ -195,7 +195,7 @@ export class Crowd {
 
   // ---------------------------------------------------------------- the dead
 
-  /** Each blow kills in its own way: cuts halve, the slam scatters, a bolt knocks the whole body flat. */
+  /** Each blow kills in its own way: cuts halve, the slam scatters, a bolt knocks the whole body flat, a heave bats it away. */
   private wreck(b: Body, blow: Blow, dx: number, dz: number) {
     const { parts } = this.models[b.kind]
     const all = parts.map((_, i) => i)
@@ -204,6 +204,8 @@ export class Crowd {
     if (b.kind === 'brute') wrecks = all.map((i) => one([i], rand(-3.5, 3.5) + dx * 2, rand(3.5, 8), rand(-3.5, 3.5) + dz * 2, V.randomDirection(), rand(4, 9)))
     else if (blow === 'slam') wrecks = all.map((i) => one([i], dx * rand(2, 6.5) + rand(-3, 3), rand(4, 9), dz * rand(2, 6.5) + rand(-3, 3), V.randomDirection(), rand(7, 15)))
     else if (blow === 'bolt') wrecks = [one(all, dx * 5.5, 2, dz * 5.5, V.set(dz, 0, -dx), 5.2)]
+    // Batted away whole, end over end.
+    else if (blow === 'heave') wrecks = [one(all, dx * rand(9, 12), rand(4.5, 6.5), dz * rand(9, 12), V.set(dz, 0, -dx), rand(9, 13))]
     else {
       // The top half leaves along the cut while the legs are still standing.
       const way = blow === 'cut' ? 1 : -1

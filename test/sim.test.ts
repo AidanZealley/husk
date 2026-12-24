@@ -84,6 +84,25 @@ test('a new weapon waits until the swing in progress is over', () => {
   assert.equal(run.hero.loadout.weapon, 'hammer')
 })
 
+test('a hammer swing carries on through a hit, and a blade swing does not', () => {
+  for (const [weapon, after] of [['hammer', 'swing'], ['blade', 'hurt']] as const) {
+    const run = duel('brute', 20)
+    run.hero.loadout = { weapon, gun: 'sidearm' }
+    play(run, 0.05, (i) => idle({ attack: i === 0 }))
+    run.shots.push({ id: 1, x: run.hero.x, z: run.hero.z, vx: 0.01, vz: 0, life: 1, from: 'foe' })
+    play(run, STEP)
+    assert.equal(run.hero.action.kind, after)
+    assert.ok(run.hero.hp < tune.health)
+  }
+})
+
+test('a heavy swing can still be turned until the hero steps into it', () => {
+  const run = duel('brute', 20)
+  run.hero.loadout = { weapon: 'hammer', gun: 'sidearm' }
+  play(run, 0.5, (i) => idle({ attack: i === 0, aim: i < 5 ? { x: 9, z: 3.1 } : { x: 3.1, z: 9 } }))
+  assert.ok(Math.abs(run.hero.facing) < 0.1, `faces ${run.hero.facing}`)
+})
+
 test('no more enemies attack at once than allowed', () => {
   const run = newRun(3, tune)
   run.foes = Array.from({ length: 12 }, (_, i) => ({ ...duel('husk').foes[0], id: i + 100, x: 3 + Math.sin(i) * 2, z: 3 + Math.cos(i) * 2 }))

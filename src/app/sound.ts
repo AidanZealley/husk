@@ -104,17 +104,26 @@ export class Sound {
   play(events: (RunEvent | Moment)[]) {
     if (!this.ctx || this.ctx.state !== 'running') return
     for (const e of events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type
+      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
       const v = 0.92 + Math.random() * 0.16
       switch (name) {
-        case 'swing': {
+        case 'swing-blade': {
           const heavy = e.type === 'swing' && e.n === 2
           this.hiss(heavy ? 0.4 : 0.42, heavy ? 0.42 : 0.24, (heavy ? 260 : 420) * v, heavy ? 1500 : 2700, 'bandpass', 1.1)
           break
         }
+        // Heavy weapons strain as they are lifted, and only cut the air once they are moving.
+        case 'swing-hammer':
+          this.tone(0.16, 0.34, 52 * v, 96, 'sawtooth')
+          this.hiss(0.1, 0.3, 200, 520, 'bandpass', 0.8)
+          break
+        case 'sweep-hammer':
+          this.hiss(0.62, 0.36, 170 * v, 950, 'bandpass', 0.8)
+          this.tone(0.4, 0.3, 105 * v, 42)
+          break
         case 'hit-cut':
         case 'hit-back': {
           // The return cut bites a little higher, so the two do not sound like one sample twice.
@@ -129,15 +138,23 @@ export class Sound {
           this.hiss(0.7, 0.32, 1100 * v, 90, 'lowpass')
           this.tone(1.1, 0.34, 140 * v, 32)
           break
+        case 'hit-heave':
+          this.hiss(0.8, 0.22, 950 * v, 80, 'lowpass')
+          this.tone(1.15, 0.28, 125 * v, 30)
+          this.tone(0.13, 0.5, 330 * v, 300, 'triangle')
+          break
         case 'hit-bolt':
           this.hiss(0.4, 0.04, 7500 * v, 3200, 'highpass')
           this.tone(0.32, 0.07, 620 * v, 170, 'triangle')
           break
-        case 'slam':
-          this.tone(1.25, 0.6, 125, 24)
-          this.hiss(1, 0.45, 2600, 70, 'lowpass')
-          this.tone(0.14, 0.9, 760, 690, 'triangle')
+        case 'slam': {
+          // A bigger impact is lower and rings for longer.
+          const size = e.type === 'slam' ? e.size : 1
+          this.tone(1.25, 0.6 * size, 125 / size, 24)
+          this.hiss(1, 0.45 * size, 2600 / size, 70, 'lowpass')
+          this.tone(0.14, 0.9 * size, 760 / size, 690 / size, 'triangle')
           break
+        }
         case 'kill-husk':
         case 'kill-acolyte':
           this.hiss(0.65, 0.24, 2400 * v, 240, 'lowpass')

@@ -1,18 +1,21 @@
 import * as THREE from 'three'
 import type { Hero } from '../sim/run'
-import { type Loadout, STARTER, WEAPONS, type WeaponId } from '../sim/weapons'
+import { type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { dress, FORE, JOINTS, type Look, PLAIN, SHIN, THIGH, UPPER } from './gear'
 import { Cape } from './cape'
 import { additive } from './materials'
 import { lift, painted, skeleton, skin } from './parts'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { bladeAt } from './swings'
+import { type Channel, CHANNELS, isArms, liftAt, type Pose, REST, STANCES, strike, timeAt } from './swings'
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 const SCALE = 1.16
-const UP = v(0, 1, 0)
 const KNEE = v(0, 0.25, 1)
+const LEVEL = new THREE.Quaternion()
+const SLACK = Object.fromEntries(CHANNELS.filter(isArms).map((c) => [c, REST[c]])) as Partial<Pose>
+/** All a trail needs to know about a swing. */
+const PATH: Channel[] = ['az', 'el', 'turn']
 const TRAIL = 26
 const GHOSTS = 4
 
@@ -22,14 +25,8 @@ const ghostly = () => new THREE.MeshBasicMaterial({
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 })
 
-/** Everything the skeleton is solved from. Each value eases toward its target, which is what blends one move into the next. */
-const REST = {
-  hipY: 0.94, hipX: 0, hipZ: 0, hipYaw: 0, lean: 0, roll: 0, twist: 0, nod: 0, look: 0,
-  az: -0.75, el: -0.95, grip: 0.42, both: 0,
-  offX: 0.42, offY: 0.92, offZ: 0.12,
-  step: 0, spread: 0.13, fall: 0,
-}
-type Pose = typeof REST
+/** Where a gun waits while both hands are busy: hanging at the left hip. */
+const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
 export class HeroView {
   private root = new THREE.Group()
@@ -48,12 +45,15 @@ export class HeroView {
   private bounds = new THREE.Sphere(undefined, 2.6)
   private ghosts: { mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number }[]
   private pose_: Pose = { ...REST }
+  private sample: Pose = { ...REST }
   private phase = 0
   private heading = 0
   private bank = 0
   private speed = 0
   /** How hard the hero is speeding up (1) or braking (-1). */
   private rush = 0
+  /** How far the left hand is from where it should be holding on, for tools/poses.mjs. */
+  slip = 0
   private ghostWait = 0
 
   constructor(scene: THREE.Scene) {
@@ -131,7 +131,7 @@ export class HeroView {
   pose(hero: Hero, t: number, dt: number, reachTo: number) {
     const act = hero.action
     const { weapon } = hero.loadout
-    const { swings } = WEAPONS[weapon]
+    const stance = STANCES[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
     const run = act.kind === 'free' || act.kind === 'swing' ? clamp01(speed / 6) : 0
     // Velocity in the hero's own space, so feet step the way the body is really moving.
@@ -147,88 +147,68 @@ export class HeroView {
     if (dt > 0) this.rush = mix(this.rush, THREE.MathUtils.clamp((speed - this.speed) / dt / 45, -1, 1), 1 - Math.exp(-dt * 22))
     this.speed = speed
 
-    const want: Pose = { ...REST }
-    let ease = 16
     const still = 1 - run
+    const { idle, run: going, sway } = stance
+    const want: Pose = { ...REST }
+    for (const c of CHANNELS) want[c] = mix(idle[c] ?? REST[c], going[c] ?? REST[c], run)
+    let ease = 16
+    let arms = stance.heft
     const c1 = this.phase * Math.PI * 2
     // Lowest as a foot takes the weight, highest between steps.
     const beat = -Math.cos((this.phase - 0.17) * Math.PI * 4)
     const breath = Math.sin(t * 2.1)
     // At rest the weight sits on the back leg, side on to the danger, and drifts from hip to hip.
     const drift = Math.sin(t * 0.8)
-    want.hipY += breath * 0.018 - still * 0.07 - run * 0.09 + beat * 0.075 * run
-    want.hipX = still * (-0.05 + drift * 0.035) + Math.sin(c1) * 0.03 * run
-    want.hipYaw = still * -0.42 - Math.cos(c1) * 0.24 * run
-    want.lean = still * (0.1 + breath * 0.03) + run * (0.42 + beat * 0.05) * ahead + this.rush * 0.34
-    want.roll = still * (0.05 + drift * 0.03) - run * side * 0.22 - this.bank + Math.sin(c1) * 0.06 * run
-    want.twist = still * (-0.12 + drift * 0.05) + Math.cos(c1) * 0.5 * run
-    want.look = still * (0.12 + Math.sin(t * 0.55) * 0.22)
-    want.nod = still * breath * -0.02 - run * 0.24
-    want.step = still * 0.17 - this.rush * 0.3
-    want.az = mix(REST.az - 0.1 + drift * 0.05, -2.2 + Math.cos(c1) * 0.14, run)
-    want.el = mix(REST.el + breath * 0.035, -0.3, run) - beat * 0.09 * run
-    want.offX = mix(0.44, 0.36, run)
-    want.offZ = mix(0.2, 0.04 - Math.cos(c1) * 0.42, run)
-    want.offY = mix(0.98 + breath * 0.02, 1.08 - Math.cos(c1) * 0.14, run)
-    want.spread = mix(0.19, 0.08, run)
+    want.hipY += still * breath * 0.018 + run * beat * 0.075
+    want.hipX += still * drift * 0.035 + Math.sin(c1) * 0.03 * run
+    want.hipYaw -= Math.cos(c1) * 0.24 * run
+    want.lean += still * breath * 0.03 + run * (beat * 0.05 * ahead + (going.lean ?? 0) * (ahead - 1)) + this.rush * 0.34
+    want.roll += still * drift * 0.03 - run * side * 0.22 - this.bank + Math.sin(c1) * 0.06 * run
+    want.twist += still * drift * 0.05 + Math.cos(c1) * 0.5 * run * sway
+    want.look += still * Math.sin(t * 0.55) * 0.22
+    want.nod -= still * breath * 0.02
+    want.step -= this.rush * 0.3
+    want.az += (still * drift * 0.05 + Math.cos(c1) * 0.14 * run) * sway
+    want.el += (still * breath * 0.035 - beat * 0.09 * run) * sway
+    want.offZ -= Math.cos(c1) * 0.42 * run
+    want.offY += still * breath * 0.02 - Math.cos(c1) * 0.14 * run
 
+    // Every other action says for itself what the arms do.
+    if (act.kind !== 'free') Object.assign(want, SLACK)
     let trail = 0
     if (act.kind === 'swing') {
-      const b = bladeAt(weapon, act.n, act.t)
-      const [from, to] = swings[act.n].active
-      const hit = span(act.t, from, to)
-      ease = act.t < from ? 26 : 60
-      want.az = b.az
-      want.el = b.el
-      want.grip = 0.56
-      want.hipY = 0.94 + b.lift - (act.t > from ? 0.2 * (1 - span(act.t, to, 1) * 0.7) : 0.06)
-      want.nod = -0.1
-      if (act.n === 2) {
-        want.both = 1
-        want.lean = act.t < from ? -0.38 : 0.75 - span(act.t, to, 1) * 0.35
-        want.twist = 0
-        want.step = act.t < from ? 0.1 : 0.42
-      } else {
-        const way = act.n === 0 ? 1 : -1
-        // The hips lead, the shoulders whip past them, and only then does the body unwind.
-        const settle = smooth(span(act.t, to, 1))
-        want.hipYaw = mix(-0.5, 0.5, clamp01(hit * 1.5)) * way * (1 - settle * 0.35)
-        want.twist = mix(-0.75, 0.85, hit) * way * (1 - settle * 0.3)
-        want.lean = mix(-0.04, 0.42, hit) - settle * 0.14
-        want.roll = way * mix(0.2, -0.24, hit) * (1 - settle * 0.5)
-        want.look = -(want.hipYaw + want.twist) * 0.2
-        want.step = way * mix(-0.12, 0.55, hit)
-        want.spread = 0.2
-        want.hipZ = mix(-0.08, 0.14, hit)
-        want.offX = 0.5
-        want.offY = 1.2
-        want.offZ = mix(0.35, -0.3, hit)
-      }
-      trail = act.t < from ? 0 : 1 - span(act.t, to, Math.min(1, to + 0.3))
-      this.drawTrail(weapon, act.n, act.t, reachTo * WEAPONS[weapon].reach)
+      const [from, to] = WEAPONS[weapon].swings[act.n].active
+      ease = arms = act.t < from * 0.8 ? 26 : 60
+      strike(weapon, act.n, act.t, want)
+      want.hipY += liftAt(weapon, act.n, act.t)
+      trail = 1 - span(act.t, to, Math.min(1, to + 0.3))
+      if (!this.drawTrail(hero, act.n, act.t, reachTo)) trail = 0
     } else if (act.kind === 'dash') {
-      ease = 45
-      Object.assign(want, { hipY: 0.74, lean: 0.95, nod: -0.75, az: -2.7, el: 0.1, step: 0.5, twist: 0.35, offX: 0.4, offY: 0.8, offZ: -0.4 })
+      ease = arms = 45
+      Object.assign(want, stance.dash)
       if ((this.ghostWait -= dt) <= 0) { this.leaveGhost(); this.ghostWait = 0.035 }
     } else if (act.kind === 'hurt') {
-      ease = 40
-      Object.assign(want, { hipY: 0.84, lean: -0.5, nod: 0.4, az: -1.7, el: 0.7, step: -0.3, offX: 0.7, offY: 1.35, offZ: 0.2 })
+      ease = arms = 40
+      Object.assign(want, stance.hurt)
     } else if (act.kind === 'dead') {
       // Down to the knees, a pause, then over.
-      ease = 9
+      ease = arms = 9
       const kneel = smooth(span(act.t, 0, 0.35))
       Object.assign(want, { hipY: mix(0.94, 0.5, kneel), lean: 0.35, nod: 0.6, az: -0.5, el: -0.5, step: 0.1, fall: smooth(span(act.t, 0.55, 1)) })
     } else if (hero.shotWait > 0) {
-      ease = 34
+      ease = arms = 34
       const kick = clamp01(hero.shotWait / 0.15)
-      Object.assign(want, { twist: -0.35, offX: 0.12, offY: 1.36 + kick * 0.05, offZ: 0.68 - kick * 0.2, nod: 0, lean: want.lean * 0.5 - kick * 0.08 })
+      Object.assign(want, { draw: 1, twist: -0.35, offX: 0.12, offY: 1.36 + kick * 0.05, offZ: 0.68 - kick * 0.2, nod: 0, lean: want.lean * 0.5 - kick * 0.08 })
     }
     if (act.kind !== 'dash') this.ghostWait = 0
 
     const p = this.pose_
+    // A turn only matters to the nearest whole one, so a spin never has to be undone.
+    p.turn -= Math.round((p.turn - want.turn) / (Math.PI * 2)) * Math.PI * 2
     const k = 1 - Math.exp(-dt * ease)
-    for (const key of Object.keys(p) as (keyof Pose)[]) p[key] = mix(p[key], want[key], k)
-    this.solve(hero, p, run, ahead, side, act.kind === 'free' && hero.shotWait > 0)
+    const kArms = 1 - Math.exp(-dt * arms)
+    for (const c of CHANNELS) p[c] = mix(p[c], want[c], isArms(c) ? kArms : k)
+    this.solve(hero, p, run, ahead, side)
 
     this.trail.material.uniforms.a.value = trail
     this.trail.visible = trail > 0
@@ -243,14 +223,14 @@ export class HeroView {
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)
-    this.cape.update(anchor(0.27), anchor(-0.27), v(-s, 0, -c), dt, t)
+    this.cape.update(anchor(0.27), anchor(-0.27), v(-Math.sin(hero.facing + p.turn), 0, -Math.cos(hero.facing + p.turn)), dt, t)
   }
 
-  private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number, aiming: boolean) {
+  private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number) {
     const L = this.joints
     this.root.position.set(hero.x, 0, hero.z)
     this.bounds.center.set(hero.x, 1, hero.z)
-    this.root.rotation.set(p.fall * 1.45, hero.facing, 0, 'YXZ')
+    this.root.rotation.set(p.fall * 1.45, hero.facing + p.turn, 0, 'YXZ')
     this.joints.hips.position.set(p.hipX, p.hipY, p.hipZ)
     this.joints.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5, 'YXZ')
     this.joints.hips.updateMatrix()
@@ -279,37 +259,58 @@ export class HeroView {
       foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, 0, 0)
     }
 
-    // The sword leads and the arm follows it, so every swing is a clean arc.
+    // The weapon leads and the arms follow it, so every swing is a clean arc.
     const dir = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     const blade = dir(p.az, p.el)
-    const centre = v(-0.12 * (1 - p.both), 0.36, 0.04).applyMatrix4(this.joints.chest.matrix)
-    const hold = centre.clone().addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
-    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(this.joints.chest.matrix), hold, UPPER, FORE, v(-0.7, -0.6, -0.5))
-    aim(this.joints.hand, right, right.clone().add(blade), Math.abs(blade.y) > 0.9 ? v(0, 0, -1) : UP)
-    const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ)
-    free.lerp(right.clone().addScaledVector(blade, -0.2), p.both)
-    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(this.joints.chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
-    this.joints.gun.position.copy(left)
-    if (aiming) this.joints.gun.rotation.set(0, 0, 0)
-    else this.joints.gun.quaternion.copy(L.foreL.quaternion)
+    const held = v(-0.12 * (1 - p.both) + p.px, 0.36 + p.py, 0.04 + p.pz).applyMatrix4(L.chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
+    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(L.chest.matrix), held.addScaledVector(blade, p.right - p.hold), UPPER, FORE, v(-0.7, -0.6, -0.5))
+    // The weapon stays in the right hand even when that cannot quite reach.
+    const origin = right.clone().addScaledVector(blade, -p.right)
+    aim(L.hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
+    if (p.edge) L.hand.rotateZ(p.edge)
+
+    const both = p.both * (1 - p.draw)
+    const grip = origin.addScaledVector(blade, p.left)
+    const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ).lerp(grip, both)
+    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(L.chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
+    this.slip = both > 0.99 ? left.distanceTo(grip) : 0
+    const { gun } = L
+    if (STANCES[hero.loadout.weapon].twoHanded) {
+      gun.position.copy(HOLSTER.at).applyMatrix4(L.hips.matrix)
+      gun.quaternion.copy(L.hips.quaternion).multiply(HOLSTER.turn)
+      gun.position.lerp(left, p.draw)
+    } else {
+      gun.position.copy(left)
+      gun.quaternion.copy(L.foreL.quaternion)
+    }
+    gun.quaternion.slerp(LEVEL, p.draw)
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */
-  private drawTrail(weapon: WeaponId, n: 0 | 1 | 2, t: number, reachTo: number) {
-    const [from, to] = WEAPONS[weapon].swings[n].active
+  private drawTrail(hero: Hero, n: number, t: number, reachTo: number) {
+    const { weapon } = hero.loadout
+    const { active, reach } = WEAPONS[weapon].swings[n]
+    const { trail } = STANCES[weapon].moves[n]
+    const from = timeAt(trail.from, active)
+    const to = timeAt(trail.to, active)
+    if (t < from) return false
     const head = Math.min(t, to + 0.02)
     const tail = Math.max(from, head - (to - from) * 1.1)
     const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute
-    const outer = reachTo / SCALE
+    const outer = (reachTo * reach) / SCALE
+    const p = this.sample
     for (let i = 0; i < TRAIL; i++) {
-      const b = bladeAt(weapon, n, mix(tail, head, i / (TRAIL - 1)))
-      const x = Math.sin(b.az) * Math.cos(b.el)
-      const y = Math.sin(b.el)
-      const z = Math.cos(b.az) * Math.cos(b.el)
-      const base = 1.2 + b.lift * 0.6
-      pos.setXYZ(i * 2, x * 0.7, Math.max(0.12, base + y * 0.7), z * 0.7)
-      pos.setXYZ(i * 2 + 1, x * outer, Math.max(0.12, base + y * (n === 2 ? outer * 0.85 : outer * 0.55)), z * outer)
+      const at = mix(tail, head, i / (TRAIL - 1))
+      strike(weapon, n, at, p, PATH)
+      const az = p.az + p.turn - this.pose_.turn
+      const x = Math.sin(az) * Math.cos(p.el)
+      const y = Math.sin(p.el)
+      const z = Math.cos(az) * Math.cos(p.el)
+      const base = 1.2 + liftAt(weapon, n, at) * 0.6
+      pos.setXYZ(i * 2, x * trail.inner, Math.max(0.12, base + y * trail.inner), z * trail.inner)
+      pos.setXYZ(i * 2 + 1, x * outer, Math.max(0.12, base + y * outer * trail.rise), z * outer)
     }
     pos.needsUpdate = true
+    return true
   }
 }

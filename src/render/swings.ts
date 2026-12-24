@@ -1,32 +1,208 @@
 import { WEAPONS, type WeaponId } from '../sim/weapons'
 import { clamp01, mix, smooth, span } from './rig'
 
-/**
- * Where the blade points through a swing, in the hero's own space.
- * `az` turns around the body (0 is forward), `el` lifts the tip, `lift` raises the whole body.
- * Timing comes from the simulation's active window, so the blade crosses the target as the hit lands.
- */
-export type Blade = { az: number; el: number; lift: number }
-const BLADE = [
-  { wind: { az: -2.3, el: 0.45 }, end: { az: 1.75, el: -0.3 }, rest: { az: 2.15, el: -0.5 } },
-  { wind: { az: 2.5, el: -0.55 }, end: { az: -1.7, el: 0.55 }, rest: { az: -2.1, el: 0.75 } },
-  { wind: { az: 0, el: 2.5 }, end: { az: 0, el: -0.42 }, rest: { az: 0, el: -0.34 } },
-] as const
-const PATHS = { blade: BLADE, hammer: BLADE, polearm: BLADE } satisfies Record<WeaponId, unknown>
+/** How the hero stands, runs and strikes with each class of weapon. Timing comes from the simulation, never from here. */
 
-export function bladeAt(weapon: WeaponId, n: 0 | 1 | 2, t: number): Blade {
-  const p = PATHS[weapon][n]
-  const { active: [from, to], blow } = WEAPONS[weapon].swings[n]
-  const lift = blow === 'slam' ? Math.sin(Math.PI * clamp01(t / (from + 0.04))) * 0.95 : 0
-  if (t < from) {
-    // Anticipation: draw back past the start, then hang for a beat.
-    const k = smooth(span(t, 0, from * 0.75))
-    const over = 1 + 0.08 * k
-    return { az: p.wind.az * over, el: mix(p.wind.el * 0.8, p.wind.el, k), lift }
+/** Everything the hero is solved from, in the hero's own space: +Z is ahead and the left hand is at +X. */
+export const REST = {
+  hipY: 0.94, hipX: 0, hipZ: 0, hipYaw: 0, lean: 0, roll: 0, twist: 0, nod: 0, look: 0,
+  /** Turns the whole hero, feet and all. */
+  turn: 0,
+  /** Where the weapon points: around the body, up, and rolled about its own length. */
+  az: -0.75, el: -0.95, edge: 0,
+  /** How far from the chest the weapon is held, in the direction it points, and any shift of that point. */
+  grip: 0.42, px: 0, py: 0, pz: 0,
+  /** Places along the weapon: the point that is held there, the right hand and the left hand. */
+  hold: 0, right: 0, left: -0.2,
+  /** How much the left hand is on the weapon, and where it is otherwise. */
+  both: 0, offX: 0.42, offY: 0.92, offZ: 0.12,
+  /** How much the gun is drawn. */
+  draw: 0,
+  step: 0, spread: 0.13, fall: 0,
+}
+export type Pose = typeof REST
+export type Channel = keyof Pose
+export const CHANNELS = Object.keys(REST) as Channel[]
+const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'hold', 'right', 'left', 'both', 'offX', 'offY', 'offZ', 'draw'])
+export const isArms = (c: Channel) => ARMS.has(c)
+
+/** How a key pose is reached. The weapon, the hips, the drop of the body and everything else can each run ahead or behind. */
+type Ease = { arms(k: number): number; hips(k: number): number; sink(k: number): number; body(k: number): number }
+const all = (f: (k: number) => number): Ease => ({ arms: f, hips: f, sink: f, body: f })
+const lead = (n: number) => (k: number) => Math.min(1, k * n)
+const settle = all(smooth)
+const slowOut = all((k) => 1 - (1 - k) ** 2.4)
+/** The hips go first, the shoulders follow, and the edge is fastest as it sets off. */
+const whip: Ease = { arms: slowOut.arms, hips: lead(1.5), sink: lead(4), body: lead(1) }
+/** The whole body drops at once. */
+const drop: Ease = { arms: slowOut.arms, hips: lead(4), sink: lead(4), body: lead(4) }
+/** The body throws itself into it while a heavy head is still getting moving. */
+const haul: Ease = { arms: (k) => k ** 2, hips: lead(1.7), sink: lead(1.5), body: lead(1.25) }
+
+/**
+ * `at` is counted in beats, so every key follows the simulation: 0 is the press, 1 the first instant that hurts,
+ * 2 the last, and 3 the end. A channel left out keeps its last value, and one that is never named is left to the legs.
+ */
+type Key = [at: number, pose: Partial<Pose>, ease?: Ease]
+/** The streak of light: which beats it covers, how far out it starts, and how much a steep swing is flattened. */
+type Trail = { from: number; to: number; inner: number; rise: number }
+type Move = { keys: Key[]; leap?: number; trail: Trail }
+type Stance = {
+  idle: Partial<Pose>
+  run: Partial<Pose>
+  dash: Partial<Pose>
+  hurt: Partial<Pose>
+  /** How quickly the arms can bring the weapon round between moves. */
+  heft: number
+  /** How freely the shoulders and arms pump in a run. */
+  sway: number
+  /** Whether both hands stay on it, so a gun has to wait in its holster. */
+  twoHanded?: boolean
+  moves: Move[]
+}
+
+const IDLE: Partial<Pose> = { hipX: -0.05, hipY: 0.87, hipYaw: -0.42, lean: 0.1, roll: 0.05, twist: -0.12, look: 0.12, step: 0.17, spread: 0.19 }
+const RUN: Partial<Pose> = { hipY: 0.85, lean: 0.42, nod: -0.24, spread: 0.08 }
+const DASH: Partial<Pose> = { hipY: 0.74, lean: 0.95, nod: -0.75, step: 0.5, twist: 0.35, offX: 0.4, offY: 0.8, offZ: -0.4 }
+const HURT: Partial<Pose> = { hipY: 0.84, lean: -0.5, nod: 0.4, step: -0.3, offX: 0.7, offY: 1.35, offZ: 0.2 }
+
+// -------------------------------------------------------------------- blade
+
+/** A flat cut. `way` is 1 for right to left. */
+const cut = (way: 1 | -1, wind: [number, number], end: [number, number], rest: [number, number]): Move => ({
+  keys: [
+    [0, {
+      az: wind[0], el: wind[1] * 0.8, grip: 0.56, offX: 0.5, offY: 1.2, offZ: 0.35,
+      hipY: 0.88, hipZ: -0.08, hipYaw: -0.5 * way, twist: -0.75 * way, lean: -0.04, roll: 0.2 * way, look: 0.25 * way, nod: -0.1, step: -0.12 * way, spread: 0.2,
+    }],
+    [0.75, { az: wind[0] * 1.08, el: wind[1] }],
+    [1, {}],
+    [2, { az: end[0], el: end[1], offZ: -0.3, hipY: 0.74, hipZ: 0.14, hipYaw: 0.5 * way, twist: 0.85 * way, lean: 0.42, roll: -0.24 * way, look: -0.27 * way, step: 0.55 * way }, whip],
+    [3, { az: rest[0], el: rest[1], hipY: 0.88, hipYaw: 0.32 * way, twist: 0.6 * way, lean: 0.28, roll: -0.12 * way, look: -0.18 * way }],
+  ],
+  trail: { from: 1, to: 2, inner: 0.7, rise: 0.55 },
+})
+const BLADE: Stance = {
+  idle: { ...IDLE, az: -0.85, el: -0.95, offX: 0.44, offY: 0.98, offZ: 0.2 },
+  run: { ...RUN, az: -2.2, el: -0.3, offX: 0.36, offY: 1.08, offZ: 0.04 },
+  dash: { ...DASH, az: -2.7, el: 0.1 },
+  hurt: { ...HURT, az: -1.7, el: 0.7 },
+  heft: 16,
+  sway: 1,
+  moves: [
+    cut(1, [-2.3, 0.45], [1.75, -0.3], [2.15, -0.5]),
+    cut(-1, [2.5, -0.55], [-1.7, 0.55], [-2.1, 0.75]),
+    {
+      leap: 0.95,
+      keys: [
+        [0, { az: 0, el: 2, grip: 0.56, both: 1, hipY: 0.88, lean: -0.38, twist: 0, nod: -0.1, step: 0.1 }],
+        [0.75, { el: 2.5 }],
+        [1, {}],
+        [2, { el: -0.42, hipY: 0.74, lean: 0.75, step: 0.42 }, drop],
+        [3, { el: -0.34, hipY: 0.88, lean: 0.4 }],
+      ],
+      trail: { from: 1, to: 2, inner: 0.7, rise: 0.85 },
+    },
+  ],
+}
+
+// -------------------------------------------------------------------- hammer
+
+/** A flat swing hits with the end of the head, so the weapon is rolled onto its side. */
+const FLAT = Math.PI / 2
+const HAMMER: Stance = {
+  // Leaning on it, head on the floor.
+  idle: { ...IDLE, hipYaw: -0.2, lean: 0.16, both: 1, az: 0.05, el: -1.38, grip: 0.3, py: 0.32, pz: 0.2, right: -0.18, left: -0.36, hold: -0.25, spread: 0.24 },
+  // Over the shoulder.
+  run: { ...RUN, lean: 0.5, both: 1, az: 0.25, el: 2.65, grip: 0.42, px: -0.2, py: -0.36, pz: 0.36, hold: 0, right: 0.05, left: -0.32 },
+  dash: { ...DASH, both: 1, az: -2.4, el: 0.1, left: -0.32 },
+  hurt: { ...HURT, both: 1, az: -0.9, el: 0.9, left: -0.32 },
+  heft: 9,
+  sway: 0.45,
+  twoHanded: true,
+  moves: [
+    {
+      keys: [
+        [0, { az: -1.3, el: -0.55, edge: FLAT, grip: 0.5, both: 1, right: 0.1, left: -0.34, hipX: 0, hipY: 0.8, hipZ: 0, hipYaw: -0.2, twist: -0.4, lean: 0.3, roll: 0, look: 0.2, nod: -0.05, step: 0.05, spread: 0.24 }],
+        // The right hand runs up to the head to lift it, and the body coils right round behind.
+        [0.55, { az: -2.35, el: 0.35, right: 0.42, hipX: -0.08, hipY: 0.9, hipZ: -0.16, hipYaw: -0.65, twist: -0.85, lean: -0.12, roll: 0.18, look: 0.55, step: -0.22 }, slowOut],
+        [0.8, { az: -2.6, el: 0.55, hipZ: -0.2, hipYaw: -0.75, twist: -0.98, roll: 0.24 }],
+        // It lands square in front, which is where the hit-stop holds it.
+        [0.96, { az: -0.35, el: -0.02, right: 0.05, hipX: 0.02, hipY: 0.74, hipZ: 0.12, hipYaw: 0.45, twist: 0.2, lean: 0.4, roll: -0.1, look: 0.1, step: 0.3 }, haul],
+        [2, { az: 1.9, el: -0.12, right: -0.08, hipX: 0.08, hipZ: 0.2, hipYaw: 0.7, twist: 0.95, lean: 0.5, roll: -0.3, look: -0.2, step: 0.5 }, all((k) => k)],
+        // The weight keeps going and drags the hero after it.
+        [2.45, { az: 2.75, el: -0.3, hipX: 0.16, hipY: 0.7, hipYaw: 1, twist: 1.25, lean: 0.6, roll: -0.38, nod: 0.2 }, slowOut],
+        [3, { az: 2.45, el: -0.55, hipY: 0.76, hipYaw: 0.8, twist: 1, roll: -0.25 }],
+      ],
+      trail: { from: 0.85, to: 2, inner: 1.05, rise: 0.55 },
+    },
+    {
+      keys: [
+        [0, { az: 2.45, el: -0.55, edge: 0.6, grip: 0.5, both: 1, right: -0.05, left: -0.34, hipX: 0.1, hipY: 0.74, hipZ: 0, hipYaw: 0.7, twist: 1, lean: 0.55, roll: -0.25, look: -0.4, nod: 0, step: 0.4, spread: 0.26 }],
+        [0.7, { az: 2.7, el: -0.72, right: 0.12, hipY: 0.66, hipYaw: 0.85, twist: 1.15, lean: 0.68, roll: -0.35 }],
+        // Scooped along the floor, then up through whatever is in front.
+        [0.96, { az: 0.4, el: -0.42, edge: 0.3, right: 0, hipX: 0, hipY: 0.78, hipZ: 0.12, hipYaw: 0.1, twist: 0.1, lean: 0.35, roll: 0, look: 0, step: 0 }, haul],
+        [2, { az: -0.75, el: 1.05, edge: 0, grip: 0.62, hipX: -0.04, hipY: 0.98, hipZ: 0.06, hipYaw: -0.45, twist: -0.6, lean: -0.22, roll: 0.2, look: 0.3, nod: -0.15, step: -0.3 }, all((k) => k)],
+        [2.5, { az: -0.45, el: 2.05, grip: 0.6, hipY: 1.02, hipZ: -0.04, twist: -0.7, lean: -0.36 }, slowOut],
+        [3, { az: -0.2, el: 2.3, hipY: 0.94, hipYaw: -0.3, twist: -0.4, lean: -0.25 }],
+      ],
+      trail: { from: 0.85, to: 2.15, inner: 1.05, rise: 0.8 },
+    },
+    {
+      keys: [
+        // Sinks under the weight before it goes up.
+        [0, { az: 0, el: 1.9, edge: 0, grip: 0.5, both: 1, right: 0.1, left: -0.34, hipX: 0, hipY: 0.82, hipZ: 0, hipYaw: -0.1, twist: 0, lean: 0.15, roll: 0, look: 0, nod: 0, step: 0.1, spread: 0.24 }],
+        [0.3, { el: 1.75, hipY: 0.72, lean: 0.28 }],
+        [0.68, { el: 2.6, grip: 0.62, right: 0.36, hipY: 1.03, hipZ: -0.1, lean: -0.42, nod: 0.1, step: 0.2 }, slowOut],
+        [0.86, { el: 2.8, hipY: 1.05, hipZ: -0.14, lean: -0.52 }],
+        // Contact is the first instant that hurts, so the crack and the hit-stop find it in the floor.
+        [1, { el: -0.6, grip: 0.62, right: -0.05, hipY: 0.62, hipZ: 0.24, lean: 0.95, nod: -0.2, step: 0.5, spread: 0.3 }, { arms: (k) => k ** 1.6, hips: lead(1.6), sink: lead(1.6), body: lead(1.5) }],
+        [2, { el: -0.5, hipY: 0.66 }, slowOut],
+        [2.3, { el: -0.6, hipY: 0.6, lean: 1, nod: 0.3 }],
+        // Heaves it back out.
+        [3, { el: -0.7, hipY: 0.8, hipZ: 0.05, lean: 0.6, nod: 0 }],
+      ],
+      trail: { from: 0.86, to: 1.1, inner: 1, rise: 0.85 },
+    },
+  ],
+}
+
+export const STANCES: Record<WeaponId, Stance> = { blade: BLADE, hammer: HAMMER, polearm: BLADE }
+
+// -------------------------------------------------------------------- reading them
+
+type Track = { at: number; pose: Partial<Pose>; ease: Ease }[]
+/** Fills in what each key left out, so reading one never has to look further back. */
+const track = ({ keys }: Move): Track => {
+  const first = Object.assign({}, ...[...keys].reverse().map((k) => k[1])) as Partial<Pose>
+  let pose = first
+  return keys.map(([at, over, ease = settle]) => ({ at, pose: (pose = { ...pose, ...over }), ease }))
+}
+const TRACKS = Object.fromEntries(Object.entries(STANCES).map(([id, s]) => [id, s.moves.map(track)])) as Record<WeaponId, Track[]>
+/** Channels each move has a say in. */
+const DRIVEN = Object.fromEntries(Object.entries(TRACKS).map(([id, list]) => [id, list.map((k) => Object.keys(k[0].pose) as Channel[])])) as Record<WeaponId, Channel[][]>
+
+const beatAt = (t: number, [from, to]: readonly [number, number]) => (t < from ? t / from : t < to ? 1 + (t - from) / (to - from) : 2 + clamp01((t - to) / (1 - to)))
+export const timeAt = (beat: number, [from, to]: readonly [number, number]) => (beat < 1 ? beat * from : beat < 2 ? from + (beat - 1) * (to - from) : to + (beat - 2) * (1 - to))
+
+/** Writes the pose at one moment of a swing over `out`, touching only what the move has a say in. */
+export function strike(weapon: WeaponId, n: number, t: number, out: Pose, only = DRIVEN[weapon][n]) {
+  const keys = TRACKS[weapon][n]
+  const { active } = WEAPONS[weapon].swings[n]
+  const beat = beatAt(t, active)
+  let i = 1
+  while (i < keys.length - 1 && beat > keys[i].at) i++
+  const [a, b] = [keys[i - 1], keys[i]]
+  const k = span(beat, a.at, b.at)
+  const { ease } = b
+  for (const c of only) {
+    if (a.pose[c] === undefined) continue
+    const e = ARMS.has(c) ? ease.arms(k) : c === 'hipYaw' || c === 'turn' ? ease.hips(k) : c === 'hipY' ? ease.sink(k) : ease.body(k)
+    out[c] = mix(a.pose[c]!, b.pose[c]!, e)
   }
-  const strike = 1 - (1 - span(t, from, to)) ** 2.4
-  const settle = smooth(span(t, to, 1))
-  const [a, b] = settle > 0 ? [p.end, p.rest] : [p.wind, p.end]
-  const k = settle > 0 ? settle : strike
-  return { az: mix(a.az, b.az, k), el: mix(a.el, b.el, k), lift }
+}
+/** How high a leap has lifted the hero. */
+export function liftAt(weapon: WeaponId, n: number, t: number) {
+  const { leap = 0 } = STANCES[weapon].moves[n]
+  return leap && Math.sin(Math.PI * clamp01(t / (WEAPONS[weapon].swings[n].active[0] + 0.04))) * leap
 }

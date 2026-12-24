@@ -1,6 +1,6 @@
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
-import { type Loadout, STARTER } from './weapons.ts'
+import { type Loadout, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
 
@@ -25,7 +25,7 @@ export type Input = {
 
 export type HeroAction =
   | { kind: 'free' }
-  | { kind: 'swing'; n: 0 | 1 | 2; t: number; hit: number[] }
+  | { kind: 'swing'; n: number; t: number; hit: number[] }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
   | { kind: 'dead'; t: number }
@@ -44,7 +44,8 @@ export type Hero = Vec & {
   shotWait: number
   /** The latest press, held briefly so an early press still counts. */
   buffer: { want: 'dash' | 'attack'; t: number } | null
-  combo: { next: 0 | 1 | 2; t: number }
+  /** Which blow of the chain comes next, while the chain is still alive. */
+  combo: { next: number; t: number }
 }
 
 export type FoeKind = 'husk' | 'acolyte' | 'brute'
@@ -65,15 +66,17 @@ export type Foe = Vec & {
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: 'hero' | 'foe' }
 export type Orb = Vec & { id: number; t: number }
 
-/** What landed on an enemy: the first cut, the backhand, the slam or a gun bolt. */
-export type Blow = 'cut' | 'back' | 'slam' | 'bolt'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, or a gun bolt. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'bolt'
 
 export type RunEvent = Vec &
   (
-    | { type: 'swing'; n: number }
+    /** The press, then the moment the weapon comes through. */
+    | { type: 'swing' | 'sweep'; weapon: WeaponId; n: number; facing: number }
+    | { type: 'slam'; size: number }
     | { type: 'hit'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'kill'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
-    | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' | 'slam' }
+    | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike'; foe: FoeKind }
     | { type: 'wave'; n: number }
