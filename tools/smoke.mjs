@@ -91,7 +91,14 @@ try {
     await get(() => { document.querySelector('#options').style.display = ''; husk.run().foes = [] })
     await page.click('#resume')
   }
-  await get(() => { husk.run().hero.hp = 1; husk.run().foes.length = 0; husk.run().shots.push({ id: -1, x: husk.run().hero.x, z: husk.run().hero.z, vx: 0.01, vz: 0, life: 9, from: 'foe' }) })
+  await get(() => {
+    // Standing free with no one near, because a swing would cut the shot out of the air.
+    const r = husk.run()
+    Object.assign(r.hero, { hp: 1, safe: 0, action: { kind: 'free' }, buffer: null })
+    r.foes = []
+    r.shots = [{ id: -1, x: r.hero.x, z: r.hero.z, vx: 0.01, vz: 0, life: 9, from: 'foe' }]
+    husk.advance(2)
+  })
   await page.waitForFunction(() => husk.mode() === 'dead', null, { timeout: 8000 })
   await page.waitForTimeout(200)
   await shot('dead')
