@@ -1,0 +1,71 @@
+# The gear ladder
+
+Aidan's direction, 2026-12-24: the first themes and their rarity steps were not impressive enough. He wants the feeling of the long armour ladders in the online RPGs he grew up with: a set you wear with pride, a mightier one you can see ahead, and one hero who can draw on warrior, mage and hybrid gear.
+
+We take that structure and feeling. **Every set, weapon and skill here is our own design**, made for Husk's world of dead machine-gods. Do not copy names, shapes, colours or images from another game, and do not use its art as a modelling reference.
+
+## Three paths, one hero
+
+There are no classes. Any piece can be worn by anyone, and mixing is allowed.
+
+| Path | Wears | Makes you better at |
+| --- | --- | --- |
+| **Iron** | Heavy plate, wide and planted | Weapon blows, armour, holding your ground |
+| **Arcane** | Robes, veils, floating instruments | Spells, charge, reach |
+| **Edge** | Half plate and half light, never symmetrical | Weaving the two: a spell strengthens the next blow, and a blow the next spell |
+
+## Seven tiers
+
+A tier belongs to a stretch of the dive. Its sets drop there, and wearing them is what makes the next stretch survivable. There are no character levels or stat requirements.
+
+Read from tier 1 to 7, a player should be able to rank any two sets on sight:
+
+| Tier | Where | What the look gains |
+| --- | --- | --- |
+| 1 | The Tip | Scavenged. Bare arms, one real plate, no light |
+| 2 | The Foundry | A complete outfit. First dull glow |
+| 3 | The Chapels | A clear theme and a helm you would recognise |
+| 4 | The Garrison | Big shoulders, layered plates, two metals |
+| 5 | The Engine | Something moves: pistons, coils, turning rings |
+| 6 | The Throne | The outline leaves the body: fins, floating parts, tall crests |
+| 7 | The Core | Unmistakable from across the room: a structure behind the back, light from inside |
+
+Each step must change the outline, not only the colour.
+
+## The sets
+
+| Tier | Iron | Arcane | Edge |
+| --- | --- | --- | --- |
+| 1 | **Rivet.** Boiler plate strapped over work clothes, one shoulder only. Rust and grey canvas. | **Tarpaulin.** A waxed sheet for a hood, copper wire twisted into charms. Oilcloth green. | **Splint.** One arm bound in leaf springs, the other bare. Brown leather, dull steel. |
+| 2 | **Bellows.** Ribbed shoulders like a forge bellows, glowing between the ribs as they breathe. Copper and soot. | **Inkwell.** A scribe's layered coat hung with long paper strips. Indigo, cream, wet black. | **Lineman.** Cable wound round the sword arm and a climber's harness. Slate and signal yellow. |
+| 3 | **Portcullis.** A gate for a visor and lattice over the chest. Gunmetal and amber lamplight. | **Censer.** A tall split mitre and smoking lamps swinging at the waist. Plum and ember. | **Reed.** Organ pipes stepped down one shoulder, a narrow slit mask. Pewter and teal. |
+| 4 | **Belfry.** Bell-shaped helm and shoulders, clappers hanging inside. Verdigris and pale gold. | **Astrolabe.** A broad disc collar with sliding rules and star marks. Navy, brass, cyan. | **Shrike.** Hooked plates raked back along one side, a long split coat-tail. Oxblood and bright steel. |
+| 5 | **Piston.** One huge hydraulic arm, exposed rams that travel as you move. White enamel, red, chrome rods. | **Stormglass.** Glass domes on the shoulders with lightning trapped inside. Smoked glass and blue-white. | **Galvan.** Plate on one half, a bare coil frame on the other, sparks crossing the gap. Silver and violet. |
+| 6 | **Monolith.** Standing stones for shoulders, taller than the head, cut with lines of light. Black granite and white gold. | **Cathode.** A blank screen for a face and veils of scanlines that hang without weight. Bone white and magenta. | **Pendulum.** Blades hung from a high yoke that swing half a beat behind you. Midnight blue and rose gold. |
+| 7 | **Sunforge.** An open furnace in the chest and a fan of exhaust stacks behind the back. White-hot gold on scorched ivory. | **Eventide.** A dark disc behind the head that swallows light, robes fraying into stars. Void black with a thin spectrum edge. | **Paradox.** Split down the middle: a plated saint on one side, a figure of pure light on the other, joined by one gold seam. |
+
+The nine earlier themes stay in the armoury as looks outside the ladder until Aidan decides which to keep. Null is a favourite.
+
+## Weapons and off-hands
+
+Each set brings one weapon and one off-hand made for it, not one of every class:
+
+- **Iron:** hammers and great blades, with heavy guns.
+- **Arcane:** staves (which fight as polearms), with catalysts.
+- **Edge:** blades and glaives, with a gun and a catalyst on alternate tiers.
+
+Gun families are ours too, and each needs a look you can name from across the room: **Nailer** (rapid, stubby, belt fed), **Lance** (a long rail that charges before it fires), **Kiln** (a wide-mouthed flame thrower), **Frost bell** (a flared muzzle that bursts cold around it), **Choirgun** (a rack of pipes that fires a spread). The existing sidearm, rifle and launcher are the starting three.
+
+## Temper replaces rarity colours
+
+The common, rare and legendary versions were too subtle. An item now has a **temper** from 0 to 9, raised by feeding it duplicates. Everything worn shares one look at each step, so a tempered low set still feels earned:
+
+| Temper | Look |
+| --- | --- |
+| 0 to 2 | As made |
+| 3 to 4 | Metal takes a polish, with a band of light that sweeps across it now and then |
+| 5 to 6 | Seams and edges light up in the set's colour |
+| 7 to 8 | The whole surface shimmers, and the weapon leaves light behind it even at rest |
+| 9 | A slow aura, rising motes and a coloured pool of light under the hero |
+
+Temper must be obvious at play size, and must never hide an attack warning.

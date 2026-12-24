@@ -6,7 +6,7 @@ Status: approved 2026-12-23. Started from a look-development prototype, which is
 
 You dive through ruins built around dead machine-gods, killing what still worships them and wearing what they leave behind. There are no classes: your gear is your build.
 
-- **Combat:** Hades' dodge and readable attacks, Diablo's crowds and impact. Relaxed to fair difficulty. Move, attack combo, gun, dash, two gear-given skills.
+- **Combat:** Hades' dodge and readable attacks, Diablo's crowds and impact. Relaxed to fair difficulty. Move, attack combo, off-hand (a gun or a catalyst), dash, two skills.
 - **Mix of enemies:** weak swarms to carve through, plus a few dangerous ones worth dodging.
 - **Floor:** 3 to 5 minutes, generated. A boss every few floors. A 10-minute session always makes progress.
 
@@ -18,14 +18,38 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 - The gun starts weak on purpose. Better guns come from gear.
 - 13 waves without dying was too easy (build b6f0cad). Aim for relaxed to fair, with real danger by about wave 8.
 - Take colour and theme from the concept art, not exact shapes. The favourites are Cinder, Reliquary, Verdant and the first weapon sheets, plus Null's matte black and violet. Wisp, Prism and the chrome weapons went too far.
+- The first nine gear themes and their rarity steps were not impressive enough (2026-12-24). The gear ladder below replaces them as the main line.
 - Weapons come in classes that move differently: blade, hammer and polearm, and sidearm, rifle and launcher. Each class's animation is refined over time.
 
 ## Gear
 
 - Slots: weapon, gun, helm, chest, cloak, relic. All are visible on the hero.
-- Items roll random properties. Sets give bonuses at 2 and 4 pieces. Legendaries change how a move works.
+- The slot called gun becomes the **off-hand**, which holds a gun or a catalyst.
+- **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
+- Items roll random properties. Sets give bonuses at 2 and 4 pieces. The top tier's bonus changes how a move works.
+- **Temper**, from 0 to 9, replaces common, rare and legendary. Duplicates raise it, and it changes how an item looks.
 - **Looks are separate from stats.** Once you own an item you can wear its look over anything, so the best build never has to be ugly.
-- A codex shows silhouettes of rare items and what drops them. Duplicates turn into a currency that rerolls properties, which keeps the grind bounded.
+- A codex shows silhouettes of rare items and what drops them. Duplicates raise temper or reroll properties, which keeps the grind bounded.
+
+## Abilities
+
+One hero can draw on every kind of fighting. What you carry decides which kinds are open to you.
+
+- **Weapon** (left click): the attack chain of its class.
+- **Off-hand** (right click): a **gun** or a **catalyst**, never both. Both spend charge, which only comes back by landing weapon blows, so neither replaces fighting up close.
+  - Guns are quick, exact and hit what you point at. Best against single dangerous enemies.
+  - Catalysts are slower and shape the floor: areas, chains, slows. Best against crowds.
+- **Two skills** (Q and E), each with a cooldown, found as drops and kept for good. Skills belong to a school:
+
+| School | Needs | First skills |
+| --- | --- | --- |
+| Iron | Any weapon | **Faultline**, a crack that runs ahead and throws what it meets. **Turbine**, a moving spin. **Breach**, a charge that breaks guards. **Brace**, a short stance that turns a blow into charge. |
+| Arcane | A catalyst | **Cinderfall**, a marked spot that bursts after a beat. **Arc lash**, lightning that jumps between enemies. **Gyre**, a slow whirl that drags them together. **Rime**, a ring of cold that slows. **Overload**, hold to build a blast around you. |
+| Ballistic | A gun | **Barrage**, a rain of shots along a line. **Cold slug**, one heavy shot that freezes. **Sentry**, a small gun that holds a spot. **Overclock**, faster fire that costs movement. |
+| Edge | A catalyst or a gun | **Infuse**, the next chain carries your off-hand's element. **Recall**, step back to where you stood and strike everything between. |
+
+- So the choice of off-hand also chooses a school: weapon and gun, or weapon and magic. Edge gear rewards switching between blow and cast, whichever you carry.
+- Attack warnings always read above the player's own effects.
 
 ## Death and saving
 
@@ -42,7 +66,7 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | --- | --- | --- |
 | Run (room, hero, enemies, projectiles, drops, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
 | Profile (owned items, equipped items, looks, codex, checkpoint) | `profile.apply(event)` | Sim at room start or on equip, interface |
-| Loadout (weapon and gun class in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, renderer |
+| Loadout (weapon, off-hand and skills in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, renderer |
 | Look (theme worn in each slot) | Armoury, later Profile | Renderer only |
 | Input for this step | Input module: keyboard and mouse, or controller | Sim |
 | Saved copy in browser storage | Save module, a snapshot of Profile | Loaded once at start |
@@ -71,9 +95,10 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 
 ## Order
 
-1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Now widening it: gear models, weapon classes and more enemies.*
+1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
 2. **Gear loop.** Drops, slots, looks, saving, codex.
-3. **Generated floors** and the first biome, with one boss.
-4. **Depth.** Modifiers, sets, legendaries, more biomes.
+3. **Abilities.** Catalysts beside guns, then the first two skills of each school.
+4. **Generated floors** and the first biome, with one boss.
+5. **Depth.** Modifiers, top-tier sets, more biomes.
 
 Step 1 has to feel good to Aidan before step 2 starts.
