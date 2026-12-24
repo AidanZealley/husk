@@ -4,6 +4,7 @@ import { type Grade, GRADES } from '../sim/dungeon'
 import { isBoss } from '../sim/foes'
 import { isCamp } from '../sim/camp'
 import { asleep } from '../sim/horde'
+import type { Dive } from '../sim/dive'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
@@ -125,6 +126,15 @@ export class UI {
     if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
+  }
+
+  /** Which place this dive is in, and how to come back to it. */
+  seed(dive: Dive | null) {
+    for (const p of document.querySelectorAll<HTMLElement>('.seed')) {
+      p.hidden = !dive
+      if (dive?.id === 'delve') p.replaceChildren(`Laid out by seed ${dive.seed}. `, el('a', { href: `/?seed=${dive.seed}`, textContent: 'Always dive here' }), ' or ', el('a', { href: '/', textContent: 'somewhere new' }), '.')
+      else if (dive) p.replaceChildren('Drawn by hand. ', el('a', { href: '/', textContent: 'Dive somewhere new' }), '.')
+    }
   }
 
   /** Says how a dive or a run in the arena went, on the screen that is about to show it. */

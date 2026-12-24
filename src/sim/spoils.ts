@@ -1,6 +1,5 @@
 import type { Area } from './area.ts'
 import { random } from './math.ts'
-import { DEEP } from './places.ts'
 import type { FoeKind, Placed } from './run.ts'
 
 /**
@@ -17,8 +16,6 @@ const PAYS = {
   bosses: { doorkeeper: { cores: 1, heart: 0.25 } } as Partial<Record<FoeKind, { cores: number; heart: number }>>,
 }
 
-const DUNGEONS = new Set(Object.values(DEEP).flat())
-
 export type Spoil = Omit<Placed, 'id'> & { /** How often it is there at all, if not always. */ chance?: number }
 
 /**
@@ -26,7 +23,7 @@ export type Spoil = Omit<Placed, 'id'> & { /** How often it is there at all, if 
  * The order never changes, because a saved dive counts by it, and whatever is only there sometimes comes last, so that it moves nothing else.
  */
 export function spoilsOf(area: Area): Spoil[] {
-  if (DUNGEONS.has(area)) return []
+  if (area.deep) return []
   const hearts: Spoil[] = []
   const rest = area.groups.flatMap(({ at, waves }, after): Spoil[] => {
     if (!Array.isArray(waves)) return []

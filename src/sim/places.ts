@@ -1,9 +1,10 @@
-import { type Area, draw, type Kind, type Wave } from './area.ts'
+import { type Area, draw, type Kind, type Marks, type Wave } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
+import { CHARTS, drawRoom, drawZone, flaws, pick, type Rng, shuffled } from './layout.ts'
 
 /**
- * The first dive, laid out twice: as rooms joined by doors, and as one open zone. Both hold the same encounters, so what differs is only
- * how they are reached. In a room the waves of an encounter follow each other in one place, and in the zone they are spread over camps, a few
+ * Every place there is. The first dive is drawn by hand twice, as rooms joined by doors and as one open zone, and `layout.ts` draws a zone for
+ * every seed. All of them hold the same encounters, so what differs is only how they are reached. In a room the waves of an encounter follow each other in one place, and in the zone they are spread over camps, a few
  * of which have a second wave that rises once the first is dead.
  */
 
@@ -33,9 +34,9 @@ export const ROOMS: Area[] = [
 #............#
 #.....1......#
 #...F........#
-#..##........#
 #..##....##..#
-#........##..#
+#..##....##..#
+#............#
 #...........S#
 ##############`, {
     groups: { 1: { waves: WAY_IN } },
@@ -96,9 +97,9 @@ export const ROOMS: Area[] = [
 #..##.....##..#
 #......1......#
 #......F......#
+#..##.........#
+#..##.........#
 #.............#
-#..##.........#
-#..##.........#
 #+...........S#
 ###############`, {
     groups: { 1: { waves: SAFER } },
@@ -150,8 +151,28 @@ export const ROOMS: Area[] = [
   }),
 ]
 
-/** Set `world` to `grey` to see it plain. The hall before the way down keeps 10 m of floor clear in its middle, for the fight to come. */
-export const ZONE: Area = { ...draw('zone', 'The open zone', `
+/** What the letters stand for in every zone, however it was drawn. */
+export const IN_ZONES: Marks = {
+  groups: {
+    a: { part: 'way in', waves: [WAY_IN[0]] }, b: { part: 'way in', waves: [WAY_IN[1]] }, c: { part: 'way in', waves: WAY_IN.slice(2) },
+    d: { part: 'first crowd', waves: [FIRST_CROWD[0]] }, e: { part: 'first crowd', waves: [FIRST_CROWD[1]] }, f: { part: 'first crowd', waves: [FIRST_CROWD[2]] }, g: { part: 'first crowd', waves: [FIRST_CROWD[3]] }, h: { part: 'first crowd', waves: FIRST_CROWD.slice(4) },
+    i: { part: 'two ways', waves: [TWO_WAYS[0]] }, j: { part: 'two ways', waves: [TWO_WAYS[1]] }, k: { part: 'two ways', waves: [TWO_WAYS[2]] }, l: { part: 'two ways', waves: TWO_WAYS.slice(3) },
+    m: { part: 'harder', waves: [HARDER[0]] }, n: { part: 'harder', waves: [HARDER[1]] }, o: { part: 'harder', waves: [HARDER[2]] }, p: { part: 'harder', waves: HARDER.slice(3) },
+    q: { part: 'safer', waves: [SAFER[0]] }, r: { part: 'safer', waves: [SAFER[1]] }, s: { part: 'safer', waves: SAFER.slice(2) },
+    J: { part: 'doorkeeper', waves: KEEPER, room: 1, after: 't' }, t: { part: 'doorkeeper', waves: KEEPERS_CROWD },
+  },
+  exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
+  finds: {
+    // The first fight gives the first piece. The one lying in plain sight up the side passage is there for looking around.
+    E: { holds: ['hound'], after: 'a' }, F: { holds: ['first'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
+  },
+}
+
+/** Set `world` to `grey` to see it plain. */
+const zone = (id: string, name: string, drawing: string): Area => ({ ...draw(id, name, drawing, IN_ZONES), world: 'crypt-zone' })
+
+/** The zone drawn by hand. The hall before the way down keeps 10 m of floor clear in its middle, for the fight to come. */
+export const ZONE: Area = zone('zone', 'The open zone', `
 ##########################################################
 ##########################################################
 ##########################################################
@@ -174,15 +195,15 @@ export const ZONE: Area = { ...draw('zone', 'The open zone', `
 #####....#########..+.....i......+.#############.F......##
 #####..+.#########.................#############........##
 #####.+..###############.....###################........##
-#####....###############............###############....###
-#####....###############........#.#.###############....###
-#####....##########..............V...##############....###
-#####....##########.............#....##############....###
-#####....########....................######.............##
+#####....###############.............##############....###
+#####....###############.............##############....###
+#####....##########.............###..##############....###
+#####....##########.............#V...##############....###
+#####....########...............#....######.............##
 #####....########.......f............######.............##
-#####....########....##........##....####...........#...##
+#####....########....................####...........#...##
 ###..........####....##........##....####....##.....#...##
-###..........####....................####....##.........##
+###..........####....##........##....####....##.........##
 ##...........####.........##....................b.......##
 ##.+.........####..h......##.....e......................##
 ##....##..................##......................##....##
@@ -207,46 +228,87 @@ export const ZONE: Area = { ...draw('zone', 'The open zone', `
 ###..........+.#############..........#####..........S..##
 ###########################################.............##
 ##########################################################
-##########################################################`, {
-  groups: {
-    a: { waves: [WAY_IN[0]] }, b: { waves: [WAY_IN[1]] }, c: { waves: WAY_IN.slice(2) },
-    d: { waves: [FIRST_CROWD[0]] }, e: { waves: [FIRST_CROWD[1]] }, f: { waves: [FIRST_CROWD[2]] }, g: { waves: [FIRST_CROWD[3]] }, h: { waves: FIRST_CROWD.slice(4) },
-    i: { waves: [TWO_WAYS[0]] }, j: { waves: [TWO_WAYS[1]] }, k: { waves: [TWO_WAYS[2]] }, l: { waves: TWO_WAYS.slice(3) },
-    m: { waves: [HARDER[0]] }, n: { waves: [HARDER[1]] }, o: { waves: [HARDER[2]] }, p: { waves: HARDER.slice(3) },
-    q: { waves: [SAFER[0]] }, r: { waves: [SAFER[1]] }, s: { waves: SAFER.slice(2) },
-    J: { waves: KEEPER, room: 1, after: 't' }, t: { waves: KEEPERS_CROWD },
-  },
-  exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
-  finds: {
-    // The first fight gives the first piece. The one lying in plain sight up the side passage is there for looking around.
-    E: { holds: ['hound'], after: 'a' }, F: { holds: ['first'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
-  },
-}), world: 'crypt-zone' }
+##########################################################`)
 
-/** The two ways to play the dive. Each begins in its first area. */
-export const DIVES = { rooms: ROOMS, zone: [ZONE] } as const satisfies Record<string, readonly Area[]>
-export type DiveId = keyof typeof DIVES
-
-/** What the rooms of a dungeon once were, in order. The last, where the prize is, is always a hall that something guards. */
+/** What the rooms of a dungeon once were. The last, where the prize is, is always a hall that something guards. */
 const DEPTHS: Kind[] = ['ossuary', 'flooded', 'engine']
-/** The rooms of each dungeon, first to last. The layouts are borrowed, and the table in `dungeon.ts` says who is in them. */
-export const DEEP = Object.fromEntries(GRADES.map((grade) => {
-  const { rooms, trove, temper } = DUNGEONS[grade]
-  return [grade, rooms.map(({ layout, waves }, i): Area => {
-    const room = ROOMS.find((r) => r.id === layout)!
-    const last = i === rooms.length - 1
-    const { at } = room.groups[0]
-    return {
-      ...room, id: `${grade}-${i + 1}`, name: `Dungeon, room ${i + 1} of ${rooms.length}`,
-      world: 'crypt-zone', deep: true, kind: last ? 'threshold' : DEPTHS[i],
-      // No health lies about down here, so what the hero came in with matters.
-      orbs: [],
-      groups: [{ ...room.groups[0], waves }],
-      exits: [{ at: room.exits[0].at, to: last ? null : `${grade}-${i + 2}`, sign: last ? 'Back up' : 'Deeper', needs: [0] }],
-      finds: last ? [{ trove, temper, at, after: 0, prize: true }] : [],
-    }
-  })]
-})) as Record<Grade, Area[]>
+/** The rooms of a dungeon, from an area for each and who is in it. */
+const dungeon = (grade: Grade, id: string, rooms: { room: Area; waves: Wave[] }[], kinds: Kind[]): Area[] => rooms.map(({ room, waves }, i) => {
+  const { trove, temper } = DUNGEONS[grade]
+  const last = i === rooms.length - 1
+  const { at } = room.groups[0]
+  return {
+    ...room, id: `${id}-${i + 1}`, name: `Dungeon, room ${i + 1} of ${rooms.length}`,
+    world: 'crypt-zone', deep: true, kind: last ? 'threshold' : kinds[i],
+    // No health lies about down here, so what the hero came in with matters.
+    orbs: [],
+    groups: [{ ...room.groups[0], waves }],
+    exits: [{ at: room.exits[0].at, to: last ? null : `${id}-${i + 2}`, sign: last ? 'Back up' : 'Deeper', needs: [0] }],
+    finds: last ? [{ trove, temper, at, after: 0, prize: true }] : [],
+  }
+})
+/** The dungeons drawn by hand, whose rooms borrow the layouts above. */
+export const DEEP = Object.fromEntries(GRADES.map((grade) => [
+  grade, dungeon(grade, grade, DUNGEONS[grade].rooms.map(({ layout, fights: [waves] }) => ({ room: ROOMS.find((r) => r.id === layout)!, waves })), DEPTHS),
+])) as Record<Grade, Area[]>
 
-const AREAS = [...ROOMS, ZONE, ...Object.values(DEEP).flat()]
-export const areaOf = (id: string) => AREAS.find((a) => a.id === id)
+// ------------------------------------------------------------------ from a seed
+
+/**
+ * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
+ * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
+ */
+export const EDITION = 1
+const DELVE = `delve-${EDITION}`
+/** How often a zone is drawn again before the hand-drawn one has to do. None of the first 20,000 seeds needs a third of this. */
+export const TRIES = 300
+
+/** The zone of one seed, and how many tries it took. */
+export function zoneFrom(seed: number): { zone: Area; tries: number } {
+  const s: Rng = { rng: seed ^ 0x1a7e }
+  let chart = pick(s, CHARTS)
+  for (let tries = 1; tries <= TRIES; tries++) {
+    // Every chart comes up as often as any other, however hard it is to draw. One that will not come out in the end gives way.
+    if (tries % 60 === 0) chart = pick(s, CHARTS)
+    const sketch = drawZone(s, chart)
+    const drawn = sketch && zone(DELVE, sketch.name, sketch.drawing)
+    if (drawn && flaws(drawn).next().done) return { zone: drawn, tries }
+  }
+  return { zone: { ...ZONE, id: DELVE }, tries: TRIES + 1 }
+}
+
+/** The dungeon of one seed: a shape for each room, larger toward the prize, and one of the fights that can be this far in. */
+export function deepFrom(seed: number, grade: Grade): Area[] {
+  const s: Rng = { rng: seed ^ 0xdeeb }
+  const { rooms } = DUNGEONS[grade]
+  const used: string[] = []
+  return dungeon(grade, `${DELVE}-${grade}`, rooms.map(({ fights }, i) => {
+    const drawing = drawRoom(s, i === rooms.length - 1 ? ['large', 'hall'] : i > 1 ? ['large', 'medium'] : ['medium'], used)
+    const waves = pick(s, fights)
+    return { waves, room: draw('', '', drawing, { groups: { 1: { waves, room: drawing.match(/[^#\s]/g)!.length < 170 ? 5 : 7 } }, exits: { A: { to: null, sign: '' } } }) }
+  }), shuffled(s, DEPTHS))
+}
+
+/** Remembers the latest few, so that an area stays one object for as long as anyone plays in it. */
+function latest<K extends string | number, T>(make: (...of: K[]) => T) {
+  const known = new Map<string, T>()
+  return (...of: K[]): T => {
+    const key = of.join()
+    const old = known.get(key)
+    if (old) return old
+    if (known.size >= 4) known.delete(known.keys().next().value!)
+    const made = make(...of)
+    known.set(key, made)
+    return made
+  }
+}
+const above = latest((seed: number) => [zoneFrom(seed).zone])
+const below = latest((seed: number | Grade, grade: number | Grade) => deepFrom(seed as number, grade as Grade))
+
+/** The ways to dive: a zone and a dungeon from the seed, or either of the two drawn by hand, which have the hand-drawn dungeons under them. */
+export const DIVES = ['delve', 'zone', 'rooms'] as const
+export type DiveId = (typeof DIVES)[number]
+
+/** Every area of a dive, first to last: those of the way down, and those of the dungeon on it. */
+export const placesOf = ({ id, seed, grade }: { id: DiveId; seed: number; grade: Grade }): { above: readonly Area[]; deep: readonly Area[] } =>
+  id === 'delve' ? { above: above(seed), deep: below(seed, grade) } : { above: id === 'zone' ? [ZONE] : ROOMS, deep: DEEP[grade] }

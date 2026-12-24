@@ -66,9 +66,12 @@ export type Group = {
   room: number
   /** Each wave comes once the one before is dead. An endless group makes up its own. */
   waves: Wave[] | { endless: Roster }
+  /** Which part of a dive it belongs to, for tools and checks. No fight asks. */
+  part?: Part
   /** Sleeps through everything until this group is beaten, unless it is struck itself. */
   after?: number
 }
+export type Part = 'way in' | 'first crowd' | 'two ways' | 'harder' | 'safer' | 'doorkeeper'
 
 export type Exit = {
   at: Vec
@@ -89,9 +92,9 @@ export const arena = (id: string, world: Area['world'], name: string, shape: Omi
   groups: [{ at: { x: 0, z: 0 }, room: shape.radius, waves: { endless } }], exits: [], finds: [], orbs: [],
 })
 
-type Marks = {
+export type Marks = {
   /** What stands at each letter or digit in the drawing. */
-  groups: Record<string, { waves: Wave[]; room?: number; after?: string }>
+  groups: Record<string, { waves: Wave[]; room?: number; part?: Part; after?: string }>
   exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
   finds?: Record<string, { holds: Trove[]; after?: string }>
 }
@@ -105,7 +108,8 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
   const [cols, rows] = [lines[0].length, lines.length]
   const plan: Plan = { kind: 'plan', cols, rows, solid: lines.flatMap((l) => [...l].map((c) => c === '#')) }
   if (plan.solid.length !== cols * rows) throw new Error(`${id}: every line must be ${cols} long`)
-  const all = (mark: string) => lines.flatMap((l, j) => [...l].flatMap((c, i) => (c === mark ? [middle(plan, j * cols + i)] : [])))
+  const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => (c === '#' || c === '.' ? [] : [{ c, at: middle(plan, j * cols + i) }])))
+  const all = (mark: string) => marked.flatMap(({ c, at }) => (c === mark ? [{ ...at }] : []))
   const at = (mark: string) => {
     const found = all(mark)
     if (found.length !== 1) throw new Error(`${id}: ${found.length} places marked ${mark}`)

@@ -1,8 +1,8 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss]
+// Usage: pnpm run profile [arena|rooms|delve|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
-// `boss` starts the rooms or the zone in front of the Doorkeeper, and measures that fight.
-// `partner` plays the rooms or the zone with a partner and double the monsters.
+// `delve` is a zone from a seed, and `zone` the one drawn by hand. `partner` plays either or the rooms with a partner and double the monsters.
+// `boss` starts any of them in front of the Doorkeeper, and measures that fight.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
@@ -10,12 +10,14 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
-const ALL = ['crypt', 'reliquary', 'wilds', 'rooms', 'zone']
+const DIVES = ['rooms', 'delve', 'zone']
+const ALL = ['crypt', 'reliquary', 'wilds', ...DIVES]
 const words = process.argv.slice(2)
 const jitless = words.includes('jitless')
 const empty = words.includes('empty')
 const top = words.includes('top')
 const partner = words.includes('partner')
+const seed = words.find((w) => w.startsWith('seed='))?.slice(5) ?? 1
 const boss = words.includes('boss')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
@@ -34,8 +36,8 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, rows, empty, motion, partner, boss }) => {
-    localStorage.setItem('husk.settings', JSON.stringify({ arena: ['rooms', 'zone'].includes(arena) ? 'crypt' : arena, rows, motion }))
+  await page.addInitScript(({ arena, dives, rows, empty, motion, partner, boss }) => {
+    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, motion }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
     Math.random = () => {
@@ -58,7 +60,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     // Replays the same crowded opening, so every measurement below sees the same frames.
     c.fight = async () => {
       c.seed = 7
-      if (arena === 'rooms' || arena === 'zone') {
+      if (dives) {
         await husk.dive(arena, 1, false, partner)
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
@@ -77,8 +79,8 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, rows, empty, motion, partner, boss })
-  await page.goto(`http://localhost:${server.address().port}/${boss ? '?boss' : ''}`)
+  }, { arena, dives: DIVES.includes(arena), rows, empty, motion, partner, boss })
+  await page.goto(`http://localhost:${server.address().port}/?seed=${seed}${boss ? '&boss' : ''}`)
   await page.waitForFunction('window.husk')
   if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)
   // The title plays in the crypt, so the grey world is loaded here, as when its button is pressed. That is not play.
@@ -90,7 +92,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     const { links } = bench
     bench.links = 0
     return links
-  }, { dive: ['rooms', 'zone'].includes(arena) ? arena : '', partner })
+  }, { dive: DIVES.includes(arena) ? arena : '', partner })
   await page.evaluate(() => bench.fight()) // the first fight only warms up
 
   // Time first with nothing watching, then count, then sample, because watching slows the frame.

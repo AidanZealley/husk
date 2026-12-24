@@ -82,7 +82,7 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #pickups, .found { list-style: none; padding: 0 }
 .found { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(920px, 94vw) }
 .found li { --size: 64px; display: grid; justify-items: center; width: 108px; padding: 6px 4px; font-size: 20px; line-height: 1; text-align: center; background: #120e1fd0 }
-#dead p.safe, #done p.safe { font-size: 24px; color: var(--dim) }
+#dead p.safe, #done p.safe, #dead p.seed, #done p.seed { font-size: 24px; color: var(--dim) }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }
 #hp { width: 300px; height: 24px; background: #0b0814d0; position: relative; box-shadow: 0 0 0 4px #0b0814 }

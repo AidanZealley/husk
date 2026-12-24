@@ -2,7 +2,7 @@ import type { Area } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
-import { areaOf, DEEP, type DiveId, DIVES } from './places.ts'
+import { type DiveId, DIVES, placesOf } from './places.ts'
 import { newRun, type Placed, type Run, stands } from './run.ts'
 import { spoilsOf, spoilsOn } from './spoils.ts'
 import type { Tune } from './tune.ts'
@@ -42,16 +42,22 @@ export type Kept = {
 }
 
 export const begin = (id: DiveId, seed: number, tune: Tune, grade: Grade = 'low'): Dive =>
-  ({ id, seed, grade, where: { kind: 'delve', path: [DIVES[id][0].id], kept: null }, hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 })
+  ({ id, seed, grade, where: { kind: 'delve', path: [placesOf({ id, seed, grade }).above[0].id], kept: null }, hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 })
+
+export const placeOf = (dive: Dive): Area => {
+  const { above, deep } = placesOf(dive)
+  return (dive.where.kind === 'dungeon' ? deep : above).find((a) => a.id === dive.where.path.at(-1))!
+}
 
 /** A dive that has come as far as its boss, with everyone else beaten, for trying that fight by itself. */
 export function atBoss(id: DiveId, seed: number, tune: Tune): Dive {
-  const area = DIVES[id].find((a) => a.groups.some((g) => g.after !== undefined))!
+  const dive = begin(id, seed, tune)
+  const area = placesOf(dive).above.find((a) => a.groups.some((g) => g.after !== undefined))!
   const boss = area.groups.findIndex((g) => g.after !== undefined)
-  // From the door in a room, and from among the crowd it had in the zone, where the start is minutes away.
+  // From the door in a room, and from among the crowd it had in a zone, where the start is minutes away.
   const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after!].at
   const kept: Kept = { at, clear: area.groups.flatMap((_, i) => (i === boss ? [] : [i])), orbs: area.orbs.map((o) => ({ ...o, rests: true })), lying: [] }
-  return { ...begin(id, seed, tune), where: { kind: 'delve', path: [area.id], kept } }
+  return { ...dive, where: { kind: 'delve', path: [area.id], kept } }
 }
 
 /** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */
@@ -60,8 +66,6 @@ export const beforeBoss = (dive: Dive) => {
   return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && area.groups[after].after === undefined)
 }
 
-export const placeOf = ({ where }: Dive): Area => areaOf(where.path.at(-1)!)!
-
 /**
  * Everything a dive has to find, by area. It depends on the seed and the grade alone, so loading a dive again gives the same. Each trove
  * is shuffled once and dealt out over the whole dive, so no two finds are the same thing until the trove runs out. The dungeon is dealt
@@ -69,6 +73,7 @@ export const placeOf = ({ where }: Dive): Area => areaOf(where.path.at(-1)!)!
  */
 export function findsOf({ id, seed, grade }: Pick<Dive, 'id' | 'seed' | 'grade'>): Record<string, Placed[]> {
   const s = { rng: seed ^ 0x5eed }
+  const { above, deep } = placesOf({ id, seed, grade })
   const decks = Object.fromEntries(Object.entries(TROVES).map(([trove, all]) => {
     const deck: string[] = [...all]
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(random(s) * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]] }
@@ -76,7 +81,7 @@ export function findsOf({ id, seed, grade }: Pick<Dive, 'id' | 'seed' | 'grade'>
   })) as Record<Trove, string[]>
   const deal = (trove: Trove) => { const item = decks[trove].shift()!; decks[trove].push(item); return item }
   const { stuff } = DUNGEONS[grade]
-  return Object.fromEntries([...DIVES[id], ...DEEP[grade]].map((area) => [area.id, [...area.finds.map(({ trove, temper, ...place }, n): Placed => {
+  return Object.fromEntries([...above, ...deep].map((area) => [area.id, [...area.finds.map(({ trove, temper, ...place }, n): Placed => {
     const find = { ...place, id: `${seed}:${area.id}:${n}` }
     if (place.prize && stuff && random(s) < 0.5) return { ...find, item: stuff.item, n: stuff.n }
     const item = deal(trove)
@@ -103,7 +108,7 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   for (const f of run.finds) if (has(f)) f.now = { kind: 'taken' }
   // The way down is used up once its prize is in hand, and there is no coming back up without it.
   if (area.pit) {
-    const prizes = finds[DEEP[grade].at(-1)!.id]
+    const prizes = finds[placesOf(dive).deep.at(-1)!.id]
     run.pit = { grade, stuff: prizes.some((f) => f.n), now: prizes.every(has) ? { kind: 'spent' } : { kind: 'open', held: 0 } }
   }
   return run
@@ -143,7 +148,7 @@ export function onward(dive: Dive, run: Run, me = 0): Dive | null {
   if (!left) return null
   const { where } = dive
   const gone = { ...dive, ...totals(dive, run, me) }
-  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [DEEP[dive.grade][0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
+  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
   if (left.to) return { ...gone, where: { ...where, path: [...where.path, left.to], kept: null } }
   return where.kind === 'dungeon' ? { ...gone, where: { kind: 'delve', ...where.above } } : null
 }
@@ -152,13 +157,14 @@ export function onward(dive: Dive, run: Run, me = 0): Dive | null {
 
 const isVec = (p: Vec) => Number.isFinite(p.x) && Number.isFinite(p.z)
 function isSpot({ path, kept }: Spot, places: readonly Area[]) {
-  const area = Array.isArray(path) && path.length > 0 && path.every((id) => places.some((a) => a.id === id)) && areaOf(path.at(-1)!)
+  const area = Array.isArray(path) && path.length > 0 && path.every((id) => places.some((a) => a.id === id)) && places.find((a) => a.id === path.at(-1))
   if (!area) return false
   return kept === null || (isVec(kept.at) && kept.clear.every((i) => i in area.groups) && kept.orbs.every(isVec) && kept.lying.every((f) => isVec(f) && f.n < area.finds.length + spoilsOf(area).length))
 }
 
 /** Whether something out of a save is a dive this build can carry on with. */
 export function isDive({ id, grade, where, seed, hp, ammo, time, kills }: Dive) {
-  if (!Object.hasOwn(DIVES, id) || !GRADES.includes(grade) || ![seed, hp, ammo, time, kills].every(Number.isFinite)) return false
-  return where.kind === 'dungeon' ? isSpot(where, DEEP[grade]) && isSpot(where.above, DIVES[id]) : where.kind === 'delve' && isSpot(where, DIVES[id])
+  if (!DIVES.includes(id) || !GRADES.includes(grade) || ![seed, hp, ammo, time, kills].every(Number.isFinite)) return false
+  const { above, deep } = placesOf({ id, seed, grade })
+  return where.kind === 'dungeon' ? isSpot(where, deep) && isSpot(where.above, above) : where.kind === 'delve' && isSpot(where, above)
 }

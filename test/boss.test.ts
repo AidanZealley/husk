@@ -6,7 +6,7 @@ import { atBoss, beforeBoss, enter } from '../src/sim/dive.ts'
 import { ATTACKS, BOSS, bodyOf, guarding, isBoss, middleOf, threatens } from '../src/sim/foes.ts'
 import { hurtFoe, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist, type Vec, wrap } from '../src/sim/math.ts'
-import { type DiveId, DIVES } from '../src/sim/places.ts'
+import { type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
 import { type AttackId, type Foe, type Input, join, type Run, STEP } from '../src/sim/run.ts'
 import { stops } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
@@ -42,7 +42,7 @@ const middleOfHall = (run: Run): Vec => {
 const wind = (attack: AttackId, t = 0): Foe['action'] => ({ kind: 'windup', t, attack })
 
 test('there is one boss at the end of each dive, and it sleeps until its crowd is beaten or somebody strikes it', () => {
-  for (const areas of Object.values(DIVES)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
+  for (const areas of DIVES.map((id) => placesOf({ id, seed: 3, grade: 'low' }).above)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
   for (const struck of [false, true]) {
     const run = start('zone', 3, tune)
     const boss = run.area.groups.findIndex((g) => g.after !== undefined)

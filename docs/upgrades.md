@@ -41,29 +41,29 @@ These are guesses to start from. Real dives will change them.
 
 ### What bots measured
 
-`pnpm income` plays 40 dives each for some players and spends what they bring. In the open zone every camp leaves 3 ore and one more for each of its waves. A camp with an elite leaves a core, and the Doorkeeper a core and one time in four a heart. A partner changes nothing: all of it is the player's, and it is as much as alone. The bots go down whenever they pass a dungeon: a low one until all they wear is at 3, then a middle one, and a high one once it is at 4. They temper what they wear evenly, then everything else they own, because all of it counts.
+`pnpm income` plays 40 dives each for some players and spends what they bring. In a zone every camp leaves 3 ore and one more for each of its waves. A camp with an elite leaves a core, and the Doorkeeper a core and one time in four a heart. A partner changes nothing: all of it is the player's, and it is as much as alone. The bots go down whenever they pass a dungeon: a low one until all they wear is at 3, then a middle one, and a high one once it is at 4. They temper what they wear evenly, then everything else they own, because all of it counts.
 
 The middle one of six middling bots:
 
 | After | Ore brought | Cores | Hearts found | Things at 5 | Average temper worn | Ore left over |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 dive | 132 | 2 | 0 | 0 | 2.4 | 2 |
-| 5 dives | 540 | 13 | 2 | 0 | 3.5 | 10 |
-| 10 dives | 1000 | 26 | 5 | 1 | 4.1 | 370 |
-| 20 dives | 1894 | 46 | 12 | 8 | 5 | 740 |
-| 30 dives | 2814 | 66 | 21 | 12 | 5 | 1370 |
-| 40 dives | 3734 | 86 | 27 | 21 | 5 | 1370 |
+| 5 dives | 540 | 12 | 2 | 0 | 3.5 | 10 |
+| 10 dives | 1000 | 26 | 5 | 1 | 4.1 | 390 |
+| 20 dives | 1920 | 46 | 12 | 8 | 5 | 740 |
+| 30 dives | 2840 | 66 | 21 | 12 | 5 | 1420 |
+| 40 dives | 3731 | 86 | 27 | 21 | 5 | 1370 |
 
 | | First temper 5 | All they wear at 5 | Everything they own at 5 |
 | --- | --- | --- | --- |
-| Middling | 10 dives (8 to 11) | 22 | 40 |
-| Careless | 11 dives (8 to 12) | 24 | More than 40 |
+| Middling | 11 dives (9 to 12) | 22 | 40 |
+| Careless | 9 dives (8 to 11) | 22 | More than 40 |
 | Middling, everything into the sword first | 3 dives (3 or 4) | 16 | 40 |
-| Careless, everything into the sword first | 6 dives (3 to 6) | 20 | More than 40 |
+| Careless, everything into the sword first | 3 dives (3 or 4) | 17 | More than 40 |
 
-- **Whoever saves up for one sword has it in 3 to 6 dives**, as the table above this one says. The hero's whole look only turns once the rest has caught up, because it is the average of all that shows.
-- **A dive that ends early always pays for one first upgrade.** The least that any of 13 falls brought was 12 ore. Falling is no way to earn: 10 ore a minute, against 14 for going on.
-- Middling bots never fall and careless ones rarely do, except in the low dungeon in their first gear (38 times in 100). Aidan will fall more in the high one, so hearts will come more slowly than this.
+- **Whoever saves up for one sword has it in 3 or 4 dives**, as the table above this one says. The hero's whole look only turns once the rest has caught up, because it is the average of all that shows.
+- **A dive that ends early always pays for one first upgrade.** The least that any fall brought was 17 ore, and a first upgrade is 10. Falling is no way to earn: in the low grade, with a core counted as the 25 ore the trader gives for it, a dive with a fall pays 22 ore a minute and one without 33, and two more pieces of gear. In the high grade it is 8 against 37.
+- Middling bots never fall and careless ones rarely do, except in the low dungeon in their first gear (32 times in 100). Aidan will fall more in the high one, so hearts will come more slowly than this.
 
 ## What dungeons pay
 

@@ -1,0 +1,66 @@
+# Layouts from the seed
+
+Every dive gets a zone of its own, and its dungeon gets rooms of its own. Both are made from the dive's seed and nothing else.
+
+## Which pattern
+
+Problem class: laying out a level under rules (a *mission* in a fixed order, and a *space* that must fit it).
+
+| Pattern | What it gives | Why it is or is not used |
+| --- | --- | --- |
+| **Dead Cells:** a hand-made graph of what follows what, then a hand-made room for each point in it | Pacing is designed, places are drawn by hand | **This one.** The order of fights here is designed, and that is exactly what the graph holds |
+| Spelunky: walk one way through a grid of 4 by 4 screens first, then fill in | A way out that always works | Its idea is used: the way on is laid first and everything else hangs from it. Its grid is not, because every place would be the same size |
+| Diablo: ready-made chunks on a tile grid | Endless supply | Joins fall on a grid, and nothing holds the order of fights |
+| Wave function collapse, caves from noise | Texture | Neither knows what comes before what |
+
+Two things are added to Dead Cells' recipe. A link in the graph says which way it goes, so a chart has a shape of its own and not only an order. And passages are cut last, through whatever rock is left, so a loop closes even though the rooms were not made to meet.
+
+## The steps
+
+A pure pipeline. Each step reads only the ones before it, and all chance comes from one stream begun from the seed.
+
+1. **Chart.** One of a few, made by hand: which places there are, how large, who camps in each, which way each lies from the one before, and which passages close a loop.
+2. **Pieces.** Each place takes a hand-drawn piece of its size with room for its camps, turned and mirrored at will, and is set down beside the one it hangs from.
+3. **Passages** are cut through the rock between them, never touching a third place.
+4. **Marks.** Start, camps, finds, health, the way down and the way out. Within a place, camps are handed out in the order they are come to.
+5. **Drawing.** The same text that `draw()` reads for places drawn by hand, with the same table of marks. Everything after that is the same code for both.
+6. **Check.** `flaws()` reads the finished area and finds what is wrong. If anything is, the next try goes on with the same stream. If all 300 fail, the hand-drawn zone is used. In 20,000 seeds none needed more than 72. Half need four or fewer, and one in a hundred more than 38.
+
+About a third of the tries stop in steps 2 to 4 because something does not fit. The rule that most often throws away a drawing with nothing else wrong is the one about fires (8 below), which turns down about half of those. It is stricter than the dressing, on purpose: looser, one zone in 200 had a dark spot.
+
+A try costs a few milliseconds, but about eight times that on Aidan's MacBook. So the page draws the next dive's zone while the title or an end screen is up (`foresee` in `main.ts`).
+
+## Who owns what
+
+Nothing here is state. A layout is worked out when asked and never stored.
+
+| What | Only owner | Readers |
+| --- | --- | --- |
+| Who is in each camp, what each find can be, and what opens the way out | The table of marks in `places.ts`, shared by the hand-drawn zone and all others | `draw()` |
+| Order and shape: which place follows which | The charts in `layout.ts` | The steps above |
+| The rooms themselves | The pieces in `pieces.ts` | The same |
+| What a good zone is | `flaws()` in `layout.ts` | The generator, and the tests |
+| Who fights in a dungeon and in what order | `dungeon.ts` | `places.ts` |
+| Which areas a dive goes through | `placesOf(dive)` in `places.ts`, worked out from its id, seed and grade. It remembers the latest few so that an area stays one object | `dive.ts` and nobody else |
+
+A dive is either drawn by hand (`zone`, `rooms`) or made from its seed (`delve`). A hand-drawn one has the hand-drawn dungeon too, so dives saved before this carry on, and tests have places that never change.
+
+**A saved dive holds places on the floor, so it must come back to the same floor.** The ids of generated areas carry an edition. When a change to the generator changes what it makes, the edition goes up, and a dive saved under the old one is dropped the way any dive through a place that is gone is. A test compares a few seeds with a stored sum and fails if the edition was forgotten.
+
+## What must always hold
+
+1. The same seed gives the same zone and the same dungeon.
+2. Every bit of floor can be reached from the start, and so can every camp, find, way down and way out.
+3. Fights come in their order: way in, first crowd, two ways, with the harder and safer sides after the crowd. The hall at the end holds the largest fight.
+4. The hero starts, and arrives at the way down, out of sight and hearing of every camp.
+5. No two camps wake each other. Every camp has open floor around it to dodge in.
+6. There is one dungeon entrance, off the way on, and on the screen from a few steps around the way or a camp on it. There is one hall at the end, with at least 10 m of open floor in its middle for the boss, his crowd in it, and the way out opening when he falls.
+7. A zone is about as large, and as far from end to end, as the hand-drawn one.
+8. Scenery can follow: a wall for the gate to stand in, walls at least two cells thick, a low wall round the back of a way down, and somewhere for a fire to stand further on along every way.
+9. Nothing is narrower than two cells, so a brute never sticks. That goes for drawings made by hand too.
+
+`test/layout-rules.ts` asks all of this again, where it can in another way than the generator does. `pnpm test` asks it of 200 seeds and `pnpm layouts` of thousands.
+
+## The dungeon
+
+Each room takes the shape of a piece, medium at first and large at the end, never the same twice, and one of the two fights `dungeon.ts` has for it. The kinds of room come in any order. The grades and the order of the rooms stay as designed, so it still gets harder towards the prize.

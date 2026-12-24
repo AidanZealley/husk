@@ -66,23 +66,28 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
   const before = (path: Point[], f: Point) => {
     const away = path.map((p) => Math.hypot(p.x - f.x, p.z - f.z))
     const near = Math.min(...away)
-    return near < 11 && away.indexOf(near) > 0
+    return near < 11 && away[0] - near > 0.6
   }
   for (const way of [trunk, ...sides, trail]) for (const cell of way) {
     const cells = ahead(cell).slice(0, LEADS)
     if (cells.length < 3) continue
     const path = cells.map(middle)
     if (leading.some((f) => shows(path[0], f, f.great ? 6 : 3) && before(path, f))) continue
-    const good = (f: Spot) => shows(path[0], f, 0) && before(path, f)
-    // As far on as it can be and still show, right beside the way if possible. A lamp on a low wall is the last resort.
-    const last = <T>(look: (c: number) => T[]) => { for (let n = cells.length - 1; n > 1; n--) { const [first] = look(cells[n]); if (first !== undefined) return first } }
-    const alcove = (w: number) => ![0, 1, -1, 2, -2, cols, -cols, 2 * cols, -2 * cols].some((d) => hearths.has(w + d)) && good({ ...middle(w), y: 0.75, great: false })
-    const pier = last((c) => beside(c).filter((p) => good({ ...top(p), y: 1.8, great: false })))
-    if (pier) { beacon(pier); continue }
-    const wall = last((c) => backs(c).filter(alcove)) ?? faces.find(alcove)
-    if (wall !== undefined) { hearth(wall); continue }
-    const low = ledges.find((w) => !lamps.has(w) && good({ ...middle(w), y: 1, great: false }))
-    if (low !== undefined) lamp(low)
+    // First somewhere the fire itself shows. Failing that, somewhere only its light does.
+    for (const glow of [0, 2.5, 4]) {
+      const good = (f: Spot) => shows(path[0], f, glow) && before(path, f)
+      // As far on as it can be and still show, right beside the way if possible. A lamp on a low wall is the last resort.
+      const last = <T>(look: (c: number) => T[]) => { for (let n = cells.length - 1; n > 1; n--) { const [first] = look(cells[n]); if (first !== undefined) return first } }
+      const alcove = (w: number) => ![0, 1, -1, 2, -2, cols, -cols, 2 * cols, -2 * cols].some((d) => hearths.has(w + d)) && good({ ...middle(w), y: 0.75, great: false })
+      const pier = last((c) => beside(c).filter((p) => good({ ...top(p), y: 1.8, great: false })))
+      if (pier) { beacon(pier); break }
+      const wall = last((c) => backs(c).filter(alcove)) ?? faces.find(alcove)
+      if (wall !== undefined) { hearth(wall); break }
+      const apart = usable.find((p) => !beacons.has(p) && good({ ...top(p), y: 1.8, great: false }))
+      if (apart) { beacon(apart); break }
+      const low = ledges.find((w) => !lamps.has(w) && good({ ...middle(w), y: 1, great: false }))
+      if (low !== undefined) { lamp(low); break }
+    }
   }
   return { hearths, lamps, beacons }
 }

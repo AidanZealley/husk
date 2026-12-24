@@ -35,21 +35,21 @@ window.tour = {
   /**
    * A new run with the hero in a cell. Camps named in `clear`, by their place in the list, are dead and robbed already.
    * `all` leaves those that keep the way out shut, because once it opens every find comes flying. `spent` has the dungeon beaten too.
-   * `area` is one of the rooms under the zone, such as `low-2`, or one of the plans above.
+   * `delve` is the seed of a zone to be in, and without it that is the one drawn by hand. `area` is one of the rooms under the zone, such as `low-2`, or one of the plans above.
    */
-  begin({ at, set, seed = 5, clear = [], grade, spent, area }) {
+  begin({ at, set, seed = 5, clear = [], grade, spent, area, delve }) {
     gear = outfit(set)
-    const [dive, arms] = [begin('zone', seed, tune, area?.match(/^(low|middle|high)-/)?.[1] ?? grade), classesOf(gear.arms)]
+    const [dive, arms] = [begin(delve === undefined ? 'zone' : 'delve', delve ?? seed, tune, area?.match(/^(low|middle|high)-/)?.[1] ?? grade), classesOf(gear.arms)]
     if (REPLANS[area]) run = newRun(REPLANS[area], seed, tune, arms, REPLANS[area].finds.length ? findsOf(dive).zone : [])
     else {
       if (area) dive.where = { kind: 'dungeon', path: [area], kept: null, above: { path: ['zone'], kept: null } }
       run = enter(dive, tune, arms)
     }
     if (spent) run.pit.now = { kind: 'spent' }
-    const { exits, finds } = run.area
+    const { exits } = run.area
     const dead = (i) => (clear === 'all' ? !exits.some((e) => e.needs.includes(i)) : clear.includes(i))
     run.groups = run.groups.map((g, i) => (dead(i) ? { kind: 'clear' } : g))
-    run.finds.forEach((f, i) => { if (finds[i].after !== undefined && dead(finds[i].after)) f.now = { kind: 'taken' } })
+    run.finds.forEach((f) => { if (f.after !== undefined && dead(f.after)) f.now = { kind: 'taken' } })
     if (at) Object.assign(run.heroes[0], place(at))
     if (at && stops(run.area, run.heroes[0])) throw new Error(`Cell ${at} is wall, so the hero would see nothing from it`)
     bot = makeBot(seed, 0.95)

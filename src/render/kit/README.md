@@ -38,8 +38,8 @@ Any plan that `test/areas.test.ts` accepts comes out dressed. These make it come
 - **The way down** wants three by three cells, with low blocks at its corners to carry the lanterns.
 - **Size.** Up to `MOST_FIRES` fires and what `MOST` in `patches.ts` allows near the view. The zone has 41 of 96.
 
-Give a new plan to the checks in `test/kit.test.ts` by adding it to `AREAS`. Of 150 plans made up by dice, one broke one rule: a way with nowhere for a fire to stand. So a generator should run them on what it makes and throw away what fails.
-`light` in `fires.ts` leaves such a gap dark and says nothing.
+Give a new plan to the checks in `test/kit.test.ts` by adding it to `AREAS`. The checks themselves are in `test/kit-rules.ts`. A plan can break one of them, with a way that has nowhere for a fire to stand, and `light` in `fires.ts` leaves such a gap dark and says nothing.
+The zones drawn from a seed cannot: `unlit` in `src/sim/layout.ts` turns such plans down, and `pnpm layouts` runs every check on hundreds of them.
 
 Must always hold, and `test/kit.test.ts` checks the first two on the finished pieces:
 

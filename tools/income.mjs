@@ -37,6 +37,9 @@ if (isMainThread) {
   console.log(`One dive: ${range(one.map((d) => d.ore))} ore, ${range(one.map((d) => d.cores))} cores, ${range(one.map((d) => d.gear))} pieces, ${(mid(one.map((d) => d.time)) / 60).toFixed(1)} minutes for a bot. ${Math.round((one.filter((d) => d.fell).length / one.length) * 100)}% fell in the dungeon.`)
   const fell = one.filter((d) => d.fell)
   if (fell.length) console.log(`Those brought ${range(fell.map((d) => d.ore))} ore, and ${fell.filter((d) => d.ore < TEMPERS[2].ore).length} of ${fell.length} too little for one first upgrade. Ore a minute: ${mid(fell.map((d) => (d.ore / d.time) * 60)).toFixed(1)} for them, ${mid(one.filter((d) => !d.fell).map((d) => (d.ore / d.time) * 60)).toFixed(1)} for the rest.`)
+  // Falling must never pay better than going on. Only dives of one grade can be compared, and a core counts as the 25 ore the trader gives for it.
+  const rate = (l) => { const sum = (k) => l.reduce((s, d) => s + d[k], 0); return `${(((sum('ore') + 25 * (sum('cores') + 6 * sum('hearts'))) / sum('time')) * 60).toFixed(1)} and ${(sum('gear') / l.length).toFixed(1)} pieces` }
+  for (const g of new Set(fell.map((d) => d.grade))) { const l = one.filter((d) => d.grade === g); console.log(`All a ${g} dive pays, in ore a minute: ${rate(l.filter((d) => d.fell))} with a fall (${l.filter((d) => d.fell).length}), ${rate(l.filter((d) => !d.fell))} without.`) }
   for (const g of ['low', 'middle', 'high']) { const l = one.filter((d) => d.grade === g); if (l.length) console.log(`${g}: ${l.length} dives, ${Math.round((l.filter((d) => d.fell).length / l.length) * 100)}% fell, ${l.reduce((s, d) => s + d.hearts, 0)} hearts, ${(l.reduce((s, d) => s + d.cores, 0) / l.length).toFixed(1)} cores each.`) }
   console.log(`The first dive alone buys at least one temper for ${all.filter((p) => p.marks[1].bought > 0).length} of ${players} players.\n`)
   const rows = [['after', 'ore brought', 'cores brought', 'hearts found', 'made', 'tempers paid', 'at 5', 'pieces bought', 'worn at', 'sword', 'might', 'armour', 'left over']]
@@ -76,7 +79,7 @@ function life(n, skill, only, rush) {
   function play(seed) {
     const least = Math.min(...wearing().map((item) => p.owned[item]))
     const grade = only ?? (least >= 4 ? 'high' : least >= 3 ? 'middle' : 'low')
-    let dive = begin('zone', seed, tune, grade)
+    let dive = begin('delve', seed, tune, grade)
     p = apply(p, { type: 'begin', dive })
     const { ore, cores, hearts } = p
     const bot = makeBot(seed, skill, { dare: true })

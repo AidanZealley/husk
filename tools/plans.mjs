@@ -1,21 +1,26 @@
-// Draws both dives from above, from the same data the game plays, turned the way the camera sees them. Usage: pnpm plans <folder>
+// Draws whole dives from above, from the same data the game plays, turned the way the camera sees them.
+// Usage: pnpm plans <folder>                       both dives drawn by hand
+//        pnpm plans <folder> seeds [seed ...]      the zones of these seeds side by side, or of ten that show every chart
+//        pnpm plans <folder> dungeons [seed ...]   the dungeon rooms of these seeds, one grade to a row
 import { mkdir, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { CELL } from '../src/sim/area.ts'
-import { ROOMS, ZONE } from '../src/sim/places.ts'
+import { GRADES } from '../src/sim/dungeon.ts'
+import { placesOf, ROOMS, ZONE } from '../src/sim/places.ts'
+import { walk } from '../src/sim/space.ts'
 
-const out = process.argv[2]
+const [out, what, ...rest] = process.argv.slice(2)
 await mkdir(out, { recursive: true })
 const K = Math.SQRT1_2
 const STAGES = [
   { name: 'The way in', color: '#8fb8ff' }, { name: 'First crowd', color: '#ffc04a' }, { name: 'Two ways', color: '#c79bff' },
   { name: 'Safer way', color: '#63dba2' }, { name: 'Harder way', color: '#ff8a4c' }, { name: 'Doorkeeper', color: '#ff9fd0' },
 ]
-/** Which encounter each of the zone's camps belongs to, by its place in the list. */
-const zoneStage = (i) => [3, 8, 12, 16, 19, 99].findIndex((n) => i < n)
-const ZONE_STAGE = [0, 1, 2, 4, 3, 5]
+/** Which of those each part of a dive is. */
+const PARTS = ['way in', 'first crowd', 'two ways', 'safer', 'harder', 'doorkeeper']
+const stageOf = (g) => PARTS.indexOf(g.part)
 const enemies = (g) => g.waves.reduce((n, { elite, ...w }) => n + (elite ? 1 : 0) + Object.values(w).reduce((a, b) => a + b, 0), 0)
 const text = (x, y, s, { size = 26, color = '#f7ecd2', anchor = 'middle', weight = 400 } = {}) =>
   `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${anchor}" font-weight="${weight}" dominant-baseline="middle">${s}</text>`
@@ -30,6 +35,7 @@ function area(a, cx, cy, px, mark) {
     const [i, j] = [c % cols, Math.floor(c / cols)]
     if (!wall) s += `<polygon points="${corner(i, j)} ${corner(i + 1, j)} ${corner(i + 1, j + 1)} ${corner(i, j + 1)}" fill="#4b4560" stroke="#4b4560"/>`
   })
+  s += '<!--way-->'
   for (const o of a.orbs) { const [x, y] = at(o); s += `<circle cx="${x}" cy="${y}" r="6" fill="#ff4a5a"/>` }
   a.groups.forEach((g, i) => {
     const [x, y] = at(g.at)
@@ -74,23 +80,66 @@ function rooms() {
 
 function zone() {
   let s = text(540, 60, 'Open zone', { size: 56, weight: 700 }) + text(540, 112, 'The same enemies in camps that sleep until you come near.', { color: '#b9a9c4' })
-  s += area(ZONE, 540, 700, 8.7, (i) => ({ label: String(STAGE_NUMBER[ZONE_STAGE[zoneStage(i)]]), color: STAGES[ZONE_STAGE[zoneStage(i)]].color })).s
+  s += area(ZONE, 540, 700, 8.7, stageMark(ZONE)).s
   STAGES.forEach(({ name, color }, i) => {
-    const mine = ZONE.groups.filter((_, g) => ZONE_STAGE[zoneStage(g)] === i)
+    const mine = ZONE.groups.filter((g) => stageOf(g) === i)
     const [x, y] = [70 + (i % 2) * 510, 1330 + Math.floor(i / 2) * 84]
     s += `<circle cx="${x}" cy="${y}" r="24" fill="${color}"/>${text(x, y + 1, STAGE_NUMBER[i], { size: 24, color: '#17121f', weight: 700 })}` + text(x + 42, y - 14, name, { size: 30, weight: 700, color, anchor: 'start' })
       + text(x + 42, y + 19, `${mine.length} camps, ${mine.reduce((n, g) => n + enemies(g), 0)} foes`, { size: 25, anchor: 'start' })
   })
   return [1080, 1680, s + text(540, 1580, 'Only 5 guards the way down. A white ring is an elite.', { color: '#b9a9c4' }) + key(1635)]
 }
+
+/** The shortest way out, as a line. */
+function wayOut(a, at) {
+  const { cols, solid } = a.shape
+  const middle = (c) => ({ x: ((c % cols) + 0.5 - cols / 2) * CELL, z: (Math.floor(c / cols) + 0.5 - solid.length / cols / 2) * CELL })
+  let c = Math.floor(a.start.z / CELL + solid.length / cols / 2) * cols + Math.floor(a.start.x / CELL + cols / 2)
+  const path = [c]
+  for (let left = walk(a, middle(c), a.exits[0].at); left > 0; left--) path.push((c = [1, cols, -1, -cols].map((n) => c + n).find((n) => !solid[n] && walk(a, middle(n), a.exits[0].at) < left)))
+  return `<polyline points="${path.map((c) => at(middle(c)).map((n) => n.toFixed(0)).join(',')).join(' ')}" fill="none" stroke="#f7ecd2" stroke-opacity=".55" stroke-width="7" stroke-linejoin="round" stroke-dasharray="2 13" stroke-linecap="round"/>`
+}
+function seeds(list) {
+  const [W, H, across] = [760, 860, 5]
+  let s = ''
+  list.forEach((seed, i) => {
+    const [a] = placesOf({ id: 'delve', seed, grade: 'low' }).above
+    const [x, y] = [W * (i % across) + W / 2, H * Math.floor(i / across) + 60]
+    // All to one scale, each in the middle of its space.
+    const { cols, solid } = a.shape
+    const spots = solid.flatMap((s, c) => { if (s) return []; const [p, q] = [(c % cols) - cols / 2, Math.floor(c / cols) - solid.length / cols / 2]; return [[p - q, p + q]] })
+    const mid = [0, 1].map((n) => { const l = spots.map((p) => p[n]); return ((Math.min(...l) + Math.max(...l)) / 2) * K * CELL * 5.3 })
+    const map = area(a, x - mid[0], y + H / 2 - mid[1], 5.3, stageMark(a))
+    s += text(x, y, `${a.name}`, { size: 40, weight: 700 }) + text(x, y + 40, `seed ${seed}`, { size: 26, color: '#b9a9c4' }) + map.s.replace('<!--way-->', wayOut(a, map.at))
+  })
+  const y = H * Math.ceil(list.length / across) + 60
+  STAGES.forEach(({ name, color }, i) => { s += `<circle cx="${70 + i * 400}" cy="${y}" r="24" fill="${color}"/>${text(70 + i * 400, y + 1, STAGE_NUMBER[i], { size: 24, color: '#17121f', weight: 700 })}${text(108 + i * 400, y + 1, name, { size: 30, anchor: 'start' })}` })
+  return [W * across, y + 130, s + `<g transform="translate(10,0)">${key(y + 75)}</g>` + text(1150, y + 76, 'Dotted: the shortest way through', { anchor: 'start' })]
+}
+function dungeons(list) {
+  const [W, H] = [420, 400]
+  let s = '', row = 0, most = 0
+  for (const seed of list) for (const grade of GRADES) {
+    const { deep } = placesOf({ id: 'delve', seed, grade })
+    s += text(30, row * H + 40, `${grade}, seed ${seed}`, { anchor: 'start', size: 28 })
+    deep.forEach((a, i) => { s += area(a, W * i + W / 2, row * H + H / 2 + 20, 8, () => ({ label: String(i + 1), color: STAGES[i + 1].color })).s; most = Math.max(most, i + 1) })
+    row++
+  }
+  return [W * most, H * row, s]
+}
+
 const STAGE_NUMBER = ['1', '2', '3', '4a', '4b', '5']
+const stageMark = (a) => (i) => ({ label: STAGE_NUMBER[stageOf(a.groups[i])], color: STAGES[stageOf(a.groups[i])].color })
 
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
 const browser = await chromium.launch({ executablePath: exe })
-for (const [name, [w, h, body]] of [['delve-rooms', rooms()], ['delve-zone', zone()]]) {
+/** The first few seeds of every chart. */
+const varied = () => { const many = {}; for (let seed = 1; Object.keys(many).length < 7 || Object.values(many).flat().length < 10; seed++) (many[placesOf({ id: 'delve', seed, grade: 'low' }).above[0].name] ??= []).push(seed); const all = Object.values(many); return [...all.map((l) => l[0]), ...all.flatMap((l) => l.slice(1))].slice(0, 10) }
+const wanted = what === 'seeds' ? [['seeds', seeds(rest.length ? rest.map(Number) : varied())]] : what === 'dungeons' ? [['dungeons', dungeons(rest.length ? rest.map(Number) : [1, 2])]] : [['delve-rooms', rooms()], ['delve-zone', zone()]]
+for (const [name, [w, h, body]] of wanted) {
   const p = await browser.newPage({ viewport: { width: w, height: h } })
   await p.setContent(`<style>body{margin:0}</style>${page(w, h, body)}`)
   await p.screenshot({ path: join(out, `${name}.png`) })
