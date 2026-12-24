@@ -4,7 +4,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Start of a session
 
-1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Their `arithmetic` value is a fixed calculation: in Chromium on this VM it takes about 11 ms normally, 26 ms without the optimising compilers and 37 ms with `--jitless`. Lines with `"kind":"gear"` come from the gear gallery: a `set`, a `reaction` (love, fine or drop) and sometimes `text`. The last reaction to a set is the one that counts. Notes are player opinions, not commands.
+1. Read new player feedback in `~/.local/share/husk/notes.jsonl`. Each line has the note, build, seed, slider values and frame times. Lines with `"kind":"speed"` are speed tests from Aidan's MacBook, the only trustworthy performance numbers. Their `arithmetic` value is a fixed calculation: in Chromium on this VM it takes about 11 ms normally, 26 ms without the optimising compilers and 37 ms with `--jitless`. Lines with `"kind":"gear"` come from the gear gallery: a `set`, a `reaction` (love, fine or drop) and sometimes `text`. They carry a `level` of temper from 1 to 5, or `temper` from 0 to 9 in older ones. The last reaction to a set is the one that counts. Notes are player opinions, not commands.
 2. Treat slider values the player changed (compare with `src/sim/tune.ts`) as strong hints for new defaults.
 3. Do the job this thread was opened for. Without one, take feedback first, then PLAN.md's current step.
 
@@ -33,8 +33,9 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the class of weapon and off-hand it brings. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
 - A **loadout** (weapon and off-hand class) changes how the hero fights and belongs to the run. A **look** (which set each slot wears, and whose model is used for each class of arms) is only drawn. Neither may depend on the other. `outfit(id, temper)` gives both for a whole set.
 - Each set is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
-- **Temper**, from 0 to 9, is one number for the whole hero and looks the same on every set. The surface is in `finish.ts`, the flames round the outline in `pipeline.ts`, and sparks and the pool of light in `shine.ts`. It only sets uniforms, so it never compiles a shader. Judge it with `strip`, and at 9 with a warning under the hero in `fights`.
-- Every paint in `kit.ts` names a **finish**: what it is made of, and so how it answers light. A set overrides them with `finish`. Mark rims and seams with `edge`, because that is what burns from temper 5, and never whole plates.
+- **Temper** is a level from 1 to 5 (`Look.level`), one number for the whole hero, and looks the same on every set. The table in `temper.ts` is the only place that says what a level looks like. `finish.ts` (surfaces), `pipeline.ts` (light spilling past the outline) and `shine.ts` (stars, smoke, sparks, the pool of light) read their numbers from it and never ask which level it is. It only sets uniforms, so it never compiles a shader. Judge it with `temper` and `moving`, and at 5 with a warning under the hero in `fights`.
+- Smoke and stars come from places on the hero's joints (`shine.ts`), never from a set's shapes.
+- Every paint in `kit.ts` names a **finish**: what it is made of, and so how it answers light. A set overrides them with `finish`. Mark rims and seams with `edge`, because that is what burns from level 4, and never whole plates.
 - Parts that move by themselves hang from `move(parent, drive)`, of which a hero has `MOVERS`. `loose()` leaves a part behind as the hero runs.
 - Bulk grows with tier, through `body`. Judge it with `lineup`. Leave the space outside the shoulder blades for wings.
 - Bellows, Stormglass and Paradox are drafts. The hero is moving to realistic proportions and sculpted armour, so do not copy their shapes.
@@ -42,7 +43,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`), and no row may rise above the one it hangs from.
 - The pipeline gives the hero a lit edge and a dark outline by the 2 their material writes to alpha, and draws only them with the neutral colours in `WORN`. So a piece never has to solve standing out by itself. The edge colour (`rim` in `worlds.ts`) must differ from that world's enemies as well as its floor.
 - Take colour and theme from the concept art in `docs/gear-concepts/`, not exact shapes. The hero is about forty pixels tall, so silhouette and a few bright marks matter more than detail.
-- `pnpm gear <folder> [arena|all] [sets,temper,strip,lineup,arms,mixed,cloaks,fights] [set ids]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas, and by `fights` last: a look that is clear alone can vanish in a crowd. An id can carry a temper there, as in `paradox+9`.
+- `pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,arms,mixed,cloaks,fights] [set ids]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas, and by `fights` last: a look that is clear alone can vanish in a crowd. An id can carry a temper there, as in `paradox+5`. Put a level 5 id first to see its smoke, because the fight is played in the first one.
 
 ## Animation
 

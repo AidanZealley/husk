@@ -69,13 +69,3 @@ export type SetId = keyof typeof CATALOGUE
 export const SET_IDS = Object.keys(CATALOGUE) as SetId[]
 /** The same data, for code that only knows it has some set. */
 export const entry = (id: SetId): Entry => CATALOGUE[id]
-export const TOP_TEMPER = 9
-/** What tempering does to anything worn. Every step in between is a little shinier than the last, with a jump at each of these. */
-export const TEMPER_STEPS = [
-  { from: 0, name: 'As made', look: 'Straight from the forge that made it' },
-  { from: 3, name: 'Polished', look: 'Metal catches the light, and a gleam runs over it' },
-  { from: 5, name: 'Lit', look: 'Seams and edges burn in its own colour' },
-  { from: 7, name: 'Shimmering', look: 'Every surface shifts, and the weapon sheds light' },
-  { from: 9, name: 'Exalted', look: 'An aura, rising sparks and a pool of light' },
-] as const
-export const temperStep = (temper: number) => TEMPER_STEPS.findLast((s) => temper >= s.from)!

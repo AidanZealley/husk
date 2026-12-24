@@ -92,19 +92,19 @@ Gun families are ours too, and each needs a look you can name from across the ro
 
 ## Temper replaces rarity colours
 
-The common, rare and legendary versions were too subtle. An item now has a **temper** from 0 to 9. Low steps use duplicates and common ore. High steps need rare **cores**, which drop from elites, bosses and deep rooms, so there is always something worth looking for. A failed attempt uses up materials but never damages or lowers the item. Everything worn shares one look at each step, so a tempered low set still feels earned:
+The common, rare and legendary versions were too subtle, and ten steps of temper had too many where nothing changed. An item now has a **temper** from 1 to 5. Each level keeps what came before and adds one new thing, so no two look alike, and there is nothing in between. Everything worn shares one look at each level, so a tempered low set still feels earned:
 
 | Temper | Look |
 | --- | --- |
-| 0 to 2 | As made |
-| 3 to 4 | Metal takes a polish, with a band of light that sweeps across it now and then |
-| 5 to 6 | Seams and edges light up in the set's colour |
-| 7 to 8 | The whole surface shimmers, and the weapon leaves light behind it even at rest |
-| 9 | A slow aura, rising motes and a coloured pool of light under the hero |
+| 1 | As made: dull and plain |
+| 2 | Polished: mirror bright, with light flashing off the plates |
+| 3 | Shimmering: bands of light and colour slide over dark metal, which gives off no light of its own yet |
+| 4 | Glowing: seams, armour and weapon give off light in the set's colour |
+| 5 | Wisps of coloured smoke peel off the shoulders, helm, cloak and weapon, with sparks among them. Magic coming off the metal, not a hero on fire |
 
-Getting shinier is the heart of it. Every single step should be a visible improvement someone would notice, with bigger jumps at 3, 5, 7 and 9.
+There are only four upgrades, so **each costs more materials than a step used to**, and each should be a moment. The first uses duplicates and common ore. From there up it takes rare **cores**, which drop from elites, bosses and deep rooms, so there is always something worth looking for. A failed attempt uses up materials but never damages or lowers the item.
 
-Temper must be obvious at play size, and must never hide an attack warning.
+Every level must be obvious at play size in a still picture, and must never hide an attack warning.
 
 ## Wings
 

@@ -1,5 +1,6 @@
 import '@fontsource/jersey-10/latin.css'
-import { armsOf, built, BUILT, CATALOGUE, entry, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId, temperStep, TOP_TEMPER } from '../render/gear'
+import { armsOf, built, BUILT, CATALOGUE, entry, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId } from '../render/gear'
+import { type Level, LEVELS, TEMPER, TOP } from '../render/temper'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { isWeapon, type Loadout, OFFHANDS, type OffhandId, WEAPONS, type WeaponId } from '../sim/weapons'
@@ -11,7 +12,7 @@ import { type Doing, DOING, PIECES, Showcase } from './showcase'
  * The gear gallery, made for a phone. Everything it lists comes from the catalogue, so a new set appears here as soon as it is built.
  * `show` is the only writer of what is on show, and `paint` is the only thing that turns it into the page.
  */
-type Shown = { id: SetId; place: ArenaId; doing: Doing; close: boolean; temper: number; /** Only for themes that come in every class. */ hands: Loadout }
+type Shown = { id: SetId; place: ArenaId; doing: Doing; close: boolean; level: Level; /** Only for themes that come in every class. */ hands: Loadout }
 const REACTIONS = { love: 'Love', fine: 'Fine', drop: 'Drop' } as const
 type Reaction = keyof typeof REACTIONS
 
@@ -23,7 +24,7 @@ let sent: Partial<Record<SetId, Reaction>> = {}
 try { sent = JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { /* start with none */ }
 
 async function react(id: SetId, reaction: Reaction | undefined, text = '') {
-  const ok = await post({ kind: 'gear', set: id, reaction, text, temper: shown.temper, place: shown.place, doing: shown.doing, close: shown.close, loadout: hands() })
+  const ok = await post({ kind: 'gear', set: id, reaction, text, level: shown.level, place: shown.place, doing: shown.doing, close: shown.close, loadout: hands() })
   if (ok && reaction) {
     sent[id] = reaction
     try { localStorage.setItem(KEY, JSON.stringify(sent)) } catch { /* private window: marks last for this visit */ }
@@ -41,7 +42,7 @@ const asked = () => { const id = location.hash.slice(1); return id in CATALOGUE 
 /** Opens on the newest thing there is to judge: the first made set without a reaction, with the ladder before the earlier themes. */
 const first = () => asked() ?? SET_IDS.find((id) => built(id) && !sent[id]) ?? SET_IDS.find(built)!
 
-let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, temper: 0, hands: outfit(BUILT[0]).loadout }
+let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, level: 1, hands: outfit(BUILT[0]).loadout }
 /** What the hero carries: the set's own pair, or the chosen classes for a theme that has them all. */
 const hands = (): Loadout => (entry(shown.id).rung && built(shown.id) ? outfit(shown.id).loadout : shown.hands)
 
@@ -79,7 +80,7 @@ function choices<K extends string>(where: string, options: Record<K, string>, no
 }
 
 function paint(moved = false) {
-  const { id, doing, close, temper } = shown
+  const { id, doing, close, level } = shown
   const { name, idea, rung, draft } = entry(id)
   const made = built(id)
   document.title = `${name}, Husk gear`
@@ -114,11 +115,11 @@ function paint(moved = false) {
   $('#empty b').textContent = rung ? String(rung.tier) : '?'
   if (moved) $('#about').scrollTop = 0
 
-  $('#temper b').textContent = `Temper ${temper}`
-  $('#temper i').textContent = temperStep(temper).name
+  $('#temper b').textContent = `Temper ${level}`
+  $('#temper i').textContent = TEMPER[level].name
   const [less, more] = document.querySelectorAll<HTMLButtonElement>('#temper button')
-  less.disabled = temper === 0
-  more.disabled = temper === TOP_TEMPER
+  less.disabled = level === 1
+  more.disabled = level === TOP
 
   const held = hands()
   // A theme from before the ladder comes in several classes. A set on it has one weapon and one off-hand.
@@ -180,8 +181,10 @@ $('#closer').append(...(Object.keys(PIECES) as (keyof typeof PIECES)[]).map((k) 
 })))
 $('#prev').onclick = () => go(-1)
 $('#next').onclick = () => go(1)
-$('#temper button:first-child').onclick = () => show({ temper: Math.max(0, shown.temper - 1) })
-$('#temper button:last-child').onclick = () => show({ temper: Math.min(TOP_TEMPER, shown.temper + 1) })
+// The buttons go dead at either end.
+const retemper = (by: number) => show({ level: LEVELS[LEVELS.indexOf(shown.level) + by] })
+$('#temper button:first-child').onclick = () => retemper(-1)
+$('#temper button:last-child').onclick = () => retemper(1)
 // The picture is for turning the hero, so swiping between sets happens on the words below it.
 let from: { x: number; y: number } | null = null
 $('#about').addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY } })
@@ -244,7 +247,7 @@ function tick(now: number) {
   drawn = now
 }
 function draw(dt: number) {
-  const { id, close, temper } = shown
+  const { id, close, level } = shown
   if (!stage || building || !built(id)) return
   const loadout = hands()
   const { run, events } = hero.play(dt, loadout)
@@ -252,7 +255,7 @@ function draw(dt: number) {
   // In play the camera trails a little. Here the hero is all there is to see, so it never leaves them.
   stage.focus.copy(view.at)
   stage.show(events)
-  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, temper).look, warning: 1, shake: 0.3, reach: REACH, view })
+  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, level).look, warning: 1, shake: 0.3, reach: REACH, view })
 }
 const REACH = 2.9
 /** Matches the picture's fineness to its size on the page. */

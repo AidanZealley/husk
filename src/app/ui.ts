@@ -1,5 +1,6 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
-import { armsOf, BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, temperStep, TIERS, TOP_TEMPER, wield } from '../render/gear'
+import { armsOf, BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS, wield } from '../render/gear'
+import { LEVELS, TEMPER } from '../render/temper'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type ArmId, gunOf, isWeapon, OFFHANDS, WEAPONS } from '../sim/weapons'
@@ -71,7 +72,7 @@ export class UI {
       const pick = () => {
         $('#idea').textContent = built(id) ? (draft ? `${idea} Still a draft.` : idea) : `${idea} Not made yet.`
         if (!built(id)) return
-        Object.assign(settings, outfit(id, settings.look.temper))
+        Object.assign(settings, outfit(id, settings.look.level))
         this.paint()
       }
       const b = el('button', { type: 'button', textContent: name, className: built(id) ? '' : 'empty', onclick: pick })
@@ -79,7 +80,7 @@ export class UI {
       b.setAttribute('aria-label', `Wear all of ${name}`)
       b.style.setProperty('--glow', glowOf(id))
       const mark = () => {
-        const { look, loadout } = outfit(id, settings.look.temper)
+        const { look, loadout } = outfit(id, settings.look.level)
         b.setAttribute('aria-pressed', String(now() === JSON.stringify([look, loadout])))
       }
       this.painters.push(mark)
@@ -97,8 +98,8 @@ export class UI {
 
   private temper() {
     const { settings } = this
-    this.choice('#temper', Array.from({ length: TOP_TEMPER + 1 }, (_, i) => [i, String(i)] as const), () => settings.look.temper, (temper) => { settings.look = { ...settings.look, temper } })
-    const say = () => { const { name, look } = temperStep(settings.look.temper); $('#temper-step').textContent = `${name}. ${look}.` }
+    this.choice('#temper', LEVELS.map((level) => [level, String(level)] as const), () => settings.look.level, (level) => { settings.look = { ...settings.look, level } })
+    const say = () => { const { name, look } = TEMPER[settings.look.level]; $('#temper-step').textContent = `${name}. ${look}.` }
     this.painters.push(say)
     say()
   }

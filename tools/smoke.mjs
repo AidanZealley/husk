@@ -66,9 +66,9 @@ try {
   await page.click('[aria-label="Wear all of Pilgrim"]')
   await page.selectOption('#mix-helm', 'courier')
   await page.selectOption('#mix-weapon', 'hammer/cinder')
-  await page.click('#temper button:nth-child(6)')
+  await page.click('#temper button:nth-child(3)')
   await page.waitForTimeout(900)
-  ok('the armoury changes looks and weapons', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.cloak, loadout.weapon, look.arms.hammer, look.temper].join() })) === 'courier,pilgrim,hammer,cinder,5')
+  ok('the armoury changes looks and weapons', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.cloak, loadout.weapon, look.arms.hammer, look.level].join() })) === 'courier,pilgrim,hammer,cinder,3')
   await shot('armoury')
   await page.click('#leave')
   ok('and returns to the paused run', (await get(() => husk.mode())) === 'paused' && (await get(() => husk.run().time)) === seen)
@@ -116,11 +116,20 @@ try {
   await page.reload()
   await page.waitForFunction('window.husk')
   ok('a saved weapon its set never made is replaced', (await get(() => [husk.settings.look.helm, husk.settings.look.arms.blade, husk.settings.look.arms.hammer].join())) === 'bellows,warden,bellows')
+  // Temper ran from 0 to 9 before it had five levels. One already on the new scale must be left alone.
+  const levels = []
+  for (const look of [...Array.from({ length: 10 }, (_, temper) => ({ temper })), { level: 3 }, { level: 9 }]) {
+    await page.evaluate((look) => localStorage.setItem('husk.settings', JSON.stringify({ look })), look)
+    await page.reload()
+    await page.waitForFunction('window.husk')
+    levels.push(await get(() => husk.settings.look.level))
+  }
+  ok('old tempers become levels, once', levels.join('') === '111223344531', levels.join(''))
   // A look saved before the ladder had one theme for all weapons, one for all guns, and a rank for each.
   await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'null', chest: 'gone', cloak: 'vesper', weapon: 'cinder', gun: 'fathom', weaponRank: 2, gunRank: 0 }, loadout: { weapon: 'polearm', gun: 'rifle' } })))
   await page.reload()
   await page.waitForFunction('window.husk')
-  ok('an old saved look still loads', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.chest, look.cloak, look.arms.polearm, look.arms.rifle, look.temper, loadout.weapon, loadout.offhand].join() })) === 'null,warden,vesper,cinder,fathom,7,polearm,rifle')
+  ok('an old saved look still loads', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.chest, look.cloak, look.arms.polearm, look.arms.rifle, look.level, loadout.weapon, loadout.offhand].join() })) === 'null,warden,vesper,cinder,fathom,4,polearm,rifle')
   await phone
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
@@ -191,7 +200,7 @@ async function gallery() {
   await page.tap('#prev')
   ok('and the arrow goes back', (await shown()).id === made[0])
   await page.tap('#temper button:last-child')
-  ok('temper steps up', (await shown()).temper === 1)
+  ok('temper steps up', (await shown()).level === 2)
   await page.tap('#closer button:first-child')
   await page.waitForTimeout(700)
   await shot('helm')

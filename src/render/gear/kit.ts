@@ -44,7 +44,7 @@ export function loose(pull: number, drag: number, most = 0.4) {
 /**
  * `body` is the dark layer underneath, `trim` the main plates, `edge` their worn rims, and `bone` anything that grew: skin, horn,
  * antler. `alloy` is a second metal, `glass` holds light, and `spark` is a second light. A set that names none of these three
- * gets `edge`, `glow` and `glow`. `edge` is also what burns from temper 5, so put it on seams and rims, never on whole plates.
+ * gets `edge`, `glow` and `glow`. `edge` is also what burns once tempered, so put it on seams and rims, never on whole plates.
  */
 export const INKS = ['body', 'trim', 'edge', 'cloth', 'bone', 'glow', 'alloy', 'glass', 'spark'] as const
 export type Ink = (typeof INKS)[number]

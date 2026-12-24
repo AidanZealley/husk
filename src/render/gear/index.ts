@@ -1,4 +1,5 @@
 import { type ArmId, isWeapon, type Loadout } from '../../sim/weapons'
+import type { Level } from '../temper'
 import { entry, type SetId } from './catalogue'
 import { type Armour, type Body, type GearSet, type Joints, mixPaint } from './kit'
 import { bellows } from './bellows'
@@ -28,11 +29,11 @@ export type Slot = (typeof SLOTS)[number]
 /**
  * What the hero looks like, kept apart from how they fight, so the best build never has to be ugly. `arms` says whose model is
  * used for each class of weapon and off-hand, so whatever the loadout is, there is always something to draw.
- * `temper` runs from 0 to 9 and changes the whole hero.
+ * `level` is how far it has been tempered (`temper.ts`), and changes the whole hero.
  */
-export type Look = Record<Slot, BuiltId> & { arms: Record<ArmId, BuiltId>; temper: number }
+export type Look = Record<Slot, BuiltId> & { arms: Record<ArmId, BuiltId>; level: Level }
 export const PLAIN: Look = {
-  helm: 'warden', chest: 'warden', cloak: 'warden', temper: 0,
+  helm: 'warden', chest: 'warden', cloak: 'warden', level: 1,
   arms: { blade: 'warden', hammer: 'warden', polearm: 'warden', sidearm: 'warden', rifle: 'warden', launcher: 'warden', catalyst: 'warden' },
 }
 
@@ -44,10 +45,10 @@ export const wield = (now: { look: Look; loadout: Loadout }, arm: ArmId, id: Bui
   loadout: { ...now.loadout, [isWeapon(arm) ? 'weapon' : 'offhand']: arm } as Loadout,
 })
 /** A whole set, with the weapon and off-hand made for it. */
-export function outfit(id: BuiltId, temper = 0): { look: Look; loadout: Loadout } {
+export function outfit(id: BuiltId, level: Level = 1): { look: Look; loadout: Loadout } {
   const { weapon, offhand } = entry(id)
   const arms = { ...PLAIN.arms, ...Object.fromEntries(armsOf(id).map((arm) => [arm, id])) }
-  return { look: { helm: id, chest: id, cloak: id, arms, temper }, loadout: { weapon, offhand } }
+  return { look: { helm: id, chest: id, cloak: id, arms, level }, loadout: { weapon, offhand } }
 }
 
 const paint = (id: BuiltId) => mixPaint(MODELS[id].colors, modelOf(id).finish)

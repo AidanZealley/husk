@@ -3,11 +3,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
 import { gunOf, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { Cape, tailor } from './cape'
-import { type Dye, fit, shine, worn } from './finish'
+import { type Dye, fit, worn } from './finish'
 import { type Body, dress, type Drive, FORE, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN, SHIN, THIGH, UPPER } from './gear'
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
+import { temper, TEMPER } from './temper'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { type Channel, CHANNELS, HOLDS, isArms, liftAt, type Pose, REST, type Slot, STANCES, strike, timeAt } from './swings'
 
@@ -60,6 +61,8 @@ export class HeroView {
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private light: THREE.PointLight
   private shine: Shine
+  /** What the hero's temper gives them. */
+  private finery = TEMPER[1]
   /** The whole hero in one mesh. The groups above are only its joints. */
   private figure: THREE.SkinnedMesh
   /** A flat copy that shows wherever scenery or a crowd covers the hero, but not through the floor. */
@@ -157,7 +160,7 @@ export class HeroView {
     this.root.scale.setScalar(SCALE * this.body.size)
     const cloth = tailor(colors.cloak, colors.dye, this.bones.indexOf(this.cape.bones[0]))
     let own = 0
-    const pieces = Object.values(this.joints).flatMap((j) => lift(j, (piece, m) => fit(piece, (m as Dye).userData, (own += 0.618) % 1, j === this.joints.hand)))
+    const pieces = Object.values(this.joints).flatMap((j) => lift(j, (piece, m) => fit(piece, (m as Dye).userData, (own += 0.618) % 1)))
     const geometry = mergeGeometries([skin(pieces, this.bones).geometry, cloth])
     // Every bone costs script time in every pass, so movers no one asked for are left out.
     const used = this.bones.length - MOVERS + this.drives.length
@@ -169,9 +172,8 @@ export class HeroView {
     for (const g of this.ghosts) g.mesh.material.color.set(colors.tint)
     this.trail.material.uniforms.c.value.set(colors.weapon)
     this.light.color.set(colors.tint)
-    shine.uTint.value.set(colors.tint)
-    shine.uTemper.value = look.temper
-    this.light.intensity = 1.8 + look.temper * 0.1
+    this.finery = temper(look.level, colors.tint)
+    this.light.intensity = this.finery.lamp
     this.cape.wear(colors.cloak)
     this.shoulders = colors.cloak.width
   }
@@ -285,7 +287,7 @@ export class HeroView {
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
-    this.shine.update(hero.x, hero.z, this.joints.hand, 2.2 * this.root.scale.x, act.kind !== 'dead', dt)
+    this.shine.update(hero, this.joints, act.kind === 'dead' ? TEMPER[1] : this.finery, dt)
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)

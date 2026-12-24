@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { toon } from './materials'
 import type { Piece } from './parts'
+import { lit } from './temper'
 
 /**
  * What a surface is made of, and how it answers light. Every piece of gear says which, so metal, cloth and glass read apart
@@ -16,18 +17,14 @@ export type Finish = (typeof FINISHES)[number]
 /** Slow breathing from 0 to 1, shared by parts that swell and lights that swell with them. */
 export const breath = (t: number) => 0.5 - 0.5 * Math.cos(t * 1.9)
 
-/** How a hero is lit by temper. One set of values, shared by everything the hero is drawn with. The hero is the only writer. */
-export const shine = { uTemper: { value: 0 }, uTint: { value: new THREE.Color() } }
-
-/** A paint is never drawn. It carries a colour and a finish to `fit`. `seam` is how much of it lights up from temper 5. */
+/** A paint is never drawn. It carries a colour and a finish to `fit`. `seam` is how much of it burns once tempered. */
 export type Dye = THREE.MeshBasicMaterial & { userData: { finish: Finish; seam: number } }
 
 /**
  * Writes what the shader needs to know about a piece into its vertices: its finish, how high each point is on that piece,
- * how much it lights up as a seam, and a number of its own, so that neighbours never gleam as one. The weapon adds 2 to that
- * number, which the pipeline sees as an alpha of 3.
+ * how much it lights up as a seam, and a number of its own, so that neighbours never gleam as one.
  */
-export function fit({ geometry, joint }: Piece, { finish, seam }: Dye['userData'], own: number, weapon = false) {
+export function fit({ geometry, joint }: Piece, { finish, seam }: Dye['userData'], own: number) {
   const at = geometry.attributes.position
   const box = new THREE.Box3().setFromBufferAttribute(at as THREE.BufferAttribute)
   // Limbs hang along +Z, so their upper end is the near one.
@@ -36,7 +33,7 @@ export function fit({ geometry, joint }: Piece, { finish, seam }: Dye['userData'
   const stuff = new Float32Array(at.count * 4)
   for (let i = 0; i < at.count; i++) {
     const h = limb ? at.getZ(i) : at.getY(i)
-    stuff.set([FINISHES.indexOf(finish), (h - from) / (to - from || 1), seam, own + (weapon ? 2 : 0)], i * 4)
+    stuff.set([FINISHES.indexOf(finish), (h - from) / (to - from || 1), seam, own], i * 4)
   }
   geometry.setAttribute('stuff', new THREE.BufferAttribute(stuff, 4))
 }
@@ -50,10 +47,10 @@ const is = (f: Finish) => `abs(kind-${FINISHES.indexOf(f)}.)<.5`
  */
 export function worn() {
   const m = toon({
-    grime: 0, outline: '2. + step(1.5, vStuff.w)',
+    grime: 0, outline: 'hero',
     vertexHead: 'attribute vec4 stuff; varying vec4 vStuff; varying vec3 vOwn;',
     vertex: 'vStuff = stuff; vOwn = position;',
-    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uTemper; uniform vec3 uTint;
+    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uBright,uGlow,uShimmer,uBurn; uniform vec3 uTint;
       const vec3 SKY = vec3(0., .819, .574);
       float room(vec3 n){
         vec3 r = reflect(vec3(0.,0.,-1.), n);
@@ -72,9 +69,9 @@ export function worn() {
         return smoothstep(.17, .04, abs(x));
       }`,
     after: `
-      vec3 dye = vColor.rgb; float kind = floor(vStuff.x + .5), lay = vStuff.y, own = fract(vStuff.w);
+      vec3 dye = vColor.rgb; float kind = floor(vStuff.x + .5), lay = vStuff.y, own = vStuff.w;
       vec3 n = normalize(vNormal);
-      float T = uTemper, polish = T/9.*.65 + step(2.5, T)*.35;
+      float polish = uPolish;
       float lit = clamp(dot(o, vec3(.3,.6,.1)) / max(.004, dot(dye, vec3(.3,.6,.1))), .35, 1.2);
       vec3 hard = dye*(.24 + lit*.92);
       bool shiny = false;
@@ -98,12 +95,12 @@ export function worn() {
         float edge = 1. - n.z;
         o = dye*(.16 + .3*lit + 1.5*edge*edge) + dye*smoothstep(-.2, -.8, n.y)*.5;
         float storm = max(bolt(n.xy, own), bolt(n.yx*1.15, own + .37)*step(.35, h21(vec2(floor(uTime*3.), own))));
-        o = mix(o, vec3(2.1, 2.5, 3.), storm*(1. - edge*.6));
+        o = mix(o, vec3(2.1, 2.5, 3.), storm*(1. - edge*.6)*(.4 + .6*polish));
         o += uTint*.35*(1. - edge)*(.6 + .4*sin(uTime*5. + own*9.));
-        if (dot(n, normalize(vec3(-.45, .62, .65))) > .955) o = vec3(2.6);
+        if (dot(n, normalize(vec3(-.45, .62, .65))) > .955) o = vec3(.6 + 2.*polish);
         shiny = true;
-      } else if (${is('glow')}) o = dye*(1. + T*.03);
-      else if (${is('ember')}) o = dye*(.42 + .58*(.5 - .5*cos(uTime*1.9)))*(1. + T*.04);
+      } else if (${is('glow')}) o = dye*uGlow;
+      else if (${is('ember')}) o = dye*(.42 + .58*(.5 - .5*cos(uTime*1.9)))*uGlow;
       else if (${is('radiant')}) {
         // Lit from inside like cut crystal: three clear steps of its own colour, and white only along the top edges.
         float climb = vn(vec2(vOwn.x*4. + vOwn.z*4., vOwn.y*3. - uTime*.9 + own*7.));
@@ -113,32 +110,35 @@ export function worn() {
         o = mix(deep, dye*.26, smoothstep(.3, .34, face));
         o = mix(o, dye*.62, smoothstep(.52, .56, face));
         o = mix(o, dye*(1. + polish*.25) + .06, smoothstep(.78, .82, face));
-        o = mix(o, vec3(.95, 1.35, 1.25), smoothstep(1. - polish*.08, 1.03 - polish*.08, face));
+        o = mix(o, vec3(.95, 1.35, 1.25), smoothstep(1. - polish*.1, 1.03 - polish*.1, face));
+        // Cloudy until it is polished.
+        o = mix(dye*(.2 + .34*smoothstep(.45, .5, face)), o, .15 + .85*polish);
       } else if (${is('arc')}) {
         if (h21(vec2(floor(uTime*8. + own*31.), own)) < .52) discard;
         o = dye;
       } else o = hard*(.66 + .42*lay);
 
       float glows = step(4.5, kind);
-      if (T > .5 && glows < .5) {
-        // Each step is a little brighter, and from 3 leather and cloth take a sheen as well. From 3 a thin line of light runs over everything, more often as it climbs.
-        o *= .88 + T*.042;
-        if (!shiny) o += dye*smoothstep(.55, .62, n.y)*step(2.5, T)*(.3 + T*.05);
-        float line = fract(dot(vW, normalize(vec3(.5, 1., -.2)))*.3 - uTime*(.3 + T*.02));
-        float gleam = smoothstep(.945, .955, line)*step(line, .97) + .4*step(.988, line);
-        o += mix(dye, vec3(1.), shiny ? .35 : .1)*gleam*step(2.5, T)*(shiny ? 1.4 : .6);
-        // From 7 bands of violet, sky and rose slide over every surface as it turns, like oil on water. Dark parts stay dark.
+      if (glows < .5) {
+        o *= uBright;
+        // Leather and cloth take a sheen where they face up.
+        if (!shiny) o += dye*smoothstep(.5, .57, n.y)*uPolish*.6;
+        // A line of light with a thin one behind it runs over everything.
+        float line = fract(dot(vW, normalize(vec3(.5, 1., -.2)))*.3 - uTime*.45);
+        float gleam = smoothstep(.915, .93, line)*step(line, .955) + .6*step(.975, line);
+        o += mix(dye, vec3(1.), shiny ? .4 : .12)*gleam*uShimmer*(shiny ? 1.4 : .7);
+        // Bands of colour slide over every surface as it turns, like oil on water. Dark parts stay dark.
         float turn = n.x*1.1 + n.y*.8 + vOwn.y*.7 + own*.4 - uTime*.17, hue = fract(turn*.5)*3.;
         vec3 oil = hue < 1. ? vec3(.42, .26, 1.) : hue < 2. ? vec3(.12, .72, 1.) : vec3(1., .34, .62);
         float bright = dot(o, vec3(.3, .6, .1));
-        o = mix(o, oil*(.1 + bright*1.7), step(6.5, T)*smoothstep(.42, .5, fract(turn*1.5))*(.46 + .1*(T - 7.))*(shiny ? 1. : .6));
-        // From 5 the seams burn in the set's own colour, and the foot of every plate catches it.
+        o = mix(o, oil*(.2 + bright*2.9), smoothstep(.42, .5, fract(turn*1.5))*uShimmer*.85*(shiny ? 1. : .75));
+        // The seams burn in the set's own colour, and the foot of every plate catches it.
         // It takes the place of the colour under it, because gold light added to blue steel is only grey.
-        float burn = step(4.5, T), hot = (T - 5.)/4., run = .8 + .2*sin(vOwn.y*7. + vOwn.z*7. + own*6. - uTime*3.4);
-        o = mix(o, uTint*(.5 + .25*hot)*run, burn*(1. - vStuff.z)*smoothstep(.34, .2, lay)*(shiny ? .62 + .1*hot : .3));
-        o = mix(o, (uTint + .05*hot)*(1.35 + .75*hot)*run, vStuff.z*burn);
+        float run = .8 + .2*sin(vOwn.y*7. + vOwn.z*7. + own*6. - uTime*3.4), alight = min(1., uBurn);
+        o = mix(o, uTint*.68*uBurn*run, alight*(1. - vStuff.z)*smoothstep(.4, .26, lay)*(shiny ? .78 : .45));
+        o = mix(o, (uTint + .03)*1.6*uBurn*run, vStuff.z*alight);
       }`,
-  }, shine)
+  }, lit)
   m.vertexColors = true
   return m
 }

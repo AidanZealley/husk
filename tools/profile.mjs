@@ -108,7 +108,7 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
     // Change every piece of gear mid-fight, which must not compile anything.
     const before = bench.links
     const { settings } = husk
-    husk.sets.forEach((id, i) => setTimeout(() => Object.assign(settings, husk.outfit(id, i)), i * 60))
+    husk.sets.forEach((id, i) => setTimeout(() => Object.assign(settings, husk.outfit(id, (i % 5) + 1)), i * 60))
     await new Promise((done) => setTimeout(done, husk.sets.length * 60))
     await bench.play(10)
     c.links = bench.links - before

@@ -2,6 +2,7 @@ import '@fontsource/jersey-10/latin.css'
 import { BUILT, type BuiltId, outfit } from '../render/gear'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
+import type { Level } from '../render/temper'
 import { type ArenaId, ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
@@ -166,7 +167,7 @@ function film(input: Input | null, seconds: number, fresh = false) {
   }
 }
 let posed = ''
-/** Draws the hero on show for a few frames, long enough for the cloak to settle, for tools/gear.mjs. */
+/** Draws the hero on show for long enough that the cloak settles and any smoke rises, for tools/gear.mjs. */
 function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facing: number, close: boolean, doing: Partial<Run['hero']> = {}) {
   Object.assign(settings, gear)
   // The same pose seen from another distance is already settled.
@@ -176,7 +177,7 @@ function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facin
   const view = armoury.view(0, close)
   pipe.zoom(view.height)
   stage.focus.copy(view.at)
-  for (let i = settled ? 7 : 0; i < 8; i++) {
+  for (let i = settled ? 39 : 0; i < 40; i++) {
     armoury.facing = facing
     const still = armoury.run(settings.loadout, 0)
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
@@ -191,4 +192,4 @@ if (!location.search.includes('film')) requestAnimationFrame(frame)
 setInterval(async () => { if (await stale()) ui.update() }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, temper?: number) => outfit(id, temper), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

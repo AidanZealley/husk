@@ -28,7 +28,7 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 - The off-hand, called gun in the code so far, holds a gun or a catalyst.
 - **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels: a set asks for **might**, which comes from the gear you own and its temper, and never goes down. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
 - Items roll random properties. Sets give bonuses at 2 and 4 pieces. The top tier's bonus changes how a move works.
-- **Temper**, from 0 to 9, replaces common, rare and legendary. Duplicates, ore and rare cores raise it, and every step makes the item shinier. Hunting for cores is what keeps the late game worth playing. Failing never damages an item.
+- **Temper**, five levels from 1 to 5, replaces common, rare and legendary. Duplicates, ore and rare cores raise it. There are only four upgrades, so each costs a lot and gives the item a look it did not have before. Hunting for cores is what keeps the late game worth playing. Failing never damages an item.
 - **Looks are separate from stats.** Once you own an item you can wear its look over anything, so the best build never has to be ugly.
 - A codex shows silhouettes of rare items and what drops them. Duplicates raise temper or reroll properties, which keeps the grind bounded.
 

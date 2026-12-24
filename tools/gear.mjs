@@ -1,14 +1,14 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena.
-// Usage: pnpm gear <folder> [arena|all] [sets,temper,strip,lineup,arms,mixed,cloaks,fights] [set ids]. Build first.
+// Usage: pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,arms,mixed,cloaks,fights] [set ids]. Build first.
 // sets: every set worn whole, from three sides up close, then small, running, swinging and shooting.
-// temper: every set at temper 0, 3, 5, 7 and 9.
-// strip: every set at each temper from 0 to 9, at play size, front and back.
+// temper: every set at each temper from 1 to 5, close up from both sides, then at play size standing and running.
+// moving: ten moments of each set at rest, running and swinging, to judge what only shows in motion.
 // lineup: the sets side by side at one scale, to judge how bulk grows. Up to eight.
 // arms: the weapons and off-hands each set brings, up close and then small.
 // mixed: outfits with pieces from different sets.
 // cloaks: every cloak setting off, running, stopping, thrusting, sweeping, aiming on the move and dashing.
 // fights: four crowded moments from wave 7 on, each drawn again in every set.
-// In sets, lineup and fights an id can carry a temper, as in paradox+9.
+// In sets, moving, lineup and fights an id can carry a temper from 1 to 5, as in paradox+5.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -67,8 +67,8 @@ function sheet({ which, ids }) {
     g.fillStyle = '#fff'
     g.fillText(text, x + 8, row * H + 20)
   }
-  /** An id can carry a temper, as in `paradox+9`. */
-  const worn = (name) => { const [id, temper] = name.split('+'); return husk.outfit(id, Number(temper ?? 0)) }
+  /** An id can carry a temper, as in `paradox+5`. */
+  const worn = (name) => { const [id, temper] = name.split('+'); return husk.outfit(id, Number(temper ?? 1)) }
   const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
   /** Plays moves for real, one after another, and copies the last moment at play size. */
   const act = (row, x, w, [dx, dz], ...moves) => {
@@ -96,13 +96,16 @@ function sheet({ which, ids }) {
   if (which === 'sets') {
     size(ids.length)
     ids.forEach((id, row) => outfit(row, id, worn(id)))
-  } else if (which === 'strip') {
-    size(ids.length * 2)
-    ids.forEach((id, i) => {
-      for (let temper = 0; temper <= 9; temper++) {
-        ;[near + 0.35, away - 0.35].forEach((f, k) => { husk.exhibit(husk.outfit(id, temper), f, false); copy(i * 2 + k, temper * 192, 192, 2) })
-        label(i * 2, `${temper ? '' : id + ' '}+${temper}`, temper * 192)
-      }
+  } else if (which === 'moving') {
+    // Ten moments in a row: at rest, setting off, stopping and swinging.
+    size(ids.length)
+    ids.forEach((id, row) => {
+      Object.assign(husk.settings, worn(id))
+      const run = { move: { x: K, z: -K } }
+      const swing = { attack: true }
+      const moves = [[[{}, 1.2]], [[{}, 1.35]], [[{}, 1.5]], [[{}, 1.65]], [[{}, 1], [run, 0.2]], [[{}, 1], [run, 0.5]], [[{}, 1], [run, 0.6], [{}, 0.25]], [[{}, 1], [swing, 0.15]], [[{}, 1], [swing, 0.3]], [[{}, 1], [swing, 0.6]]]
+      moves.forEach((m, i) => act(row, i * 192, 192, [K, -K], ...m))
+      label(row, id)
     })
   } else if (which === 'lineup') {
     size(2)
@@ -147,12 +150,12 @@ function sheet({ which, ids }) {
     size(6)
     for (let row = 0; row < 6; row++) {
       const [helm, chest, cloak, arms] = [0, 1, 2, 4].map((i) => ids[(row + i * (1 + (row % 3))) % ids.length])
-      const gear = husk.outfit(arms, row)
+      const gear = husk.outfit(arms, (row % 5) + 1)
       outfit(row, [helm, chest, cloak, arms].join(' '), { ...gear, look: { ...gear.look, helm, chest, cloak } })
     }
   } else if (which === 'temper') {
-    // Each set at five tempers, up close from the front and back, then at play size standing and mid-swing.
-    const steps = [0, 3, 5, 7, 9]
+    // Each set at five tempers, up close from the front and back, then at play size standing and running.
+    const steps = [1, 2, 3, 4, 5]
     size(ids.length * 3)
     ids.forEach((id, i) => steps.forEach((temper, col) => {
       const gear = husk.outfit(id, temper)
