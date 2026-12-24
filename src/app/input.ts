@@ -68,6 +68,13 @@ export class Controls {
     return pressed
   }
 
+  /** Which way the right stick points, as a facing, for the line the stage draws. Null while it rests. */
+  get sight(): number | null {
+    if (this.device !== 'pad' || !this.pad.aiming) return null
+    const { x, z } = world(this.pad.aim.x, this.pad.aim.y)
+    return Math.atan2(x, z)
+  }
+
   private point(e: PointerEvent) {
     // Browsers also report a still cursor when the page changes under it.
     if (e.type === 'pointermove' && !e.movementX && !e.movementY) return
@@ -77,10 +84,10 @@ export class Controls {
     this.look = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }
   }
 
-  read(run: Run, focus: THREE.Vector3, { scheme, tune }: Settings): Input {
+  read(run: Run, focus: THREE.Vector3, { scheme }: Settings): Input {
     const { tapped } = this
     this.tapped = { attack: false, dash: false }
-    if (this.device === 'pad') return padInput(this.pad, run, tune, tapped)
+    if (this.device === 'pad') return padInput(this.pad, run, tapped)
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const aim = this.pipe.ground(this.mouse.x, this.mouse.y, focus, this.aim)
     const press = this.mouse.left || tapped.attack

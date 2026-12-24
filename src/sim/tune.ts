@@ -34,8 +34,6 @@ export const TUNING = {
     attackers: [4, 1, 8],
   },
   'Controller': {
-    /** How far off an aiming stick may point, in degrees, and still aim at an enemy. */
-    aimHelp: [12, 0, 45],
     /** How far a stick moves before it counts. */
     deadZone: [0.15, 0.05, 0.4],
   },

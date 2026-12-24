@@ -21,8 +21,6 @@ export type Input = {
   attack: boolean
   shoot: boolean
   dash: boolean
-  /** Turn to face `aim` before firing, instead of only when a shot or blow begins. */
-  brace?: boolean
   /** What the player wants to carry. Taken up as soon as the hero is free. */
   equip?: Loadout
 }

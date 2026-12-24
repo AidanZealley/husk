@@ -37,28 +37,26 @@ test('a controller with an unknown layout is left alone', () => {
   assert.equal(pad.active, false)
 })
 
-test('the right stick is helped onto an enemy it nearly points at, and no other', () => {
+test('shots go exactly where the right stick points, whichever way the hero runs', () => {
   const pad = new Pad()
-  hold([0, 0, 0, -1]) // up the screen, which is toward -x and -z
+  hold([1, 0, 0, -1], [7]) // running right, aiming up the screen, which is toward -x and -z
   pad.poll(0.15)
   const run = newRun(1, tune)
   Object.assign(run.hero, { x: 0, z: 0 })
   run.foes = [foe(-4, -4.5)]
-  assert.deepEqual(padInput(pad, run, tune, none).aim, { x: -4, z: -4.5 })
-  run.foes = [foe(-4, 0)]
-  const { aim } = padInput(pad, run, tune, none)
+  const { move, aim, shoot } = padInput(pad, run, none)
+  assert.ok(shoot && move.x > 0.7 && move.z < -0.7)
   assert.ok(Math.abs(aim.x - aim.z) < 1e-9 && aim.x < -5)
 })
 
-test('holding LT aims with the left stick instead of walking, and the right stick still aims on the move', () => {
+test('without the right stick, the hero goes for an enemy roughly ahead', () => {
   const pad = new Pad()
+  hold([0, -1, 0, 0])
+  pad.poll(0.15)
   const run = newRun(1, tune)
-  const read = (axes: number[], down: number[]) => { hold(axes, down); pad.poll(0.15); return padInput(pad, run, tune, none) }
-  const walking = read([1, 0, 0, 0], [])
-  assert.ok(walking.move.x > 0.7 && !walking.brace)
-  const braced = read([1, 0, 0, 0], [6, 7])
-  assert.deepEqual(braced.move, { x: 0, z: 0 })
-  assert.ok(braced.brace && braced.shoot && !braced.dash && braced.aim.x > run.hero.x + 5)
-  const both = read([1, 0, 0, -1], [6])
-  assert.ok(both.move.x > 0.7 && !both.brace && both.aim.x < run.hero.x - 5)
+  Object.assign(run.hero, { x: 0, z: 0 })
+  run.foes = [foe(-4, -3)]
+  assert.deepEqual(padInput(pad, run, none).aim, { x: -4, z: -3 })
+  run.foes = [foe(4, 3)]
+  assert.ok(padInput(pad, run, none).aim.x < -5)
 })

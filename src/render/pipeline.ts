@@ -15,6 +15,8 @@ export type Look = {
   rim: string
 }
 
+/** The layer for things floors do not reflect, such as marks that are for the player only. */
+export const UNREFLECTED = 1
 /** World units visible from top to bottom during play. */
 export const PLAY_HEIGHT = 13
 const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
@@ -152,6 +154,7 @@ export class Pipeline {
   )
 
   constructor(canvas: HTMLCanvasElement) {
+    this.camera.layers.enable(UNREFLECTED)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
     this.renderer.localClippingEnabled = true
     this.renderer.shadowMap.enabled = true
