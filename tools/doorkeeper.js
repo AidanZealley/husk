@@ -75,7 +75,7 @@ class Hall {
 let hall
 window.open_ = () => { hall = new Hall(document.querySelector('canvas')) }
 
-/** Each look from four sides with the hero next to it, without pixels. */
+/** Each look from a few sides with the hero next to it, without pixels. */
 window.close = (ids, W, H, views) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: W * ids.length, height: H * views.length })
   const g = canvas.getContext('2d')
@@ -109,8 +109,8 @@ window.close = (ids, W, H, views) => {
   return canvas.toDataURL()
 }
 
-/** One look at chosen moments, in the game's own picture. `shots` is [facing, attack or 'rest' or 'walk', seconds, hero place]. */
-window.inPlay = (id, W, H, shots, zoom = 1) => {
+/** One look at chosen moments, in the game's own picture. Each shot says which way it faces, what it does ('rest', 'walk' or an attack) and how far in, in seconds. */
+window.inPlay = (id, W, H, shots) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: W * shots.length, height: H })
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
@@ -131,8 +131,7 @@ window.inPlay = (id, W, H, shots, zoom = 1) => {
     hall.stage.focus.copy(view.at)
     for (let n = 0; n < 70; n++) { hall.step({ aim }); run.hero.x = hx; run.hero.z = hz; hall.draw(STEP, view) }
     const [sx, sy] = hall.spot(x, z)
-    const [w, h] = [W / zoom, H / zoom]
-    g.drawImage(game, Math.round(sx - w / 2), Math.round(sy - h * 0.74), w, h, i * W, 0, W, H)
+    g.drawImage(game, Math.round(sx - W / 2), Math.round(sy - H * 0.83), W, H, i * W, 0, W, H)
   })
   return canvas.toDataURL()
 }
@@ -189,7 +188,7 @@ class Bout {
   go(speed, dt) { this.x += Math.sin(this.facing) * speed * dt; this.z += Math.cos(this.facing) * speed * dt; this.cycle += (speed * dt) / (hall.boss.look.stride * 1.16) }
 
   tick(dt) {
-    const { boss, stage, run } = hall
+    const { boss, run } = hall
     this.at += dt
     const input = this.play(this)
     hall.step({ aim: { x: this.x, z: this.z }, ...input })
@@ -211,7 +210,7 @@ class Bout {
     const { look } = boss
     if (doing === 'stand' || doing === 'walk') {
       Object.assign(want, look.rest)
-      this.turn(2.4, dt)
+      this.turn(this.i ? Math.min(2.4, t * 2) : 2.4, dt)
       if (doing === 'walk') this.go(2.1, dt)
       look.walk(want, { time: this.at, cycle: this.cycle, amount: doing === 'walk' ? 1 : 0 })
     } else {
@@ -227,7 +226,6 @@ class Bout {
     const left = this.carry ? smooth(this.fade / 0.25) : 0
     for (const k in want) boss.now[k] = want[k] + (left ? this.carry[k] * left : 0)
     this.stand()
-    void stage
   }
   knock(t, was, dt) {
     if (t < 0.7) this.turn(2, dt)
@@ -313,8 +311,8 @@ class Bout {
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const to = (a, b) => { const l = far(a, b) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l } }
 /** Goes round the boss to one of its flanks, then strikes for as long as it is told to. */
-const punish = (b, side) => {
-  const spot = b.ahead(-0.2, side * 2.5)
+const punish = (b, side, along = -0.2) => {
+  const spot = b.ahead(along, side * 2.5)
   return far(b.hero, spot) > 0.5 && far(b.hero, b) > 2.75 ? { move: to(b.hero, spot) } : { attack: true }
 }
 
@@ -324,9 +322,10 @@ const BOUTS = {
     if (b.doing === 'stand' && b.i === 0) return { attack: b.at > 0.12 && b.at < 0.5 }
     if (b.doing !== 'knock') return b.t < 0.7 ? { move: dir(-0.2, -1) } : {}
     if (b.t < 0.72) return {}
-    if (b.t < 1.02) return { move: dir(-0.35, -1), dash: b.t < 0.76 }
-    if (b.t < 1.3) return {}
-    return punish(b, 1)
+    if (b.t < 1.02) return { move: dir(0.12, -1), dash: b.t < 0.76 }
+    if (b.t < 1.22) return {}
+    if (b.t > 2.12) return {}
+    return punish(b, 1, -0.9)
   } },
   // It squares up behind the door from across the hall. The hero steps out of the lane, lets it pass, and catches it from behind.
   charge: { boss: [-6.4, -0.4], hero: [2.2, -1.2], long: 5, plan: [['walk', 0.7], ['charge'], ['stand', 9]], play(b) {

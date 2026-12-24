@@ -1,4 +1,4 @@
-// Draws the three looks for the Doorkeeper, and films its attacks. Usage: pnpm doorkeeper <folder> <sheet|rough|knock|charge|wedge> [looks]. Needs no build.
+// Draws the three looks for the Doorkeeper, and films its attacks. Usage: pnpm doorkeeper <folder> <sheet|strip-knock|strip-charge|strip-wedge|knock|charge|wedge> [looks]. Needs no build.
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -19,15 +19,10 @@ await page.goto('http://localhost/')
 await page.addScriptTag({ content: output[0].code })
 const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
 const ids = [...which]
-if (what === 'rough') {
-  await save('rough-close.png', await page.evaluate((ids) => close(ids, 640, 640, [{ angle: 0.5, tall: 6 }, { angle: -1.2, tall: 6 }, { angle: 2.6, tall: 6 }, { angle: 0.9, at: ['wedge', 1.7], tall: 6 }]), ids))
-  await page.evaluate(() => open_())
-  for (const id of ids) await save(`rough-play-${id}.png`, await page.evaluate((id) => inPlay(id, 640, 560, [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.85, does: 'walk', t: 0.1 }, { facing: 0.2, does: 'knock', t: 1.02 }]), id))
-}
 if (what === 'sheet') {
-  const [W, CLOSE, PLAY] = [664, 640, 470]
+  const [W, CLOSE, PLAY] = [664, 640, 630]
   const views = [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }]
-  const shots = [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.82, does: 'walk', t: 0.1 }, { facing: 0.35, does: 'knock', t: 1.02, at: [0, -2] }]
+  const shots = [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.82, does: 'walk', t: 0.1 }, { facing: -0.15, does: 'knock', t: 1.02, at: [0, -2] }]
   const big = await page.evaluate(([ids, W, H, views]) => close(ids, W, H, views), [ids, W, CLOSE, views])
   await page.evaluate(() => open_())
   const play = []

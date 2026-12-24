@@ -1,8 +1,6 @@
 import * as THREE from 'three'
-import { type Dye, fit, worn } from '../finish'
-import { mixPaint, type Paint, type Palette } from '../gear/kit'
-import type { Finish } from '../finish'
-import type { Ink } from '../gear/kit'
+import { type Dye, type Finish, fit, worn } from '../finish'
+import { type Ink, mixPaint, type Paint, type Palette } from '../gear/kit'
 import { ZERO } from '../foes/kit'
 import { lift, skeleton, skin } from '../parts'
 import { clamp01, mix, smooth } from '../rig'
@@ -37,9 +35,6 @@ export function playTrack(track: Beat[], t: number, out: Stance) {
   const [to, b, ease = smooth] = track[i]
   const k = ease(clamp01((t - from) / (to - from || 1)))
   for (const n of KEYS) out[n] = mix(a[n], b[n], k)
-}
-export function blend(from: Stance, to: Stance, k: number, out: Stance) {
-  for (const n of KEYS) out[n] = mix(from[n], to[n], k)
 }
 
 export type Joints<N extends string> = Record<N, THREE.Group>

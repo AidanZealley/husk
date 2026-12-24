@@ -24,7 +24,7 @@ const RAISED = pose(REST, {
   dx: 0, dy: 3.5, dz: 1.2, dyaw: 0, dpitch: -0.3, haft: 0.62, grip: 1, heat: 0.4,
 })
 const KNOCKED = pose(REST, {
-  hipY: 1, hipZ: 0.12, lean: 0.66, nod: 0.56, twist: 0, ...feet(0.9, 0.16, -0.5, 0.24),
+  hipY: 1, hipZ: -0.1, lean: 0.66, nod: 0.56, twist: 0, ...feet(0.9, 0.16, -0.5, 0.24),
   dx: 0, dy: 1.22, dz: 2.24, dyaw: 0, dpitch: -0.04, haft: 0.3, grip: 1, heat: 0.5,
 })
 const KNOCK: Beat[] = [
