@@ -78,4 +78,12 @@ Temper must be obvious at play size, and must never hide an attack warning.
 
 ## Wings
 
-A slot of their own, empty for most of the game. Wings are the rarest things in Husk: a few pairs in all, each found through a long search of several steps rather than a lucky drop. They change how the dash works, and they are the largest shape a hero can wear. Ideas, all ours: a fan of broken organ pipes, a pair of slow searchlights, torn banners that never touch the floor. They come after the ladder's sets are good.
+A slot of their own, empty for most of the game. Wings are the rarest things in Husk: a few pairs in all, and they never drop. They are **made at the Crucible**, in the hub, from materials gathered over many dives, and there is luck in it. They change how the dash works, and they are the largest shape a hero can wear. Ideas, all ours: a fan of broken organ pipes, a pair of slow searchlights, torn banners that never touch the floor. They come after the ladder's sets are good.
+
+**How the Crucible works**
+
+- Wings come in three grades. Each grade asks for rare materials from different stretches of the dive, and the second and third also ask for a pair of the grade below.
+- Every attempt shows its chance before you commit. Better materials raise it.
+- A failed attempt uses up the materials but **never the lesser wings**, because Husk never takes gear away. Each failure also raises the chance of the next attempt, so bad luck has an end.
+- The roll comes from the save's stored seed, so reloading gives the same result.
+- The attempt itself is a show: slow, loud, and over in a few seconds either way.

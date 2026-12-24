@@ -24,7 +24,7 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 
 ## Gear
 
-- Slots: weapon, off-hand, helm, chest, cloak, relic, and late in the game **wings**, which are very rare. All are visible on the hero.
+- Slots: weapon, off-hand, helm, chest, cloak, relic, and late in the game **wings**, which are very rare and made by combining materials and lesser wings, with some luck. All are visible on the hero.
 - The off-hand, called gun in the code so far, holds a gun or a catalyst.
 - **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels: a set asks for **might**, which comes from the gear you own and its temper, and never goes down. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
 - Items roll random properties. Sets give bonuses at 2 and 4 pieces. The top tier's bonus changes how a move works.
