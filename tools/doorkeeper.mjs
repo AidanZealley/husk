@@ -1,0 +1,27 @@
+// Draws the three looks for the Doorkeeper, and films its attacks. Usage: pnpm doorkeeper <folder> <sheet|rough|knock|charge|wedge> [looks]. Needs no build.
+import { readdir, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+import { build } from 'vite'
+
+const [out, what = 'sheet', which = 'ABC'] = process.argv.slice(2)
+const cache = join(homedir(), '.cache/ms-playwright')
+const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
+const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
+const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/doorkeeper.js', name: 'doorkeeper', formats: ['iife'] } } })
+const browser = await chromium.launch({ executablePath, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+page.on('pageerror', (e) => console.error('ERROR', e.message))
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'log') console.log(m.text().slice(0, 600)) })
+await page.route('http://localhost/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>' }))
+await page.goto('http://localhost/')
+await page.addScriptTag({ content: output[0].code })
+const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
+const ids = [...which]
+if (what === 'rough') {
+  await save('rough-close.png', await page.evaluate((ids) => close(ids, 640, 640, [{ angle: 0.5 }, { angle: -1.2 }, { angle: 2.6 }, { angle: 0.5, at: ['knock', 1.0], tall: 6.4 }, { angle: 0.9, at: ['wedge', 1.7], tall: 6.4 }]), ids))
+  await page.evaluate(() => open_())
+  for (const id of ids) await save(`rough-play-${id}.png`, await page.evaluate((id) => inPlay(id, 640, 560, [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.85, does: 'walk', t: 0.1 }, { facing: 0.2, does: 'knock', t: 1.02 }]), id))
+}
+await browser.close()

@@ -17,7 +17,8 @@
     "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
     "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",
-    "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
+    "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs",
+    "doorkeeper": "flock /tmp/husk-browser.lock node tools/doorkeeper.mjs"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",
