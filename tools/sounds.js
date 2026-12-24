@@ -8,9 +8,9 @@ import { FOES } from '../src/sim/foes'
 import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
-import { KITS } from '../src/app/combat'
-import { CUES } from '../src/app/combat/cues'
-import { record } from '../src/app/combat/layers'
+import { GUNS, STARTER, WEAPONS } from '../src/sim/weapons'
+import { ARMS } from '../src/app/combat/layered/table'
+import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
 
 const RATE = 44100
@@ -24,14 +24,15 @@ function reseed(seed = 7) {
   }
 }
 
-/** Plays `script`, a list of { t, events, hero }, with one of the four combat sounds. `ms` is what each call cost the page. */
-export async function render(combat, script, seconds, { drone = true, timed = false } = {}) {
+/** Plays `script`, a list of { t, events, hero }, with one of the combat sounds. `ms` is what each call cost the page. */
+export async function render(combat, script, seconds, { drone = true, timed = false, place = 'deep' } = {}) {
   reseed()
   const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE)
   // It only plays while running, and this one stands still while it is told what to play.
   Object.defineProperty(c, 'state', { value: 'running' })
   const sound = new Sound(0.7, combat)
   if (!drone) sound.drone = () => {}
+  sound.enter(place)
   await sound.open(c)
   const ms = []
   for (const { t, events, hero } of script)
@@ -106,7 +107,10 @@ export function measure(channels) {
   const top = Math.max(...env)
   const first = env.findIndex((v) => v > top * 0.02)
   const ring = (db) => (env.findLastIndex((v) => v > top * 10 ** (-db / 20)) - first) * 2
+  // What the place still answers, a third of a second to half a second on.
+  const later = [0, 1].map((c) => channels[c].slice((first * n) + 0.33 * RATE, (first * n) + 0.53 * RATE))
   return {
+    after: punch(later) - punch(channels),
     peak: 20 * Math.log10(peakOf(channels)), punch: punch(channels), low: band(mono, 0, 90) / all, body: band(mono, 90, 300) / all, top: band(mono, 2000, 0) / all,
     rise: (env.findIndex((v) => v > top * 0.9) - first) * 2, thick: ring(10), ring: ring(40), laptop: punch(small), lost: punch(small) - punch(channels),
   }
@@ -115,7 +119,7 @@ export function measure(channels) {
 /** Each sound alone and without the drone. All are played in one go, far enough apart to be cut from each other, so that a kit is only made once. */
 export async function singles(combat, sounds) {
   const APART = 2.6
-  const script = sounds.map((events, i) => ({ t: i * APART + 0.05, events, hero: { x: 0, z: 0 } }))
+  const script = sounds.map((events, i) => ({ t: i * APART + 0.05, events, hero: { x: 0, z: 0, loadout: STARTER } }))
   const { left, right } = await render(combat, script, sounds.length * APART, { drone: false })
   return sounds.map((_, i) => measure([left, right].map((d) => d.slice(Math.round(i * APART * RATE), Math.round((i + 1) * APART * RATE)))))
 }
@@ -204,7 +208,7 @@ export async function fight(canvas, film) {
     stage.draw(run, 1 / 60, { x: 0, y: 0 }, { kits: [{ look, arms }], build: 6.24, tune: { ...tune, shake: 1 } })
     await film?.(canvas, i)
     const heard = [...all, ...events]
-    if (heard.length) script.push({ t: i / 60 + 1e-4, events: heard, hero: { x: h.x, z: h.z } })
+    if (heard.length) script.push({ t: i / 60 + 1e-4, events: heard, hero: { x: h.x, z: h.z, loadout: h.loadout } })
   }
   return { script, seconds: 13 }
 }
@@ -219,7 +223,7 @@ export function crowd(seconds = 40, seed = 5) {
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
     for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; step(run, [bot(run)], tune); all.push(...run.events) }
-    if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z } })
+    if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z, loadout: run.heroes[0].loadout } })
   }
   return { script, seconds }
 }
@@ -231,11 +235,10 @@ export async function bake(id) {
   beat.port1.onmessage = () => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (!done) beat.port2.postMessage(0) }
   beat.port2.postMessage(0)
   const from = performance.now()
-  const tapes = await record(KITS[id], CUES)
+  const { tapes } = await STYLES[id](new OfflineAudioContext(1, 1, RATE))
   done = true
-  return { worst, all: performance.now() - from, seconds: [...tapes.values()].reduce((s, [{ sound }]) => s + sound.duration, 0) }
+  return { worst, all: performance.now() - from, seconds: [...tapes.values()].reduce((s, takes) => s + takes.reduce((n, { length }) => n + length, 0), 0) }
 }
-export { CUES, KITS }
 /** 16-bit samples of both ears, side by side, as text to hand out of the page. */
 export function pack(channels, gain) {
   const n = channels[0].length
@@ -278,4 +281,78 @@ export async function clarity(id) {
   const stand = script.flatMap((s) => (s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
   const { peak, low, body } = measure(both)
   return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
+}
+
+// ------------------------------------------------------------------ layers
+
+const NAMES = { sword: 'Everyday sword', heavy: 'Heavy sword', pistol: 'Pistol' }
+/** Someone made of each material, the most common there is. */
+const WHO = { flesh: 'husk', bone: 'mite', iron: 'brute' }
+/** Every weapon with everything it can do, as the events the game would send. `beat` is one blow, or three to hear how they vary. */
+function combos(blows) {
+  const all = []
+  for (const by of Object.keys(ARMS)) {
+    const gun = by in GUNS
+    const loadout = { ...STARTER, [gun ? 'gun' : 'weapon']: by }
+    const beat = (more) => {
+      const script = []
+      let t = 0.05
+      for (let i = 0; i < blows; i++) {
+        const n = gun ? 0 : i % 2
+        const swing = gun ? null : WEAPONS[by].swings[n]
+        const lands = gun ? 0.12 : swing.time * swing.active[0]
+        const at = { x: 1.1, z: -1.1, dx: 1, dz: 0, id: 1, facing: 0 }
+        script.push({ t, events: [gun ? { ...at, type: 'shot', gun: by } : { ...at, type: 'swing', weapon: by, n }] })
+        script.push({ t: t + lands, events: [...(gun ? [] : [{ ...at, type: 'sweep', weapon: by, n }]), ...more({ ...at, blow: gun ? 'bolt' : swing.blow })] })
+        t += gun ? 0.55 : by === 'heavy' ? 1.1 : 0.7
+      }
+      return script.map((s) => ({ ...s, hero: { x: 0, z: 0, loadout } }))
+    }
+    const add = (what, more) => all.push({ by, what, script: beat(more) })
+    add('miss', () => [])
+    for (const [of, foe] of Object.entries(WHO)) add(of, (at) => [{ ...at, type: 'hit', foe }])
+    add('block', (at) => [{ ...at, type: 'block', foe: 'bulwark' }])
+    for (const [of, foe] of Object.entries(WHO)) add(`kill-${of}`, (at) => [{ ...at, type: 'kill', foe }])
+    if (gun) continue
+    const many = (foes) => (at) => foes.map((foe, i) => ({ ...at, x: 1.5 * Math.cos(i), z: 1.5 * Math.sin(i), type: 'hit', foe }))
+    add('crowd', many(Array(8).fill('husk')))
+    add('mixed', many(['husk', 'mite', 'brute', 'husk', 'mite', 'husk', 'mite', 'mite']))
+    add('floor', (at) => [{ ...at, type: 'slam', size: WEAPONS[by].swings.at(-1).ground.size }])
+  }
+  return all
+}
+/** Every combination through the game's own code in one place, each on its own. Three blows of each to listen to, or one to measure. */
+export async function layers(place, blows) {
+  const list = combos(blows)
+  const APART = blows === 1 ? 4 : 6
+  const script = list.flatMap(({ script }, i) => script.map((s) => ({ ...s, t: s.t + i * APART })))
+  const { left, right, clipped } = await render('layered', script, list.length * APART, { drone: false, place })
+  return { clipped, all: list.map(({ by, what }, i) => ({ by, what, name: NAMES[by], channels: [left, right].map((d) => d.slice(Math.round(i * APART * RATE), Math.round((i + 1) * APART * RATE))) })) }
+}
+const PARTS = [[0, 80], [80, 250], [250, 600], [600, 1200], [1200, 4000], [4000, 0]]
+export async function layerTable(place) {
+  const { clipped, all } = await layers(place, 1)
+  return { clipped, rows: all.map(({ by, what, channels }) => {
+    const mono = channels[0].map((v, i) => (v + channels[1][i]) / 2)
+    const parts = PARTS.map(([lo, hi]) => band(mono, lo, hi))
+    const sum = parts.reduce((a, b) => a + b)
+    return { by, what, ...measure(channels), parts: parts.map((p) => p / sum) }
+  }) }
+}
+export async function layerClips(place, gain) {
+  const { all } = await layers(place, 3)
+  return all.map(({ by, what, name, channels }) => {
+    // Up to where it can no longer be heard.
+    const end = Math.max(...channels.map((d) => d.findLastIndex((v) => Math.abs(v) > 0.0008))) + RATE * 0.1
+    return { by, what, name, peak: peakOf(channels) * gain, data: pack(channels.map((d) => d.slice(0, end)), gain) }
+  })
+}
+/** For every take that strikes: milliseconds from where it is started to where it is first a quarter as loud as it gets. Layers line up if these agree. */
+export async function onsets() {
+  const { tapes, mixes } = await STYLES.layered(new OfflineAudioContext(1, 1, RATE))
+  return [...tapes].filter(([id]) => mixes[id] && !mixes[id].air && !id.startsWith('kill')).map(([id, takes]) => ({ id, ms: takes.map(({ sound, at, length }) => {
+    const d = sound.getChannelData(0).subarray(Math.round(at * RATE), Math.round((at + length) * RATE))
+    const top = peakOf([d])
+    return (d.findIndex((v) => Math.abs(v) > top / 4) / RATE) * 1000
+  }) }))
 }

@@ -5,7 +5,8 @@ import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import { type Feel, GUNS } from '../sim/weapons'
+import type { MotionWay } from '../render/motions'
+import { GUNS } from '../sim/weapons'
 import { type Item, kindOf, type Material, nameOf, say } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
@@ -41,9 +42,9 @@ export class UI {
     this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
-    this.choice<Settings['combat']>('#combat', [['now', 'Now'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.combat, (v) => { settings.combat = v })
+    this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
-    this.choice<Feel>('#feel', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.feel, (v) => { settings.feel = v })
+    this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()

@@ -76,6 +76,12 @@ export type Stance = {
   idle: Partial<Pose>
   ready?: Ready
   run: Partial<Pose>
+  /**
+   * How the weapon is carried at a run, and how much of an arm's swing it takes part in. It has to be close to how it is held
+   * standing, so that setting off never turns it round in the hand. `test/motion.test.ts` holds every stance to that.
+   */
+  carry: Partial<Pose>
+  swing: number
   dash: Partial<Pose>
   hurt: Partial<Pose>
   /** How quickly the arms can bring the weapon round between moves. */
@@ -114,6 +120,8 @@ const cut = (way: 1 | -1, wind: [number, number], end: [number, number], rest: [
 const SWORD: Stance = {
   idle: { ...IDLE, az: -.16, el: -.486, edge: .43, grip: 0, px: -.184, py: -.606, pz: .047 },
   run: { ...RUN, az: -2.77, el: -.24, edge: .64, grip: .24, px: -.119, py: -.276, pz: .13, offX: .318, offY: 1.13, offZ: .112 },
+  carry: { az: -.3, el: -.1, edge: .5, grip: 0, px: -.2, py: -.52, pz: -.04 },
+  swing: .45,
   dash: { ...DASH, az: -2.7, el: 0.1 },
   hurt: { ...HURT, az: -1.7, el: 0.7 },
   heft: 16,
@@ -147,6 +155,8 @@ export const HILT: Partial<Pose> = { both: 1, right: .04, left: -.3 }
 const HEAVY: Stance = {
   idle: { ...IDLE, ...SHOULDERED, hipYaw: -.2, lean: -.03, roll: .04, spread: .2 },
   run: { ...RUN, ...SHOULDERED, lean: .3, offX: .318, offY: 1.1, offZ: .112 },
+  carry: SHOULDERED,
+  swing: .12,
   dash: { ...DASH, ...HILT, az: -2.4, el: 0.1, edge: FLAT },
   hurt: { ...HURT, az: -0.9, el: 0.9 },
   heft: 9,
@@ -221,6 +231,8 @@ const STAFF: Stance = {
   idle: { ...IDLE, az: -.32, el: 1.35, grip: .245, px: -.144, py: -.387, pz: .178, hold: .135, right: .135, offX: .274, offY: .905, offZ: .256 },
   // Levelled like a lance.
   run: { ...RUN, lean: .31, twist: -.42, look: .12, both: 1, az: -.05, el: .11, grip: .29, px: -.185, py: -.185, pz: .005, hold: -0.25, right: -0.48, left: -0.02 },
+  carry: { both: 1, az: -.05, el: .11, grip: .29, px: -.185, py: -.185, pz: .005, hold: -0.25, right: -0.48, left: -0.02 },
+  swing: .12,
   dash: { ...DASH, twist: -0.4, both: 1, az: -0.2, el: 0.12, grip: 0.24, px: -0.2, py: -0.16, hold: -0.25, right: -0.48, left: -0.05 },
   hurt: { ...HURT, both: 1, az: -0.7, el: 0.8, hold: -0.2, right: -0.36, left: 0 },
   heft: 13,
