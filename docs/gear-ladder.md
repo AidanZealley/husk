@@ -50,6 +50,24 @@ Each step must change the outline, not only the colour, and **bulk grows with it
 
 **Under review.** These were written before the change of look above. Bellows, Stormglass and Paradox exist as drafts, and no more will be built until the new look is agreed.
 
+### Proposed knight path
+
+A replacement for the Iron column, built around creatures. Aidan asked for a humble leather set first and a dragon set early on. All designs are our own.
+
+| Tier | Set | Idea |
+| --- | --- | --- |
+| 1 | **Leather** | Boiled leather, buckles and linen over a visible, ordinary body. No helm, no metal to speak of. Everything later is measured against it. |
+| 2 | **Hound** | Iron over the leather: a snouted helm, a studded collar, one good shoulder. |
+| 3 | **Drake** | The first set to be proud of, and the first full suit of plate. Small swept horns, scaled shoulders, a deep colour with the first bright line work. |
+| 4 | **Rook** | A crow knight in pale worn steel. Beaked helm, layered feather plates, a split coat-tail. |
+| 5 | **Pyre** | A fire bird. Shoulders that open like wings, a crest, long tail plates. |
+| 6 | **Stag** | A crowned hunter-king. Antlers above the head, a heavy mantle, the widest stance so far. |
+| 7 | **Wyrm** | The dragon again, grown vast: the knight wears what is left of a dead dragon-god. |
+
+**Drake and Wyrm are one family.** The early dragon set should share a few shapes with the last one, so a player who loved Drake recognises what it has become.
+
+### The earlier list
+
 | Tier | Iron | Arcane | Edge |
 | --- | --- | --- | --- |
 | 1 | **Rivet.** Boiler plate strapped over work clothes, one shoulder only. Rust and grey canvas. | **Tarpaulin.** A waxed sheet for a hood, copper wire twisted into charms. Oilcloth green. | **Splint.** One arm bound in leaf springs, the other bare. Brown leather, dull steel. |
