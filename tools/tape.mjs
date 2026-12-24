@@ -1,5 +1,5 @@
 // Builds the tape of recordings that layered combat plays from: src/app/combat/layered/tape.mp3, and tape.json that says what lies where.
-// Also the quiet beds under everything, one for each kind of place: src/app/ambience/open.mp3 and deep.mp3.
+// Also the quiet beds under everything, one for each kind of place: src/app/ambience/open.mp3, deep.mp3 and camp.mp3.
 // Usage: pnpm tape <ffmpeg> [folder for a wav of each take]
 // The recordings are not in the repo. They are looked for in ~/.local/share/husk, and src/app/combat/layered/SOURCES.md says where each came from.
 // A take is a list of layers that all start at one instant. A layer is [file, options]:

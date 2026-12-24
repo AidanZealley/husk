@@ -4,11 +4,11 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 [data-device=pad], [data-device=pad] * { cursor: none !important }
 /* The browser only marks focus moved by a keyboard. */
 [data-device=pad] :focus { outline: 4px solid var(--ink); outline-offset: 2px }
-#title, #dead, #done, #options, #bag, #hud, #banner { display: none }
+#title, #dead, #done, #options, #bag, #trade, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead, [data-mode=done] #done { display: flex }
 [data-mode=paused] #options { display: block }
-[data-mode=bag] #bag { display: grid }
+[data-mode=bag] #bag, [data-mode=trade] #trade { display: grid }
 [data-mode=playing] #hud, [data-mode=paused] #hud, [data-mode=dead] #hud { display: block }
 [data-mode=playing] #banner { display: block }
 
@@ -21,14 +21,14 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #title section { max-width: 46ch; color: var(--dim) }
 /* Grows with every build, so it scrolls rather than pushing the buttons off the screen. */
-#title ul { max-height: 18vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
+#title ul { max-height: 15vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
 
 #dead, #done { position: fixed; inset: 0; overflow-y: auto; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
-[hidden], .diving .place { display: none !important }
-.ways button { width: 300px; text-align: left; line-height: 1.05 }
+[hidden], .diving .place, .camping :is(#hp, #ammo), body:not(.camping) :is(#hud .purse, .in-camp) { display: none !important }
+.ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
 #fade { position: fixed; inset: 0; opacity: 0; pointer-events: none; background: #08080b }
@@ -62,6 +62,9 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #pit button { min-height: 48px; width: 100%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: linear-gradient(90deg, var(--ember) calc(var(--held) * 100%), #2a2140 0) }
 #pit button:disabled { color: var(--dim); cursor: default }
 #pit kbd { margin: 0; color: var(--gold) }
+/* Over the counter of whoever the hero stands by. */
+#talk { position: fixed; left: 0; top: 0; min-height: 48px; width: max-content; padding: 6px 18px 8px; font-size: 28px; background: var(--ember); color: #1b0d08; touch-action: manipulation }
+#talk kbd { margin: 0 10px 0 0; color: inherit }
 /* Below the hero, because the names of places come above. */
 #won { position: fixed; inset: auto 0 9%; --size: 112px; display: grid; justify-items: center; opacity: 0; pointer-events: none; font-size: 32px; text-shadow: 0 4px 0 var(--night); color: var(--found) }
 #won strong { font-size: 72px; font-weight: 400; line-height: 1; color: var(--ink) }
@@ -94,12 +97,14 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #lives b { display: inline-block; width: 14px; height: 14px; margin: 0 5px; background: #453a5c; transform: rotate(45deg); box-shadow: 0 0 0 3px #0b0814 }
 #lives b.on { background: var(--ink) }
 #lives span { margin-left: 10px }
-/* Elites, and later a boss. The colour of their crowns: red is the hero's own, and warnings. */
+/* Bosses and elites. The colour of their crowns: red is the hero's own, and warnings. */
 #elites { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); width: min(560px, 40vw); display: grid; gap: 14px; list-style: none; padding: 0 }
 #elites li { display: grid; gap: 4px; text-align: center; font-size: 28px; line-height: 1; text-shadow: 0 3px 0 var(--night); animation: arrive .35s ease-out }
 #elites div { position: relative; height: 18px; background: #0b0814d0; box-shadow: 0 0 0 4px #0b0814 }
 #elites i, #elites b { position: absolute; inset: 0 auto 0 0; width: var(--left); background: #ffd98a; box-shadow: inset 0 -6px #0004, inset 0 3px #fff6 }
 #elites b { background: #8f5a2c; box-shadow: none; transition: width .5s .25s }
+#elites .boss { font-size: 36px }
+#elites .boss div { height: 26px }
 @keyframes arrive { from { opacity: 0; transform: translateY(-20px) } }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
@@ -128,14 +133,14 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 #everything .button { padding: 2px 12px }
 
 /* The bag. The hero stands behind it, in the space left free. */
-#bag { position: fixed; inset: 0; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 500px; touch-action: manipulation; pointer-events: none }
-#bag > * { pointer-events: auto }
-#bag button { min-height: 44px }
-#bag header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--night) }
-#bag header h1 { font-size: 34px }
-#hole { grid-area: 2 / 1 }
-#bag #hole { pointer-events: none }
-[data-mode=bag] canvas { cursor: grab }
+#bag, #trade { position: fixed; inset: 0; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 500px; touch-action: manipulation; pointer-events: none }
+:is(#bag, #trade) > * { pointer-events: auto }
+:is(#bag, #trade) button { min-height: 44px }
+:is(#bag, #trade) header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--night) }
+:is(#bag, #trade) h1 { font-size: 34px }
+:is(#hole, .hole) { grid-area: 2 / 1 }
+#bag #hole, #trade .hole { pointer-events: none }
+:is([data-mode=bag], [data-mode=trade]) canvas { cursor: grab }
 #bag :focus { z-index: 1 }
 #bag .tile { --size: 64px; position: relative; display: grid; place-items: center; width: calc(var(--size) + 8px); height: calc(var(--size) + 8px); min-height: 0; padding: 0; background: #1d1630; box-shadow: inset 0 0 0 2px var(--line) }
 #bag .tile[aria-pressed=true] { background: #3c3059; box-shadow: inset 0 0 0 4px var(--gold) }
@@ -144,6 +149,14 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .pips { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 2px }
 .pips b { width: 6px; height: 6px; background: var(--gold); box-shadow: 0 0 0 1px var(--night) }
 .tag { position: absolute; right: 4px; bottom: 0; font-size: 20px; color: var(--found); text-shadow: 0 2px 0 var(--night), 2px 0 0 var(--night), -2px 0 0 var(--night) }
+.ready::after { content: ''; position: absolute; right: 6px; top: 6px; border: 6px solid transparent; border-top: 0; border-bottom: 9px solid var(--gold); filter: drop-shadow(0 0 1px var(--night)) }
+.purse { --size: 34px; display: flex; align-items: center; gap: 18px; font-size: 26px }
+.purse span { display: flex; align-items: center; gap: 6px; color: var(--dim) }
+.purse b { font-weight: 400; color: var(--ink) }
+/* What was just tempered, over the feet of the hero. */
+:is(#hole, .hole) { position: relative; display: grid; align-items: end; justify-items: center; pointer-events: none }
+.forged { display: grid; justify-items: center; margin-bottom: 14px; padding: 2px 18px 6px; font-size: 26px; line-height: 1; background: #0b0814c8 }
+.forged strong { font-weight: 400; font-size: 76px; color: var(--gold) }
 .raised { animation: lit .9s steps(6) }
 @keyframes lit { from { background: var(--ink) } }
 #bag .doll { grid-area: 2 / 1; align-self: center; display: grid; gap: 14px; pointer-events: none }
@@ -167,19 +180,41 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .set h2, .details h2 { font-size: 34px; line-height: 1; color: var(--ink) }
 .set h2 small { font-size: 22px }
 .set .choice { margin-top: 8px }
-#bag [aria-disabled=true] { background: #2a2140; color: var(--dim); cursor: default; box-shadow: none }
+:is(#bag, #trade) [aria-disabled=true] { background: #2a2140; color: var(--dim); cursor: default; box-shadow: none }
 .top { min-height: 44px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px }
 .grid { display: grid; grid-template-columns: repeat(6, 72px); gap: 6px }
 #side .details { position: sticky; bottom: -16px; min-height: 176px; margin: auto -16px -16px; padding: 12px 16px 16px; background: var(--night) }
 .kind { color: var(--dim); margin-bottom: 6px }
 .details .choice { margin-top: 10px }
+.details .temper { line-height: 1 }
+.details .temper small { display: block; color: inherit }
+#bag .temper:not([aria-disabled=true]) { background: var(--gold); color: #1b0d08 }
+.gains { color: var(--dim) }
 #bag .main:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
 .better { color: var(--found) }
+.dim { color: var(--dim) }
+
+/* The trader. The hero stands where they do in the bag, trying things on. */
+#trade { grid-template-rows: auto minmax(0, 1fr) }
+#trade .side { grid-area: 2 / 2; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--panel); scrollbar-color: var(--line) transparent }
+#trade .side > * { flex: none }
+#trade .side > h2 { margin-top: 6px }
+.offer { --size: 60px; display: grid; grid-template-columns: var(--size) 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 12px; background: var(--night) }
+.offer h2 { font-size: 28px; line-height: 1; color: var(--ink) }
+.offer p { font-size: 20px; line-height: 1.1; color: var(--dim) }
+.offer button { min-width: 116px; line-height: 1 }
+.offer button small { display: block; color: inherit }
+.offer button:not([aria-disabled=true]) { background: var(--gold); color: #1b0d08 }
+.offer.bought { box-shadow: inset 5px 0 var(--found) }
+.offer.asked { grid-template-columns: var(--size) 1fr 1fr } .offer.asked div { grid-column: 2 / 4 } .offer.asked button { grid-column: auto } .offer.asked button:first-of-type { grid-column: 1 / 3 }
+.offer.asked [data-key=yes] { background: #2a2140; color: var(--ink) }
+.sealed { display: grid; place-items: center; background: #1d1630; box-shadow: inset 0 0 0 3px var(--gold); font-style: normal; font-size: 44px; color: var(--gold) }
 
 /* A phone held upright */
 @media (max-width: 760px) {
-  #bag { grid-template: auto minmax(0, 36fr) auto minmax(0, 64fr) / minmax(0, 1fr) }
-  #bag header { padding: calc(4px + env(safe-area-inset-top)) 12px 4px } #bag header h1 { font-size: 28px }
+  #bag { grid-template: auto minmax(0, 36fr) auto minmax(0, 64fr) / minmax(0, 1fr) } #trade { grid-template: auto minmax(0, 36fr) minmax(0, 64fr) / minmax(0, 1fr) }
+  :is(#bag, #trade) header { padding: calc(4px + env(safe-area-inset-top)) 12px 4px } :is(#bag, #trade) header h1 { font-size: 26px; white-space: nowrap } .purse { gap: 10px } #trade .purse { font-size: 22px }
+  #trade .side { grid-area: 3 / 1; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
   #bag .doll { gap: 4px } #left-side { margin-left: 8px } #right-side { margin-right: 8px }
   #bag .doll .tile { --size: 44px } #bag .doll:has(> :nth-child(4)) { gap: 1px } #bag .doll:has(> :nth-child(4)) .tile { --size: 32px } .doll small { font-size: 17px; line-height: 1 }
   #tabs { gap: 3px; padding: 6px 8px }
@@ -190,5 +225,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   .set .choice { grid-area: 1 / 2 / 3 / 3; flex-direction: column; margin: 0 } .set .choice button { padding: 4px 10px }
   .top { margin-bottom: 6px } .grid { grid-template-columns: repeat(6, 1fr) } #bag .grid .tile { --size: 48px; width: 100% } .grid .bare:nth-child(n + 7) { display: none }
   #side .details { bottom: calc(-10px - env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr auto; column-gap: 10px; min-height: 0; margin: auto -12px calc(-10px - env(safe-area-inset-bottom)); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) }
+  .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px }
+  #side .gains { grid-column: 1 / -1 }
   .details h2 { font-size: 28px } .kind { margin: 0 } .details > * { grid-column: 1 } .details .choice { grid-area: 1 / 2 / 4 / 3; align-self: center; margin: 0 }
 }

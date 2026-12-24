@@ -72,6 +72,22 @@ export const mightOf = (item: Item, level: Level) => worth(NUMBERS.might, item, 
 export const damageOf = (level: Level) => 1 + NUMBERS.damage * (level - 1)
 export const takenWith = (armour: number) => NUMBERS.halved / (NUMBERS.halved + armour)
 
+// ------------------------------------------------------------------ materials, and what tempering takes
+
+/** What gear is tempered and traded with. Each is also the name of its count in the profile. */
+export const MATERIALS = ['ore', 'cores'] as const
+export type Material = (typeof MATERIALS)[number]
+export const isMaterial = (name: string): name is Material => (MATERIALS as readonly string[]).includes(name)
+export type Cost = Partial<Record<Material, number>>
+/** As in "10 ore" or "30 ore and 2 cores". */
+export const say = (cost: Cost) => MATERIALS.filter((m) => cost[m]).map((m) => `${cost[m]} ${m === 'cores' && cost[m] === 1 ? 'core' : m}`).join(' and ')
+
+/** How far copies carry an item. One more than that is spare, and melts. */
+export const COPIED: Level = 3
+export const MELTS = 10
+/** What it takes to reach each temper, the same for every item. The last waits for hearts. */
+export const TEMPERS: Partial<Record<Level, Cost>> = { 2: { ore: 10 }, 3: { ore: 20 }, 4: { ore: 30, cores: 2 } }
+
 /** How deep the ruins go, and the might each stretch will ask for. Only the first is built. */
 export const DEPTHS = [
   { name: 'The Tip', needs: 0 }, { name: 'The Foundry', needs: 120 }, { name: 'The Chapels', needs: 300 }, { name: 'The Garrison', needs: 480 },

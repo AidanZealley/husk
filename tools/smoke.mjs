@@ -29,8 +29,8 @@ const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') }
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
-  const [phone, gear, below, two] = [gallery(), finds(), dungeon(), partner()]
-  for (const p of [phone, gear, below, two]) p.catch(() => {}) // reported below, where they are waited for
+  const [phone, gear, below, two, door, between] = [gallery(), finds(), dungeon(), partner(), boss(), camp()]
+  for (const p of [phone, gear, below, two, door, between]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -45,7 +45,8 @@ try {
   await page.waitForTimeout(300)
   ok('stops drawing while another window has focus', (await get(() => husk.frames().frames)) === 0 && (await get(() => husk.run().time)) === left)
   const { length } = await page.screenshot({ clip: { x: 700, y: 0, width: 500, height: 700 } })
-  ok('but a new size does not blank the picture', length > 30_000, `${length} bytes`)
+  // Blank is 9 kB. A hero by the edge of the arena, with mostly dark in view, can be as little as 25.
+  ok('but a new size does not blank the picture', length > 15_000, `${length} bytes`)
   await get(() => { delete document.hasFocus })
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.waitForTimeout(200)
@@ -182,9 +183,11 @@ try {
   await gear
   await below
   await two
+  await door
+  await between
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
-  ok('completed', false, `${e.message.split('\n').slice(0, 4).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
+  ok('completed', false, `${e.stack.split('\n').filter((l) => !l.includes('node_modules')).slice(0, 6).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
 } finally {
   await browser.close()
   server.close()
@@ -199,7 +202,7 @@ async function finds() {
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
-  const owned = () => get(() => { const { bag, dive, owned } = husk.save().profile; return { bag: bag.map((f) => f.item), found: dive?.found.length ?? -1, owned } })
+  const owned = () => get(() => { const { bag, dive, owned } = husk.save().profile; return { bag: bag.map((f) => f.item), found: dive?.found.filter((f) => !f.n).length ?? -1, owned } })
   await page.goto(url)
   await page.waitForFunction('window.husk?.save()')
   ok('a new player has Leather and an empty bag', (await owned()).bag.length === 0 && Object.keys((await owned()).owned).length === 7)
@@ -224,11 +227,11 @@ async function finds() {
   await get(() => until(() => husk.run().finds.some(({ now }) => now.kind === 'lying' && now.t > 0.6)))
   await page.waitForTimeout(100)
   await shot('find-lying')
-  await get(() => until(() => husk.save().profile.bag.length))
+  await get(() => until(() => husk.save().profile.bag.length && husk.save().profile.ore))
   await page.waitForTimeout(250)
   await shot('find-taken')
   const { bag, found } = await owned()
-  ok('a find is picked up, said and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/hound') && (await page.locator('#pickups li').count()) === 1 && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
+  ok('a find is picked up, said and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/hound') && (await page.locator('#pickups li').count()) === 2 && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
   await get(() => { document.querySelector('#options').style.display = '' })
   await page.click('#resume')
   await page.keyboard.press('Tab')
@@ -268,9 +271,44 @@ async function finds() {
   await page.mouse.move(600, 300)
   await page.keyboard.press('Escape')
   await page.click('#options .open-bag')
-  await page.click('#leave')
+  await page.click('#bag .leave')
   ok('from the pause screen it goes back there', (await get(() => husk.mode())) === 'paused')
   await page.click('#resume')
+
+  // Ore from the first room, and what it can do once the dive is over.
+  const { ore, dive } = await get(() => husk.save().profile)
+  ok('ore is picked up too, and says so', ore > 0 && dive.found.some((f) => f.item === 'ore' && f.n === ore), String(ore))
+  const temper = (item) => page.click(`[data-key="${item}"]`).then(() => page.click('[data-key="temper"]'))
+  const levels = () => get(() => { const { owned, ore } = husk.save().profile; return [owned['weapon/worn'], owned['helm/leather'], ore, husk.gear().look.level].join() })
+  await get(() => husk.save().apply({ type: 'find', find: { id: `${husk.save().profile.dive.at.seed}:way-in:ore-9`, item: 'ore', n: 30 } }))
+  await page.keyboard.press('Tab')
+  await page.click('[data-key="tab:arms"]')
+  await page.click('[data-key="weapon/worn"]')
+  await get(() => document.querySelector('[data-key="temper"]').click())
+  ok('nothing is tempered on a dive', (await levels()) === `1,1,${ore + 30},1`, await levels())
+  await get(() => husk.save().apply({ type: 'end' }))
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  await page.click('#title .open-bag')
+  await page.click('[data-key="tab:arms"]')
+  await page.click('[data-key="weapon/worn"]')
+  await page.waitForTimeout(400)
+  await shot('temper-before')
+  await temper('weapon/worn')
+  await page.waitForTimeout(500)
+  await shot('temper-after')
+  ok('at home ore tempers a sword, and the hero shows it', (await levels()) === `2,1,${ore + 20},2` && /temper 2/.test(await page.textContent('#hole')), await levels())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.click('[data-key="tab:leather"]')
+  await page.click('[data-key="helm/leather"]')
+  await page.waitForTimeout(400)
+  await shot('temper-phone')
+  ok('the button is on the screen of a phone', await page.locator('[data-key="temper"]').isVisible() && await get(() => { const b = document.querySelector('[data-key="temper"]').getBoundingClientRect(); return b.bottom < innerHeight && b.right <= innerWidth }))
+  await temper('helm/leather')
+  await page.waitForTimeout(500)
+  await shot('temper-phone-after')
+  ok('and works', (await levels()) === `2,2,${ore + 10},2`, await levels())
+  await page.setViewportSize({ width: 1280, height: 720 })
 
   await page.goto(url + '?everything=4')
   await page.waitForFunction('window.husk?.save()')
@@ -303,14 +341,21 @@ async function dives() {
   for (const id of ['rooms', 'zone']) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
+      const drawn = () => new Promise((done) => requestAnimationFrame(done))
+      // Its world loads behind the fade, which is not play. The zone and the dungeon under it share one.
+      const before = window.links
       await husk.dive(id, 1, true)
+      await drawn(); await drawn()
+      window.links = before
       const seen = []
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.heroes[0].hp = Math.max(80, run.heroes[0].hp)
+        const from = performance.now()
         husk.advance(120)
-        await new Promise((done) => requestAnimationFrame(done))
+        await drawn()
+        if (id === 'zone' && husk.run().area !== run.area) window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]
       }
       return seen
     }, id)
@@ -319,7 +364,7 @@ async function dives() {
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
-  ok('no shader is made during a dive', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  ok('no shader is made during a dive', (await get(() => window.links)) === 0, `${await get(() => window.links)} in play. Going down, through and back up took ${await get(() => window.loads?.join(', '))} ms`)
   await page.fill('#verdict', 'smoke verdict')
   await page.click('#done form button')
   await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))
@@ -409,7 +454,7 @@ async function partner() {
     husk.settings.tune = { ...tune, enemyDamage: 0 }
     await husk.dive('zone', 1, true, true)
     const seen = new Set()
-    for (let i = 0; i < 500 && husk.mode() === 'playing'; i++) {
+    for (let i = 0; i < 800 && husk.mode() === 'playing'; i++) {
       const run = husk.run()
       seen.add(`${run.area.id === 'zone' ? 'zone' : 'dungeon'} ${run.heroes.length}`)
       husk.advance(120)
@@ -436,6 +481,49 @@ async function partner() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('a dive with a partner is not offered to carry on alone', await page.locator('#carry').isHidden())
+  await context.close()
+}
+
+/** Straight to the boss, from its address to the way out. */
+async function boss() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `boss-${name}.png`) })
+  await page.goto(`${url}?boss`)
+  await page.waitForFunction('window.husk?.save()')
+  ok('the title says what this address is for', /before its boss.*nothing is saved/.test(await page.textContent('#keeping')))
+  await page.click('[data-dive=zone]')
+  await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
+  await get(() => {
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+    const [h] = husk.run().heroes, f = husk.run().foes[0]
+    Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+  })
+  await page.waitForSelector('#elites .boss')
+  await page.waitForTimeout(500)
+  await shot('awake')
+  ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === 'The Doorkeeper' && (await page.textContent('#banner')) === 'The Doorkeeper')
+  const seen = await get(async () => {
+    const { tune } = husk.settings
+    husk.settings.tune = { ...tune, enemyDamage: 0 }
+    await husk.dive('zone', 1)
+    const seen = new Set()
+    for (let i = 0; i < 3000 && husk.mode() === 'playing'; i++) {
+      const f = husk.run().foes.find((o) => o.kind === 'doorkeeper')
+      if (f) seen.add(f.action.attack ?? f.action.kind)
+      husk.advance(24)
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    husk.settings.tune = tune
+    return [...seen]
+  })
+  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['knock', 'charge', 'wedge', 'dying'].every((s) => seen.includes(s)), seen.join())
+  ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await context.close()
 }
 
@@ -527,6 +615,119 @@ async function dungeon() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('and no reload brings it back', !(await page.isVisible('#carry')) && (await get(() => husk.save().profile.bag.length)) === 1)
+}
+
+/** Between dives: to the smith by keyboard, the trader by controller, and out by touch, with a fall and an old dive leading there. */
+async function camp() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `camp-${name}.png`) })
+  const state = () => get(() => { const { ore, cores, owned, bag, dive } = husk.save().profile; return { ore, cores, owned, loose: bag.length, dive: !!dive, mode: husk.mode(), area: husk.run().area.id } })
+  await page.goto(url)
+  await page.waitForFunction('window.husk?.save()')
+  // One dive's worth, a dive left half way, and a spare.
+  await get(async () => {
+    await husk.dive('zone')
+    const s = husk.save(), { seed } = s.profile.dive.at
+    const find = (id, item, n) => s.apply({ type: 'find', find: { id: `${seed}:zone:${id}`, item, ...(n && { n }) } })
+    find('ore-1', 'ore', 200); find('cores-1', 'cores', 5)
+    for (const i of [0, 1]) find(i, 'helm/leather')
+    s.apply({ type: 'keep', ids: s.profile.bag.map((f) => f.id) })
+    find(2, 'helm/leather')
+  })
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  ok('the title says that camp gives up a dive left half way', /Gives up/.test(await page.textContent('#title .to-camp')) && await page.isVisible('#carry'))
+  await page.click('#title .to-camp')
+  await page.waitForTimeout(2200)
+  await shot('home')
+  ok('camp is home: no dive, and what was found is there', await state().then((s) => s.area === 'camp' && s.mode === 'playing' && !s.dive && s.ore === 200 && s.loose === 1) && await page.isVisible('#hud .purse') && await page.locator('#hp').isHidden())
+
+  const near = () => page.waitForFunction(() => !document.querySelector('#talk').hidden)
+  await page.keyboard.down('w'); await near(); await page.keyboard.up('w')
+  await page.waitForTimeout(400)
+  await shot('smith')
+  await page.keyboard.press('f')
+  ok('WASD and F reach the smith', (await state()).mode === 'bag' && (await page.textContent('#bag h1')) === 'The smith')
+  await page.keyboard.press('Enter')
+  ok('who tempers at one press', await state().then((s) => s.owned['weapon/worn'] === 2 && s.ore === 190))
+  await page.waitForTimeout(400)
+  await shot('tempered')
+  await page.keyboard.press('Escape')
+  ok('and lets go', (await state()).mode === 'playing')
+
+  await get(() => {
+    window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    navigator.getGamepads = () => [pad]
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    pad.axes = [0.64, 0.7, 0, 0]
+  })
+  await page.waitForFunction(() => /wares/.test(document.querySelector('#talk').textContent) && !document.querySelector('#talk').hidden)
+  await get(() => { pad.axes = [0, 0, 0, 0] })
+  await page.waitForTimeout(400)
+  await shot('trader')
+  await get(() => tap(1))
+  const before = await state()
+  ok('a stick and B reach the trader', before.mode === 'trade' && (await page.locator('#trade .offer').count()) === 4, String(await page.locator('#trade .offer').count()))
+  await page.waitForTimeout(500)
+  await shot('wares')
+  await get(() => tap(0))
+  const after = await state()
+  ok('A buys the first offer, once', after.ore === before.ore - 60 && after.cores === before.cores - 1 && Object.keys(after.owned).length === Object.keys(before.owned).length + 1)
+  await page.waitForTimeout(500)
+  await shot('bought')
+  await get(() => tap(0))
+  ok('and then wears it', await get(() => { const { owned, shown } = husk.save().profile; return Object.entries(shown).some(([place, id]) => id !== 'leather' && owned[`${place}/${id}`] && husk.gear().look[place] === id) }))
+  await page.locator('#trade .offer button', { hasText: 'Trade' }).click()
+  await page.waitForTimeout(200)
+  await shot('asks')
+  await page.keyboard.press('Enter')
+  ok('a spare is asked for, and a press too many keeps it', (await state()).loose === 1)
+  await page.locator('#trade .offer button', { hasText: 'Trade' }).click()
+  await page.click('[data-key=yes]')
+  ok('a yes gives it for ore, and what is owned stays', await state().then((s) => s.loose === 0 && s.ore === after.ore + 10 && s.owned['helm/leather'] === 3))
+  await get(() => tap(1))
+  await get(() => { navigator.getGamepads = () => [] })
+  await get(() => {
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+  })
+
+  // By finger, on the floor in front of the gate and then through it.
+  await page.waitForTimeout(300)
+  const touch = await context.newCDPSession(page)
+  const press = async () => {
+    const [x, y] = await get(() => { const { x, z } = husk.run().area.exits[0].at; return husk.spot(x, z) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.max(4, Math.min(1276, x)), y: Math.max(4, Math.min(716, y)) }] })
+    await page.waitForTimeout(80)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  for (let i = 0; i < 6 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
+  ok('a finger walks out by the gate, into a new dive', await state().then((s) => s.area === 'zone' && s.dive))
+  await page.waitForTimeout(300)
+  ok('and no shader is made on the way', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.keyboard.press('Escape')
+  await page.click('#resume')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await get(() => husk.camp())
+  await page.waitForTimeout(500)
+  await get(() => Object.assign(husk.run().heroes[0], { x: 6.5, z: -2 }))
+  await near()
+  await page.waitForTimeout(900)
+  await shot('phone')
+  await page.tap('#talk')
+  await page.waitForTimeout(500)
+  await shot('phone-wares')
+  ok('a tap on the button deals too', (await state()).mode === 'trade')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.click('#options .home')
+  ok('from the pause screen it goes back to the title', (await state()).mode === 'title')
+  await context.close()
 }
 
 /** The gear gallery on an upright phone, used only by touch. */

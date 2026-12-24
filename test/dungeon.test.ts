@@ -29,7 +29,7 @@ function partway(seed = 3) {
   const dive = begin('zone', seed, tune, 'middle')
   const run = enter(dive, tune)
   run.groups = run.area.groups.map((g, i) => (i === 0 || dist(g.at, run.area.pit!) < 24 ? { kind: 'clear' } : { kind: 'waiting' }))
-  for (const [i, f] of run.finds.entries()) if (run.groups[run.area.finds[i].after!]?.kind === 'clear') f.now = { kind: 'taken' }
+  for (const f of run.finds) if (run.groups[f.after!]?.kind === 'clear') f.now = { kind: 'taken' }
   run.finds[0].now = { kind: 'lying', x: run.area.start.x - 9, z: run.area.start.z, vx: 0, vz: 0, t: 5 }
   run.orbs = [...run.orbs.slice(3), { id: 99, x: run.area.start.x, z: run.area.start.z, t: 3 }]
   Object.assign(run.heroes[0], { x: run.area.pit!.x + 1, z: run.area.pit!.z, hp: 61, ammo: 5 })
@@ -55,21 +55,26 @@ function conquer(dive: Dive) {
 
 test('the same seed always gives the same prize, of the class its entrance shows', () => {
   for (const grade of GRADES) {
-    const { trove, temper: [least, most] } = DUNGEONS[grade]
+    const { trove, stuff, temper: [least, most] } = DUNGEONS[grade]
     const seen = new Set<string>()
+    let paid = 0
     for (let seed = 1; seed < 60; seed++) {
       const of = (g = grade) => findsOf({ id: 'zone', seed, grade: g })
       const last = DEEP[grade].at(-1)!.id
       const [prize, ...more] = of()[last]
       assert.deepEqual([of(), more], [of(), []])
+      const dive = begin('zone', seed, tune, grade)
+      assert.equal(enter(dive, tune).pit!.stuff, !!prize.n, 'the sign says which kind')
+      assert.deepEqual(DEEP[grade].slice(0, -1).flatMap((a) => of()[a.id]), [])
+      assert.deepEqual(of().zone, of('low').zone, 'what lies above is the same whatever the grade')
+      if (prize.n) { paid++; assert.deepEqual([prize.item, prize.n], [stuff!.item, stuff!.n]); continue }
       assert.ok((TROVES[trove] as readonly string[]).includes(prize.item))
       assert.ok((prize.temper ?? 1) >= least && (prize.temper ?? 1) <= most)
       assert.ok(!of().zone.some((f) => f.item === prize.item), 'nothing the zone above has too')
-      assert.deepEqual(of().zone, of('low').zone, 'and what lies above is the same whatever the grade')
-      assert.deepEqual(DEEP[grade].slice(0, -1).flatMap((a) => of()[a.id]), [])
       seen.add(`${prize.item} ${prize.temper ?? 1}`)
     }
     assert.ok(seen.size > 4, `${grade}: ${[...seen]}`)
+    assert.ok(stuff ? paid > 18 && paid < 42 : !paid, `${grade} pays in materials ${paid} times in 59`)
   }
 })
 
@@ -231,20 +236,22 @@ function journey(seed: number, closing = Infinity) {
     while (!run.left && run.time < closing) {
       step(run, [bot(run)], tune)
       run.heroes[0].hp = Math.max(60, run.heroes[0].hp)
-      for (const e of run.events) if (e.type === 'find') tell({ type: 'find', find: { id: e.id, item: e.item as never, ...(e.temper && { temper: e.temper }) } })
+      for (const e of run.events) if (e.type === 'find') tell({ type: 'find', find: { id: e.id, item: e.item as never, ...(e.temper && { temper: e.temper }), ...(e.n && { n: e.n }) } })
       assert.ok(run.time < 900, `${run.area.id} was never finished`)
     }
     clear(run).forEach((c, i) => assert.ok(c || !beaten[i]))
     const next = run.left ? onward(at, run) : mark(at, run, tune)
-    if (!next) return { bag: p.bag, places }
+    if (!next) return { found: p.dive!.found, ore: p.ore, places }
     tell({ type: 'enter', dive: next })
   }
   assert.fail('the dive never ended')
 }
 test('a bot goes down, comes back up and brings everything home, however often the page is closed', () => {
   const all = Object.values(findsOf({ id: 'zone', seed: 5, grade: 'low' })).flat().map((f) => f.id).sort()
-  for (const { bag, places } of [journey(5), journey(5, 45)]) {
+  // Longer than the boss lasts, because a fight that is not over starts again.
+  for (const { found, places, ore } of [journey(5), journey(5, 110)]) {
     assert.deepEqual(places, ['zone', 'low-1', 'low-2', 'low-3', 'zone'])
-    assert.deepEqual(bag.map((f) => f.id).sort(), all)
+    assert.deepEqual(found.map((f) => f.id).sort(), all)
+    assert.ok(ore > 45)
   }
 })

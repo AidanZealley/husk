@@ -18,6 +18,7 @@
   <p class="danger"></p>
   <button type="button" tabindex="-1"><span>Hold <kbd class="keys">F</kbd><kbd class="pad">B</kbd> or here to drop in</span></button>
 </div>
+<button id="talk" type="button" tabindex="-1" hidden><kbd class="keys">F</kbd><kbd class="pad">B</kbd><span></span></button>
 <div id="marks" aria-hidden="true"></div>
 <div id="fade"></div>
 
@@ -25,6 +26,7 @@
   <div id="hp" role="progressbar" aria-label="Health"><b></b><i></i><em></em></div>
   <div id="ammo" aria-label="Gun charge"></div>
   <p id="lives" hidden></p>
+  <p class="purse"></p>
   <ul id="elites"></ul>
   <p id="wave"></p>
   <p id="left"></p>
@@ -44,10 +46,10 @@
   <div class="choice ways">
     <button id="carry" class="big needs-save" hidden>Carry on<small></small></button>
     <button data-dive="zone" class="big needs-save">Dive<small>One large place, in your own order</small></button>
+    <button class="to-camp big quiet needs-save">Camp<small></small></button>
     <button data-dive="zone" data-partner class="big quiet needs-save">With a partner<small>The same place, twice the monsters, and a friend</small></button>
-    <button data-dive="rooms" class="big quiet needs-save">Rooms<small>A trial of the challenge rooms to come</small></button>
   </div>
-  <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
+  <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd class="keys">WASD</dd><dd class="pad">Left stick</dd></div>
     <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
@@ -66,7 +68,7 @@
   <p class="result"></p>
   <ul class="found"></ul>
   <p class="safe">All of it is in your bag.</p>
-  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="open-bag big quiet">Bag <b></b></button><button class="again big quiet">Start again</button><button class="home big quiet">Title</button></div>
+  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="to-camp big">To camp</button><button class="open-bag big quiet">Bag <b></b></button><button class="again big quiet">Go again</button><button class="home big quiet">Title</button></div>
 </section>
 
 <section id="done">
@@ -79,11 +81,11 @@
     <textarea id="verdict" rows="2" placeholder="The hard side dragged. I got lost after the first crowd."></textarea>
     <div><button>Send</button> <span role="status"></span></div>
   </form>
-  <div class="choice"><button class="open-bag big">Bag <b></b></button><button class="home big quiet">Title</button><button class="again big quiet">Play it again</button></div>
+  <div class="choice"><button class="to-camp big">To camp</button><button class="again big quiet">Go again</button><button class="open-bag big quiet">Bag <b></b></button><button class="home big quiet">Title</button></div>
 </section>
 
 <section id="bag" aria-label="Bag">
-  <header><h1>Bag</h1><button id="leave">Done</button></header>
+  <header><h1>Bag</h1><p class="purse"></p><button class="leave">Done</button></header>
   <div id="hole"></div>
   <div id="left-side" class="doll"></div>
   <div id="right-side" class="doll"></div>
@@ -91,8 +93,14 @@
   <div id="side"></div>
 </section>
 
+<section id="trade" aria-label="The trader">
+  <header><h1>The trader</h1><p class="purse"></p><button class="leave">Done</button></header>
+  <div class="hole"></div>
+  <div class="side"></div>
+</section>
+
 <section id="options" class="panel" aria-label="Options">
-  <header><h1>Paused</h1><div class="choice"><button class="open-bag big quiet">Bag <b></b></button><button id="resume" class="big">Resume</button></div></header>
+  <header><h1>Paused</h1><div class="choice"><button class="open-bag big quiet">Bag <b></b></button><button class="home big quiet in-camp">Title</button><button id="resume" class="big">Resume</button></div></header>
   <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>

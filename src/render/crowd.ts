@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { FOES, laneOf, specOf } from '../sim/foes'
+import { FOES, laneOf, middleOf, specOf } from '../sim/foes'
 import { asleep } from '../sim/horde'
-import type { Blow, Foe, FoeKind, Run } from '../sim/run'
+import type { Blow, CommonKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
 import { additive, DANGER, decal, neon, toon } from './materials'
@@ -19,14 +19,14 @@ const BEAMS = 24
 /** Small health bars at once. Only the wounded have one. */
 const BARS = 64
 const CROWNS = 12
-const KINDS = Object.keys(FOES) as FoeKind[]
+const KINDS = Object.keys(FOES) as CommonKind[]
 const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
 
-/** Something the crowd did that deserves an effect. The stage decides what each looks like. */
-export type CrowdMoment = { type: 'step' | 'land' | 'erupt'; x: number; z: number; dx: number; dz: number }
-/** Anything a body does by itself that can be heard. A hero treads each time a foot comes down. */
-export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number }
+/** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
+export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed'; x: number; z: number; dx: number; dz: number }
+/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, `smith` is the hammer on the anvil, and gear is `forged` when it is made better. */
+export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {
@@ -43,7 +43,7 @@ type Wreck = {
   heat: number
 }
 /** Everything left of one killed enemy. */
-type Corpse = { kind: FoeKind; wrecks: Wreck[]; held: number }
+type Corpse = { kind: CommonKind; wrecks: Wreck[]; held: number }
 /** `held` is what is left of the hit pause it died in. */
 type Dying = { held: number; body: Body; blow: Blow; dx: number; dz: number; t: number }
 
@@ -59,8 +59,8 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Draws every enemy, living and dead, with one draw call for each kind and one for each shape of warning. */
 export class Crowd {
-  private models: Record<FoeKind, Model>
-  private puppets: Record<FoeKind, Puppets>
+  private models: Record<CommonKind, Model>
+  private puppets: Record<CommonKind, Puppets>
   /** The run all bodies below belong to. Another run may use the same ids for other enemies. */
   private run: Run | null = null
   private bodies = new Map<number, Body>()
@@ -99,7 +99,7 @@ export class Crowd {
     })
     material.vertexColors = true
     this.models = buildModels(look)
-    this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM * heroes).addTo(scene)])) as Record<FoeKind, Puppets>
+    this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
       const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), WARNINGS * heroes)
       mesh.setColorAt(0, new THREE.Color())
@@ -195,12 +195,15 @@ export class Crowd {
     for (const f of run.foes) {
       if (!shows(f)) continue
       this.warnFor(f, warning)
+      const { kind } = f
+      // A boss has a body of its own, in `boss/view.ts`.
+      if (kind === 'doorkeeper') continue
       // A song is heard from off the screen.
       if (!near(f) && !f.holds?.length) continue
       alive.add(f.id)
       let b = this.bodies.get(f.id)
-      if (!b) this.bodies.set(f.id, (b = newBody(f, this.models[f.kind].parts.length)))
-      const foot = pose(b, f, this.models[f.kind], time, f.held > 0 ? 0 : dt, warning)
+      if (!b) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length)))
+      const foot = pose(b, f, this.models[kind], time, f.held > 0 ? 0 : dt, warning)
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
       const white = f.flash > 0.03 || (specOf(f).blast > 0 && f.action.kind === 'windup' && this.fuse(f.action.t / (specOf(f).windup * warning)))
       // Whatever was struck shudders while it is held.
@@ -334,7 +337,7 @@ export class Crowd {
   }
 
   /** Moves a wreck. Returns what it has become: itself, the parts it broke into, or nothing once it has burned away. */
-  private fly(kind: FoeKind, w: Wreck, dt: number): Wreck[] {
+  private fly(kind: CommonKind, w: Wreck, dt: number): Wreck[] {
     if (!dt) return [w]
     w.t += dt
     w.vel.y -= 21 * dt
@@ -379,7 +382,8 @@ export class Crowd {
     const rise = kind === 'rise' ? 1 - Math.min(1, Math.max(0, t / 0.9)) : 0
     if (!wind && !rise) return
     const lane = laneOf(spec)
-    const place = (x: number, z: number) => M.compose(V.set(f.x, 0.13, f.z), Q.setFromAxisAngle(UP, f.facing), S.set(x, 1, z))
+    const at = middleOf(f, spec)
+    const place = (x: number, z: number) => M.compose(V.set(at.x, 0.13, at.z), Q.setFromAxisAngle(UP, f.facing), S.set(x, 1, z))
     if (wind && spec.warn === 'aim') this.warn(this.lanes, place(0.7, 9), wind, 0, 0)
     else if (wind && spec.warn === 'lane') this.warn(this.lanes, place(lane.width, lane.length), wind, 1, lane.length)
     else { const r = spec.reach || 2; this.warn(this.zones, place(r, r), wind, rise, spec.arc) }

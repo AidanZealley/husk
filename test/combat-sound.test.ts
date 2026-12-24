@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
-import { ATTACKS, MADE_OF, MIXES, notesOf, SAID } from '../src/app/combat/layered/table.ts'
+import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
 import { acousticsOf, type Floor } from '../src/app/combat/style.ts'
 import type { Moment } from '../src/render/crowd.ts'
-import { FOES } from '../src/sim/foes.ts'
+import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
+import { CAMP } from '../src/sim/camp.ts'
+import { defaultTune } from '../src/sim/tune.ts'
 import { DEEP, ZONE } from '../src/sim/places.ts'
 import type { Blow, FoeKind, RunEvent } from '../src/sim/run.ts'
 import { type GunId, GUNS, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
@@ -14,7 +16,7 @@ import { type GunId, GUNS, STARTER, type WeaponId, WEAPONS } from '../src/sim/we
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
 const blows: Record<Blow, true> = { cut: true, back: true, slam: true, heave: true, thrust: true, bolt: true, blast: true, burst: true }
 const BLOWS = Object.keys(blows) as Blow[]
-const KINDS = Object.keys(FOES) as FoeKind[]
+const KINDS: FoeKind[] = [...(Object.keys(FOES) as FoeKind[]), 'doorkeeper']
 
 test('every swing, shot, blow and death has a sound, so a new weapon or enemy is never silent', () => {
   const events: RunEvent[] = [
@@ -46,10 +48,11 @@ test('whatever is struck, with whatever, its layers are on the tape', () => {
   for (const hero of fighters) for (const foe of KINDS) for (const blow of BLOWS) {
     const [hit, block, broken] = (['hit', 'block', 'break'] as const).map((type) => layers({ ...at, type, foe, blow }, hero))
     assert.ok(hit!.includes(`hit-${MADE_OF[foe]}`), `${foe} is not heard being hit`)
-    assert.ok(block!.includes('shield') && !block!.some((id) => id.startsWith('hit')), 'a blocked blow never reaches the body')
+    assert.ok(block!.includes(foe === 'doorkeeper' ? 'gate' : 'shield') && !block!.some((id) => id.startsWith('hit')), 'a blocked blow never reaches the body')
     const kill = layers({ ...at, type: 'kill', foe, blow }, hero)
-    // One that dies by exploding is heard to.
-    if (FOES[foe].blast) assert.deepEqual(kill, ['boom', 'gore'])
+    // One that dies by exploding is heard to, and a boss bursts some time after the blow that felled it.
+    if (foe === 'doorkeeper') assert.deepEqual(kill, ['kill-doorkeeper'])
+    else if (FOES[foe].blast) assert.deepEqual(kill, ['boom', 'gore'])
     else assert.deepEqual(kill, [...hit!, `kill-${MADE_OF[foe]}`])
     for (const id of [...hit!, ...block!, ...broken!, ...(kill ?? [])]) assert.ok(id in MIXES, `nothing sounds like ${id}`)
   }
@@ -65,8 +68,9 @@ test('every weapon sounds its own way whether it misses or lands', () => {
 })
 
 test('every attack warns in a voice of its own, and is over before the blow lands', () => {
-  // The boss is not in the simulation yet, so its times are the ones it was drawn to.
-  const lands: Record<string, number> = { 'doorkeeper-knock': 1.2, 'doorkeeper-charge': 1.14, 'doorkeeper-wedge': 1.36, ...Object.fromEntries(KINDS.map((foe) => [foe, FOES[foe].windup])) }
+  const times = [...Object.entries(FOES), ...Object.entries(BLOWN).map(([id, spec]) => [`doorkeeper-${id}`, spec] as const)].map(([by, { windup }]) => [by, windup * defaultTune().warning])
+  const lands: Record<string, number> = Object.fromEntries(times)
+  assert.deepEqual(Object.keys(ATTACKS).sort(), Object.keys(lands).sort())
   for (const by of Object.keys(ATTACKS)) {
     const [foe, attack] = by.split('-')
     const e = (type: 'windup' | 'strike') => ({ ...at, type, foe, attack }) as unknown as RunEvent
@@ -78,15 +82,16 @@ test('every attack warns in a voice of its own, and is over before the blow land
 })
 
 test('whatever else happens has its layers, and finds and health keep their notes', () => {
-  for (const [name, notes] of Object.entries(SAID)) for (const { id } of notes) assert.ok(id in MIXES, `${name} needs ${id}`)
-  for (const e of [{ x: 0, z: 0, type: 'heal', hero: 0 }, { x: 0, z: 0, type: 'drop', prize: true }, { x: 0, z: 0, type: 'find', id: '', item: '', hero: 0 }] as const) assert.equal(layers(e), undefined)
+  for (const [name, notes] of Object.entries({ ...SAID, ...TAKEN })) for (const { id } of notes!) assert.ok(id in MIXES, `${name} needs ${id}`)
+  for (const e of [{ x: 0, z: 0, type: 'heal', hero: 0 }, { x: 0, z: 0, type: 'drop', prize: true }, { x: 0, z: 0, type: 'find', id: '', item: '', hero: 0 }, { x: 0, z: 0, type: 'find', id: '', item: 'cores', prize: true, hero: 0 }] as const) assert.equal(layers(e), undefined)
   const tread = { type: 'tread', hero: 0, x: 0, z: 0 } as const
   assert.deepEqual((['stone', 'grit', 'earth'] as const).map((floor) => layers(tread, undefined, floor)), [['tread-stone'], ['tread-stone', 'tread-grit'], ['tread-grit']])
 })
 
 test('the open zone is open with grit underfoot, and every dungeon is deep stone', () => {
-  assert.deepEqual(acousticsOf(ZONE), { hall: 'open', floor: 'grit' })
-  for (const area of Object.values(DEEP).flat()) assert.deepEqual(acousticsOf(area), { hall: 'deep', floor: 'stone' })
+  assert.deepEqual(acousticsOf(ZONE), { hall: 'open', floor: 'grit', bed: 'open' })
+  assert.equal(acousticsOf(CAMP).bed, 'camp')
+  for (const area of Object.values(DEEP).flat()) assert.deepEqual(acousticsOf(area), { hall: 'deep', floor: 'stone', bed: 'deep' })
 })
 
 test("a partner's blow sounds like the partner's weapon, apart from the player's own", () => {

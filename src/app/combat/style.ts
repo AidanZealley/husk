@@ -1,5 +1,6 @@
 import type { Moment } from '../../render/crowd'
 import type { Area } from '../../sim/area'
+import { isCamp } from '../../sim/camp.ts'
 import { ZONE } from '../../sim/places.ts'
 import type { Hero, RunEvent } from '../../sim/run'
 
@@ -40,10 +41,15 @@ export type Tapes = Map<string, Take[]>
 export type Hall = 'open' | 'deep'
 /** What is underfoot. The zone's stones have grit and dust on them. */
 export type Floor = 'stone' | 'grit' | 'earth'
-export type Place = { hall: Hall; floor: Floor }
+/** The quiet sound under everything there. */
+export type Bed = Hall | 'camp'
+export type Place = { hall: Hall; floor: Floor; bed: Bed }
 /** What a place sounds like, and the only place that says so. */
-export const acousticsOf = ({ id, world }: Pick<Area, 'id' | 'world'>): Place =>
-  id === ZONE.id ? { hall: 'open', floor: 'grit' } : world === 'wilds' ? { hall: 'open', floor: 'earth' } : { hall: 'deep', floor: 'stone' }
+export const acousticsOf = (area: Area): Place =>
+  isCamp(area) ? { hall: 'open', floor: 'grit', bed: 'camp' }
+    : area.id === ZONE.id ? { hall: 'open', floor: 'grit', bed: 'open' }
+      : area.world === 'wilds' ? { hall: 'open', floor: 'earth', bed: 'open' }
+        : { hall: 'deep', floor: 'stone', bed: 'deep' }
 export type Echo = { walls: AudioBuffer; send: number; /** Nothing above this many hertz comes back. */ dark: number }
 
 /** One way for combat to sound, ready to play. */

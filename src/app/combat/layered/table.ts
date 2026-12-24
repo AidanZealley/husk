@@ -1,6 +1,6 @@
 import type { Moment } from '../../../render/crowd'
 import { specOf } from '../../../sim/foes.ts'
-import type { Blow, FoeKind, RunEvent } from '../../../sim/run'
+import type { AttackId, Blow, CommonKind, FoeKind, RunEvent } from '../../../sim/run'
 import { type GunId, type Loadout, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note } from '../style'
 
@@ -64,7 +64,7 @@ export const MATERIALS = {
 type Body = Exclude<keyof typeof MATERIALS, 'stone'>
 
 /** What each enemy is made of, and the only place that says so. */
-export const MADE_OF: Record<FoeKind | 'doorkeeper', Body> = {
+export const MADE_OF: Record<FoeKind, Body> = {
   husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron',
 }
 
@@ -75,7 +75,7 @@ const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip,
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
  * instant it lands or lets go: a layer of its own, or a list of others.
  */
-export const ATTACKS: Record<FoeKind | `doorkeeper-${'knock' | 'charge' | 'wedge'}`, { warn: Mix; strike: Mix | Note[] }> = {
+export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -89,8 +89,9 @@ export const ATTACKS: Record<FoeKind | `doorkeeper-${'knock' | 'charge' | 'wedge
   'doorkeeper-wedge': { warn: warning(1.3, 1), strike: [{ id: 'door-land', pitch: 1.15 }, { id: 'hit-iron', loud: 1.2, pitch: 0.7 }] },
 }
 /** How an enemy dies, if it leaves more than its material does. Not heard with the blow that did it. */
-const DEATHS: Partial<Record<string, Note[]>> = {
+const DEATHS: Partial<Record<FoeKind, Note[]>> = {
   bloat: [{ id: 'boom', pitch: 1.1, loud: 0.9 }, { id: 'gore' }],
+  // Only the end of it. It fell a while before, and bursts now, which `felled` and `erupt` say.
   doorkeeper: [{ id: 'kill-doorkeeper' }],
 }
 
@@ -103,7 +104,11 @@ const OTHERS: Record<string, Mix> = {
   shards: { gain: 0.45, rank: 1 },
   gore: { gain: 0.5, rank: 2 },
   'door-land': { gain: 1.2, rank: 3, dip: 1 },
-  'kill-doorkeeper': { gain: 1.2, rank: 3, dip: 1 },
+  'kill-doorkeeper': { gain: 1, rank: 3, dip: 1 },
+  felled: { gain: 1.1, rank: 3, dip: 1 },
+  loosed: { gain: 0.6, rank: 2 },
+  /** Its door, struck. */
+  gate: { gain: 0.6, rank: 2, dip: 0.2 },
   stunned: { gain: 0.35, rank: 2 },
   snap: { gain: 0.25, rank: 1 },
   omen: { gain: 1.1, rank: 3, lane: 'warning' },
@@ -126,12 +131,14 @@ const OTHERS: Record<string, Mix> = {
 
 /**
  * What everything that is not a blow sounds like, by the name of its event. An event with a line here is heard without anything else
- * being done, so the last few only wait for theirs. Finds, health and prizes have none, because they keep the notes they always had.
+ * being done. Gear, health and prizes have none, because they keep the notes they always had.
  */
 export const SAID: Record<string, Note[]> = {
   blast: [{ id: 'boom' }, { id: 'shards' }],
   erupt: [{ id: 'boom', pitch: 0.88 }, { id: 'shards', pitch: 0.8 }, { id: 'kill-iron', pitch: 0.8 }],
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
+  felled: [{ id: 'felled' }],
+  loosed: [{ id: 'loosed' }],
   // The strike has said it already.
   cast: [],
   snap: [{ id: 'snap' }],
@@ -148,13 +155,13 @@ export const SAID: Record<string, Note[]> = {
   descend: [{ id: 'door' }],
   leave: [{ id: 'door', loud: 0.6, pitch: 1.2 }],
   drop: [{ id: 'drop' }],
-
-  // Waiting for ore, cores, and a smith.
-  ore: [{ id: 'ore' }],
-  core: [{ id: 'core' }],
-  smith: [{ id: 'smith' }],
+  // At work all the time, so it is only just there.
+  smith: [{ id: 'smith', loud: 0.35 }],
   forged: [{ id: 'forged' }],
 }
+
+/** What is picked up and is not gear. */
+export const TAKEN: Partial<Record<string, Note[]>> = { ore: [{ id: 'ore' }], cores: [{ id: 'core' }] }
 
 /** Every layer there is, by its id on the tape. */
 export const MIXES: Record<string, Mix> = {
@@ -171,7 +178,7 @@ const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
 const shieldOf = (kind: FoeKind) => sizeOf(kind) / sizeOf('bulwark')
 /** Which line of `ATTACKS` an enemy is on. */
-const attackOf = (e: { foe: FoeKind }) => ('attack' in e && e.attack ? `${e.foe}-${e.attack}` : e.foe) as keyof typeof ATTACKS
+const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
 /** The layers an event sets off, by the hero who did it, or null if it is not for these to play. */
 export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor): Note[] | null {
@@ -196,7 +203,7 @@ export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor
       return [...struck(arm, e.blow === 'back' ? 1.06 : 1), body, ...(e.type === 'kill' ? [{ id: `kill-${MADE_OF[e.foe]}`, pitch }] : [])]
     }
     // The blade meets iron and stops there, so nothing of the body is heard.
-    case 'block': return [...struck(armOf(e.blow, loadout), 1).slice(0, 1), { id: 'shield', pitch: shieldOf(e.foe) }]
+    case 'block': return [...struck(armOf(e.blow, loadout), 1).slice(0, 1), e.foe === 'doorkeeper' ? { id: 'gate' } : { id: 'shield', pitch: shieldOf(e.foe) }]
     case 'break': return [{ id: 'shield', pitch: 0.7 * shieldOf(e.foe) }, { id: 'kill-iron' }]
     case 'windup': return [{ id: `warn-${attackOf(e)}` }]
     case 'strike': {
@@ -205,8 +212,12 @@ export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor
     }
     // Loose grit lies on the zone's stones.
     case 'tread': return floor === 'earth' ? [{ id: 'tread-grit', loud: 1.3 }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
+    // A whole door runs into the wall, and not only a head.
+    case 'crash': return e.foe === 'doorkeeper' ? [{ id: 'door-land', loud: 0.9, pitch: 1.1 }, { id: 'stunned', pitch: 0.75 }] : SAID.crash
     // What a dungeon was fought for keeps its chord.
-    default: return e.type === 'drop' && e.prize ? null : SAID[e.type] ?? null
+    case 'drop':
+    case 'find': return e.prize ? null : e.type === 'find' ? TAKEN[e.item] ?? null : SAID.drop
+    default: return SAID[e.type] ?? null
   }
 }
 

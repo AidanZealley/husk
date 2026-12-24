@@ -7,14 +7,14 @@ import { begin, enter } from '../src/sim/dive.ts'
 import { FOES, specOf } from '../src/sim/foes.ts'
 import { dist } from '../src/sim/math.ts'
 import { makePartner } from '../src/sim/partner.ts'
-import { carry, type Foe, type FoeKind, type Input, isOver, join, newRun, type Run, stands, STEP } from '../src/sim/run.ts'
+import { carry, type Foe, type CommonKind, type Input, isOver, join, newRun, type Run, stands, STEP } from '../src/sim/run.ts'
 import { hurtFoe, hurtHero } from '../src/sim/harm.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
 
 const tune = defaultTune()
 const still = (more: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 9 }, attack: false, shoot: false, dash: false, ...more })
-const foe = (id: number, x: number, z: number, more: Partial<Foe> = {}, kind: FoeKind = 'husk'): Foe =>
+const foe = (id: number, x: number, z: number, more: Partial<Foe> = {}, kind: CommonKind = 'husk'): Foe =>
   ({ id, group: 0, kind, x, z, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 }, ...more })
 /** Two heroes in the crypt, alone unless `foes` says otherwise. */
 function pair(at: [number, number], other: [number, number], foes: Foe[] = []) {
@@ -244,7 +244,7 @@ test('the third life: the delve is over though one still stands, and what was fo
   const run = rescue()
   run.area = { ...run.area, finds: [{ at: { x: 5, z: -5 }, after: 0 }] as Run['area']['finds'] }
   run.heroes.forEach((h) => { h.gathers = h === run.heroes[0] })
-  run.finds = [{ id: 'a', item: 'a', now: { kind: 'lying', x: 0, z: -8, vx: 0, vz: 0, t: 9 } }]
+  run.finds = [{ id: 'a', item: 'a', at: { x: 5, z: -5 }, after: 0, now: { kind: 'lying', x: 0, z: -8, vx: 0, vz: 0, t: 9 } }]
   for (let n = 1; n <= tune.lives; n++) {
     assert.ok(!isOver(run))
     wait(run, tune.secondsDown + 0.1)
@@ -330,7 +330,7 @@ test('the partner fights to save whoever is down, and does it in time', () => {
 test('finds are left for whoever gathers them', () => {
   const run = pair([-5, 0], [5, 0])
   run.area = { ...run.area, finds: [{ at: { x: 5, z: 0 } }] as Run['area']['finds'] }
-  run.finds = [{ id: 'a', item: 'a', now: { kind: 'lying', x: 5, z: 0, vx: 0, vz: 0, t: 9 } }]
+  run.finds = [{ id: 'a', item: 'a', at: { x: 5, z: 0 }, now: { kind: 'lying', x: 5, z: 0, vx: 0, vz: 0, t: 9 } }]
   run.heroes[1].gathers = false
   wait(run, 1)
   assert.equal(run.finds[0].now.kind, 'lying')

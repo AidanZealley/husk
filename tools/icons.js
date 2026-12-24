@@ -1,11 +1,30 @@
 // Runs in the page. Draws every piece of armour, weapon and gun by itself, small, with hard edges and a dark line round it.
 import * as THREE from 'three'
-import { idOf, isArm, ITEMS, placeOf, setOf } from '../src/profile/items'
+import { idOf, isArm, ITEMS, MATERIALS, placeOf, setOf } from '../src/profile/items'
 import { classesOf, FIRST_ARMS } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { HeroView } from '../src/render/hero'
+import { newLit } from '../src/render/temper'
 
 const COLUMNS = 8
+const ALL = [...ITEMS, ...MATERIALS]
+/** Materials have no model of their own in the game, so these are only for their pictures. */
+const STUFF = {
+  ore: () => [[0, 0, 0, 1], [0.95, -0.35, 0.3, 0.62], [-0.8, -0.45, 0.5, 0.5], [0.15, 0.75, -0.1, 0.45]].flatMap(([x, y, z, r], i) => [
+    solid(new THREE.DodecahedronGeometry(r, 0).rotateY(i * 1.3).rotateZ(i), '#8d7f78', x, y, z),
+    solid(new THREE.OctahedronGeometry(r * 0.42, 0).rotateY(i), '#ffb03c', x - r * 0.35, y + r * 0.35, z + r * 0.72, 0.7),
+  ]),
+  cores: () => [
+    solid(new THREE.OctahedronGeometry(0.86, 0).scale(1, 1.3, 1), '#57d9ff', 0, 0, 0, 0.6),
+    ...[-0.62, 0.62].map((y) => solid(new THREE.CylinderGeometry(0.72, 0.72, 0.2, 6, 1), '#4a4a5c', 0, y, 0)),
+    ...[0, 1, 2].map((i) => solid(new THREE.BoxGeometry(0.17, 1.5, 0.17), '#6c6c82', Math.sin(i * 2.094 + 0.5) * 0.82, 0, Math.cos(i * 2.094 + 0.5) * 0.82)),
+  ],
+}
+function solid(geometry, color, x, y, z, glow = 0) {
+  const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: color, emissiveIntensity: glow }))
+  m.position.set(x, y, z)
+  return m
+}
 /** Drawn this many times larger, then shrunk. */
 const OVER = 6
 /** Which joints a piece covers, the side it is seen from, and how high the camera stands. */
@@ -17,7 +36,7 @@ const VIEWS = {
 
 /** Gives the sheet as a data URL, and the number of each item's square in it, counted along the rows. */
 window.icons = (size) => {
-  const sheet = Object.assign(document.createElement('canvas'), { width: size * COLUMNS, height: size * Math.ceil(ITEMS.length / COLUMNS) })
+  const sheet = Object.assign(document.createElement('canvas'), { width: size * COLUMNS, height: size * Math.ceil(ALL.length / COLUMNS) })
   const g = sheet.getContext('2d')
   g.imageSmoothingQuality = 'high'
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -28,7 +47,9 @@ window.icons = (size) => {
   key.position.set(-3, 4, 3)
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb3caff, 2.3), key)
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 16)
-  const knight = new HeroView(scene)
+  const stand = new THREE.Group()
+  scene.add(stand)
+  const knight = new HeroView(stand, newLit())
   knight.outline.visible = false
   ITEMS.forEach((item, n) => {
     const place = placeOf(item)
@@ -71,6 +92,20 @@ window.icons = (size) => {
     figure.geometry.setIndex(whole)
     g.drawImage(renderer.domElement, (n % COLUMNS) * size, Math.floor(n / COLUMNS) * size, size, size)
   })
+  stand.visible = false
+  MATERIALS.forEach((name, i) => {
+    const n = ITEMS.length + i
+    const model = new THREE.Group().add(...STUFF[name]())
+    scene.add(model)
+    Object.assign(camera, { left: -1.55, right: 1.55, top: 1.55, bottom: -1.55 })
+    camera.position.set(2.4, 2.6, 5)
+    camera.lookAt(0.05, 0.05, 0)
+    camera.updateMatrixWorld()
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+    scene.remove(model)
+    g.drawImage(renderer.domElement, (n % COLUMNS) * size, Math.floor(n / COLUMNS) * size, size, size)
+  })
   const im = g.getImageData(0, 0, sheet.width, sheet.height), d = im.data
   const on = new Uint8Array(sheet.width * sheet.height)
   for (let i = 0; i < on.length; i++) {
@@ -81,5 +116,5 @@ window.icons = (size) => {
   }
   for (let i = 0; i < on.length; i++) if (!on[i] && (on[i - 1] || on[i + 1] || on[i - sheet.width] || on[i + sheet.width])) d.set([11, 8, 20, 255], i * 4)
   g.putImageData(im, 0, 0)
-  return { png: sheet.toDataURL(), cells: Object.fromEntries(ITEMS.map((item, n) => [item, n])), columns: COLUMNS, rows: sheet.height / size }
+  return { png: sheet.toDataURL(), cells: Object.fromEntries(ALL.map((item, n) => [item, n])), columns: COLUMNS, rows: sheet.height / size }
 }

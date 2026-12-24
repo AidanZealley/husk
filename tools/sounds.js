@@ -3,19 +3,21 @@ import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { outfit } from '../src/render/gear'
 import { ARENAS } from '../src/sim/arenas'
+import { CAMP } from '../src/sim/camp'
+import { DEEP, ZONE } from '../src/sim/places'
 import { makeBot } from '../src/sim/bot'
-import { FOES } from '../src/sim/foes'
+import { ATTACKS as BLOWN, FOES } from '../src/sim/foes'
 import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
 import { GUNS, STARTER, WEAPONS } from '../src/sim/weapons'
-import { ARMS, ATTACKS, SAID } from '../src/app/combat/layered/table'
+import { ARMS, ATTACKS, SAID, TAKEN } from '../src/app/combat/layered/table'
 import { acousticsOf } from '../src/app/combat/style'
 import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
 
 const RATE = 44100
-const PLACES = { open: acousticsOf({ id: 'zone', world: 'grey' }), deep: acousticsOf({ id: '', world: 'crypt' }) }
+const PLACES = { open: acousticsOf(ZONE), deep: acousticsOf(Object.values(DEEP).flat()[0]), camp: acousticsOf(CAMP) }
 /** The same randomness every time, so that two sounds can be compared. */
 function reseed(seed = 7) {
   Math.random = () => {
@@ -344,19 +346,22 @@ function combos(blows) {
 /** Everything that is not a blow of the hero's: each enemy's attack from its warning to the instant it lands, and whatever has a sound of its own. */
 function others(times) {
   const hero = { x: 0, z: 0, loadout: STARTER }
-  const LANDS = { 'doorkeeper-knock': 1.2, 'doorkeeper-charge': 1.14, 'doorkeeper-wedge': 1.36 }
   const repeat = (gap, make) => Array.from({ length: times }, (_, i) => make(0.05 + i * gap)).flat().map((s) => ({ ...s, hero }))
   const attack = (by) => {
     const [foe, attack] = by.split('-')
-    const lands = LANDS[by] ?? FOES[foe].windup
+    const lands = (attack ? BLOWN[attack] : FOES[foe]).windup * defaultTune().warning
     const e = { ...HERE, foe, attack }
     return repeat(lands + 1.1, (t) => [{ t, events: [{ ...e, type: 'windup' }] }, { t: t + lands, events: [FOES[foe]?.blast ? { ...e, type: 'kill', blow: 'burst', hero: undefined } : { ...e, type: 'strike' }] }])
   }
   const run = (more) => Array.from({ length: times * 4 }, (_, i) => ({ t: 0.05 + i * 0.31, events: [{ ...HERE, x: 0, z: 0, type: 'tread', ...more }], hero }))
   return [
     ...Object.keys(ATTACKS).map((by) => ({ by: 'attack', what: by, script: attack(by) })),
-    ...Object.keys(SAID).filter((type) => SAID[type].length).map((type) => ({ by: 'said', what: type, script: repeat(type === 'land' || type === 'step' || type === 'ore' ? 0.45 : 1.9, (t) => [{ t, events: [{ ...HERE, type, size: 2.4, foe: 'ram' }] }]) })),
-    { by: 'said', what: 'end-doorkeeper', script: [{ t: 0.05, events: [{ ...HERE, type: 'kill', foe: 'doorkeeper', blow: 'blast', hero: undefined }], hero }] },
+    ...Object.keys(SAID).filter((type) => SAID[type].length).map((type) => ({ by: 'said', what: type, script: repeat(type === 'land' || type === 'step' ? 0.45 : 1.9, (t) => [{ t, events: [{ ...HERE, type, size: 2.4, foe: 'ram' }] }]) })),
+    // It falls, and bursts when the simulation lets go of it.
+    { by: 'said', what: 'end-doorkeeper', script: [{ t: 0.05, events: [{ ...HERE, type: 'felled' }], hero }, { t: 1.95, events: [{ ...HERE, type: 'kill', foe: 'doorkeeper', blow: 'blast', hero: undefined }, { ...HERE, type: 'erupt' }], hero }] },
+    { by: 'said', what: 'crash-doorkeeper', script: repeat(1.9, (t) => [{ t, events: [{ ...HERE, type: 'crash', foe: 'doorkeeper', attack: 'charge' }] }]) },
+    { by: 'said', what: 'gate', script: repeat(0.7, (t) => [{ t, events: [{ ...HERE, type: 'block', foe: 'doorkeeper', blow: 'cut' }] }]) },
+    ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
     ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),
     { by: 'said', what: 'tread', script: run() },
   ]

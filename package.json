@@ -14,14 +14,17 @@
     "live": "node tools/server.mjs",
     "balance": "node tools/balance.mjs",
     "pace": "node tools/pace.mjs",
+    "income": "node tools/income.mjs",
     "dungeon": "flock /tmp/husk-browser.lock node tools/dungeon.mjs",
     "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
     "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",
+    "tour": "flock /tmp/husk-browser.lock node tools/tour.mjs",
     "sounds": "flock /tmp/husk-browser.lock node tools/sounds.mjs",
     "motion": "flock /tmp/husk-browser.lock node tools/motion.mjs",
     "tape": "node tools/tape.mjs",
-    "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
+    "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs",
+    "doorkeeper": "flock /tmp/husk-browser.lock node tools/doorkeeper.mjs"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",

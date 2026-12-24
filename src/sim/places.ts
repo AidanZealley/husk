@@ -1,4 +1,4 @@
-import { type Area, draw, type Wave } from './area.ts'
+import { type Area, draw, type Kind, type Wave } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 
 /**
@@ -19,8 +19,8 @@ const SAFER: Wave[] = [{ husk: 14 }, { husk: 10, mite: 15 }, { husk: 14, acolyte
 const HARDER: Wave[] = [
   { husk: 10, ram: 4, brute: 1 }, { husk: 12, choir: 2, bulwark: 3 }, { husk: 10, brute: 3, acolyte: 3 }, { elite: 'ram', husk: 12, acolyte: 2, bulwark: 1 }, { elite: 'bulwark', husk: 12, bloat: 3, brute: 2 },
 ]
-/** The keeper and its crowd are separate groups, so the crowd keeps coming while the keeper stands. */
-const KEEPER: Wave[] = [{ elite: 'brute' }]
+/** The keeper stands by the way out and lets its crowd do the fighting. It wakes once they are beaten. */
+const KEEPER: Wave[] = [{ doorkeeper: 1 }]
 const KEEPERS_CROWD: Wave[] = [{ husk: 12, mite: 10 }, { husk: 12, acolyte: 3, bulwark: 2 }, { husk: 10, mite: 20, ram: 2 }, { husk: 12, brute: 2, acolyte: 2 }]
 
 export const ROOMS: Area[] = [
@@ -144,29 +144,30 @@ export const ROOMS: Area[] = [
 #++..............#
 ##+............S##
 ##################`, {
-    groups: { K: { waves: KEEPER, room: 1 }, C: { waves: KEEPERS_CROWD, room: 7 } },
+    groups: { K: { waves: KEEPER, room: 1, after: 'C' }, C: { waves: KEEPERS_CROWD, room: 7 } },
     exits: { X: { to: null, sign: 'The way down' } },
     finds: { F: { holds: ['drake'], after: 'K' } },
   }),
 ]
 
-export const ZONE = draw('zone', 'The open zone', `
+/** Set `world` to `grey` to see it plain. The hall before the way down keeps 10 m of floor clear in its middle, for the fight to come. */
+export const ZONE: Area = { ...draw('zone', 'The open zone', `
 ##########################################################
 ##########################################################
 ##########################################################
 ##...........#############################............####
 ##.X....J....###########################..............####
-##.............#########################..+.....o.......##
+##..##...##....#########################..+.....o.......##
+##..##...##....#########################.....##.........##
 ##.............#########################.....##.........##
-##...##...##...#########################.....##.........##
-##...##...##...#####.............#######.............p..##
+##.............#####.............#######.............p..##
 ##................##.............#######..........##....##
 ##......t.................l........#####.....#....##....##
 ##...........................................#..........##
-##...##...##..........##.....##............m....n.......##
-##...##...##...###....##.....##......................+H.##
-##......D......###......................................##
-##.............###..j..............#######################
+##....................##.....##............m....n.......##
+##.............###....##.....##......................+H.##
+##..##..D##....###......................................##
+##..##...##....###..j..............#######################
 ##.............###.......###....k..#######################
 ##.............###.................#############........##
 #####....#########.................#############.....++.##
@@ -213,19 +214,21 @@ export const ZONE = draw('zone', 'The open zone', `
     i: { waves: [TWO_WAYS[0]] }, j: { waves: [TWO_WAYS[1]] }, k: { waves: [TWO_WAYS[2]] }, l: { waves: TWO_WAYS.slice(3) },
     m: { waves: [HARDER[0]] }, n: { waves: [HARDER[1]] }, o: { waves: [HARDER[2]] }, p: { waves: HARDER.slice(3) },
     q: { waves: [SAFER[0]] }, r: { waves: [SAFER[1]] }, s: { waves: SAFER.slice(2) },
-    J: { waves: KEEPER, room: 1 }, t: { waves: KEEPERS_CROWD },
+    J: { waves: KEEPER, room: 1, after: 't' }, t: { waves: KEEPERS_CROWD },
   },
   exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
   finds: {
     // The first fight gives the first piece. The one lying in plain sight up the side passage is there for looking around.
     E: { holds: ['hound'], after: 'a' }, F: { holds: ['first'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
   },
-})
+}), world: 'crypt-zone' }
 
 /** The two ways to play the dive. Each begins in its first area. */
 export const DIVES = { rooms: ROOMS, zone: [ZONE] } as const satisfies Record<string, readonly Area[]>
 export type DiveId = keyof typeof DIVES
 
+/** What the rooms of a dungeon once were, in order. The last, where the prize is, is always a hall that something guards. */
+const DEPTHS: Kind[] = ['ossuary', 'flooded', 'engine']
 /** The rooms of each dungeon, first to last. The layouts are borrowed, and the table in `dungeon.ts` says who is in them. */
 export const DEEP = Object.fromEntries(GRADES.map((grade) => {
   const { rooms, trove, temper } = DUNGEONS[grade]
@@ -235,6 +238,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => {
     const { at } = room.groups[0]
     return {
       ...room, id: `${grade}-${i + 1}`, name: `Dungeon, room ${i + 1} of ${rooms.length}`,
+      world: 'crypt-zone', deep: true, kind: last ? 'threshold' : DEPTHS[i],
       // No health lies about down here, so what the hero came in with matters.
       orbs: [],
       groups: [{ ...room.groups[0], waves }],

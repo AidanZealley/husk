@@ -109,7 +109,7 @@ if (what === 'layers') {
 if (what === 'places') {
   const [folder, ffmpeg] = words
   if (folder) await mkdir(folder, { recursive: true })
-  await Promise.all(['open', 'deep'].map(async (place) => {
+  await Promise.all(['open', 'deep', 'camp'].map(async (place) => {
     // Turned up in the files, by as much for every one of them.
     for (const { name, loud, small, data } of await (await open()).evaluate(([place, gain]) => sounds.quiet(place, gain), [place, folder ? 2 : 0])) {
       console.log(`${place} ${name}`.padEnd(12), n(loud, 1), 'LUFS, on a small speaker', n(small, 1))

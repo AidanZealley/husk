@@ -1,9 +1,10 @@
 import type { Area } from './area.ts'
-import { type Grade, GRADES } from './dungeon.ts'
+import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { areaOf, DEEP, type DiveId, DIVES } from './places.ts'
-import { type Find, newRun, type Run, stands } from './run.ts'
+import { newRun, type Placed, type Run, stands } from './run.ts'
+import { spoilsOf } from './spoils.ts'
 import type { Tune } from './tune.ts'
 import type { Loadout } from './weapons.ts'
 
@@ -43,14 +44,30 @@ export type Kept = {
 export const begin = (id: DiveId, seed: number, tune: Tune, grade: Grade = 'low'): Dive =>
   ({ id, seed, grade, where: { kind: 'delve', path: [DIVES[id][0].id], kept: null }, hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 })
 
+/** A dive that has come as far as its boss, with everyone else beaten, for trying that fight by itself. */
+export function atBoss(id: DiveId, seed: number, tune: Tune): Dive {
+  const area = DIVES[id].find((a) => a.groups.some((g) => g.after !== undefined))!
+  const boss = area.groups.findIndex((g) => g.after !== undefined)
+  // From the door in a room, and from among the crowd it had in the zone, where the start is minutes away.
+  const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after!].at
+  const kept: Kept = { at, clear: area.groups.flatMap((_, i) => (i === boss ? [] : [i])), orbs: area.orbs.map((o) => ({ ...o, rests: true })), lying: [] }
+  return { ...begin(id, seed, tune), where: { kind: 'delve', path: [area.id], kept } }
+}
+
+/** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */
+export const beforeBoss = (dive: Dive) => {
+  const area = placeOf(dive)
+  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && area.groups[after].after === undefined)
+}
+
 export const placeOf = ({ where }: Dive): Area => areaOf(where.path.at(-1)!)!
 
 /**
  * Everything a dive has to find, by area. It depends on the seed and the grade alone, so loading a dive again gives the same. Each trove
  * is shuffled once and dealt out over the whole dive, so no two finds are the same thing until the trove runs out. The dungeon is dealt
- * last, so its grade never changes what lies above.
+ * last, so its grade never changes what lies above. Materials come after an area's own finds, so those keep their places in the list.
  */
-export function findsOf({ id, seed, grade }: Pick<Dive, 'id' | 'seed' | 'grade'>): Record<string, Find[]> {
+export function findsOf({ id, seed, grade }: Pick<Dive, 'id' | 'seed' | 'grade'>): Record<string, Placed[]> {
   const s = { rng: seed ^ 0x5eed }
   const decks = Object.fromEntries(Object.entries(TROVES).map(([trove, all]) => {
     const deck: string[] = [...all]
@@ -58,11 +75,14 @@ export function findsOf({ id, seed, grade }: Pick<Dive, 'id' | 'seed' | 'grade'>
     return [trove, deck]
   })) as Record<Trove, string[]>
   const deal = (trove: Trove) => { const item = decks[trove].shift()!; decks[trove].push(item); return item }
-  return Object.fromEntries([...DIVES[id], ...DEEP[grade]].map((area) => [area.id, area.finds.map(({ trove, temper }, n) => {
-    const find: Find = { id: `${seed}:${area.id}:${n}`, item: deal(trove) }
+  const { stuff } = DUNGEONS[grade]
+  return Object.fromEntries([...DIVES[id], ...DEEP[grade]].map((area) => [area.id, [...area.finds.map(({ trove, temper, ...place }, n): Placed => {
+    const find = { ...place, id: `${seed}:${area.id}:${n}` }
+    if (place.prize && stuff && random(s) < 0.5) return { ...find, item: stuff.item, n: stuff.n }
+    const item = deal(trove)
     const t = temper ? temper[0] + Math.floor(random(s) * (temper[1] - temper[0] + 1)) : 1
-    return t > 1 ? { ...find, temper: t } : find
-  })]))
+    return t > 1 ? { ...find, item, temper: t } : { ...find, item }
+  }), ...spoilsOf(area).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.item}-${f.after}` }))]]))
 }
 
 /** The run for the area a dive has reached, as it was left, without the finds already `taken`. The same dive always gives the same run. */
@@ -70,7 +90,7 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   const { seed, grade, where: { kind, path, kept }, hp, ammo } = dive
   const area = placeOf(dive)
   const finds = findsOf(dive)
-  const has = (f: Find) => taken.some(({ id }) => id === f.id)
+  const has = (f: Placed) => taken.some(({ id }) => id === f.id)
   const run = newRun(area, (seed + (path.length + (kind === 'dungeon' ? 50 : 0)) * 7919) | 0, tune, loadout, finds[area.id])
   const [hero] = run.heroes
   Object.assign(hero, { hp, ammo })
@@ -82,7 +102,10 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   }
   for (const f of run.finds) if (has(f)) f.now = { kind: 'taken' }
   // The way down is used up once its prize is in hand, and there is no coming back up without it.
-  if (area.pit) run.pit = { grade, now: finds[DEEP[grade].at(-1)!.id].every(has) ? { kind: 'spent' } : { kind: 'open', held: 0 } }
+  if (area.pit) {
+    const prizes = finds[DEEP[grade].at(-1)!.id]
+    run.pit = { grade, stuff: prizes.some((f) => f.n), now: prizes.every(has) ? { kind: 'spent' } : { kind: 'open', held: 0 } }
+  }
   return run
 }
 
@@ -131,7 +154,7 @@ const isVec = (p: Vec) => Number.isFinite(p.x) && Number.isFinite(p.z)
 function isSpot({ path, kept }: Spot, places: readonly Area[]) {
   const area = Array.isArray(path) && path.length > 0 && path.every((id) => places.some((a) => a.id === id)) && areaOf(path.at(-1)!)
   if (!area) return false
-  return kept === null || (isVec(kept.at) && kept.clear.every((i) => i in area.groups) && kept.orbs.every(isVec) && kept.lying.every((f) => isVec(f) && f.n in area.finds))
+  return kept === null || (isVec(kept.at) && kept.clear.every((i) => i in area.groups) && kept.orbs.every(isVec) && kept.lying.every((f) => isVec(f) && f.n < area.finds.length + spoilsOf(area).length))
 }
 
 /** Whether something out of a save is a dive this build can carry on with. */

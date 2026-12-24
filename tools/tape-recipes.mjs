@@ -146,14 +146,30 @@ export const RECIPES = {
     [`${OLD}/metalwood/metal_slam_01.ogg`, { rate: 0.75 + i * 0.05, hp: 85, lp: 2500, len: 0.35, fade: 0.27, db: -1, ms: 190, cut: NO_WOOD }],
   ]) },
   // Everything it wore comes down on top of it. The door is last.
-  'kill-doorkeeper': { len: 1.9, drive: 1.8, takes: [[
+  felled: { len: 1.8, drive: 1.8, takes: [[
     [voice('monster_07'), { voice: true, rate: [0.75, 0.45], hp: 70, lp: 3000, len: 1.3, fade: 0.6 }],
     [rpg('creature_roar_03'), { voice: true, rate: [0.7, 0.45], hp: 110, lp: 3500, len: 1.3, fade: 0.6, db: -4 }],
     [fall('metal_falling_01'), { rate: 0.6, hp: 250, lp: 7000, len: 1, fade: 0.5, db: -4, ms: 300 }],
-    [`${OLD}/cannon/cannon.ogg`, { hp: 50, lp: 1500, len: 1, fade: 0.7, db: -1, ms: 820, drive: 2 }],
-    [iron('metal_slam_01'), { rate: 0.5, hp: 65, lp: 3000, len: 0.9, fade: 0.6, ms: 820 }],
-    [fall('rock_breaking_01'), { rate: 0.7, hp: 400, lp: 8000, len: 0.9, fade: 0.6, db: -8, ms: 860 }],
+    [iron('metal_slam_01'), { rate: 0.55, hp: 90, lp: 4000, len: 0.8, fade: 0.5, db: -4, ms: 900 }],
   ]] },
+  // Then it bursts.
+  'kill-doorkeeper': { len: 1.3, drive: 1.8, takes: [[
+    [`${OLD}/cannon/cannon.ogg`, { hp: 60, lp: 1500, len: 1, fade: 0.7, db: -3, drive: 2 }],
+    [iron('metal_slam_01'), { rate: 0.5, hp: 65, lp: 4000, len: 0.9, fade: 0.6 }],
+    [fall('rock_breaking_01'), { rate: 0.7, hp: 400, lp: 8000, len: 1.1, fade: 0.8, db: -5, ms: 40 }],
+  ]] },
+  // A thick door takes the blow: iron over a great dull weight, and hardly any ring.
+  gate: { len: 0.5, drive: 1.8, takes: each([[1, 0.62], [3, 0.57], [2, 0.66]], ([b, rate], i) => [
+    [iron('metal_slam_01'), { rate: rate + 0.1, hp: 100, lp: 5000, len: 0.45, fade: 0.35, drive: 2, cut: NO_WOOD }],
+    [`${NEW}/impact/qubodupImpact/qubodupImpactMetal.flac`, { rate, hp: 500, lp: 7000, len: 0.35, fade: 0.25, db: -3 }],
+    [fall(`rock_breaking_0${b}`), { rate: 1, hp: 1500, lp: 9000, len: 0.25, fade: 0.2, db: -11 }],
+  ]) },
+  // The door comes out of the floor, or the horns out of the wall: stone gives, then iron swings free.
+  loosed: { len: 0.95, drive: 1.6, takes: each([[1.15, 1], [1.3, 3]], ([rate, b]) => [
+    [`${MORE}/stonedoor/stone_door.ogg`, { voice: true, rate: [rate, rate * 1.35], hp: 120, lp: 8000, len: 0.45, fade: 0.1, grow: 0.4 }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.85, hp: 350, lp: 9000, len: 0.45, fade: 0.35, db: -3, ms: 380 }],
+    [fall('metal_falling_01'), { rate: 0.7, hp: 300, lp: 7000, len: 0.5, fade: 0.35, db: -6, ms: 400 }],
+  ]) },
 
   // ------------------------------------------------------------------ blasts
   // The weight of any explosion. What it throws about is a layer of its own.
@@ -184,13 +200,13 @@ export const RECIPES = {
     [beast(n), { voice: true, rate: [rate * 0.9, rate * 1.25], hp: 350, lp: 6000, grow: 0.5, fade: 0.05 }],
   ]) },
   // A whisper, and something high being drawn tight.
-  'warn-acolyte': { len: 0.74, drive: 1.2, takes: each([[8, 1.5], [6, 1.2]], ([n, rate]) => [
+  'warn-acolyte': { len: 0.68, drive: 1.2, takes: each([[8, 1.5], [6, 1.2]], ([n, rate]) => [
     [shade(n), { voice: true, rate: [rate, rate * 1.4], hp: 900, lp: 8000, grow: 0.3, fade: 0.05, db: -4 }],
     ...[1500, 2260].map((hz, i) => ['tone', { hz: [hz * 0.75, hz * 1.3], len: 5, wave: 'sine', db: -13 - i * 3 }]),
     [rpg('spell_02'), { rate: 1.1, hp: 2500, len: 0.5, fade: 0.4, db: -8 }],
   ]) },
   // A deep roar out of something large, and chains going up.
-  'warn-brute': { len: 0.9, drive: 2, takes: each([['creature_roar_03', 0.95, 1], ['creature_roar_02', 1.25, 2]], ([v, rate, c]) => [
+  'warn-brute': { len: 0.81, drive: 2, takes: each([['creature_roar_03', 0.95, 1], ['creature_roar_02', 1.25, 2]], ([v, rate, c]) => [
     [rpg(v), { voice: true, rate: [rate * 0.8, rate * 1.15], hp: 90, lp: 3500, grow: 0.5, fade: 0.08, drive: 2 }],
     [npc('giant/giant2'), { voice: true, rate: [0.6, 0.8], hp: 150, lp: 2500, grow: 0.5, fade: 0.08, db: -4 }],
     [rpg(`chain_0${c}`), { rate: 0.6, hp: 1500, lp: 9000, len: 0.6, fade: 0.3, db: -14 }],
@@ -199,36 +215,36 @@ export const RECIPES = {
   'warn-mite': { len: 0.26, takes: each([[1, 1.1], [4, 1], [1, 1.25]], ([n, rate]) => [0, 75, 150].map((ms, i) =>
     [voice(`bug_0${n}`), { rate: rate * (1 + i * 0.12), hp: 1800, lp: 12000, len: 0.045, fade: 0.03, ms }])) },
   // Two snorts, and a hoof dragged back.
-  'warn-ram': { len: 0.75, drive: 1.8, takes: each([[0.85, 'stones_01'], [0.92, 'stones_03']], ([rate, s]) => [
+  'warn-ram': { len: 0.68, drive: 1.8, takes: each([[0.85, 'stones_01'], [0.92, 'stones_03']], ([rate, s]) => [
     [voice('nose'), { voice: true, rate, hp: 90, lp: 5000, len: 0.24, fade: 0.08, db: -3 }],
     [voice('nose'), { voice: true, rate: rate * 1.12, hp: 90, lp: 6000, len: 0.26, fade: 0.08, ms: 330 }],
     [rpg(s), { rate: 0.6, hp: 300, lp: 5000, len: 0.28, fade: 0.1, db: -8, ms: 190 }],
     [rpg(s), { rate: 0.66, hp: 300, lp: 5000, len: 0.28, fade: 0.1, db: -6, ms: 520 }],
   ]) },
   // A blade drawn along the rim of a shield.
-  'warn-bulwark': { len: 0.68, takes: each([['', 0.62], ['5', 0.55]], ([n, rate]) => [
+  'warn-bulwark': { len: 0.63, takes: each([['', 0.62], ['5', 0.55]], ([n, rate]) => [
     [`${OLD}/rpg/RPG Sound Pack/battle/sword-unsheathe${n}.wav`, { voice: true, rate: [rate, rate * 1.15], hp: 1200, lp: 12000, len: 0.7, fade: 0.08, grow: 0.5 }],
     [iron('metal_sheet_03'), { voice: true, rate: [0.7, 1], hp: 700, lp: 7000, len: 0.65, fade: 0.1, db: -7, grow: 0.4 }],
   ]) },
   // A pot coming to the boil. The fuse.
-  'warn-bloat': { len: 1.1, drive: 1.5, takes: each([[1, 0.62], [2, 0.6]], ([n, rate]) => [
+  'warn-bloat': { len: 0.98, drive: 1.5, takes: each([[1, 0.62], [2, 0.6]], ([n, rate]) => [
     [voice(`burble_0${n}`), { voice: true, rate: [rate, rate * 1.9], hp: 200, lp: 6000, len: 1.1, grow: 0.35, fade: 0.05 }],
     [gear('bubble3'), { voice: true, rate: [0.5, 0.95], hp: 200, lp: 4000, len: 1.05, grow: 0.4, fade: 0.05, db: -4 }],
     [`${MORE}/cc0sfx2/sfx100v2_air_01.ogg`, { voice: true, rate: [0.7, 1.6], hp: 1500, lp: 11000, len: 1.1, grow: 0.08, fade: 0.04, db: -5 }],
   ]) },
   // A chord, sung in and up.
-  'warn-choir': { len: 0.82, drive: 1.2, takes: each([[1, 1.189, 1.498], [0.944, 1.189, 1.414]], (chord) => chord.flatMap((k, i) => [
+  'warn-choir': { len: 0.73, drive: 1.2, takes: each([[1, 1.189, 1.498], [0.944, 1.189, 1.414]], (chord) => chord.flatMap((k, i) => [
     [voice('howl'), { voice: true, rate: [0.62 * k, 0.74 * k], hp: 150, lp: 5000, len: 0.8, grow: 0.35, fade: 0.06, ms: i * 40, db: -i }],
     [npc('shade/shade13'), { voice: true, rate: [0.8 * k, 0.95 * k], hp: 250, lp: 5000, len: 0.75, grow: 0.35, fade: 0.06, ms: i * 40, db: -9 }],
   ])) },
   // The door goes up over its head: a long groan of iron that climbs.
-  'warn-doorkeeper-knock': { len: 1.14, drive: 2, takes: [[
+  'warn-doorkeeper-knock': { len: 1.03, drive: 2, takes: [[
     [rpg('creature_roar_03'), { voice: true, rate: [0.65, 1], hp: 130, lp: 3500, len: 1.15, grow: 0.4, fade: 0.06, drive: 2 }],
     [`${MORE}/stonedoor/stone_door.ogg`, { voice: true, rate: [1.5, 2.6], hp: 200, lp: 7000, len: 1.1, grow: 0.5, fade: 0.06, db: -3 }],
     [iron('wood_squeak_01'), { voice: true, rate: [0.32, 0.5], hp: 300, lp: 5000, len: 1.05, grow: 0.5, fade: 0.1, db: -2 }],
   ]] },
   // It rakes the floor twice, and lowers its head behind the door.
-  'warn-doorkeeper-charge': { len: 1.08, drive: 2, takes: [[
+  'warn-doorkeeper-charge': { len: 0.98, drive: 2, takes: [[
     ...[0, 420].flatMap((ms) => [
       [`${MORE}/stonedoor/stone_door.ogg`, { voice: true, from: 0.2, rate: [2.4, 1.5], hp: 200, lp: 7000, len: 0.3, fade: 0.1, ms }],
       [rpg('stones_01'), { rate: 0.55, hp: 300, lp: 6000, len: 0.3, fade: 0.1, db: -4, ms: ms + 20 }],
@@ -237,7 +253,7 @@ export const RECIPES = {
     [rpg('chain_03'), { voice: true, rate: 0.75, hp: 1500, lp: 9000, len: 0.35, fade: 0.1, db: -12, ms: 780 }],
   ]] },
   // The door swings up like an axe: wind that climbs, over a bell that does not.
-  'warn-doorkeeper-wedge': { len: 1.32, drive: 1.6, takes: [[
+  'warn-doorkeeper-wedge': { len: 1.17, drive: 1.6, takes: [[
     [sfx('gong_02'), { rate: 0.55, hp: 90, lp: 3500, len: 1.3, fade: 0.8 }],
     [AIR, { voice: true, from: 0.7, rate: [0.5, 1.7], hp: 250, lp: 7000, len: 1.3, grow: 0.05, fade: 0.05, db: -1 }],
     [voice('monster_07'), { voice: true, rate: [0.7, 1.05], hp: 90, lp: 3000, len: 1.1, grow: 0.4, fade: 0.1, db: -4 }],
@@ -412,6 +428,11 @@ export const BEDS = {
     [`${MORE}/wind1/wind1.wav`, { from: 4, rate: 0.62, hp: 110, lp: 1500, cut: [[450, -4, 0.8]] }],
     [`${MORE}/wind1/wind2.wav`, { from: 9, rate: 1.25, hp: 900, lp: 5000, db: -15 }],
     [`${MORE}/mildwind/wind-background-2.wav`, { from: 1, hp: 70, lp: 260, db: -6 }],
+  ] },
+  // Home: a fire close by, and the zone's wind shut out behind the walls.
+  camp: { loud: -24, layers: [
+    [`${MORE}/fire/fire.wav`, { from: 1, hp: 130, lp: 11000, cut: [[190, -5, 1]], calm: 3 }],
+    [`${MORE}/wind1/wind1.wav`, { from: 20, rate: 0.5, hp: 110, lp: 700, db: -8 }],
   ] },
   // Under stone: air moving somewhere far below, and water now and then.
   deep: { loud: -24, layers: [

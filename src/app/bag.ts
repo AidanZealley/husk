@@ -1,8 +1,8 @@
 import { cellOf, SHEET } from '../render/icons'
 import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
-import { TOP } from '../render/gear/look'
-import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, ideaOf, isArm, type Item, kindOf, nameOf, PLACE_NAMES, piecesOf, placeOf, takenWith } from '../profile/items'
-import { armour, type Find, type Gain, gainOf, isWhole, might, ownedOf, type Profile, type ProfileEvent, shownIn } from '../profile/profile'
+import { TEMPER } from '../render/temper'
+import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith } from '../profile/items'
+import { armour, canPay, equipped, type Find, type Gain, gainOf, isHome, isWhole, might, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
 import { TROVES } from '../sim/loot'
 import { $, el } from './page'
 
@@ -10,15 +10,17 @@ type Tab = KnightId | 'arms'
 /** The thing being looked at. With an id it is that find in the bag, and without one the kind that is owned, or could be. */
 type Chosen = { item: Item; id?: string }
 
-export function icon(item: Item) {
+export function icon(item: Item | Material) {
   const i = el('i', { className: 'icon' })
   const [x, y] = cellOf(item)
   i.style.setProperty('--x', String(x))
   i.style.setProperty('--y', String(y))
   return i
 }
-/** What picking something up means: a first one, steps up in temper, or nothing. */
-export const newsOf = ({ from, to }: Gain) => (!from ? 'New' : to === from ? 'Full' : `+${to - from}`)
+/** What picking something up means: a first one, steps up in temper, or ore once it melts. */
+export const newsOf = ({ from, to, ore }: Gain) => (!from ? 'New' : to === from ? `${ore} ore` : `+${to - from}`)
+/** What there is of each material, as a picture and a number. */
+export const purse = (p: Profile) => MATERIALS.map((m) => el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), m === 'cores' && p[m] === 1 ? 'core' : m))
 const pips = (level: number) => el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b')))
 /** A name that says what it is, where there is no room for two. */
 export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
@@ -39,7 +41,8 @@ export class Bag {
   private raised: string[] = []
   private profile!: Profile
 
-  constructor(private send: (e: ProfileEvent) => Profile) {
+  /** `cheer` is told when something has been tempered, for the show and the sound of it. */
+  constructor(private send: (e: ProfileEvent) => Profile, private cheer: () => void) {
     document.documentElement.style.setProperty('--icons', `url(${SHEET.url})`)
     document.documentElement.style.setProperty('--columns', String(SHEET.columns))
   }
@@ -49,9 +52,15 @@ export class Bag {
     return this.at && (this.at.id || this.owned(this.at.item)) ? this.at.item : null
   }
 
-  /** Opens on the first thing found, if there is any. */
-  open(profile: Profile) {
+  /** Opens on the first thing found, if there is any. With the smith it opens on something worn that can be tempered now, and otherwise on the weapon. */
+  open(profile: Profile, smith = false) {
     this.profile = profile
+    $('#bag h1').textContent = smith ? 'The smith' : 'Bag'
+    if (smith) {
+      const worn = PLACES.map((place) => shownIn(profile, place)).filter((item) => item !== BARE)
+      this.look({ item: worn.filter((item) => this.ready(item)).sort((a, b) => profile.owned[a] - profile.owned[b] || Number(isArm(b)) - Number(isArm(a)))[0] ?? shownIn(profile, 'weapon') })
+      return this.focus('[data-key="temper"]', MAIN)
+    }
     const [first] = profile.bag
     if (first) this.look({ item: first.item, id: first.id })
     else { this.at = null; this.paint() }
@@ -86,6 +95,7 @@ export class Bag {
     // Once kept, it is looked at where it went.
     if (this.at?.id && !this.profile.bag.some((f) => f.id === this.at!.id)) this.at = { item: this.at.item }
     this.paint()
+    if (e.type === 'temper' && this.profile !== before) this.forged(e.item, equipped(this.profile).look.level > equipped(before).look.level)
   }
   private owned(item: Item) {
     return item === BARE || !!this.profile.owned[item]
@@ -96,6 +106,15 @@ export class Bag {
       const e = $('#bag').querySelector<HTMLElement>(where)
       if (e) return e.focus({ preventScroll: true })
     }
+  }
+
+  /** Says what was just made better, large, over the hero wearing it. */
+  private forged(item: Item, turned: boolean) {
+    const level = this.profile.owned[item]
+    const words = el('p', { className: 'forged' }, el('strong', { textContent: turned ? TEMPER[equipped(this.profile).look.level].name : `Temper ${level}` }), el('span', { textContent: turned ? `${plainly(item)}, temper ${level}` : plainly(item) }))
+    $('#hole').replaceChildren(words)
+    words.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 2600, easing: 'ease-out' }).onfinish = () => words.remove()
+    this.cheer()
   }
 
   // ---------------------------------------------------------------- the page, made again after every press
@@ -109,6 +128,7 @@ export class Bag {
     $('#left-side').replaceChildren(...places.slice(0, half).map((item) => this.socket(item)))
     $('#right-side').replaceChildren(...places.slice(half).map((item) => this.socket(item)))
     $('#tabs').replaceChildren(...this.tabs())
+    $('#bag .purse').replaceChildren(...purse(this.profile))
     side.replaceChildren(this.strength(), this.heading(), this.loose(), this.details())
     side.scrollTop = scrollTop
     this.raised = []
@@ -123,11 +143,17 @@ export class Bag {
     return b
   }
 
+  /** Whether something could be tempered this moment. */
+  private ready(item: Item) {
+    const next = nextTemper(this.profile, item)
+    return !!next && isHome(this.profile) && canPay(this.profile, next.cost)
+  }
+
   /** One place in a set or on the wall of weapons. It is filled, or still to be found. */
   private socket(item: Item) {
     const level = this.profile.owned[item]
     const showing = shownIn(this.profile, placeOf(item)) === item
-    const b = this.button(item, { className: `tile ${this.owned(item) ? '' : 'unknown'} ${this.raised.includes(item) ? 'raised' : ''}`, onclick: () => this.look({ item }) }, ...(item === BARE ? [] : [icon(item)]))
+    const b = this.button(item, { className: `tile ${this.owned(item) ? '' : 'unknown'} ${this.raised.includes(item) ? 'raised' : ''} ${this.ready(item) ? 'ready' : ''}`, onclick: () => this.look({ item }) }, ...(item === BARE ? [] : [icon(item)]))
     if (level) b.append(pips(level))
     b.setAttribute('aria-pressed', String(this.at?.item === item && !this.at.id))
     b.setAttribute('aria-label', `${this.owned(item) ? nameOf(item) : 'Not found yet'}, ${kindOf(item)}${level ? `, temper ${level}` : ''}${showing ? (isArm(item) ? ', in hand' : ', showing') : ''}`)
@@ -207,20 +233,42 @@ export class Bag {
     const { item, id } = this.at
     const level = this.profile.owned[item] ?? 0
     if (!id && !this.owned(item)) return box(el('h2', { textContent: 'Not found yet' }), el('p', { textContent: `${kindOf(item)}. ${FINDABLE.has(item) ? 'It can turn up on the first dive.' : 'Nowhere has it yet.'}` }))
-    const { temper = 1 } = this.profile.bag.find((f) => f.id === id) ?? {}
-    const next = id ? Math.min(TOP, level + temper) : level
+    const find = this.profile.bag.find((f) => f.id === id)
+    const { temper = 1 } = find ?? {}
+    // As if it were kept first, before any other copy in the bag.
+    const { to: next, ore } = find ? gainOf({ ...this.profile, bag: [] }, find) : { to: level, ore: 0 }
     const worth = (n: number) => (isArm(item) ? Math.round((damageOf(n as 1) - 1) * 100) : armourOf(item, n as 1))
     const showing = shownIn(this.profile, placeOf(item)) === item
     const main = id
-      ? this.button('main', { textContent: !level ? 'Keep' : level < TOP ? `Merge to temper ${next}` : 'Put away', onclick: () => this.do({ type: 'keep', ids: [id] }) })
+      ? this.button('main', { textContent: !level ? 'Keep' : next > level ? `Merge to temper ${next}` : `Melt into ${ore} ore`, onclick: () => this.do({ type: 'keep', ids: [id] }) })
       : this.button('main', { textContent: isArm(item) ? (showing ? 'In hand' : 'Take in hand') : showing ? 'Showing' : 'Show this', onclick: () => this.do({ type: 'show', items: [item] }) })
     main.classList.add('main')
     // Still a stop for the keyboard and controller, so that focus is never dropped. Pressing it changes nothing.
     main.ariaDisabled = String(!id && showing)
     const numbers = el('p', { textContent: item === BARE ? '' : isArm(item) ? `Damage +${worth(next)}% ` : `Armour ${worth(next)} ` })
-    if (id && level < TOP && worth(next) > (level ? worth(level) : 0)) numbers.append(el('span', { className: 'better', textContent: `+${worth(next) - (level ? worth(level) : 0)}` }))
-    if (id && level === TOP) numbers.append(`Already at temper ${TOP}, so it adds nothing.`)
+    if (id && worth(next) > (level ? worth(level) : 0)) numbers.append(el('span', { className: 'better', textContent: `+${worth(next) - (level ? worth(level) : 0)}` }))
+    if (id && next === level) numbers.append(`Yours is temper ${level} already, and copies only help up to 3.`)
     return box(el('h2', { textContent: nameOf(item) }), el('p', { className: 'kind', textContent: `${kindOf(item)}${level ? `, temper ${level}` : ''}${id && temper > 1 ? `. This one is temper ${temper}` : ''}` }), numbers,
-      ...(ideaOf(item) ? [el('p', { textContent: ideaOf(item) })] : []), el('div', { className: 'choice' }, main))
+      ...(ideaOf(item) ? [el('p', { textContent: ideaOf(item) })] : []), ...(id || item === BARE ? [el('div', { className: 'choice' }, main)] : this.forge(item, main)))
+  }
+
+  /** What the next temper of something owned would change and cost, and the button for it beside the one that shows it. */
+  private forge(item: Item, main: HTMLButtonElement): HTMLElement[] {
+    const p = this.profile
+    const level = p.owned[item]
+    const next = nextTemper(p, item)
+    if (!next) return [el('p', { className: 'dim', textContent: level < 5 ? 'As far as any smith can take it, for now.' : '' }), el('div', { className: 'choice' }, main)]
+    const { to, cost } = next
+    const percent = (n: number) => `${Math.round((n - 1) * 100)}%`
+    const gain = isArm(item) ? `damage +${percent(damageOf(level))} to +${percent(damageOf(to))}` : `armour ${armourOf(item, level)} to ${armourOf(item, to)}`
+    const turns = equipped(tempered(p, item), item).look.level > equipped(p, item).look.level
+    const ready = this.ready(item)
+    const b = this.button('temper', { className: 'temper', onclick: () => { if (ready) this.do({ type: 'temper', item }) } }, `Temper to ${to}`, el('small', { textContent: say(cost) }))
+    b.ariaDisabled = String(!ready)
+    const why = ready ? '' : !isHome(p) ? 'Wait until you are home from this dive.' : 'You need more for that.'
+    return [
+      el('p', { className: 'gains' }, `Temper ${to}: `, el('span', { className: 'better', textContent: `${gain}, might ${mightOf(item, level)} to ${mightOf(item, to)}.` }), turns ? ` All you wear turns ${TEMPER[to].name.toLowerCase()}.` : '', why && ` ${why}`),
+      el('div', { className: 'choice' }, b, main),
+    ]
   }
 }
