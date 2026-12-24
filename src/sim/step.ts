@@ -130,6 +130,14 @@ function raise(run: Run, aim: Vec) {
   if (!live) emit(run, { type: 'empty', x: h.x, z: h.z })
 }
 
+/** Where a shell comes down. The mark that shows it before firing asks here too. */
+export function landing(h: Vec, facing: number, aim: Vec, arena: Arena): Vec {
+  const far = Math.min(LOB[1], Math.max(LOB[0], dist(h, aim)))
+  const land = { x: h.x + Math.sin(facing) * far, z: h.z + Math.cos(facing) * far }
+  contain(land, 0.2, arena)
+  return land
+}
+
 function fire(run: Run, aim: Vec, arena: Arena, gun: Gun) {
   const h = run.hero
   const id = h.loadout.offhand as GunId
@@ -139,9 +147,7 @@ function fire(run: Run, aim: Vec, arena: Arena, gun: Gun) {
   const [x, z] = [h.x + s * gun.muzzle, h.z + c * gun.muzzle]
   let [vx, vz] = [s * gun.speed, c * gun.speed]
   if (gun.blast) {
-    const far = Math.min(LOB[1], Math.max(LOB[0], dist(h, aim)))
-    const land = { x: h.x + s * far, z: h.z + c * far }
-    contain(land, 0.2, arena)
+    const land = landing(h, a, aim, arena)
     vx = (land.x - x) / gun.life
     vz = (land.z - z) / gun.life
   }

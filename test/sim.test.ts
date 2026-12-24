@@ -5,7 +5,7 @@ import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type Arena, type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
-import { step } from '../src/sim/step.ts'
+import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { botRun } from './bots.ts'
 
@@ -251,4 +251,23 @@ test('a catalyst cannot be cast yet, and a run still works', () => {
   assert.equal(run.shots.length, 0)
   assert.equal(run.hero.ammo, ammo)
   assert.equal(run.hero.action.kind, 'free')
+})
+
+test('a shell comes down exactly where the mark said it would, near, far and against the edge', () => {
+  for (const [arena, reach] of [[{ radius: 30, front: 30, blockers: [], roster: { husk: 1 } }, 1], [{ radius: 30, front: 30, blockers: [], roster: { husk: 1 } }, 6], [ARENAS.crypt, 40]] as [Arena, number][]) {
+    const run = newRun(1, tune)
+    run.hero.loadout = { weapon: 'blade', offhand: 'launcher' }
+    const aim = { x: run.hero.x + reach, z: run.hero.z }
+    const booms: { x: number; z: number }[] = []
+    let said = { x: 0, z: 0 }
+    for (let i = 0; i < 1 / STEP; i++) {
+      const before = landing(run.hero, Math.PI / 2, aim, arena)
+      step(run, idle({ aim, shoot: i === 0 }), arena, tune)
+      if (run.events.some((e) => e.type === 'shot')) said = before
+      const shell = run.shots.find((s) => s.from === 'launcher')
+      if (shell) booms.push({ x: shell.x + shell.vx * shell.life, z: shell.z + shell.vz * shell.life })
+    }
+    assert.ok(booms.length > 0)
+    for (const b of booms) assert.ok(dist(b, said) < 0.15, `${dist(b, said)} off`)
+  }
 })

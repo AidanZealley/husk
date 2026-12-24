@@ -27,6 +27,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Draw only while the window has focus (`away` in `main.ts`). Measured on the MacBook, any page that draws every frame, however little, keeps its graphics chip and window system busy enough to make typing in other apps lag. Turning passes off or halving the canvas barely helped. Fewer frames did.
 - Every scene object costs script time in each pass it is drawn in. Build a jointed model from groups and `part()`, then `lift()` and `skin()` it into one mesh, as the hero does.
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
+- `sight.ts` draws where a controller aims: a lance for guns, the same lance bent into an arc for launchers. The landing spot comes from `landing()` in `step.ts`, which drops the shell too.
 - What must read first is the hero and attack warnings, then living enemies, then deaths. Judge effects from several busy fights in all three worlds, not from one enemy alone. Death effects ask `Stage.room()` how big they may be.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 

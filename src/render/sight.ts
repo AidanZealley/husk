@@ -1,0 +1,108 @@
+import * as THREE from 'three'
+import { type ArenaId, ARENAS } from '../sim/arenas'
+import type { Vec } from '../sim/math'
+import type { Hero } from '../sim/run'
+import { landing } from '../sim/step'
+import { gunOf, GUNS } from '../sim/weapons'
+import { decal } from './materials'
+import { UNREFLECTED } from './pipeline'
+import { mix } from './rig'
+import { HOLDS } from './swings'
+import { R, U } from './view'
+
+const SEGMENTS = 32
+/** Half the width of the arc's strip, which its glow fades out within. */
+const HALF = 0.5
+const BLAST = GUNS.launcher.blast!
+
+/** Turns `f`, the distance inside a bright shape, into light with a dark rim, over the soft glow already in `o`. */
+const FINISH = `if(f>0.) o=vec4(c*1.6+.6,fade); else if(f>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
+  if(o.a<.03) discard; gl_FragColor=o;`
+
+/** Shows where a controller is aiming: a lance of light along a shot, or the same lance bent along a shell's path to where it lands. */
+export class Sight {
+  readonly group = new THREE.Group()
+  private lance: THREE.Mesh
+  private arc: THREE.Mesh
+  private zone: THREE.Mesh
+
+  constructor(c: THREE.IUniform<THREE.Color>, private arena: ArenaId) {
+    // Drawn over grass and crowds alike, because aim matters most when it is busy, and left out of reflections.
+    const add = (g: THREE.BufferGeometry, fragment: string) => {
+      const m = new THREE.Mesh(g, decal(`uniform vec3 c; void main(){ ${fragment} ${FINISH} }`, { c }))
+      m.material.depthTest = false
+      m.frustumCulled = false
+      m.renderOrder = 2
+      m.layers.set(UNREFLECTED)
+      this.group.add(m)
+      return m
+    }
+    // Both start as a spearhead by the hero and thin to a thread, with pulses running out along it.
+    this.lance = add(new THREE.PlaneGeometry(1.2, 6.6).rotateX(-Math.PI / 2).translate(0, 0, 4.3), `
+      float x=abs(vP.x), k=clamp((vP.z-1.)/6.6,0.,1.);
+      float pulse=pow(max(0.,1.-abs(fract(vP.z*.3-uTime*1.5)-.5)*5.),2.);
+      float head=vP.z<2.3?.27*sin((vP.z-1.)*2.+.2):0.;
+      float f=max(head,(.05+.07*pulse)*(1.-k*.6))-x;
+      float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.-smoothstep(.45,1.,k);
+      vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*fade);`)
+
+    const strip = new THREE.BufferGeometry()
+    strip.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3))
+    strip.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: SEGMENTS + 1 }, (_, i) => [i / SEGMENTS, -1, i / SEGMENTS, 1]).flat()), 2))
+    strip.setIndex(Array.from({ length: SEGMENTS }, (_, i) => [0, 1, 2, 2, 1, 3].map((n) => n + i * 2)).flat())
+    this.arc = add(strip, `
+      float k=vUv.x, x=abs(vUv.y)*${HALF};
+      float pulse=pow(max(0.,1.-abs(fract(k*2.-uTime*1.4)-.5)*5.),2.);
+      float h=(k-.1)/.2, head=h>0.&&h<1.?.24*sin(h*2.8+.2):0.;
+      float w=max(head,.045+.075*pulse), f=w-x, glow=max(0.,1.-x/(w+.3));
+      float fade=smoothstep(.09,.11,k)*(1.-.55*smoothstep(.3,.6,k)+.55*smoothstep(.7,1.,k));
+      vec4 o=vec4(c*(1.1+pulse),glow*glow*.55*fade);`)
+
+    // The blast's true reach, left clear inside so a red warning still shows through.
+    const b = BLAST.toFixed(2)
+    this.zone = add(new THREE.PlaneGeometry(BLAST * 2 + 0.6, BLAST * 2 + 0.6).rotateX(-Math.PI / 2), `
+      float r=length(vP.xz), a=atan(vP.x,vP.z), fade=1.;
+      float f=max(min(min(r-${b}+.11,${b}-r),(abs(fract(a/1.5708)-.5)-.13)*r),.15-r);
+      vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
+  }
+
+  draw(hero: Hero, aim: Vec | null) {
+    this.group.visible = !!aim
+    if (!aim) return
+    const facing = Math.atan2(aim.x - hero.x, aim.z - hero.z)
+    const lob = !!gunOf(hero.loadout)?.blast
+    this.lance.visible = !lob
+    this.arc.visible = this.zone.visible = lob
+    if (lob) return this.bend(hero, facing, aim)
+    // At the height shots fly, so on screen they run along it.
+    this.lance.position.set(hero.x, HOLDS[hero.loadout.offhand].muzzle, hero.z)
+    this.lance.rotation.y = facing
+  }
+
+  private bend(hero: Hero, facing: number, aim: Vec) {
+    const land = landing(hero, facing, aim, ARENAS[this.arena])
+    this.zone.position.set(land.x, 0.2, land.z)
+    this.zone.rotation.y = facing
+    const { muzzle } = GUNS.launcher
+    const [x, z] = [hero.x + Math.sin(facing) * muzzle, hero.z + Math.cos(facing) * muzzle]
+    const path = Array.from({ length: SEGMENTS + 1 }, (_, i) => {
+      const k = i / SEGMENTS
+      return new THREE.Vector3(mix(x, land.x, k), lobHeight(k), mix(z, land.z, k))
+    })
+    const spots = this.arc.geometry.attributes.position as THREE.BufferAttribute
+    const [way, out] = [new THREE.Vector3(), new THREE.Vector3()]
+    path.forEach((p, i) => {
+      way.subVectors(path[Math.min(SEGMENTS, i + 1)], path[Math.max(0, i - 1)])
+      // Turned flat to the screen, so it is equally wide from every direction.
+      const [r, u] = [way.dot(R), way.dot(U)]
+      const l = Math.hypot(r, u) || 1
+      out.set(0, 0, 0).addScaledVector(R, (-u / l) * HALF).addScaledVector(U, (r / l) * HALF)
+      spots.setXYZ(i * 2, p.x - out.x, p.y - out.y, p.z - out.z)
+      spots.setXYZ(i * 2 + 1, p.x + out.x, p.y + out.y, p.z + out.z)
+    })
+    spots.needsUpdate = true
+  }
+}
+
+/** How high a shell is, from 0 as it leaves the launcher to 1 as it lands. */
+export const lobHeight = (k: number) => HOLDS.launcher.muzzle * (1 - k) + 7 * k * (1 - k)
