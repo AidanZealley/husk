@@ -1,8 +1,9 @@
 // Pictures and film of the open zone, to judge its scenery. Draws from the source, so nothing needs building first.
-// Usage: pnpm tour <folder> [column,row ...] [seed=123] [set=id] [grade=low|middle|high] [spent]   the hero standing in each cell, counted from 0 at the drawing's top left
+// Usage: pnpm tour <folder> [column,row ...] [seed=123] [set=id] [grade=low|middle|high] [spent] [crowd]   the hero standing in each cell, counted from 0 at the drawing's top left
 //        ... area=low-1 | mirrored | turned | invented1   in a room under the zone, or in a plan nobody dressed by hand (tools/replan.ts)
 //        pnpm tour <folder> sheet                       every part of the zone in play, two rooms under it, and whole plans from above, on one sheet
 //        pnpm tour <folder> above [plan|seed=123]       a whole plan from above, with every fire lit
+//        `crowd` leaves the enemies there and plays until the hero is in the thick of them.
 //        `seed=123` is the zone of that seed. Without it, the one drawn by hand.
 //        pnpm tour <folder> film [ffmpeg]               a few seconds in each part, as frames, or as an mp4 if given an ffmpeg that has x264
 import { spawn } from 'node:child_process'
@@ -119,13 +120,13 @@ else if (words[0] === 'sheet') {
   await sheet.screenshot({ path: join(out, 'crypt-whole.png'), fullPage: true })
 } else {
   const word = (name) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1)
-  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), area: word('area'), clear: 'all', ...(word('seed') && { delve: Number(word('seed')) }) }
+  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), area: word('area'), clear: words.includes('crowd') ? [] : 'all', ...(word('seed') && { delve: Number(word('seed')) }) }
   const cells = words.filter((w) => /^\d+,\d+$/.test(w))
   await Promise.all([0, 1, 2].slice(0, cells.length).map(async () => {
     const page = await open()
     for (let w; (w = cells.shift());) {
-      await page.evaluate((o) => tour.begin(o), { ...how, at: w.split(',').map(Number) })
-      await writeFile(join(out, `${how.delve ? `seed${how.delve}-` : ''}${how.area ?? ''}${w.replace(',', '-')}.jpg`), await take(page))
+      await page.evaluate((o) => { tour.begin(o); if (o.clear !== 'all') tour.thick(8) }, { ...how, at: w.split(',').map(Number) })
+      await writeFile(join(out, `${how.delve ? `seed${how.delve}-` : ''}${how.area ?? ''}${w.replace(',', '-')}${how.clear === 'all' ? '' : '-crowd'}.jpg`), await take(page))
     }
   }))
 }
