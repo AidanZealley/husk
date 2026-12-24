@@ -1,8 +1,18 @@
 # The gear ladder
 
-Aidan's direction, 2026-12-24: the first themes and their rarity steps were not impressive enough. He wants the feeling of the long armour ladders in the online RPGs he grew up with: a set you wear with pride, a mightier one you can see ahead, and one hero who can draw on warrior, mage and hybrid gear.
+Aidan's direction, 2026-12-24: the first themes and their rarity steps were not impressive enough. They want the feeling of the long armour ladders in the online RPGs they grew up with: a set you wear with pride, a mightier one you can see ahead, and one hero who can draw on warrior, mage and hybrid gear.
 
 We take that structure and feeling. **Every set, weapon and skill here is our own design**, made for Husk's world of dead machine-gods. Do not copy names, shapes, colours or images from another game, and do not use its art as a modelling reference.
+
+## How gear should look
+
+Aidan's reaction to the first drafts, 2026-12-24: too blocky and cartoony. This section wins over anything below it that disagrees.
+
+- **Human proportions.** An athletic adult about seven and a half heads tall: small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
+- **Armour is fitted to a body.** The breastplate follows ribs, chest and spine. Plates overlap the way real ones do, taper to points and curve in two directions. No boxes, drums or plain cones on show.
+- **One deep colour, one bright metal.** A dark, rich base with fine line work in a single bright metal, which follows the anatomy: along ribs, breastbone, knuckles and the edges of plates. Most of the surface stays dark, so the lines and the shine have something to stand out from.
+- **Beasts and myth before machines.** The knightly sets take their character from creatures: dragons, birds of prey, fire birds, crows. Jaws, horns, talons, wing bones, feathers and scales, worked in metal. Husk's machine-gods can stay in the story, the world and the guns.
+- **Regal and dangerous.** Helms and shoulders carry the outline, swept up and back. Light and glow are earned by temper, and an untempered set is all metal and cloth.
 
 ## Three paths, one hero
 
@@ -37,6 +47,8 @@ Read from tier 1 to 7, a player should be able to rank any two sets on sight:
 Each step must change the outline, not only the colour, and **bulk grows with it**: a tier 7 hero should take up clearly more of the screen than a tier 1 hero, on every path. Arcane grows through cloth and floating parts rather than plate.
 
 ## The sets
+
+**Under review.** These were written before the change of look above. Bellows, Stormglass and Paradox exist as drafts, and no more will be built until the new look is agreed.
 
 | Tier | Iron | Arcane | Edge |
 | --- | --- | --- | --- |
