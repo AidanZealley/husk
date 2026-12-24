@@ -33,7 +33,7 @@ const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null
 export const CATALOGUE = {
   rivet: iron(1, 'Rivet', 'hammer', 'rifle', 'Boiler plate strapped over work clothes, on one shoulder only.'),
   bellows: iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }),
-  portcullis: iron(3, 'Portcullis', 'blade', 'rifle', 'A gate for a visor and lattice over the chest.'),
+  drake: iron(3, 'Drake', 'polearm', 'launcher', 'The first horns and scales of a young dragon.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
   monolith: iron(6, 'Monolith', 'blade', 'launcher', 'Standing stones for shoulders, taller than the head and cut with light.'),

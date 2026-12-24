@@ -4,6 +4,7 @@ import { entry, SET_IDS, type SetId } from './catalogue'
 import { type Armour, type Body, type GearSet, type Joints, mixPaint, type Paint } from './kit'
 import { bellows } from './bellows'
 import { cinder } from './cinder'
+import { drake } from './drake'
 import { fathom } from './fathom'
 import { nul } from './null'
 import { paradox } from './paradox'
@@ -18,7 +19,7 @@ export * from './catalogue'
 export * from './kit'
 
 /** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
-const MODELS = { wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
+const MODELS = { drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
 export type BuiltId = keyof typeof MODELS
 export const built = (id: string): id is BuiltId => id in MODELS
 export const BUILT = SET_IDS.filter(built)
