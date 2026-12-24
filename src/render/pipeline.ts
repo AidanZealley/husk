@@ -88,7 +88,7 @@ export class Pipeline {
   /** What glows. A hero whose temper makes them glow does so all over, so the light round them follows whatever shape they are. */
   private bright = pass(
     `uniform sampler2D t; uniform vec3 uTint; uniform float uSpill; void main(){ vec4 s=texture2D(t,vUv); vec3 c=s.rgb; float l=max(c.r,max(c.g,c.b));
-      gl_FragColor=vec4(min(c,vec3(3.2))*smoothstep(1.05,2.2,l)+uTint*uSpill*step(1.5,s.a),1); }`,
+      gl_FragColor=vec4(min(c,vec3(3.2))*smoothstep(1.05,2.2,l)+uTint*uSpill*step(1.5,s.a)*step(s.a,2.5),1); }`,
     { t: { value: null }, uTint: lit.uTint, uSpill: lit.uSpill },
   )
   private blur = pass(
@@ -105,6 +105,7 @@ export class Pipeline {
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
      void main(){
        vec4 s=texture2D(tC,vUv); vec3 c=s.rgb;
+       if(s.a<-.5){ gl_FragColor=vec4(c,1); return; }
        float d=dep(vec2(0)), r=dep(vec2(1,0)), l=dep(vec2(-1,0)), u=dep(vec2(0,1)), b=dep(vec2(0,-1));
        // Depth is linear under an orthographic camera, so flat faces have zero second derivative and creases do not.
        float drop=max(max(r,l),max(u,b))-d;
@@ -225,6 +226,11 @@ export class Pipeline {
   /** World units visible from top to bottom. Pixels stay the same size, so a smaller view draws things with more of them. */
   get view() {
     return this.height
+  }
+
+  /** World units visible across and from top to bottom. */
+  get extent() {
+    return [this.w * this.texel(), this.height]
   }
 
   zoom(height: number) {

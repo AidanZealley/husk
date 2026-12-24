@@ -6,14 +6,18 @@ import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
 import { additive, DANGER, decal, neon, toon } from './materials'
 import { impact, newBody, pose } from './moves'
+import { UNREFLECTED } from './pipeline'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { F, R, U } from './view'
 import type { World } from './worlds'
 import { PUPPET_STATE, Puppets } from './puppets'
 
-/** Most bodies of one kind drawn at once, living and dead. */
+/** The most of each drawn at once, for each hero in the run, because more heroes bring more monsters. ROOM is for bodies of one kind, living and dead. */
 const ROOM = 56
 const WARNINGS = 48
 const BEAMS = 24
+/** Small health bars at once. Only the wounded have one. */
+const BARS = 64
 const CROWNS = 12
 const KINDS = Object.keys(FOES) as FoeKind[]
 const UP = new THREE.Vector3(0, 1, 0)
@@ -37,8 +41,9 @@ type Wreck = {
   heat: number
 }
 /** Everything left of one killed enemy. */
-type Corpse = { kind: FoeKind; wrecks: Wreck[] }
-type Dying = { body: Body; blow: Blow; dx: number; dz: number; t: number }
+type Corpse = { kind: FoeKind; wrecks: Wreck[]; held: number }
+/** `held` is what is left of the hit pause it died in. */
+type Dying = { held: number; body: Body; blow: Blow; dx: number; dz: number; t: number }
 
 const M = new THREE.Matrix4()
 const N = new THREE.Matrix4()
@@ -46,6 +51,8 @@ const Q = new THREE.Quaternion()
 const V = new THREE.Vector3()
 const S = new THREE.Vector3()
 const ONE = new THREE.Vector3(1, 1, 1)
+/** Flat to the locked camera. */
+const FACING = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F.clone().negate()))
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Draws every enemy, living and dead, with one draw call for each kind and one for each shape of warning. */
@@ -61,8 +68,9 @@ export class Crowd {
   private lanes: THREE.InstancedMesh
   private beams: THREE.InstancedMesh
   private crowns: THREE.InstancedMesh
+  private bars: THREE.InstancedMesh
 
-  constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: Moment) => void) {
+  constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: Moment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
     const own = new THREE.Color(look.color)
     const hue = glsl(own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)))
@@ -89,9 +97,9 @@ export class Crowd {
     })
     material.vertexColors = true
     this.models = buildModels(look)
-    this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM).addTo(scene)])) as Record<FoeKind, Puppets>
+    this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM * heroes).addTo(scene)])) as Record<FoeKind, Puppets>
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
-      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), WARNINGS)
+      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), WARNINGS * heroes)
       mesh.setColorAt(0, new THREE.Color())
       mesh.frustumCulled = false
       scene.add(mesh)
@@ -118,12 +126,20 @@ export class Crowd {
     }
     // A choir's song, running along the beam toward whoever it holds. One unit long and scaled to fit.
     this.beams = many(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), additive(`uniform vec3 col; void main(){
-      float beat=fract(vP.z*2.-uTime*1.6); gl_FragColor=vec4(col*1.6, .22+.6*smoothstep(.75,1.,beat)); }`, { col: { value: new THREE.Color(look.glow) } }), BEAMS)
+      float beat=fract(vP.z*2.-uTime*1.6); gl_FragColor=vec4(col*1.6, .22+.6*smoothstep(.75,1.,beat)); }`, { col: { value: new THREE.Color(look.glow) } }), BEAMS * heroes)
     // White-gold in every world, so an elite is never mistaken for the world's own lights.
     this.crowns = many(mergeGeometries([
       new THREE.TorusGeometry(0.3, 0.035, 4, 10).rotateX(Math.PI / 2),
       ...Array.from({ length: 5 }, (_, i) => new THREE.ConeGeometry(0.07, i % 2 ? 0.3 : 0.42, 4).translate(0, 0.17, 0.3).rotateY((i / 5) * Math.PI * 2)),
-    ]), neon('#fff0cc', 1.9), CROWNS)
+    ]), neon('#fff0cc', 1.9), CROWNS * heroes)
+    // Over everything, because a crowd would hide its own bars. The gold of an elite's bar, because red is only ever a warning.
+    const bar = decal(`void main(){ vec2 edge=1.1*fwidth(vUv); bool rim=vUv.x<edge.x||vUv.x>1.-edge.x||vUv.y<edge.y||vUv.y>1.-edge.y;
+      gl_FragColor=vec4(!rim&&vUv.x<vI.x?vec3(1.,.85,.54):vec3(.043,.031,.078),-1.); }`, {})
+    Object.assign(bar, { depthTest: false, blending: THREE.NoBlending })
+    this.bars = many(new THREE.PlaneGeometry(1, 1), bar, BARS)
+    this.bars.setColorAt(0, new THREE.Color())
+    this.bars.renderOrder = 10
+    this.bars.layers.set(UNREFLECTED)
   }
 
   /** Puts one of everything in view, so the warm-up frame compiles every shader. */
@@ -138,6 +154,7 @@ export class Crowd {
     this.warn(this.lanes, M, 0.5, 0, 0)
     this.beams.setMatrixAt(this.beams.count++, M)
     this.crowns.setMatrixAt(this.crowns.count++, M)
+    this.bars.setMatrixAt(this.bars.count++, M)
     this.flush()
   }
 
@@ -152,18 +169,19 @@ export class Crowd {
     if (b) impact(b, 'bolt', dx * 0.7, dz * 0.7)
   }
 
-  kill(id: number, blow: Blow, dx: number, dz: number) {
+  /** `held` is how long the body hangs where it was struck before it falls. */
+  kill(id: number, blow: Blow, dx: number, dz: number, held: number) {
     const b = this.bodies.get(id)
     if (!b) return
     this.bodies.delete(id)
     if (DESIGNS[b.kind].throes) {
       impact(b, blow, dx, dz)
-      this.dying.push({ body: b, blow, dx, dz, t: 0 })
-    } else this.wreck(b, blow, dx, dz)
+      this.dying.push({ held, body: b, blow, dx, dz, t: 0 })
+    } else this.wreck(b, blow, dx, dz, held)
   }
 
-  /** `shows` leaves out whoever stands where the player has not looked yet. */
-  draw(run: Run, time: number, dt: number, warning: number, shows: (f: Foe) => boolean = () => true) {
+  /** `shows` leaves out whoever stands where the player has not looked yet, and `near` the bodies of those too far off to be on the screen. */
+  draw(run: Run, time: number, dt: number, warning: number, shows: (f: Foe) => boolean, near: (f: Foe) => boolean) {
     this.clear()
     if (run !== this.run) {
       this.run = run
@@ -171,28 +189,31 @@ export class Crowd {
       this.dying = []
       this.corpses = []
     }
-    const frozen = run.freeze > 0
-    const step = frozen ? 0 : dt
     const alive = new Set<number>()
     for (const f of run.foes) {
       if (!shows(f)) continue
+      this.warnFor(f, warning)
+      // A song is heard from off the screen.
+      if (!near(f) && !f.holds?.length) continue
       alive.add(f.id)
       let b = this.bodies.get(f.id)
       if (!b) this.bodies.set(f.id, (b = newBody(f, this.models[f.kind].parts.length)))
-      const foot = pose(b, f, this.models[f.kind], time, step, warning)
+      const foot = pose(b, f, this.models[f.kind], time, f.held > 0 ? 0 : dt, warning)
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
       const white = f.flash > 0.03 || (specOf(f).blast > 0 && f.action.kind === 'windup' && this.fuse(f.action.t / (specOf(f).windup * warning)))
-      // Whatever was struck shudders while time stands still.
-      if (frozen && f.flash > 0) this.shudder(b, time)
+      // Whatever was struck shudders while it is held.
+      if (f.held > 0 && f.flash > 0) this.shudder(b, time)
       this.drawBody(b, white ? 1 : 0, asleep(run, f) ? 0.12 : 1)
       if (f.elite) this.crown(b, time)
-      this.warnFor(f, warning)
+      else if (f.hp > 0 && f.hp < f.full) this.bar(b, f)
     }
     for (const f of run.foes) for (const id of f.holds ?? []) this.beam(this.bodies.get(f.id), this.bodies.get(id))
     for (const id of this.bodies.keys()) if (!alive.has(id)) this.bodies.delete(id)
 
     this.dying = this.dying.filter((d) => {
-      d.t += step
+      const held = d.held > 0
+      if (held) d.held -= dt
+      else d.t += dt
       const { body } = d
       const { time: long } = DESIGNS[body.kind].throes!
       const k = d.t / (d.blow === 'slam' || d.blow === 'heave' || d.blow === 'blast' ? long * 0.7 : long)
@@ -201,12 +222,15 @@ export class Crowd {
         this.tell({ type: 'erupt', x: body.x, z: body.z, dx: d.dx, dz: d.dz })
         return false
       }
-      pose(body, null, this.models[body.kind], time, step, warning, k)
-      this.shudder(body, time, frozen ? 1 : k)
-      this.drawBody(body, frozen || this.fuse(k) ? 1 : 0)
+      pose(body, null, this.models[body.kind], time, held ? 0 : dt, warning, k)
+      this.shudder(body, time, held ? 1 : k)
+      this.drawBody(body, held || this.fuse(k) ? 1 : 0)
       return true
     })
-    for (const c of this.corpses) c.wrecks = c.wrecks.flatMap((w) => this.fly(c.kind, w, step))
+    for (const c of this.corpses) {
+      if (c.held > 0) c.held -= dt
+      else c.wrecks = c.wrecks.flatMap((w) => this.fly(c.kind, w, dt))
+    }
     this.corpses = this.corpses.filter((c) => c.wrecks.length)
     // The living are already in. If room runs out, the longest dead go first.
     for (const { kind, wrecks } of this.corpses.toReversed()) {
@@ -227,7 +251,7 @@ export class Crowd {
   }
 
   private beam(from?: Body, to?: Body) {
-    if (!from || !to || this.beams.count >= BEAMS) return
+    if (!from || !to || this.beams.count >= this.beams.instanceMatrix.count) return
     V.setFromMatrixPosition(from.shown[0])
     S.setFromMatrixPosition(to.shown[0]).sub(V)
     const long = S.length()
@@ -236,12 +260,22 @@ export class Crowd {
   }
 
   private crown(b: Body, time: number) {
-    if (this.crowns.count >= CROWNS) return
+    if (this.crowns.count >= this.crowns.instanceMatrix.count) return
     const { head } = DESIGNS[b.kind]
     V.copy(this.models[b.kind].parts[head].top).applyMatrix4(b.shown[head])
     V.y += 0.3 + Math.sin(time * 2.4 + b.seed) * 0.05
     M.compose(V, Q.setFromAxisAngle(UP, time * 1.4), S.setScalar(1.25))
     this.crowns.setMatrixAt(this.crowns.count++, M)
+  }
+
+  /** How much is left of someone who has been hurt. An elite's is at the top of the screen instead. */
+  private bar(b: Body, f: Foe) {
+    if (this.bars.count >= BARS) return
+    const { size } = specOf(f)
+    const { head } = DESIGNS[b.kind]
+    V.copy(this.models[b.kind].parts[head].top).applyMatrix4(b.shown[head]).addScaledVector(U, 0.36)
+    this.bars.instanceColor!.setX(this.bars.count, f.hp / f.full)
+    this.bars.setMatrixAt(this.bars.count++, M.compose(V, FACING, S.set(0.6 + size, 0.25, 1)))
   }
 
   private shudder(b: Body, time: number, k = 1) {
@@ -258,7 +292,7 @@ export class Crowd {
   // ---------------------------------------------------------------- the dead
 
   /** Each blow kills in its own way: cuts halve, a slam or an explosion scatters, a bolt knocks the whole body flat, a heave bats it away, a thrust drives it back. */
-  private wreck(b: Body, blow: Blow, dx: number, dz: number) {
+  private wreck(b: Body, blow: Blow, dx: number, dz: number, held = 0) {
     const { parts } = this.models[b.kind]
     const { throes, brittle, core } = DESIGNS[b.kind]
     const all = parts.map((_, i) => i).filter((i) => blow !== 'burst' || i !== core)
@@ -280,7 +314,7 @@ export class Crowd {
         one(all.filter((i) => !parts[i].upper), dx * 2.4, 1.2, dz * 2.4, V.set(dz, 0, -dx), 3.6),
       ]
     }
-    this.corpses.push({ kind: b.kind, wrecks })
+    this.corpses.push({ kind: b.kind, wrecks, held })
   }
 
   private launch(b: Body, which: number[], vx: number, vy: number, vz: number, axis: THREE.Vector3, spin: number): Wreck {
@@ -350,13 +384,13 @@ export class Crowd {
   }
 
   private warn(mesh: THREE.InstancedMesh, at: THREE.Matrix4, wind: number, rise: number, arc: number) {
-    if (mesh.count >= WARNINGS) return
+    if (mesh.count >= mesh.instanceMatrix.count) return
     mesh.setMatrixAt(mesh.count, at)
     mesh.instanceColor!.setXYZ(mesh.count++, wind, rise, arc)
   }
 
   private clear() {
-    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = 0
+    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = this.bars.count = 0
     for (const k of KINDS) this.puppets[k].clear()
   }
 
@@ -366,6 +400,7 @@ export class Crowd {
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = mesh.visible
     }
-    for (const mesh of [this.beams, this.crowns]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
+    this.bars.instanceColor!.needsUpdate = this.bars.count > 0
+    for (const mesh of [this.beams, this.crowns, this.bars]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
   }
 }

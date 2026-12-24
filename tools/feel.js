@@ -38,35 +38,35 @@ class Take {
     this.home = { x, z }
     this.run = newRun({ ...ARENAS.crypt }, 3, TUNE, classesOf(arms))
     this.run.groups[0].t = 1e9
-    Object.assign(this.run.hero, { x, z, facing: Math.atan2(dx, dz), hp: 1e6 })
-    this.foes = foes.map(([a, s, kind = 'husk'], i) => ({ id: 900 + i, group: 0, kind, x: x + dx * a - dz * s, z: z + dz * a + dx * s, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp, flash: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 } }))
+    Object.assign(this.run.heroes[0], { x, z, facing: Math.atan2(dx, dz), hp: 1e6 })
+    this.foes = foes.map(([a, s, kind = 'husk'], i) => ({ id: 900 + i, group: 0, kind, x: x + dx * a - dz * s, z: z + dz * a + dx * s, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp, full: hp, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 } }))
     this.run.foes = this.foes.map((f) => ({ ...f }))
     this.view = { at: new THREE.Vector3(x + dx * ahead, close ? 1 : 0.8, z + dz * ahead), height: close || 13 }
     this.pipe.zoom(this.view.height)
     this.stage.focus.copy(this.view.at)
     // Out of the last take without a trace: the cloak hangs afresh and the pose settles.
-    this.run.hero.x += 60
+    this.run.heroes[0].x += 60
     this.draw(0.05)
-    this.run.hero.x = x
+    this.run.heroes[0].x = x
     this.still = true
     this.play(settle, {}, 4)
     this.still = still
   }
   step(input = {}) {
     trial.feel = this.feel
-    const { x, z } = this.run.hero
-    step(this.run, { ...IDLE, aim: { x: x + this.d[0] * 90, z: z + this.d[1] * 90 }, ...input }, TUNE)
+    const { x, z } = this.run.heroes[0]
+    step(this.run, [{ ...IDLE, aim: { x: x + this.d[0] * 90, z: z + this.d[1] * 90 }, ...input }], TUNE)
     if (this.still) this.run.foes.forEach((f, i) => { const { x, z, facing } = this.foes[i]; Object.assign(f, { x, z, facing }) })
     this.stage.show(this.run.events)
   }
   draw(dt) {
     trial.feel = this.feel
-    this.stage.draw(this.run, dt, { x: 0, y: 0 }, { look: this.look, arms: this.arms, build: this.heads, warning: 1, shake: 1, reach: TUNE.reach, view: this.view })
+    this.stage.draw(this.run, dt, { x: 0, y: 0 }, { kits: [{ look: this.look, arms: this.arms }], build: this.heads, tune: { ...TUNE, warning: 1, shake: 1 }, view: this.view })
   }
   play(seconds, input, every = 2) {
     for (let i = 0, n = Math.round(seconds / STEP); i < n; i++) { this.step(input); if (i % every === every - 1) this.draw(STEP * every) }
   }
-  get hero() { return this.stage.hero }
+  get hero() { return this.stage.players[0].view }
 }
 const takes = {}
 const take = (feel) => (takes[feel] ??= new Take(feel))
@@ -111,17 +111,17 @@ window.strip = (rows, { cols = 12, gap = 1 / 60, w = 200, h = 200, scale = 1, fr
     let left = attack
     const n = Math.round(gap / STEP)
     const press = () => {
-      const a = t.run.hero.action
+      const a = t.run.heroes[0].action
       if (left && (a.kind === 'free' || (a.kind === 'swing' && a.t > 0.5 && a.n < attack - 1))) return true
       return false
     }
-    const go = (count) => { for (let i = 0; i < count; i++) { const was = t.run.hero.action; t.step(play ? play(at) : { ...rest, attack: press() }); at += STEP; if (t.run.hero.action !== was && t.run.hero.action.kind === 'swing') left--; if (i % 2 || count === 1) t.draw(STEP * Math.min(2, count)) } }
+    const go = (count) => { for (let i = 0; i < count; i++) { const was = t.run.heroes[0].action; t.step(play ? play(at) : { ...rest, attack: press() }); at += STEP; if (t.run.heroes[0].action !== was && t.run.heroes[0].action.kind === 'swing') left--; if (i % 2 || count === 1) t.draw(STEP * Math.min(2, count)) } }
     go(Math.round(from / STEP))
     for (let c = 0; c < cols; c++) {
       go(n)
       copy(g, t, c * w, row * h, w, h, scale)
-      const a = t.run.hero.action
-      label(g, a.kind === 'swing' ? `${a.n + 1}: ${Math.round(a.t * WEAPONS[t.run.hero.loadout.weapon].swings[a.n].time * 1000)}${t.run.freeze > 0 ? ' HELD' : ''}` : a.kind, c * w + 5, row * h + 16, 13)
+      const a = t.run.heroes[0].action
+      label(g, a.kind === 'swing' ? `${a.n + 1}: ${Math.round(a.t * WEAPONS[t.run.heroes[0].loadout.weapon].swings[a.n].time * 1000)}${t.run.heroes[0].held > 0 ? ' HELD' : ''}` : a.kind, c * w + 5, row * h + 16, 13)
       if (!c) label(g, `${feel} ${how.set ?? ''} ${how.weapon ?? ''}`, 5, row * h + h - 8, 14)
     }
   })
@@ -156,14 +156,14 @@ window.measure = (feel, how, input, frames) => {
   let left = input.attack ?? 0
   for (let i = 0; i < frames; i++) {
     for (let k = 0; k < 2; k++) {
-      const a = t.run.hero.action
+      const a = t.run.heroes[0].action
       const attack = left > 0 && (a.kind === 'free' || (a.kind === 'swing' && a.t > 0.5))
       t.step({ ...input, attack })
-      if (t.run.hero.action !== a && t.run.hero.action.kind === 'swing') left--
+      if (t.run.heroes[0].action !== a && t.run.heroes[0].action.kind === 'swing') left--
     }
     t.draw(STEP * 2)
-    const a = t.run.hero.action
-    out.push({ kind: a.kind, n: a.n, ms: a.kind === 'swing' ? Math.round(a.t * WEAPONS[t.run.hero.loadout.weapon].swings[a.n].time * 1000) : 0, held: t.run.freeze > 0, ...read(t) })
+    const a = t.run.heroes[0].action
+    out.push({ kind: a.kind, n: a.n, ms: a.kind === 'swing' ? Math.round(a.t * WEAPONS[t.run.heroes[0].loadout.weapon].swings[a.n].time * 1000) : 0, held: t.run.heroes[0].held > 0, ...read(t) })
   }
   return out
 }
@@ -195,7 +195,7 @@ const from = (t, height, up, ahead = 0) => {
 const CROWD = [[2.3, 0.1], [2.5, 1.5], [2.6, -1.4]]
 /** Holds attack until two cuts have begun, starting `wait` seconds in. */
 const twoCuts = (t, at, wait) => {
-  const a = t.run.hero.action
+  const a = t.run.heroes[0].action
   if (a.kind === 'swing' && a.n === 1) t.done = true
   return { attack: at >= wait && !t.done }
 }
@@ -284,7 +284,7 @@ window.sheet = () => {
     t.draw(STEP)
     beats.forEach(([name, n, beat], col) => {
       for (let guard = 0; guard < 200 && beat !== 'ready'; guard++) {
-        const a = t.run.hero.action
+        const a = t.run.heroes[0].action
         if (a.kind === 'swing' && a.n === n) {
           const [from, to] = WEAPONS.sword.swings[n].active
           const now = a.t < from ? a.t / from : a.t < to ? 1 + (a.t - from) / (to - from) : 2 + (a.t - to) / (1 - to)

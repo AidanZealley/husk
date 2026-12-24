@@ -40,7 +40,7 @@ function play(pairs) {
     label('in hand', 1522, y + 25)
     g.drawImage(held(husk.outfit(set).look, { weapon, gun }, 492, ALONE), 1508, y + 34)
     husk.wear({ look: husk.outfit(set).look, arms: { weapon, gun } })
-    const swing = (n) => { husk.run().hero.combo = { next: n, t: 1 }; return { attack: true } }
+    const swing = (n) => { husk.run().heroes[0].combo = { next: n, t: 1 }; return { attack: true } }
     const { fires, gap } = { pistol: { fires: 0, gap: 1 }, piercer: { fires: 0.1, gap: 1.8 }, mortar: { fires: 0.22, gap: 6 } }[husk.ARSENAL.gun[gun].class]
     const shot = gap * husk.settings.tune.shotGap
     const heavy = husk.ARSENAL.weapon[weapon].class === 'heavy'
@@ -55,11 +55,11 @@ function play(pairs) {
       husk.film({ ...idle, aim }, 1 / 120, true)
       const r = husk.run()
       r.lull = 1e9
-      Object.assign(r.hero, at, { facing: Math.atan2(dx, dz) })
+      Object.assign(r.heroes[0], at, { facing: Math.atan2(dx, dz) })
       husk.film({ ...idle, aim }, 0.5)
       husk.film({ ...idle, aim, ...(typeof does === 'number' ? swing(does) : does) }, 1 / 120)
       husk.film({ ...idle, aim, ...(typeof does === 'number' ? {} : does) }, seconds)
-      const [px, py] = husk.spot(r.hero.x, r.hero.z)
+      const [px, py] = husk.spot(r.heroes[0].x, r.heroes[0].z)
       const [x, top] = [(i % 4) * 501, y + 34 + ALONE + 4 + (i > 3 ? PLAY + 2 : 0)]
       g.imageSmoothingEnabled = false
       g.drawImage(game, Math.round(px - 124), Math.round(py - 118), 249, 170, x, top, 498, 340)

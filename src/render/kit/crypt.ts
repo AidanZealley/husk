@@ -203,12 +203,12 @@ export const crypt: World = {
           for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
-          fog.follow(run.hero, dt)
+          fog.follow(run.heroes, dt)
           fill(focus)
           const way = run.area.pit
           pit.draw(run, !!way && fog.shows(way))
           const light = way && lightOf(run)
-          lamps.follow(focus, run.hero, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [])
+          lamps.follow(focus, run.heroes, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [])
           // Whole steps, so the edges of shadows do not crawl.
           moon.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           moon.position.copy(MOONSHINE).add(moon.target.position)

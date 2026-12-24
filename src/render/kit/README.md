@@ -27,6 +27,20 @@ Otherwise the chamber with the way out is a guarded threshold, the one at the st
 
 To add a kind: its name in `Kind` (`src/sim/area.ts`), an entry in `KINDS` with its walls, blocks, landmark and floor, and a place in `ALONG` or `ASIDE`.
 
+### What the rules need from a plan
+
+Any plan that `test/areas.test.ts` accepts comes out dressed. These make it come out well:
+
+- **Chambers.** Six by six cells of open floor make one, and blocks of up to nine cells inside do not divide it. Narrower floor belongs to the chamber nearest to it. An area with none is one chamber.
+- **Fires.** They stand on blocks of four cells or more, in walls that face the camera (floor to their right or below in the drawing), and as a last resort on low walls. So every way needs one of those within about 11 m. A room more than about 14 cells across with bare floor in the middle wants a block or two.
+- **Landmarks.** Each chamber takes one if it has four cells of straight wall facing the camera, with rock behind. The way out wants three such cells, straight behind it and at most five away. A find that lies in the open wants the same, at most four away.
+- **Passages** are three cells wide or more. Two will do. One is too narrow for a brute, also between a block and a wall, or two corners.
+- **The way down** wants three by three cells, with low blocks at its corners to carry the lanterns.
+- **Size.** Up to `MOST_FIRES` fires and what `MOST` in `patches.ts` allows near the view. The zone has 41 of 96.
+
+Give a new plan to the checks in `test/kit.test.ts` by adding it to `AREAS`. Of 150 plans made up by dice, one broke one rule: a way with nowhere for a fire to stand. So a generator should run them on what it makes and throw away what fails.
+`light` in `fires.ts` leaves such a gap dark and says nothing.
+
 Must always hold, and `test/kit.test.ts` checks the first two on the finished pieces:
 
 1. Nothing hides floor. `room(x, z)` is how high something may reach there before the camera loses sight of floor behind it. `put` cuts

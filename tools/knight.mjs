@@ -24,11 +24,11 @@ export async function knight(open, folder, mode) {
           husk.film(idle, 1/120, true)
           const r = husk.run()
           r.lull = 1e9
-          Object.assign(r.hero, {x:4.2,z:5.2,facing:Math.atan2(dx,dz)})
+          Object.assign(r.heroes[0], {x:4.2,z:5.2,facing:Math.atan2(dx,dz)})
           const aim = {x:4.2 + dx*90,z:5.2 + dz*90}
           husk.film({...idle,aim},.32)
           husk.film({...idle,aim,...action},duration)
-          const [x, y] = husk.spot(r.hero.x,r.hero.z)
+          const [x, y] = husk.spot(r.heroes[0].x,r.heroes[0].z)
           g.fillStyle = '#e4c588'
           g.font = '18px monospace'
           g.fillText(name + '   /   ' + act + '      540 ROWS   2×',j*624+15, i*490+28)
@@ -57,9 +57,9 @@ export async function knight(open, folder, mode) {
           husk.film(idle,1/120,true)
           const r = husk.run()
           r.lull = 1e9
-          Object.assign(r.hero,{x:4.2,z:5.2,facing})
+          Object.assign(r.heroes[0],{x:4.2,z:5.2,facing})
           husk.film(idle,.55)
-          const [x,y] = husk.spot(r.hero.x,r.hero.z)
+          const [x,y] = husk.spot(r.heroes[0].x,r.heroes[0].z)
           g.drawImage(game,Math.round(x-148),Math.round(y-187),296,278,900*i+3+j*299,2138,296,278)
         }
       }
@@ -128,14 +128,14 @@ function capture() {
   const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
   husk.wear(husk.outfit('wyrm'))
   const snap = (r, i) => {
-    const [x, y] = husk.spot(r.hero.x, r.hero.z)
+    const [x, y] = husk.spot(r.heroes[0].x, r.heroes[0].z)
     g.drawImage(game, Math.round(Math.min(game.width - 394, Math.max(0, x - 197))), Math.round(Math.min(game.height - 220, Math.max(0, y - 140))), 394, 220, i * 400 + 3, 0, 394, 220)
   }
   for (const [i, action] of [{}, { move: { x: .707, z: -.707 } }, { attack: true }].entries()) {
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
     r.lull = 1e9
-    Object.assign(r.hero, { x: 4.2, z: 5.2 })
+    Object.assign(r.heroes[0], { x: 4.2, z: 5.2 })
     const aim = i ? { x: 90, z: -90 } : { x: 85, z: 40 }
     husk.film({ ...idle, aim }, .3)
     husk.film({ ...idle, aim, ...action }, i === 2 ? .145 : .33)
@@ -145,10 +145,10 @@ function capture() {
   const r = husk.run()
   r.wave = 7
   for (let i = 0; i < 400; i++) {
-    r.hero.hp = 1e6
+    r.heroes[0].hp = 1e6
     husk.film(null, .1)
-    if (i > 40 && r.hero.safe <= 0 && r.hero.action.kind !== 'dash' &&
-      r.foes.filter(f => Math.hypot(f.x - r.hero.x, f.z - r.hero.z) < 4).length >= 4) break
+    if (i > 40 && r.heroes[0].safe <= 0 && r.heroes[0].action.kind !== 'dash' &&
+      r.foes.filter(f => Math.hypot(f.x - r.heroes[0].x, f.z - r.heroes[0].z) < 4).length >= 4) break
   }
   snap(r, 3)
   return canvas.toDataURL()

@@ -13,7 +13,7 @@ const tune = defaultTune()
 export function botRun(seed: number, skill: number, id: ArenaId, minutes: number, loadout = STARTER) {
   const run = newRun(ARENAS[id], seed, tune, loadout)
   const bot = makeBot(seed, skill)
-  for (let i = 0; i < (minutes * 60) / STEP && run.hero.action.kind !== 'dead'; i++) step(run, bot(run), tune)
+  for (let i = 0; i < (minutes * 60) / STEP && run.heroes[0].action.kind !== 'dead'; i++) step(run, [bot(run)], tune)
   return run
 }
 
@@ -25,8 +25,8 @@ function waves({ seeds, skill, id, minutes, loadout }: Batch) {
   const { shape } = ARENAS[id]
   return seeds.map((seed) => {
     const run = botRun(seed, skill, id, minutes, loadout)
-    for (const o of [run.hero, ...run.foes]) assert.ok(Number.isFinite(o.x + o.z) && Math.hypot(o.x, o.z) <= (shape.kind === 'hall' ? shape.radius : 0), 'inside the arena')
-    assert.ok(run.hero.action.kind === 'dead' || waveOf(run) > 3, 'no stalled wave')
+    for (const o of [run.heroes[0], ...run.foes]) assert.ok(Number.isFinite(o.x + o.z) && Math.hypot(o.x, o.z) <= (shape.kind === 'hall' ? shape.radius : 0), 'inside the arena')
+    assert.ok(run.heroes[0].action.kind === 'dead' || waveOf(run) > 3, 'no stalled wave')
     return waveOf(run)
   })
 }

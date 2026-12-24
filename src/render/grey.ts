@@ -115,7 +115,7 @@ export const grey: World = {
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
-          fog.follow(run.hero, dt)
+          fog.follow(run.heroes, dt)
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)

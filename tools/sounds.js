@@ -135,9 +135,9 @@ export async function fight(canvas, film) {
   const tune = { ...defaultTune(), startingWave: 1 }
   const run = newRun(ARENAS.crypt, 11, tune)
   run.groups[0].t = 1e9
-  run.hero.x = 4.4
-  run.hero.z = 4.4
-  const h = run.hero
+  run.heroes[0].x = 4.4
+  run.heroes[0].z = 4.4
+  const h = run.heroes[0]
   const script = []
   let events = []
   let pipe, stage
@@ -151,7 +151,7 @@ export async function fight(canvas, film) {
   let id = 900
   const foe = (kind, r, d, more = {}) => {
     const p = there(h, r, d)
-    const f = { id: id++, group: 0, kind, ...p, vx: 0, vz: 0, facing: Math.atan2(h.x - p.x, h.z - p.z), hp: FOES[kind].hp, flash: 0, wait: 0.6, phase: r, action: { kind: 'move', t: 0 }, ...more }
+    const f = { id: id++, group: 0, kind, ...p, vx: 0, vz: 0, facing: Math.atan2(h.x - p.x, h.z - p.z), hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 0.6, phase: r, action: { kind: 'move', t: 0 }, ...more }
     run.foes.push(f)
   }
   const many = (kind, n, r, d, more) => { for (let i = 0; i < n; i++) foe(kind, r + (i % 4) * 0.75 - 1.1, d + Math.floor(i / 4) * 0.8 + (i % 2) * 0.3, more) }
@@ -196,12 +196,12 @@ export async function fight(canvas, film) {
     const all = []
     for (let k = 0; k < 1 / 60 / STEP - 1e-6; k++) {
       const aim = there(h, ...hold.aim)
-      step(run, { move: { x: 0, z: 0 }, goto: null, aim, attack: hold.attack, shoot: hold.shoot, dash: false, equip: hold.equip }, tune)
+      step(run, [{ move: { x: 0, z: 0 }, goto: null, aim, attack: hold.attack, shoot: hold.shoot, dash: false, equip: hold.equip }], tune)
       all.push(...run.events)
     }
     stage.show(all)
     const arms = { weapon: hold.equip.weapon === 'heavy' ? 'oathbreaker' : 'worn', gun: 'old' }
-    stage.draw(run, 1 / 60, { x: 0, y: 0 }, { look, arms, build: 6.24, warning: tune.warning, shake: 1, reach: tune.reach })
+    stage.draw(run, 1 / 60, { x: 0, y: 0 }, { kits: [{ look, arms }], build: 6.24, tune: { ...tune, shake: 1 } })
     await film?.(canvas, i)
     const heard = [...all, ...events]
     if (heard.length) script.push({ t: i / 60 + 1e-4, events: heard, hero: { x: h.x, z: h.z } })
@@ -218,8 +218,8 @@ export function crowd(seconds = 40, seed = 5) {
   const script = []
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
-    for (let k = 0; k < 2; k++) { run.hero.hp = 100; step(run, bot(run), tune); all.push(...run.events) }
-    if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.hero.x, z: run.hero.z } })
+    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; step(run, [bot(run)], tune); all.push(...run.events) }
+    if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z } })
   }
   return { script, seconds }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { toon } from './materials'
 import type { Piece } from './parts'
-import { lit } from './temper'
+import type { Lit } from './temper'
 
 /**
  * What a surface is made of, and how it answers light. Every piece of gear says which, so metal, cloth and glass read apart
@@ -45,12 +45,12 @@ const is = (f: Finish) => `abs(kind-${FINISHES.indexOf(f)}.)<.5`
  * Metal reflects an invented room rather than the lamps: dark below, a hard bright horizon, and light overhead. That gives each
  * plate its own bright and dark band, which slides as the hero turns. Temper polishes it.
  */
-export function worn() {
+export function worn(own: Lit) {
   const m = toon({
     grime: 0, outline: 'hero',
     vertexHead: 'attribute vec4 stuff; varying vec4 vStuff; varying vec3 vOwn;',
     vertex: 'vStuff = stuff; vOwn = position;',
-    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uBright,uGlow,uShimmer,uBurn; uniform vec3 uTint,uSeam;
+    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uBright,uGlow,uShimmer,uBurn,uMark; uniform vec3 uTint,uSeam;
       const vec3 SKY = vec3(0., .819, .574);
       float room(vec3 n){
         vec3 r = reflect(vec3(0.,0.,-1.), n);
@@ -163,7 +163,7 @@ export function worn() {
         o = mix(o, uTint*.68*uBurn*run, alight*(1. - vStuff.z)*smoothstep(.27, .15, lay)*(shiny ? .78 : .45));
         o = mix(o, (uSeam + .03)*1.6*uBurn*run, vStuff.z*alight);
       }`,
-  }, lit)
+  }, own)
   m.vertexColors = true
   return m
 }

@@ -1,6 +1,10 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'The whole Crypt is built now. Every part of the zone has something of its own, from an ossuary to a flooded stair, so you can tell where you are. The dungeon under it is darker, and going down no longer makes you wait. Fires still show the way out from anywhere.',
+  'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',
+  'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',
+  'Health bars. Anyone you have hurt shows what is left of them, and an elite has a large bar across the top.',
+  'Guns hit harder. Two pistol shots break a husk instead of three, and one from a piercing gun does it, then carries on into the next.',
   'Two new quick sword swings, each with its own way of standing ready. Pick A or B under Sword feel in the options, and say which you like.',
   'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',
   'There is a way down in the open zone now, if you spot it. It drops you into a small, hard dungeon with a prize at the end. The sign tells you what sort of prize and how hard, never which piece. Fall in there and the dive is over, but you keep everything you found.',

@@ -39,7 +39,7 @@ type Opts = {
   vertexHead?: string
   fragmentHead?: string
   normal?: string
-  /** Written to alpha for the pipeline: leaves and grass opt out of outlines with 0, and the hero gets their own with 2. */
+  /** Written to alpha for the pipeline: leaves and grass opt out of outlines with 0, a hero gets their own with `uMark`, and health bars are shown in exactly their own colours with -1. */
   outline?: false | 'hero'
   double?: boolean
 }
@@ -85,7 +85,7 @@ export function toon(o: Opts = {}, uniforms: Record<string, THREE.IUniform> = {}
         { vec3 o = gl_FragColor.rgb;
           ${o.after ?? ''}
           o = mix(o, uAbyss, smoothstep(uAbyssY.x, uAbyssY.y, vW.y));
-          gl_FragColor = vec4(o, ${o.outline === false ? '0.' : o.outline ? '2.' : '1.'}); }`)
+          gl_FragColor = vec4(o, ${o.outline === false ? '0.' : o.outline ? 'uMark' : '1.'}); }`)
   }
   // Without this, three would share one compiled program between differently patched materials.
   const key = JSON.stringify([o.albedo, o.after, o.vertex, o.vertexHead, o.fragmentHead, o.normal, o.outline, o.grime])

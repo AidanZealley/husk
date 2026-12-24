@@ -3,7 +3,7 @@ import type { Stage } from '../render/stage'
 import { kindOf, isItem } from '../profile/items'
 import { isOpen } from '../sim/area'
 import { AIR } from '../sim/finds'
-import type { Run } from '../sim/run'
+import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
 import { dist } from '../sim/math'
 import { canDescend, HOLD } from '../sim/step'
@@ -17,8 +17,8 @@ export class Signs {
   private pool: HTMLElement[] = []
   constructor(private pipe: Pipeline) {}
 
-  draw(run: Run, stage: Stage, on: boolean) {
-    this.pit(run, stage, on)
+  draw(run: Run, hero: Hero, stage: Stage, on: boolean) {
+    this.pit(run, hero, stage, on)
     const { exits } = run.area
     const all = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
@@ -37,7 +37,8 @@ export class Signs {
   }
 
   /** What a way down says of the dungeon under it, and the button that takes it. Not during a fight, which it would cover. */
-  private pit({ pit, area, hero, ...run }: Run, stage: Stage, on: boolean) {
+  private pit(run: Run, hero: Hero, stage: Stage, on: boolean) {
+    const { pit, area } = run
     const sign = $('#pit')
     const near = on && !run.fight && pit?.now.kind === 'open' && dist(area.pit!, hero) < READ && stage.shows(area.pit!)
     sign.hidden = !near
@@ -51,7 +52,7 @@ export class Signs {
       sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms and no way out until the end. Fall in there and the dive is over.`
     }
     const button = sign.querySelector('button')!
-    button.disabled = !canDescend({ pit, area, hero, ...run })
+    button.disabled = !canDescend(run, hero)
     button.style.setProperty('--held', String(Math.min(1, pit.now.held / HOLD)))
     // Beside the way down, where it hides neither that nor the hero, and never off the window.
     const [x, y] = this.pipe.locate(area.pit!.x, area.pit!.z, stage.focus)

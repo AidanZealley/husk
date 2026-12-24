@@ -20,8 +20,8 @@ const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: n
 /** An area with nobody in it but one enemy, already awake. */
 function hunt(area: Area, kind: FoeKind, from: Vec, to: Vec, elite?: true): Run {
   const run = newRun({ ...area, groups: [], exits: [], orbs: [] }, 1, tune)
-  Object.assign(run.hero, to, { hp: 1e9 })
-  run.foes = [{ ...from, id: 1, group: 0, kind, elite, vx: 0, vz: 0, facing: 0, hp: 1e9, flash: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
+  Object.assign(run.heroes[0], to, { hp: 1e9 })
+  run.foes = [{ ...from, id: 1, group: 0, kind, elite, vx: 0, vz: 0, facing: 0, hp: 1e9, full: 1e9, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
   return run
 }
 
@@ -66,7 +66,7 @@ test('every kind of enemy finds its way round walls to the hero', () => {
       const run = hunt(ZONE, kind, from, to, elite)
       const near = specOf({ kind, elite }).range + 1
       let there = false
-      for (let s = 0; s < 40 / STEP && !there; s++) { step(run, idle(), tune); there = dist(run.foes[0], run.hero) < near }
+      for (let s = 0; s < 40 / STEP && !there; s++) { step(run, [idle()], tune); there = dist(run.foes[0], run.heroes[0]) < near }
       assert.ok(there, `${kind} from ${from.x},${from.z} to ${to.x},${to.z} is stuck at ${run.foes[0].x},${run.foes[0].z}`)
     }
 })
@@ -74,13 +74,13 @@ test('every kind of enemy finds its way round walls to the hero', () => {
 test('a group sleeps until the hero is near, then wakes as one', () => {
   const run = newRun(ZONE, 1, tune)
   const f = () => run.foes.filter((o) => o.group === 0)
-  step(run, idle(), tune)
+  step(run, [idle()], tune)
   assert.equal(run.groups[0].kind, 'asleep')
   const before = f().map(({ x, z }) => [x, z])
-  for (let i = 0; i < 2 / STEP; i++) step(run, idle(), tune)
+  for (let i = 0; i < 2 / STEP; i++) step(run, [idle()], tune)
   assert.deepEqual(f().map(({ x, z }) => [x, z]), before, 'nobody stirs')
-  Object.assign(run.hero, { x: f()[0].x + 5, z: f()[0].z })
-  step(run, idle(), tune)
+  Object.assign(run.heroes[0], { x: f()[0].x + 5, z: f()[0].z })
+  step(run, [idle()], tune)
   assert.equal(run.groups[0].kind, 'awake')
   assert.ok(f().every((o) => !asleep(run, o)))
   assert.ok(run.groups.some((g) => g.kind === 'waiting'), 'the far end of the zone is not there yet')
@@ -88,39 +88,39 @@ test('a group sleeps until the hero is near, then wakes as one', () => {
 
 test('a shot from out of sight wakes a sleeping group', () => {
   const run = newRun(ZONE, 1, tune)
-  step(run, idle(), tune)
+  step(run, [idle()], tune)
   const [f] = run.foes
   run.shots.push({ id: 999, x: f.x, z: f.z, vx: 0.01, vz: 0, life: 1, from: 'pistol', hit: [] })
-  step(run, idle(), tune)
+  step(run, [idle()], tune)
   assert.equal(run.groups[f.group].kind, 'awake')
 })
 
 test('a door opens only when the room is clear, and going through it ends the run', () => {
   const run = newRun(ROOMS[0], 1, tune)
   const [door] = run.area.exits
-  Object.assign(run.hero, door.at, { hp: 1e9 })
-  for (let i = 0; i < 1 / STEP; i++) { Object.assign(run.hero, door.at); step(run, idle(), tune) }
+  Object.assign(run.heroes[0], door.at, { hp: 1e9 })
+  for (let i = 0; i < 1 / STEP; i++) { Object.assign(run.heroes[0], door.at); step(run, [idle()], tune) }
   assert.equal(run.left, null)
   run.foes = []
   run.groups[0] = { kind: 'clear' }
-  Object.assign(run.hero, door.at)
-  step(run, idle(), tune)
+  Object.assign(run.heroes[0], door.at)
+  step(run, [idle()], tune)
   assert.equal(run.left, door)
   const then = structuredClone({ ...run, events: [] })
-  step(run, idle({ attack: true }), tune)
+  step(run, [idle({ attack: true })], tune)
   assert.deepEqual({ ...run }, then, 'nothing happens after leaving')
 })
 
 test('the fallen stand up at the start, and the living cannot', () => {
   const run = newRun(ROOMS[0], 1, tune)
-  run.hero.x -= 3
-  const { x } = run.hero
-  step(run, idle({ rise: true }), tune)
-  assert.equal(run.hero.x, x)
-  run.hero.action = { kind: 'dead', t: 0 }
-  step(run, idle({ rise: true }), tune)
-  assert.equal(run.hero.x, run.area.start.x)
-  assert.equal(run.hero.hp, tune.health)
+  run.heroes[0].x -= 3
+  const { x } = run.heroes[0]
+  step(run, [idle({ rise: true })], tune)
+  assert.equal(run.heroes[0].x, x)
+  run.heroes[0].action = { kind: 'dead', t: 0 }
+  step(run, [idle({ rise: true })], tune)
+  assert.equal(run.heroes[0].x, run.area.start.x)
+  assert.equal(run.heroes[0].hp, tune.health)
 })
 
 function play(id: DiveId, seed: number) {
@@ -129,11 +129,11 @@ function play(id: DiveId, seed: number) {
   for (let dive = begin(id, seed, tune) as ReturnType<typeof onward>; dive;) {
     const run = enter(dive, tune)
     for (let i = 0; i < (15 * 60) / STEP && !run.left; i++) {
-      step(run, { ...bot(run), rise: true }, tune)
-      if (i % 120 === 0) for (const o of [run.hero, ...run.foes]) assert.ok(!planOf(run.area).solid[cellAt(planOf(run.area), o)], `${run.area.id}: in a wall at ${o.x},${o.z}`)
+      step(run, [{ ...bot(run), rise: true }], tune)
+      if (i % 120 === 0) for (const o of [run.heroes[0], ...run.foes]) assert.ok(!planOf(run.area).solid[cellAt(planOf(run.area), o)], `${run.area.id}: in a wall at ${o.x},${o.z}`)
     }
     assert.ok(run.left, `${run.area.id} was never finished`)
-    ends.push([run.area.id, run.time, run.kills, run.hero.hp, run.hero.x])
+    ends.push([run.area.id, run.time, run.kills, run.heroes[0].hp, run.heroes[0].x])
     dive = onward(dive, run)
   }
   return ends

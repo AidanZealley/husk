@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { type Frame, place } from './frame'
 import type { Joints } from './gear'
 import { additive, decal, shared } from './materials'
-import { lit, type TEMPER } from './temper'
+import type { Lit, TEMPER } from './temper'
 import { F } from './view'
 
 type Place = [joint: 'head' | 'chest' | 'hips' | 'hand' | 'foreL' | 'foreR' | 'shinL' | 'shinR', x: number, y: number, z: number]
@@ -63,29 +63,34 @@ const HEAD = 'varying float vLeft,vOwn; uniform vec3 uTint;'
  * light underfoot. The smoke and the pool are drawn before attack warnings, so those always win.
  */
 export class Shine {
-  private stars = new Pool(12, new THREE.PlaneGeometry(1, 1), additive(`${HEAD} void main(){
-      vec2 p=abs(vUv*2.-1.); float f=1.-(p.x+p.y)-9.*min(p.x,p.y);
-      if(f<0.) discard; gl_FragColor=vec4(mix(uTint*1.5+.5,vec3(2.8),step(.3,f)),1.); }`, lit),
-    `vLeft=clamp(1.-t/.42,0.,1.); float size=.42*sin(3.14*vLeft); ${FACING}`)
-  /** White-hot, then the set's own colour, then a dull ember that flickers out. */
-  private sparks = new Pool(420, new THREE.PlaneGeometry(1, 1), additive(`${HEAD} void main(){
-      float flicker=.45+.55*step(.3,h21(vec2(floor(uTime*15.),vOwn*91.)));
-      gl_FragColor=vec4(vLeft>.75?vec3(2.4):uTint*(.35+2.6*vLeft)*flicker,step(.02,vLeft)); }`, lit),
-    `float life=.7+own*1.3; vLeft=clamp(1.-t/life,0.,1.); float wander=.05+.16*t;
-      at+=vec3(sin(t*4.+own*50.)*wander,t*(.45+own*.85),cos(t*3.3+own*80.)*wander)+drift*.3*(1.-exp(-t*3.5));
-      float size=own>.85?.07:.042; ${FACING}`)
-  /** Soft and dim, with no edge or bright part, or it reads as flame. */
-  private smoke = new Pool(44, new THREE.PlaneGeometry(2, 2), decal(`${HEAD} void main(){
-      vec2 p=vUv*2.-1.; float f=smoothstep(1.,0.,length(p)), n=fbm(p*1.7+vOwn*60.+vec2(0.,-uTime*.25));
-      gl_FragColor=vec4(uTint*.3+.03, min(.8,f*smoothstep(.2,.7,n)*1.5)*vLeft); }`, lit),
-    `float life=2.+own; vLeft=clamp(1.-t/life,0.,1.)*min(1.,t*4.);
-      at+=uU*t*(.24+.2*own)+drift*.14*(1.-exp(-t*3.)); float size=.3+.42*sqrt(max(0.,t)); ${FACING}`)
-  private pool = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI / 2), additive(`uniform vec3 uTint; uniform float uPool; void main(){
-      float r=length(vP.xz)/1.9, a=atan(vP.x,vP.z);
-      float rays=smoothstep(.35,.9,vn(vec2(a*3.2+uTime*.35,r*2.-uTime*.5)));
-      gl_FragColor=vec4(uTint*1.1,(1.-r)*(.35+.65*rays)*uPool); }`, lit))
+  private stars: Pool
+  private sparks: Pool
+  private smoke: Pool
+  private pool: THREE.Mesh
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Object3D, lit: Lit) {
+    this.stars = new Pool(12, new THREE.PlaneGeometry(1, 1), additive(`${HEAD} void main(){
+        vec2 p=abs(vUv*2.-1.); float f=1.-(p.x+p.y)-9.*min(p.x,p.y);
+        if(f<0.) discard; gl_FragColor=vec4(mix(uTint*1.5+.5,vec3(2.8),step(.3,f)),1.); }`, lit),
+      `vLeft=clamp(1.-t/.42,0.,1.); float size=.42*sin(3.14*vLeft); ${FACING}`)
+    /** White-hot, then the set's own colour, then a dull ember that flickers out. */
+    this.sparks = new Pool(420, new THREE.PlaneGeometry(1, 1), additive(`${HEAD} void main(){
+        float flicker=.45+.55*step(.3,h21(vec2(floor(uTime*15.),vOwn*91.)));
+        gl_FragColor=vec4(vLeft>.75?vec3(2.4):uTint*(.35+2.6*vLeft)*flicker,step(.02,vLeft)); }`, lit),
+      `float life=.7+own*1.3; vLeft=clamp(1.-t/life,0.,1.); float wander=.05+.16*t;
+        at+=vec3(sin(t*4.+own*50.)*wander,t*(.45+own*.85),cos(t*3.3+own*80.)*wander)+drift*.3*(1.-exp(-t*3.5));
+        float size=own>.85?.07:.042; ${FACING}`)
+    /** Soft and dim, with no edge or bright part, or it reads as flame. */
+    this.smoke = new Pool(44, new THREE.PlaneGeometry(2, 2), decal(`${HEAD} void main(){
+        vec2 p=vUv*2.-1.; float f=smoothstep(1.,0.,length(p)), n=fbm(p*1.7+vOwn*60.+vec2(0.,-uTime*.25));
+        gl_FragColor=vec4(uTint*.3+.03, min(.8,f*smoothstep(.2,.7,n)*1.5)*vLeft); }`, lit),
+      `float life=2.+own; vLeft=clamp(1.-t/life,0.,1.)*min(1.,t*4.);
+        at+=uU*t*(.24+.2*own)+drift*.14*(1.-exp(-t*3.)); float size=.3+.42*sqrt(max(0.,t)); ${FACING}`)
+    this.pool = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI / 2), additive(`uniform vec3 uTint; uniform float uPool; void main(){
+        float r=length(vP.xz)/1.9, a=atan(vP.x,vP.z);
+        float rays=smoothstep(.35,.9,vn(vec2(a*3.2+uTime*.35,r*2.-uTime*.5)));
+        gl_FragColor=vec4(uTint*1.1,(1.-r)*(.35+.65*rays)*uPool); }`, lit))
+
     // Attack warnings are at 0.
     for (const [m, order] of [[this.pool, -2], [this.smoke.mesh, -1], [this.sparks.mesh, 4], [this.stars.mesh, 4]] as const) {
       m.frustumCulled = false

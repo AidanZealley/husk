@@ -92,7 +92,7 @@ export class Showcase {
   private fresh() {
     const run = newRun({ ...ARENAS[this.place], groups: [] }, 1, TUNE)
     const { x, z } = HOMES[this.place]
-    Object.assign(run.hero, { x, z, facing: this.facing })
+    Object.assign(run.heroes[0], { x, z, facing: this.facing })
     return run
   }
 
@@ -122,12 +122,12 @@ export class Showcase {
     const { run } = this
     if (this.doing === 'stand') {
       if (this.turning && !this.held) this.facing += dt * 0.5
-      Object.assign(run.hero, { facing: this.facing, loadout })
+      Object.assign(run.heroes[0], { facing: this.facing, loadout })
       return { run, events: [] }
     }
     const events: RunEvent[] = []
     for (let n = Math.round(dt / STEP); n > 0; n--) {
-      step(run, { ...this.press(run, loadout), equip: loadout }, TUNE)
+      step(run, [{ ...this.press(run, loadout), equip: loadout }], TUNE)
       events.push(...run.events)
       this.clock += STEP
     }
@@ -135,7 +135,7 @@ export class Showcase {
   }
 
   /** What the player presses: a lap of the room, or a whole chain, a few shots and a walk back to the middle. */
-  private press({ hero }: Run, { weapon }: Loadout): Input {
+  private press({ heroes: [hero] }: Run, { weapon }: Loadout): Input {
     const home = HOMES[this.place]
     const input: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
     if (this.doing === 'run') {
@@ -167,7 +167,7 @@ export class Showcase {
   }
 
   view(close: boolean): View {
-    const { x, z } = this.run.hero
+    const { x, z } = this.run.heroes[0]
     return { at: new THREE.Vector3(x, MIDDLE + (close ? this.lift : 0), z), height: this.frame(close).height }
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
-import type { Hero } from '../sim/run'
+import { type Hero, stands } from '../sim/run'
 import { GUNS, type Swing, WEAPONS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
@@ -11,7 +11,7 @@ import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Moti
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
-import { lit, temper, TEMPER } from './temper'
+import { type Lit, temper, TEMPER } from './temper'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { AIM, beatAt, type Channel, CHANNELS, isArms, liftAt, type Move, type Pose, type Ready, RECOIL, REST, strike, timeAt } from './swings'
 import type { Threat } from './threat'
@@ -93,7 +93,8 @@ export class HeroView {
   /** The swing being drawn, and the pose it set off from. */
   private from: { act: Hero['action'] | null; pose: Pose } = { act: null, pose: { ...REST } }
 
-  constructor(scene: THREE.Scene) {
+  /** `own` holds what this hero's temper sets. `lamp` is whether they carry a light: only one hero may, because the number of lights has to stay the same. */
+  constructor(scene: THREE.Object3D, private own: Lit, lamp = true) {
     scene.add(this.root)
     for (const n of JOINTS) Object.assign(this.joints[n].userData, { part: n, limb: /^(thigh|shin|upper|fore)/.test(n) })
     for (const [x, z, yaw] of [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const) {
@@ -119,7 +120,7 @@ export class HeroView {
       scene.add(m)
       return m
     }
-    this.figure = add(worn())
+    this.figure = add(worn(own))
     this.figure.castShadow = this.figure.receiveShadow = true
     this.figure.renderOrder = 2
     this.outline = add(new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(v(0, 1, 0), 0)] }))
@@ -144,8 +145,8 @@ export class HeroView {
 
     this.light = new THREE.PointLight('#ffffff', 1.8, 5, 1.5)
     this.light.position.set(0.4, 1.5, 1.2)
-    this.root.add(this.light)
-    this.shine = new Shine(scene)
+    if (lamp) this.root.add(this.light)
+    this.shine = new Shine(scene, own)
     this.wear(PLAIN, FIRST_ARMS)
   }
 
@@ -199,8 +200,8 @@ export class HeroView {
     this.outline.material.color.set(colors.tint).multiplyScalar(0.55)
     for (const g of this.ghosts) g.mesh.material.color.set(colors.tint)
     this.trail.material.uniforms.c.value.set(glowsOf(arms).weapon)
-    this.finery = temper(look.level, colors.tint, colors.aura)
-    this.light.color.copy(lit.uTint.value)
+    this.finery = temper(look.level, colors.tint, colors.aura, this.own)
+    this.light.color.copy(this.own.uTint.value)
     this.light.intensity = this.finery.lamp
     this.cape.wear(cloak)
     this.shoulders = cloak.width
@@ -232,7 +233,8 @@ export class HeroView {
     return out
   }
 
-  pose(hero: Hero, t: number, dt: number, reachTo: number, threat = SAFE) {
+  /** Someone `gone` is not to be seen. Only the figure goes, because the light they carry has to stay. */
+  pose(hero: Hero, t: number, dt: number, reachTo: number, threat = SAFE, gone = false) {
     const act = hero.action
     const { weapon } = hero.loadout
     const stance = stanceOf(weapon)
@@ -312,7 +314,7 @@ export class HeroView {
     } else if (act.kind === 'hurt') {
       ease = arms = 40
       Object.assign(want, stance.hurt)
-    } else if (act.kind === 'dead') {
+    } else if (act.kind === 'down' || act.kind === 'dead') {
       // Down to the knees, a pause, then over.
       ease = arms = 9
       const kneel = smooth(span(act.t, 0, 0.35))
@@ -351,8 +353,8 @@ export class HeroView {
     }
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
-    this.figure.visible = this.outline.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
-    this.shine.update(hero, this.joints, this.size.f, act.kind === 'dead' ? TEMPER[1] : this.finery, dt)
+    this.figure.visible = this.outline.visible = !gone && (!stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4)
+    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt)
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5 * this.size.f.torso, -0.2 * this.size.f.deep).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)

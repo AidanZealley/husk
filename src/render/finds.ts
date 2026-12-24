@@ -58,7 +58,7 @@ export class Finds {
     let n = 0
     run.finds.forEach(({ now, item }, i) => {
       if (now.kind !== 'lying' || n === MOST || !shows(now)) return
-      const up = Math.min(1, now.t / AIR)
+      const up = Math.max(0, Math.min(1, now.t / AIR))
       const { prize } = run.area.finds[i]
       // Thrown up and over once, then it hangs there, turning a little from side to side so that it is not taken for scenery.
       const y = 0.95 + Math.sin(up * Math.PI) * 1.5 - (1 - up) * 0.4 + (up === 1 ? Math.sin(time * 3 + i) * 0.08 : 0)

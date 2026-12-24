@@ -122,9 +122,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
  */
 export const GUNS: Record<GunId, Gun> = {
   /** Fired on the move, straight away, at whatever is close. */
-  pistol: { name: 'Pistol', gap: 1, fires: 0, cost: 1, pace: 0.8, speed: 24, life: 0.45, spread: 0.035, muzzle: 0.9, damage: 1, push: 3, stop: 0, kick: 0, pierce: 0 },
+  pistol: { name: 'Pistol', gap: 1, fires: 0, cost: 1, pace: 0.8, speed: 24, life: 0.45, spread: 0.035, muzzle: 0.9, damage: 1.5, push: 3, stop: 0, kick: 0, pierce: 0 },
   /** Steady fire that carries across the room and through the first enemy. */
-  piercer: { name: 'Piercing gun', gap: 1.8, fires: 0.1, cost: 1, pace: 0.55, speed: 34, life: 0.55, spread: 0.012, muzzle: 1.2, damage: 1.5, push: 4.5, stop: 0.35, kick: 1.2, pierce: 1 },
+  piercer: { name: 'Piercing gun', gap: 1.8, fires: 0.1, cost: 1, pace: 0.55, speed: 34, life: 0.55, spread: 0.012, muzzle: 1.2, damage: 3, push: 4.5, stop: 0.35, kick: 1.2, pierce: 1 },
   /** A slow shell that drops where the player points and throws everything around it. */
   mortar: { name: 'Mortar', gap: 6, fires: 0.22, cost: 4, pace: 0.35, speed: 0, life: 0.5, spread: 0, muzzle: 1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }

@@ -1,6 +1,7 @@
 import { type Area, type Exit } from './area.ts'
 import type { Grade } from './dungeon.ts'
-import type { Vec } from './math.ts'
+import { dist, type Vec } from './math.ts'
+import { contain, HERO_SIZE } from './space.ts'
 import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
 import { type GunId, type Loadout, STARTER, type WeaponId } from './weapons.ts'
@@ -32,6 +33,9 @@ export type HeroAction =
   | { kind: 'shoot'; t: number; live: boolean }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
+  /** On the floor for `t` seconds, while the others do harm to save them: `done` so far, of the `need` that gets them up. */
+  | { kind: 'down'; t: number; done: number; need: number }
+  /** Out of the run for `t` seconds. */
   | { kind: 'dead'; t: number }
 
 export type Hero = Vec & {
@@ -43,6 +47,10 @@ export type Hero = Vec & {
   loadout: Loadout
   strength: Strength
   action: HeroAction
+  /** Seconds of hit pause left for this hero alone. */
+  held: number
+  /** Whether finds come to them. A hero who does not gather leaves them for the others. */
+  gathers: boolean
   /** Seconds of safety left after being hit. */
   safe: number
   dashWait: number
@@ -66,7 +74,13 @@ export type Foe = Vec & {
   vz: number
   facing: number
   hp: number
+  /** The health it came with. */
+  full: number
   flash: number
+  /** Seconds of hit pause left for this enemy alone. */
+  held: number
+  /** The hero it is after, by their place in the run. */
+  quarry: number
   /** Time until this foe may attack again. */
   wait: number
   phase: number
@@ -76,7 +90,7 @@ export type Foe = Vec & {
   /** The enemies a choir is singing to. Only a choir has this. */
   holds?: number[]
 }
-export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** Enemies a shot has already gone through. */ hit?: number[] }
+export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
@@ -95,12 +109,13 @@ export type LyingFind = Find & {
 export type Pit = { grade: Grade; now: { kind: 'open'; /** Seconds that going down has been held. */ held: number } | { kind: 'spent' } }
 
 /** What a fight began with. */
-export type Fight = Vec & {
-  /** The least the hero has had since. */
-  hp: number
-  ammo: number
+export type Fight = {
+  /** Where each hero stood, and the least they have had since. */
+  heroes: (Vec & { hp: number; ammo: number })[]
   /** Anything with this number or a later one came after it began. */
   from: number
+  /** How many times a hero has gone down in it. */
+  falls: number
 }
 
 /** How far a group of enemies has got. `wave` counts from 1. */
@@ -117,30 +132,38 @@ export type GroupState =
 /** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a gun bolt, an explosion, or a bloat bursting. */
 export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt' | 'blast' | 'burst'
 
+/** Who did it, or whom it happened to, by their place in the run. */
+type Who = { hero: number }
+/** A blow, by a hero or by an enemy that burst. */
+type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number }
+
 export type RunEvent = Vec &
   (
     /** The press, then the moment the weapon comes through. */
-    | { type: 'swing' | 'sweep'; weapon: WeaponId; n: number; facing: number }
-    | { type: 'slam' | 'blast'; size: number }
-    | { type: 'shot'; gun: GunId; facing: number }
-    | { type: 'hit'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
-    | { type: 'kill'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
+    | ({ type: 'swing' | 'sweep'; weapon: WeaponId; n: number; facing: number } & Who)
+    | ({ type: 'slam' | 'blast'; size: number } & Who)
+    | ({ type: 'shot'; gun: GunId; facing: number } & Who)
+    | ({ type: 'hit' } & Struck)
+    /** `held` is how long the body hangs in its hit pause, since it is no longer in the run to count that itself. */
+    | ({ type: 'kill'; held: number } & Struck)
     /** A blow stopped by a shield, and one that knocked it aside. */
-    | { type: 'block' | 'break'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
-    | { type: 'dash' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
+    | ({ type: 'block' | 'break' } & Struck)
+    /** A blow that fells a hero leaves them `down` or, with nobody to save them, `dead`. `lost` is when nobody did in time, and `up` is back on their feet. */
+    | ({ type: 'dash' | 'empty' | 'heal' | 'down' | 'dead' | 'lost' | 'up' } & Who)
+    | { type: 'spark' | 'cast' | 'rise' }
     /** An enemy whose choir just died. */
     | { type: 'snap' }
     /** An elite is on its way. */
     | { type: 'omen' }
-    | { type: 'hurt'; dx: number; dz: number }
+    | ({ type: 'hurt'; dx: number; dz: number } & Who)
     | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
     | { type: 'leave' | 'descend' }
-    /** Something springs from a body, and the hero picks something up. */
+    /** Something springs from a body, and a hero picks something up. */
     | { type: 'drop'; prize?: true }
-    | ({ type: 'find'; prize?: true } & Find)
+    | ({ type: 'find'; prize?: true } & Find & Who)
   )
 
 /** The whole state of a run. `step` is its only writer. */
@@ -149,18 +172,19 @@ export type Run = {
   area: Area
   rng: number
   time: number
-  /** Remaining freeze on impact. */
-  freeze: number
   /** One for each of the area's groups, in the same order. */
   groups: GroupState[]
-  /** Null while nobody is after the hero. */
+  /** Null while nobody is after anyone. */
   fight: Fight | null
   pit: Pit | null
   /** The way out that was taken, or down into the dungeon. Nothing happens after that. */
   left: Exit | 'down' | null
   kills: number
+  /** How many times someone may still die. Shared by everyone. */
+  lives: number
   nextId: number
-  hero: Hero
+  /** One input of every step belongs to each, in this order, which never changes. */
+  heroes: Hero[]
   foes: Foe[]
   shots: Shot[]
   orbs: Orb[]
@@ -172,14 +196,47 @@ export type Run = {
 
 export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
+const newHero = (at: Vec, tune: Tune, loadout: Loadout): Hero => ({
+  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout, strength: NO_GEAR,
+  action: { kind: 'free' }, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
+})
+/** Adds a hero beside the first. Only before the first step, because every machine has to agree on who is there. */
+export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'gathers'>> = {}) {
+  const at = { x: run.heroes[0].x - 1.2, z: run.heroes[0].z + 1.2 }
+  contain(at, HERO_SIZE, run.area)
+  run.heroes.push({ ...newHero(at, tune, loadout), ...more })
+  return run
+}
+
+/** Brings everyone into a new area as they left the last one. Nobody leaves one while someone is down, but the dead come along and wait on. */
+export function carry(run: Run, { lives, heroes }: Run) {
+  run.lives = lives
+  run.heroes.forEach((h, i) => {
+    const { hp, ammo, action } = heroes[i]
+    Object.assign(h, { hp, ammo }, action.kind === 'dead' && { action: { ...action } })
+  })
+  return run
+}
+
+/** Whether a hero is on their feet, neither down nor dead. */
+export const stands = ({ action }: Hero) => action.kind !== 'down' && action.kind !== 'dead'
+/** How long someone who is down can still be saved, or someone dead is still gone. */
+export const secondsLeft = ({ action }: Hero, tune: Tune) =>
+  action.kind === 'down' ? Math.max(0, tune.secondsDown - action.t) : action.kind === 'dead' ? Math.max(0, tune.secondsDead - action.t) : 0
+/** Whether the delve is lost: the last life is gone, or nobody is left standing. */
+export const isOver = (run: Run) => run.lives <= 0 || !run.heroes.some(stands)
+/** The one nearest to a point, of those that will do. */
+export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean = () => true): T | null {
+  let best: T | null = null
+  for (const o of all) if (fits(o) && (!best || dist(o, p) < dist(best, p))) best = o
+  return best
+}
+
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Find[] = []): Run {
   return {
-    seed, area, rng: seed, time: 0, freeze: 0, fight: null, pit: null, left: null, kills: 0, nextId: 1,
+    seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
-    hero: {
-      ...area.start, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout, strength: NO_GEAR,
-      action: { kind: 'free' }, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
-    },
+    heroes: [newHero(area.start, tune, loadout)],
     foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
     finds: finds.map((f, i) => {
       const { after, at } = area.finds[i]

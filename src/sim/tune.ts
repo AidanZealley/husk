@@ -31,7 +31,25 @@ export const TUNING = {
     warning: [0.9, 0.5, 2],
     enemyDamage: [1, 0, 3],
     crowd: [1.4, 0.4, 3],
+    /** How many may attack one hero at once. */
     attackers: [4, 1, 8],
+    /** Multiplies the health of elites. */
+    eliteHealth: [1, 0.5, 4],
+  },
+  /** Only for a dive with a partner. The first two multiply the sliders above, and take effect from the next wave. */
+  'Partner': {
+    partnerCrowd: [2, 1, 2],
+    partnerElites: [2, 1, 3],
+    /** The chance it dodges an attack it could, and how soon it strikes again. A careful bot has 0.9. */
+    partnerSkill: [0.55, 0, 1],
+    /** How long a fallen hero can still be saved. */
+    secondsDown: [20, 5, 40],
+    /** The harm the other has to do to save them, where harm to an elite counts five times. Half as much again for each fall before it in the same fight. */
+    harmToSave: [110, 20, 300],
+    /** How long the dead are gone. */
+    secondsDead: [5, 2, 60],
+    /** How many deaths the two of them have between them. Takes effect on the next delve. */
+    lives: [3, 1, 6],
   },
   'Controller': {
     /** How far a stick moves before it counts. */
@@ -45,3 +63,6 @@ export type Tune = Record<TuneKey, number>
 
 export const defaultTune = () =>
   Object.fromEntries(Object.values(TUNING).flatMap((g) => Object.entries(g).map(([k, v]) => [k, v[0]]))) as Tune
+
+/** The numbers for a dive with a partner. The simulation only ever sees the result, so it never asks which kind of dive it is in. */
+export const together = (t: Tune): Tune => ({ ...t, crowd: t.crowd * t.partnerCrowd, eliteHealth: t.eliteHealth * t.partnerElites })

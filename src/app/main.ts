@@ -4,16 +4,17 @@ import { equipped, everything, type Find, gainOf, newProfile, type Profile, type
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render/gear'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
-import { Stage } from '../render/stage'
+import { type Kit, Stage } from '../render/stage'
 import type { Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
 import { begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
+import { makePartner } from '../sim/partner'
 import type { DiveId } from '../sim/places'
-import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
+import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
-import { defaultTune } from '../sim/tune'
+import { defaultTune, together } from '../sim/tune'
 import { trial } from '../sim/weapons'
 import { Bag } from './bag'
 import { Controls } from './input'
@@ -21,6 +22,7 @@ import { Menu, type Way } from './menu'
 import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { openSave, Save } from './save'
+import { Marks } from './marks'
 import { loadSettings, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
@@ -39,6 +41,13 @@ const log = new FrameLog()
 const portrait = new Portrait(canvas)
 const signs = new Signs(pipe)
 
+/** Which of the run's heroes the player is. The simulation never asks, so only the page and what it draws know. */
+const ME = 0
+const me = () => run.heroes[ME]
+const marks = new Marks(pipe, ME)
+/** What the partner wears. Pale steel, against the browns and reds of what is found. */
+const PARTNER = outfit('warden')
+
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
 let mode: Mode = 'title'
 /** What is owned, and the only thing that writes it down. Null until this tab holds the save, and nothing can be played before that. */
@@ -55,6 +64,10 @@ let stand = false
 let run: Run
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
+/** Plays the second hero. While there is one, every run of the dive is made for two. */
+let partner: ReturnType<typeof makePartner> | null = null
+/** The numbers this dive is played by. */
+const rules = () => (partner ? together(settings.tune) : settings.tune)
 
 /** What tools have put on the hero, over what the profile shows. */
 let costume: { look?: Look; arms?: Arms } = {}
@@ -80,33 +93,39 @@ function offer() {
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing' && mode !== 'bag') sound.play(heard, run.hero)
+  if (mode !== 'title' && mode !== 'testing' && mode !== 'bag') sound.play(heard, stage.seen(run))
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
+  partner = null
   play(newRun(ARENAS[settings.arena], seed, settings.tune, classesOf(gear().arms)), null)
   setMode(next)
 }
 /** Starts a new dive, which gives up one still in progress. What was found on it is long in the bag. A bot may `dare` the dungeon. */
-function descend(id: DiveId, botSkill?: number, dare = false) {
+function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
   const seed = freshSeed()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
+  partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
   falls = []
-  const next = begin(id, seed, settings.tune, settings.grade)
+  const next = begin(id, seed, rules(), settings.grade)
   record({ type: 'begin', dive: next })
   delve(next)
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
-function delve(next: Dive) {
-  play(enter(next, settings.tune, classesOf(gear().arms), profile().dive?.found), next)
+function delve(next: Dive, from?: Run) {
+  const run = enter(next, rules(), classesOf(gear().arms), profile().dive?.found)
+  // The partner comes along as they are, but what is found is the player's.
+  if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
+  if (partner && from) carry(run, from)
+  play(run, next)
   setMode('playing')
 }
 /** Back to where a dive was left, after the page was closed. */
 function carryOn() {
   const at = profile().dive?.at
   if (!at) return
-  bot = null
+  bot = partner = null
   falls = []
   delve(at)
 }
@@ -115,30 +134,34 @@ function play(next: Run, of: Dive | null) {
   run = next
   dive = of
   controls.release()
-  openWorld(run.area.world)
-  stage.enter(run.area, run.hero)
+  openWorld(run.area.world, run.heroes.length)
+  stage.enter(run.area, me())
   if (dive) ui.banner(run.area.name)
 }
-/** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. */
+/** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. A dive with a partner is not kept. */
 function keep() {
-  if (dive && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune) })
+  if (dive && !partner && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune, ME) })
 }
-addEventListener('pagehide', keep)
+/** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
+function abandon() {
+  if (partner && profile().dive) record({ type: 'end' })
+}
+addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: profile().dive?.found.map((f) => f.item), bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: profile().dive?.found.map((f) => f.item), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
 function leave() {
-  const next = dive && onward(dive, run)
+  const next = dive && onward(dive, run, ME)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
-    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(run.hero.hp), bot: !!bot })
+    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
     record({ type: 'enter', dive: next })
     ui.fade()
-    return delve(next)
+    return delve(next, run)
   }
   ui.tell('#done', run, sum())
   finish('home')
@@ -148,11 +171,11 @@ const total = () => ({ time: Math.round((dive?.time ?? 0) + run.time), kills: (d
 const loot = (find: Find) => ({ find, gain: gainOf(profile(), find) })
 const sum = () => ({ ...total(), falls: falls.length, found: dive ? (profile().dive?.found ?? []).map(loot) : [] })
 /** Falling in the open only costs a walk for now, so that a whole dive can be tried out. */
-const canStand = () => !!dive && !isMortal(dive)
+const canStand = () => !!dive && !partner && !isMortal(dive)
 function setMode(next: Mode) {
   mode = next
   controls.release()
-  ui.mode(next, run, canStand())
+  ui.mode(next, run, canStand(), !!partner)
 }
 
 /** What the bag was opened over, and closes back onto. */
@@ -165,20 +188,20 @@ function openBag() {
 }
 const closeBag = () => setMode(under)
 
-function openWorld(id: Run['area']['world']) {
-  if (stage.id === id) return
+function openWorld(id: Run['area']['world'], heroes: number) {
+  if (stage.id === id && stage.heroes === heroes) return
   stage.dispose()
-  stage = new Stage(pipe, id, hear)
+  stage = new Stage(pipe, id, hear, { heroes, me: ME })
 }
 
 const ui: UI = new UI(settings, {
   carryOn: () => { sound.start(); carryOn() },
   begin: () => { sound.start(); start('playing') },
-  descend: (id) => { sound.start(); descend(id) },
-  again: () => (dive ? descend(dive.id) : start('playing')),
+  descend: (id, beside) => { sound.start(); descend(id, beside) },
+  again: () => (dive ? descend(dive.id, !!partner) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
-  title: () => start('title', 0.95),
-  resume: () => { if (run.hero.action.kind !== 'dead') setMode('playing') },
+  title: () => { abandon(); start('title', 0.95) },
+  resume: () => { if (!isOver(run)) setMode('playing') },
   bag: openBag,
   leave: closeBag,
   change() {
@@ -201,7 +224,7 @@ const ui: UI = new UI(settings, {
       pipe.setRows(r)
       start('testing', 1)
       Object.assign(run.groups[0], { wave: 9 })
-      run.hero.hp = 1e6
+      me().hp = 1e6
     }, (t) => ui.busy(t))
     Object.assign(settings, { arena, rows, tune })
     pipe.setRows(rows)
@@ -210,7 +233,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.combat, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, feel: settings.feel, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.combat, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, feel: settings.feel, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record)
 controls.holds($('#pit button'))
@@ -221,7 +244,7 @@ const opened = (showroom ? Promise.resolve(new Save(null, everything(showroom)))
   save = s
   offer()
   // The first button could not take focus while it was off.
-  if (mode === 'title') ui.mode(mode, run, canStand())
+  if (mode === 'title') ui.mode(mode, run, canStand(), !!partner)
   ui.busy('')
 })
 setTimeout(() => { if (!save) ui.busy('Husk is open in another tab. Close it to play here.') }, 600)
@@ -280,7 +303,7 @@ function frame(now: number) {
   owed -= steps
   advance(steps)
   draw(dt)
-  ui.hud(run, settings.tune)
+  ui.hud(run, me(), settings.tune)
   log.add(ms, performance.now() - began)
 }
 // A new size clears the picture.
@@ -289,10 +312,13 @@ addEventListener('resize', () => { if (away()) draw(0) })
 function draw(dt: number) {
   const { build, tune } = settings
   const { look, arms } = gear()
-  const opts = { look, arms, build, warning: tune.warning, shake: tune.shake, reach: tune.reach }
-  if (mode === 'bag') stage.draw(portrait.run(run, arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(bag.hole()) })
-  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(run) : null })
-  signs.draw(run, stage, mode === 'playing' || mode === 'paused')
+  const kits: Kit[] = [{ look, arms }, PARTNER]
+  const opts = { kits, build, tune }
+  if (mode === 'bag') stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(bag.hole()) })
+  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
+  const on = mode === 'playing' || mode === 'paused'
+  signs.draw(run, me(), stage, on)
+  marks.draw(run, stage, tune, on)
 }
 
 function advance(steps: number) {
@@ -300,17 +326,20 @@ function advance(steps: number) {
   const { arms, strength } = gear()
   const events: RunEvent[] = []
   for (let i = 0; i < steps && !run.left; i++) {
-    step(run, { ...(bot ? bot(run) : controls.read(run, stage.focus, settings)), equip: classesOf(arms), strength, rise: stand }, settings.tune)
+    const inputs: Input[] = [{ ...(bot ? bot(run) : controls.read(run, me(), stage.focus, settings)), equip: classesOf(arms), strength, rise: stand }]
+    // As strong as the player, so that finding better gear does not leave them behind.
+    if (partner) inputs.push({ ...partner(run), strength })
+    step(run, inputs, rules())
     stand = false
     events.push(...run.events)
   }
   stage.show(events)
   if (mode === 'testing') return
   if (mode === 'title') {
-    if (run.hero.action.kind === 'dead' && run.hero.action.t > 2) start('title', 0.95)
+    if (lost(2)) start('title', 0.95)
     return
   }
-  hear(...events)
+  hear(...events.filter((e) => audible(e)).map((e) => (e.type === 'up' ? { ...e, type: 'heal' as const } : e.type === 'down' || e.type === 'lost' ? { ...e, type: 'dead' as const } : e)))
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
     if (e.type === 'find' && isItem(e.item)) {
@@ -320,17 +349,22 @@ function advance(steps: number) {
       if (e.prize) ui.won(got)
       else ui.found(got)
     }
-    if (e.type === 'dead' && dive) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
-    if (e.type === 'hurt' || e.type === 'dead') ui.hurt()
+    if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === ME) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
+    if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === ME) ui.hurt()
+    if (e.type === 'lost' && !isOver(run)) ui.banner(`${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }
-  if (events.some((e) => e.type === 'dead')) {
+  if (isOver(run) && events.some((e) => e.type === 'dead' || e.type === 'lost')) {
     ui.tell('#dead', run, sum())
-    if (dive && isMortal(dive)) finish('fell')
+    if (dive && !canStand()) finish('fell')
   }
   if (events.some((e) => e.type === 'clear' || e.type === 'hurt' || e.type === 'dead')) keep()
-  if (mode === 'playing' && run.hero.action.kind === 'dead' && run.hero.action.t > 1.1) setMode('dead')
+  if (mode === 'playing' && lost(1.1)) setMode('dead')
   if (mode === 'playing' && run.left) leave()
 }
+/** Whether it has been over for this long. Whoever died last ended it. */
+const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
+/** What someone else presses is not worth hearing, only what comes of it. */
+const audible = (e: RunEvent) => !('hero' in e) || e.hero === ME || e.hero === undefined || !['swing', 'empty', 'dash', 'heal', 'hurt'].includes(e.type)
 /** Where a point on the floor is in the window, for tools/poses.mjs. */
 const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
 /** Steps the game by hand and draws the result, for tools/poses.mjs. Without an input, the bot plays. No seconds at all redraws the same moment. */
@@ -339,7 +373,7 @@ function film(input: Input | null, seconds: number, fresh = false) {
   if (!seconds) return draw(STEP)
   const n = Math.max(1, Math.round(seconds / STEP))
   for (let i = 0; i < n; i++) {
-    step(run, input ?? bot!(run), settings.tune)
+    step(run, [input ?? bot!(run)], settings.tune)
     stage.show(run.events)
     if (i % 2 || i === n - 1) draw(n === 1 ? STEP : STEP * 2)
   }
@@ -348,24 +382,24 @@ function film(input: Input | null, seconds: number, fresh = false) {
 const wear = (more: typeof costume) => { costume = { ...costume, ...more } }
 let posed = ''
 /** Draws the hero on show for long enough that the cloak settles and any smoke rises, for tools/gear.mjs. */
-function exhibit(worn: typeof costume, facing: number, close: boolean, doing: Partial<Run['hero']> = {}) {
+function exhibit(worn: typeof costume, facing: number, close: boolean, doing: Partial<Hero> = {}) {
   wear(worn)
   // The same pose seen from another distance is already settled.
   const pose = JSON.stringify([worn, facing, doing])
   const settled = pose === posed
   posed = pose
-  portrait.run(run, gear().arms, 0)
+  portrait.run(run, me(), gear().arms, 0)
   const view = portrait.view(close ? 4.9 : PLAY_HEIGHT)
   const { look, arms } = gear()
   pipe.zoom(view.height)
   stage.focus.copy(view.at)
   for (let i = settled ? 39 : 0; i < 40; i++) {
     portrait.facing = facing
-    const still = portrait.run(run, arms, 0)
+    const still = portrait.run(run, me(), arms, 0)
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
-    if (!i) still.hero.x += 50
-    Object.assign(still.hero, doing)
-    stage.draw(still, 0.05, { x: 0, y: 0 }, { look, arms, build: settings.build, warning: 1, shake: 0, reach: 1, view })
+    if (!i) still.heroes[0].x += 50
+    Object.assign(still.heroes[0], doing)
+    stage.draw(still, 0.05, { x: 0, y: 0 }, { kits: [{ look, arms }], build: settings.build, tune: { ...settings.tune, warning: 1, shake: 0, reach: 1 }, view })
   }
 }
 if (!location.search.includes('film')) {
@@ -385,4 +419,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean) => opened.then(() => descend(id, skill, dare)), progress: () => dive, advance, arithmetic } })
+Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, advance, arithmetic } })

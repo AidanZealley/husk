@@ -37,6 +37,19 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #signs .shut { color: var(--dim) }
 #signs .find { color: var(--found) }
 
+/* Over a hero who is not the player, or anyone who is down: their health, or how long until they are up. At the edge of the window with an arrow when out of sight. */
+#marks > div { position: fixed; left: 0; top: 0; display: grid; justify-items: center; pointer-events: none }
+#marks p { width: max-content; padding: 0 8px 3px; line-height: 1.05; background: #0b0814c8 }
+#marks p:empty { display: none }
+#marks span { width: 78px; height: 9px; background: #0b0814d0; box-shadow: 0 0 0 3px #0b0814 }
+#marks i { display: block; height: 100%; background: var(--of); box-shadow: inset 0 -3px #0004 }
+#marks strong { padding: 0 8px; font-size: 40px; line-height: .9; color: var(--ink); background: #0b0814c8 }
+#marks strong:empty, #marks .away p { display: none }
+#marks .down span { width: 120px; height: 14px }
+#marks b { display: none; position: absolute; width: 0; height: 0; left: calc(50% - 10px); top: calc(50% - 13px); border: 13px solid transparent; border-left: 20px solid var(--of); border-right: 0; transform: rotate(var(--turn)) translateX(56px) }
+#marks .down b { border-left-color: var(--ink); transform: rotate(var(--turn)) translateX(74px) }
+#marks .away b { display: block }
+
 /* A way down into a dungeon. Only its button can be pressed, so it never gets in the way of a blow. */
 #pit { position: fixed; left: 0; top: 0; width: 330px; display: grid; justify-items: center; gap: 6px; padding: 10px 14px 12px; text-align: center; line-height: 1.05; background: #0b0814e0; pointer-events: none }
 #pit[hidden], [data-mode=paused] #pit { display: none }
@@ -72,6 +85,22 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #hp { width: 300px; height: 24px; background: #0b0814d0; position: relative; box-shadow: 0 0 0 4px #0b0814 }
 #hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
 #hp b { background: var(--ink); box-shadow: none; transition: width .5s .25s }
+#hp em { position: absolute; inset: -3px 0 auto 10px; font-style: normal; color: var(--ink) }
+#hp.down i { background: var(--ink) }
+#hp.down em { left: auto; right: 10px; text-shadow: 0 0 4px #0b0814, 0 2px 0 #0b0814, 2px 0 0 #0b0814, -2px 0 0 #0b0814 }
+#hp.down b { display: none }
+/* Lives are shared, so they stand apart from the health of either. */
+#lives { margin-top: 14px; font-size: 24px; line-height: 1; text-shadow: 0 3px 0 var(--night) }
+#lives b { display: inline-block; width: 14px; height: 14px; margin: 0 5px; background: #453a5c; transform: rotate(45deg); box-shadow: 0 0 0 3px #0b0814 }
+#lives b.on { background: var(--ink) }
+#lives span { margin-left: 10px }
+/* Elites, and later a boss. The colour of their crowns: red is the hero's own, and warnings. */
+#elites { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); width: min(560px, 40vw); display: grid; gap: 14px; list-style: none; padding: 0 }
+#elites li { display: grid; gap: 4px; text-align: center; font-size: 28px; line-height: 1; text-shadow: 0 3px 0 var(--night); animation: arrive .35s ease-out }
+#elites div { position: relative; height: 18px; background: #0b0814d0; box-shadow: 0 0 0 4px #0b0814 }
+#elites i, #elites b { position: absolute; inset: 0 auto 0 0; width: var(--left); background: #ffd98a; box-shadow: inset 0 -6px #0004, inset 0 3px #fff6 }
+#elites b { background: #8f5a2c; box-shadow: none; transition: width .5s .25s }
+@keyframes arrive { from { opacity: 0; transform: translateY(-20px) } }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
 #ammo i.full { background: var(--gold); box-shadow: inset 0 -5px #0004 }

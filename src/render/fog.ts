@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CELL, cellAt, middle, type Plan } from '../sim/area'
 import { dist, type Vec } from '../sim/math'
 
-/** How far the hero sees, which reaches past the edges of the screen. */
+/** How far a hero sees, which reaches past the edges of the screen. */
 const SIGHT = 14
 
 /** What the player has seen of a plan, and the darkness over the rest. The only writer of both. Materials read it as `seen(vW)`. */
@@ -17,7 +17,8 @@ export class Fog {
   private cells = new Uint8Array(1)
   /** The floor's brightness eases toward what is seen. */
   private brightening: number[] = []
-  private stood = -1
+  /** The cell each hero last looked from. */
+  private stood: number[] = []
 
   /** `blocks` says which cells cannot be seen past. */
   enter(plan: Plan, blocks: boolean[]) {
@@ -26,7 +27,7 @@ export class Fog {
     this.blocks = blocks
     this.cells = new Uint8Array(cols * rows)
     this.brightening = []
-    this.stood = -1
+    this.stood = []
     this.uniforms.uFog.value.dispose()
     const t = (this.uniforms.uFog.value = new THREE.DataTexture(new Uint8Array(cols * rows), cols, rows, THREE.RedFormat))
     // One byte for each cell, blurred between cells by the graphics card.
@@ -36,8 +37,9 @@ export class Fog {
     this.uniforms.uSize.value.set(cols * CELL, rows * CELL)
   }
 
-  follow(hero: Vec, dt: number) {
-    this.look(hero)
+  /** What one hero has seen, all have. */
+  follow(heroes: readonly Vec[], dt: number) {
+    heroes.forEach((h, i) => this.look(h, i))
     if (!this.brightening.length) return
     const t = this.uniforms.uFog.value
     const data = t.image.data as Uint8Array
@@ -54,11 +56,11 @@ export class Fog {
     return true
   }
 
-  private look(from: Vec) {
+  private look(from: Vec, who: number) {
     const { plan, cells } = this
     const here = cellAt(plan, from)
-    if (here === this.stood) return
-    this.stood = here
+    if (here === this.stood[who]) return
+    this.stood[who] = here
     const reach = Math.ceil(SIGHT / CELL)
     const [ci, cj] = [here % plan.cols, Math.floor(here / plan.cols)]
     const see = (cell: number) => { if (!cells[cell]) { cells[cell] = 1; this.brightening.push(cell) } }

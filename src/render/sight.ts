@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import type { Area } from '../sim/area'
 import type { Vec } from '../sim/math'
-import type { Run } from '../sim/run'
+import type { Hero, Run } from '../sim/run'
 import { landing } from '../sim/step'
 import { GUNS } from '../sim/weapons'
 import { decal } from './materials'
@@ -65,21 +66,21 @@ export class Sight {
       vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
   }
 
-  draw(run: Run, aim: Vec | null) {
+  /** For whoever is aiming, which is only ever the player. */
+  draw({ area }: Run, hero: Hero, aim: Vec | null) {
     this.group.visible = !!aim
     if (!aim) return
-    const { hero } = run
     const facing = Math.atan2(aim.x - hero.x, aim.z - hero.z)
     const lob = !!GUNS[hero.loadout.gun].blast
     this.lance.visible = !lob
     this.arc.visible = this.zone.visible = lob
-    if (lob) return this.bend(run, facing, aim)
+    if (lob) return this.bend(area, hero, facing, aim)
     // At the height shots fly, so on screen they run along it.
     this.lance.position.set(hero.x, MUZZLE, hero.z)
     this.lance.rotation.y = facing
   }
 
-  private bend({ hero, area }: Run, facing: number, aim: Vec) {
+  private bend(area: Area, hero: Hero, facing: number, aim: Vec) {
     const land = landing(hero, facing, aim, area)
     this.zone.position.set(land.x, 0.2, land.z)
     this.zone.rotation.y = facing

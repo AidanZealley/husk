@@ -52,6 +52,10 @@ export function steer(from: Vec, to: Vec, { shape }: Area, size: number, reach =
   return out
 }
 
+/** Whether a hero could stand somewhere. */
+export const open = ({ shape }: Area, p: Vec) =>
+  shape.kind === 'plan' ? !isSolid(shape, cellAt(shape, p)) : Math.hypot(p.x, p.z) < shape.radius - HERO_SIZE && shape.blockers.every((b) => dist(b, p) > b.r + HERO_SIZE)
+
 /** Whether nothing stands between two points. The pillars of a hall are too narrow to hide behind. */
 export const sees = ({ shape }: Area, from: Vec, to: Vec) => shape.kind === 'hall' || inSight(shape, mapTo(shape, cellAt(shape, to)), cellAt(shape, from))
 
@@ -131,7 +135,7 @@ type WayMap = { steps: Int16Array; /** 0 until someone asks, then 1 for yes and 
 
 /** The latest few. Each depends only on its plan, goal and reach, so an old one is never wrong. */
 const kept = new WeakMap<Plan, Map<number, WayMap>>()
-const KEEP = 12
+const KEEP = 24
 
 function mapTo(plan: Plan, goal: number, reach = REACH): WayMap {
   let maps = kept.get(plan)

@@ -2,25 +2,92 @@ import { type Exit, isEndless, isOpen } from './area.ts'
 import { specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
-import type { Input, Run } from './run.ts'
-import { sees, steer, walk } from './space.ts'
+import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
+import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
 import { GUNS, WEAPONS } from './weapons.ts'
 
-/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes. */
-type Route = { direct?: boolean; dare?: boolean }
+/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes. `who` is the hero it plays. */
+type Route = { direct?: boolean; dare?: boolean; who?: number }
 /** With less health than this it looks for camps and orbs first. */
 const BOLD = 70
 
-/** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
-export function makeBot(seed: number, skill: number, { direct, dare }: Route = {}) {
-  const s = { rng: seed }
+export const still = (aim: Vec): Input => ({ move: { x: 0, z: 0 }, goto: null, aim, attack: false, shoot: false, dash: false })
+
+/** Gets a bot out of the way of attacks. `skill` is the chance it reacts to each one, which is decided once. Gives nothing when there is nothing to dodge. */
+export function makeDodge(s: { rng: number }, skill: () => number) {
   const judged = new Map<number, boolean>()
+  return (h: Hero, foes: Foe[], input: Input): Input | null => {
+    for (const f of foes) {
+      if (f.action.kind !== 'windup') { judged.delete(f.id); continue }
+      if (!threatens(f, h, 0.6) || f.action.t < specOf(f).windup * 0.6) continue
+      if (!judged.has(f.id)) judged.set(f.id, random(s) < skill())
+      if (!judged.get(f.id)) continue
+      const away: Vec = { x: h.x - f.x, z: h.z - f.z }
+      const l = Math.hypot(away.x, away.z) || 1
+      // Backs away from most things, but steps out of the side of a lane.
+      const back = specOf(f).warn === 'lane' ? 0 : 1
+      const left = Math.sin(f.facing) * away.z - Math.cos(f.facing) * away.x
+      const side = back ? 0.5 : left > 0 ? -1 : 1
+      return { ...input, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
+    }
+    return null
+  }
+}
+
+/** Sixteen ways to run. */
+const WAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 8), z: Math.cos((i * Math.PI) / 8) }))
+/** How far from a place it runs, so that it does not leave a friend behind. */
+const WATCH = 9
+/** With less health than this it runs from a crowd instead of fighting it, if nobody else is standing. */
+export const FAINT = 25
+
+/**
+ * Plays for time: runs for whatever is open without going far from `home`, shoots what is far enough off, and strikes only at one or two
+ * that are alone. The lower its `skill`, the longer it runs one way before it looks again, and the less often it
+ * thinks to dash. Gives nothing when no one is near enough to run from.
+ */
+export function makeLastOut(s: { rng: number }, skill: () => number) {
+  let way = WAYS[0]
+  let again = 0
+  let dash = false
+  return ({ area, time }: Run, h: Hero, home: Vec, foes: Foe[], input: Input): Input | null => {
+    const near = foes.filter((f) => dist(f, h) < 8).sort((a, b) => dist(a, h) - dist(b, h))
+    if (!near.length) return null
+    const [first] = near
+    const close = near.filter((f) => dist(f, h) < 3.4).length
+    if (close <= 2 && dist(first, h) < 2.6) return Object.assign(input, { aim: first, attack: true })
+    // `again` is only ever behind the clock or a moment ahead, and a new run starts its clock afresh.
+    if (time >= again || again > time + 1) {
+      again = time + 0.08 + (1 - skill()) * 0.45
+      dash = random(s) < skill()
+      // How crowded it is a stride and three strides that way. Turning back on itself is a waste, and a wall is no way at all.
+      const costs = WAYS.map((w) => [1.3, 3.6].reduce((sum, k) => {
+        const p = { x: h.x + w.x * k, z: h.z + w.z * k }
+        const crowd = open(area, p) ? near.reduce((n, f) => n + 1 / Math.max(0.2, dist(f, p) - specOf(f).size) ** 2, 0) : 9
+        return sum + crowd + Math.max(0, dist(p, home) - WATCH)
+      }, -0.05 * (w.x * h.vx + w.z * h.vz)))
+      way = WAYS[costs.indexOf(Math.min(...costs))]
+    }
+    input.move = way
+    if (!close && h.ammo >= GUNS[h.loadout.gun].cost) Object.assign(input, { aim: first, shoot: true })
+    // Out of a ring that is closing, before it has closed.
+    else if (close > 2 && dash && h.dashWait <= 0) { input.dash = true; dash = false }
+    return input
+  }
+}
+
+/** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
+export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: Route = {}) {
+  const s = { rng: seed }
+  const dodge = makeDodge(s, () => skill)
+  const lastOut = makeLastOut(s, () => skill)
   let chosen: Exit | undefined
 
   /** Where to go when there is no one to fight. In an endless arena it just waits. */
   const errand = (run: Run): Vec | null => {
-    const { hero: h, area, groups, orbs } = run
+    const { area, groups, orbs } = run
+    const h = run.heroes[who]
     // Always measured to the hero, so that one map answers for every place.
     const near = <T>(all: T[], at: (o: T) => Vec) => all.reduce<T | null>((a, b) => (a !== null && walk(area, at(a), h) <= walk(area, at(b), h) ? a : b), null)
     const orb = h.hp < 70 ? near(orbs.filter((o) => walk(area, o, h) < 25), (o) => o) : null
@@ -38,29 +105,21 @@ export function makeBot(seed: number, skill: number, { direct, dare }: Route = {
   }
 
   return (run: Run): Input => {
-    const { hero: h, area } = run
+    const { area } = run
+    const h = run.heroes[who]
     const live = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f)).sort((a, b) => dist(a, h) - dist(b, h))
-    const input: Input = { move: { x: 0, z: 0 }, goto: null, aim: live[0] ?? { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
-    for (const f of live) {
-      if (f.action.kind !== 'windup') { judged.delete(f.id); continue }
-      if (!threatens(f, h, 0.6) || f.action.t < specOf(f).windup * 0.6) continue
-      if (!judged.has(f.id)) judged.set(f.id, random(s) < skill)
-      if (!judged.get(f.id)) continue
-      const away: Vec = { x: h.x - f.x, z: h.z - f.z }
-      const l = Math.hypot(away.x, away.z) || 1
-      // Backs away from most things, but steps out of the side of a lane.
-      const back = specOf(f).warn === 'lane' ? 0 : 1
-      const left = Math.sin(f.facing) * away.z - Math.cos(f.facing) * away.x
-      const side = back ? 0.5 : left > 0 ? -1 : 1
-      input.move = { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }
-      input.dash = h.dashWait <= 0
-      return input
-    }
+    const input = still(live[0] ?? { x: 0, z: 0 })
+    const escape = dodge(h, live, input)
+    if (escape) return escape
     const near = live[0]
+    // A friend who is down is saved by doing harm, so it fights on, until it is about to fall itself.
+    const fallen = run.heroes.find((o) => o !== h && !stands(o))
+    if (fallen && h.hp < FAINT && lastOut(run, h, fallen, live, input)) return input
     const caster = live.find((f) => (f.kind === 'acolyte' || f.kind === 'choir') && sees(area, f, h))
     if (!near) {
-      const to = isEndless(area) ? null : errand(run)
-      if (to && to === area.pit && canDescend(run)) input.use = true
+      // Waits for a dead friend before it starts anything new.
+      const to = isEndless(area) || fallen ? null : errand(run)
+      if (to && to === area.pit && canDescend(run, h)) input.use = true
       else if (to) input.move = steer(h, to, area, 0.4, Infinity)
       return input
     }
