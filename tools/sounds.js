@@ -24,7 +24,7 @@ function reseed(seed = 7) {
   }
 }
 
-/** Plays `script`, a list of { t, events, hero }, with one of the combat sounds. `ms` is what each call cost the page. */
+/** Plays `script`, a list of { t, events, hero } or, for two, { t, events, heroes }, with one of the combat sounds. `ms` is what each call cost the page. */
 export async function render(combat, script, seconds, { drone = true, timed = false, place = 'deep' } = {}) {
   reseed()
   const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE)
@@ -35,8 +35,8 @@ export async function render(combat, script, seconds, { drone = true, timed = fa
   sound.enter(place)
   await sound.open(c)
   const ms = []
-  for (const { t, events, hero } of script)
-    void c.suspend(t).then(() => { const from = performance.now(); sound.play(events, hero); ms.push(performance.now() - from); return c.resume() })
+  for (const { t, events, hero, heroes = [hero] } of script)
+    void c.suspend(t).then(() => { const from = performance.now(); sound.play(events, { heroes, ears: 0 }); ms.push(performance.now() - from); return c.resume() })
   const from = performance.now()
   const b = await c.startRendering()
   const [left, right] = [b.getChannelData(0), b.getChannelData(1)]

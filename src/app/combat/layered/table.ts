@@ -70,7 +70,7 @@ const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' ? null
 /** Anything big sounds lower than something small made of the same. */
 const sizeOf = (foe: FoeKind) => (FOES.husk.size / FOES[foe].size) ** 0.4
 
-/** The layers an event sets off, or null if it is not for these to play. */
+/** The layers an event sets off, by the hero who did it, or null if it is not for these to play. */
 export function notesOf(e: RunEvent | Moment, { loadout }: Fighter): Note[] | null {
   switch (e.type) {
     case 'swing': {

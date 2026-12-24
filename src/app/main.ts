@@ -94,7 +94,7 @@ function offer() {
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing' && mode !== 'bag') sound.play(heard, stage.seen(run))
+  if (mode !== 'title' && mode !== 'testing' && mode !== 'bag') sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()

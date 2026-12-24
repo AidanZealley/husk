@@ -5,6 +5,8 @@ import type { Hero, RunEvent } from '../../sim/run'
 
 /** Who is fighting: where they stand, and with what. */
 export type Fighter = Pick<Hero, 'x' | 'z' | 'loadout'>
+/** Everyone who is fighting, in the run's order, and which of them is heard from. That is the player, or whoever they watch once they have fallen. */
+export type Scene = { heroes: Fighter[]; ears: number }
 
 /** How a sound sits among everything else that is heard. */
 export type Mix = {
@@ -41,8 +43,8 @@ export type Echo = { walls: AudioBuffer; send: number; /** Nothing above this ma
 export type Style = {
   mixes: Record<string, Mix>
   tapes: Tapes
-  /** What an event sounds like, or null if it is not this style's to play. */
-  notes(e: RunEvent | Moment, hero: Fighter): Note[] | null
+  /** What an event sounds like, or null if it is not this style's to play. `by` is the hero who did it, or the one heard from if nobody did. */
+  notes(e: RunEvent | Moment, by: Fighter): Note[] | null
   echo(place: Place): Echo
   level: number
   /** How much louder warnings are made, to stand out from it. */

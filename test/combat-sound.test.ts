@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
 import { ARMS, MADE_OF, MIXES, notesOf } from '../src/app/combat/layered/table.ts'
+import { gather } from '../src/app/combat/gather.ts'
 import { echoOf } from '../src/app/combat/style.ts'
 import { FOES } from '../src/sim/foes.ts'
 import { DEEP, ZONE } from '../src/sim/places.ts'
@@ -67,4 +68,15 @@ test('layered combat leaves warnings and finds alone', () => {
 test('the open zone is open, and every dungeon is deep', () => {
   assert.equal(echoOf(ZONE), 'open')
   for (const area of Object.values(DEEP).flat()) assert.equal(echoOf(area), 'deep')
+})
+
+test("a partner's blow sounds like the partner's weapon, apart from the player's own", () => {
+  const heroes = [{ x: 0, z: 0, loadout: STARTER }, { x: 3, z: 0, loadout: { weapon: 'heavy', gun: 'mortar' } }] as const
+  const blow = (hero?: number) => ({ ...at, type: 'hit', foe: 'husk', blow: hero === undefined ? 'burst' : 'cut', hero }) as const
+  const heard = (ears: number, ...events: RunEvent[]) => gather(events, { heroes: [...heroes], ears }, { notes: notesOf }).heard.map(({ note, theirs }) => `${note.id}${theirs ? ' theirs' : ''}`)
+  assert.deepEqual(heard(0, blow(0)), ['sword-edge', 'sword-weight', 'hit-flesh'])
+  assert.deepEqual(heard(0, blow(1)), ['heavy-edge theirs', 'heavy-weight theirs', 'hit-flesh theirs'])
+  assert.deepEqual(heard(0, blow(0), blow(1)).length, 6, 'both are heard when they strike at once')
+  assert.deepEqual(heard(1, blow(1))[0], 'heavy-edge', 'whoever is heard from is heard in full')
+  assert.deepEqual(heard(0, blow()), ['hit-flesh'], 'nobody did this')
 })
