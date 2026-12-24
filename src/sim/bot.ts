@@ -18,8 +18,9 @@ export function makeBot(seed: number, skill: number, direct = false) {
   /** Where to go when there is no one to fight. In an endless arena it just waits. */
   const errand = (run: Run): Vec | null => {
     const { hero: h, area, groups, orbs } = run
-    const near = <T>(all: T[], at: (o: T) => Vec) => all.reduce<T | null>((a, b) => (a && walk(area, h, at(a)) <= walk(area, h, at(b)) ? a : b), null)
-    const orb = h.hp < 70 ? near(orbs.filter((o) => walk(area, h, o) < 25), (o) => o) : null
+    // Always measured to the hero, so that one map answers for every place.
+    const near = <T>(all: T[], at: (o: T) => Vec) => all.reduce<T | null>((a, b) => (a !== null && walk(area, at(a), h) <= walk(area, at(b), h) ? a : b), null)
+    const orb = h.hp < 70 ? near(orbs.filter((o) => walk(area, o, h) < 25), (o) => o) : null
     if (orb) return orb
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
     const next = near(wanted.filter((i) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'), (i) => area.groups[i].at)

@@ -11,7 +11,10 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Layout
 
 - `src/sim/` is the whole game with no browser or rendering code. `step()` is the only writer of a run. `step.ts` has the hero and shots, `horde.ts` how enemies think and arrive, `foes.ts` their numbers (ask `specOf(foe)`, because an elite's differ from its kind's), and `harm.ts` everything that takes health. Randomness comes from `random(run)`, never `Math.random()`.
+- Every place is an `Area` (`src/sim/area.ts`): walls, groups of enemies, exits, finds. The endless arenas, the rooms and the open zone are all areas, and `moveGroups` in `horde.ts` is the only thing that wakes a group or sends its waves. `places.ts` draws the rooms and the zone as text, one character to a 1.5 m cell, so change a layout there and nowhere else. `dive.ts` strings areas together: each area is a run of its own, and only what `Dive` holds carries over.
+- `space.ts` answers what walls block: moving, seeing and finding a way round. Low walls block feet and shots exactly as tall ones do.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
+- `src/render/grey.ts` draws any drawn area in plain grey. It refills fixed meshes when the area changes, so walking through a door compiles nothing. A wall is drawn low wherever a tall one would hide floor from the camera. `src/app/signs.ts` labels doors and finds.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
@@ -59,7 +62,9 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
 - `pnpm poses <folder> [arena|all] [hero|moves|hits|kills]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
-- `smoke`, `profile`, `poses`, `gear` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
+- `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
+- `smoke`, `profile`, `poses`, `gear`, `plans` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

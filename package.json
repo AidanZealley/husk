@@ -13,6 +13,7 @@
     "live": "node tools/server.mjs",
     "balance": "node tools/balance.mjs",
     "pace": "node tools/pace.mjs",
+    "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
     "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
   },

@@ -146,6 +146,8 @@ const HEARD = 5
 const LOUD = ['hit', 'kill', 'block', 'break', 'blast', 'slam', 'crash']
 /** Breath between the waves of one group. */
 const LULL = 1.6
+/** Health for beating a wave. */
+const REST = 10
 
 /** Moves every group on: places it, wakes it, and sends its next wave. The only writer of `run.groups`. */
 export function moveGroups(run: Run, tune: Tune) {
@@ -170,6 +172,8 @@ export function moveGroups(run: Run, tune: Tune) {
     if (now.kind === 'awake') {
       if (Array.isArray(group.waves) && now.wave >= group.waves.length) {
         run.groups[i] = { kind: 'clear' }
+        // The last wave is worth as much rest as the ones before it, or camps of one wave would give none.
+        hero.hp = Math.min(tune.health, hero.hp + REST)
         emit(run, { type: 'clear', group: i, x: hero.x, z: hero.z })
         return
       }
@@ -179,7 +183,7 @@ export function moveGroups(run: Run, tune: Tune) {
     if (lull.kind !== 'lull' || (lull.t -= STEP) > 0) return
     const wave = lull.wave + 1
     run.groups[i] = { kind: 'awake', wave }
-    if (wave > 1) hero.hp = Math.min(tune.health, hero.hp + 10)
+    if (wave > 1) hero.hp = Math.min(tune.health, hero.hp + REST)
     send(run, i, wave, tune)
     emit(run, { type: 'wave', n: wave, x: hero.x, z: hero.z })
   })
