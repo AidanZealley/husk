@@ -50,3 +50,15 @@ pnpm run profile all jitless top set=wyrm
 ```
 
 The pose sheets report a missed second grip. Check all three weapons because a player can equip any of them with the new chest. Look for zero shader links in play and on gear changes.
+
+## What to measure in a first pass
+
+- **Check the person before the armour.** Standing height is 1965 mm and the head is 261 mm from chin to crown. The shoulders span 448 between joints and the waist is 282 across. From the side, the ear and hip sit over the midpoint of the ankles. Too much bend at rest makes even a straight torso read as a crouch.
+- **Cut the visor in two.** Wyrm's brow is 232 across and the cheek plate is 222. Give the front of the brow a deeper drop than the sides. Leave a dark recess between brow and cheek. Carry the keel forward to about 165 from the head centre so the face still projects beyond the collar in profile.
+- **Draw the outside curve of a horn first.** Wyrm's horn starts 83 from centre, sweeps out to 176, then returns to 171 at the tip. Its radius falls from 47 to 15 before the point. Drake stops after one bend at a height of 182 above its helm origin. A straight taper looks like a spike. Keep the last section of wire on the outside of the curve or it disappears into the horn.
+- **Leave air around the head.** On Wyrm the leading wing starts at (296, 462, 19) on the chest and ends at (521, 701, −424). The first tip reached 857 high and only 246 back. It hid the helm during the run. Inspect the game camera from the side before adding any more edges.
+- **Keep a few large shapes.** The jaw is about 60 thick and reads at 360 rows. The 6 mm wires are for the armoury. Inspect the plate under them with the wire hidden. If two adjacent regions merge at play size, separate their base colours first.
+
+[Shared fittings](fittings.ts) take paints and dimensions. Start a new set with the belt, boots and bracers that fit it. Leave a fitting out if its shape would get in the way. Keep the face in Leather's helm slot so changing helmets also takes off the hair.
+
+After a build, `pnpm gear /tmp crypt knight rough` draws the first sets at a common scale, with separate views of the weapons and 540-row game crops. Use `knight fast` for a Wyrm turnaround and `knight motion` for side, front and back action views.
