@@ -3,20 +3,12 @@ import { FOES } from '../../sim/foes.ts'
 import type { RunEvent } from '../../sim/run'
 import { WEAPONS } from '../../sim/weapons.ts'
 import type { Kit, Voice } from './layers'
+import type { Mix } from './style'
 
 /** A sound of combat, said once for every kit. */
-export type Cue = {
+export type Cue = Mix & {
   /** What it is made of, and how many seconds after the start each part comes. */
   parts: (k: Kit) => [Voice, number?][]
-  gain: number
-  /** Who gives way when too much plays at once. 3 is never left out. */
-  rank: 0 | 1 | 2 | 3
-  /** How far it pushes the drone down, as a share of what the kit allows. */
-  dip?: number
-  /** Leads into a blow, so it makes way when one lands. */
-  air?: true
-  /** Grows with how many are caught at once. */
-  many?: true
   /** How many versions there are, so that it does not repeat exactly. */
   takes?: number
 }
@@ -39,8 +31,8 @@ export const CUES: Record<string, Cue> = {
   'hit-bolt': { parts: (k) => [[k.blow({ weight: 0.12, note: 250, edge: 0.9, rubble: 0.15 })]], gain: 0.28, rank: 1, many: true, takes: 3 },
   'hit-blast': { parts: (k) => [[k.blow({ weight: 0.6, note: 130, edge: 0.3, rubble: 0.8 })]], gain: 0.3, rank: 1, many: true },
   'hit-burst': { parts: (k) => [[k.blow({ weight: 0.6, note: 130, edge: 0.3, rubble: 0.8 })]], gain: 0.3, rank: 1, many: true },
-  /** What a sweep through a whole group leaves behind. */
-  heap: { parts: (k) => [[k.boom({ note: 108, size: 0.6, edge: 0 })]], gain: 0.34, rank: 2 },
+  /** What a sweep through a whole group leaves behind, as loud as the blow that did it. */
+  heap: { parts: (k) => [[k.boom({ note: 108, size: 0.6, edge: 0 })]], gain: 1, rank: 2 },
 
   slam: { parts: (k) => [[k.boom({ note: 98, size: 1, edge: 0.8 })]], gain: 1.15, rank: 3, dip: 1 },
   quake: { parts: (k) => [[k.boom({ note: 92, size: 1.45, edge: 1 })]], gain: 1.5, rank: 3, dip: 1 },

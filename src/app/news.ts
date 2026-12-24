@@ -4,6 +4,7 @@ export const NEWS = [
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',
   'Health bars. Anyone you have hurt shows what is left of them, and an elite has a large bar across the top.',
   'Guns hit harder. Two pistol shots break a husk instead of three, and one from a piercing gun does it, then carries on into the next.',
+  'Combat is made of real recordings now, in layers: what you swing, and what it hits. Flesh, bone and iron each answer differently, a miss is only air, a shield rings, and places echo. It is Layered under Combat sound in the options, and the older sounds are still there.',
   'Two new quick sword swings, each with its own way of standing ready. Pick A or B under Sword feel in the options, and say which you like.',
   'Your hero stands, runs and swings the everyday sword in a new way. Now, A and B are under Motion in the options. Say which you like.',
   'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',

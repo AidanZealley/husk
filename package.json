@@ -20,6 +20,7 @@
     "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",
     "sounds": "flock /tmp/husk-browser.lock node tools/sounds.mjs",
     "motion": "flock /tmp/husk-browser.lock node tools/motion.mjs",
+    "tape": "node tools/tape.mjs",
     "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
   },
   "dependencies": {
