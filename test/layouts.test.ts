@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import type { Area, Plan } from '../src/sim/area.ts'
-import { narrow } from '../src/sim/layout.ts'
+import { CHARTS, narrow } from '../src/sim/layout.ts'
 import { areasOf, DEEP, deepFrom, knownOf, learnAreas, LEVELS, type Places, ROOMS, ZONE, zoneFrom } from '../src/sim/places.ts'
 import { dressed, isDressed, learnDressing } from '../src/render/kit/dressed.ts'
 import { checkDungeon, checkZone } from './layout-rules.ts'
@@ -13,6 +13,10 @@ const each = (n: number, check: (seed: number) => unknown) => () => { for (const
 // `pnpm layouts` asks the same of thousands.
 test('every zone from a seed keeps the rules', each(200, checkZone))
 test('every dungeon from a seed keeps the rules', each(200, checkDungeon))
+
+test('in every chart one passage leads to the hall, and none through it', () => {
+  for (const { name, links } of CHARTS) assert.equal(links.split(' ').filter((l) => l.includes('K')).length, 1, name)
+})
 
 test('no way in a drawing is too narrow for the widest', () => {
   for (const a of [...ROOMS, ZONE, ...Object.values(DEEP).flat()]) assert.deepEqual(narrow(a.shape as Plan), [], a.id)
@@ -42,7 +46,7 @@ test('what a worker drew is what the page would have, and never takes the place 
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 1, sum: 'b14e43934cc9' }
+const LAST = { edition: 2, sum: '784f572fd2de' }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
   const all: Area[] = seeds(12).flatMap((seed) => [zoneFrom(seed).zone, ...deepFrom(seed, 'high')])
   const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit]))).digest('hex').slice(0, 12)

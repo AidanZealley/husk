@@ -324,7 +324,7 @@ async function finds() {
 
 /** Both ways down, from the title to the end, with a bot doing the fighting. */
 async function dives() {
-  // Always the same place, because in one zone in fifty a bot meets the boss in passing and is out before it has been down.
+  // Always the same place, so that a failure here can be looked at again.
   await page.addInitScript(() => { window.drawn = 0; window.Worker = class extends Worker { constructor(...a) { super(...a); this.addEventListener('message', () => window.drawn++) } } })
   await page.goto(`${url}?seed=3`)
   await page.waitForFunction('window.husk')
@@ -399,7 +399,7 @@ async function partner() {
   await page.waitForFunction('window.husk?.save()')
   await go(page, '[data-partner]')
   await page.waitForTimeout(300)
-  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)) === 'playing delve-1 2')
+  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)).replace(/-\d+/, '') === 'playing delve 2')
   ok('the partner shows their health', await page.locator('#marks > div').nth(0).isHidden() && await page.locator('#marks > div').nth(1).isVisible())
   await shot('start')
   await get(() => {
@@ -714,7 +714,7 @@ async function camp() {
   }
   for (let i = 0; i < 6 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
   await page.waitForFunction(() => husk.mode() === 'playing')
-  ok('a finger walks out by the gate, into a new dive', await state().then((s) => s.area === 'delve-1' && s.dive))
+  ok('a finger walks out by the gate, into a new dive', await state().then((s) => /^delve-\d+$/.test(s.area) && s.dive))
   await page.waitForTimeout(300)
   ok('and no shader is made on the way', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.keyboard.press('Escape')

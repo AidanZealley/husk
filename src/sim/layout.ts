@@ -36,11 +36,12 @@ type Chart = {
 
 /**
  * Up is the way on here, but a drawing may be turned or mirrored whole. In every chart, `A` holds the start, `K` the way out, `N` a find
- * in plain sight and `V` the way down into the dungeon.
+ * in plain sight and `V` the way down into the dungeon. Only one passage may lead to `K`, so that nobody comes across the boss on the way
+ * to somewhere else.
  */
 export const CHARTS: Chart[] = [
   {
-    // An open ground that two ways lead on from, one easier than the other. They meet again at the hall.
+    // An open ground that two ways lead on from, one easier than the other. They meet again before the hall.
     name: 'The parted way',
     places: {
       A: { size: 'mouth', camps: 'a' },
@@ -56,7 +57,7 @@ export const CHARTS: Chart[] = [
       H: { size: 'medium', camps: 'mn', by: ['T', 'right'], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'up'], orbs: 1 },
     },
-    links: 'AB BN BC CT CQ CV TU QR UK RK TH HI', wide: [3, 5],
+    links: 'AB BN BC CT CQ CV TU QR UK RU TH HI', wide: [3, 5],
   },
   {
     // Great halls one behind the other, with chapels on both sides.
@@ -115,15 +116,15 @@ export const CHARTS: Chart[] = [
     links: 'AB BC BN CK CV CQ QR RC? CH HI IC?', wide: [5, 6],
   },
   {
-    // A ring of places, with the hardest of them in the middle of it.
+    // A ring of places, with the hardest of them in the middle of it and the hall outside.
     name: 'The ring',
     places: {
       H: { size: 'large', camps: 'mnop', orbs: 2 },
       C: { size: 'medium', camps: 'de', by: ['H', 'down', [2, 5], [-0.4, 0.4]], orbs: 1 },
-      K: { size: 'hall', by: ['H', 'up', [2, 5], [-0.4, 0.4]], orbs: 1 },
       D: { size: 'large', camps: 'fgh', by: ['C', 'left', [2, 5], [-0.8, 0.2]] },
       T: { size: 'medium', camps: 'ij', by: ['D', 'up', [2, 5], [-0.8, 0]], orbs: 1 },
-      U: { size: 'medium', camps: 'kl', by: ['T', 'up', [2, 5], [-0.3, 0.6]], orbs: 1 },
+      U: { size: 'medium', camps: 'kl', by: ['H', 'up', [2, 5], [-1, 0]], orbs: 1 },
+      K: { size: 'hall', by: ['U', 'up', [2, 5], [-0.4, 0.6]], orbs: 1 },
       Q: { size: 'medium', camps: 'qr', by: ['C', 'right', [2, 5], [-1, 0]], orbs: 1 },
       R: { size: 'small', camps: 's', by: ['Q', 'up', [3, 9], [0, 0.8]], orbs: 2 },
       B: { size: 'medium', camps: 'bc', by: ['C', 'down', [3, 5], [-0.5, 0.5]], orbs: 1 },
@@ -131,7 +132,7 @@ export const CHARTS: Chart[] = [
       N: { size: 'nook', by: ['B', 'right', [2, 3], [-0.3, 0.3]], orbs: 2 },
       V: { size: 'alcove', by: ['D', 'down', [2, 3]] },
     },
-    links: 'AB BN BC CD DV DT TU UK CQ QR RK TH HR', wide: [3, 5],
+    links: 'AB BN BC CD DV DT TU UK CQ QR RU TH HR', wide: [3, 5],
   },
   {
     // Four arms from a crossing in the middle.
@@ -170,7 +171,7 @@ export const CHARTS: Chart[] = [
       H: { size: 'medium', camps: 'mn', by: ['T', 'right', [2, 5], [-0.5, 0.2]], orbs: 1 },
       I: { size: 'medium', camps: 'op', by: ['H', 'down', [2, 5], [0, 0.8]], orbs: 1 },
     },
-    links: 'AB BN BC CD CV DT TU UK CQ QR RK TH HI', wide: [3, 5],
+    links: 'AB BN BC CD CV DT TU UK CQ QR RU TH HI', wide: [3, 5],
   },
 ]
 
@@ -275,7 +276,7 @@ class Ground {
 
   /**
    * Cuts a passage between two places along the cheapest way through the rock, which dislikes turning. It keeps clear of every other place and
-   * of passages that lead elsewhere.
+   * of passages that lead elsewhere, or to the hall.
    */
   cut(s: Rng, from: string, to: string, wide: number, most: number) {
     const { own } = this
@@ -286,7 +287,8 @@ class Ground {
     const cols = Math.min(W - 1, Math.max(a.x + a.cols, b.x + b.cols) + pad) - left
     const rows = Math.min(W - 1, Math.max(a.z + a.rows, b.z + b.rows) + pad) - top
     // How much of others' floor lies above and to the left of each cell, so that asking about any square takes four sums.
-    const foreign = this.touches.map((t) => t !== '' && ![...t].some((n) => n === from || n === to))
+    // The way to the hall is nobody else's, or a loop could lead past its mouth.
+    const foreign = this.touches.map((t) => t !== '' && (![...t].some((n) => n === from || n === to) || (t.includes('K') && to !== 'K')))
     const sum = new Uint16Array((cols + 1) * (rows + 1))
     for (let j = 0; j < rows; j++) for (let i = 0, line = 0; i < cols; i++) {
       if (foreign[own[(top + j) * W + left + i]]) line++
@@ -370,6 +372,14 @@ class Ground {
     }
   }
 
+  /** Whether a place is a dead end: it meets only its own passage, and that only the place it leads from. Tidying can open the rock beside either. */
+  ends(name: string) {
+    const { own, touches } = this
+    const way = touches.find((t) => t.length === 2 && t.endsWith(name))!
+    const meets = touches.map((t) => (t === name ? [name, way, ''] : t === way ? touches.filter((o) => !o || [...way].some((n) => o.includes(n))) : null)?.map((o) => touches.indexOf(o)))
+    return own.every((o, c) => !meets[o] || NEXT.every((n) => meets[o]!.includes(own[c + n])))
+  }
+
   /** The first and last column and row with floor in them. */
   edges() {
     let [left, top, right, bottom] = [W, W, 0, 0]
@@ -415,6 +425,7 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
   for (const [from, to, spare] of chart.links.split(' ')) if (!g.cut(s, from, to, roll(s, chart.wide), 32) && !spare) return null
   g.tidy()
+  if (!g.ends('K')) return null
   const { own } = g
   const place = (name: string) => g.places.find((p) => p.name === name)!
   const cells = (name: string) => g.cells(place(name))

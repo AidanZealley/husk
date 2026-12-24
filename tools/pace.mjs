@@ -72,12 +72,12 @@ if (isMainThread) {
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, work))
   if (dungeon) { dungeons(rows); process.exit() }
   rows.sort((a, b) => a.id.localeCompare(b.id) || a.direct - b.direct || BOTS[a.bot] - BOTS[b.bot])
-  console.log('dive                  bot        median time  for Aidan  quiet  no death  deaths/dive  kills  stuck')
+  console.log('dive                  bot        median time  for Aidan  quiet  no death  deaths/dive  kills  stuck  fights left out')
   for (const { id, direct, bot, all } of rows) {
     const time = mid(all.map((r) => r.time))
     const deaths = all.reduce((n, r) => n + r.deaths.length, 0)
     console.log([`${id}${direct ? ', straight down' : ''}`.padEnd(21), bot.padEnd(10), clock(time).padStart(11), clock(time * AIDAN).padStart(10), `${Math.round(mid(all.map((r) => r.quiet / r.time)) * 100)}%`.padStart(6),
-      `${Math.round((all.filter((r) => !r.deaths.length).length / all.length) * 100)}%`.padStart(9), (deaths / all.length).toFixed(1).padStart(12), String(mid(all.map((r) => r.kills))).padStart(6), String(all.filter((r) => r.stuck).length).padStart(6)].join(' '))
+      `${Math.round((all.filter((r) => !r.deaths.length).length / all.length) * 100)}%`.padStart(9), (deaths / all.length).toFixed(1).padStart(12), String(mid(all.map((r) => r.kills))).padStart(6), String(all.filter((r) => r.stuck).length).padStart(6), String(direct ? '-' : all.filter((r) => r.undone).length).padStart(16)].join(' '))
   }
   console.log('\nwhere, by share of time and of deaths')
   for (const { id, direct, bot, all } of rows) {
@@ -98,7 +98,7 @@ else {
   for (let i = from; i < to; i++) {
     if (id === 'dungeon') { out.push(dare(100 + i)); continue }
     const bot = makeBot(100 + i, BOTS[who], { direct })
-    const r = { time: 0, quiet: 0, kills: 0, deaths: [], spent: {}, fell: {}, stuck: false }
+    const r = { time: 0, quiet: 0, kills: 0, deaths: [], spent: {}, fell: {}, stuck: false, undone: false }
     for (let dive = begin(id, 100 + i, tune); dive;) {
       const run = enter(dive, tune)
       /** In the zone, where means whose enemies were last awake. */
@@ -115,6 +115,7 @@ else {
       }
       r.time = dive.time + run.time
       r.kills = dive.kills + run.kills
+      r.undone ||= run.groups.some((g) => g.kind !== 'clear')
       if (!run.left) { r.stuck = true; console.log(`stuck: ${id}, seed ${100 + i}, ${who}`); break }
       dive = onward(dive, run)
     }

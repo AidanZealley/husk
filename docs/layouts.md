@@ -24,7 +24,7 @@ A pure pipeline. Each step reads only the ones before it, and all chance comes f
 3. **Passages** are cut through the rock between them, never touching a third place.
 4. **Marks.** Start, camps, finds, health, the way down and the way out. Within a place, camps are handed out in the order they are come to.
 5. **Drawing.** The same text that `draw()` reads for places drawn by hand, with the same table of marks. Everything after that is the same code for both.
-6. **Check.** `flaws()` reads the finished area and finds what is wrong. If anything is, the next try goes on with the same stream. If all 300 fail, the hand-drawn zone is used. In 20,000 seeds none needed more than 72. Half need four or fewer, and one in a hundred more than 38.
+6. **Check.** `flaws()` reads the finished area and finds what is wrong. If anything is, the next try goes on with the same stream. If all 300 fail, the hand-drawn zone is used. In 2,000 seeds none needed more than 76. Half need five or fewer, and one in a hundred more than 46.
 
 About a third of the tries stop in steps 2 to 4 because something does not fit. The rule that most often throws away a drawing with nothing else wrong is the one about fires (8 below), which turns down about half of those. It is stricter than the dressing, on purpose: looser, one zone in 200 had a dark spot.
 
@@ -71,7 +71,7 @@ A dive is either drawn by hand (`zone`, `rooms`) or made from its seed (`delve`)
 3. Fights come in their order: way in, first crowd, two ways, with the harder and safer sides after the crowd. The hall at the end holds the largest fight.
 4. The hero starts, and arrives at the way down, out of sight and hearing of every camp.
 5. No two camps wake each other. Every camp has open floor around it to dodge in.
-6. There is one dungeon entrance, off the way on, and on the screen from a few steps around the way or a camp on it. There is one hall at the end, with at least 10 m of open floor in its middle for the boss, his crowd in it, and the way out opening when he falls.
+6. There is one dungeon entrance, off the way on, and on the screen from a few steps around the way or a camp on it. There is one hall at the end, with at least 10 m of open floor in its middle for the boss, his crowd in it, and the way out opening when he falls. His hall is a dead end: one passage leads there and the ways meet before it, so nobody comes across him on the way to something else. The charts say so (one link to `K`), passages keep off the one to the hall, and `ends` turns down the odd drawing where tidying opened the rock beside it.
 7. A zone is about as large, and as far from end to end, as the hand-drawn one.
 8. Scenery can follow: a wall for the gate to stand in, walls at least two cells thick, a low wall round the back of a way down, and somewhere for a fire to stand further on along every way.
 9. Nothing is narrower than two cells, so a brute never sticks. That goes for drawings made by hand too.

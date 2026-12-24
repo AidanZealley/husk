@@ -20,12 +20,12 @@ async function visit(seed, reading) {
   const page = await context.newPage()
   await page.addInitScript(() => {
     window.tasks = []
+    // The page is set up once this is there, and what comes after is the title.
+    Object.defineProperty(window, 'husk', { configurable: true, set(v) { window.opened = performance.now(); Object.defineProperty(window, 'husk', { value: v }) } })
     new PerformanceObserver((l) => window.tasks.push(...l.getEntries().map((e) => ({ at: e.startTime, ms: e.duration })))).observe({ type: 'longtask', buffered: true })
   })
   await page.goto(`http://localhost:${server.address().port}/?seed=${seed}`)
   await page.waitForFunction('window.husk?.save()', null, { timeout: 60_000 })
-  // Setting up the page is over once the title has been drawn a few times.
-  const opened = await page.evaluate(() => new Promise((done) => { let n = 0; const next = () => (++n > 5 ? done(performance.now()) : requestAnimationFrame(next)); next() }))
   await page.waitForTimeout(reading)
   // In a task of its own, or whatever was going on before would count as part of diving.
   const pressed = await page.evaluate(() => new Promise((done) => setTimeout(() => { const t = performance.now(); document.querySelector('[data-dive=delve]').click(); done(t) }, 50)))
@@ -33,10 +33,10 @@ async function visit(seed, reading) {
   const began = await page.evaluate(() => performance.now())
   await page.waitForTimeout(1500)
   const tasks = await page.evaluate(() => window.tasks)
-  const area = await page.evaluate(() => husk.run().area.name)
+  const opened = await page.evaluate(() => window.opened)
   await context.close()
   const most = (from, to) => Math.max(0, ...tasks.filter((t) => t.at + 1 >= from && t.at + 1 < to).map((t) => t.ms))
-  return { title: most(opened, pressed), dive: most(pressed, Infinity), wait: began - pressed, area }
+  return { title: most(opened, pressed), dive: most(pressed, Infinity), wait: began - pressed }
 }
 const spread = (all) => { const l = all.toSorted((a, b) => a - b); return `${Math.round(l[l.length >> 1])} / ${Math.round(l.at(-1))}`.padStart(13) }
 console.log(`${seeds} seeds, in ms, half of them within and the worst\n                     longest stall on the title   longest stall diving   from the press to playing`)

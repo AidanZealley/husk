@@ -258,9 +258,9 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 1
+export const EDITION = 2
 const DELVE = `delve-${EDITION}`
-/** How often a zone is drawn again before the hand-drawn one has to do. None of the first 20,000 seeds needs a third of this. */
+/** How often a zone is drawn again before the hand-drawn one has to do. None of the first 2,000 seeds needs more than 76. */
 export const TRIES = 300
 
 /** The zone of one seed, and how many tries it took. */
