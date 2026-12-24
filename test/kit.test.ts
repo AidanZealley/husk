@@ -104,3 +104,9 @@ for (const [name, area] of Object.entries(AREAS)) {
 }
 
 test('the same drawing always gives the same scenery', () => assert.deepEqual(lay(ZONE).pieces, lay(ZONE).pieces))
+
+test('the hall before the way down has 10 m of open floor in its middle', () => {
+  const { chambers, middle, isFloor } = lay(ZONE).land
+  const { x, z } = middle(chambers.find((c) => c.exit)!.heart)
+  for (let a = 0; a < 48; a++) for (let r = 0; r <= 5; r += 0.25) assert.ok(isFloor(x + Math.sin((a * Math.PI) / 24) * r, z + Math.cos((a * Math.PI) / 24) * r))
+})

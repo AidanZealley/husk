@@ -1,8 +1,9 @@
 // Pictures and film of the open zone, to judge its scenery. Draws from the source, so nothing needs building first.
 // Usage: pnpm tour <folder> [column,row ...] [set=id] [grade=low|middle|high] [spent]   the hero standing in each cell, counted from 0 at the drawing's top left
-//        pnpm tour <folder> sheet                       moments of play, grey beside finished, and the corner from above, on one sheet
-//        pnpm tour <folder> above                       the corner from above
-//        pnpm tour <folder> film [ffmpeg]               a walk along the way on, as frames, or as an mp4 if given an ffmpeg that has x264
+//        ... area=low-1 | mirrored | turned | invented1   in a room under the zone, or in a plan nobody dressed by hand (tools/replan.ts)
+//        pnpm tour <folder> sheet                       every part of the zone in play, two rooms under it, and whole plans from above, on one sheet
+//        pnpm tour <folder> above [plan]                a whole plan from above, with every fire lit
+//        pnpm tour <folder> film [ffmpeg]               a few seconds in each part, as frames, or as an mp4 if given an ffmpeg that has x264
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -49,28 +50,43 @@ const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame()
 
 if (words[0] === 'film') {
   const page = await open()
-  let left = [[49, 47], [46, 38], [44, 33], [37, 31], [30, 31], [26, 26], [31, 26]]
-  await page.evaluate(() => tour.begin({ at: [53, 51], set: 'hound', clear: 'all' }))
-  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-path.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
-  for (let f = 0; f < 12 * 30; f++) {
-    left = await page.evaluate((cells) => tour.walk(cells, 30), left)
-    const jpg = await take(page)
-    if (!ff) await writeFile(join(out, `${String(f).padStart(4, '0')}.jpg`), jpg)
-    else if (!ff.stdin.write(jpg)) await new Promise((go) => ff.stdin.once('drain', go))
+  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-whole.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
+  let n = 0
+  /** Where each scene begins, the way it walks, and how long it lasts. */
+  const scenes = [
+    [{ at: [51, 50] }, [[48, 45], [48, 38]], 2.6], [{ at: [48, 35] }, [[46, 31], [40, 33]], 2.4], [{ at: [31, 41] }, [[31, 46], [33, 48]], 1.9], [{ at: [14, 35] }, [[7, 35]], 2],
+    [{ at: [6, 42] }, [[6, 47], [10, 48]], 2], [{ at: [26, 16] }, [[26, 11], [32, 10]], 2.3], [{ at: [49, 12] }, [[50, 7]], 1.8], [{ at: [16, 11] }, [[8, 10], [7, 5]], 2.6], [{ area: 'low-2', at: [10, 11] }, [[7, 7], [6, 3]], 2.2],
+  ]
+  for (const [begin, way, seconds] of scenes) {
+    await page.evaluate((o) => tour.begin({ set: 'hound', clear: 'all', ...o }), begin)
+    let left = way
+    for (let f = 0; f < seconds * 30; f++) {
+      left = await page.evaluate((cells) => tour.walk(cells, 30), left)
+      const jpg = await take(page)
+      if (!ff) await writeFile(join(out, `${String(n++).padStart(4, '0')}.jpg`), jpg)
+      else if (!ff.stdin.write(jpg)) await new Promise((go) => ff.stdin.once('drain', go))
+    }
   }
   if (ff) { ff.stdin.end(); await new Promise((done) => ff.once('close', done)) }
 } else if (words[0] === 'above') await writeFile(join(out, `above${words[1] ?? ''}.jpg`), await above(words[1]))
 else if (words[0] === 'sheet') {
   const jpg = async (page) => `data:image/jpeg;base64,${(await take(page)).toString('base64')}`
   /** Each moment: its words, how it begins, and what happens then. Moments on one line share a run. */
+  const but = (n) => Array.from({ length: 21 }, (_, i) => i).filter((i) => i !== n)
   const moments = [
-    [['The way in. Worn stones, the lit walls and the next fire lead on', { at: [51, 51], set: 'leather', clear: [0] }, () => tour.play(1.1, [49, 46])]],
-    [['Hound at the second camp, under the dead god', { at: [48, 36], set: 'hound', clear: [0] }, () => tour.thick(9)]],
-    [['The dead end. Candles lead to moonlight, a stone knight and a find', { at: [52, 24], set: 'leather', clear: 'all' }, () => tour.play(0.4, [52, 21])]],
-    [['Drake in the first big crowd', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)]],
-    [['One moment, finished', { at: [44, 32], set: 'leather', clear: [0, 2], seed: 9 }, () => tour.thick(7)], ['The same moment in grey', null, () => tour.again('grey')]],
-    ...[['low', 'Dungeon, first grade'], ['middle', 'Second grade'], ['high', 'Third grade'], ['low', 'Spent', true]].map(([grade, text, spent]) => [[text, { at: [34, 27], set: 'leather', clear: 'all', grade, spent }, () => 0]]),
-  ]
+    ['The way in. The next fire is the way on', { at: [51, 51], set: 'leather', clear: 'all' }, () => tour.play(1.1, [49, 46])],
+    ['The second camp, under the dead god', { at: [46, 31], set: 'leather', clear: 'all' }, () => 0],
+    ['Ossuary, off to the side', { at: [31, 47], set: 'leather', clear: 'all' }, () => 0],
+    ['The first big crowd, by the way down', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)],
+    ['The broken engine, on the safer side', { at: [8, 34], set: 'leather', clear: 'all' }, () => 0],
+    ['The flooded stair, beyond it', { at: [6, 46], set: 'leather', clear: 'all' }, () => 0],
+    ['The chapel, where the ways part, with its crowd', { at: [27, 13], set: 'hound', clear: but(11), seed: 4 }, () => tour.thick(7)],
+    ['The hard side, an ossuary too', { at: [50, 7], set: 'leather', clear: 'all' }, () => 0],
+    ['The dead end. Candles and moonlight mean a find', { at: [52, 21], set: 'leather', clear: 'all' }, () => 0],
+    ['The hall before the Doorkeeper. The ring is all open floor', { at: [7, 8], set: 'leather', clear: 'all' }, () => 0],
+    ['Under the ground: the first room', { at: [7, 5], set: 'leather', area: 'low-1' }, () => 0],
+    ['Under the ground: the second room, flooded', { at: [8, 9], set: 'hound', area: 'low-2' }, () => tour.thick(5)],
+  ].map((m) => [m])
   const film = async (moments) => {
     const page = await open()
     const shots = []
@@ -84,20 +100,22 @@ else if (words[0] === 'sheet') {
     return shots
   }
   // A few pages at once: quicker, without filling the machine.
-  const jobs = [async () => `data:image/jpeg;base64,${(await above()).toString('base64')}`, ...moments.map((m) => () => film(m))]
+  const plans = [undefined, 'mirrored', 'invented2']
+  const jobs = [...plans.map((p) => async () => `data:image/jpeg;base64,${(await above(p)).toString('base64')}`), ...moments.map((m) => () => film(m))]
   const done = []
   let next = 0
   await Promise.all([0, 1, 2].map(async () => { while (next < jobs.length) { const n = next++; done[n] = await jobs[n]() } }))
-  const [whole, ...rest] = done
+  const [whole, mirrored, invented, ...rest] = done
   const shots = rest.flat()
   const sheet = await browser.newPage({ viewport: { width: 1980, height: 1000 } })
   await sheet.setContent(`<style>body{margin:0;padding:20px;background:#0c0a16;color:#f7ecd2;font:22px sans-serif;display:grid;grid-template-columns:repeat(4,1fr);gap:18px 20px}
-    figure{margin:0;grid-column:span 2} figure.small{grid-column:span 1} figure.wide{grid-column:span 4} img{width:100%;display:block;image-rendering:pixelated} figure.small img,figure.wide img{image-rendering:auto} figcaption{padding:0 0 7px}</style>
-    ${shots.slice(0, 6).map((s) => `<figure><figcaption>${s.text}</figcaption><img src="${s.src}"></figure>`).join('')}
-    ${shots.slice(6).map((s) => `<figure class="small"><figcaption>${s.text}</figcaption><img src="${s.src}"></figure>`).join('')}
-    <figure class="wide"><figcaption>The finished corner from above, with every fire lit at once. You start at the bottom. The hall at the upper left is the first big crowd. The flat blue parts are not finished</figcaption><img src="${whole}"></figure>`)
+    figure{margin:0;grid-column:span 2} figure.wide{grid-column:span 4} img{width:100%;display:block;image-rendering:pixelated} figure.half img,figure.wide img{image-rendering:auto} figcaption{padding:0 0 7px}</style>
+    ${shots.map((s) => `<figure><figcaption>${s.text}</figcaption><img src="${s.src}"></figure>`).join('')}
+    <figure class="wide"><figcaption>The whole zone from above, with every fire lit at once. You start at the bottom, and the way out is at the top</figcaption><img src="${whole}"></figure>
+    <figure class="half"><figcaption>The same rules on the zone mirrored, with nothing placed by hand</figcaption><img src="${mirrored}"></figure>
+    <figure class="half"><figcaption>And on a map made up by dice</figcaption><img src="${invented}"></figure>`)
   await sheet.waitForTimeout(300)
-  await sheet.screenshot({ path: join(out, 'crypt-zone.png'), fullPage: true })
+  await sheet.screenshot({ path: join(out, 'crypt-whole.png'), fullPage: true })
 } else {
   const word = (name) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1)
   const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), area: word('area'), clear: 'all' }
