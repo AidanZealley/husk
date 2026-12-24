@@ -15,6 +15,7 @@ import { type Pipeline, PLAY_HEIGHT } from './pipeline'
 import { mix } from './rig'
 import { lobHeight, Sight } from './sight'
 import { MUZZLE } from './swings'
+import { threatTo } from './threat'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
@@ -322,7 +323,7 @@ export class Stage {
     const bolt = glowsOf(opts.arms).gun
     this.hero.wear(opts.look, opts.arms, opts.build)
     this.bolts.material.color.set(bolt).multiplyScalar(3)
-    this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach)
+    this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach, threatTo(hero, run))
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {
