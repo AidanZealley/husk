@@ -395,15 +395,18 @@ async function partner() {
   ok('the bag shows the player alone', (await get(() => husk.mode())) === 'bag' && await page.locator('#marks > div').nth(1).isHidden())
   await page.keyboard.press('Tab')
   const seen = await get(async () => {
+    // Whether they live is not what is asked here.
+    const { tune } = husk.settings
+    husk.settings.tune = { ...tune, enemyDamage: 0 }
     await husk.dive('zone', 1, true, true)
     const seen = new Set()
     for (let i = 0; i < 500 && husk.mode() === 'playing'; i++) {
       const run = husk.run()
       seen.add(`${run.area.id === 'zone' ? 'zone' : 'dungeon'} ${run.heroes.length}`)
-      for (const h of run.heroes) h.hp = Math.max(80, h.hp)
       husk.advance(120)
       await new Promise((done) => requestAnimationFrame(done))
     }
+    husk.settings.tune = tune
     return [...seen]
   })
   ok('two go down into a dungeon and come home together', (await get(() => husk.mode())) === 'done' && seen.join() === 'zone 2,dungeon 2', seen.join())
