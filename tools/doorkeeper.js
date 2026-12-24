@@ -10,7 +10,7 @@ import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, enter } from '../src/sim/dive'
-import { ATTACKS, isBoss } from '../src/sim/foes'
+import { ATTACKS, isBoss, middleOf } from '../src/sim/foes'
 import { asleep } from '../src/sim/horde'
 import { makePartner } from '../src/sim/partner'
 import { join, STEP } from '../src/sim/run'
@@ -84,6 +84,8 @@ const PHASES = [
   ['The opening', (a) => a.kind === 'stuck' ? a.t > 0.5 : a.kind === 'recover' && a.t > 0.45],
 ]
 const [CW, CH] = [760, 700]
+/** So that the spot a wedge falls on is in the picture too. */
+const between = (a, b) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 })
 const crop = (fight, at) => {
   const c = Object.assign(document.createElement('canvas'), { width: CW, height: CH })
   const [x, y] = fight.spot(at)
@@ -97,7 +99,7 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
   const [W, H] = [game().width, game().height]
   const page = Object.assign(document.createElement('canvas'), { width: W, height: H })
   const g = page.getContext('2d')
-  const film = filmed && new Film(W, H, fps, 5e6)
+  const film = filmed && new Film(W, H, fps, 3.5e6)
   const cells = {}
   const extra = []
   const once = (name, at) => { if (!extra.some((e) => e[0] === name)) extra.push([name, crop(f, at)]) }
@@ -114,7 +116,7 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
       else if (action.attack && !cells[action.attack]) {
         if (action.kind === 'windup' && !watch) watch = { shots: [] }
         const next = watch && PHASES[watch.shots.length]
-        if (next?.[1](action, ATTACKS[action.attack].windup * f.tune.warning) && watch.shots.push(crop(f, boss)) === PHASES.length) cells[action.attack] = watch.shots
+        if (next?.[1](action, ATTACKS[action.attack].windup * f.tune.warning) && watch.shots.push(crop(f, between(boss, middleOf(boss)))) === PHASES.length) cells[action.attack] = watch.shots
       }
       if (blocked && action.kind === 'move') once('The door takes a blow', boss)
       if (action.kind === 'dying') for (const [name, t] of [['Beaten', 0.35], ['It goes down', 0.95], ['It burns away', 1.5]]) if (action.t > t) once(name, boss)
