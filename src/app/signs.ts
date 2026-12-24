@@ -1,6 +1,6 @@
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
-import { kindOf, isItem } from '../profile/items'
+import { isItem, isMaterial, kindOf, say } from '../profile/items'
 import { isOpen } from '../sim/area'
 import { AIR } from '../sim/finds'
 import type { Hero, Run } from '../sim/run'
@@ -22,7 +22,7 @@ export class Signs {
     const { exits } = run.area
     const all = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
-      ...run.finds.flatMap(({ now, item }) => (now.kind === 'lying' && now.t > AIR ? [{ at: now, text: isItem(item) ? kindOf(item) : item, kind: 'find' }] : [])),
+      ...run.finds.flatMap(({ now, item, n }) => (now.kind === 'lying' && now.t > AIR ? [{ at: now, text: isItem(item) ? kindOf(item) : isMaterial(item) ? say({ [item]: n }) : item, kind: 'find' }] : [])),
     ].filter((s) => stage.shows(s.at))
     all.forEach(({ at, text, kind }, i) => {
       const p = (this.pool[i] ??= $('#signs').appendChild(el('p')))
@@ -43,12 +43,13 @@ export class Signs {
     const near = on && !run.fight && pit?.now.kind === 'open' && dist(area.pit!, hero) < READ && stage.shows(area.pit!)
     sign.hidden = !near
     if (!near || pit.now.kind !== 'open') return
-    if (sign.dataset.grade !== pit.grade) {
-      sign.dataset.grade = pit.grade
-      const { prize, danger, rooms } = DUNGEONS[pit.grade]
+    const says = `${pit.grade} ${pit.stuff}`
+    if (sign.dataset.says !== says) {
+      sign.dataset.says = says
+      const { prize, stuff, danger, rooms } = DUNGEONS[pit.grade]
       const rank = GRADES.indexOf(pit.grade) + 1
       sign.querySelector('.rank')!.replaceChildren(...GRADES.map((_, i) => el('b', { className: i < rank ? 'on' : '' })))
-      sign.querySelector('.prize')!.textContent = prize
+      sign.querySelector('.prize')!.textContent = pit.stuff && stuff ? stuff.prize : prize
       sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms and no way out until the end. Fall in there and the dive is over.`
     }
     const button = sign.querySelector('button')!

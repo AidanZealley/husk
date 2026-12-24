@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Monsters drop ore now, elites leave a core, and some dungeons pay in them. Once a dive is over, open your bag, pick anything you own and temper it there, up to temper 4. You can see the difference on your hero at once. Copies still raise a piece up to 3, and melt into ore after that.',
   'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',
   'Health bars. Anyone you have hurt shows what is left of them, and an elite has a large bar across the top.',

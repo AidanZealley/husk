@@ -6,7 +6,7 @@ import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type Feel, GUNS } from '../sim/weapons'
-import { kindOf, nameOf } from '../profile/items'
+import { type Item, kindOf, type Material, nameOf, say } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
 import { NEWS } from './news'
@@ -21,10 +21,13 @@ const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().repla
 
 export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag'
 /** How a dive went, as the screens after a fall and at the end tell it. */
-export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[] }
+export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
+/** So much of a material. */
+export type Stuff = { item: Material; n: number }
+const MATERIAL_NAMES: Record<Material, string> = { ore: 'Ore', cores: 'Core' }
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
-const gained = ({ from, to }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? 'Nothing more to gain' : `Temper ${to}`)
+const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
 type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
@@ -114,14 +117,15 @@ export class UI {
   }
 
   /** Says how a dive or a run in the arena went, on the screen that is about to show it. */
-  tell(where: '#dead' | '#done', run: Run, { time, kills, falls, found }: Sum) {
+  tell(where: '#dead' | '#done', run: Run, { time, kills, falls, found, stuff }: Sum) {
     const [first] = run.groups
     const broken = `${kills} ${kills === 1 ? 'husk' : 'husks'} broken`
     const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
     $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
-    $(`${where} .found`).replaceChildren(...found.map(({ find, gain }) => el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: newsOf(gain) }))))
-    $(`${where} .safe`).hidden = !found.length
+    const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
+    $(`${where} .found`).replaceChildren(...stuff.map(({ item, n }) => row(item, MATERIAL_NAMES[item], `+${n}`)), ...found.map(({ find, gain }) => row(find.item, plainly(find.item), newsOf(gain))))
+    $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
   /** What the title and the bag buttons offer, which depends on the profile. Nothing can be played before there is one. */
@@ -134,8 +138,9 @@ export class UI {
   }
 
   /** One line for something just picked up. It goes by itself, and only the last few stay. */
-  found({ find, gain }: Loot) {
-    const line = el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: gained(gain) }))
+  found(got: Loot | Stuff) {
+    const [item, name, news] = 'n' in got ? [got.item, MATERIAL_NAMES[got.item], `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
+    const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     const list = $('#pickups')
     list.append(line)
     while (list.childElementCount > 4) list.firstElementChild!.remove()
@@ -143,9 +148,10 @@ export class UI {
   }
 
   /** What a dungeon was fought for, large and in the middle. */
-  won({ find, gain }: Loot) {
+  won(got: Loot | Stuff) {
     const card = $('#won')
-    card.replaceChildren(icon(find.item), el('strong', { textContent: nameOf(find.item) }), el('span', { textContent: `${kindOf(find.item)}. ${gained(gain)}` }))
+    if ('n' in got) card.replaceChildren(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
+    else card.replaceChildren(icon(got.find.item), el('strong', { textContent: nameOf(got.find.item) }), el('span', { textContent: `${kindOf(got.find.item)}. ${gained(got.gain)}` }))
     card.getAnimations().forEach((a) => a.cancel())
     card.animate([{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'none' }], { duration: 4200, easing: 'ease-out' })
   }

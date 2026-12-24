@@ -244,7 +244,7 @@ test('the third life: the delve is over though one still stands, and what was fo
   const run = rescue()
   run.area = { ...run.area, finds: [{ at: { x: 5, z: -5 }, after: 0 }] as Run['area']['finds'] }
   run.heroes.forEach((h) => { h.gathers = h === run.heroes[0] })
-  run.finds = [{ id: 'a', item: 'a', now: { kind: 'lying', x: 0, z: -8, vx: 0, vz: 0, t: 9 } }]
+  run.finds = [{ id: 'a', item: 'a', at: { x: 5, z: -5 }, after: 0, now: { kind: 'lying', x: 0, z: -8, vx: 0, vz: 0, t: 9 } }]
   for (let n = 1; n <= tune.lives; n++) {
     assert.ok(!isOver(run))
     wait(run, tune.secondsDown + 0.1)
@@ -330,7 +330,7 @@ test('the partner fights to save whoever is down, and does it in time', () => {
 test('finds are left for whoever gathers them', () => {
   const run = pair([-5, 0], [5, 0])
   run.area = { ...run.area, finds: [{ at: { x: 5, z: 0 } }] as Run['area']['finds'] }
-  run.finds = [{ id: 'a', item: 'a', now: { kind: 'lying', x: 5, z: 0, vx: 0, vz: 0, t: 9 } }]
+  run.finds = [{ id: 'a', item: 'a', at: { x: 5, z: 0 }, now: { kind: 'lying', x: 5, z: 0, vx: 0, vz: 0, t: 9 } }]
   run.heroes[1].gathers = false
   wait(run, 1)
   assert.equal(run.finds[0].now.kind, 'lying')

@@ -94,8 +94,10 @@ export type Shot = Vec & { id: number; vx: number; vz: number; life: number; fro
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
-export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number }
-export type LyingFind = Find & {
+export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number; /** How much of it there is. Only materials say. */ n?: number }
+/** A find and where it comes from: it lies there from the start, or the last of a group drops it. */
+export type Placed = Find & { at: Vec; after?: number; /** What a dungeon was fought for. */ prize?: true }
+export type LyingFind = Placed & {
   now:
     /** The group that has it still stands. */
     | { kind: 'guarded' }
@@ -106,7 +108,7 @@ export type LyingFind = Find & {
 }
 
 /** The way down into a dungeon. */
-export type Pit = { grade: Grade; now: { kind: 'open'; /** Seconds that going down has been held. */ held: number } | { kind: 'spent' } }
+export type Pit = { grade: Grade; /** Whether materials wait down there, and not gear. */ stuff: boolean; now: { kind: 'open'; /** Seconds that going down has been held. */ held: number } | { kind: 'spent' } }
 
 /** What a fight began with. */
 export type Fight = {
@@ -188,7 +190,6 @@ export type Run = {
   foes: Foe[]
   shots: Shot[]
   orbs: Orb[]
-  /** One for each of the area's finds, in the same order. */
   finds: LyingFind[]
   /** Emitted by the last `step` call. */
   events: RunEvent[]
@@ -232,16 +233,13 @@ export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean
   return best
 }
 
-export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Find[] = []): Run {
+export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Placed[] = []): Run {
   return {
     seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
     foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
-    finds: finds.map((f, i) => {
-      const { after, at } = area.finds[i]
-      return { ...f, now: after === undefined ? { kind: 'lying', ...at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } }
-    }),
+    finds: finds.map((f) => ({ ...f, now: f.after === undefined ? { kind: 'lying', ...f.at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } })),
     events: [],
   }
 }

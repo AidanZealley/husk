@@ -14,7 +14,7 @@ const SPOT = { x: 4.4, z: 4.4 }
 /** The hero on show for the bag: alone on the floor of the current place, turning slowly until dragged. */
 export class Portrait {
   facing = 0.9
-  private spot: Vec = SPOT
+  spot: Vec = SPOT
   private held = false
 
   constructor(canvas: HTMLCanvasElement) {
