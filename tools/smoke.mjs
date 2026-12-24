@@ -251,7 +251,7 @@ async function finds() {
   await get(() => {
     const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
-    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
   })
   await get(() => tap(8))
   await get(() => tap(0))
@@ -662,7 +662,7 @@ async function camp() {
   await get(() => {
     window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
-    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
     pad.axes = [0.64, 0.7, 0, 0]
   })
   await page.waitForFunction(() => /wares/.test(document.querySelector('#talk').textContent) && !document.querySelector('#talk').hidden)

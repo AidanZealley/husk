@@ -5,9 +5,11 @@ import { Figure, LOOKS } from '../src/render/boss'
 import { playTrack } from '../src/render/boss/figure'
 import { drift } from '../src/render/boss/view'
 import { outfit } from '../src/render/gear'
+import { PLAY_HEIGHT } from '../src/render/framing'
 import { HeroView } from '../src/render/hero'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
+import { R, U } from '../src/render/view'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter } from '../src/sim/dive'
 import { ATTACKS, isBoss, middleOf } from '../src/sim/foes'
@@ -26,7 +28,7 @@ const game = () => document.querySelector('canvas')
 
 /** One whole fight, from the hero's first step to a little after the boss is gone. The same words always give the same fight. */
 class Fight {
-  constructor({ seed = 4, skill = 0.85, pair = false }) {
+  constructor({ seed = 4, skill = 0.85, pair = false, was = false }) {
     this.tune = pair ? together(defaultTune()) : defaultTune()
     const dive = atBoss('zone', seed, this.tune)
     this.run = enter(dive, this.tune, classesOf(DRESS.arms), beforeBoss(dive))
@@ -37,6 +39,7 @@ class Fight {
     this.pipe.setRows(540)
     this.stage = new Stage(this.pipe, this.run.area.world, () => {}, { heroes: this.run.heroes.length, me: 0 })
     this.stage.enter(this.run.area, this.run.heroes[0])
+    if (was) this.stage.framing = { frame: () => PLAY_HEIGHT }
     this.hits = 0
     this.gone = 0
     for (let i = 0; i < 40; i++) this.draw(1 / 30)
@@ -59,6 +62,108 @@ window.score = (words) => {
   const f = new Fight(words)
   while (!f.over) f.tick()
   return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0 }
+}
+
+const V = new THREE.Vector3()
+/** What the drawn boss covers, across the view and up it, in metres from the spot it stands on. */
+function outline({ stage }, f) {
+  const { mesh } = stage.boss.figure
+  const o = { left: 1e9, right: -1e9, low: 1e9, top: -1e9 }
+  for (let i = 0; i < mesh.geometry.attributes.position.count; i += 3) {
+    mesh.getVertexPosition(i, V)
+    V.x -= f.x; V.z -= f.z
+    const [a, b] = [V.dot(R), V.dot(U)]
+    if (a < o.left) o.left = a
+    if (a > o.right) o.right = a
+    if (b < o.low) o.low = b
+    if (b > o.top) o.top = b
+  }
+  return o
+}
+/** How well the view holds a whole fight: how often some of the boss, or of the hero, is out of it, and how fast each of them crosses it. `was` is without framing. */
+window.framing = (words) => {
+  const f = new Fight(words)
+  const reach = {}
+  const own = f.run.heroes[0]
+  let [n, cut, bar, out, worst] = [0, 0, 0, 0, 0]
+  const when = {}
+  const heights = new Set()
+  const speeds = { boss: [], hero: [] }
+  let last = null
+  while (!f.over) {
+    for (let i = 0; i < 4; i++) f.tick()
+    f.draw(1 / 30)
+    const { boss } = f
+    if (!boss || !f.met) continue
+    const o = outline(f, boss)
+    const r = (reach[`${boss.action.kind} ${boss.action.attack ?? ''}`] ??= { ...o })
+    for (const side of ['left', 'low']) r[side] = Math.min(r[side], o[side])
+    for (const side of ['right', 'top']) r[side] = Math.max(r[side], o[side])
+    const [w, h] = f.pipe.extent
+    const [b, a] = [boss, own].map((p) => { V.set(p.x, 0, p.z).sub(f.stage.focus); return [V.dot(R), V.dot(U)] })
+    n++
+    const over = Math.max(b[1] + o.top - h / 2, -h / 2 - b[1] - o.low, -w / 2 - b[0] - o.left, b[0] + o.right - w / 2)
+    if (over > 0) cut++
+    worst = Math.max(worst, over)
+    if (b[1] + o.top > h / 2 - h * 0.09) { bar++; const k = `${boss.action.kind} ${boss.action.attack ?? ''}${n < 60 ? ' as it wakes' : ''}`; when[k] = (when[k] ?? 0) + 1 }
+    if (own.action.kind !== 'dead' && (a[1] + 1.9 > h / 2 || a[1] - 0.3 < -h / 2 || Math.abs(a[0]) + 0.5 > w / 2)) out++
+    if (last) for (const [k, now, then] of [['boss', b, last[0]], ['hero', a, last[1]]]) speeds[k].push(Math.hypot(now[0] - then[0], now[1] - then[1]) / h * 30)
+    last = [b, a]
+    heights.add(+h.toFixed(3))
+  }
+  const share = (k) => `${((100 * k) / n).toFixed(1)}%`
+  const typical = (list) => { list.sort((a, b) => a - b); return [0.5, 0.95, 0.99].map((k) => list[Math.floor((list.length - 1) * k)].toFixed(2)).join(' ') }
+  return { frames: n, 'boss cut off': share(cut), 'at most, metres': +worst.toFixed(2), 'behind its health': share(bar), when, 'own hero cut off': share(out), 'heights seen': heights.size, 'boss, screens a second': typical(speeds.boss), 'hero, screens a second': typical(speeds.hero), reach }
+}
+
+/** The moments worth comparing. Each is the frame of the fight where `far` is most. */
+const UP = (f, b) => { V.set(b.x - f.run.heroes[0].x, 0, b.z - f.run.heroes[0].z); return V.dot(U) }
+const ABOUT = (id) => (b) => b.action.kind === 'windup' && b.action.attack === id && b.action.t > ATTACKS[id].windup * 0.8
+const MOMENTS = {
+  'Wedge: the raised door, with the boss at the top': [ABOUT('wedge'), UP],
+  'Wedge: with the boss at the bottom': [ABOUT('wedge'), (f, b) => -UP(f, b)],
+  'Knock: the raised door, with the boss at the top': [ABOUT('knock'), UP],
+  'Charge: about to run, from furthest off': [ABOUT('charge'), (f, b) => Math.hypot(b.x - f.run.heroes[0].x, b.z - f.run.heroes[0].z)],
+  'Two heroes, as far apart as they get': [(b) => b.action.kind === 'windup' || b.action.kind === 'strike', (f) => (f.run.heroes[1] ? Math.hypot(f.run.heroes[1].x - f.run.heroes[0].x, f.run.heroes[1].z - f.run.heroes[0].z) : -1)],
+}
+/** The same moments of the same fight, without framing and with it. */
+window.compare = (seed) => {
+  const rows = []
+  for (const pair of [false, true]) {
+    const best = {}
+    const f = new Fight({ seed, pair })
+    for (let n = 0; !f.over; n++) {
+      for (let i = 0; i < 4; i++) f.tick()
+      if (f.boss && f.met) for (const [name, [when, far]] of Object.entries(MOMENTS)) if ((name === 'Two heroes, as far apart as they get') === pair && when(f.boss) && !(best[name]?.far >= far(f, f.boss))) best[name] = { n, far: far(f, f.boss) }
+    }
+    const shots = [true, false].map((was) => {
+      const f = new Fight({ seed, pair, was })
+      const seen = {}
+      for (let n = 0; Object.keys(seen).length < Object.keys(best).length; n++) {
+        for (let i = 0; i < 4; i++) f.tick()
+        f.draw(1 / 30)
+        for (const name in best) if (best[name].n === n) {
+          const c = Object.assign(document.createElement('canvas'), { width: game().width, height: game().height })
+          const g = c.getContext('2d')
+          g.drawImage(game(), 0, 0)
+          bars(g, f, c.width, c.height)
+          seen[name] = c
+        }
+      }
+      return seen
+    })
+    for (const name in MOMENTS) if (best[name]) rows.push([name, shots[0][name], shots[1][name]])
+  }
+  const [w, h, gap, line] = [game().width / 2, game().height / 2, 6, 34]
+  const canvas = Object.assign(document.createElement('canvas'), { width: w * 2 + gap, height: rows.length * (h + line + gap) })
+  const g = canvas.getContext('2d')
+  g.fillStyle = '#0c0a16'; g.fillRect(0, 0, canvas.width, canvas.height)
+  g.font = '22px sans-serif'; g.fillStyle = BONE; g.imageSmoothingEnabled = false
+  rows.forEach(([name, ...pair], r) => pair.forEach((c, i) => {
+    g.fillText(`${i ? 'After' : 'Before'}. ${name}`, i * (w + gap) + 8, r * (h + line + gap) + 24)
+    g.drawImage(c, i * (w + gap), r * (h + line + gap) + line, w, h)
+  }))
+  return canvas.toDataURL()
 }
 
 /** The bars the page draws over the game, near enough, so that a film shows how the fight goes. */
