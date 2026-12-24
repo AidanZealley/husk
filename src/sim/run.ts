@@ -1,5 +1,6 @@
 import { type Area, type Exit } from './area.ts'
 import type { Vec } from './math.ts'
+import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
 import { type GunId, type Loadout, STARTER, type WeaponId } from './weapons.ts'
 
@@ -15,6 +16,8 @@ export type Input = {
   dash: boolean
   /** What the player wants to carry. Taken up as soon as the hero is free. */
   equip?: Loadout
+  /** What everything the player owns does for the hero. Taken up at the same moment. */
+  strength?: Strength
   /** Stand up again at the start of the area, for trying a whole dive out. Ignored by the living. */
   rise?: boolean
 }
@@ -35,6 +38,7 @@ export type Hero = Vec & {
   hp: number
   ammo: number
   loadout: Loadout
+  strength: Strength
   action: HeroAction
   /** Seconds of safety left after being hit. */
   safe: number
@@ -72,6 +76,18 @@ export type Foe = Vec & {
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** Enemies a shot has already gone through. */ hit?: number[] }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
+/** Something to pick up. `item` is a name the simulation carries and never reads. */
+export type Find = { id: string; item: string }
+export type LyingFind = Find & {
+  now:
+    /** The group that has it still stands. */
+    | { kind: 'guarded' }
+    /** On the floor, or for the first moment in the air above it. `t` counts from when it sprang up. */
+    | { kind: 'lying'; x: number; z: number; vx: number; vz: number; t: number }
+    /** The player has it. */
+    | { kind: 'taken' }
+}
+
 /** How far a group of enemies has got. `wave` counts from 1. */
 export type GroupState =
   /** Nobody is there yet, because the hero has not been near. */
@@ -107,6 +123,9 @@ export type RunEvent = Vec &
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
     | { type: 'leave' }
+    /** Something springs from a body, and the hero picks something up. */
+    | { type: 'drop' }
+    | { type: 'find'; id: string; item: string }
   )
 
 /** The whole state of a run. `step` is its only writer. */
@@ -127,20 +146,27 @@ export type Run = {
   foes: Foe[]
   shots: Shot[]
   orbs: Orb[]
+  /** One for each of the area's finds, in the same order. */
+  finds: LyingFind[]
   /** Emitted by the last `step` call. */
   events: RunEvent[]
 }
 
 export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
-export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER): Run {
+export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Find[] = []): Run {
   return {
     seed, area, rng: seed, time: 0, freeze: 0, left: null, kills: 0, nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     hero: {
-      ...area.start, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout,
+      ...area.start, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout, strength: NO_GEAR,
       action: { kind: 'free' }, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
     },
-    foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })), events: [],
+    foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
+    finds: finds.map((f, i) => {
+      const { after, at } = area.finds[i]
+      return { ...f, now: after === undefined ? { kind: 'lying', ...at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } }
+    }),
+    events: [],
   }
 }

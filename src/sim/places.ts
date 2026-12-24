@@ -22,9 +22,6 @@ const HARDER: Wave[] = [
 const KEEPER: Wave[] = [{ elite: 'brute' }]
 const KEEPERS_CROWD: Wave[] = [{ husk: 12, mite: 10 }, { husk: 12, acolyte: 3, bulwark: 2 }, { husk: 10, mite: 20, ram: 2 }, { husk: 12, brute: 2, acolyte: 2 }]
 
-const HOUND = 'Another piece of Hound'
-const ORE = 'Ore'
-
 export const ROOMS: Area[] = [
   draw('way-in', 'The way in', `
 ##############
@@ -42,7 +39,7 @@ export const ROOMS: Area[] = [
 ##############`, {
     groups: { 1: { waves: WAY_IN } },
     exits: { A: { to: 'first-crowd', sign: 'Onward' } },
-    finds: { F: { name: 'A piece of Hound', after: '1' } },
+    finds: { F: { holds: ['hound'], after: '1' } },
   }),
   draw('first-crowd', 'First crowd', `
 ###################
@@ -66,7 +63,7 @@ export const ROOMS: Area[] = [
 ###################`, {
     groups: { 1: { waves: FIRST_CROWD, room: 8 } },
     exits: { A: { to: 'two-doors', sign: 'Onward' } },
-    finds: { F: { name: ORE, after: '1' } },
+    finds: { F: { holds: ['houndArms'], after: '1' } },
   }),
   draw('two-doors', 'Two doors', `
 ################
@@ -86,8 +83,8 @@ export const ROOMS: Area[] = [
 ################`, {
     groups: { 1: { waves: TWO_WAYS, room: 6 } },
     exits: {
-      A: { to: 'quiet-room', sign: `Safer. ${ORE}` },
-      B: { to: 'hard-room', sign: `Harder: an elite and its crowd. ${HOUND}` },
+      A: { to: 'quiet-room', sign: 'Safer. A copy of your first gear' },
+      B: { to: 'hard-room', sign: 'Harder: an elite and its crowd. Two pieces of Hound' },
     },
   }),
   draw('quiet-room', 'The quiet room', `
@@ -105,7 +102,7 @@ export const ROOMS: Area[] = [
 ###############`, {
     groups: { 1: { waves: SAFER } },
     exits: { A: { to: 'doorkeeper', sign: 'The doorkeeper' } },
-    finds: { F: { name: ORE, after: '1' } },
+    finds: { F: { holds: ['first'], after: '1' } },
   }),
   draw('hard-room', 'The hard room', `
 ##################
@@ -126,7 +123,7 @@ export const ROOMS: Area[] = [
 ##################`, {
     groups: { 1: { waves: HARDER, room: 7 } },
     exits: { A: { to: 'doorkeeper', sign: 'The doorkeeper' } },
-    finds: { F: { name: HOUND, after: '1' } },
+    finds: { F: { holds: ['hound', 'hound'], after: '1' } },
   }),
   draw('doorkeeper', 'The doorkeeper', `
 ##################
@@ -148,7 +145,7 @@ export const ROOMS: Area[] = [
 ##################`, {
     groups: { K: { waves: KEEPER, room: 1 }, C: { waves: KEEPERS_CROWD, room: 7 } },
     exits: { X: { to: null, sign: 'The way down' } },
-    finds: { F: { name: 'A piece of Drake', after: 'K' } },
+    finds: { F: { holds: ['drake'], after: 'K' } },
   }),
 ]
 
@@ -219,12 +216,12 @@ export const ZONE = draw('zone', 'The open zone', `
   },
   exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
   finds: {
-    F: { name: 'A piece of Hound' }, G: { name: ORE, after: 'd' }, H: { name: HOUND, after: 'p' }, I: { name: ORE, after: 's' }, D: { name: 'A piece of Drake', after: 'J' },
+    F: { holds: ['hound'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
   },
 })
 
-/** The two ways to play the dive, and where each begins. */
-export const DIVES = { rooms: ROOMS[0].id, zone: ZONE.id } as const
+/** The two ways to play the dive. Each begins in its first area. */
+export const DIVES = { rooms: ROOMS, zone: [ZONE] } as const satisfies Record<string, readonly Area[]>
 export type DiveId = keyof typeof DIVES
 
 export const placeOf = (id: string) => [...ROOMS, ZONE].find((a) => a.id === id)!

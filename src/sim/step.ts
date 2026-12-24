@@ -1,9 +1,10 @@
 import { FOES, specOf } from './foes.ts'
 import { hurtFoe, hurtHero } from './harm.ts'
+import { moveFinds, takeWon } from './finds.ts'
 import { isOpen } from './area.ts'
 import { moveFoes, moveGroups } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { emit, type Input, type Run, STEP } from './run.ts'
+import { emit, type Foe, type Input, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
 import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
@@ -36,10 +37,13 @@ export function step(run: Run, input: Input, tune: Tune) {
   moveFoes(run, tune)
   moveShots(run, tune)
   collectOrbs(run, tune)
-  if (run.hero.action.kind === 'dead') return
+  if (run.hero.action.kind === 'dead') return takeWon(run)
   moveGroups(run, tune)
+  moveFinds(run)
   run.left = run.area.exits.find((e) => dist(e.at, run.hero) < DOORWAY && isOpen(run, e)) ?? null
-  if (run.left) emit(run, { type: 'leave', x: run.hero.x, z: run.hero.z })
+  if (!run.left) return
+  takeWon(run)
+  emit(run, { type: 'leave', x: run.hero.x, z: run.hero.z })
 }
 
 function rise(run: Run, tune: Tune) {
@@ -66,7 +70,10 @@ function moveHero(run: Run, input: Input, tune: Tune) {
   if (!want.x && !want.z && input.goto && dist(h, input.goto) > 0.15) want = steer(h, input.goto, run.area, HERO_SIZE)
   const moving = Math.hypot(want.x, want.z) > 0.1
 
-  if (input.equip && h.action.kind === 'free') h.loadout = input.equip
+  if (h.action.kind === 'free') {
+    if (input.equip) h.loadout = input.equip
+    if (input.strength) h.strength = input.strength
+  }
   const { swings, drift } = WEAPONS[h.loadout.weapon]
   const act = h.action
   const canAct = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot'
@@ -93,7 +100,7 @@ function moveHero(run: Run, input: Input, tune: Tune) {
       h.facing = Math.atan2(h.vx, h.vz)
       if (h.action.t >= tune.dashTime) {
         h.action = { kind: 'free' }
-        h.dashWait = tune.dashCooldown
+        h.dashWait = tune.dashCooldown * h.strength.dashWait
         h.vx = want.x * tune.moveSpeed
         h.vz = want.z * tune.moveSpeed
       }
@@ -193,7 +200,7 @@ function swing(run: Run, s: { n: number; t: number; hit: number[] }, aim: Vec, t
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
       const tip = spec.tip && d > tune.reach * spec.reach * TIP ? spec.tip : 1
-      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow)
+      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, h.strength.weapon)
     }
   if (s.t >= 1) {
     h.combo = { next: s.n + 1, t: COMBO_WINDOW }
@@ -221,7 +228,7 @@ function moveShots(run: Run, tune: Tune) {
         const gun = GUNS[s.from]
         s.hit?.push(f.id)
         if ((s.hit?.length ?? 0) > gun.pierce) s.life = 0
-        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt')
+        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', shotPower(run, f))
       }
     }
   }
@@ -241,8 +248,11 @@ function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune
   emit(run, { type: 'blast', x: at.x, z: at.z, size: blast })
   for (const f of [...run.foes])
     if (f.action.kind !== 'rise' && dist(f, at) < blast + specOf(f).size)
-      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast')
+      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', shotPower(run, f))
 }
+
+/** What the hero's gear multiplies a shot at this enemy by. */
+const shotPower = ({ hero }: Run, f: Foe) => hero.strength.gun * (f.hp < specOf(f).hp ? hero.strength.gunOnHurt : 1)
 
 function collectOrbs(run: Run, tune: Tune) {
   const h = run.hero

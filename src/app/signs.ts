@@ -1,6 +1,8 @@
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
+import { kindOf, isItem } from '../profile/items'
 import { isOpen } from '../sim/area'
+import { AIR } from '../sim/finds'
 import type { Run } from '../sim/run'
 import { $, el } from './page'
 
@@ -10,10 +12,10 @@ export class Signs {
   constructor(private pipe: Pipeline) {}
 
   draw(run: Run, stage: Stage, on: boolean) {
-    const { exits, finds } = run.area
+    const { exits } = run.area
     const all = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
-      ...finds.filter((f) => f.after === undefined || run.groups[f.after].kind === 'clear').map((f) => ({ at: f.at, text: f.name, kind: 'find' })),
+      ...run.finds.flatMap(({ now, item }) => (now.kind === 'lying' && now.t > AIR ? [{ at: now, text: isItem(item) ? kindOf(item) : item, kind: 'find' }] : [])),
     ].filter((s) => stage.shows(s.at))
     all.forEach(({ at, text, kind }, i) => {
       const p = (this.pool[i] ??= $('#signs').appendChild(el('p')))

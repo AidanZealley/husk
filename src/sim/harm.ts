@@ -13,7 +13,7 @@ export function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
   const h = run.hero
   if (h.safe > 0 || h.action.kind === 'dead') return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
-  h.hp = Math.max(0, h.hp - damage * tune.enemyDamage)
+  h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
   if (h.hp <= 0 || h.action.kind !== 'swing' || !WEAPONS[h.loadout.weapon].steady) {
     h.vx = d.x * 9
@@ -35,7 +35,8 @@ const BROKEN = 2.2
 /** How long the death of a choir stuns everyone it was singing to. */
 const SILENCED = 1.2
 
-export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow) {
+/** `power` is what gear multiplies the damage by. A shield doesn't care for it, so tempering never changes which blows get through. */
+export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, power = 1) {
   const spec = specOf(f)
   const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow }
   const shielded = guarding(f) && Math.abs(wrap(Math.atan2(-dir.x, -dir.z) - f.facing)) < spec.guard
@@ -45,7 +46,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     run.freeze = Math.max(run.freeze, stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
-      f.hp -= damage / 2
+      f.hp -= (damage * power) / 2
       f.flash = 0.09
       if (f.hp <= 0) slay(run, f, at, stop)
     }
@@ -54,7 +55,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   // At no health and still here, its fuse is burning. It can be knocked about but not put out.
   const lit = f.hp <= 0
   const held = heldBy(run, f)
-  f.hp = Math.max(0, f.hp - damage * (held ? 0.5 : 1))
+  f.hp = Math.max(0, f.hp - damage * power * (held ? 0.5 : 1))
   f.flash = 0.09
   f.vx = dir.x * push * spec.give
   f.vz = dir.z * push * spec.give

@@ -1,5 +1,7 @@
+import { type Trove, TROVES } from './loot.ts'
+import { random } from './math.ts'
 import { type DiveId, DIVES, placeOf } from './places.ts'
-import { newRun, type Run } from './run.ts'
+import { type Find, newRun, type Run } from './run.ts'
 import type { Tune } from './tune.ts'
 import type { Loadout } from './weapons.ts'
 
@@ -16,11 +18,29 @@ export type Dive = {
   kills: number
 }
 
-export const begin = (id: DiveId, seed: number, tune: Tune): Dive => ({ id, seed, path: [DIVES[id]], hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 })
+export const begin = (id: DiveId, seed: number, tune: Tune): Dive => ({ id, seed, path: [DIVES[id][0].id], hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 })
 
-/** The run for the area a dive has reached. The same dive always gives the same run. */
-export function enter({ seed, path, hp, ammo }: Dive, tune: Tune, loadout?: Loadout): Run {
-  const run = newRun(placeOf(path.at(-1)!), (seed + path.length * 7919) | 0, tune, loadout)
+/**
+ * Everything a dive has to find, by area. It depends on the seed alone, so loading a dive again gives the same. Each trove is shuffled
+ * once and dealt out over the whole dive, so no two finds are the same thing until the trove runs out.
+ */
+export function findsOf({ id, seed }: Pick<Dive, 'id' | 'seed'>): Record<string, Find[]> {
+  const s = { rng: seed ^ 0x5eed }
+  const decks = Object.fromEntries(Object.entries(TROVES).map(([trove, all]) => {
+    const deck: string[] = [...all]
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(random(s) * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]] }
+    return [trove, deck]
+  })) as Record<Trove, string[]>
+  const deal = (trove: Trove) => { const item = decks[trove].shift()!; decks[trove].push(item); return item }
+  return Object.fromEntries(DIVES[id].map((area) => [area.id, area.finds.map(({ trove }, n) => ({ id: `${seed}:${area.id}:${n}`, item: deal(trove) }))]))
+}
+
+/** The run for the area a dive has reached, without the finds already `taken`. The same dive always gives the same run. */
+export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly { id: string }[] = []): Run {
+  const { seed, path, hp, ammo } = dive
+  const area = placeOf(path.at(-1)!)
+  const run = newRun(area, (seed + path.length * 7919) | 0, tune, loadout, findsOf(dive)[area.id])
+  for (const f of run.finds) if (taken.some(({ id }) => id === f.id)) f.now = { kind: 'taken' }
   Object.assign(run.hero, { hp, ammo })
   return run
 }

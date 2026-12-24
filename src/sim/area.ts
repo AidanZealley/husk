@@ -1,4 +1,5 @@
 import type { Vec } from './math.ts'
+import type { Trove } from './loot.ts'
 import type { FoeKind, Run } from './run.ts'
 
 /**
@@ -14,8 +15,8 @@ export type Area = {
   start: Vec
   groups: Group[]
   exits: Exit[]
-  /** Where something to find would be. */
-  finds: { at: Vec; name: string; /** The group guarding it. Without one it is there from the start. */ after?: number }[]
+  /** What there is to find, and out of which trove. */
+  finds: { trove: Trove; /** Where it lies from the start, unless a group has it. */ at: Vec; /** The group that drops it, where the last of them falls. */ after?: number }[]
   /** Health lying about. */
   orbs: Vec[]
 }
@@ -69,7 +70,7 @@ type Marks = {
   /** What stands at each letter or digit in the drawing. */
   groups: Record<string, { waves: Wave[]; room?: number }>
   exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
-  finds?: Record<string, { name: string; after?: string }>
+  finds?: Record<string, { holds: Trove[]; after?: string }>
 }
 
 /**
@@ -92,7 +93,7 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
     id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'),
     groups: names.map((m) => ({ room: 5, ...marks.groups[m], at: at(m) })),
     exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
-    finds: Object.entries(marks.finds ?? {}).map(([m, { name, after }]) => ({ name, at: at(m), after: after ? names.indexOf(after) : undefined })),
+    finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((trove) => ({ trove, at: at(m), after: after ? names.indexOf(after) : undefined }))),
   }
 }
 

@@ -22,6 +22,8 @@ export function makeBot(seed: number, skill: number, direct = false) {
     const near = <T>(all: T[], at: (o: T) => Vec) => all.reduce<T | null>((a, b) => (a !== null && walk(area, at(a), h) <= walk(area, at(b), h) ? a : b), null)
     const orb = h.hp < 70 ? near(orbs.filter((o) => walk(area, o, h) < 25), (o) => o) : null
     if (orb) return orb
+    const find = near(run.finds.flatMap((f) => (f.now.kind === 'lying' && walk(area, f.now, h) < 25 ? [f.now] : [])), (f) => f)
+    if (find) return find
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
     const next = near(wanted.filter((i) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'), (i) => area.groups[i].at)
     if (next !== null) return run.foes.filter((f) => f.group === next).sort((a, b) => dist(a, h) - dist(b, h))[0] ?? area.groups[next].at
