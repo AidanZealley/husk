@@ -87,6 +87,20 @@ export function hearth(kit: Kit, f: Face, height: number, odd: boolean) {
   kit.fire({ x, y: 0.75, z, size: 0.62, color: AMBER, power: 13 })
 }
 
+/** The same on a corner of the wall, open to both sides, with one flame that can be seen from both. `x` and `z` are the middle of its cell. */
+export function cornerHearth(kit: Kit, x: number, z: number, height: number, odd: boolean) {
+  kit.part = 'hearth'
+  const b = (a: number, y: number, c: number, w: number, h: number, color: string) => kit.put('wall', x + a, y, z + c, w, h, w, color)
+  b(0.06, 0.3, 0.06, CELL + 0.12, 0.6, STONE.trim)
+  b(-0.4, 1.35, -0.4, 0.7, 1.6, STONE.dark)
+  for (const s of [-1, 1]) b(s * 0.6, 1.35, -s * 0.6, 0.28, 1.55, STONE.worn)
+  b(0.04, 2.3, 0.04, CELL + 0.16, 0.36, STONE.trim)
+  for (const out of ['x', 'z'] as const) wall(kit, { x: x + (out === 'x' ? CELL / 2 : 0), z: z + (out === 'z' ? CELL / 2 : 0), out }, height, odd, 2.48)
+  kit.part = 'hearth'
+  b(0.4, 0.7, 0.4, 0.56, 0.2, METAL.brass)
+  kit.fire({ x: x + 0.42, y: 0.75, z: z + 0.42, size: 0.72, color: AMBER, power: 20 })
+}
+
 /** The low wall between a floor and the dark in front of it, seen from behind. */
 export function ledge(kit: Kit, x: number, z: number) {
   kit.part = 'ledge'

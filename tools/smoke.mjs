@@ -45,7 +45,8 @@ try {
   await page.waitForTimeout(300)
   ok('stops drawing while another window has focus', (await get(() => husk.frames().frames)) === 0 && (await get(() => husk.run().time)) === left)
   const { length } = await page.screenshot({ clip: { x: 700, y: 0, width: 500, height: 700 } })
-  ok('but a new size does not blank the picture', length > 30_000, `${length} bytes`)
+  // Blank is 9 kB. A hero by the edge of the arena, with mostly dark in view, can be as little as 25.
+  ok('but a new size does not blank the picture', length > 15_000, `${length} bytes`)
   await get(() => { delete document.hasFocus })
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.waitForTimeout(200)
@@ -304,11 +305,11 @@ async function dives() {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.hero.hp = Math.max(80, run.hero.hp)
-        const [before, { world }] = [window.links, run.area]
-        const from = performance.now()
+        // The page draws by itself too, so a change of world may come from either.
+        const [before, { world }, from] = [window.links, run.area, performance.now()]
         husk.advance(120)
+        await drawn()
         if (husk.run().area.world !== world) { window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]; await loaded(before) }
-        else await drawn()
       }
       return seen
     }, id)

@@ -49,7 +49,7 @@ const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame()
 
 if (words[0] === 'film') {
   const page = await open()
-  let left = [[49, 47], [46, 38], [44, 33], [37, 31], [30, 31], [25, 26]]
+  let left = [[49, 47], [46, 38], [44, 33], [37, 31], [30, 31], [26, 26], [31, 26]]
   await page.evaluate(() => tour.begin({ at: [53, 51], set: 'hound', clear: 'all' }))
   const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-path.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
   for (let f = 0; f < 12 * 30; f++) {

@@ -122,6 +122,7 @@ export function lay(area: Area): Kit {
     }
     // The wall rises and falls in long waves, higher where there is rock to lean on.
     const height = 3.3 + Math.sin(i * 0.9 + j * 0.7) * 0.55 + kit.random() * 0.4
+    if (hearths.has(cell) && outs.length > 1) { part.cornerHearth(kit, x, z, height, (i + j) % 2 > 0); continue }
     for (const out of outs) {
       const f = face(i, j, out)
       const along = out === 'x' ? j : i
