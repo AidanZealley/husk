@@ -4,7 +4,7 @@ import { candles } from '../foes/dress'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
 import { PLAY_HEIGHT, UNREFLECTED } from '../pipeline'
-import { Sight } from '../sight'
+import { Fog } from '../fog'
 import type { World } from '../worlds'
 import { type Beam, type Layer, LAYERS } from './kit'
 import { Lamps } from './lamps'
@@ -51,15 +51,15 @@ export const crypt: World = {
     scene.add(moon, moon.target)
     const lamps = new Lamps(scene)
 
-    const sight = new Sight()
-    const unseen = { fragmentHead: Sight.HEAD, after: `o = mix(${DARK}, o, seen(vW));` }
+    const fog = new Fog()
+    const unseen = { fragmentHead: Fog.HEAD, after: `o = mix(${DARK}, o, seen(vW));` }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: '#2f3146', grime: 0.5, fragmentHead: Sight.HEAD,
+      color: '#2f3146', grime: 0.5, fragmentHead: Fog.HEAD,
       // Standing water, and slow mist over whatever has not been seen.
       after: `{ float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)); vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
         o=mix(o,o*.35+mirror(wob)*.85,w);
         float mist=fbm(vW.xz*.16+vec2(uTime*.02,0.)); o=mix(${DARK}+vec3(.008,.009,.03)*smoothstep(.45,.75,mist),o,seen(vW)); }`,
-    }, sight.uniforms))
+    }, fog.uniforms))
     floor.receiveShadow = true
     floor.matrixAutoUpdate = false
     scene.add(floor)
@@ -74,14 +74,14 @@ export const crypt: World = {
     }
     const box = openBox()
     const meshes: Record<Layer, THREE.InstancedMesh> = {
-      wall: pool(box, toon({ grime: 0.45, ...unseen }, sight.uniforms), MOST.wall),
-      stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen }, sight.uniforms), MOST.stone),
-      slab: pool(box, toon({ grime: 0.5, ...unseen, albedo: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6;' }, sight.uniforms), MOST.slab),
+      wall: pool(box, toon({ grime: 0.45, ...unseen }, fog.uniforms), MOST.wall),
+      stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen }, fog.uniforms), MOST.stone),
+      slab: pool(box, toon({ grime: 0.5, ...unseen, albedo: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6;' }, fog.uniforms), MOST.slab),
       // Lights show faintly before the place they are in has been seen, which is what draws the player on.
       glow: pool(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
-        uniforms: { ...sight.uniforms, uTime: shared.uTime },
+        uniforms: { ...fog.uniforms, uTime: shared.uTime },
         vertexShader: 'varying vec3 vC,vW; void main(){ vC=instanceColor; vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-        fragmentShader: `varying vec3 vC,vW; uniform float uTime; ${NOISE} ${Sight.HEAD} void main(){
+        fragmentShader: `varying vec3 vC,vW; uniform float uTime; ${NOISE} ${Fog.HEAD} void main(){
           gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*2.2-(vW.x+vW.z)*.8)),1.); }`,
       }), MOST.glow),
     }
@@ -142,7 +142,7 @@ export const crypt: World = {
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape
-          sight.enter(plan, opaque(plan, heights(plan)))
+          fog.enter(plan, opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const kit = lay(area)
           all = patches(kit.pieces)
@@ -163,7 +163,7 @@ export const crypt: World = {
           for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
-          sight.follow(run.hero, dt)
+          fog.follow(run.hero, dt)
           fill(focus)
           lamps.follow(focus, run.hero, time)
           // Whole steps, so the edges of shadows do not crawl.
@@ -178,7 +178,7 @@ export const crypt: World = {
           }
           beams.instanceMatrix.needsUpdate = beams.instanceColor!.needsUpdate = true
         },
-        shows: sight.shows,
+        shows: fog.shows,
       },
     }
   },

@@ -10,7 +10,7 @@ where each stage only reads the one before it: the simulation's `Plan` → facts
 | Whether a piece may stand where a part wants it | `put` in `kit.ts` | Every part goes through it |
 | What the parts look like (wall, ledge, pier, hearth, statue, gate...) | `parts.ts` | `lay.ts` |
 | Which part goes in which cell, and what is chosen by hand for one area (`PLACES`) | `lay.ts` | `crypt.ts` |
-| What has been seen, and the dark over the rest | `../sight.ts`, shared with the grey world | Materials, crowd |
+| What has been seen, and the dark over the rest | `../fog.ts`, shared with the grey world | Materials, crowd |
 | Which pieces are near enough to draw | `patches.ts` | `crypt.ts` |
 | Meshes, materials and colours | `crypt.ts` | The stage |
 | The moving lights | `lamps.ts` | The renderer |

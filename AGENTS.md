@@ -11,16 +11,22 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Layout
 
 - `src/sim/` is the whole game with no browser or rendering code. `step()` is the only writer of a run. `step.ts` has the hero and shots, `horde.ts` how enemies think and arrive, `foes.ts` their numbers (ask `specOf(foe)`, because an elite's differ from its kind's), and `harm.ts` everything that takes health. Randomness comes from `random(run)`, never `Math.random()`.
-- Every place is an `Area` (`src/sim/area.ts`): walls, groups of enemies, exits, finds. The endless arenas, the rooms and the open zone are all areas, and `moveGroups` in `horde.ts` is the only thing that wakes a group or sends its waves. `places.ts` draws the rooms and the zone as text, one character to a 1.5 m cell, so change a layout there and nowhere else. `dive.ts` strings areas together: each area is a run of its own, and only what `Dive` holds carries over.
+- Every place is an `Area` (`src/sim/area.ts`): walls, groups of enemies, exits, finds. The endless arenas, the rooms and the open zone are all areas, and `moveGroups` in `horde.ts` is the only thing that wakes a group or sends its waves. `places.ts` draws the rooms and the zone as text, one character to a 1.5 m cell, so change a layout there and nowhere else. `dive.ts` strings areas together: each area is a run of its own, and only what `Dive` holds carries over. `dungeon.ts` is the one table of challenge dungeons: who is in each room and what the prize can be.
+- `dive.where` says where the hero is, and `kept` in it how a place was left. `enter` makes the run again from that, both for coming back up and for opening the page, so anything new that must survive either goes in `Kept`. The model is in `docs/first-dive.md`.
 - `space.ts` answers what walls block: moving, seeing and finding a way round. Low walls block feet and shots exactly as tall ones do.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
 - `src/render/grey.ts` draws any drawn area in plain grey. It refills fixed meshes when the area changes, so walking through a door compiles nothing. A wall is drawn low wherever a tall one would hide floor from the camera. `src/app/signs.ts` labels doors and finds.
 - `src/render/kit/` dresses any drawn area as the Crypt, by rules from the drawing. Its README says what owns what. What is chosen by hand for an area, and which parts are finished, is `PLACES` in `lay.ts`. Every piece goes through `put`, which stops it hiding floor. So far only one corner of the zone is finished, and the rest is plain.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
-- The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
+- `src/profile/` is what the player owns. `apply()` in `profile.ts` is its only writer, `items.ts` has every item and the one table of what gear is worth, and neither imports browser or Three.js code, so tests run them in Node. `src/app/save.ts` stores it. The rules are in PLAN.md under "Profile and saving". A change to what is stored needs a new `VERSION` there and a way to read the old one.
+- Finds: `src/sim/loot.ts` says what each kind of place can hold, `places.ts` where and after which fight, and `findsOf` in `dive.ts` deals them from the seed. `src/sim/finds.ts` alone moves them, and `src/render/finds.ts` draws them in every world. In the page every profile event goes through `record` in `main.ts`.
+- The bag (`src/app/bag.ts`) holds only what is being looked at. `portrait.ts` shows the hero behind it through the game's own `Stage` and `Pipeline`, so gear there looks exactly as it does in play. `/?everything=1` to `5` owns everything at that temper and saves nothing, for judging sets.
+- `signs.ts` also holds the sign of a way down, whose button can be held. `src/render/pit.ts` draws the entrance, and the pipeline shows everything in a world's `unmirrored` list again after each frame, so something that hides itself has to sit inside a group there.
+- Icons are pictures of the models. Run `pnpm icons` after adding an item or changing its model. A test fails if one is missing.
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
 - `src/app/pad.ts` reads the controller and turns it into the same `Input` as the keys. `Controls.device` is whatever was touched last, and only that is listened to. `menu.ts` works any panel by moving the browser's focus, so new buttons, sliders and lists need nothing extra.
 - Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
+- `src/app/combat/` is how combat could sound instead, in three directions (`thick.ts`, `crunch.ts`, `huge.ts`) to choose from in the options. `cues.ts` says once what each sound is made of, and each direction says how it makes a blow, a boom, a swing and so on. They are made ahead of time (`layers.ts`), so in a fight each costs three audio nodes however rich it is. When one is chosen, delete the other two files, the setting, and the combat cases in `sound.ts`.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 
 ## Rendering
@@ -31,12 +37,13 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Draw only while the window has focus (`away` in `main.ts`). Measured on the MacBook, any page that draws every frame, however little, keeps its graphics chip and window system busy enough to make typing in other apps lag. Turning passes off or halving the canvas barely helped. Fewer frames did.
 - Every scene object costs script time in each pass it is drawn in. Build a jointed model from groups and `part()`, then `lift()` and `skin()` it into one mesh, as the hero does.
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
+- `sight.ts` draws where a controller aims: a lance for guns, the same lance bent into an arc for mortars. The landing spot comes from `landing()` in `step.ts`, which drops the shell too.
 - What must read first is the hero and attack warnings, then living enemies, then deaths. Judge effects from several busy fights in all three worlds, not from one enemy alone. Death effects ask `Stage.room()` how big they may be.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
 ## Gear
 
-- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the weapon and gun that suit it, if any. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
+- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the weapon and gun that suit it, if any. The bag and the gallery read it. Neither it nor `look.ts` may import Three.js, because the profile reads both. `MODELS` in `index.ts` lists what is built.
 - **Weapons and guns are apart from armour**, in `src/render/arms/`. `catalogue.ts` there is plain data: each one's name and class. `swords.ts` and `guns.ts` hold the models, and `earlier.ts` those from before the house style. Any goes with any set.
 - **Arms** say which weapon and which gun the hero carries. The simulation only ever hears their classes, the **loadout**, which `classesOf(arms)` works out. A **look** is the set worn in each slot, and is only drawn. `outfit(id)` gives a set's look and the arms that suit it.
 - Weapons are built along +Z from the hand, with the edge facing down (-Y) and the point at about 1.9, or 2.15 for a heavy sword. A gun starts at the fist. Each must be told apart by outline alone at play size. `pnpm gear <folder> crypt arms` draws them alone, in hand and in play.
@@ -73,9 +80,12 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm poses <folder> [arena|all] [hero|moves|hits|kills] [set] [heads]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,heavy/swing1`, or everything one enemy or class does, such as `ram` or `heavy`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
+- `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
 - `pnpm tour <folder> [column,row ...]` stands the hero in cells of the zone and takes a picture of each. `sheet` and `film` make the overview and the video.
-- `smoke`, `profile`, `poses`, `tour`, `gear`, `plans` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
+- `pnpm sounds table`, `crowd` or `fight <folder> [ffmpeg]` renders the game's own sound code to files and measures it, because nobody can listen here. The numbers show clipping, buried warnings and where the weight is. They do not show whether it sounds good.
+- `smoke`, `sounds`, `saves`, `profile`, `icons`, `poses`, `tour`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

@@ -6,7 +6,7 @@ import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
-import { step } from '../src/sim/step.ts'
+import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type GunId, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
 import { botRun, waveOf } from './bots.ts'
@@ -255,4 +255,22 @@ test('every loadout can beat a raised shield from the front', () => {
   for (const weapon of Object.keys(WEAPONS) as WeaponId[]) assert.ok(beats(weapon, 'pistol', { attack: true }), weapon)
   for (const gun of ['piercer', 'mortar'] as const) assert.ok(beats('sword', gun, { shoot: true }), gun)
   assert.ok(!beats('sword', 'pistol', { shoot: true }), 'a pistol alone does not')
+})
+
+test('a shell comes down exactly where the mark said it would, near, far and against the edge', () => {
+  for (const [arena, reach] of [[place(), 1], [place(), 6], [ARENAS.crypt, 40]] as const) {
+    const run = newRun(arena, 1, tune, { weapon: 'sword', gun: 'mortar' })
+    const aim = { x: run.hero.x + reach, z: run.hero.z }
+    const booms: { x: number; z: number }[] = []
+    let said = { x: 0, z: 0 }
+    for (let i = 0; i < 1 / STEP; i++) {
+      const before = landing(run.hero, Math.PI / 2, aim, arena)
+      step(run, idle({ aim, shoot: i === 0 }), tune)
+      if (run.events.some((e) => e.type === 'shot')) said = before
+      const shell = run.shots.find((s) => s.from === 'mortar')
+      if (shell) booms.push({ x: shell.x + shell.vx * shell.life, z: shell.z + shell.vz * shell.life })
+    }
+    assert.ok(booms.length > 0)
+    for (const b of booms) assert.ok(dist(b, said) < 0.15, `${dist(b, said)} off`)
+  }
 })

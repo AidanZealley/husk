@@ -30,9 +30,9 @@ export function buildSlider(where: string, now: () => number, pick: (heads: numb
   return mark
 }
 
-/** Saves a note for the next session to read. False if it did not arrive. */
+/** Saves a note for the next session to read, marked as a bot's if a script drives the page. False if it did not arrive. */
 export const post = (body: object) =>
-  fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, build: __VERSION__ }) }).then((r) => r.ok, () => false)
+  fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...(navigator.webdriver && { bot: true }), build: __VERSION__ }) }).then((r) => r.ok, () => false)
 
 /** Whether the live build is newer than this page. */
 export const stale = () =>

@@ -39,6 +39,7 @@ function area(a, cx, cy, px, mark) {
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" ${crown ? 'stroke="#fff" stroke-width="5"' : ''}/>${text(x, y + 1, label, { size: 24, color: '#17121f', weight: 700 })}`
   })
   for (const f of a.finds) { const [x, y] = at(f.at); s += `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" fill="#2fd89a" transform="rotate(45 ${x} ${y})"/>` }
+  if (a.pit) { const [x, y] = at(a.pit); s += `<rect x="${x - 12}" y="${y - 12}" width="24" height="24" fill="none" stroke="#7fd0ff" stroke-width="5" transform="rotate(45 ${x} ${y})"/>` }
   const [sx, sy] = at(a.start)
   s += `<circle cx="${sx}" cy="${sy}" r="9" fill="#fff"/>`
   for (const e of a.exits) { const [x, y] = at(e.at); s += `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#fff" stroke-width="5"/>` }
@@ -46,8 +47,8 @@ function area(a, cx, cy, px, mark) {
 }
 const page = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" font-family="Arial, sans-serif"><rect width="100%" height="100%" fill="#17121f"/>${body}</svg>`
 const key = (y) => {
-  const items = [['<circle r="9" fill="#fff"/>', 'You start'], ['<circle r="10" fill="none" stroke="#fff" stroke-width="5"/>', 'Way out'], ['<rect x="-8" y="-8" width="16" height="16" fill="#2fd89a" transform="rotate(45)"/>', 'A find'], ['<circle r="7" fill="#ff4a5a"/>', 'Health']]
-  return items.map(([m, t], i) => `<g transform="translate(${70 + i * 250},${y})">${m}${text(24, 1, t, { anchor: 'start' })}</g>`).join('')
+  const items = [['<circle r="9" fill="#fff"/>', 'You start'], ['<circle r="10" fill="none" stroke="#fff" stroke-width="5"/>', 'Way out'], ['<rect x="-8" y="-8" width="16" height="16" fill="#2fd89a" transform="rotate(45)"/>', 'A find'], ['<circle r="7" fill="#ff4a5a"/>', 'Health'], ['<rect x="-9" y="-9" width="18" height="18" fill="none" stroke="#7fd0ff" stroke-width="4" transform="rotate(45)"/>', 'A dungeon']]
+  return items.map(([m, t], i) => `<g transform="translate(${60 + i * 205},${y})">${m}${text(24, 1, t, { anchor: 'start' })}</g>`).join('')
 }
 
 function rooms() {

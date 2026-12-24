@@ -8,7 +8,7 @@ import { armourOf, BARE, damageOf, GIFTS, isArm, isItem, type Item, ITEMS, idOf,
 /** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. */
 
 /** Something picked up. Its id comes from the dive's seed and where it lay, so the same one is never taken twice. */
-export type Find = { id: string; item: Item }
+export type Find = { id: string; item: Item; /** Its temper, if it is not as made. It counts as that many copies. */ temper?: number }
 /** Names of things may come from another build, so a save can hold some that this one does not know. They are kept, and count for nothing. */
 export type Profile = {
   /** The temper of everything kept. All of it counts at once. */
@@ -19,15 +19,16 @@ export type Profile = {
   shown: Readonly<Record<Place, string>>
   /** The one whole set whose gift is in use. */
   gift: string | null
-  /** The dive in progress, as it was on entering the area the hero is in, and everything picked up on it. */
+  /** The dive in progress, as far as it has got, and everything picked up on it. */
   dive: { at: Dive; found: readonly Find[] } | null
 }
 
 export type ProfileEvent =
+  /** `enter` is for every step on the way: another area, or more of the same one. */
   | { type: 'begin' | 'enter'; dive: Dive }
   | { type: 'end' }
   | { type: 'find'; find: Find }
-  /** Moves finds out of the bag. The first of a kind is owned from then on, and each copy raises its temper by one. */
+  /** Moves finds out of the bag. The first of a kind is owned from then on, and each copy raises its temper by one, or by its own temper. */
   | { type: 'keep'; ids: readonly string[] }
   | { type: 'show'; items: readonly Item[] }
   | { type: 'gift'; set: KnightId }
@@ -55,7 +56,7 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const kept = p.bag.filter((f) => e.ids.includes(f.id))
       if (!kept.length) return p
       const owned = { ...p.owned }
-      for (const { item } of kept) owned[item] = Math.min(TOP, (owned[item] ?? 0) + 1) as Level
+      for (const { item, temper = 1 } of kept) owned[item] = Math.min(TOP, (owned[item] ?? 0) + temper) as Level
       return { ...p, owned, bag: p.bag.filter((f) => !kept.includes(f)) }
     }
     case 'show': {
@@ -73,11 +74,14 @@ export const isWhole = (p: Profile, set: KnightId) => piecesOf(set).every((item)
 const known = (p: Profile) => ownedOf(p, ITEMS)
 export const might = (p: Profile) => known(p).reduce((sum, item) => sum + mightOf(item, p.owned[item]), 0)
 export const armour = (p: Profile, items = known(p)) => ownedOf(p, items).reduce((sum, item) => sum + armourOf(item, p.owned[item]), 0)
-/** How many of its kind there will be once a find is kept, with any copies ahead of it in the bag. So 1 is new, and past `TOP` it adds nothing. */
-export function countOf(p: Profile, find: Find) {
-  const ahead = p.bag.findIndex((f) => f.id === find.id)
-  return (p.owned[find.item] ?? 0) + p.bag.slice(0, ahead < 0 ? undefined : ahead).filter((f) => f.item === find.item).length + 1
+/** What keeping a find does to its kind, after any copies ahead of it in the bag: the temper before, with 0 for something new, and after. */
+export function gainOf(p: Profile, { id, item, temper = 1 }: Find) {
+  const ahead = p.bag.findIndex((f) => f.id === id)
+  const copies = p.bag.slice(0, ahead < 0 ? undefined : ahead).filter((f) => f.item === item)
+  const from = Math.min(TOP, copies.reduce<number>((n, f) => n + (f.temper ?? 1), p.owned[item] ?? 0))
+  return { from, to: Math.min(TOP, from + temper) }
 }
+export type Gain = ReturnType<typeof gainOf>
 /** What is shown in a place. Something that is gone, or was never owned, is replaced by what a new player has until it returns. */
 export function shownIn(p: Profile, place: Place): Item {
   const item = `${place}/${p.shown[place]}`

@@ -1,4 +1,5 @@
 import { type Area, draw, type Wave } from './area.ts'
+import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 
 /**
  * The first dive, laid out twice: as rooms joined by doors, and as one open zone. Both hold the same encounters, so what differs is only
@@ -173,10 +174,10 @@ export const ZONE: Area = { ...draw('zone', 'The open zone', `
 #####....#########..+.....i......+.#############.F......##
 #####..+.#########.................#############........##
 #####.+..###############.....###################........##
-#####....###############.....######################....###
-#####....###############.....######################....###
-#####....##########..................##############....###
-#####....##########..................##############....###
+#####....###############............###############....###
+#####....###############........#.#.###############....###
+#####....##########..............V...##############....###
+#####....##########.............#....##############....###
 #####....########....................######.............##
 #####....########.......f............######.............##
 #####....########....##........##....####...........#...##
@@ -226,4 +227,23 @@ export const ZONE: Area = { ...draw('zone', 'The open zone', `
 export const DIVES = { rooms: ROOMS, zone: [ZONE] } as const satisfies Record<string, readonly Area[]>
 export type DiveId = keyof typeof DIVES
 
-export const placeOf = (id: string) => [...ROOMS, ZONE].find((a) => a.id === id)!
+/** The rooms of each dungeon, first to last. The layouts are borrowed, and the table in `dungeon.ts` says who is in them. */
+export const DEEP = Object.fromEntries(GRADES.map((grade) => {
+  const { rooms, trove, temper } = DUNGEONS[grade]
+  return [grade, rooms.map(({ layout, waves }, i): Area => {
+    const room = ROOMS.find((r) => r.id === layout)!
+    const last = i === rooms.length - 1
+    const { at } = room.groups[0]
+    return {
+      ...room, id: `${grade}-${i + 1}`, name: `Dungeon, room ${i + 1} of ${rooms.length}`,
+      // No health lies about down here, so what the hero came in with matters.
+      orbs: [],
+      groups: [{ ...room.groups[0], waves }],
+      exits: [{ at: room.exits[0].at, to: last ? null : `${grade}-${i + 2}`, sign: last ? 'Back up' : 'Deeper', needs: [0] }],
+      finds: last ? [{ trove, temper, at, after: 0, prize: true }] : [],
+    }
+  })]
+})) as Record<Grade, Area[]>
+
+const AREAS = [...ROOMS, ZONE, ...Object.values(DEEP).flat()]
+export const areaOf = (id: string) => AREAS.find((a) => a.id === id)

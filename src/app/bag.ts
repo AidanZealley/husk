@@ -2,7 +2,7 @@ import { cellOf, SHEET } from '../render/icons'
 import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
 import { TOP } from '../render/gear/look'
 import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, ideaOf, isArm, type Item, kindOf, nameOf, PLACE_NAMES, piecesOf, placeOf, takenWith } from '../profile/items'
-import { armour, countOf, type Find, isWhole, might, ownedOf, type Profile, type ProfileEvent, shownIn } from '../profile/profile'
+import { armour, type Find, type Gain, gainOf, isWhole, might, ownedOf, type Profile, type ProfileEvent, shownIn } from '../profile/profile'
 import { TROVES } from '../sim/loot'
 import { $, el } from './page'
 
@@ -17,8 +17,9 @@ export function icon(item: Item) {
   i.style.setProperty('--y', String(y))
   return i
 }
-/** What picking something up means: a first one, a step up in temper, or nothing. */
-export const newsOf = (count: number) => (count === 1 ? 'New' : count > TOP ? 'Full' : '+1')
+/** What picking something up means: a first one, steps up in temper, or nothing. */
+export const newsOf = ({ from, to }: Gain) => (!from ? 'New' : to === from ? 'Full' : `+${to - from}`)
+const pips = (level: number) => el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b')))
 /** A name that says what it is, where there is no room for two. */
 export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
 
@@ -127,7 +128,7 @@ export class Bag {
     const level = this.profile.owned[item]
     const showing = shownIn(this.profile, placeOf(item)) === item
     const b = this.button(item, { className: `tile ${this.owned(item) ? '' : 'unknown'} ${this.raised.includes(item) ? 'raised' : ''}`, onclick: () => this.look({ item }) }, ...(item === BARE ? [] : [icon(item)]))
-    if (level) b.append(el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b'))))
+    if (level) b.append(pips(level))
     b.setAttribute('aria-pressed', String(this.at?.item === item && !this.at.id))
     b.setAttribute('aria-label', `${this.owned(item) ? nameOf(item) : 'Not found yet'}, ${kindOf(item)}${level ? `, temper ${level}` : ''}${showing ? (isArm(item) ? ', in hand' : ', showing') : ''}`)
     return el('div', { className: `socket ${showing ? 'on' : ''}` }, b, el('small', { textContent: isArm(item) ? kindOf(item) : PLACE_NAMES[placeOf(item)] }))
@@ -187,11 +188,11 @@ export class Bag {
   private loose() {
     const { bag } = this.profile
     const things = bag.map((find: Find) => {
-      const { item, id } = find
-      const tag = newsOf(countOf(this.profile, find))
-      const b = this.button(id, { className: 'tile', onclick: () => this.look({ item, id }) }, icon(item), el('span', { className: 'tag', textContent: tag }))
+      const { item, id, temper } = find
+      const tag = newsOf(gainOf(this.profile, find))
+      const b = this.button(id, { className: 'tile', onclick: () => this.look({ item, id }) }, icon(item), el('span', { className: 'tag', textContent: tag }), ...(temper ? [pips(temper)] : []))
       b.setAttribute('aria-pressed', String(this.at?.id === id))
-      b.setAttribute('aria-label', `In the bag: ${nameOf(item)}, ${kindOf(item)}, ${tag === 'New' ? 'new' : 'a copy'}`)
+      b.setAttribute('aria-label', `In the bag: ${nameOf(item)}, ${kindOf(item)}, ${tag === 'New' ? 'new' : 'a copy'}${temper ? `, temper ${temper}` : ''}`)
       return b
     })
     return el('section', {},
@@ -206,7 +207,8 @@ export class Bag {
     const { item, id } = this.at
     const level = this.profile.owned[item] ?? 0
     if (!id && !this.owned(item)) return box(el('h2', { textContent: 'Not found yet' }), el('p', { textContent: `${kindOf(item)}. ${FINDABLE.has(item) ? 'It can turn up on the first dive.' : 'Nowhere has it yet.'}` }))
-    const next = id ? Math.min(TOP, level + 1) : level
+    const { temper = 1 } = this.profile.bag.find((f) => f.id === id) ?? {}
+    const next = id ? Math.min(TOP, level + temper) : level
     const worth = (n: number) => (isArm(item) ? Math.round((damageOf(n as 1) - 1) * 100) : armourOf(item, n as 1))
     const showing = shownIn(this.profile, placeOf(item)) === item
     const main = id
@@ -218,7 +220,7 @@ export class Bag {
     const numbers = el('p', { textContent: item === BARE ? '' : isArm(item) ? `Damage +${worth(next)}% ` : `Armour ${worth(next)} ` })
     if (id && level < TOP && worth(next) > (level ? worth(level) : 0)) numbers.append(el('span', { className: 'better', textContent: `+${worth(next) - (level ? worth(level) : 0)}` }))
     if (id && level === TOP) numbers.append(`Already at temper ${TOP}, so it adds nothing.`)
-    return box(el('h2', { textContent: nameOf(item) }), el('p', { className: 'kind', textContent: `${kindOf(item)}${level ? `, temper ${level}` : ''}` }), numbers,
+    return box(el('h2', { textContent: nameOf(item) }), el('p', { className: 'kind', textContent: `${kindOf(item)}${level ? `, temper ${level}` : ''}${id && temper > 1 ? `. This one is temper ${temper}` : ''}` }), numbers,
       ...(ideaOf(item) ? [el('p', { textContent: ideaOf(item) })] : []), el('div', { className: 'choice' }, main))
   }
 }

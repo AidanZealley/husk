@@ -1,20 +1,65 @@
 # The first dive
 
-Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version.
+Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version. Step 2, finds, is built in both, and the zone has its first challenge dungeon.
+
+## What the zone gives
+
+| Where | Find |
+| --- | --- |
+| The first fight | A Hound piece, always |
+| In plain sight up the side passage | A copy of something from Leather, or of the first sword or pistol |
+| The big crowd | Hound's heavy sword or piercing gun |
+| The hard side | Two Hound pieces |
+| The safer side | Another copy |
+| The doorkeeper | A Drake piece |
+
+So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore is left out for now. A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
 
 ## Challenge dungeons
 
-Settled: an entrance in the open zone drops you into a small dungeon made of rooms. It is hard, has a special reward at the end, and going in is a risk you choose.
+Settled with Aidan:
 
-Proposed, for Aidan to confirm:
+- An entrance in the open zone drops you into a small dungeon made of rooms. It is hard, has a special reward at the end, and going in is a risk you choose.
+- The entrance shows the *class* of prize, never the prize itself: what kind it is, gear or crafting materials, and its grade, which is how rare or powerful it is. The grade is also how hard the dungeon is, so one sign tells you both. What you get is a surprise.
+- Dying in there ends the whole delve. What you have picked up is still yours.
 
-- The entrance shows the prize before you go in, so it is a real choice.
-- Three to five rooms, clearly harder than the zone around it. There is no way out until the end.
-- You go in with the health you have. Dying in there ends the whole delve, so what you gamble is the rest of the zone and its final reward. What you have picked up is always yours.
-- Finishing brings you back up at the entrance with the prize, and the zone as you left it.
-- The first delve has one dungeon, and it is easy to walk past.
+Built in plain grey, for Aidan to judge:
 
-State: the dive, inside the profile, says which place the hero is in: the zone, or a dungeon with the zone it will return to. It is one value, so the hero can never be in both or neither. Each place is still one deterministic `Run`.
+| Grade | Entrance | Rooms | Prize |
+| --- | --- | --- | --- |
+| Low, in every first dive | One stone, one square of blue light | 3 | A piece of Hound |
+| Middle | Two stones, two squares of violet light | 3 | A piece of Hound at temper 2 or 3 |
+| High | Three tall stones, three squares and a tall, pale gold light, nearly white in the grey world | 4 | A piece of Drake |
+
+- One table, `src/sim/dungeon.ts`, holds who is in each room and what the prize can be. The rooms borrow the layouts of the grey rooms. No health lies about in them, so what you go in with matters.
+- The way down is in a corner of the first crowd's ground. Coming near shows its sign. Going down is held for 0.7 seconds: F, B on a controller, or the sign itself with a mouse or a finger. It is shut while anything is after you, so it is no way out of a fight.
+- There is no way out until the last room is beaten. The prize rises in the middle of it, and the exit leads back to the entrance, which is spent.
+- The prize is dealt from the dive's seed after everything else, so it is never a piece the zone also gives, and the grade changes nothing above.
+- Options has a switch for the grade of the next dive, for trying the others.
+
+### State
+
+Problem class: a place visited from inside another, with saved progress. Pattern: **a saved record that a deterministic run is made again from.** The zone is not kept running underneath and the run is not copied.
+
+| State | Only writer | Readers |
+| --- | --- | --- |
+| `dive.where`: on the way down, or in a dungeon together with the `above` it returns to | `onward` and `mark` in `dive.ts`, which return a new dive | `enter`, which makes the run; `isMortal` |
+| `kept`, inside it: how an area was left. Groups beaten, health and finds on the floor, where the hero stood | The same two | `enter` |
+| `dive.grade`, fixed when the dive begins | `begin` | `findsOf`, `enter`, the sign |
+| `run.fight`: what the hero had when a fight began, and the least since. Null when nobody is after them | `step` | `mark`, the way down |
+| `run.pit`: open, with how long going down has been held, or spent | `step` | The sign, the entrance |
+| What was found | `apply` | `enter`, which leaves it off the floor |
+
+Worked out when asked, never stored: the prize, whether the entrance is spent (its prize has been found), whether falling ends the dive, and whether the way down can be taken.
+
+Must always hold:
+
+1. The hero is in the zone or in a dungeon, never both and never neither.
+2. Coming back up and opening the page again use the same record and the same code.
+3. A group is beaten for good or starts afresh. Nothing in between is saved.
+4. In a fight that is not over, the saved health and ammunition only go down, and what the fight dropped is not saved.
+5. A sleeping camp stands in the same places every time, because it is placed from numbers of its own.
+6. A fall in a dungeon ends the dive in the same moment.
 
 ## State model for step 1: rooms and an open zone are one thing
 
@@ -63,11 +108,11 @@ You start at the surface in **Leather**, with a plain sword and an old pistol.
 | 2. First crowd | The first big swarm to carve through | Ore |
 | 3. Two doors | Each door shows what waits behind it: one is safer, the other harder with a better find | Another Hound piece, or ore |
 | 4. The hard room | An elite with a crowd | A better chance of gear |
-| 5. The doorkeeper | A small boss with three readable attacks | A piece of **Drake**, which you are not strong enough to wear yet |
+| 5. The doorkeeper | A small boss with three readable attacks | A piece of **Drake** |
 
 Then you go home with everything. Death ends the dive early and takes nothing you picked up.
 
-The Drake piece is the hook. It sits in the armoury where you can look at it, and finishing the Hound set is what gives you the might to put it on.
+The Drake piece is the hook. It can be shown at once, because nothing kept is ever out of use. What it promises is the rest of its set.
 
 ## What it leaves out
 
@@ -80,8 +125,8 @@ Problem class: a sequence of short simulations with saved progress. Pattern: eac
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Room (hero, enemies, drops on the floor, whether the doors are open) | `sim.step` | Renderer, sound, interface, bots |
-| Profile (items owned, what is worn, ore, and the dive in progress or none) | `profile.apply(event)` | Building the next room, armoury, interface |
-| Dive, held inside the profile (seed, rooms passed, doors chosen, health carried over) | `profile.apply(event)` | Building the next room |
+| Profile (temper of everything kept, the bag, what shows, the gift in use, and the dive in progress or none) | `apply(profile, event)` | The next area, bag, interface |
+| Dive, held inside the profile (seed, areas entered, health carried over, everything found on it) | `apply(profile, event)` | The next area, the end screen |
 | Saved copy | Save module, one write after each event | Loaded once at start |
 
 - **A room has one phase:** `fighting`, `cleared` or `left` through a chosen door. Waves become the contents of a room.
@@ -92,7 +137,7 @@ Must always hold:
 
 1. The same profile and the same inputs give the same dive.
 2. An item is on the floor or owned, never both.
-3. Dying, closing the tab and finishing all go through the same event, so none of them can lose gear.
+3. A find is saved the moment it is picked up, so dying, closing the tab and finishing have nothing left to lose.
 4. A second tab cannot write the save.
 
 The endless arena stays as a separate mode for testing and quick fights.
@@ -100,6 +145,7 @@ The endless arena stays as a separate mode for testing and quick fights.
 ## Built in steps, each one shown before the next
 
 1. **Grey rooms:** five plain rooms joined by doors, playable on a preview link. Judge pace and length.
-2. **Finds:** drops, wearing them on the spot, saving.
+2. **Finds:** drops, the bag, saving. *Built.*
+   - **The first challenge dungeon**, in grey. *Built, waiting for Aidan.*
 3. **The doorkeeper.**
 4. **Dressing:** scenery, sound and the way in.

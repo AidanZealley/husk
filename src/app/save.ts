@@ -1,7 +1,7 @@
 import { PLACES } from '../profile/items.ts'
 import { apply, type Find, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
-import { LEVELS } from '../render/gear/look.ts'
-import { isDive } from '../sim/dive.ts'
+import { type Level, LEVELS } from '../render/gear/look.ts'
+import { type Dive, isDive } from '../sim/dive.ts'
 
 /**
  * Keeps the profile in browser storage, and is the only thing that writes it there. A `Save` exists only in the tab that holds the
@@ -9,7 +9,7 @@ import { isDive } from '../sim/dive.ts'
  */
 
 export const KEY = 'husk.profile'
-const VERSION = 1
+const VERSION = 2
 
 /**
  * - `saved`: storage has everything.
@@ -93,16 +93,23 @@ function setAside(store: Storage, text: string) {
 /** The profile in a save, or null if any part of it is not as this version writes it. */
 export function read(text: string): Profile | null {
   try {
-    const { version, profile } = JSON.parse(text)
-    if (version !== VERSION || !sound(profile)) return null
+    const { version, profile: written } = JSON.parse(text)
+    const profile = version === 1 ? fromFirst(written) : written
+    if ((version !== 1 && version !== VERSION) || !sound(profile)) return null
     // A dive through a place that is gone cannot be carried on, but what was found on it is in the bag.
     return { ...profile, dive: profile.dive && isDive(profile.dive.at) && areFinds(profile.dive.found) ? profile.dive : null }
   } catch {
     return null
   }
 }
+/** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
+function fromFirst(profile: Profile): Profile {
+  if (!profile.dive) return profile
+  const { path, ...at } = profile.dive.at as Dive & { path: string[] }
+  return { ...profile, dive: { ...profile.dive, at: { ...at, grade: 'low', where: { kind: 'delve', path, kept: null } } } }
+}
 const isText = (s: unknown) => typeof s === 'string'
-const areFinds = (all: readonly Find[]) => Array.isArray(all) && all.every((f) => isText(f.id) && isText(f.item))
+const areFinds = (all: readonly Find[]) => Array.isArray(all) && all.every((f) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level)))
 const sound = ({ owned, bag, shown, gift }: Profile) =>
   Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
   (gift === null || isText(gift))

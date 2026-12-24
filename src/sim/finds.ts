@@ -8,6 +8,8 @@ import { contain } from './space.ts'
 /** Seconds in the air, and until it can be drawn in, which leaves time to see what it is. */
 export const AIR = 0.55
 const SETTLED = 0.95
+/** How long the world holds its breath before a prize rises. */
+const HUSH = 0.35
 /** How long it waits to be run over before it comes by itself. */
 const PATIENCE = 3
 /** How fast it leaves the body, along the floor. */
@@ -20,8 +22,15 @@ export function moveFinds(run: Run) {
   // Nobody should have to walk back, so once the way out is open everything left lying comes by itself, from however far away.
   const done = area.exits.some((e) => isOpen(run, e))
   run.finds.forEach((f, i) => {
-    const { after, at } = area.finds[i]
+    const { after, at, prize } = area.finds[i]
     if (f.now.kind === 'guarded' && run.groups[after!].kind === 'clear') {
+      if (prize) {
+        // It rises where it was kept, for all to see, and not out of whoever happened to fall last.
+        f.now = { kind: 'lying', ...at, vx: 0, vz: 0, t: 0 }
+        run.freeze = Math.max(run.freeze, HUSH)
+        emit(run, { type: 'drop', ...at, prize })
+        return
+      }
       const { x, z } = run.events.findLast((e) => e.type === 'kill') ?? at
       const way = random(run) * Math.PI * 2
       f.now = { kind: 'lying', x, z, vx: Math.sin(way) * LEAP, vz: Math.cos(way) * LEAP, t: 0 }
@@ -34,7 +43,7 @@ export function moveFinds(run: Run) {
         o.x += o.vx * STEP
         o.z += o.vz * STEP
         contain(o, 0.4, area)
-      } else if (d < TOUCH) take(run, f)
+      } else if (d < TOUCH) take(run, f, prize)
       else if (o.t > SETTLED && (d < NEAR || (done && o.t > PATIENCE))) {
         const by = Math.min(1, (Math.max(PULL, d * 4) * STEP) / d)
         o.x += (hero.x - o.x) * by
@@ -46,10 +55,11 @@ export function moveFinds(run: Run) {
 
 /** Hands over whatever was won and still lies about, for when the hero falls or leaves. So nothing that was seen to drop can be lost. */
 export function takeWon(run: Run) {
-  run.finds.forEach((f, i) => { if (f.now.kind === 'lying' && (run.left || run.area.finds[i].after !== undefined)) take(run, f) })
+  run.finds.forEach((f, i) => { if (f.now.kind === 'lying' && (run.left || run.area.finds[i].after !== undefined)) take(run, f, run.area.finds[i].prize) })
 }
 
-function take(run: Run, f: LyingFind) {
+function take(run: Run, f: LyingFind, prize?: true) {
   f.now = { kind: 'taken' }
-  emit(run, { type: 'find', id: f.id, item: f.item, x: run.hero.x, z: run.hero.z })
+  const { id, item, temper } = f
+  emit(run, { type: 'find', id, item, temper, prize, x: run.hero.x, z: run.hero.z })
 }

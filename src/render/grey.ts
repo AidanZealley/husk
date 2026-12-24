@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
 import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
-import { Sight } from './sight'
+import { Fog } from './fog'
+import { PitMark } from './pit'
 import type { World } from './worlds'
 
 /**
@@ -58,14 +59,13 @@ export const grey: World = {
     sun.shadow.normalBias = 0.03
     scene.add(sun, sun.target)
 
-    const sight = new Sight()
-    const fog = sight.uniforms
-    const dark = { fragmentHead: Sight.HEAD, after: 'o *= seen(vec3(vW.x,0.,vW.z));' }
+    const fog = new Fog()
+    const dark = { fragmentHead: Fog.HEAD, after: 'o *= seen(vec3(vW.x,0.,vW.z));' }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), toon({
       ...dark, color: '#565660',
       // Faint tiles, because on a blank floor nobody can tell that they are moving.
       albedo: `{ vec2 q=vW.xz/${CELL.toFixed(2)}; vec2 f=abs(fract(q)-.5); c*=.94+.1*h21(floor(q)); if(max(f.x,f.y)>.48) c*=.8; }`,
-    }, fog))
+    }, fog.uniforms))
     floor.receiveShadow = true
 
     const pool = (material: THREE.Material, n: number, g: THREE.BufferGeometry = new THREE.BoxGeometry(1, 1, 1)) => {
@@ -75,17 +75,18 @@ export const grey: World = {
       scene.add(m)
       return m
     }
-    const walls = pool(toon({ ...dark }, fog), MOST_BLOCKS)
+    const walls = pool(toon({ ...dark }, fog.uniforms), MOST_BLOCKS)
     walls.castShadow = walls.receiveShadow = true
     const doors = pool(neon('#ffffff', 1), MOST_EXITS)
     const mats = pool(additive(`void main(){ float r=max(abs(vP.x),abs(vP.z))*2.; float rim=step(.88,r); if(vI.x<.5&&rim<.5) discard;
       gl_FragColor=vec4(vec3(1.,.93,.8)*(vI.x>.5?1.5:.5), rim>.5?.9:.25+.2*sin(uTime*3.)); }`), MOST_EXITS, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
     scene.add(floor)
+    const pit = new PitMark(scene)
 
     let plan: Plan
 
     return {
-      unmirrored: [floor, walls, doors, mats],
+      unmirrored: [floor, walls, doors, mats, pit.group],
       tick() {},
       shift: {
         enter(next) {
@@ -96,7 +97,7 @@ export const grey: World = {
           floor.updateMatrix()
 
           const high = heights(plan)
-          sight.enter(plan, opaque(plan, high))
+          fog.enter(plan, opaque(plan, high))
           // Wall that touches no floor, even at a corner two cells away, is never lit and need not be there.
           const shown = solid.map((s, cell) => {
             if (!s) return false
@@ -114,14 +115,16 @@ export const grey: World = {
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
-          sight.follow(run.hero, dt)
+          fog.follow(run.hero, dt)
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)
 
+          pit.draw(run, !!run.area.pit && fog.shows(run.area.pit))
+
           doors.count = mats.count = 0
           for (const exit of run.area.exits) {
-            if (!sight.shows(exit.at)) continue
+            if (!fog.shows(exit.at)) continue
             const cell = cellAt(plan, exit.at)
             const open = isOpen(run, exit)
             const { x, z } = exit.at
@@ -139,7 +142,7 @@ export const grey: World = {
             m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.visible
           }
         },
-        shows: sight.shows,
+        shows: fog.shows,
       },
     }
   },
