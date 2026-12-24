@@ -24,6 +24,16 @@ if (what === 'rough') {
   await page.evaluate(() => open_())
   for (const id of ids) await save(`rough-play-${id}.png`, await page.evaluate((id) => inPlay(id, 640, 560, [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.85, does: 'walk', t: 0.1 }, { facing: 0.2, does: 'knock', t: 1.02 }]), id))
 }
+if (what === 'sheet') {
+  const [W, CLOSE, PLAY] = [664, 640, 470]
+  const views = [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }]
+  const shots = [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.82, does: 'walk', t: 0.1 }, { facing: 0.35, does: 'knock', t: 1.02, at: [0, -2] }]
+  const big = await page.evaluate(([ids, W, H, views]) => close(ids, W, H, views), [ids, W, CLOSE, views])
+  await page.evaluate(() => open_())
+  const play = []
+  for (const id of ids) play.push(await page.evaluate(([id, W, H, shots]) => inPlay(id, W, H, shots), [id, W, PLAY, shots]))
+  await save('doorkeeper.png', await page.evaluate(([big, play, W, CLOSE, PLAY]) => page_(big, play, W, CLOSE, PLAY), [big, play, W, CLOSE, PLAY]))
+}
 if (what.startsWith('strip')) {
   const id = what.split('-')[1]
   await page.evaluate(() => open_())

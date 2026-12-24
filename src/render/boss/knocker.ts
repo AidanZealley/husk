@@ -15,7 +15,7 @@ const HEEL = v(0, 0.52, -0.3)
 const JOINTS = ['rump', 'chest', 'neck', 'head', 'jaw', 'ring', 'tail', 'tuft', 'armR', 'armL', 'wristR', 'wristL', 'pawR', 'pawL', 'thighR', 'thighL', 'shinR', 'shinL', 'heelR', 'heelL', 'toesR', 'toesL'] as const
 
 // Its hands are its front paws. `hipY` is the height of the shoulders, `tip` opens the jaw, `swing` and `el` move the tail, and `dpitch` swings the ring.
-const REST = pose(STILL, { hipY: 1.72, lean: 0.03, nod: 0.12, ...hands(0.6, 0.13, 1), ...feet(0.6, 0.12, -1.5, -1.15), rz: 0.78, tip: 0.42, el: 0.5, heat: 0.8 })
+const REST = pose(STILL, { hipY: 1.72, lean: 0.03, nod: 0.12, ...hands(0.6, 0.13, 1), ...feet(0.6, 0.12, -1.5, -1.15), rz: 0.78, tip: 0.42, el: 0.5, heat: 0.5 })
 
 const REAR = pose(REST, { hipY: 2.6, hipZ: -0.62, lean: -0.78, nod: -0.05, rx: -0.8, ry: 2.35, rz: 1.1, lx: 0.86, ly: 2.75, lz: 0.95, ...feet(0.72, 0.12, -1.35, -1.05), dpitch: -0.5, el: 0.1, heat: 1.2 })
 const DOWN = pose(REST, { hipY: 1.24, hipZ: 0.1, lean: 0.24, nod: 0.36, ...hands(0.82, 0.13, 1.35), ...feet(0.72, 0.12, -1.35, -1.1), dpitch: 0.3, el: 1, heat: 1 })

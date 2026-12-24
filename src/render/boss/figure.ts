@@ -119,6 +119,8 @@ export class Figure {
     this.lights.uGlow.value = this.now.heat
   }
 
+  joint = (name: string) => this.joints[name]
+
   /** Where a point on a joint is in the world. */
   spot(joint: string, x = 0, y = 0, z = 0) {
     this.root.updateMatrixWorld(true)

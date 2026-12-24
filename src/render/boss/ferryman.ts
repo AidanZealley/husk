@@ -14,7 +14,7 @@ const JOINTS = ['hips', 'chest', 'head', 'skirt', 'hem', 'upperR', 'upperL', 'fo
 // `swing` and `tip` say how far the hem has been left behind. The key's `d` is where the right hand holds it.
 const REST = pose(STILL, {
   hipY: 2.36, lean: 0.12, nod: 0.24, twist: 0.1, ...hands(0.9, 2.2, 0.86), lx: 0.9, ly: 1.95, lz: 1.05,
-  dx: -1.5, dy: 2.5, dz: 0.8, dpitch: 0.03, dyaw: 0.3, heat: 0.8,
+  dx: -1.5, dy: 2.5, dz: 0.8, dpitch: 0.03, dyaw: 0.3, heat: 0.42,
 })
 const HIGH = pose(REST, { hipY: 2.74, lean: -0.24, nod: 0.3, twist: 0, dx: -0.24, dy: 4.15, dz: 0.95, dpitch: -0.16, dyaw: 0, grip: 1, tip: -0.12, heat: 1.2 })
 const STRUCK = pose(REST, { hipY: 1.86, lean: 0.62, nod: 0.5, twist: 0, dx: -0.14, dy: 2.2, dz: 1.44, dpitch: 0.06, dyaw: 0, grip: 1, tip: 0.1 })
@@ -134,7 +134,7 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
     for (const s of SIDES) {
       // Deep sockets with a cold light at the back, under a ridge of bone.
       head.loft(p.body, [[40, 60, 110, 260, s * 178], [120, 84, 130, 250, s * 186], [190, 40, 80, 230, s * 170]])
-      head.loft(p.glow, [[70, 14, 30, 268, s * 262], [110, 26, 44, 266, s * 266], [140, 10, 24, 262, s * 262]])
+      head.sweep(p.glow, [[s * 236, 70, 400, 3], [s * 268, 110, 300, 36], [s * 262, 150, 170, 3]])
       head.sweep(p.bone, [[s * 110, 170, 420, 20], [s * 230, 210, 290, 52], [s * 250, 190, 120, 26]])
       snout.sweep(p.bone, [[s * 60, 330, -150, 34], [s * 60, 560, -200, 30], [s * 40, 720, -230, 0]])
       // Each antler goes out and up, and comes back to meet the other: a pointed arch, like every gate down here.

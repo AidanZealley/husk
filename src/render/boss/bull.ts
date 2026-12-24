@@ -16,35 +16,35 @@ const JOINTS = ['hips', 'chest', 'head', 'thighR', 'thighL', 'shinR', 'shinL', '
 
 const REST = pose(STILL, {
   hipY: 1.44, hipZ: -0.1, lean: 0.38, nod: -0.2, twist: -0.12, ...hands(1.5, 1.02, 0.62), ...feet(0.66, 0.16, -0.34, 0.3),
-  dx: 1.46, dy: 1.76, dz: 0.94, dyaw: 0.6, dpitch: -0.1, heat: 0.8,
+  dx: 1.46, dy: 1.76, dz: 0.94, dyaw: 0.6, dpitch: -0.1, heat: 0.36,
 })
 
 const RAISED = pose(REST, {
   hipY: 1.62, hipZ: -0.16, lean: -0.24, nod: 0.1, twist: 0, ...feet(0.8, 0.16, -0.36, 0.3),
-  dx: 0, dy: 3.35, dz: 0.8, dyaw: 0, dpitch: -0.22, haft: 0.62, grip: 1, heat: 1.2,
+  dx: 0, dy: 3.5, dz: 1.2, dyaw: 0, dpitch: -0.3, haft: 0.62, grip: 1, heat: 0.4,
 })
 const KNOCKED = pose(REST, {
-  hipY: 1, hipZ: 0.12, lean: 0.74, nod: 0.3, twist: 0, ...feet(0.9, 0.16, -0.5, 0.24),
-  dx: 0, dy: 1.2, dz: 1.62, dyaw: 0, dpitch: 0.04, haft: 0.3, grip: 1, heat: 1,
+  hipY: 1, hipZ: 0.12, lean: 0.66, nod: 0.56, twist: 0, ...feet(0.9, 0.16, -0.5, 0.24),
+  dx: 0, dy: 1.22, dz: 2.24, dyaw: 0, dpitch: -0.04, haft: 0.3, grip: 1, heat: 0.5,
 })
 const KNOCK: Beat[] = [
   [0, REST],
   // Gathers the door in and sinks under its weight, so the lift reads as effort.
-  [0.34, pose(KNOCKED, { hipY: 1.14, hipZ: -0.05, lean: 0.62, nod: 0, dy: 1.42, dz: 1.36, dpitch: -0.08 })],
+  [0.34, pose(KNOCKED, { hipY: 1.14, hipZ: -0.15, lean: 0.5, nod: 0.3, dy: 1.42, dz: 1.86, dpitch: -0.08, heat: 0.4 })],
   [0.86, RAISED, slowOut],
-  [1.06, pose(RAISED, { hipY: 1.67, hipZ: -0.24, lean: -0.34, dy: 3.5, dz: 0.66, dpitch: -0.34 })],
+  [1.06, pose(RAISED, { hipY: 1.67, hipZ: -0.24, lean: -0.34, dy: 3.64, dz: 1.08, dpitch: -0.44 })],
   [1.2, KNOCKED, slowIn],
-  [1.28, pose(KNOCKED, { hipY: 1.08, dy: 1.32, lean: 0.68 }), slowOut],
-  [1.44, pose(KNOCKED, { hipY: 0.94, lean: 0.8, nod: 0.42 })],
-  [1.9, pose(KNOCKED, { hipY: 1.02, lean: 0.72, nod: 0.34 })],
+  [1.28, pose(KNOCKED, { hipY: 1.08, dy: 1.3, lean: 0.6 }), slowOut],
+  [1.44, pose(KNOCKED, { hipY: 0.94, lean: 0.72, nod: 0.62 })],
+  [1.9, pose(KNOCKED, { hipY: 1.02, lean: 0.62, nod: 0.5 })],
   [2.5, REST],
 ]
 
 const SET = pose(REST, {
-  hipY: 1.2, hipZ: -0.44, lean: 0.62, nod: -0.2, twist: 0.3, ...feet(0.7, 0.16, -1, 0.42),
-  dx: 0.24, dy: 1.72, dz: 1.1, dyaw: 0, dpitch: 0.1, grip: 1, heat: 1.4,
+  hipY: 1.2, hipZ: -0.44, lean: 0.56, nod: 0.2, twist: 0.3, ...feet(0.7, 0.16, -1, 0.42),
+  dx: 0.1, dy: 1.76, dz: 1.72, dyaw: 0, dpitch: 0.06, grip: 1, heat: 0.4,
 })
-const RUN = pose(SET, { hipY: 1.26, hipZ: 0.1, lean: 0.84, twist: 0.12, dy: 1.7, dz: 1.62, dpitch: 0.24, ...feet(0.52, 0.16, 0, 0) })
+const RUN = pose(SET, { hipY: 1.26, hipZ: 0.1, lean: 0.74, nod: 0.36, twist: 0.12, dy: 1.74, dz: 2.36, dpitch: 0.2, ...feet(0.52, 0.16, 0, 0) })
 const CHARGE: Beat[] = [
   [0, REST],
   [0.3, pose(SET, { hipY: 1.36, hipZ: -0.2, lean: 0.46, ...feet(0.66, 0.16, -0.5, 0.36) })],
@@ -53,41 +53,41 @@ const CHARGE: Beat[] = [
   [0.58, pose(SET, { hipY: 1.26, frz: -1.05 }), slowIn],
   [0.7, pose(SET, { hipY: 1.32, hipZ: -0.34, fry: 0.52, frz: -0.24 }), slowOut],
   [0.84, SET, slowIn],
-  [1.04, pose(SET, { hipY: 1.06, hipZ: -0.64, lean: 0.7, dz: 0.92 }), slowOut],
+  [1.04, pose(SET, { hipY: 1.06, hipZ: -0.64, lean: 0.62, dz: 1.56 }), slowOut],
   [1.14, RUN, slowIn],
   [1.9, RUN],
   // Digs in, and the weight of the door drags it on.
-  [2.08, pose(RUN, { hipY: 1.06, hipZ: -0.3, lean: 0.3, nod: 0.1, dz: 1.5, dpitch: -0.06, ...feet(0.8, 0.16, -0.1, 0.9) }), slowOut],
-  [2.5, pose(RUN, { hipY: 1.16, hipZ: -0.2, lean: 0.62, nod: 0.5, dz: 1.4, dpitch: 0.02, ...feet(0.8, 0.16, -0.4, 0.5), heat: 1 })],
+  [2.08, pose(RUN, { hipY: 1.06, hipZ: -0.3, lean: 0.3, nod: 0.1, dz: 1.75, dpitch: -0.12, ...feet(0.8, 0.16, -0.1, 0.9) }), slowOut],
+  [2.5, pose(RUN, { hipY: 1.16, hipZ: -0.2, lean: 0.58, nod: 0.5, dz: 1.96, dpitch: -0.02, ...feet(0.8, 0.16, -0.4, 0.5), heat: 0.5 })],
   [3.1, REST],
 ]
 
 const HAFT = { haft: 1, dspin: Math.PI / 2, grip: 1 }
 const AXE = pose(REST, {
   ...HAFT, hipY: 1.6, hipZ: -0.22, lean: -0.2, nod: 0.16, twist: -0.3, ...feet(0.8, 0.16, -0.6, 0.42),
-  dx: -0.1, dy: 3.2, dz: 0.3, dyaw: 0, dpitch: -0.5, heat: 1.2,
+  dx: -0.1, dy: 3.5, dz: 0.34, dyaw: 0, dpitch: -0.5, heat: 0.4,
 })
 const STUCK = pose(REST, {
   ...HAFT, hipY: 1.02, hipZ: 0.34, lean: 0.86, nod: 0.4, twist: 0, ...feet(0.86, 0.16, -0.7, 0.66),
-  dx: 0, dy: 1.42, dz: 2.12, dyaw: 0, dpitch: 1.86, heat: 2.6,
+  dx: 0, dy: 1.42, dz: 2.12, dyaw: 0, dpitch: 1.86, heat: 2.2,
 })
 /** Hauling on the door: the whole body goes back and the door hardly gives. */
-const haul = (k: number) => pose(STUCK, { hipY: 1.02 + k * 0.12, hipZ: 0.34 - k * 0.46, lean: 0.86 - k * 0.5, nod: 0.4 - k * 0.6, dy: 1.42 + k * 0.05, dpitch: 1.86 - k * 0.03, roll: k * 0.06, heat: 2.6 + k * 0.8 })
+const haul = (k: number) => pose(STUCK, { hipY: 1.02 + k * 0.12, hipZ: 0.34 - k * 0.32, lean: 0.86 - k * 0.4, nod: 0.4 - k * 0.6, dy: 1.42 + k * 0.05, dpitch: 1.86 - k * 0.03, roll: k * 0.06, heat: 2.2 + k * 0.6 })
 const WEDGE: Beat[] = [
   [0, REST],
-  [0.4, pose(AXE, { hipY: 1.3, lean: 0.4, twist: 0.3, haft: 0.6, dspin: 0.9, dx: 0.4, dy: 1.5, dz: 1.2, dpitch: 0.1, grip: 0.6 })],
+  [0.4, pose(AXE, { hipY: 1.3, lean: 0.4, twist: 0.3, haft: 0.6, dspin: 0.9, dx: 0.5, dy: 1.6, dz: 1.7, dpitch: 0.1, grip: 0.6 })],
   [0.95, AXE, slowOut],
-  [1.22, pose(AXE, { hipY: 1.68, hipZ: -0.32, lean: -0.34, dy: 3.28, dz: 0.18, dpitch: -0.72 })],
+  [1.22, pose(AXE, { hipY: 1.68, hipZ: -0.32, lean: -0.34, dy: 3.58, dz: 0.2, dpitch: -0.72 })],
   [1.36, STUCK, slowIn],
   [1.46, pose(STUCK, { hipY: 1.12, lean: 0.8 }), slowOut],
   [1.66, STUCK],
-  // It lets go of nothing. This is the player's opening.
+  // It will not let go of the door. This is the player's opening.
   [2.1, haul(1), slowOut],
   [2.4, haul(0)],
   [2.8, haul(1.15), slowOut],
   [3.1, haul(0)],
   [3.5, haul(1.3), slowOut],
-  [3.72, pose(AXE, { hipY: 1.36, hipZ: -0.5, lean: -0.1, dy: 2.1, dz: 1.3, dpitch: 0.5, heat: 1.4 }), slowIn],
+  [3.72, pose(AXE, { hipY: 1.36, hipZ: -0.5, lean: -0.1, dy: 2.1, dz: 1.3, dpitch: 0.5, heat: 0.8 }), slowIn],
   [4.4, REST],
 ]
 
@@ -168,7 +168,7 @@ export const bull: Look<(typeof JOINTS)[number]> = {
       chest.scale(p.cloth, [[x * 0.92, y - long, z + 130, 2, 2], [x * 0.96, y - long * 0.6, z + 170, w * 0.66, 90], [x, y - long * 0.22, z + 120, w, 150], [x, y + 110, z - 160, w * 0.8, 110]])
     }
     // Light shows through the seam down its back, where the door does not cover it.
-    chest.sweep(p.glow, [[0, 420, -520, 10], [0, 700, -850, 70], [0, 1100, -915, 80], [0, 1460, -760, 60], [0, 1620, -520, 5]])
+    chest.sweep(p.glow, [[0, 420, -520, 10], [0, 700, -870, 46], [0, 1100, -935, 52], [0, 1460, -775, 42], [0, 1620, -540, 5]])
     for (const y of [640, 940, 1240]) chest.scale(p.edge, [[0, y - 90, -700, 20, -10], [0, y, -860, 210, -60], [0, y + 90, -820, 160, -40], [0, y + 130, -720, 40, -10]])
     // The arm that is not behind the door is plated.
     chest.loft(p.trim, [[900, 330, 420, 20, -1040, 90, 30], [1130, 370, 450, 0, -1060], [1350, 290, 360, -40, -1000], [1480, 120, 170, -70, -930]])

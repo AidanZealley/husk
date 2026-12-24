@@ -91,14 +91,14 @@ window.close = (ids, W, H, views) => {
   hero.wear(DRESS.look, DRESS.arms, HEADS)
   ids.forEach((id, i) => {
     const boss = new Figure(LOOKS[id]).addTo(scene)
-    views.forEach(({ angle, at = 'rest', tall = 5.4, pitch = 0.2, hero: hx = -2.3 }, row) => {
+    views.forEach(({ angle, at = 'rest', tall = 7, pitch = 0.2, hero: hx = -2.75 }, row) => {
       if (at === 'rest') { Object.assign(boss.now, boss.look.rest) } else playTrack(boss.look.attacks[at[0]], at[1], boss.now)
       boss.place(0, 0, angle)
       const facing = angle * 0.5
       for (let n = 0; n < 200; n++) hero.pose({ x: hx, z: 1.2, vx: 0, vz: 0, facing, loadout: classesOf(DRESS.arms), safe: 0, action: { kind: 'free' } }, n / 120, 1 / 120, 2.7)
       camera.top = tall / 2; camera.bottom = -tall / 2; camera.right = (tall * W) / H / 2; camera.left = -camera.right
       camera.updateProjectionMatrix()
-      camera.position.set(-0.3, 1.9 + Math.sin(pitch) * 12, Math.cos(pitch) * 12)
+      camera.position.set(-0.3, tall * 0.43 + Math.sin(pitch) * 12, Math.cos(pitch) * 12)
       camera.lookAt(-0.3, tall * 0.43, 0)
       renderer.render(scene, camera)
       g.drawImage(renderer.domElement, i * W, row * H)
@@ -245,7 +245,7 @@ class Bout {
     for (const at of [0.58, 0.84]) if (was < at && t >= at) { const p = this.ahead(-0.8, -0.75); hall.stage.burst(p.x, 0.1, p.z, 10, '#7a5648', 3, -Math.sin(this.facing) * 1.4, -Math.cos(this.facing) * 1.4, 0.2) }
     const run = t - 1.14
     if (run > 0 && run < 1.0) {
-      const speed = run < 0.7 ? 10.6 : 10.6 * (1 - (run - 0.7) / 0.3) ** 2
+      const speed = run < 0.7 ? 9.9 : 9.9 * (1 - (run - 0.7) / 0.3) ** 2
       const before = Math.floor(this.cycle * 2)
       this.go(speed, dt)
       this.cycle -= (speed * dt) / (hall.boss.look.stride * 1.16) * 0.12
@@ -264,7 +264,12 @@ class Bout {
     }
   }
   wedge(t, was, dt) {
-    if (t < 0.8) this.turn(3.4, dt)
+    if (t < 0.8) {
+      this.turn(3.4, dt)
+      // It shuffles in or out, so that the mark stays on the hero until it stops.
+      const gap = far(this, this.hero) - ATTACKS.wedge.warn.ahead
+      this.go(Math.max(-2.4, Math.min(2.4, gap * 6)), dt)
+    }
     if (was < 1.36 && t >= 1.36) {
       const p = this.ahead(4.4)
       this.thud(p.x, p.z, 0.8)
@@ -317,11 +322,11 @@ const BOUTS = {
   // Two blows ring off the door. Then it lifts the door, and the hero dashes out of the ring and comes back in.
   knock: { boss: [1.4, 0.4], hero: [-1.6, -0.9], long: 5.2, plan: [['stand', 0.95], ['knock'], ['stand', 9]], play(b) {
     if (b.doing === 'stand' && b.i === 0) return { attack: b.at > 0.12 && b.at < 0.5 }
-    if (b.doing !== 'knock') return b.t < 0.35 ? { attack: true } : { move: b.t < 1 ? dir(-1, -0.3) : { x: 0, z: 0 } }
+    if (b.doing !== 'knock') return b.t < 0.7 ? { move: dir(-0.2, -1) } : {}
     if (b.t < 0.72) return {}
-    if (b.t < 1.02) return { move: dir(-1, -0.45), dash: b.t < 0.76 }
+    if (b.t < 1.02) return { move: dir(-0.35, -1), dash: b.t < 0.76 }
     if (b.t < 1.3) return {}
-    return far(b.hero, b) > 2.9 ? { move: to(b.hero, b) } : { attack: true }
+    return punish(b, 1)
   } },
   // It squares up behind the door from across the hall. The hero steps out of the lane, lets it pass, and catches it from behind.
   charge: { boss: [-6.4, -0.4], hero: [2.2, -1.2], long: 5, plan: [['walk', 0.7], ['charge'], ['stand', 9]], play(b) {
@@ -335,11 +340,11 @@ const BOUTS = {
     return b.t < 0.7 ? { move: dir(-0.8, -0.6) } : {}
   } },
   // The mark follows the hero and stops. One step out of it, and the door is stuck in the floor.
-  wedge: { boss: [-3.2, 1], hero: [0.6, -0.6], long: 6, plan: [['stand', 0.4], ['wedge'], ['stand', 9]], play(b) {
-    if (b.doing === 'stand') return b.i ? (b.t < 0.5 ? { move: dir(0.6, -0.8) } : {}) : { move: dir(0.3, 0.5) }
-    if (b.t < 0.5) return { move: dir(0.25, 1) }
-    if (b.t < 0.98) return {}
-    if (b.t < 1.42) return { move: dir(0.35, -1) }
+  wedge: { boss: [-3.6, 0.6], hero: [0.4, 0.2], long: 6, plan: [['stand', 0.4], ['wedge'], ['stand', 9]], play(b) {
+    if (b.doing === 'stand') return b.i ? (b.t < 0.5 ? { move: dir(0.6, -0.8) } : {}) : {}
+    if (b.t > 0.1 && b.t < 0.62) return { move: { x: dir(-0.1, -1).x * 0.55, z: dir(-0.1, -1).z * 0.55 } }
+    if (b.t < 0.9) return {}
+    if (b.t < 1.36) return { move: dir(0.35, -1) }
     if (b.t < 3.55) return punish(b, -1)
     return { move: dir(0.5, -1), dash: b.t < 3.62 }
   } },
@@ -359,6 +364,7 @@ window.clip = async (id, fps = 60) => {
 }
 /** The same fight as a sheet of moments, to judge its poses by. */
 window.strip = (id, times, cols, W, H) => {
+  let slip = [0]
   const canvas = Object.assign(document.createElement('canvas'), { width: W * cols, height: H * Math.ceil(times.length / cols) })
   const g = canvas.getContext('2d')
   const game = document.querySelector('canvas')
@@ -367,11 +373,39 @@ window.strip = (id, times, cols, W, H) => {
   g.fillStyle = '#fff'
   let n = 0
   times.forEach((time, i) => {
-    for (; n < time * 60; n++) { bout.tick(STEP); bout.tick(STEP); bout.draw(1 / 60) }
+    for (; n < time * 60; n++) { bout.tick(STEP); bout.tick(STEP); bout.draw(1 / 60)
+      for (const k of ['foreL', 'foreR']) {
+        const at = hall.boss.joint('door').worldToLocal(hall.boss.spot(k, 0, 0, 1.02))
+        const off = Math.abs(at.z + 0.27)
+        if (off > slip[0] && (k === 'foreL' || hall.boss.now.grip > 0.98)) slip = [off, k, bout.doing, bout.t.toFixed(2)]
+      }
+    }
     const [x, y] = hall.spot((bout.x + bout.hero.x) / 2, (bout.z + bout.hero.z) / 2)
     const [cx, cy] = [(i % cols) * W, Math.floor(i / cols) * H]
     g.drawImage(game, Math.round(x - W / 2), Math.round(y - H * 0.66), W, H, cx, cy, W, H)
     g.fillText(`${time.toFixed(2)}  ${bout.doing} ${bout.t.toFixed(2)}`, cx + 8, cy + 18)
   })
+  console.log(`${id}: a hand comes off the door by at most ${slip[0].toFixed(2)} m, ${slip.slice(1).join(' ')}`)
+  return canvas.toDataURL()
+}
+
+/** The page Aidan chooses from: a column for each look, close up and then in play. */
+window.page_ = async (big, play, W, CLOSE, PLAY) => {
+  const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i }
+  const [gap, name] = [4, 46]
+  const canvas = Object.assign(document.createElement('canvas'), { width: W * 3 + gap * 2, height: name + (CLOSE + gap) * 2 + (PLAY + gap) * 3 })
+  const g = canvas.getContext('2d')
+  g.fillStyle = '#141820'
+  g.fillRect(0, 0, canvas.width, canvas.height)
+  const near = await load(big)
+  g.fillStyle = '#e4c588'
+  g.font = '26px monospace'
+  for (const [i, id] of ['A', 'B', 'C'].entries()) {
+    const x = i * (W + gap)
+    g.fillText(`${id}   ${LOOKS[id].name.toUpperCase()}`, x + 16, 32)
+    for (const row of [0, 1]) g.drawImage(near, i * W, row * CLOSE, W, CLOSE, x, name + row * (CLOSE + gap), W, CLOSE)
+    const shots = await load(play[i])
+    for (const row of [0, 1, 2]) g.drawImage(shots, row * W, 0, W, PLAY, x, name + 2 * (CLOSE + gap) + row * (PLAY + gap), W, PLAY)
+  }
   return canvas.toDataURL()
 }
