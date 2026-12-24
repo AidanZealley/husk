@@ -39,6 +39,8 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 - **Weapons are drawn finer than armour.** Aidan found the first blocky ones too cartoonish. Long tapered blades with a real edge, slim guards drawn to a point, and guns with a barrel, a grip and a trigger. No thick cut-out shapes.
 - **Weapons are apart from armour.** They have their own collection and their own temper, and any of them goes with any armour. A set may have a weapon that suits it, but owes it nothing.
 - **An armour set has five pieces:** helm, chest, gloves, legs and boots. What hangs on the back, a cloak early on and wings later, is a slot of its own.
+- **A delve is one open zone with challenge dungeons inside it.** Aidan played the grey delve and chose this. You roam the zone freely. Here and there is a way down into a small dungeon made of rooms, which is hard, with a special reward at the end, so dropping in is a gamble. *Aidan has settled that much. The proposed rules are in [docs/first-dive.md](docs/first-dive.md).*
+- **Gear is picked up by running over it.** There is no button for it.
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
 - **Inventory:** the bag, with a tab for each set. The prototype on `proto/inventory` is approved.
 

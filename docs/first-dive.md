@@ -1,6 +1,20 @@
 # The first dive
 
-Status: approved 2026-12-24. Step 1 is being built twice, as rooms and as one open zone in the style of Diablo, so Aidan can play both and choose.
+Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version.
+
+## Challenge dungeons
+
+Settled: an entrance in the open zone drops you into a small dungeon made of rooms. It is hard, has a special reward at the end, and going in is a risk you choose.
+
+Proposed, for Aidan to confirm:
+
+- The entrance shows the prize before you go in, so it is a real choice.
+- Three to five rooms, clearly harder than the zone around it. There is no way out until the end.
+- You go in with the health you have. Dying in there ends the whole delve, so what you gamble is the rest of the zone and its final reward. What you have picked up is always yours.
+- Finishing brings you back up at the entrance with the prize, and the zone as you left it.
+- The first delve has one dungeon, and it is easy to walk past.
+
+State: the dive, inside the profile, says which place the hero is in: the zone, or a dungeon with the zone it will return to. It is one value, so the hero can never be in both or neither. Each place is still one deterministic `Run`.
 
 The aim is one complete ten-minute dive that shows the whole loop: fight, find, wear, get stronger, come back. It uses the first three knight sets.
 
