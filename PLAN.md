@@ -39,7 +39,7 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 - **Weapons are apart from armour.** They have their own collection and their own temper, and any of them goes with any armour. A set may have a weapon that suits it, but owes it nothing.
 - **An armour set has five pieces:** helm, chest, gloves, legs and boots. What hangs on the back, a cloak early on and wings later, is a slot of its own.
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
-- **Inventory:** the bag, with a tab for each set. *Being prototyped.*
+- **Inventory:** the bag, with a tab for each set. The prototype on `proto/inventory` is approved.
 
 ## Gear
 

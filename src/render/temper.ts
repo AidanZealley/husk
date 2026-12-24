@@ -32,7 +32,7 @@ type Finery = {
   smoke: number
 }
 const made = { polish: 0, bright: 0.8, glow: 0.72, stars: 0, shimmer: 0, burn: 0, spill: 0, pool: 0, lamp: 1.8, sparks: 0, smoke: 0 }
-const polished = { ...made, polish: 1, bright: 1.22, glow: 1, stars: 5 }
+const polished = { ...made, polish: 1, bright: 1.22, glow: 1, stars: 1.2 }
 const shimmering = { ...polished, bright: 0.8, shimmer: 1, stars: 1 }
 // Half the light of the last level, so that one is a clear step up.
 const glowing = { ...shimmering, bright: 0.88, glow: 1.12, shimmer: 0.6, burn: 0.55, spill: 0.4, pool: 0.07, lamp: 2.2 }
@@ -43,7 +43,7 @@ const sparking = { ...glowing, bright: 0.95, glow: 1.4, shimmer: 0.55, burn: 1.2
  */
 export const TEMPER: Record<Level, Finery> = {
   1: { name: 'As made', look: 'Dull and plain, straight from the forge', ...made },
-  2: { name: 'Polished', look: 'Mirror bright, with light flashing off every plate', ...polished },
+  2: { name: 'Polished', look: 'Mirror bright, with a small glint now and then', ...polished },
   3: { name: 'Shimmering', look: 'Bands of light and colour slide over the metal', ...shimmering },
   4: { name: 'Glowing', look: 'Armour and weapon give off a light of their own', ...glowing },
   5: { name: 'Exalted', look: 'Sparks and faint smoke lift off armour and weapon', ...sparking },

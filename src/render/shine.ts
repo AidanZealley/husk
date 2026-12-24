@@ -66,7 +66,7 @@ export class Shine {
   private stars = new Pool(12, new THREE.PlaneGeometry(1, 1), additive(`${HEAD} void main(){
       vec2 p=abs(vUv*2.-1.); float f=1.-(p.x+p.y)-9.*min(p.x,p.y);
       if(f<0.) discard; gl_FragColor=vec4(mix(uTint*1.5+.5,vec3(2.8),step(.3,f)),1.); }`, lit),
-    `vLeft=clamp(1.-t/.42,0.,1.); float size=.75*sin(3.14*vLeft); ${FACING}`)
+    `vLeft=clamp(1.-t/.42,0.,1.); float size=.42*sin(3.14*vLeft); ${FACING}`)
   /** White-hot, then the set's own colour, then a dull ember that flickers out. */
   private sparks = new Pool(420, new THREE.PlaneGeometry(1, 1), additive(`${HEAD} void main(){
       float flicker=.45+.55*step(.3,h21(vec2(floor(uTime*15.),vOwn*91.)));
