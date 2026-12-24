@@ -1,6 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
-  'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and half a minute. Sliders under Partner change all of it.',
+  'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',
   'Two new quick sword swings, each with its own way of standing ready. Pick A or B under Sword feel in the options, and say which you like.',
   'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',

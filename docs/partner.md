@@ -48,7 +48,7 @@ Worked out when asked, never stored: whether the delve is over (`isOver`: no liv
 Settled by Aidan on 2026-12-24. You save a friend by fighting.
 
 1. **Down.** A fallen hero has 20 seconds. Every hit their partner lands fills a meter, from anywhere on the map. If it fills in time they get up where they fell, with half their health, two seconds of safety and a push that clears a little space. If nothing is left awake to fight, they get up at once.
-2. **Dead.** If the time runs out, the team loses one of its three shared lives. The dead hero comes back beside their partner after 30 seconds, with half their health. This is a plain wait, the same everywhere, and never depends on a room or a camp being cleared.
+2. **Dead.** If the time runs out, the team loses one of its three shared lives. The dead hero comes back beside their partner after 5 seconds, with half their health. This is a plain wait, the same everywhere, and never depends on a room or a camp being cleared.
 3. **The delve ends for both** when the third life is lost, or when neither hero is standing. Everything found is kept.
 
 The details:
@@ -105,6 +105,6 @@ Beside one lone elite with double health the player is always saved: half the ti
 | 0.55 | 4% | all, of about eight |
 | 0.9 | 4% | about seven in ten |
 
-A dive takes about 4:20, the partner has about 40% of the kills, and nobody ever waits longer than 50 seconds, which is 20 down and 30 dead. In whole dives saving someone takes longer, 8 to 14 seconds for half of them. A doubled camp melts within seconds, so most falls come late, when only a few tough enemies are left to hit.
+A dive takes about 4:20, the partner has about 40% of the kills, and nobody waited longer than 50 seconds, which was 20 down and 30 dead. (These numbers were measured with 30 seconds dead. Aidan found that too long, so it is now 5.) In whole dives saving someone takes longer, 8 to 14 seconds for half of them. A doubled camp melts within seconds, so most falls come late, when only a few tough enemies are left to hit.
 
 Alone, the hit pauses made the zone harder: before, everyone stood still for 18% of every fight. A careless bot now falls 0.6 times a dive instead of 0.2, a middling one 0.2 instead of 0.1, and a careful one no more than before.

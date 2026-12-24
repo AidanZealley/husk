@@ -47,7 +47,7 @@ export const TUNING = {
     /** The harm the other has to do to save them, where harm to an elite counts five times. Half as much again for each fall before it in the same fight. */
     harmToSave: [110, 20, 300],
     /** How long the dead are gone. */
-    secondsDead: [30, 5, 60],
+    secondsDead: [5, 2, 60],
     /** How many deaths the two of them have between them. Takes effect on the next delve. */
     lives: [3, 1, 6],
   },

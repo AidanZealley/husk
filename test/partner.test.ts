@@ -305,7 +305,7 @@ test('nobody leaves while someone is down, and the dead are taken along with the
   const next = carry(join(newRun(ARENAS.crypt, 1, tune), tune), run)
   next.groups = [{ kind: 'lull', wave: 1, t: 1e9 }]
   assert.deepEqual([next.heroes[0].action, next.lives], [run.heroes[0].action, tune.lives - 1])
-  wait(next, 5)
+  wait(next, tune.secondsDead / 2)
   assert.equal(next.heroes[0].action.kind, 'dead')
   wait(next, tune.secondsDead)
   assert.ok(stands(next.heroes[0]) && dist(next.heroes[0], next.heroes[1]) < 2)
