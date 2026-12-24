@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { type Area, CELL, type Plan } from '../src/sim/area.ts'
+import { CAMP } from '../src/sim/camp.ts'
 import { DEEP, ROOMS, ZONE } from '../src/sim/places.ts'
 import { FLAT } from '../src/render/kit/kit.ts'
 import { kindsOf } from '../src/render/kit/kinds.ts'
@@ -22,7 +23,7 @@ const JUST_OFF = 1
 
 /** The zone, the rooms under it, and plans nobody has dressed: the zone the other way round and turned on its side, and some made up by dice. */
 const AREAS: Record<string, Area> = {
-  zone: ZONE, mirrored: mirror(ZONE), turned: turn(ZONE), 'mirrored and turned': turn(mirror(ZONE)),
+  camp: CAMP, zone: ZONE, mirrored: mirror(ZONE), turned: turn(ZONE), 'mirrored and turned': turn(mirror(ZONE)),
   ...Object.fromEntries([...ROOMS, ...Object.values(DEEP).flat()].map((a) => [a.id, a])),
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => [`invented ${seed}`, invent(seed)])),
 }

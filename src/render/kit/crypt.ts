@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { type Area, isOpen, type Plan } from '../../sim/area'
 import { candles } from '../foes/dress'
+import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
 import { PLAY_HEIGHT, UNREFLECTED } from '../pipeline'
@@ -138,6 +139,7 @@ export const crypt: World = {
     for (const m of [pools, beams]) m.layers.set(UNREFLECTED)
 
     const pit = new PitMark(scene, { x: POST, y: LANTERN, z: POST, size: 0.3 })
+    const camp = new CampMark(scene)
 
     let near: Patch[] = []
     let all: Patch[] = []
@@ -172,11 +174,12 @@ export const crypt: World = {
     let time = 0
     return {
       unmirrored: [floor, meshes.slab, pit.group],
-      tick(t) { time = t },
+      tick(t) { time = t; camp.tick(t) },
       shift: {
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape
+          camp.enter(area)
           fog.enter(plan, opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const { kit, all: pieces } = dressed(area)

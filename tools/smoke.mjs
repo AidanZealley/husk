@@ -269,7 +269,7 @@ async function finds() {
   await page.mouse.move(600, 300)
   await page.keyboard.press('Escape')
   await page.click('#options .open-bag')
-  await page.click('#leave')
+  await page.click('#bag .leave')
   ok('from the pause screen it goes back there', (await get(() => husk.mode())) === 'paused')
   await page.click('#resume')
 

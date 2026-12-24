@@ -1,7 +1,7 @@
 import { cellOf, SHEET } from '../render/icons'
 import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
 import { TEMPER } from '../render/temper'
-import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, piecesOf, placeOf, say, takenWith } from '../profile/items'
+import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith } from '../profile/items'
 import { armour, canPay, equipped, type Find, type Gain, gainOf, isHome, isWhole, might, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
 import { TROVES } from '../sim/loot'
 import { $, el } from './page'
@@ -52,9 +52,15 @@ export class Bag {
     return this.at && (this.at.id || this.owned(this.at.item)) ? this.at.item : null
   }
 
-  /** Opens on the first thing found, if there is any. */
-  open(profile: Profile) {
+  /** Opens on the first thing found, if there is any. With the smith it opens on something worn that can be tempered now, and otherwise on the weapon. */
+  open(profile: Profile, smith = false) {
     this.profile = profile
+    $('#bag h1').textContent = smith ? 'The smith' : 'Bag'
+    if (smith) {
+      const worn = PLACES.map((place) => shownIn(profile, place)).filter((item) => item !== BARE)
+      this.look({ item: worn.filter((item) => this.ready(item)).sort((a, b) => profile.owned[a] - profile.owned[b] || Number(isArm(b)) - Number(isArm(a)))[0] ?? shownIn(profile, 'weapon') })
+      return this.focus('[data-key="temper"]', MAIN)
+    }
     const [first] = profile.bag
     if (first) this.look({ item: first.item, id: first.id })
     else { this.at = null; this.paint() }

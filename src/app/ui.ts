@@ -1,6 +1,7 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
+import { isCamp } from '../sim/camp'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
@@ -20,7 +21,7 @@ const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag'
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag' | 'trade'
 /** How a dive went, as the screens after a fall and at the end tell it. */
 export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
 /** So much of a material. */
@@ -29,7 +30,7 @@ const MATERIAL_NAMES: Record<Material, string> = { ore: 'Ore', cores: 'Core' }
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
-type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -48,7 +49,9 @@ export class UI {
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
-    $('#leave').onclick = () => hooks.leave()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
+    $('#talk').onclick = () => hooks.talk()
     const volume = $<HTMLInputElement>('#volume')
     volume.value = String(settings.volume)
     volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
@@ -105,13 +108,14 @@ export class UI {
     document.body.dataset.mode = mode
     const arena = isEndless(run.area)
     document.body.classList.toggle('diving', !arena)
+    document.body.classList.toggle('camping', isCamp(run.area))
     $('#stand').hidden = !canStand
-    $('#dead .over').hidden = arena || canStand
+    $('#dead .over').hidden = $('#dead .to-camp').hidden = arena || canStand
     $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
     $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
-    if (mode === 'done') $('#done .open-bag').focus()
-    if (mode === 'dead') $(canStand ? '#stand' : '#dead .again').focus()
+    if (mode === 'done') $('#done .to-camp').focus()
+    if (mode === 'dead') $(canStand ? '#stand' : arena ? '#dead .again' : '#dead .to-camp').focus()
     if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
@@ -130,7 +134,9 @@ export class UI {
   }
 
   /** What the title and the bag buttons offer, which depends on the profile. Nothing can be played before there is one. */
-  offer(ready: boolean, carry: string | null, bag: number, keeping: string) {
+  offer(ready: boolean, carry: string | null, bag: number, keeping: string, stuff: Node[]) {
+    $('#hud .purse').replaceChildren(...stuff)
+    $('#title .to-camp small').textContent = carry === null ? 'Temper, trade, then out by the gate' : 'Gives up the dive you left. What you found is yours'
     for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
     $('#carry').hidden = carry === null
     $('#carry small').textContent = carry
@@ -186,7 +192,7 @@ export class UI {
     const [first] = run.groups
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
-    const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
+    const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) && !isCamp(run.area) ? 'The way is open' : ''
     const { action } = hero
     // While down the bar is what has been done to save them. The seconds are always a number.
     const saved = action.kind === 'down' ? Math.min(1, action.done / action.need) : null

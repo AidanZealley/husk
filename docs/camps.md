@@ -52,7 +52,7 @@ Problem class: a hub between runs, with a shop. Patterns: the camp is **one more
 | `profile.dive`: the dive in progress, or null. **Null means home**, so there is no flag for being in camp | `apply(profile, event)` | The title, the camp, whether the smith and the trader will deal |
 | `profile.ore`, `profile.cores` | `apply` | Smith, trader, bag, the words in the corner |
 | `profile.owned`, the temper of everything kept | `apply` | As before |
-| `profile.stall`: `seed`, of the last dive that beat at least one group, and `taken`, which of that seed's offers are gone. One value, so a new seed can't come with old marks | `apply`: `end` and `begin` close the dive before them and set it, `buy` adds to `taken` | `offersOf` |
+| `profile.stall`: `seed`, of the last dive that brought back any ore or cores, which every beaten camp gives, and `taken`, which of that seed's offers are gone. One value, so a new seed can't come with old marks | `apply`: `end` and `begin` close the dive before them and set it, `buy` adds to `taken` | `offersOf` |
 | Where the hero walks: a run of the area `CAMP`, with no groups and one exit | `step` | Renderer, signs, prompt |
 | Which screen is open: `mode` in the page, now with `trade` | `setMode` in `main.ts` | Everything drawn or stepped |
 | What is being looked at in a screen | That screen (`Bag`, `Trade`) | The hero shown beside it, who tries it on |
@@ -65,8 +65,8 @@ Must always hold:
 
 1. **In camp there is no dive in progress.** Going to camp ends one that was left half way, and leaving by the gate begins one. `temper` and `buy` are refused while there is a dive, by `apply` itself and not only by the page.
 2. **Paying and getting are one event.** One that can't be paid, or was already taken, changes nothing.
-3. **An offer never changes while it is on the table.** An event names the seed and the offer, so a press meant for an old one does nothing. Reloading, or walking out and straight back, gives the same three.
-4. **No event lowers a temper or makes anything owned disappear.** Only a loose copy of something already at temper 3 or more can be handed over, never one of a kind that is worn. `spares` in `trade.ts` is the one place that says what may be offered. If players can save sets one day, what is in one is left out there.
+3. **An offer never changes while it is on the table.** An event names the seed, the place on the counter and what is in it, so a press meant for something else does nothing. Reloading, or walking out and straight back, gives the same three. The one exception helps the player: once they have the piece on offer from elsewhere, another they lack takes its place.
+4. **No event lowers a temper or makes anything owned disappear.** Only a loose copy of something already at temper 3 or more can be handed over, never one of a kind that is worn. `sparesOf` in `profile.ts` is the one place that says what may be offered. If players can save sets one day, what is in one is left out there.
 5. **The camp is never saved.** Opening the page again starts at the title, and the camp is made afresh. There is nothing in it to lose.
 
 ## In what order
