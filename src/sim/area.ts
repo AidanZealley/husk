@@ -1,0 +1,105 @@
+import type { Vec } from './math.ts'
+import type { FoeKind, Run } from './run.ts'
+
+/**
+ * Somewhere to fight. It never changes while it is played, so everything that does change is in the run.
+ * A room is a small one with one group, a zone is a large one with many, and the endless arena has one group that never runs out.
+ */
+export type Area = {
+  id: string
+  name: string
+  /** Which of the renderer's worlds it is drawn in. */
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey'
+  shape: Hall | Plan
+  start: Vec
+  groups: Group[]
+  exits: Exit[]
+  /** Where something to find would be. */
+  finds: { at: Vec; name: string; /** The group guarding it. Without one it is there from the start. */ after?: number }[]
+  /** Health lying about. */
+  orbs: Vec[]
+}
+
+/** A round floor with round pillars, open to the front. */
+export type Hall = {
+  kind: 'hall'
+  radius: number
+  /** How far toward the screen's bottom edge the floor extends. */
+  front: number
+  blockers: { x: number; z: number; r: number }[]
+}
+
+/** Floor and wall in square cells, centred on the origin. The top left corner of the drawing is the top of the screen. */
+export type Plan = { kind: 'plan'; cols: number; rows: number; solid: boolean[] }
+
+/** The width of a cell. */
+export const CELL = 1.5
+
+/** Who lives in an endless place, and the first wave each appears in. */
+export type Roster = Partial<Record<FoeKind, number>>
+export type Wave = Partial<Record<FoeKind, number>> & { elite?: FoeKind }
+export type Group = {
+  at: Vec
+  /** How far from there its enemies may stand. */
+  room: number
+  /** Each wave comes once the one before is dead. An endless group makes up its own. */
+  waves: Wave[] | { endless: Roster }
+}
+
+export type Exit = {
+  at: Vec
+  /** The area behind it, or null for the way home. */
+  to: string | null
+  /** What a door says about what is behind it. */
+  sign: string
+  /** The groups that must be dead before it opens. */
+  needs: number[]
+}
+
+export const isOpen = (run: Run, exit: Exit) => exit.needs.every((i) => run.groups[i].kind === 'clear')
+export const isEndless = (area: Area) => !area.exits.length
+
+/** An arena: endless waves in a round hall. */
+export const arena = (id: string, world: Area['world'], name: string, shape: Omit<Hall, 'kind'>, endless: Roster): Area => ({
+  id, name, world, shape: { kind: 'hall', ...shape }, start: { x: 3.1, z: 3.1 },
+  groups: [{ at: { x: 0, z: 0 }, room: shape.radius, waves: { endless } }], exits: [], finds: [], orbs: [],
+})
+
+type Marks = {
+  /** What stands at each letter or digit in the drawing. */
+  groups: Record<string, { waves: Wave[]; room?: number }>
+  exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
+  finds?: Record<string, { name: string; after?: string }>
+}
+
+/**
+ * Reads an area from a drawing: `#` is wall, `S` the start, `+` health, and any other mark is looked up in `marks`.
+ * An exit needs every group dead unless it says otherwise.
+ */
+export function draw(id: string, name: string, drawing: string, marks: Marks): Area {
+  const lines = drawing.trim().split('\n').map((l) => l.trim())
+  const [cols, rows] = [lines[0].length, lines.length]
+  const plan: Plan = { kind: 'plan', cols, rows, solid: lines.flatMap((l) => [...l].map((c) => c === '#')) }
+  if (plan.solid.length !== cols * rows) throw new Error(`${id}: every line must be ${cols} long`)
+  const all = (mark: string) => lines.flatMap((l, j) => [...l].flatMap((c, i) => (c === mark ? [middle(plan, j * cols + i)] : [])))
+  const at = (mark: string) => {
+    const found = all(mark)
+    if (found.length !== 1) throw new Error(`${id}: ${found.length} places marked ${mark}`)
+    return found[0]
+  }
+  const names = Object.keys(marks.groups)
+  return {
+    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'),
+    groups: names.map((m) => ({ room: 5, ...marks.groups[m], at: at(m) })),
+    exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
+    finds: Object.entries(marks.finds ?? {}).map(([m, { name, after }]) => ({ name, at: at(m), after: after ? names.indexOf(after) : undefined })),
+  }
+}
+
+/** The cell a point is in, as an index into `solid`, or -1 outside the drawing. */
+export function cellAt({ cols, rows }: Plan, p: Vec) {
+  const i = Math.floor(p.x / CELL + cols / 2)
+  const j = Math.floor(p.z / CELL + rows / 2)
+  return i < 0 || j < 0 || i >= cols || j >= rows ? -1 : j * cols + i
+}
+export const middle = ({ cols, rows }: Plan, cell: number): Vec => ({ x: ((cell % cols) + 0.5 - cols / 2) * CELL, z: (Math.floor(cell / cols) + 0.5 - rows / 2) * CELL })

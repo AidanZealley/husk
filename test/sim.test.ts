@@ -1,28 +1,30 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { arena as hall, type Hall, type Roster } from '../src/sim/area.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
-import { type Arena, type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type GunId, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
-import { botRun } from './bots.ts'
+import { botRun, waveOf } from './bots.ts'
 
 const tune = defaultTune()
-const arena: Arena = { radius: 30, front: 30, blockers: [], roster: { husk: 1 } }
+const place = (blockers: Hall['blockers'] = [], roster: Roster = { husk: 1 }) => hall('test', 'crypt', 'Test', { radius: 30, front: 30, blockers }, roster)
+const arena = place()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 9, z: 3.1 }, attack: false, shoot: false, dash: false, ...o })
 
 function duel(kind: FoeKind, x = 5): Run {
-  const run = newRun(1, tune)
-  run.foes = [{ id: 99, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, flash: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
+  const run = newRun(arena, 1, tune)
+  run.foes = [{ id: 99, group: 0, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, flash: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
   return run
 }
 function play(run: Run, seconds: number, input: (i: number) => Input = () => idle()) {
   const events = []
   for (let i = 0; i < seconds / STEP; i++) {
-    step(run, input(i), arena, tune)
+    step(run, input(i), tune)
     events.push(...run.events)
   }
   return events
@@ -53,9 +55,9 @@ test('dashing as the strike lands avoids it', () => {
 })
 
 test('a run can start at a later wave', () => {
-  const run = newRun(1, { ...tune, startingWave: 9 })
+  const run = newRun(arena, 1, { ...tune, startingWave: 9 })
   play(run, 1.5)
-  assert.equal(run.wave, 9)
+  assert.equal(waveOf(run), 9)
 })
 
 test('one press is one swing, and an early second press is remembered', () => {
@@ -144,19 +146,18 @@ test('a heavy swing can still be turned until the hero steps into it', () => {
 })
 
 test('no more enemies attack at once than allowed', () => {
-  const run = newRun(3, tune)
+  const run = newRun(arena, 3, tune)
   run.foes = Array.from({ length: 12 }, (_, i) => ({ ...duel('husk').foes[0], id: i + 100, x: 3 + Math.sin(i) * 2, z: 3 + Math.cos(i) * 2 }))
   for (let i = 0; i < 600; i++) {
-    step(run, idle(), arena, tune)
+    step(run, idle(), tune)
     assert.ok(run.foes.filter((f) => f.action.kind === 'windup' || f.action.kind === 'strike').length <= tune.attackers)
   }
 })
 
 test('click to move walks around the fire basin', () => {
-  const run = newRun(1, tune)
-  run.lull = 1e9
+  const run = newRun({ ...ARENAS.crypt, groups: [] }, 1, tune)
   const goal = { x: -3.2, z: -3.2 }
-  for (let i = 0; i < 4 / STEP; i++) step(run, idle({ goto: goal }), ARENAS.crypt, tune)
+  for (let i = 0; i < 4 / STEP; i++) step(run, idle({ goto: goal }), tune)
   assert.ok(dist(run.hero, goal) < 0.4)
 })
 
@@ -173,16 +174,16 @@ test('a ram charges past where the hero stood, then stands open', () => {
 
 test('a ram that charges into a pillar is dazed', () => {
   const run = duel('ram', 9)
-  const pillar = { ...arena, blockers: [{ x: 5.6, z: 3.1, r: 0.6 }] }
+  run.area = place([{ x: 5.6, z: 3.1, r: 0.6 }])
   const events = []
-  for (let i = 0; i < 2 / STEP; i++) { step(run, idle(), pillar, tune); events.push(...run.events) }
+  for (let i = 0; i < 2 / STEP; i++) { step(run, idle(), tune); events.push(...run.events) }
   assert.ok(events.some((e) => e.type === 'crash'))
   assert.equal(run.foes[0].action.kind, 'daze')
 })
 
 test('mites arrive as a pack', () => {
-  const run = newRun(1, { ...tune, startingWave: 2 })
-  for (let i = 0; i < 1.5 / STEP; i++) step(run, idle(), { ...arena, roster: { husk: 1, mite: 2 } }, tune)
+  const run = newRun(place([], { husk: 1, mite: 2 }), 1, { ...tune, startingWave: 2 })
+  for (let i = 0; i < 1.5 / STEP; i++) step(run, idle(), tune)
   assert.ok(run.foes.filter((f) => f.kind === 'mite').length >= FOES.mite.pack)
 })
 
@@ -235,7 +236,7 @@ test('a choir shields three others until it dies, which stuns them', () => {
 test('elites arrive one at a time, and only in later waves', () => {
   for (const wave of [4, 14]) {
     const crowned = Array.from({ length: 12 }, (_, seed) => {
-      const run = newRun(seed, { ...tune, startingWave: wave })
+      const run = newRun(arena, seed, { ...tune, startingWave: wave })
       play(run, 1.5)
       return run.foes.filter((f) => f.elite).length
     })

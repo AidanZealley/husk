@@ -79,7 +79,7 @@ function sheet({ which, ids }) {
   const act = (row, x, w, [dx, dz], ...moves) => {
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
-    r.lull = 1e9
+    r.groups[0].t = 1e9 // nobody comes
     Object.assign(r.hero, { x: 2.7, z: 3.5 })
     const go = { ...idle, aim: { x: 2.7 + dx * 90, z: 3.5 + dz * 90 } }
     husk.film(go, 0.3)
@@ -138,7 +138,7 @@ function sheet({ which, ids }) {
       Object.assign(husk.settings, { look: worn(ids[0]).look, arms: { weapon, gun } })
       husk.autoplay(0.6)
       const r = husk.run()
-      r.wave = 7 + col
+      r.groups[0].wave = 7 + col
       const close = () => r.foes.filter((f) => Math.hypot(f.x - r.hero.x, f.z - r.hero.z) < 4).length
       // Waits for the hero to be in the thick of it, and out of the blinking that follows a hit.
       for (let i = 0; i < 400 && (i < 40 || close() < 4 || r.hero.safe > 0 || r.hero.action.kind === 'dash'); i++) { r.hero.hp = 1e6; husk.film(null, 0.1) }

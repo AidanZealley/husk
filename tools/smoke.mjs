@@ -57,7 +57,7 @@ try {
   await page.keyboard.down('d'); await page.waitForTimeout(350); await page.keyboard.up('d')
   const b = await hero()
   ok('D moves right on screen', b.x - a.x - (b.z - a.z) > 1)
-  await page.waitForFunction(() => husk.run().wave === 1, null, { timeout: 6000 })
+  await page.waitForFunction(() => husk.run().groups[0].wave === 1, null, { timeout: 6000 })
   await page.mouse.move(700, 300)
   await page.mouse.down({ button: 'right' }); await page.waitForTimeout(400); await page.mouse.up({ button: 'right' })
   ok('right click fires', (await get(() => husk.run().hero.ammo)) < 8)
@@ -101,7 +101,7 @@ try {
     await page.click(`#arenas button:nth-child(${i + 1})`)
     await page.click('#resume')
     // Jump to a busy wave, then watch it live.
-    await get(() => { husk.autoplay(1); husk.run().wave = 6; husk.run().hero.hp = 1e6; husk.advance(120 * 4) })
+    await get(() => { husk.autoplay(1); husk.run().groups[0].wave = 6; husk.run().hero.hp = 1e6; husk.advance(120 * 4) })
     await page.waitForTimeout(1300)
     await shot(id)
     ok(`${id} runs a busy wave`, (await get(() => husk.run().kills + husk.run().foes.length)) > 0, `${(await get(() => husk.frames())).gap} ms per frame, ${await get(() => husk.run().foes.length)} enemies`)
@@ -112,7 +112,7 @@ try {
     await page.click('#arenas button:nth-child(1)')
     await get(() => {
       const r = husk.run(), { x, z } = r.hero
-      const foe = (id, kind, dx, dz, t) => ({ id, kind, x: x + dx, z: z + dz, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 9, flash: 0, wait: 0, phase: 0, action: { kind: 'windup', t } })
+      const foe = (id, kind, dx, dz, t) => ({ id, group: 0, kind, x: x + dx, z: z + dz, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 9, flash: 0, wait: 0, phase: 0, action: { kind: 'windup', t } })
       r.foes = [foe(901, 'husk', 1.4, 1, 0.35), foe(902, 'brute', -2.6, 1.4, 0.6), foe(903, 'acolyte', 4.6, -3.4, 0.6)]
       document.querySelector('#options').style.display = 'none'
     })
@@ -133,7 +133,8 @@ try {
   await page.waitForTimeout(200)
   await shot('dead')
   await page.keyboard.press('Enter')
-  ok('death leads to a fresh run', (await get(() => husk.mode() + husk.run().wave)) === 'playing0')
+  ok('death leads to a fresh run', (await get(() => husk.mode() + husk.run().groups[0].wave)) === 'playing0')
+  await dives()
   // A staff cannot be carried until there are spells, and a weapon can be gone. Either way the set's own takes its place.
   await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'wyrm', chest: 'wyrm', cloak: 'wyrm', level: 2 }, arms: { weapon: 'rod', gun: 'firedrake' } })))
   await page.reload()
@@ -173,6 +174,65 @@ try {
   await rm(home, { recursive: true })
 }
 process.exit(failed ? 1 : 0)
+
+/** Both ways down, from the title to the end, with a bot doing the fighting. */
+async function dives() {
+  await page.reload()
+  await page.waitForFunction('window.husk')
+  await page.click('[data-dive=rooms]')
+  ok('Rooms begins a dive', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in')
+  const from = await get(() => husk.run().hero.x)
+  await page.keyboard.down('a'); await page.waitForTimeout(300); await page.keyboard.up('a')
+  ok('and it can be walked', (await get(() => husk.run().hero.x)) < from - 0.5)
+  await page.waitForTimeout(500)
+  await shot('rooms-start')
+
+  await get(() => {
+    const p = WebGL2RenderingContext.prototype
+    const link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+  })
+  for (const id of ['rooms', 'zone']) {
+    // Drawn every second of play, so that every room and its door has been on the screen.
+    const seen = await page.evaluate(async (id) => {
+      husk.dive(id, 1)
+      const seen = []
+      for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
+        const run = husk.run()
+        if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
+        run.hero.hp = Math.max(60, run.hero.hp)
+        husk.advance(120)
+        await new Promise((done) => requestAnimationFrame(done))
+      }
+      return seen
+    }, id)
+    await page.waitForTimeout(100)
+    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === (id === 'rooms' ? 5 : 1), `${seen.join(' > ')}: ${await page.textContent('#sum')}`)
+  }
+  await shot('done')
+  ok('no shader is made during a dive', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.fill('#verdict', 'smoke verdict')
+  await page.click('#done form button')
+  await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))
+  ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"zone","dive":\{"id":"zone"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
+  ok('its result is sent', /"kind":"dive","dive":"zone"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
+
+  await page.click('#done .again')
+  await page.waitForTimeout(300)
+  await shot('zone-start')
+  await page.keyboard.press('Escape')
+  await page.click('#options .armoury')
+  await page.waitForTimeout(500)
+  await shot('zone-armoury')
+  await page.click('#leave')
+  await page.click('#resume')
+  await get(() => { Object.assign(husk.run().hero, { hp: 0, action: { kind: 'dead', t: 0 } }) })
+  await page.waitForFunction(() => husk.mode() === 'dead')
+  await page.click('#stand')
+  await page.waitForTimeout(100)
+  ok('the fallen can stand up and carry on', (await get(() => husk.mode() + husk.run().hero.hp)) === 'playing100')
+}
 
 /** The gear gallery on an upright phone, used only by touch. */
 async function gallery() {
