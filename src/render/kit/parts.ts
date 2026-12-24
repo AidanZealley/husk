@@ -172,7 +172,7 @@ export function candles(kit: Kit, x: number, z: number, n: number, y = 0, spread
 }
 
 /** A block standing free in a room: a low step all over, and a broken column on the corner nearest the camera, where it hides nothing. */
-export function pier(kit: Kit, cells: { x: number; z: number }[], fire: boolean) {
+export function pier(kit: Kit, cells: { x: number; z: number }[], fire?: 'great' | 'small') {
   kit.part = 'pier'
   for (const c of cells) kit.put('wall', c.x, 0.19, c.z, CELL, 0.38, CELL, STONE.trim)
   const { x, z } = cells.reduce((a, b) => (b.x + b.z > a.x + a.z ? b : a))
@@ -184,7 +184,7 @@ export function pier(kit: Kit, cells: { x: number; z: number }[], fire: boolean)
     kit.part = 'brazier'
     c(1.5, 1.2, 0.16, METAL.dull)
     c(1.66, 0.96, 0.18, METAL.brass)
-    kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, size: 1.05, color: AMBER, power: 84, great: true })
+    kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, color: AMBER, ...(fire === 'great' ? { size: 1.05, power: 84, great: true } : { size: 0.7, power: 13 }) })
   }
   const back = cells.reduce((a, b) => (b.x - b.z > a.x - a.z ? b : a))
   kit.part = 'fallen'

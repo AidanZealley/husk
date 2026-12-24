@@ -82,7 +82,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
 - `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
-- `pnpm tour <folder> [column,row ...]` stands the hero in cells of the zone and takes a picture of each. `sheet` and `film` make the overview and the video.
+- `pnpm tour <folder> [column,row ...]` stands the hero in cells of the zone and takes a picture of each. `sheet`, `above` and `film` make the overview, the corner from above and the video.
 - `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
 - `pnpm sounds table`, `crowd` or `fight <folder> [ffmpeg]` renders the game's own sound code to files and measures it, because nobody can listen here. The numbers show clipping, buried warnings and where the weight is. They do not show whether it sounds good.
 - `smoke`, `sounds`, `saves`, `profile`, `icons`, `poses`, `tour`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.

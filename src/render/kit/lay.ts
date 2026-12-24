@@ -73,7 +73,7 @@ export function lay(area: Area): Kit {
   // ---------------------------------------------------------------- fires along the road, so that the next one is always in sight
   const pierOf = new Map(land.piers.flatMap((p) => p.map((c) => [c, p] as const)))
   const hearths = new Set<number>()
-  const beacons = new Set<number[]>()
+  const beacons = new Map<number[], 'great' | 'small'>()
   const lit = kit.fires.map(({ x, z, great }) => ({ x, z, great: !!great }))
   const dark = (p: { x: number; z: number }, great: boolean) => lit.every((l) => Math.hypot(l.x - p.x, l.z - p.z) > (great && l.great ? 13 : 7))
   for (const c of land.spine) {
@@ -82,9 +82,10 @@ export function lay(area: Area): Kit {
     for (const [cell, p] of pierOf) {
       const m = middle(p.at(-1)!)
       const here = middle(c)
-      if (cell !== p[0] || taken.has(cell) || Math.hypot(m.x - here.x, m.z - here.z) > 5.5 || !dark(m, true)) continue
-      beacons.add(p)
-      lit.push({ ...m, great: true })
+      if (cell !== p[0] || taken.has(cell) || beacons.has(p) || p.length < 4 || Math.hypot(m.x - here.x, m.z - here.z) > 5.5 || !dark(m, false)) continue
+      const great = dark(m, true)
+      beacons.set(p, great ? 'great' : 'small')
+      lit.push({ ...m, great })
     }
     // The nearest far wall, straight across.
     for (const [di, dj] of [[-1, 0], [0, -1]]) for (let r = 1; r < 5; r++) {
@@ -96,7 +97,7 @@ export function lay(area: Area): Kit {
   }
 
   // ---------------------------------------------------------------- everything else, cell by cell
-  for (const p of land.piers) if (done(p[0] % cols, Math.floor(p[0] / cols)) && !taken.has(p[0])) part.pier(kit, p.map(middle), beacons.has(p))
+  for (const p of land.piers) if (done(p[0] % cols, Math.floor(p[0] / cols)) && !taken.has(p[0])) part.pier(kit, p.map(middle), beacons.get(p))
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const cell = j * cols + i
     const { x, z } = middle(cell)

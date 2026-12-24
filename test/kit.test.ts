@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { CELL, type Plan } from '../src/sim/area.ts'
 import { ZONE } from '../src/sim/places.ts'
 import { FLAT } from '../src/render/kit/kit.ts'
-import { lay } from '../src/render/kit/lay.ts'
+import { lay, PLACES } from '../src/render/kit/lay.ts'
 import { isNear, MOST, patches } from '../src/render/kit/patches.ts'
 
 const { cols, rows, solid } = ZONE.shape as Plan
@@ -23,6 +23,10 @@ const BEHIND = 1 / Math.tan((35 * Math.PI) / 180) / Math.SQRT2
 const BOOT = 0.45
 
 const kit = lay(ZONE)
+/** Half of what a 16:9 screen shows at play size, in metres. */
+const [HALF_WIDE, HALF_HIGH] = [11.5, 6.5]
+/** A step or two brings this much more into view. */
+const JUST_OFF = 1
 const stone = kit.pieces.filter((p) => p.layer !== 'slab')
 
 test('scenery never hides floor that somebody could stand on', () => {
@@ -59,3 +63,22 @@ test('there is always room for the pieces near the view', () => {
 })
 
 test('the same drawing always gives the same scenery', () => assert.deepEqual(lay(ZONE).pieces, kit.pieces))
+
+test('from everywhere along the way on, the next fire or its light is on the screen or just off it', () => {
+  const way = kit.land.spine.map((c) => kit.land.middle(c))
+  const fires = kit.fires.filter((f) => f.size).map((f) => {
+    const far = way.map((p) => Math.hypot(p.x - f.x, p.z - f.z))
+    return { ...f, step: far.indexOf(Math.min(...far)), light: f.great ? 7 : 3.6 }
+  }).filter((f) => f.step < way.length - 1)
+  const last = Math.max(...fires.map((f) => f.step))
+  way.slice(0, last).forEach((p, step) => {
+    const [i, j] = [Math.floor(p.x / CELL + cols / 2), Math.floor(p.z / CELL + rows / 2)]
+    if (!PLACES.zone.finished.some(([l, t, r, b]) => i >= l && i <= r && j >= t && j <= b)) return
+    const seen = fires.some((f) => {
+      const [x, z] = [f.x - p.x, f.z - p.z]
+      const [right, up] = [(x - z) * Math.SQRT1_2, -(x + z) * Math.SQRT1_2 * Math.sin((35 * Math.PI) / 180) + f.y * Math.cos((35 * Math.PI) / 180)]
+      return f.step > step && Math.abs(right) < HALF_WIDE + f.light + JUST_OFF && Math.abs(up) < HALF_HIGH + f.light * 0.57 + JUST_OFF
+    })
+    assert.ok(seen, `nothing leads on from ${i},${j}`)
+  })
+})
