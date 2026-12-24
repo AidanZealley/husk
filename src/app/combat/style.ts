@@ -6,7 +6,8 @@ import type { Hero, RunEvent } from '../../sim/run'
 /** Who is fighting: where they stand, and with what. */
 export type Fighter = Pick<Hero, 'x' | 'z' | 'loadout'>
 /** Everyone who is fighting, in the run's order, and which of them is heard from. That is the player, or whoever they watch once they have fallen. */
-export type Scene = { heroes: Fighter[]; ears: number }
+export type Scene = { heroes: Fighter[]; ears: number; /** Which of the everyday sword's misses is being tried. Goes when one is chosen. */ miss?: Miss }
+export type Miss = 'a' | 'b' | 'c' | 'd'
 
 /** How a sound sits among everything else that is heard. */
 export type Mix = {
@@ -56,7 +57,7 @@ export type Style = {
   mixes: Record<string, Mix>
   tapes: Tapes
   /** What an event sounds like, or null if it is not this style's to play. `by` is the hero who did it, or the one heard from if nobody did. */
-  notes(e: RunEvent | Moment, by: Fighter, floor: Floor): Note[] | null
+  notes(e: RunEvent | Moment, by: Fighter, floor: Floor, miss?: Miss): Note[] | null
   echo(hall: Hall): Echo
   level: number
   /** How much louder the older warnings are made, to stand out from it, if it has none of its own. */

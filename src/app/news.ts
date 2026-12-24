@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The everyday sword cuts the air properly when it misses: lower and rounder, like a quick heavy sword, and the way back and the leap each sound their own way. There are four to choose from, A to D, under Sword miss in the options. Say which you like.',
   'Every dive is somewhere else now. The fights still build up in the same order, but the halls, the ways round, the finds and the way down lie differently each time, and so do the rooms of the dungeon. Pause to see the seed of the place you are in, and to come back to it.',
   'Places have a sound of their own: wind over the zone, a fire in the camp, and deep air and dripping water in the dungeons. It is a trial, with a slider of its own beside Volume. Say whether you want more of it, less, or none.',
   'All of combat is made of real recordings now. The staff, the piercing gun and the mortar each have their own weight, every enemy its own warning, the Doorkeeper three, and a partner\'s blows sound like the partner\'s weapon, a little further off. Your feet sound like the ground you are on. Finds, orbs and health still sound the way they did.',

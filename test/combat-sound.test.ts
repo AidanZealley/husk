@@ -61,7 +61,8 @@ test('whatever is struck, with whatever, its layers are on the tape', () => {
 test('every weapon sounds its own way whether it misses or lands', () => {
   for (const weapon of Object.keys(WEAPONS) as WeaponId[]) for (const n of WEAPONS[weapon].swings.keys()) {
     const hero = { x: 0, z: 0, loadout: { ...STARTER, weapon } }
-    assert.deepEqual(layers({ ...at, type: 'swing', weapon, n }, hero), [`${weapon}-air`])
+    const { leap, blow } = WEAPONS[weapon].swings[n]
+    assert.deepEqual(layers({ ...at, type: 'swing', weapon, n }, hero), [weapon !== 'sword' ? `${weapon}-air` : leap ? 'sword-leap' : blow === 'back' ? 'sword-back' : 'sword-air'])
     assert.ok(layers({ ...at, type: 'hit', foe: 'husk', blow: 'cut' }, hero)!.some((id) => id.startsWith(weapon)))
   }
   for (const gun of Object.keys(GUNS) as GunId[]) assert.deepEqual(layers({ ...at, type: 'shot', gun }), [`${gun}-shot`])
