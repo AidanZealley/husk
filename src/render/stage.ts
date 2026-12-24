@@ -204,6 +204,10 @@ export class Stage {
         this.burst(e.x, 0.2, e.z, 26, this.world.dust, 6, 0, 0, 0.24)
         this.next(this.scars, e.x, 0.12, e.z, 3, foe.glow, Math.random() * 6)
         this.jolt(0.32)
+      } else if (e.type === 'crash') {
+        this.burst(e.x, 0.8, e.z, 22, this.world.dust, 6, 0, 0, 0.22)
+        this.ring(e.x, e.z, 2.4, '#ffffff')
+        this.jolt(0.4)
       } else if (e.type === 'hurt' || e.type === 'dead') {
         this.burst(e.x, 1.1, e.z, 22, '#ff3040', 5)
         this.light(e.x, e.z, '#ff3040', 40)

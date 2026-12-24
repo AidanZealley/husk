@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { FOES, specOf } from '../sim/foes'
+import { FOES, laneOf, specOf } from '../sim/foes'
 import type { Blow, Foe, FoeKind, Run } from '../sim/run'
-import { buildModels, type Model } from './foes'
+import { buildModels, DESIGNS } from './foes'
+import type { Body, Model } from './foes/kit'
 import { decal, toon } from './materials'
-import { type Body, impact, newBody, pose } from './moves'
+import { impact, newBody, pose } from './moves'
 import { PUPPET_STATE, Puppets } from './puppets'
 
 /** Most bodies of one kind drawn at once, living and dead. */
@@ -11,8 +12,6 @@ const ROOM = 56
 const WARNINGS = 48
 const KINDS = Object.keys(FOES) as FoeKind[]
 const UP = new THREE.Vector3(0, 1, 0)
-/** How long a dying brute burns before it bursts. */
-const THROES = 0.5
 
 /** Something the crowd did that deserves an effect. The stage decides what each looks like. */
 export type Moment = { type: 'step' | 'land' | 'erupt'; x: number; z: number; dx: number; dz: number }
@@ -96,7 +95,12 @@ export class Crowd {
       if(r>1.||a>arc) discard;
       bool rim=r>1.-max(.045,1.5*fwidth(r)) || (arc<3. && (arc-a)*r<.03);
       gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.5:.16));`)
-    this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x; float x=abs(vUv.x*2.-1.); if(x>.9-.55*p) discard;
+    this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x, x=abs(vUv.x*2.-1.), along=1.-vUv.y;
+      // A charge fills its lane like any other danger area, with arrows running ahead of it. A line of aim only narrows.
+      if(vI.y>.5){ float edge=max(.05,2.*fwidth(vUv.x)); bool rim=x>1.-edge||along>1.-edge*.25;
+        bool arrow=fract(along*vI.z*.55+x*.45-uTime*2.2)<.3;
+        gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(along<p?.5:.14)+(arrow?.2:0.)); return; }
+      if(x>.9-.55*p) discard;
       gl_FragColor=vec4(col*1.5, vUv.y*(.25+.6*p)*step(.35,fract((1.-vUv.y)*9.-uTime*3.)));`)
   }
 
@@ -122,7 +126,7 @@ export class Crowd {
     const b = this.bodies.get(id)
     if (!b) return
     this.bodies.delete(id)
-    if (b.kind === 'brute') {
+    if (DESIGNS[b.kind].throes) {
       impact(b, blow, dx, dz)
       this.dying.push({ body: b, blow, dx, dz, t: 0 })
     } else this.wreck(b, blow, dx, dz)
@@ -156,13 +160,14 @@ export class Crowd {
     this.dying = this.dying.filter((d) => {
       d.t += step
       const { body } = d
-      const k = d.t / (d.blow === 'slam' || d.blow === 'heave' ? THROES * 0.7 : THROES)
+      const { time: long } = DESIGNS[body.kind].throes!
+      const k = d.t / (d.blow === 'slam' || d.blow === 'heave' ? long * 0.7 : long)
       if (k >= 1) {
         this.wreck(body, d.blow, d.dx, d.dz)
         this.tell({ type: 'erupt', x: body.x, z: body.z, dx: d.dx, dz: d.dz })
         return false
       }
-      pose(body, null, this.models.brute, time, step, warning, k)
+      pose(body, null, this.models[body.kind], time, step, warning, k)
       this.shudder(body, time, frozen ? 1 : k)
       // It flickers white faster and faster before it goes.
       this.drawBody(body, frozen || Math.sin(k * k * 34) > 0.75 ? 1 : 0)
@@ -201,8 +206,9 @@ export class Crowd {
     const all = parts.map((_, i) => i)
     const one = (which: number[], vx: number, vy: number, vz: number, axis: THREE.Vector3, spin: number) => this.launch(b, which, vx, vy, vz, axis, spin)
     let wrecks: Wreck[]
-    if (b.kind === 'brute') wrecks = all.map((i) => one([i], rand(-3.5, 3.5) + dx * 2, rand(3.5, 8), rand(-3.5, 3.5) + dz * 2, V.randomDirection(), rand(4, 9)))
-    else if (blow === 'slam') wrecks = all.map((i) => one([i], dx * rand(2, 6.5) + rand(-3, 3), rand(4, 9), dz * rand(2, 6.5) + rand(-3, 3), V.randomDirection(), rand(7, 15)))
+    const { throes, brittle } = DESIGNS[b.kind]
+    if (throes) wrecks = all.map((i) => one([i], rand(-3.5, 3.5) + dx * 2, rand(3.5, 8), rand(-3.5, 3.5) + dz * 2, V.randomDirection(), rand(4, 9)))
+    else if (blow === 'slam' || brittle) wrecks = all.map((i) => one([i], dx * rand(2, 6.5) + rand(-3, 3), rand(4, 9), dz * rand(2, 6.5) + rand(-3, 3), V.randomDirection(), rand(7, 15)))
     else if (blow === 'bolt') wrecks = [one(all, dx * 5.5, 2, dz * 5.5, V.set(dz, 0, -dx), 5.2)]
     // Batted away whole, end over end.
     else if (blow === 'heave') wrecks = [one(all, dx * rand(9, 12), rand(4.5, 6.5), dz * rand(9, 12), V.set(dz, 0, -dx), rand(9, 13))]
@@ -228,7 +234,7 @@ export class Crowd {
     return {
       parts: which.map((i) => ({ part: i, at: new THREE.Matrix4().makeTranslation(-pos.x, -pos.y, -pos.z).multiply(b.shown[i]) })),
       pos, vel: new THREE.Vector3(vx, vy, vz), turn: new THREE.Quaternion(), axis: about, spin,
-      low: which.length > 1 ? 0.34 : parts[which[0]].low, t: 0, landed: 0, heat: b.kind === 'brute' ? 2 : 1,
+      low: which.length > 1 ? 0.34 : parts[which[0]].low, t: 0, landed: 0, heat: b.now.heat,
     }
   }
 
@@ -277,9 +283,10 @@ export class Crowd {
     const wind = kind === 'windup' ? Math.min(1, t / (spec.windup * warning)) : 0
     const rise = kind === 'rise' ? 1 - Math.min(1, Math.max(0, t / 0.9)) : 0
     if (!wind && !rise) return
-    const aims = !spec.reach && wind
+    const lane = laneOf(spec)
     const place = (x: number, z: number) => M.compose(V.set(f.x, 0.13, f.z), Q.setFromAxisAngle(UP, f.facing), S.set(x, 1, z))
-    if (aims) this.warn(this.lanes, place(0.7, 9), wind, 0, 0)
+    if (wind && spec.warn === 'aim') this.warn(this.lanes, place(0.7, 9), wind, 0, 0)
+    else if (wind && spec.warn === 'lane') this.warn(this.lanes, place(lane.width, lane.length), wind, 1, lane.length)
     else { const r = spec.reach || 2; this.warn(this.zones, place(r, r), wind, rise, spec.arc) }
   }
 

@@ -9,6 +9,8 @@ export type Arena = {
   /** How far toward the screen's bottom edge the floor extends. */
   front: number
   blockers: { x: number; z: number; r: number }[]
+  /** Who lives here, and the first wave each appears in. */
+  roster: Partial<Record<FoeKind, number>>
 }
 
 export type Input = {
@@ -48,8 +50,11 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type FoeKind = 'husk' | 'acolyte' | 'brute'
-export type FoeAction = { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
+export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram'
+export type FoeAction =
+  | { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
+  /** Helpless for a while: the reward for beating an enemy at its own game. */
+  | { kind: 'daze'; t: number; time: number }
 export type Foe = Vec & {
   id: number
   kind: FoeKind
@@ -78,7 +83,7 @@ export type RunEvent = Vec &
     | { type: 'kill'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
     | { type: 'hurt'; dx: number; dz: number }
-    | { type: 'windup' | 'strike'; foe: FoeKind }
+    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
     | { type: 'wave'; n: number }
   )
 

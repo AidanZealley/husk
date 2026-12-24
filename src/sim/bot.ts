@@ -1,5 +1,5 @@
-import { specOf } from './foes.ts'
-import { dist, random, type Vec, wrap } from './math.ts'
+import { specOf, threatens } from './foes.ts'
+import { dist, random, type Vec } from './math.ts'
 import type { Arena, Input, Run } from './run.ts'
 import { steer } from './space.ts'
 import { WEAPONS } from './weapons.ts'
@@ -14,9 +14,7 @@ export function makeBot(seed: number, skill: number) {
     const input: Input = { move: { x: 0, z: 0 }, goto: null, aim: live[0] ?? { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
     for (const f of live) {
       if (f.action.kind !== 'windup') { judged.delete(f.id); continue }
-      const spec = specOf(f)
-      const near = spec.reach > 0 && dist(f, h) < spec.reach + 0.6 && Math.abs(wrap(Math.atan2(h.x - f.x, h.z - f.z) - f.facing)) < spec.arc + 0.3
-      if (!near || f.action.t < spec.windup * 0.6) continue
+      if (!threatens(f, h, 0.6) || f.action.t < specOf(f).windup * 0.6) continue
       if (!judged.has(f.id)) judged.set(f.id, random(s) < skill)
       if (!judged.get(f.id)) continue
       const away: Vec = { x: h.x - f.x, z: h.z - f.z }

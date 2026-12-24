@@ -3,14 +3,15 @@
 // Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot, and swing1, swing2 and so on. Put a class in front to film it, as in hammer/swing1.
 // A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
 // It also reports any swing where the left hand comes off a weapon it should be holding.
-// Enemies: <husk|acolyte|brute>-<rise|walk|attack|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>.
+// Enemies: <kind>-<rise|walk|attack|daze|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>. A kind alone, such as `ram`, films everything it does.
 // Add @away, @left or @near to see an enemy from another side.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
-const FOES = 'husk,acolyte,brute'.split(',')
+const { FOES: SPECS } = await import('../src/sim/foes.ts')
+const FOES = Object.keys(SPECS)
 const { WEAPONS, GUNS } = await import('../src/sim/weapons.ts')
 const all = (prefix, names) => names.map((n) => `${prefix}/${n}`).join()
 const SETS = {
@@ -22,7 +23,8 @@ const SETS = {
   kills: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-kill-${m}`)).join(),
 }
 const [out, where = 'crypt', which = 'hero'] = process.argv.slice(2)
-const names = (SETS[which] ?? which).split(',')
+const DOES = ['rise', 'walk', 'attack', 'daze', 'cut', 'back', 'slam', 'bolt', 'kill-cut', 'kill-back', 'kill-slam', 'kill-bolt']
+const names = (SETS[which] ?? which).split(',').flatMap((n) => (FOES.includes(n) ? DOES.map((d) => `${n}-${d}`) : [n]))
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
@@ -35,7 +37,7 @@ await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).
   await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540 })), arena)
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
-  for (const line of await page.evaluate(film, { names, WEAPONS, GUNS })) console.log(line)
+  for (const line of await page.evaluate(film, { names, WEAPONS, GUNS, specs: SPECS })) console.log(line)
   await page.setViewportSize({ width: 3200, height: 350 * names.length })
   await page.locator('#sheet').screenshot({ path: join(out, `poses-${arena}-${SETS[which] ? which : 'some'}.png`) })
   await page.close()
@@ -44,7 +46,7 @@ await browser.close()
 server.close()
 
 /** Runs in the page. */
-function film({ names, WEAPONS, GUNS }) {
+function film({ names, WEAPONS, GUNS, specs }) {
   const report = []
   const sheet = document.createElement('canvas')
   const [cols, w, h] = [8, 400, 350]
@@ -124,23 +126,25 @@ function film({ names, WEAPONS, GUNS }) {
 
     const what = move.at(-1)
     const kill = move[0] === 'kill'
-    const away = what === 'walk' ? 6 : what === 'attack' ? (kind === 'acolyte' ? 4.5 : kind === 'brute' ? 2.2 : 1.7) : what === 'rise' ? 6 : 1.9
+    const spec = specs[kind]
+    const away = what === 'walk' ? 6 : what === 'attack' ? Math.min(4.5, spec.range * 0.92) : what === 'rise' || what === 'daze' ? 6 : 1.9
     husk.film(go, 0.3)
     const foe = {
       id: 900, kind, x: hero.x + dx * away, z: hero.z + dz * away, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: kill ? 0.1 : 1e6, flash: 0,
-      wait: what === 'attack' ? 0 : 1e9, phase: 1, action: { kind: what === 'rise' ? 'rise' : 'move', t: 0 },
+      wait: what === 'attack' ? 0 : 1e9, phase: 1, action: { kind: what === 'rise' || what === 'daze' ? what : 'move', t: 0, time: 9 },
     }
     r.foes = [foe]
     husk.film(go, 1 / 120)
     const it = () => husk.spot(foe.x, foe.z)
     if (what === 'rise') { shoot(row, even(0.13), go, it); continue }
-    if (what === 'walk') { husk.film(go, 0.4); shoot(row, even(kind === 'husk' ? 0.065 : kind === 'brute' ? 0.15 : 0.2), go, it); continue }
+    if (what === 'walk') { husk.film(go, 0.4); shoot(row, even(Math.min(0.2, 0.22 / spec.speed * (spec.size > 0.6 ? 1.5 : 1))), go, it); continue }
     if (what === 'attack') {
       for (let i = 0; i < 90 && foe.action.kind !== 'windup'; i++) husk.film(go, 1 / 120)
-      const total = { husk: 0.5, acolyte: 0.8, brute: 0.95 }[kind] * husk.settings.tune.warning
-      shoot(row, [total * 0.3, total * 0.6, total * 0.88, total + 0.015, total + 0.13, total + 0.24, total + 0.45, total + 0.8], go, it)
+      const total = spec.windup * husk.settings.tune.warning
+      shoot(row, [total * 0.3, total * 0.6, total * 0.88, total + 0.015, total + 0.13, total + Math.max(0.24, spec.strike), total + spec.strike + 0.33, total + spec.strike + spec.recover * 0.65], go, it)
       continue
     }
+    if (what === 'daze') { shoot(row, even(0.12), go, it); continue }
     // A blow: film from the instant it lands.
     const n = BLOWS.indexOf(what)
     if (n >= 0) attack(n)

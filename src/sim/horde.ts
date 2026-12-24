@@ -7,6 +7,9 @@ import type { Tune } from './tune.ts'
 
 /** How enemies think, move and arrive. */
 
+/** How long a charge into a pillar leaves an enemy helpless. */
+const CRASH = 1.9
+
 export function moveFoes(run: Run, arena: Arena, tune: Tune) {
   const h = run.hero
   const alive = h.action.kind !== 'dead'
@@ -30,9 +33,10 @@ export function moveFoes(run: Run, arena: Arena, tune: Tune) {
         const ahead = !alive ? 0 : d > spec.hold + 0.4 ? 1 : d < spec.hold - 0.6 ? -0.8 : 0
         const side = Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
-        f.facing = turn(f.facing, face, STEP * 8)
+        f.facing = turn(f.facing, face, STEP * spec.turn)
         // Only a few may attack at once, so a crowd presses in without becoming unfair.
-        const busy = run.foes.filter((o) => o.action.kind === 'windup' || o.action.kind === 'strike').length
+        // Vermin take up only part of a place, or their nibbling would hold back everything worth dodging.
+        const busy = run.foes.reduce((n, o) => n + (o.action.kind === 'windup' || o.action.kind === 'strike' ? Math.min(1, specOf(o).cost) : 0), 0)
         if (alive && d < spec.range && f.wait <= 0 && busy < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
@@ -66,6 +70,9 @@ export function moveFoes(run: Run, arena: Arena, tune: Tune) {
       case 'stagger':
         grip = 5
         if (t >= 0.32) f.action = { kind: 'move', t: 0 }
+        break
+      case 'daze':
+        if (t >= f.action.time) f.action = { kind: 'move', t: 0 }
     }
     const k = Math.min(1, STEP * grip)
     f.vx += (want.x - f.vx) * k
@@ -80,6 +87,12 @@ export function moveFoes(run: Run, arena: Arena, tune: Tune) {
     f.x += f.vx * STEP
     f.z += f.vz * STEP
     contain(f, spec.size, arena)
+    if (f.action.kind === 'strike' && spec.warn === 'lane' && arena.blockers.some((b) => dist(f, b) < b.r + spec.size + 0.02)) {
+      f.action = { kind: 'daze', t: 0, time: CRASH }
+      f.vx *= -0.25
+      f.vz *= -0.25
+      emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind })
+    }
   }
 }
 
@@ -97,31 +110,44 @@ export function nextWave(run: Run, arena: Arena, tune: Tune) {
   run.wave++
   if (run.wave > 1) run.hero.hp = Math.min(tune.health, run.hero.hp + 10)
   let budget = (4 + run.wave * 1.8) * tune.crowd
-  const kinds = (Object.keys(FOES) as FoeKind[]).filter((k) => FOES[k].from <= run.wave)
+  const kinds = (Object.keys(arena.roster) as FoeKind[]).filter((k) => arena.roster[k]! <= run.wave)
+  const send = (kind: FoeKind) => {
+    budget -= FOES[kind].cost * FOES[kind].pack
+    spawn(run, kind, arena)
+  }
+  // Whoever is new to this wave is sure to be in it.
+  for (const k of kinds) if (run.wave > 1 && arena.roster[k] === run.wave) send(k)
   while (budget >= 1 && run.foes.length < 40) {
     // Heavier foes are capped at a share of the wave so there is always a crowd to carve through.
-    const options = kinds.filter((k) => FOES[k].cost <= Math.max(1, budget * 0.6))
-    const kind = options[Math.floor(random(run) * options.length)]
-    budget -= FOES[kind].cost
-    spawn(run, kind, arena)
+    const options = kinds.filter((k) => FOES[k].cost * FOES[k].pack <= Math.max(1, budget * 0.6))
+    send(options[Math.floor(random(run) * options.length)])
   }
   emit(run, { type: 'wave', n: run.wave, x: run.hero.x, z: run.hero.z })
 }
 
+/** Brings in one enemy, or a whole pack of a kind that hunts together. */
 function spawn(run: Run, kind: FoeKind, arena: Arena) {
   const spec = FOES[kind]
-  const p = { x: 0, z: 0 }
+  const home = { x: 0, z: 0 }
   for (let i = 0; i < 12; i++) {
     const a = random(run) * Math.PI * 2
     const r = arena.radius * (0.45 + random(run) * 0.5)
-    p.x = Math.sin(a) * r
-    p.z = Math.cos(a) * r
-    contain(p, spec.size, arena)
-    if (dist(p, run.hero) > 4.5) break
+    home.x = Math.sin(a) * r
+    home.z = Math.cos(a) * r
+    contain(home, spec.size, arena)
+    if (dist(home, run.hero) > 4.5) break
   }
-  run.foes.push({
-    ...p, id: run.nextId++, kind, vx: 0, vz: 0, facing: random(run) * 6.28, hp: spec.hp, flash: 0,
-    wait: 0.4 + random(run), phase: random(run) * 6.28, action: { kind: 'rise', t: -random(run) * 0.6 },
-  })
-  emit(run, { type: 'rise', ...p })
+  for (let i = 0; i < spec.pack; i++) {
+    const p = { ...home }
+    if (i) {
+      p.x += (random(run) - 0.5) * 3
+      p.z += (random(run) - 0.5) * 3
+      contain(p, spec.size, arena)
+    }
+    run.foes.push({
+      ...p, id: run.nextId++, kind, vx: 0, vz: 0, facing: random(run) * 6.28, hp: spec.hp, flash: 0,
+      wait: 0.4 + random(run), phase: random(run) * 6.28, action: { kind: 'rise', t: -random(run) * 0.6 },
+    })
+    emit(run, { type: 'rise', ...p })
+  }
 }

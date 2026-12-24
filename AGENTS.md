@@ -36,7 +36,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Animation
 
 - The hero is solved from a small set of pose values that ease toward targets (`hero.ts`). The blade leads and the arms follow it by inverse kinematics.
-- Enemy models and joints are in `foes.ts`, their key poses in `moves.ts`. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
+- Each enemy has one file in `src/render/foes/` with its model, key poses and traits. `kit.ts` there has the shared limbs and helpers, and `moves.ts` blends poses and takes the shock of hits. To add an enemy: numbers in `src/sim/foes.ts`, a place in an arena's `roster`, a file there, and its sounds. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
 - `crowd.ts` draws all enemies, living and dead. `puppets.ts` draws every body of one kind in a single call, with its joints rewritten every frame, so there is nothing to pool or recycle and more enemies cost no more draw calls.
 - How a weapon class fights, including its timing, is in `src/sim/weapons.ts`. How the hero stands, runs and swings with it is in `swings.ts`, as key poses placed on beats (0 press, 1 first instant that hurts, 2 last, 3 end). Change timing in the simulation and the animation follows. A new move is a list of keys there, never a special case in `hero.ts`.
 - Heavy weapons should be in contact at beat 1, because hit-stop holds that frame.
@@ -44,7 +44,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Checks
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
-- `pnpm poses <folder> [arena|all] [hero|moves|hits|kills]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or a whole class such as `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
+- `pnpm poses <folder> [arena|all] [hero|moves|hits|kills]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `smoke`, `profile`, `poses` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 

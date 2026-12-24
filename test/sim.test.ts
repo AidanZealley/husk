@@ -3,13 +3,13 @@ import { test } from 'node:test'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES } from '../src/sim/foes.ts'
 import { dist } from '../src/sim/math.ts'
-import { type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { type Arena, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { botRun } from './bots.ts'
 
 const tune = defaultTune()
-const arena = { radius: 30, front: 30, blockers: [] }
+const arena: Arena = { radius: 30, front: 30, blockers: [], roster: { husk: 1 } }
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 9, z: 3.1 }, attack: false, shoot: false, dash: false, ...o })
 
 function duel(kind: FoeKind, x = 5): Run {
@@ -118,4 +118,28 @@ test('click to move walks around the fire basin', () => {
   const goal = { x: -3.2, z: -3.2 }
   for (let i = 0; i < 4 / STEP; i++) step(run, idle({ goto: goal }), ARENAS.crypt, tune)
   assert.ok(dist(run.hero, goal) < 0.4)
+})
+
+test('a ram charges past where the hero stood, then stands open', () => {
+  const run = duel('ram', 9)
+  const events = play(run, 2, (i) => idle({ move: run.foes[0].action.kind === 'windup' && i > 60 ? { x: 0, z: 1 } : { x: 0, z: 0 } }))
+  assert.ok(events.some((e) => e.type === 'strike'))
+  assert.equal(run.hero.hp, tune.health)
+  assert.ok(run.foes[0].x < 2, 'it overshoots')
+  assert.equal(run.foes[0].action.kind, 'recover')
+})
+
+test('a ram that charges into a pillar is dazed', () => {
+  const run = duel('ram', 9)
+  const pillar = { ...arena, blockers: [{ x: 5.6, z: 3.1, r: 0.6 }] }
+  const events = []
+  for (let i = 0; i < 2 / STEP; i++) { step(run, idle(), pillar, tune); events.push(...run.events) }
+  assert.ok(events.some((e) => e.type === 'crash'))
+  assert.equal(run.foes[0].action.kind, 'daze')
+})
+
+test('mites arrive as a pack', () => {
+  const run = newRun(1, { ...tune, startingWave: 2 })
+  for (let i = 0; i < 1.5 / STEP; i++) step(run, idle(), { ...arena, roster: { husk: 1, mite: 2 } }, tune)
+  assert.ok(run.foes.filter((f) => f.kind === 'mite').length >= FOES.mite.pack)
 })

@@ -155,6 +155,15 @@ export class Sound {
           this.tone(0.14, 0.9 * size, 760 / size, 690 / size, 'triangle')
           break
         }
+        case 'kill-mite':
+          this.hiss(0.4, 0.09, 3800 * v, 700, 'bandpass', 1.4)
+          this.tone(0.3, 0.1, 420 * v, 90, 'triangle')
+          break
+        case 'kill-ram':
+          this.hiss(0.8, 0.5, 1500 * v, 90, 'lowpass')
+          this.tone(1, 0.45, 130 * v, 30)
+          this.tone(0.16, 0.6, 340 * v, 250, 'triangle')
+          break
         case 'kill-husk':
         case 'kill-acolyte':
           this.hiss(0.65, 0.24, 2400 * v, 240, 'lowpass')
@@ -197,6 +206,22 @@ export class Sound {
         case 'windup-brute': this.tone(0.42, 0.85, 62, 190, 'sawtooth'); break
         case 'windup-husk': this.tone(0.09, 0.22, 480 * v, 760, 'square'); break
         case 'windup-acolyte': this.tone(0.1, 0.6, 520, 1050, 'sine'); break
+        // Dry clicks for vermin, a rising growl for the charge.
+        case 'windup-mite': [0, 0.05, 0.1].forEach((d) => this.tone(0.07, 0.03, 1700 * v, 900, 'square', d)); break
+        case 'windup-ram':
+          this.tone(0.3, 0.8, 48, 120, 'sawtooth')
+          this.hiss(0.22, 0.2, 500 * v, 1300, 'bandpass', 2)
+          break
+        case 'strike-mite': this.hiss(0.12, 0.08, 3200 * v, 1500); break
+        case 'strike-ram':
+          this.tone(0.7, 0.4, 150, 55, 'sawtooth')
+          this.hiss(0.5, 0.6, 300, 1100, 'bandpass', 0.8)
+          break
+        case 'crash':
+          this.tone(1.2, 0.5, 140, 30)
+          this.hiss(0.9, 0.4, 2400, 120, 'lowpass')
+          this.tone(0.25, 1.1, 410, 396, 'triangle')
+          break
         case 'strike-brute':
           this.tone(1.2, 0.5, 105, 28)
           this.hiss(0.8, 0.35, 1500, 90, 'lowpass')
