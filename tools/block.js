@@ -1,12 +1,14 @@
 // Runs in the page. Draws a set with the game's own mesh and material, on a plain backdrop and without pixels.
 import * as THREE from 'three'
 import { HeroView } from '../src/render/hero'
+import { worn } from '../src/render/frame'
 import { entry, outfit } from '../src/render/gear'
 
 /** How each class of arms fits its frame: the middle of it, along its length, in metres. */
-const MIDDLE = { blade: 0.8, hammer: 0.5, polearm: 0.4, sidearm: 0.15, rifle: 0.33, launcher: 0.18, catalyst: 0 }
+const MIDDLE = { blade: 0.8, hammer: 0.5, polearm: 0.95, sidearm: 0.15, rifle: 0.33, launcher: 0.18, catalyst: 0 }
 
-window.block = (id, neighbours) => {
+window.block = (id, neighbours, frame) => {
+  worn.frame = frame
   const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 2560 })
   const g = canvas.getContext('2d')
   g.fillStyle = '#141820'

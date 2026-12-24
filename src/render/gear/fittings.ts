@@ -33,8 +33,9 @@ export function points(j: Joints, shell: Paint['trim'], rim: Paint['edge'], size
   for (const [k, s] of LIMBS) {
     const [up, out] = [70 * size, 40 * size]
     const arm = forge(j[`fore${k}`])
-    arm.loft(shell, [[-296, 50, 52], [-210, 57, 60], [-110, 74, 78], [-40, 88 + 6 * size, 92, -4, s * 8, -34, 0], [-22, 74, 78, -4, s * 8, -34]], rim)
-    arm.loft(shell, [[-84, 66, 80, -4, s * 26, 22], [-6, 58, 70, -10, s * (34 + out * .3)], [up * .7, 32, 42, -22, s * (34 + out * .8)], [up * 1.5, 1, 2, -40, s * (34 + out * 1.4)]], rim, 14)
+    arm.loft(shell, [[-296, 50, 52], [-210, 57, 60], [-110, 74, 78], [-40, 88 + 6 * size, 92, 4, -s * 8, 0, 34], [-22, 74, 78, 4, -s * 8, 0, 34]], rim)
+    // Forward on an arm is out through the elbow, so this clears the upper arm however far it bends.
+    arm.loft(shell, [[-150, 44, 40, 46, -s * 14, 26, 10], [-60, 52, 50, 62, -s * 22, 0, 12], [up * .5, 36, 36, 84 + out * .4, -s * (24 + out * .4)], [up * 1.7, 1, 2, 108 + out * 1.5, -s * (30 + out)]], rim, 14)
     const shin = forge(j[`shin${k}`])
     shin.scale(shell, [[0, -176, 92, 4, 1], [0, -112, 106, 50, 52], [0, -20, 126 + 6 * size, 74, 84], [0, 40 + up * .3, 132 + 8 * size, 56, 60], [0, 60 + up, 140 + 12 * size, 22, 18], [0, 84 + up * 1.5, 148 + 14 * size, 0, 0]], rim)
   }

@@ -54,7 +54,7 @@ export type Palette = Record<Exclude<Ink, 'alloy' | 'glass' | 'spark'>, string> 
   spark?: string
   /**
    * The light a tempered hero gives off, and the colour of their sparks and smoke. Not a paint. Choose it by eye to set the armour
-   * off, apart from both the plates and the line work, and never near an attack warning: violet, orange or red.
+   * off, apart from both the plates and the line work, and never red, which is for danger.
    */
   aura: string
 }

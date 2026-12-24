@@ -108,7 +108,7 @@ The common, rare and legendary versions were too subtle, and ten steps of temper
 | 4 | Glowing: seams burn, and armour and weapon give off light in the set's aura colour |
 | 5 | Many fine sparks lift off armour and weapon in the aura colour, drift and die out. Dim, soft smoke in the same colour hangs behind them. No flame shapes |
 
-**The aura complements the armour.** Each set names one `aura` colour for the light it gives off from level 4, and its sparks and smoke use the same one. It is chosen by eye to set the armour off, so it must stand apart from both the plates and the line work, never repeat them. Wyrm is navy with gold lines, and its aura is cyan. Check it in all three arenas. It must not come near an attack warning, which is violet in the crypt, orange in the reliquary and red-orange in the wilds. On the crypt's red floor a plain blue turns violet, so lean toward cyan, teal, mint or ice.
+**The aura complements the armour.** Each set names one `aura` colour for the light it gives off from level 4, and its sparks and smoke use the same one. It is chosen by eye to set the armour off, so it must stand apart from both the plates and the line work, never repeat them. Wyrm is navy with gold lines, and its aura is cyan. Check it in all three arenas. Red is the one colour it can't be, because red means danger in every world. A plain blue turns violet on the crypt's red floor.
 
 There are only four upgrades, so **each costs more materials than a step used to**, and each should be a moment. The first uses duplicates and common ore. From there up it takes rare **cores**, which drop from elites, bosses and deep rooms, so there is always something worth looking for. A failed attempt uses up materials but never damages or lowers the item.
 
