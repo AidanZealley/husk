@@ -24,8 +24,10 @@ function surface(rows: Point[][]) {
   return g
 }
 
-export function forge(joint: THREE.Group, blade = false) {
+/** The origin belongs to this group of pieces only. Never move the joint shared with other slots. */
+export function forge(joint: THREE.Group, { blade, origin }: { blade?: boolean; origin?: Point } = {}) {
   const put = (d: Dye, g: THREE.BufferGeometry) => {
+    if (origin) g.translate(...origin)
     if (blade) g.rotateX(Math.PI / 2).rotateZ(Math.PI / 2)
     if (joint.userData.limb) g.rotateX(-Math.PI / 2)
     return part(joint, g.scale(0.001, 0.001, 0.001), d)
@@ -49,7 +51,7 @@ export function forge(joint: THREE.Group, blade = false) {
   }
 
   /** A horn or a strand of wire. Carry the section frame along the bend without a twist. */
-  function sweep(d: Dye, path: [number, number, number, number][], n = 7) {
+  function sweep(d: Dye, path: [x: number, y: number, z: number, radius: number][], n = 7) {
     const centers = path.map(([x, y, z]) => vector([x, y, z]))
     let across = Math.abs(centers[1].clone().sub(centers[0]).normalize().x) > .9 ? vector([0, 0, 1]) : vector([1, 0, 0])
     const rows = centers.map((p, i) => {

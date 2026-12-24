@@ -17,6 +17,7 @@ const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const SCALE = 1.16
 const STRIDE = 3.63
 const PLANTED = .34
+const CHEST_HEIGHT = .12
 const KNEE = v(0, 0.25, 1)
 const LEVEL = new THREE.Quaternion()
 const ACROSS = v(1, 0, 0)
@@ -97,9 +98,10 @@ export class HeroView {
     this.root.add(...Object.values(this.joints))
     this.bones = [...Object.values(this.joints), ...this.skirt, ...this.cape.bones, ...this.movers]
 
+    // Bind each flexible pair in one local frame. The ghosts reuse these same offsets.
     const bones = skeleton(this.bones)
     const inverse = (j: THREE.Group) => bones.boneInverses[this.bones.indexOf(j)]
-    inverse(this.joints.hips).makeTranslation(0, .12, 0)
+    inverse(this.joints.hips).makeTranslation(0, CHEST_HEIGHT, 0)
     for (const k of ['L', 'R'] as const) {
       inverse(this.joints[`shin${k}`]).makeTranslation(0, 0, -THIGH)
       inverse(this.joints[`fore${k}`]).makeTranslation(0, 0, -UPPER)
@@ -310,7 +312,7 @@ export class HeroView {
     this.joints.hips.position.set(p.hipX, p.hipY, p.hipZ)
     this.joints.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5, 'YXZ')
     this.joints.hips.updateMatrix()
-    this.joints.chest.position.set(0, 0.12, 0).applyMatrix4(this.joints.hips.matrix)
+    this.joints.chest.position.set(0, CHEST_HEIGHT, 0).applyMatrix4(this.joints.hips.matrix)
     this.joints.chest.rotation.set(p.lean, p.hipYaw + p.twist, p.roll, 'YXZ')
     this.joints.chest.updateMatrix()
     this.joints.head.position.set(0, 0.674, 0.013).applyMatrix4(this.joints.chest.matrix)
@@ -324,7 +326,7 @@ export class HeroView {
       const u = (this.phase + i * 0.5) % 1
       const down = u < PLANTED
       const k = down ? u / PLANTED : (u - PLANTED) / (1 - PLANTED)
-      const step = STRIDE * PLANTED / SCALE
+      const step = STRIDE * PLANTED / this.root.scale.x
       const travel = (down ? .5 - k : smooth(k) - .5 - .14 * Math.sin(Math.PI * 2 * k)) * step * run
       // The heel kicks up behind first, then the knee drives through.
       const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.39 * run
