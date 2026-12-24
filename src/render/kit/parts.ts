@@ -2,24 +2,24 @@ import * as THREE from 'three'
 import { CELL } from '../../sim/area.ts'
 import type { Kit, Layer, Turn } from './kit.ts'
 
-/** The parts themselves. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
+/** The parts that every place shares. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
 
-const STONE = { dark: '#332d45', wall: '#575168', worn: '#6e667a', trim: '#8a8180', slab: '#48495c', earth: '#3b3b4e', smooth: '#8d8478', bone: '#a89c84' }
-const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
+export const STONE = { dark: '#332d45', wall: '#575168', worn: '#6e667a', trim: '#8a8180', slab: '#48495c', earth: '#3b3b4e', smooth: '#8d8478', bone: '#a89c84' }
+export const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
 const WAX = '#e6d2ac'
 export const AMBER = '#ffa23a'
 export const MOON = '#9fd0ff'
 /** The side of a wall that faces the camera. `u` runs along it, `n` out of it, and both are 0 in the middle of its cell's edge. */
 export type Face = { x: number; z: number; out: 'x' | 'z' }
-const spot = (f: Face, u: number, n: number) => (f.out === 'z' ? [f.x + u, f.z + n] : [f.x + n, f.z - u])
+export const spot = (f: Face, u: number, n: number) => (f.out === 'z' ? [f.x + u, f.z + n] : [f.x + n, f.z - u])
 const yawOf = (f: Face) => (f.out === 'z' ? 0 : Math.PI / 2)
 /** A box on a face: `w` along it, `d` out of it. */
-function on(kit: Kit, layer: Layer, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, turn?: Turn) {
+export function on(kit: Kit, layer: Layer, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, turn?: Turn) {
   const [x, z] = spot(f, u, n)
   if (!turn && f.out === 'x') return kit.put(layer, x, y, z, d, h, w, color)
   return kit.put(layer, x, y, z, w, h, d, color, turn && [turn[0], turn[1] + yawOf(f), turn[2]])
 }
-const lit = (kit: Kit, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, power: number, lean = 0) => {
+export const lit = (kit: Kit, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, power: number, lean = 0) => {
   const [x, z] = spot(f, u, n)
   kit.glow(x, y, z, w, h, d, color, power, [0, yawOf(f), lean])
 }
@@ -114,13 +114,6 @@ export function mass(kit: Kit, x: number, z: number, height: number) {
   kit.put('wall', x, height / 2, z, CELL, height, CELL, STONE.dark)
 }
 
-/** Unfinished parts of a map: the same rules in plain grey. */
-export function plain(kit: Kit, x: number, z: number, floor: boolean) {
-  kit.part = 'plain'
-  if (floor) kit.put('slab', x, 0, z, CELL * 0.98, 0.1, CELL * 0.98, '#6a6a76', undefined, 0.08)
-  else kit.put('wall', x, 1.3, z, CELL, 2.6, CELL, '#74747e', undefined, 0.05)
-}
-
 /** How far wear takes a stone's colour toward `smooth`. */
 const PALER = 0.5
 const [FROM, TO] = [new THREE.Color(), new THREE.Color(STONE.smooth)]
@@ -129,7 +122,7 @@ const [FROM, TO] = [new THREE.Color(), new THREE.Color(STONE.smooth)]
  * Floor nobody looked after: broken slabs over earth and standing water. `kept` is how much of it is left. Where feet have worn it,
  * its stones are paler and lie flatter, a few have cracked or sunk, and there is grit and now and then a bone.
  */
-export function ground(kit: Kit, x: number, z: number, kept: number) {
+export function ground(kit: Kit, x: number, z: number, kept: number, tones: readonly [string, string]) {
   kit.part = 'ground'
   const r = kit.random
   const worn = kit.land.worn.at
@@ -145,9 +138,9 @@ export function ground(kit: Kit, x: number, z: number, kept: number) {
   }
   const here = worn(x, z)
   if (r() <= Math.max(kept, here * 1.2)) {
-    if (r() < 0.55) stone(x + tilt(), z + tilt(), CELL * 0.95, CELL * 0.95, -0.03, STONE.slab)
+    if (r() < 0.55) stone(x + tilt(), z + tilt(), CELL * 0.95, CELL * 0.95, -0.03, tones[0])
     else for (const a of [-1, 1]) for (const b of [-1, 1])
-      if (r() < 0.72 + here * 0.2) stone(x + a * CELL * 0.25 + tilt(), z + b * CELL * 0.25 + tilt(), CELL * 0.46, CELL * 0.46, -0.04 + r() * 0.03, r() < 0.5 ? STONE.slab : STONE.earth)
+      if (r() < 0.72 + here * 0.2) stone(x + a * CELL * 0.25 + tilt(), z + b * CELL * 0.25 + tilt(), CELL * 0.46, CELL * 0.46, -0.04 + r() * 0.03, tones[r() < 0.5 ? 0 : 1])
   }
   // Kicked aside, so it lies along the edges of the wear.
   const edge = here * (1 - here) * 4
@@ -160,7 +153,7 @@ export function ground(kit: Kit, x: number, z: number, kept: number) {
 }
 
 /** Trodden into the floor. */
-function bone(kit: Kit, x: number, z: number, yaw: number) {
+export function bone(kit: Kit, x: number, z: number, yaw: number) {
   kit.part = 'bone'
   kit.put('slab', x, 0.055, z, 0.36, 0.06, 0.06, STONE.bone, [0, yaw, 0])
   for (const s of [-1, 1]) kit.put('slab', x + Math.cos(yaw) * 0.18 * s, 0.055, z - Math.sin(yaw) * 0.18 * s, 0.09, 0.065, 0.13, STONE.bone, [0, yaw, 0])
@@ -185,28 +178,71 @@ export function candles(kit: Kit, x: number, z: number, n: number, y = 0, spread
   }
 }
 
-/** A block standing free in a room: a low step all over, and a broken column on the corner nearest the camera, where it hides nothing. */
-export function pier(kit: Kit, cells: { x: number; z: number }[], fire?: 'great' | 'small') {
+/** The low step under a block that stands free in a room. */
+export function step(kit: Kit, cells: { x: number; z: number }[]) {
   kit.part = 'pier'
   for (const c of cells) kit.put('wall', c.x, 0.19, c.z, CELL, 0.38, CELL, STONE.trim)
-  const { x, z } = cells.reduce((a, b) => (b.x + b.z > a.x + a.z ? b : a))
-  const c = (y: number, size: number, h: number, color: string) => kit.put('wall', x + 0.1, y + h / 2, z + 0.1, size, h, size, color)
+}
+type Spots = { x: number; z: number }[]
+/** The cell of a block nearest the camera, where something tall hides nothing, and the one furthest to the right on the screen. */
+export const front = (cells: Spots) => cells.reduce((a, b) => (b.x + b.z > a.x + a.z ? b : a))
+export const right = (cells: Spots) => cells.reduce((a, b) => (b.x - b.z > a.x - a.z ? b : a))
+
+/** A fire on such a block. The same everywhere, because it always means the same. */
+export function brazier(kit: Kit, cells: Spots, size: 'great' | 'small') {
+  kit.part = 'brazier'
+  const { x, z } = front(cells)
+  const c = (y: number, wide: number, h: number, color: string) => kit.put('wall', x + 0.1, y + h / 2, z + 0.1, wide, h, wide, color)
   c(0.38, 1.12, 0.24, STONE.worn)
-  if (fire) c(0.62, 0.8, 0.95, STONE.wall)
-  else for (const [y, h, off] of [[0.62, 0.5, 0], [1.12, 0.42, 0.05], [1.54, 0.4, -0.04]]) kit.put('wall', x + 0.1 + off, y + h / 2, z + 0.1 - off, 0.82, h, 0.82, STONE.worn)
-  if (fire) {
-    kit.part = 'brazier'
-    c(1.5, 1.2, 0.16, METAL.dull)
-    c(1.66, 0.96, 0.18, METAL.brass)
-    kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, color: AMBER, ...(fire === 'great' ? { size: 1.05, power: 84, great: true } : { size: 0.7, power: 13 }) })
-  }
-  const back = cells.reduce((a, b) => (b.x - b.z > a.x - a.z ? b : a))
-  kit.part = 'fallen'
+  c(0.62, 0.8, 0.95, STONE.wall)
+  c(1.5, 1.2, 0.16, METAL.dull)
+  c(1.66, 0.96, 0.18, METAL.brass)
+  kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, color: AMBER, ...(size === 'great' ? { size: 1.05, power: 84, great: true } : { size: 0.7, power: 13 }) })
+}
+
+/** A broken column on such a block, and what fell off it. */
+export function column(kit: Kit, cells: Spots) {
+  kit.part = 'column'
+  const { x, z } = front(cells)
+  kit.put('wall', x + 0.1, 0.5, z + 0.1, 1.12, 0.24, 1.12, STONE.worn)
+  for (const [y, h, off] of [[0.62, 0.5, 0], [1.12, 0.42, 0.05], [1.54, 0.4, -0.04]]) kit.put('wall', x + 0.1 + off, y + h / 2, z + 0.1 - off, 0.82, h, 0.82, STONE.worn)
+  const back = right(cells)
   if (cells.length > 3) kit.put('stone', back.x - 0.05, 0.6, back.z + 0.2, 0.6, 0.45, 0.6, STONE.worn, [0, 0.5, 0])
 }
 
+/** A fire on the low wall toward the camera, for ways with no other stone beside them. */
+export function lamp(kit: Kit, x: number, z: number) {
+  kit.part = 'lamp'
+  kit.put('wall', x, 0.2, z, CELL, 0.4, CELL, STONE.worn)
+  const c = (y: number, wide: number, h: number, color: string) => kit.put('wall', x + 0.3, y + h / 2, z + 0.3, wide, h, wide, color)
+  c(0.4, 0.5, 0.5, STONE.wall)
+  c(0.9, 0.66, 0.12, METAL.brass)
+  kit.fire({ x: x + 0.3, y: 0.98, z: z + 0.3, size: 0.62, color: AMBER, power: 13 })
+}
+
+/** An alcove one cell wide, with the wall going on above it. What stands inside is up to the caller, from 0.6 to `high`. */
+export function niche(kit: Kit, f: Face, height: number, odd: boolean, high = 2.7) {
+  on(kit, 'wall', f, 0, 0.3, -0.62, CELL, 0.6, CELL * 0.9 + 0.3, STONE.trim)
+  on(kit, 'wall', f, 0, 0.6 + (high - 0.6) / 2, -1.15, CELL, high - 0.6, 0.6, STONE.dark)
+  for (const s of [-1, 1]) on(kit, 'wall', f, s * 0.64, 0.6 + (high - 0.6) / 2, -0.4, 0.22, high - 0.6, 0.95, STONE.worn)
+  on(kit, 'wall', f, 0, high + 0.13, -0.45, CELL + 0.06, 0.26, 1.1, STONE.trim)
+  wall(kit, f, height, odd, high + 0.26)
+}
+
+/** Pale stones set in the floor in a ring, where nothing stands in the way. */
+export function ring(kit: Kit, x: number, z: number, radius: number) {
+  kit.part = 'ring'
+  const n = Math.round(radius * 5)
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2
+    const [px, pz] = [x + Math.sin(a) * radius, z + Math.cos(a) * radius]
+    if (kit.random() < 0.14 || !kit.land.isFloor(px, pz)) continue
+    kit.put('slab', px, 0.02, pz, 0.98, 0.13, 0.3, STONE.trim, [0, a, 0])
+  }
+}
+
 /** A pointed arch lying flat on a face, `w` wide and `h` high. */
-function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: number, color: string, glow = 0) {
+export function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: number, color: string, glow = 0) {
   const spring = h - w * 0.87
   const bit = (u: number, y: number, long: number, lean: number) => {
     if (glow) lit(kit, f, u, y, n, thick, long, thick, color, glow, lean)

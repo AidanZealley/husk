@@ -1,4 +1,4 @@
-import { type Area, draw, type Wave } from './area.ts'
+import { type Area, draw, type Kind, type Wave } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 
 /**
@@ -150,7 +150,7 @@ export const ROOMS: Area[] = [
   }),
 ]
 
-/** Its scenery is finished only where `PLACES` in `src/render/kit/lay.ts` says so. Set `world` back to `grey` to see all of it plain. */
+/** Set `world` to `grey` to see it plain. */
 export const ZONE: Area = { ...draw('zone', 'The open zone', `
 ##########################################################
 ##########################################################
@@ -159,13 +159,13 @@ export const ZONE: Area = { ...draw('zone', 'The open zone', `
 ##.X....J....###########################..............####
 ##.............#########################..+.....o.......##
 ##.............#########################.....##.........##
-##...##...##...#########################.....##.........##
-##...##...##...#####.............#######.............p..##
+##.##.......##.#########################.....##.........##
+##.##.......##.#####.............#######.............p..##
 ##................##.............#######..........##....##
 ##......t.................l........#####.....#....##....##
 ##...........................................#..........##
-##...##...##..........##.....##............m....n.......##
-##...##...##...###....##.....##......................+H.##
+##.##.......##........##.....##............m....n.......##
+##.##.......##.###....##.....##......................+H.##
 ##......D......###......................................##
 ##.............###..j..............#######################
 ##.............###.......###....k..#######################
@@ -227,6 +227,8 @@ export const ZONE: Area = { ...draw('zone', 'The open zone', `
 export const DIVES = { rooms: ROOMS, zone: [ZONE] } as const satisfies Record<string, readonly Area[]>
 export type DiveId = keyof typeof DIVES
 
+/** What the rooms of a dungeon once were, in order. The last, where the prize is, is always a hall that something guards. */
+const DEPTHS: Kind[] = ['ossuary', 'flooded', 'engine']
 /** The rooms of each dungeon, first to last. The layouts are borrowed, and the table in `dungeon.ts` says who is in them. */
 export const DEEP = Object.fromEntries(GRADES.map((grade) => {
   const { rooms, trove, temper } = DUNGEONS[grade]
@@ -236,6 +238,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => {
     const { at } = room.groups[0]
     return {
       ...room, id: `${grade}-${i + 1}`, name: `Dungeon, room ${i + 1} of ${rooms.length}`,
+      world: 'crypt-zone', deep: true, kind: last ? 'threshold' : DEPTHS[i],
       // No health lies about down here, so what the hero came in with matters.
       orbs: [],
       groups: [{ ...room.groups[0], waves }],

@@ -24,6 +24,8 @@ export class Kit {
   readonly pieces: Piece[] = []
   readonly fires: Fire[] = []
   readonly beams: Beam[] = []
+  /** How deep water stands in each cell of the drawing, up to 255. */
+  readonly wet: Uint8Array
   /** Names of parts that lost something because it would have hidden floor or stood on it. */
   readonly refused: Record<string, number> = {}
   /** The part being built, for `refused`. */
@@ -33,6 +35,7 @@ export class Kit {
 
   constructor(land: Survey, seed: number) {
     this.land = land
+    this.wet = new Uint8Array(land.plan.solid.length)
     this.random = rng(seed)
   }
 

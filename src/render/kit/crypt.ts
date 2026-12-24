@@ -18,7 +18,7 @@ import { isNear, MOST, type Patch, patches, WIDEST } from './patches'
  * materials are made once. Moving about and entering an area only refill them, so neither ever compiles a shader.
  */
 
-const [MOST_FIRES, MOST_BEAMS] = [48, 16]
+const [MOST_FIRES, MOST_BEAMS] = [96, 24]
 const MOONSHINE = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 /** How far from the middle of the view the moon casts shadows. */
 const REACH = 22
@@ -43,7 +43,8 @@ export const crypt: World = {
   dust: '#7a6a72',
   mirrorY: 0,
   build(scene) {
-    scene.add(new THREE.HemisphereLight('#4c6cb4', '#241c3a', 1))
+    const sky = new THREE.HemisphereLight('#4c6cb4', '#241c3a', 1)
+    scene.add(sky)
     const moon = new THREE.DirectionalLight('#7296e6', 1.25)
     moon.castShadow = true
     moon.shadow.mapSize.set(2048, 2048)
@@ -59,15 +60,25 @@ export const crypt: World = {
     // Dust lies in drifts, thickest where the wear is, and never has an edge that could be followed.
     const WORN = `uniform sampler2D uWorn; float worn(vec3 p){ return texture2D(uWorn,p.xz/uSize+.5).r; }
       float dust(vec3 p){ return smoothstep(.3,1.,worn(p)*(.45+.9*fbm(p.xz*.9+5.))); }`
+    /** How deep water stands, a cell at a time. */
+    const uWet = { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) as THREE.DataTexture }
+    /** Entering an area is the only time either changes. */
+    const chart = (into: { value: THREE.DataTexture }, data: Uint8Array, cols: number, rows: number) => {
+      into.value.dispose()
+      const t = (into.value = new THREE.DataTexture(data, cols, rows, THREE.RedFormat))
+      t.minFilter = t.magFilter = THREE.LinearFilter
+      t.unpackAlignment = 1
+      t.needsUpdate = true
+    }
     const unseen = { fragmentHead: Fog.HEAD, after: `o = mix(${DARK}, o, seen(vW));` }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: '#2f3146', grime: 0.5, fragmentHead: Fog.HEAD + WORN,
+      color: '#2f3146', grime: 0.5, fragmentHead: `${Fog.HEAD + WORN} uniform sampler2D uWet;`,
       albedo: 'c=mix(c,vec3(.13,.11,.1),dust(vW));',
       // Standing water, and slow mist over whatever has not been seen.
-      after: `{ float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7))*(1.-worn(vW)); vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
-        o=mix(o,o*.35+mirror(wob)*.85,w);
+      after: `{ float wet=texture2D(uWet,vW.xz/uSize+.5).r; float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)+wet*.3)*(1.-worn(vW)*(1.-wet)); vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
+        o=mix(o,o*.35+mirror(wob)*.85+vec3(.002,.011,.017)*wet,w);
         float mist=fbm(vW.xz*.16+vec2(uTime*.02,0.)); o=mix(${DARK}+vec3(.008,.009,.03)*smoothstep(.45,.75,mist),o,seen(vW)); }`,
-    }, { ...fog.uniforms, uWorn }))
+    }, { ...fog.uniforms, uWorn, uWet }))
     floor.receiveShadow = true
     floor.matrixAutoUpdate = false
     scene.add(floor)
@@ -160,11 +171,10 @@ export const crypt: World = {
           const kit = lay(area)
           all = patches(kit.pieces)
           const { worn } = kit.land
-          uWorn.value.dispose()
-          uWorn.value = new THREE.DataTexture(worn.data, worn.cols, worn.rows, THREE.RedFormat)
-          uWorn.value.minFilter = uWorn.value.magFilter = THREE.LinearFilter
-          uWorn.value.unpackAlignment = 1
-          uWorn.value.needsUpdate = true
+          chart(uWorn, worn.data, worn.cols, worn.rows)
+          chart(uWet, kit.wet, plan.cols, plan.rows)
+          moon.intensity = area.deep ? 0.6 : 1.25
+          sky.intensity = area.deep ? 0.7 : 1
           near = []
           filled.x = Infinity
           shafts = kit.beams

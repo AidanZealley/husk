@@ -1,147 +1,135 @@
-import { type Area, CELL, cellAt, type Plan } from '../../sim/area.ts'
+import { type Area, CELL, cellAt } from '../../sim/area.ts'
+import { light } from './fires.ts'
+import { KINDS, kindsOf } from './kinds.ts'
 import { Kit } from './kit.ts'
 import * as part from './parts.ts'
-import { survey } from './survey.ts'
+import { type Chamber, survey } from './survey.ts'
 
-/** What is chosen by hand for one area. Everything else follows from its drawing. Cells are [column, row], counted from 0 at the top left. */
-type Places = {
-  /** Which rectangles are finished, as [left, top, right, bottom]. The rest is plain. */
-  finished: [number, number, number, number][]
-  /** Where the way on runs, from the start. Each place is one of the area's groups, by its place in the list. */
-  road: number[]
-  /** Wall cells to build a dead god into, and the way it faces. Each stands between that cell and the next along the wall. */
-  gods: { cell: [number, number]; out: 'x' | 'z' }[]
-}
+type Out = 'x' | 'z'
 
-export const PLACES: Record<string, Places> = {
-  zone: {
-    finished: [[37, 15, 57, 55], [15, 21, 37, 42]],
-    road: [2, 4, 8, 10, 12, 19],
-    gods: [{ cell: [44, 25], out: 'z' }],
-  },
-}
-
-/** Every piece of scenery in an area. The same area always gives the same pieces. */
+/** Every piece of scenery in an area, by rules alone, so any drawing comes out dressed. The same area always gives the same pieces. */
 export function lay(area: Area): Kit {
-  const plan = area.shape as Plan
-  const { cols, rows, solid } = plan
-  const places = PLACES[area.id]
-  // What lies in the open from the start is worth a trail. What an enemy carries is not.
-  const open = area.finds.flatMap(({ at, after }, i) => (after === undefined ? [{ at, i }] : []))
-  const land = survey(plan, [area.start, ...places.road.map((g) => area.groups[g].at)], open.map((f) => f.at))
+  const land = survey(area)
+  const { floor, middle, near, onWay, trodden, trail, piers, owner, chambers } = land
+  const { cols, rows, solid } = land.plan
   const kit = new Kit(land, 7)
-  const { floor, middle, near, onRoad, trail } = land
-  const done = (i: number, j: number) => places.finished.some(([l, t, r, b]) => i >= l && i <= r && j >= t && j <= b)
-  const at = (i: number, j: number) => middle(j * cols + i)
-  const face = (i: number, j: number, out: 'x' | 'z'): part.Face => { const { x, z } = at(i, j); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
+  const kinds = kindsOf(chambers, area.kind)
+  const style = (cell: number) => KINDS[kinds.get(owner[cell] ?? chambers[0])!]
+  const face = (cell: number, out: Out): part.Face => { const { x, z } = middle(cell); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
+  /** One step along a wall that faces this way, and one step out of it. */
+  const along = (out: Out) => (out === 'x' ? cols : 1)
+  const front = (out: Out) => (out === 'x' ? 1 : cols)
+  const block = new Set(piers.flat())
   /** Cells whose wall belongs to something bigger. */
   const taken = new Set<number>()
-  const take = (i: number, j: number) => taken.add(j * cols + i)
+  /** Whether `n` cells of wall from here all face open floor and nothing has them yet. */
+  const clear = (from: number, n: number, out: Out) => Array.from({ length: n }, (_, k) => from + k * along(out)).every((c) => solid[c] && !block.has(c) && !taken.has(c) && solid[c + front(out)] === false && solid[c - front(out)] !== false)
+  /** Takes `n` cells of wall and what is behind them, and gives the middle of their face. */
+  const take = (from: number, n: number, out: Out) => {
+    for (let k = 0; k < n; k++) for (const back of [0, 1]) taken.add(from + k * along(out) - back * front(out))
+    const f = face(from, out)
+    const by = ((n - 1) * CELL) / 2
+    return out === 'z' ? { ...f, x: f.x + by } : { ...f, z: f.z + by }
+  }
+  /** The nearest far wall straight behind a cell with room for something three cells wide, taken. */
+  const backdrop = (cell: number, reach: number) => {
+    for (let r = 1; r < reach; r++) for (const out of ['z', 'x'] as const) {
+      const from = cell - r * front(out) - along(out)
+      if (clear(from, 3, out) && Array.from({ length: r }, (_, k) => cell - k * front(out)).every((c) => !solid[c])) return take(from, 3, out)
+    }
+  }
 
   // ---------------------------------------------------------------- landmarks
-  /** The middle of `n` cells of wall, half before the seam after (i, j) and half behind it, now taken. */
-  const seam = ({ cell: [i, j], out }: Places['gods'][number], n: number) => {
-    for (let k = 1 - n / 2; k <= n / 2; k++) for (const back of [0, 1]) out === 'z' ? take(i + k, j - back) : take(i - back, j + k)
-    const f = face(i, j, out)
-    return out === 'z' ? { ...f, x: f.x + CELL / 2 } : { ...f, z: f.z + CELL / 2 }
-  }
-  for (const g of places.gods) part.colossus(kit, seam(g, 4))
   if (area.pit) {
-    const c = cellAt(plan, area.pit)
-    part.pit(kit, area.pit.x, area.pit.z, land.piers.flat().filter((p) => near(p, new Set([c]), 1)).map(middle))
+    const c = cellAt(land.plan, area.pit)
+    part.pit(kit, area.pit.x, area.pit.z, piers.flat().filter((p) => near(p, new Set([c]), 1)).map(middle))
     for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) taken.add(c + a + b * cols)
   }
-  area.exits.forEach((exit, n) => {
-    const i = Math.round(exit.at.x / CELL + cols / 2 - 0.5)
-    const j = Math.round(exit.at.z / CELL + rows / 2 - 0.5)
-    // Against the far wall behind it, which may be a few steps away.
-    for (let r = 1; r < 5; r++) if (!floor(i, j - r)) {
-      part.gate(kit, face(i, j - r, 'z'), n)
-      for (const a of [-1, 0, 1]) for (const b of [0, 1]) take(i + a, j - r - b)
-      break
-    }
+  area.exits.forEach((exit, n) => { const f = backdrop(cellAt(land.plan, exit.at), 6); if (f) part.gate(kit, f, n) })
+  area.finds.forEach(({ at, after }, n) => {
+    if (after !== undefined) return
+    part.moonlight(kit, at.x, at.z, n)
+    const f = backdrop(cellAt(land.plan, at), 5)
+    if (f) part.shrine(kit, f)
   })
-  for (const { at: f, i: n } of open) {
-    const i = Math.floor(f.x / CELL + cols / 2)
-    const j = Math.floor(f.z / CELL + rows / 2)
-    if (!done(i, j)) continue
-    part.moonlight(kit, f.x, f.z, n)
-    // The knight stands against whichever far wall is near.
-    for (let r = 1; r < 5; r++) if (!floor(i - r, j)) { part.shrine(kit, face(i - r, j, 'x')); for (const b of [-1, 0, 1]) take(i - r, j + b); break }
+  /** The clearest stretch of wall in a chamber: near its middle, and in view of whoever comes through. */
+  const stretch = (c: Chamber, n: number) => {
+    const heart = middle(c.heart)
+    const walked = c.cells.filter((cell) => trodden.has(cell)).map(middle)
+    let best: { from: number; out: Out; worth: number } | undefined
+    for (const cell of c.cells) for (const out of ['z', 'x'] as const) {
+      const from = cell - front(out)
+      if (!clear(from, n, out)) continue
+      const f = middle(from + Math.floor(n / 2) * along(out))
+      const worth = -Math.hypot(f.x - heart.x, f.z - heart.z) * 0.5 - Math.min(...walked.map((w) => Math.hypot(w.x - f.x, w.z - f.z)))
+      if (!best || worth > best.worth) best = { from, out, worth }
+    }
+    return best && take(best.from, n, best.out)
+  }
+  for (const [c, kind] of kinds) {
+    const { landmark, ring } = KINDS[kind]
+    const f = landmark && stretch(c, landmark.wide)
+    if (f) landmark!.build(kit, f)
+    if (ring) { const { x, z } = middle(c.heart); part.ring(kit, x, z, ring) }
   }
 
-  // ---------------------------------------------------------------- fires along the road, so that the next one is always in sight
-  const pierOf = new Map(land.piers.flatMap((p) => p.map((c) => [c, p] as const)))
-  const hearths = new Set<number>()
-  const beacons = new Map<number[], 'great' | 'small'>()
-  const lit = kit.fires.map(({ x, z, great }) => ({ x, z, great: !!great }))
-  const dark = (p: { x: number; z: number }, great: boolean) => lit.every((l) => Math.hypot(l.x - p.x, l.z - p.z) > (great && l.great ? 13 : 7))
-  for (const c of land.spine) {
-    const [i, j] = [c % cols, Math.floor(c / cols)]
-    if (!done(i, j)) continue
-    for (const [cell, p] of pierOf) {
-      const m = middle(p.at(-1)!)
-      const here = middle(c)
-      if (cell !== p[0] || taken.has(cell) || beacons.has(p) || p.length < 4 || Math.hypot(m.x - here.x, m.z - here.z) > 5.5 || !dark(m, false)) continue
-      const great = dark(m, true)
-      beacons.set(p, great ? 'great' : 'small')
-      lit.push({ ...m, great })
-    }
-    // The nearest far wall, straight across.
-    for (const [di, dj] of [[-1, 0], [0, -1]]) for (let r = 1; r < 5; r++) {
-      const cell = c + r * (di + dj * cols)
-      if (!solid[cell]) continue
-      if (!taken.has(cell) && !pierOf.has(cell) && dark(middle(cell), false)) { hearths.add(cell); lit.push({ ...middle(cell), great: false }) }
-      break
-    }
-  }
+  const { hearths, lamps, beacons } = light(land, taken, kit.fires, { deep: !!area.deep, bright: (b) => !!style(b[0]).bright })
 
   // ---------------------------------------------------------------- everything else, cell by cell
-  for (const p of land.piers) if (done(p[0] % cols, Math.floor(p[0] / cols)) && !taken.has(p[0])) part.pier(kit, p.map(middle), beacons.get(p))
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const cell = j * cols + i
+  for (const p of piers) {
+    if (taken.has(p[0])) continue
+    const cells = p.map(middle)
+    part.step(kit, cells)
+    const fire = beacons.get(p)
+    if (fire) part.brazier(kit, cells, fire)
+    else style(p[0]).pier(kit, cells)
+  }
+  solid.forEach((wall, cell) => {
     const { x, z } = middle(cell)
-    if (!solid[cell]) {
-      if (!done(i, j)) part.plain(kit, x, z, true)
-      else if (!taken.has(cell)) part.ground(kit, x, z, near(cell, trail, 1) ? 1 : near(cell, onRoad, 2) ? 0.85 : 0.6)
-      continue
+    const [i, j] = [cell % cols, Math.floor(cell / cols)]
+    if (!wall) {
+      const { tones, kept, litter, wet } = style(cell)
+      kit.wet[cell] = wet * 255
+      if (taken.has(cell)) return
+      part.ground(kit, x, z, (near(cell, trail, 1) ? 1 : near(cell, trodden, 2) ? 0.85 : 0.6) * kept, tones)
+      litter?.(kit, x, z)
+      return
     }
-    if (taken.has(cell) || (pierOf.has(cell) && done(i, j))) continue
+    if (taken.has(cell) || block.has(cell)) return
     let edge = false
     for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) edge ||= floor(i + a, j + b)
-    if (!edge) continue
-    if (!done(i, j)) { part.plain(kit, x, z, false); continue }
+    if (!edge) return
 
     const outs = (['x', 'z'] as const).filter((o) => (o === 'x' ? floor(i + 1, j) : floor(i, j + 1)))
     if (!outs.length) {
-      if (floor(i - 1, j) || floor(i, j - 1) || floor(i - 1, j - 1)) {
+      if (lamps.has(cell)) part.lamp(kit, x, z)
+      else if (floor(i - 1, j) || floor(i, j - 1) || floor(i - 1, j - 1)) {
         part.ledge(kit, x, z)
         if (near(cell, trail, 2) && kit.random() < 0.55) part.candles(kit, x - 0.35, z - 0.35, 3, 0.4, 0.4)
       } else part.mass(kit, x, z, 2.2 + kit.random() * 1.6)
-      continue
+      return
     }
-    // The wall rises and falls in long waves, higher where there is rock to lean on.
-    const height = 3.3 + Math.sin(i * 0.9 + j * 0.7) * 0.55 + kit.random() * 0.4
-    if (hearths.has(cell) && outs.length > 1) { part.cornerHearth(kit, x, z, height, (i + j) % 2 > 0); continue }
+    // The wall rises and falls in long waves, higher where there is rock to lean on, and higher still underground.
+    const height = 3.3 + Math.sin(i * 0.9 + j * 0.7) * 0.55 + kit.random() * 0.4 + (area.deep ? 0.6 : 0)
+    if (hearths.has(cell) && outs.length > 1) return part.cornerHearth(kit, x, z, height, (i + j) % 2 > 0)
     for (const out of outs) {
-      const f = face(i, j, out)
-      const along = out === 'x' ? j : i
-      const odd = along % 2 > 0
+      const f = face(cell, out)
+      const n = out === 'x' ? j : i
+      const odd = n % 2 > 0
       if (hearths.has(cell)) { part.hearth(kit, f, height, odd); continue }
-      part.wall(kit, f, height, odd)
-      const lively = near(cell, onRoad, 4)
+      const lively = near(cell, onWay, 4)
+      const own = style(cell + front(out))
+      const beside = [-1, 1].map((s) => cell + s * along(out))
+      const whole = outs.length === 1 && beside.every((c) => solid[c] && !taken.has(c) && !hearths.has(c) && solid[c + front(out)] === false)
+      const bay = n % 4 === 2 && whole
+      if (bay) own.bay(kit, f, height, odd, lively)
+      else part.wall(kit, f, height, odd)
       // Its amber beside something with a light of its own would only muddy both.
-      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * (out === 'x' ? cols : 1)))) part.vein(kit, f, lively)
-      if (along % 4 === 0) part.buttress(kit, f, height + 0.3)
-      else if (along % 4 === 2) {
-        const [di, dj] = out === 'x' ? [0, 1] : [1, 0]
-        const whole = [-1, 1].every((s) => { const n = cell + s * (di + dj * cols); return solid[n] && !taken.has(n) && !hearths.has(n) && (out === 'x' ? floor(i + 1, j + s) : floor(i + s, j + 1)) })
-        if (whole) part.bay(kit, f, height)
-        if (whole && along % 8 === 2 && lively) part.banner(kit, f, 2.3)
-      }
-      else if (kit.random() < 0.4) part.rubble(kit, f)
-      if (near(cell, trail, 3) && kit.random() < 0.6) part.candles(kit, f.x + (out === 'x' ? 0.12 : 0), f.z + (out === 'z' ? 0.12 : 0), 3, 0, out === 'x' ? 0.2 : 0.2)
+      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * along(out))) && !(bay && own.bay !== KINDS.hall.bay)) part.vein(kit, f, lively)
+      if (n % 4 === 0) part.buttress(kit, f, height + 0.3)
+      else if (!bay && kit.random() < 0.4) part.rubble(kit, f)
+      if (near(cell, trail, 3) && kit.random() < 0.6) part.candles(kit, f.x + (out === 'x' ? 0.12 : 0), f.z + (out === 'z' ? 0.12 : 0), 3, 0, 0.2)
     }
-  }
+  })
   return kit
 }
