@@ -348,11 +348,17 @@ async function dungeon() {
     await page.waitForSelector('#pit button:enabled')
   }
   const went = () => page.waitForFunction(() => husk.run().area.id === 'low-1')
-  const { x, y, width, height } = await load().then(arrive).then(() => page.locator('#pit button').boundingBox())
-  const middle = [x + width / 2, y + height / 2]
+  /** The middle of the button, once the camera has stopped. */
+  const button = async () => {
+    await page.waitForTimeout(700)
+    const { x, y, width, height } = await page.locator('#pit button').boundingBox()
+    return [x + width / 2, y + height / 2]
+  }
+  await load()
+  await arrive()
 
   await page.keyboard.press('f')
-  await page.mouse.click(...middle)
+  await page.mouse.click(...await button())
   await page.waitForTimeout(200)
   ok('a tap does not drop into a dungeon', (await place()) === 'zone')
   await shot('sign')
@@ -362,12 +368,14 @@ async function dungeon() {
   ok('a reload in the zone keeps what was beaten, dropped and hurt', await get(() => { const r = husk.run(); return r.area.id === 'zone' && r.groups[0].kind === 'clear' && r.groups.some((g) => g.kind !== 'clear') && r.finds[0].now.kind === 'lying' && r.hero.hp === 70 && Math.abs(r.hero.x - r.area.pit.x - 1) < 0.1 }))
 
   await page.waitForSelector('#pit button:enabled')
-  await page.mouse.move(...middle)
+  await page.mouse.move(...await button())
+  await page.mouse.move(...await button())
   await page.mouse.down(); await went(); await page.mouse.up()
   ok('holding the sign with the mouse drops in', (await get(() => husk.run().hero.hp)) === 70)
   await arrive()
   const touch = await context.newCDPSession(page)
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: middle[0], y: middle[1] }] })
+  const [x, y] = await button()
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   await went()
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   ok('so does a finger', true)

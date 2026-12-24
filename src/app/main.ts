@@ -125,7 +125,7 @@ addEventListener('pagehide', keep)
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', how, dive: dive?.id, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: profile().dive?.found.map((f) => f.item), bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: profile().dive?.found.map((f) => f.item), bot: !!bot })
   record({ type: 'end' })
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
