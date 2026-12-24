@@ -27,9 +27,9 @@ class Take {
     this.stage = new Stage(this.pipe, OPEN.world, () => {})
   }
   /** Puts the hero down, standing. `from` is where, along the screen and up it, and `foes` are placed from the hero, ahead and to the side. */
-  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, height = 13, wait = 1.2 }) {
+  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2 }) {
     Math.random = seeded(7)
-    Object.assign(this, { look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
+    Object.assign(this, { sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
     this.run = newRun({ ...OPEN }, 3, TUNE, classesOf(this.arms))
     this.run.groups[0].t = 1e9
     const [r, u, d] = [TO.right, TO.up, TO[face]]
@@ -66,7 +66,7 @@ class Take {
   }
   draw(dt) {
     motion.way = this.way
-    this.stage.draw(this.run, dt, { x: 0, y: 0 }, { kits: [{ look: this.look, arms: this.arms }], build: this.heads, tune: { ...TUNE, warning: 1, shake: this.shake ?? 0 }, view: this.view })
+    this.stage.draw(this.run, dt, { x: 0, y: 0 }, { kits: [{ look: this.look, arms: this.arms }], build: this.heads, tune: { ...TUNE, warning: 1, shake: this.shake ?? 0 }, view: this.view, sight: this.sight ? { x: this.run.heroes[0].x + TO[this.aim][0] * this.sight, z: this.run.heroes[0].z + TO[this.aim][1] * this.sight } : null })
   }
   play(input, seconds) {
     for (let i = 1, n = Math.round(seconds / STEP); i <= n; i++) { this.step(input); if (i % 4 === 0) this.draw(STEP * 4) }

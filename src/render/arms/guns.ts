@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 import type { Dye } from '../finish'
 import { gem, SIDES } from '../gear/kit'
 import { part } from '../parts'
-import type { Model } from './index'
+import type { GunModel } from './index'
 import { drawn, turned } from './shapes'
 
 /** A grip raked back from the barrel, long enough to show below the fist, and swelling a little at the end. */
@@ -19,6 +19,7 @@ export const guns = {
   old: {
     colors: { body: '#17120d', trim: '#4b301e', edge: '#b9b8b0', alloy: '#8a7147', cloth: '#33251a', bone: '#060505', glass: '#6f7276', glow: '#ffb060' },
     finish: { trim: 'wax', glass: 'metal' },
+    barrel: [0.122, 0.584],
     build(at, p) {
       handle(at, p.trim, p.alloy)
       part(at, drawn([[-0.13, 0.095, 0.014, 0.022], [-0.04, 0.075, 0.042, 0.036], [0.12, 0.068, 0.036, 0.033], [0.42, 0.078, 0.02, 0.024]], { steps: 2, flat: 0.5, back: 0.8 }), p.trim)
@@ -34,6 +35,7 @@ export const guns = {
   /** Long and lean. Two ears lie back over the breech, and light shows along a slit under the barrel. */
   scent: {
     colors: { body: '#15120f', trim: '#42454a', edge: '#b9b9b2', alloy: '#5b4a38', cloth: '#2b1e15', bone: '#a59c86', glow: '#ffb45a' },
+    barrel: [0.125, 0.759],
     build(at, p) {
       handle(at, p.cloth, p.alloy)
       part(at, drawn([[-0.17, 0.12, 0.012, 0.022], [-0.06, 0.105, 0.052, 0.042], [0.14, 0.1, 0.05, 0.04], [0.26, 0.1, 0.03, 0.03]], { steps: 2, flat: 0.45, back: 0.7 }), p.trim)
@@ -48,6 +50,7 @@ export const guns = {
   /** A short, wide cannon in dark red scales. Four fangs close round its mouth, and the fire sits deep inside. */
   firedrake: {
     colors: { body: '#140a0c', trim: '#6b1420', edge: '#d9c296', alloy: '#3a0c13', cloth: '#29090e', bone: '#bfa981', glow: '#ffa040' },
+    barrel: [0.125, 0.474],
     build(at, p) {
       handle(at, p.cloth, p.bone)
       part(at, turned([[-0.2, 0.03], [-0.15, 0.062], [0.02, 0.08], [0.3, 0.082], [0.42, 0.1], [0.47, 0.098]], 0.125), p.alloy)
@@ -65,6 +68,7 @@ export const guns = {
   spur: {
     colors: { body: '#10131c', trim: '#24465c', edge: '#e9c777', alloy: '#a67a3a', cloth: '#122734', bone: '#070b11', glass: '#4f7890', glow: '#ffc75e' },
     finish: { glass: 'metal' },
+    barrel: [0.128, 0.564],
     build(at, p) {
       handle(at, p.cloth, p.alloy)
       part(at, drawn([[-0.1, 0.11, 0.02, 0.022], [-0.03, 0.1, 0.056, 0.036], [0.16, 0.098, 0.055, 0.036], [0.22, 0.1, 0.04, 0.03]], { flat: 0.55, back: 0.7 }), p.trim)
@@ -77,4 +81,4 @@ export const guns = {
       guard(at, p.alloy)
     },
   },
-} satisfies Record<string, Model>
+} satisfies Record<string, GunModel>

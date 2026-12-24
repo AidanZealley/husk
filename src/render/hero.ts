@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
 import { GUNS, type Swing, WEAPONS } from '../sim/weapons'
-import { type Arms, FIRST_ARMS, glowsOf, wield } from './arms'
+import { type Arms, barrelOf, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
 import { BUILD, frameOf, grade, measure, type Measures, place } from './frame'
@@ -98,6 +98,8 @@ export class HeroView {
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private light: THREE.PointLight
   private shine: Shine
+  /** The end of the gun's barrel, in the gun's own space. */
+  private mouth = v()
   /** What the hero's temper gives them. */
   private finery = TEMPER[1]
   /** The whole hero in one mesh. The groups above are only its joints. */
@@ -223,6 +225,7 @@ export class HeroView {
     const joints = { ...this.joints, skirt: this.skirt, move }
     const colors = dress(joints, look)
     wield(joints, arms)
+    place(size.f, 'gun', this.mouth.copy(barrelOf(arms)))
     this.body = colors.body
     this.root.scale.setScalar(SCALE * this.body.size * size.scale)
     const cloak = { ...colors.cloak, width: colors.cloak.width * size.f.wide, length: colors.cloak.length * mix(size.f.leg, size.f.torso, .4) * size.scale }
@@ -246,6 +249,14 @@ export class HeroView {
     this.cape.wear(cloak)
     this.shoulders = cloak.width
   }
+
+  /** The end of the gun's barrel in the world, as last posed. */
+  barrel(to: THREE.Vector3) {
+    this.joints.gun.updateMatrix()
+    return to.copy(this.mouth).applyMatrix4(this.joints.gun.matrix).applyMatrix4(this.root.matrix)
+  }
+  /** How far the gun is up to fire. */
+  get drawn() { return this.pose_.draw }
 
   private leaveGhost() {
     const g = this.ghosts.reduce((a, b) => (b.life < a.life ? b : a))
@@ -361,7 +372,8 @@ export class HeroView {
       const { fires } = GUNS[gun]
       const { pitch, kick, fade } = RECOIL[gun]
       const fired = act.live && act.t >= fires
-      ease = arms = fired ? 60 : 34
+      // A pistol goes off at once, so the arm has to be up in the same picture.
+      ;[ease, arms] = fired ? [60, 120] : [34, 34]
       Object.assign(want, AIM, { pitch, lean: want.lean * 0.5 })
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
