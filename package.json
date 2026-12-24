@@ -15,6 +15,7 @@
     "balance": "node tools/balance.mjs",
     "pace": "node tools/pace.mjs",
     "dungeon": "flock /tmp/husk-browser.lock node tools/dungeon.mjs",
+    "layouts": "node tools/layouts.mjs",
     "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
     "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",

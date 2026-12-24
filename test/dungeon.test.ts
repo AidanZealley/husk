@@ -6,7 +6,7 @@ import { makeBot } from '../src/sim/bot.ts'
 import { begin, type Dive, enter, findsOf, isDive, isMortal, mark, onward } from '../src/sim/dive.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { TROVES } from '../src/sim/loot.ts'
-import { areaOf, DEEP, DIVES } from '../src/sim/places.ts'
+import { DEEP, type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
 import { dist } from '../src/sim/math.ts'
 import type { Input, Run } from '../src/sim/run.ts'
 import { STEP } from '../src/sim/run.ts'
@@ -213,14 +213,19 @@ test('a dive out of a save has to fit the places there are', () => {
   const zone = { path: ['zone'], kept: null }
   for (const where of [{ ...zone, kind: 'dungeon', above: zone }, { ...zone, kind: 'delve', path: ['middle-1'] }, { ...down.where, path: ['low-1'] }, { ...zone, kind: 'nowhere' }, { ...zone, kind: 'delve', kept: { at: { x: 0, z: 0 }, clear: [99], orbs: [], lying: [] } }])
     assert.ok(!isDive({ ...dive, where } as unknown as Dive), JSON.stringify(where))
-  for (const id of [...DIVES.zone, ...Object.values(DEEP).flat()].map((a) => a.id)) assert.equal(areaOf(id)!.id, id)
+  // Every area has a name of its own, and those from a seed say which way of drawing made them, so a dive kept from an older one ends.
+  const ids = [...DIVES].flatMap((id) => { const { above, deep } = placesOf({ id, seed: 3, grade: 'low' }); return [...above, ...(id === 'rooms' ? [] : deep)] }).map((a) => a.id)
+  assert.equal(new Set(ids).size, ids.length)
+  const delve = begin('delve', 3, tune)
+  assert.ok(isDive(delve))
+  assert.ok(!isDive({ ...delve, where: { ...delve.where, path: ['delve-0'] } }))
 })
 
 /** A bot plays a whole dive with its dungeon through the profile, as the page does. With `closing`, the page is closed every so many seconds. */
-function journey(seed: number, closing = Infinity) {
+function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
   let p: Profile = newProfile()
   const tell = (e: ProfileEvent) => { p = JSON.parse(JSON.stringify(apply(p, e))) }
-  tell({ type: 'begin', dive: begin('zone', seed, tune) })
+  tell({ type: 'begin', dive: begin(id, seed, tune) })
   const places: string[] = []
   for (let runs = 0; runs < 60; runs++) {
     const { at, found } = p.dive!

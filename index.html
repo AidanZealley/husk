@@ -43,8 +43,8 @@
   <p>The gods were machines. They are dead, and their congregation is not.</p>
   <div class="choice ways">
     <button id="carry" class="big needs-save" hidden>Carry on<small></small></button>
-    <button data-dive="zone" class="big needs-save">Dive<small>One large place, in your own order</small></button>
-    <button data-dive="zone" data-partner class="big quiet needs-save">With a partner<small>The same place, twice the monsters, and a friend</small></button>
+    <button data-dive="delve" class="big needs-save">Dive<small>One large place, laid out anew every time</small></button>
+    <button data-dive="delve" data-partner class="big quiet needs-save">With a partner<small>Another such place, twice the monsters, and a friend</small></button>
     <button data-dive="rooms" class="big quiet needs-save">Rooms<small>A trial of the challenge rooms to come</small></button>
   </div>
   <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
@@ -66,6 +66,7 @@
   <p class="result"></p>
   <ul class="found"></ul>
   <p class="safe">All of it is in your bag.</p>
+  <p class="seed"></p>
   <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="open-bag big quiet">Bag <b></b></button><button class="again big quiet">Start again</button><button class="home big quiet">Title</button></div>
 </section>
 
@@ -79,7 +80,8 @@
     <textarea id="verdict" rows="2" placeholder="The hard side dragged. I got lost after the first crowd."></textarea>
     <div><button>Send</button> <span role="status"></span></div>
   </form>
-  <div class="choice"><button class="open-bag big">Bag <b></b></button><button class="home big quiet">Title</button><button class="again big quiet">Play it again</button></div>
+  <p class="seed"></p>
+  <div class="choice"><button class="open-bag big">Bag <b></b></button><button class="home big quiet">Title</button><button class="again big quiet">Dive again</button></div>
 </section>
 
 <section id="bag" aria-label="Bag">
@@ -93,6 +95,7 @@
 
 <section id="options" class="panel" aria-label="Options">
   <header><h1>Paused</h1><div class="choice"><button class="open-bag big quiet">Bag <b></b></button><button id="resume" class="big">Resume</button></div></header>
+  <p class="seed"></p>
   <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>

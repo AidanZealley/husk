@@ -12,7 +12,7 @@ import { makeBot } from '../sim/bot'
 import { begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { makePartner } from '../sim/partner'
-import type { DiveId } from '../sim/places'
+import { type DiveId, placesOf } from '../sim/places'
 import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
@@ -50,6 +50,12 @@ const marks = new Marks(pipe, ME)
 const PARTNER = outfit('warden')
 
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
+/** Every dive goes to the same place with `?seed=123`, and to the one drawn by hand with `?seed=drawn`. */
+const asked = new URLSearchParams(location.search).get('seed')
+const nextSeed = () => (asked && Number.isInteger(Number(asked)) ? Number(asked) : freshSeed())
+/** The seed of the next dive. Its place is drawn while the player reads the screen between dives, because that can take a slow machine a second. */
+let coming = nextSeed()
+const foresee = () => { placesOf({ id: 'delve', seed: coming, grade: settings.grade }) }
 let mode: Mode = 'title'
 /** What is owned, and the only thing that writes it down. Null until this tab holds the save, and nothing can be played before that. */
 let save: Save | null = null
@@ -105,7 +111,9 @@ function start(next: Mode, botSkill?: number) {
 }
 /** Starts a new dive, which gives up one still in progress. What was found on it is long in the bag. A bot may `dare` the dungeon. */
 function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
-  const seed = freshSeed()
+  const seed = coming
+  coming = nextSeed()
+  if (id === 'delve' && asked === 'drawn') id = 'zone'
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
   partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
   falls = []
@@ -177,7 +185,9 @@ const canStand = () => !!dive && !partner && !isMortal(dive)
 function setMode(next: Mode) {
   mode = next
   controls.release()
+  if (next === 'title' || next === 'dead' || next === 'done') setTimeout(foresee, 300)
   ui.mode(next, run, canStand(), !!partner)
+  ui.seed(dive)
 }
 
 /** What the bag was opened over, and closes back onto. */

@@ -1,8 +1,9 @@
 // Pictures and film of the open zone, to judge its scenery. Draws from the source, so nothing needs building first.
-// Usage: pnpm tour <folder> [column,row ...] [set=id] [grade=low|middle|high] [spent]   the hero standing in each cell, counted from 0 at the drawing's top left
+// Usage: pnpm tour <folder> [column,row ...] [seed=123] [set=id] [grade=low|middle|high] [spent]   the hero standing in each cell, counted from 0 at the drawing's top left
 //        ... area=low-1 | mirrored | turned | invented1   in a room under the zone, or in a plan nobody dressed by hand (tools/replan.ts)
 //        pnpm tour <folder> sheet                       every part of the zone in play, two rooms under it, and whole plans from above, on one sheet
-//        pnpm tour <folder> above [plan]                a whole plan from above, with every fire lit
+//        pnpm tour <folder> above [plan|seed=123]       a whole plan from above, with every fire lit
+//        `seed=123` is the zone of that seed. Without it, the one drawn by hand.
 //        pnpm tour <folder> film [ffmpeg]               a few seconds in each part, as frames, or as an mp4 if given an ffmpeg that has x264
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
@@ -33,7 +34,7 @@ async function open({ whole = false, width = 960, height = 540 } = {}) {
     await route.fulfill({ response, body })
   })
   if (whole) {
-    await change('patches.ts', ['[14, 17]', '[200, 200]'], ['WIDEST = 19', 'WIDEST = 200'], ['wall: 1100', 'wall: 9000'], ['stone: 420', 'stone: 3000'], ['slab: 1500', 'slab: 12000'], ['glow: 240', 'glow: 2000'])
+    await change('patches.ts', ['[14, 17]', '[200, 200]'], ['WIDEST = 19', 'WIDEST = 200'], ['wall: 1250', 'wall: 9000'], ['stone: 420', 'stone: 3000'], ['slab: 2100', 'slab: 12000'], ['glow: 240', 'glow: 2000'])
     await change('lamps.ts', ['FAR = 15', 'FAR = 200'], ['[GREAT, SMALL] = [1, 3]', '[GREAT, SMALL] = [12, 34]'], ['lamp(22, true)', 'lamp(22)'])
     await change('crypt.ts', ['REACH = 22', 'REACH = 66'], ['set(2048, 2048)', 'set(4096, 4096)'], ['Math.min(WIDEST', 'Math.max(WIDEST'], ['multiplyScalar(30)', 'multiplyScalar(60)'], ['far: 100', 'far: 160'])
   }
@@ -41,9 +42,9 @@ async function open({ whole = false, width = 960, height = 540 } = {}) {
   await page.waitForFunction('window.tour')
   return page
 }
-async function above(area) {
+async function above(area, delve) {
   const page = await open({ whole: true, width: 1940, height: 1090 })
-  await page.evaluate((area) => { tour.begin({ area, set: 'leather', clear: 'all' }); tour.above(74) }, area)
+  await page.evaluate(([area, delve]) => { tour.begin({ area, delve, set: 'leather', clear: 'all' }); tour.above(delve === undefined ? 74 : 96) }, [area, delve])
   return take(page).finally(() => page.close())
 }
 const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame())).split(',')[1], 'base64')
@@ -68,7 +69,7 @@ if (words[0] === 'film') {
     }
   }
   if (ff) { ff.stdin.end(); await new Promise((done) => ff.once('close', done)) }
-} else if (words[0] === 'above') await writeFile(join(out, `above${words[1] ?? ''}.jpg`), await above(words[1]))
+} else if (words[0] === 'above') await writeFile(join(out, `above${(words[1] ?? '').replace('=', '-')}.jpg`), await (words[1]?.startsWith('seed=') ? above(undefined, Number(words[1].slice(5))) : above(words[1])))
 else if (words[0] === 'sheet') {
   const jpg = async (page) => `data:image/jpeg;base64,${(await take(page)).toString('base64')}`
   /** Each moment: its words, how it begins, and what happens then. Moments on one line share a run. */
@@ -118,13 +119,13 @@ else if (words[0] === 'sheet') {
   await sheet.screenshot({ path: join(out, 'crypt-whole.png'), fullPage: true })
 } else {
   const word = (name) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1)
-  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), area: word('area'), clear: 'all' }
+  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), area: word('area'), clear: 'all', ...(word('seed') && { delve: Number(word('seed')) }) }
   const cells = words.filter((w) => /^\d+,\d+$/.test(w))
   await Promise.all([0, 1, 2].slice(0, cells.length).map(async () => {
     const page = await open()
     for (let w; (w = cells.shift());) {
       await page.evaluate((o) => tour.begin(o), { ...how, at: w.split(',').map(Number) })
-      await writeFile(join(out, `${how.area ?? ''}${w.replace(',', '-')}.jpg`), await take(page))
+      await writeFile(join(out, `${how.delve ? `seed${how.delve}-` : ''}${how.area ?? ''}${w.replace(',', '-')}.jpg`), await take(page))
     }
   }))
 }

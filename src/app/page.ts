@@ -3,7 +3,7 @@ import type { ArenaId } from '../sim/arenas'
 
 /** What both pages, the game and the gear gallery, are built with. */
 export const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
-type Props = { textContent?: string; className?: string; type?: string; min?: string; max?: string; step?: string; onclick?: () => void }
+type Props = { textContent?: string; href?: string; className?: string; type?: string; min?: string; max?: string; step?: string; onclick?: () => void }
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: (Node | string)[]) => {
   const e = document.createElement(tag)
   Object.assign(e, props)

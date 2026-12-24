@@ -301,7 +301,7 @@ async function dives() {
     window.links = 0
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
   })
-  for (const id of ['rooms', 'zone']) {
+  for (const id of ['rooms', 'delve']) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
@@ -318,12 +318,12 @@ async function dives() {
         const from = performance.now()
         husk.advance(120)
         await drawn()
-        if (id === 'zone' && husk.run().area !== run.area) window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]
+        if (id === 'delve' && husk.run().area !== run.area) window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]
       }
       return seen
     }, id)
     await page.waitForTimeout(100)
-    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
+    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.run().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
@@ -331,12 +331,12 @@ async function dives() {
   await page.fill('#verdict', 'smoke verdict')
   await page.click('#done form button')
   await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))
-  ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"zone","dive":\{"id":"zone"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
-  ok('its result is sent', /"kind":"dive","dive":"zone"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
+  ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"delve-\d+","dive":\{"id":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
+  ok('its result is sent', /"kind":"dive","dive":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
 
   await page.click('#done .again')
   await page.waitForTimeout(300)
-  await shot('zone-start')
+  await shot('delve-start')
   await get(() => { Object.assign(husk.run().heroes[0], { hp: 0, action: { kind: 'dead', t: 0 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await page.click('#stand')
@@ -356,7 +356,7 @@ async function partner() {
   await page.waitForFunction('window.husk?.save()')
   await page.click('[data-partner]')
   await page.waitForTimeout(300)
-  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)) === 'playing zone 2')
+  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)) === 'playing delve-1 2')
   ok('the partner shows their health', await page.locator('#marks > div').nth(0).isHidden() && await page.locator('#marks > div').nth(1).isVisible())
   await shot('start')
   await get(() => {
