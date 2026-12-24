@@ -107,6 +107,8 @@ const SINCE: readonly ((p: Profile) => Profile)[] = [
   fromFirst,
   // There were no materials.
   (p) => ({ ...p, ore: 0, cores: 0 }),
+  // There was no trader.
+  (p) => ({ ...p, stall: newProfile().stall }),
 ]
 const VERSION = SINCE.length + 1
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
@@ -119,6 +121,7 @@ const isText = (s: unknown) => typeof s === 'string'
 const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
 const isFind = (f: Find) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level))
 const areFinds = (all: readonly (Find | Haul)[]) => Array.isArray(all) && all.every((f) => isFind(f as Find) && (!isMaterial(f.item) || isCount((f as Haul).n)))
-const sound = ({ owned, bag, shown, gift, ...counts }: Profile) =>
+const sound = ({ owned, bag, shown, gift, stall, ...counts }: Profile) =>
+  Number.isSafeInteger(stall.seed) && Array.isArray(stall.taken) && stall.taken.every(isCount) &&
   MATERIALS.every((m) => isCount(counts[m])) && !bag.some((f) => isMaterial(f.item)) && Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
   (gift === null || isText(gift))

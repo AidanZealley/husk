@@ -13,7 +13,7 @@ Status: approved 2026-12-24. The grey version was built twice, as rooms and as a
 | The safer side | Another copy |
 | The doorkeeper | A Drake piece |
 
-So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore is left out for now. A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
+So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore and cores come on top of these, from every camp ([upgrades.md](upgrades.md)). A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
 
 ## Challenge dungeons
 

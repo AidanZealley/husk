@@ -11,12 +11,13 @@ import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
 import { atBoss, beforeBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
+import { beside, CAMP, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
 import type { DiveId } from '../sim/places'
 import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
-import { Bag } from './bag'
+import { Bag, purse } from './bag'
 import { echoOf } from './combat/style'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
@@ -28,6 +29,7 @@ import { loadSettings, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
+import { Trade } from './trade'
 import { type Mode, UI } from './ui'
 
 const canvas = document.querySelector('canvas')!
@@ -70,12 +72,14 @@ let partner: ReturnType<typeof makePartner> | null = null
 /** The numbers this dive is played by. */
 const rules = () => (partner ? together(settings.tune) : settings.tune)
 
+/** The screen that shows the hero off, if one is open. */
+const showing = () => (mode === 'bag' ? bag : mode === 'trade' ? trade : null)
 /** What tools have put on the hero, over what the profile shows. */
 let costume: { look?: Look; arms?: Arms } = {}
 let dressed: { by: [Profile, Item | null, typeof costume]; gear: ReturnType<typeof equipped> } | null = null
 /** How the hero looks and fights right now. Asked for several times a frame, so it is only worked out again when something changed. */
 function gear() {
-  const by = [profile(), mode === 'bag' ? bag.trying : null, costume] as const
+  const by = [profile(), showing()?.trying ?? null, costume] as const
   if (!dressed || by.some((v, i) => v !== dressed!.by[i])) dressed = { by: [...by], gear: { ...equipped(by[0], by[1]), ...costume } }
   return dressed.gear
 }
@@ -89,12 +93,12 @@ function offer() {
   const { dive, bag: loose } = profile()
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
   const keeping = !save ? '' : apart ? `${bossFirst ? 'Every dive starts before its boss. ' : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
-  ui.offer(!!save, carry, loose.length, keeping)
+  ui.offer(!!save, carry, loose.length, keeping, purse(profile()))
 }
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing' && mode !== 'bag') sound.play(heard, stage.seen(run))
+  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, stage.seen(run))
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
@@ -122,6 +126,24 @@ function delve(next: Dive, from?: Run) {
   play(run, next)
   setMode('playing')
 }
+/** Home, where there is no dive in progress. One left half way is given up, and what was found on it is long in the bag. */
+function goHome() {
+  record({ type: 'end' })
+  bot = partner = null
+  falls = []
+  play(newRun(CAMP, freshSeed(), settings.tune, classesOf(gear().arms)), null)
+  setMode('playing')
+}
+/** Deals with whoever the hero stands by. */
+function talk() {
+  const who = mode === 'playing' ? beside(run.area, me()) : undefined
+  if (who?.id === 'smith') openBag(true)
+  if (who?.id === 'trader' && save) {
+    under = mode
+    setMode('trade')
+    trade.open(profile())
+  }
+}
 /** Back to where a dive was left, after the page was closed. */
 function carryOn() {
   const at = profile().dive?.at
@@ -138,7 +160,7 @@ function play(next: Run, of: Dive | null) {
   openWorld(run.area.world, run.heroes.length)
   sound.enter(echoOf(run.area))
   stage.enter(run.area, me())
-  if (dive) ui.banner(run.area.name)
+  if (!isEndless(run.area)) ui.banner(run.area.name)
 }
 /** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. A dive with a partner is not kept. */
 function keep() {
@@ -163,6 +185,7 @@ function finish(how: 'home' | 'fell') {
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
 function leave() {
+  if (isCamp(run.area)) { ui.fade(); return descend('zone', false) }
   const next = dive && onward(dive, run, ME)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
@@ -196,12 +219,13 @@ function setMode(next: Mode) {
 
 /** What the bag was opened over, and closes back onto. */
 let under: Mode = 'title'
-function openBag() {
-  if (!save || mode === 'bag' || mode === 'testing') return
+function openBag(smith = false) {
+  if (!save || showing() || mode === 'testing') return
   under = mode
   setMode('bag')
-  bag.open(profile())
+  bag.open(profile(), smith)
 }
+/** Closes the bag or the trader. */
 const closeBag = () => setMode(under)
 
 function openWorld(id: Run['area']['world'], heroes: number) {
@@ -218,7 +242,9 @@ const ui: UI = new UI(settings, {
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
-  bag: openBag,
+  bag: () => openBag(),
+  camp: () => { sound.start(); goHome() },
+  talk,
   leave: closeBag,
   change() {
     saveSettings(settings)
@@ -226,8 +252,8 @@ const ui: UI = new UI(settings, {
     sound.setVolume(settings.volume)
     void sound.setCombat(settings.blows)
     pipe.setRows(settings.rows)
-    // Positions from one arena mean nothing in another. A dive is not in an arena, so it carries on.
-    if (dive || stage.id === settings.arena) return
+    // Positions from one arena mean nothing in another. A dive and the camp are not in an arena, so they carry on.
+    if (!isEndless(run.area) || stage.id === settings.arena) return
     const was = mode
     start(was, bot ? 0.95 : undefined)
   },
@@ -252,6 +278,7 @@ const ui: UI = new UI(settings, {
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record, cheer)
+const trade = new Trade(record, cheer)
 controls.holds($('#pit button'))
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
@@ -275,16 +302,18 @@ start('title', 0.95)
 function toggle() {
   if (mode === 'playing') setMode('paused')
   else if (mode === 'paused') setMode('playing')
-  else if (mode === 'bag') closeBag()
+  else if (mode === 'trade' && trade.back()) return
+  else if (showing()) closeBag()
 }
-const toggleBag = () => (mode === 'bag' ? closeBag() : openBag())
+const toggleBag = () => (showing() ? closeBag() : openBag())
 const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return toggle()
   if ((e.target as HTMLElement).closest?.('textarea, input')) return
   // Tab moves between buttons everywhere else, so it only opens the bag from play.
-  if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleBag()
-  else if (mode === 'bag' && e.code in ARROWS) menu.go($('#bag'), ARROWS[e.code])
+  if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
+  else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleBag()
+  else if (showing() && e.code in ARROWS) menu.go($(PANELS[mode]!), ARROWS[e.code])
   else return
   e.preventDefault()
 })
@@ -293,11 +322,12 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', bag: '#bag', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', bag: '#bag', trade: '#trade', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
   const panel = PANELS[mode]
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
+  else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
   else if (pressed.includes('select')) toggleBag()
   else if (mode === 'bag' && (pressed.includes('lb') || pressed.includes('rb'))) bag.turn(pressed.includes('rb') ? 1 : -1)
   else menu.update(panel ? $(panel) : null, controls.pad, pressed, now)
@@ -334,7 +364,8 @@ function draw(dt: number) {
   const { look, arms } = gear()
   const kits: Kit[] = [{ look, arms }, PARTNER]
   const opts = { kits, build, tune }
-  if (mode === 'bag') stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(bag.hole()) })
+  const show = showing()
+  if (show) stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole()) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, on)
@@ -342,7 +373,7 @@ function draw(dt: number) {
 }
 
 function advance(steps: number) {
-  if (mode === 'paused' || mode === 'bag') return
+  if (mode === 'paused' || showing()) return
   const { arms, strength } = gear()
   const events: RunEvent[] = []
   for (let i = 0; i < steps && !run.left; i++) {
@@ -440,4 +471,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, advance, arithmetic } })
+Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, camp: () => opened.then(goHome), talk, advance, arithmetic } })

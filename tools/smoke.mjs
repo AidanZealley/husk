@@ -29,8 +29,8 @@ const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') }
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
-  const [phone, gear, below, two, door] = [gallery(), finds(), dungeon(), partner(), boss()]
-  for (const p of [phone, gear, below, two, door]) p.catch(() => {}) // reported below, where they are waited for
+  const [phone, gear, below, two, door, between] = [gallery(), finds(), dungeon(), partner(), boss(), camp()]
+  for (const p of [phone, gear, below, two, door, between]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -184,6 +184,7 @@ try {
   await below
   await two
   await door
+  await between
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
   ok('completed', false, `${e.stack.split('\n').filter((l) => !l.includes('node_modules')).slice(0, 6).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
@@ -270,7 +271,7 @@ async function finds() {
   await page.mouse.move(600, 300)
   await page.keyboard.press('Escape')
   await page.click('#options .open-bag')
-  await page.click('#leave')
+  await page.click('#bag .leave')
   ok('from the pause screen it goes back there', (await get(() => husk.mode())) === 'paused')
   await page.click('#resume')
 
@@ -614,6 +615,119 @@ async function dungeon() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('and no reload brings it back', !(await page.isVisible('#carry')) && (await get(() => husk.save().profile.bag.length)) === 1)
+}
+
+/** Between dives: to the smith by keyboard, the trader by controller, and out by touch, with a fall and an old dive leading there. */
+async function camp() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `camp-${name}.png`) })
+  const state = () => get(() => { const { ore, cores, owned, bag, dive } = husk.save().profile; return { ore, cores, owned, loose: bag.length, dive: !!dive, mode: husk.mode(), area: husk.run().area.id } })
+  await page.goto(url)
+  await page.waitForFunction('window.husk?.save()')
+  // One dive's worth, a dive left half way, and a spare.
+  await get(async () => {
+    await husk.dive('zone')
+    const s = husk.save(), { seed } = s.profile.dive.at
+    const find = (id, item, n) => s.apply({ type: 'find', find: { id: `${seed}:zone:${id}`, item, ...(n && { n }) } })
+    find('ore-1', 'ore', 200); find('cores-1', 'cores', 5)
+    for (const i of [0, 1]) find(i, 'helm/leather')
+    s.apply({ type: 'keep', ids: s.profile.bag.map((f) => f.id) })
+    find(2, 'helm/leather')
+  })
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  ok('the title says that camp gives up a dive left half way', /Gives up/.test(await page.textContent('#title .to-camp')) && await page.isVisible('#carry'))
+  await page.click('#title .to-camp')
+  await page.waitForTimeout(2200)
+  await shot('home')
+  ok('camp is home: no dive, and what was found is there', await state().then((s) => s.area === 'camp' && s.mode === 'playing' && !s.dive && s.ore === 200 && s.loose === 1) && await page.isVisible('#hud .purse') && await page.locator('#hp').isHidden())
+
+  const near = () => page.waitForFunction(() => !document.querySelector('#talk').hidden)
+  await page.keyboard.down('w'); await near(); await page.keyboard.up('w')
+  await page.waitForTimeout(400)
+  await shot('smith')
+  await page.keyboard.press('f')
+  ok('WASD and F reach the smith', (await state()).mode === 'bag' && (await page.textContent('#bag h1')) === 'The smith')
+  await page.keyboard.press('Enter')
+  ok('who tempers at one press', await state().then((s) => s.owned['weapon/worn'] === 2 && s.ore === 190))
+  await page.waitForTimeout(400)
+  await shot('tempered')
+  await page.keyboard.press('Escape')
+  ok('and lets go', (await state()).mode === 'playing')
+
+  await get(() => {
+    window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    navigator.getGamepads = () => [pad]
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    pad.axes = [0.64, 0.7, 0, 0]
+  })
+  await page.waitForFunction(() => /wares/.test(document.querySelector('#talk').textContent) && !document.querySelector('#talk').hidden)
+  await get(() => { pad.axes = [0, 0, 0, 0] })
+  await page.waitForTimeout(400)
+  await shot('trader')
+  await get(() => tap(1))
+  const before = await state()
+  ok('a stick and B reach the trader', before.mode === 'trade' && (await page.locator('#trade .offer').count()) === 4, String(await page.locator('#trade .offer').count()))
+  await page.waitForTimeout(500)
+  await shot('wares')
+  await get(() => tap(0))
+  const after = await state()
+  ok('A buys the first offer, once', after.ore === before.ore - 60 && after.cores === before.cores - 1 && Object.keys(after.owned).length === Object.keys(before.owned).length + 1)
+  await page.waitForTimeout(500)
+  await shot('bought')
+  await get(() => tap(0))
+  ok('and then wears it', await get(() => { const { owned, shown } = husk.save().profile; return Object.entries(shown).some(([place, id]) => id !== 'leather' && owned[`${place}/${id}`] && husk.gear().look[place] === id) }))
+  await page.locator('#trade .offer button', { hasText: 'Trade' }).click()
+  await page.waitForTimeout(200)
+  await shot('asks')
+  await page.keyboard.press('Enter')
+  ok('a spare is asked for, and a press too many keeps it', (await state()).loose === 1)
+  await page.locator('#trade .offer button', { hasText: 'Trade' }).click()
+  await page.click('[data-key=yes]')
+  ok('a yes gives it for ore, and what is owned stays', await state().then((s) => s.loose === 0 && s.ore === after.ore + 10 && s.owned['helm/leather'] === 3))
+  await get(() => tap(1))
+  await get(() => { navigator.getGamepads = () => [] })
+  await get(() => {
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+  })
+
+  // By finger, on the floor in front of the gate and then through it.
+  await page.waitForTimeout(300)
+  const touch = await context.newCDPSession(page)
+  const press = async () => {
+    const [x, y] = await get(() => { const { x, z } = husk.run().area.exits[0].at; return husk.spot(x, z) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.max(4, Math.min(1276, x)), y: Math.max(4, Math.min(716, y)) }] })
+    await page.waitForTimeout(80)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  for (let i = 0; i < 6 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
+  ok('a finger walks out by the gate, into a new dive', await state().then((s) => s.area === 'zone' && s.dive))
+  await page.waitForTimeout(300)
+  ok('and no shader is made on the way', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.keyboard.press('Escape')
+  await page.click('#resume')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await get(() => husk.camp())
+  await page.waitForTimeout(500)
+  await get(() => Object.assign(husk.run().heroes[0], { x: 6.5, z: -2 }))
+  await near()
+  await page.waitForTimeout(900)
+  await shot('phone')
+  await page.tap('#talk')
+  await page.waitForTimeout(500)
+  await shot('phone-wares')
+  ok('a tap on the button deals too', (await state()).mode === 'trade')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.click('#options .home')
+  ok('from the pause screen it goes back to the title', (await state()).mode === 'title')
+  await context.close()
 }
 
 /** The gear gallery on an upright phone, used only by touch. */

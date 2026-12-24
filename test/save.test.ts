@@ -47,8 +47,8 @@ test('loading gives the profile that was saved, after every event', () => {
 })
 
 test('a save that cannot be read is set aside, and each one is kept', () => {
-  const good = JSON.stringify({ version: 3, profile: newProfile() })
-  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":3', '"version":99'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', '')]
+  const good = JSON.stringify({ version: 4, profile: newProfile() })
+  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":4', '"version":99'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"taken":[]', '"taken":[-1]')]
   const s = shelf()
   for (const [i, text] of bad.entries()) {
     assert.notEqual(text, good)
@@ -91,9 +91,11 @@ test('a save from before there were dungeons keeps everything, its dive included
 })
 
 test('a save from before there were materials keeps everything, and starts with none', () => {
-  const { ore, cores, ...before } = events.slice(0, 6).reduce(apply, { ...newProfile(), owned: { ...newProfile().owned, 'gun/old': 5 } } as Profile)
+  const { ore, cores, stall, ...before } = events.slice(0, 6).reduce(apply, { ...newProfile(), owned: { ...newProfile().owned, 'gun/old': 5 } } as Profile)
   const s = shelf(JSON.stringify({ version: 2, profile: before }))
-  assert.deepEqual(open(s).profile, { ...before, ore: 0, cores: 0 })
+  assert.deepEqual(open(s).profile, { ...before, ore: 0, cores: 0, stall })
+  const { stall: _, ...third } = { ...newProfile(), ore: 7, cores: 2 }
+  assert.deepEqual(open(shelf(JSON.stringify({ version: 3, profile: third }))).profile, { ...third, stall }, 'nor does one from before there was a trader')
   assert.equal(s.getItem(`${KEY}.aside.1`), null)
 })
 

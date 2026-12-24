@@ -15,6 +15,8 @@ export class Controls {
   device: 'keys' | 'pad' = 'keys'
   private keys = new Set<string>()
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, left: false, right: false }
+  /** The last press was a finger's. It has no keys to walk with, so wherever it presses, the hero goes. */
+  private finger = false
   /** Presses since the last step, so a tap shorter than a frame still counts. */
   private tapped = { attack: false, dash: false }
   /** A pointer is held on the button that goes down into a dungeon. */
@@ -36,6 +38,7 @@ export class Controls {
     addEventListener('pointermove', (e) => this.point(e))
     canvas.addEventListener('pointerdown', (e) => {
       this.point(e)
+      this.finger = e.pointerType === 'touch'
       if (e.button === 0) this.mouse.left = this.tapped.attack = true
       if (e.button === 2) this.mouse.right = true
     })
@@ -113,7 +116,7 @@ export class Controls {
       dash: tapped.dash,
       use: this.pressing || !!down('KeyF'),
     }
-    if (scheme === 'mouse') {
+    if (scheme === 'mouse' || this.finger) {
       input.move = { x: 0, z: 0 }
       input.attack = false
       if (press) {
