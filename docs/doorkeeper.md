@@ -4,8 +4,8 @@ The boss at the end of a dive. Aidan picked the Doorkeeper. It wears look A, the
 
 - Looks: `src/render/boss/`, one file each. A is the Gatebull, B the Knocker, C the Turnkey. `SHOWN` in `index.ts` says which one the game draws. Only A has finished attack poses.
 - Numbers: `BOSS` and `ATTACKS` in `src/sim/foes.ts`. How it chooses: `src/sim/boss.ts`. Its warnings and poses take their timing from there.
-- To fight it at once, open the game with `/?boss` and start either dive, alone or with a partner. Nothing is saved.
-- `pnpm pace boss` has bots fight it. `pnpm doorkeeper <folder>` films a whole fight and lays out each attack. Both need no playing by hand.
+- To fight it at once, open the game with `/?boss` and start either dive, alone or with a partner. Its crowd is already beaten. You own everything at temper 1, or at another with `/?boss&everything=3`, and nothing is saved.
+- `pnpm pace boss` has bots fight it. `pnpm doorkeeper <folder>` films a whole fight and lays out each attack, and `pnpm doorkeeper <folder> looks` puts the three looks side by side. None needs playing by hand or a build. `test/boss.test.ts` holds what must always be true.
 
 ## The attacks
 
@@ -17,7 +17,7 @@ Times are in seconds from the start of the warning, before the `warning` slider 
 | Charge | It squares up behind the door and rakes the floor. A red lane, 10 m by 3 m, that stops turning at 0.84 | 1.14 | Step sideways, then hit it from behind | Its back, until 3.1. Longer if it ran into a wall |
 | Wedge | It swings the door up like an axe. A red circle, 2.1 m, that follows until 0.8 | 1.36 | Step out, then hit it while the door is stuck | Stuck, until 3.5 |
 
-**Which one comes next** depends on how far off the hero is and on what it did last. It never does the same thing twice running. Close by it knocks or wedges, and from further off it charges or wedges.
+**Which one comes next** depends on how far off the hero is and on what it did last. It never does the same thing twice running. Up close all three fit, from further off only the wedge and the charge, and beyond 7.5 m only the charge.
 
 **Whom it goes for, with two heroes: they take turns.** After each attack it turns to the next hero who is standing and in sight, so the other one always gets its back. It never changes its mind during an attack.
 
@@ -68,6 +68,20 @@ What must always hold:
 
 - **It sleeps until its crowd is beaten.** It stands by the way out in plain sight and ignores the rabble. `after` on its group says whose death wakes it. Striking it wakes it early.
 - **A lost fight starts again.** When everyone has fallen and someone stands up at the start, the boss is whole again and back at its place. Closing the page in the middle does the same.
-- Its health is the large bar for elites at the top.
+- **It gives health back.** An orb falls from it at each quarter of its health lost, because nobody else is there to drop any.
+- Its health is the large bar for elites at the top, first and a little bigger. Its name shows as it wakes.
 - **Rams get stuck too.** An ordinary or crowned ram that charges into a wall or a pillar goes into the same `stuck` state, for as long and at the same double harm as the boss. `moveFoes` puts them there in one line for everyone who charges.
 - It needs no sounds of its own yet: `voiceOf` in `src/app/combat/cues.ts` lends it a brute's and a ram's.
+
+## How hard it is
+
+From `pnpm pace 12 boss`. A bot is about 1.9 times as fast as Aidan, so times are given for him.
+
+| | Time | Hits taken |
+| --- | --- | --- |
+| Everyday sword, usual gear | 1:48 to 2:01 | 2 for a careful bot, 4 for a middling one, 6 for a careless one |
+| Everyday sword, good gear | 1:35 to 1:47 | The same |
+| Heavy sword and piercing gun | 1:25 | The same |
+| Two heroes, so twice the health | 1:59 to 2:11 | 6 to 11 between them |
+
+A careless bot in its first gear loses one fight in three. Every other bot wins every time. The boss is stuck for about a fifth of the fight, and that is where about 40% of the harm is done.

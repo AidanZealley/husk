@@ -142,7 +142,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 ## Order
 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
-2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). Challenge dungeons, ore and the doorkeeper are not.*
+2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). So is the doorkeeper: [docs/doorkeeper.md](docs/doorkeeper.md). Ore is not.*
 3. **Abilities.** The first spells, which bring in staffs, then the first two skills of each school.
 4. **The Crypt as a region:** its camp, generated floors and one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.
