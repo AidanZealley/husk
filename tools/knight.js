@@ -1,10 +1,10 @@
 // Studio turnaround. Use the game's mesh and material, with a plain backdrop and no pixel reduction.
 import * as THREE from 'three'
 import { HeroView } from '../src/render/hero'
-import { outfit, modelOf, mixPaint } from '../src/render/gear'
+import { entry, outfit, modelOf, mixPaint } from '../src/render/gear'
 import { body, coif } from '../src/render/gear/body'
 
-window.studio = () => {
+window.studio = (rough) => {
   const canvas = document.createElement('canvas')
   canvas.width = 3200
   canvas.height = 3276
@@ -35,6 +35,57 @@ window.studio = () => {
     camera.right = w / h * camera.top
     camera.left = -camera.right
     camera.updateProjectionMatrix()
+  }
+  if (rough) {
+    const ids = ['leather', 'drake', 'wyrm']
+    canvas.width = 2700
+    canvas.height = 3180
+    g.fillStyle = '#141820'
+    g.fillRect(0, 0, canvas.width, canvas.height)
+    for (const [i, id] of ids.entries()) {
+      const { look, loadout } = outfit(id)
+      const knight = new HeroView(scene)
+      knight.wear(look, loadout)
+      for (let step = 0; step < 240; step++) knight.pose({ ...hero, loadout }, step/120, 1/120, 2.7)
+      const x = 900*i + 3
+      label(['01    LEATHER', '03    DRAKE', '07    WYRM'][i], x+30, 46)
+      for (const [row, a] of [0, id === 'drake' ? .77 : -.77].entries()) {
+        size(894, 1000, 3.98)
+        camera.position.set(Math.sin(a)*6, 2, Math.cos(a)*6)
+        camera.lookAt(0, 1.815, 0)
+        camera.translateX(i === 1 ? -.12 : row ? .38 : -.16)
+        renderer.render(scene, camera)
+        g.drawImage(renderer.domElement, x, 65 + row*1008, 894, 1000)
+      }
+      const geo = knight.figure.geometry
+      counts[id] = geo.attributes.position.count/3
+      knight.outline.visible = false
+      const names = entry(id)
+      for (const [k, joint] of [knight.joints.hand, knight.joints.gun].entries()) {
+        const index = geo.attributes.skinIndex
+        const bone = knight.figure.skeleton.bones.indexOf(joint)
+        let start = 0
+        while (start < index.count && index.getX(start) !== bone) start++
+        let end = start
+        while (end < index.count && index.getX(end) === bone) end++
+        geo.setDrawRange(start, end-start)
+        joint.position.set(0,0,0)
+        joint.rotation.set(0,Math.PI/2,0)
+        const center = (k ? [.135, .17, .15] : [.815,.37,.74])[i]*1.16
+        const y = 2480 + k*360
+        label((k ? names.offhandName : names.weaponName).toUpperCase(), x+30, y-11)
+        size(894, 298, 1.29)
+        camera.position.set(center, k ? .55 : .68,6)
+        camera.lookAt(center,k ? .04 : 0,0)
+        renderer.render(scene,camera)
+        g.drawImage(renderer.domElement, x, y, 894,298)
+      }
+      scene.remove(knight.figure, knight.root)
+      knight.ghosts.forEach(({mesh}) => scene.remove(mesh))
+    }
+    renderer.dispose()
+    window.sheet = canvas
+    return counts
   }
   // Isolate the sword in the same skinned mesh. Its grip is the origin and local Z points at the tip.
   const armed = new HeroView(scene)

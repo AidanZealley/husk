@@ -42,6 +42,33 @@ export async function knight(open, folder, mode) {
     return
   }
   await page.addScriptTag({ content: bundle[0].output[0].code })
+  if (mode === 'rough') {
+    const data = await page.evaluate(() => {
+      console.log(studio(true))
+      const g = sheet.getContext('2d')
+      g.fillStyle = '#e4c588'
+      g.font = '20px monospace'
+      const game = document.querySelector('canvas')
+      const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
+      for (const [i,id] of ['leather','drake','wyrm'].entries()) {
+        g.fillText('CRYPT    /    540 ROWS    /    1×', 32+900*i, 2117)
+        Object.assign(husk.settings, husk.outfit(id))
+        for (const [j,facing] of [.785, 1.6, 3.926].entries()) {
+          husk.film(idle,1/120,true)
+          const r = husk.run()
+          r.lull = 1e9
+          Object.assign(r.hero,{x:4.2,z:5.2,facing})
+          husk.film(idle,.55)
+          const [x,y] = husk.spot(r.hero.x,r.hero.z)
+          g.drawImage(game,Math.round(x-148),Math.round(y-187),296,278,900*i+3+j*299,2138,296,278)
+        }
+      }
+      return sheet.toDataURL()
+    })
+    await writeFile(join(folder, 'early-three-rough.png'), Buffer.from(data.split(',')[1], 'base64'))
+    await page.close()
+    return
+  }
   console.log('Triangle counts and idle measurements (mm)', await page.evaluate(() => studio()))
   if (!fast) {
     await page.evaluate(() => {
