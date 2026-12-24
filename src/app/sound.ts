@@ -1,12 +1,12 @@
 import type { Moment } from '../render/crowd'
-import type { Vec } from '../sim/math'
 import type { RunEvent } from '../sim/run'
-import { Combat, type KitId, KITS, roof, sideOf } from './combat'
+import { Combat, roof, sideOf, type StyleId, STYLES } from './combat'
+import type { Fighter, Place } from './combat/style'
 
-/** How combat sounds: as it did, or one of three directions to choose between. */
-export type CombatSound = 'now' | KitId
+/** How combat sounds: as it did, or one of the directions to choose between. */
+export type CombatSound = 'now' | StyleId
 
-/** Every sound is synthesised, so there are no files to load. */
+/** Everything here is made by code. Only layered combat has a file to load. */
 export class Sound {
   private ctx?: AudioContext
   private out!: GainNode
@@ -14,8 +14,10 @@ export class Sound {
   private bed!: GainNode
   /** Where the new combat comes out. It does not share the squash below with the drone. */
   private front!: GainNode
-  /** The kits asked for so far. Until the chosen one is ready, combat sounds as it did. */
-  private kits = new Map<KitId, { ready?: Combat }>()
+  /** The styles asked for so far. Until the chosen one is ready, combat sounds as it did. */
+  private styles = new Map<StyleId, { ready?: Combat }>()
+  /** Where the hero is, which decides the echo. */
+  private place: Place = 'deep'
   /** Where the sounds below go: `out`, or a place to the left or right on the way there. */
   private to!: AudioNode
   private noise!: AudioBuffer
@@ -33,16 +35,18 @@ export class Sound {
     this.ctx = c
     this.to = this.out = c.createGain()
     this.front = c.createGain()
-    const { into, bend } = roof(c)
-    this.front.connect(into)
-    bend.connect(c.destination)
+    // Combat stops short of the top, which leaves the drone and the warnings some room above it. Everything together can never clip.
+    const [combat, all] = [roof(c, 0.5), roof(c, 0.75)]
+    this.front.connect(combat.into)
+    combat.bend.connect(all.into)
+    all.bend.connect(c.destination)
     this.out.gain.value = this.front.gain.value = this.volume
     this.bed = c.createGain()
     this.bed.connect(this.out)
     const squash = c.createDynamicsCompressor()
     squash.threshold.value = -16
     squash.ratio.value = 6
-    this.out.connect(squash).connect(c.destination)
+    this.out.connect(squash).connect(all.into)
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -50,13 +54,25 @@ export class Sound {
     return this.setCombat(this.combat)
   }
 
-  /** Makes the sounds of a direction the first time it is chosen, which takes about a second, away from the page's own thread. */
+  /** Makes a style ready the first time it is chosen, which takes about a second, away from the page's own thread. */
   async setCombat(id: CombatSound) {
     this.combat = id
-    if (!this.ctx || id === 'now' || this.kits.has(id)) return
-    const kit: { ready?: Combat } = {}
-    this.kits.set(id, kit)
-    kit.ready = await Combat.load(this.ctx, KITS[id], this.front, this.bed.gain)
+    if (!this.ctx || id === 'now' || this.styles.has(id)) return
+    const style: { ready?: Combat } = {}
+    this.styles.set(id, style)
+    try {
+      style.ready = new Combat(this.ctx, await STYLES[id](this.ctx), this.place, this.front, this.bed.gain)
+    } catch (e) {
+      // Combat goes on sounding as it did, and choosing this again tries again.
+      this.styles.delete(id)
+      console.warn('That combat sound could not be loaded', e)
+    }
+  }
+
+  /** The hero has come somewhere else. */
+  enter(place: Place) {
+    this.place = place
+    for (const { ready } of this.styles.values()) ready?.enter(place)
   }
 
   /** Carries on once the browser allows it, if it did not at the start. */
@@ -140,20 +156,20 @@ export class Sound {
   }
 
   /** Moments come from the enemies' bodies, so a footstep or a blast is heard when it is seen. */
-  play(events: (RunEvent | Moment)[], hero: Vec) {
+  play(events: (RunEvent | Moment)[], hero: Fighter) {
     if (!this.ctx || this.ctx.state !== 'running') return
-    const kit = this.combat === 'now' ? undefined : this.kits.get(this.combat)?.ready
-    for (const e of kit ? kit.play(events, hero) : events) {
+    const style = this.combat === 'now' ? undefined : this.styles.get(this.combat)?.ready
+    for (const e of style ? style.play(events, hero) : events) {
       const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
       this.to = this.out
       // Which side a warning comes from is worth knowing.
-      if (kit && e.type === 'windup') {
+      if (style && e.type === 'windup') {
         // Blows are thicker than they were, so warnings step forward too, and come out beside them.
         const lift = this.ctx.createGain()
-        lift.gain.value = kit.warnings
+        lift.gain.value = style.warnings
         const side = this.ctx.createStereoPanner()
         // In stereo already, or the middle would come out quieter than it went in.
         side.channelCountMode = 'explicit'
