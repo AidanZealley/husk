@@ -45,7 +45,7 @@ export const TEMPER: Record<Level, Finery> = {
   2: { name: 'Polished', look: 'Mirror bright, with light flashing off every plate', ...polished },
   3: { name: 'Shimmering', look: 'Bands of light and colour slide over the metal', ...shimmering },
   4: { name: 'Glowing', look: 'Armour and weapon give off a light of their own', ...glowing },
-  5: { name: 'Exalted', look: 'Sparks and embers lift off armour and weapon', ...sparking },
+  5: { name: 'Exalted', look: 'Sparks and faint smoke lift off armour and weapon', ...sparking },
 }
 
 /** The hero's row of the table, for the shaders. One set of values, and the hero is the only writer. */
