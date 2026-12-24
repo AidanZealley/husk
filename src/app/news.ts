@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The view draws back a little while the Doorkeeper is awake and leans toward it, so its door and its head stay in sight wherever it stands. How far is under Boss in the sliders.',
   'The Doorkeeper is real. It waits by the way out of the zone and of the rooms, carrying the door as a shield, and wakes once its crowd is beaten. Red shows where each of its three attacks lands. Get out of it, then strike while the door is up or stuck in the floor.',
   'A ram that charges into a wall or a pillar gets stuck there, and takes twice the harm until it comes loose. So stand in front of something hard, and step aside.',
   'There is a camp to come home to. A smith tempers what you own, a trader has three offers that change with every dive, and the gate leads to the next one. Walk up to either and press F, B on a controller, or the button. Go again still skips it. On a touch screen, press the floor and your hero walks there.',

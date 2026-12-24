@@ -45,6 +45,7 @@ Problem class: one enemy with several attacks. Pattern: the **state machine ever
 | `foe.hp` | `wound` in `harm.ts` | Health bar |
 | Its group: asleep, awake or clear | `moveGroups`, and `startBossAgain` when everyone fell | Doors, finds, the fight |
 | Heroes being pushed out of its body | `keepOut` in `step.ts`, once a step, after everything has moved | None |
+| How far the view has gone over to it, and its lean | `Framing` in `src/render/framing.ts`, one for each stage and a new one for each run | `Stage.draw` |
 | How it looks: pose, fade between poses, steps, burning away | `BossView` in `src/render/boss/view.ts` | Nobody else |
 
 Worked out when asked, never stored:
@@ -72,6 +73,17 @@ What must always hold:
 - Its health is the large bar for elites at the top, first and a little bigger. Its name shows as it wakes.
 - **Rams get stuck too.** An ordinary or crowned ram that charges into a wall or a pillar goes into the same `stuck` state, for as long and at the same double harm as the boss. `moveFoes` puts them there in one line for everyone who charges.
 - It needs no sounds of its own yet: `voiceOf` in `src/app/combat/cues.ts` lends it a brute's and a ram's.
+
+## Keeping it in view
+
+The raised door is 7 m up the screen from its feet, which is over half of what play shows. So while it is awake and near, `Framing` moves the view, and nothing else does. The angle never changes.
+
+- **It widens once**, from 13 m to 14.5 (`bossView` in `tune.ts`), over 1.6 seconds, and comes back the same way. It stays at that one height for the whole fight, because any change of height draws every pixel afresh and blurs the edges for as long as it lasts.
+- **It leans** a third of the way to the boss, by 2.5 m at most. The lean comes round slowly, so a charge past the hero does not swing the view.
+- **Then it slides** the least it takes to have the whole boss in view, under its health bar. How much room it asks for (`BOSS_COVER`) covers every attack from every side, so the view does not move with each swing. It asks for less height in a charge and from far off, where the door stays down.
+- **The player's own hero comes last, and so always wins**: standing or down, they are in view wherever the boss or a partner is. Someone who runs 18 m away gets the ordinary view back.
+
+`pnpm doorkeeper <folder> framing` plays four fights and says how often anything is cut off. Add `was` for how it was before, and `pair` for two heroes. `compare` draws both beside each other. After a change to the boss's poses, look at the reach it prints against `BOSS_COVER`.
 
 ## How hard it is
 
