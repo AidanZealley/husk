@@ -75,3 +75,21 @@ test('the point stays off the floor on the move', () => {
     assert.ok(low > .1, `${who.way} ${who.weapon}, ${name}: ${low.toFixed(2)}`)
   }
 })
+
+/** Everything that moves the gun, and going from each to the next. The heavy sword puts it on the hip for its blows. */
+const HANDLED: Record<string, Act[]> = {
+  ...GOING, ...STRAFES,
+  dash: [[.4, { move: NORTH }], [.05, { move: NORTH, dash: true }], [.8, {}]],
+  'cuts, standing and running': [[1.6, { attack: true }], [.6, {}], [.5, { move: NORTH }], [1, { move: NORTH, attack: true }], [.5, { move: NORTH }]],
+  'between cuts and shots': [[.4, { attack: true }], [.5, { shoot: true }], [1.2, { attack: true }], [.5, { shoot: true }], [.4, {}]],
+  'a wound, then a shot': [[.2, {}], [.6, { hurt: true }], [.5, { shoot: true }], [.1, { hurt: true }], [.5, { move: EAST }]],
+}
+test('a gun is the right way up in every hand, and never leaves it but for the hip', () => {
+  for (const who of (['now', 'a', 'b'] as const).flatMap((way) => KNIGHTS.map((k) => ({ way, ...k })))) for (const [name, acts] of Object.entries(HANDLED)) for (const { t, gun } of play(who, acts)) {
+    const label = `${who.way} ${who.gun}, ${name} at ${t.toFixed(2)}`
+    assert.ok(gun.top.y > -.02, `${label}: its top faces down, ${gun.top.y.toFixed(2)}`)
+    if (gun.way.y < -.95 && !gun.holstered) assert.ok(gun.top.dot(gun.ahead) > .5, `${label}: points at the floor with its top turned away`)
+    // Half a fist, which is what a fully folded arm falls short by.
+    if (gun.holstered < .001) assert.ok(gun.at.distanceTo(gun.hand) < .06, `${label}: out of the hand by ${gun.at.distanceTo(gun.hand).toFixed(2)}`)
+  }
+})

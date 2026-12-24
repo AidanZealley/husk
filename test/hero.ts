@@ -20,7 +20,7 @@ const THREE = await import('three')
 await server.close()
 
 export const TUNE = defaultTune()
-export type Act = [seconds: number, input: Partial<Input> & { move?: Vec }]
+export type Act = [seconds: number, input: Partial<Input> & { move?: Vec; /** Struck as it begins. */ hurt?: boolean }]
 export type Case = { way: 'now' | 'a' | 'b'; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number }
 type V = InstanceType<typeof THREE.Vector3>
 export type Frame = {
@@ -28,6 +28,8 @@ export type Frame = {
   /** Degrees between the blade and the forearm, and the way the blade points from the chest. */
   wrist: number; blade: V
   tip: V; hand: V; head: V; chest: V; hips: V
+  /** The gun: where its grip is, which way it points and its top faces, the left hand and the way ahead of the chest, and how far it is on the hip. */
+  gun: { at: V; way: V; top: V; hand: V; ahead: V; holstered: number }
   /** `down` says a foot is standing on the floor, by the hero's own account where they have one. */
   feet: { down: boolean; ball: V; ankle: V; knee: V; hip: V }[]
 }
@@ -41,7 +43,7 @@ export function play({ way, weapon = 'worn', gun = 'old', set = 'leather', heads
   const run = newRun(OPEN, 3, TUNE, classesOf(arms))
   run.groups.forEach((g) => Object.assign(g, { t: 1e9 }))
   Object.assign(run.heroes[0], { x: 0, z: 0, facing: 0, hp: 1e6, safe: 0 })
-  const joints = (hero as unknown as { joints: Record<string, InstanceType<typeof THREE.Group>>; root: InstanceType<typeof THREE.Group>; size: { f: { foot: number }; ankle: number }; stride: { places: { planted?: boolean }[] } })
+  const joints = (hero as unknown as { joints: Record<string, InstanceType<typeof THREE.Group>>; root: InstanceType<typeof THREE.Group>; size: { f: { foot: number }; ankle: number; fore: number }; shown: { both: number; draw: number }; pose_: { both: number; draw: number }; stride: { places: { planted?: boolean }[] } })
   const long = classesOf(arms).weapon === 'heavy' ? 2.15 : 1.9
   const frames: Frame[] = []
   let [t, due] = [0, 0]
@@ -49,6 +51,7 @@ export function play({ way, weapon = 'worn', gun = 'old', set = 'leather', heads
   for (const [seconds, input] of everyStep)
     for (let i = 0; i < Math.round(seconds / STEP); i++) {
       const h = run.heroes[0]
+      if (input.hurt && !i) h.action = { kind: 'hurt', t: 0 }
       step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: h.x + Math.sin(h.facing) * 9, z: h.z + Math.cos(h.facing) * 9 }, attack: false, shoot: false, dash: false, ...input, ...(input.aim && { aim: { x: h.x + input.aim.x * 90, z: h.z + input.aim.z * 90 } }) } as Input], TUNE)
       h.ammo = 8
       t += STEP
@@ -64,6 +67,7 @@ export function play({ way, weapon = 'worn', gun = 'old', set = 'leather', heads
         t: t - 1.5, act: h.action.kind, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
         wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
         blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
+        gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(way === 'now' ? joints.pose_ : joints.shown) },
         tip, hand, head: at('head'), chest: at('chest'), hips: at('hips'),
         feet: ['L', 'R'].map((s, i) => ({ down: way === 'now' ? at(`foot${s}`).y < .006 : !!joints.stride.places[i].planted, ball: at(`foot${s}`, 0, 0, .13 * joints.size.f.foot), ankle: at(`foot${s}`, 0, joints.size.ankle, 0), knee: at(`shin${s}`), hip: at(`thigh${s}`) })),
       })

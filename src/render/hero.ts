@@ -60,6 +60,26 @@ const ghostly = () => new THREE.MeshBasicMaterial({
 /** Where the gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
+const [AHEAD, WAY, TOP, SIDE] = [v(), v(), v(), v()]
+const BASIS = new THREE.Matrix4()
+/**
+ * Which way up a gun is, held in the hand at the end of a forearm. It points where the forearm does, and its top is up, or ahead when it
+ * points at the floor. An arm behind the body would have to roll it over for that, so there the wrist lets it hang instead.
+ */
+function carried(forearm: THREE.Quaternion, chest: THREE.Object3D, to: THREE.Quaternion) {
+  // Measured from the way the chest is turned, because an arm is hardly ever behind that.
+  AHEAD.set(0, 0, 1).applyQuaternion(chest.quaternion).setY(0).normalize()
+  WAY.set(0, 0, 1).applyQuaternion(forearm)
+  const back = Math.min(0, WAY.dot(AHEAD))
+  WAY.addScaledVector(AHEAD, -back)
+  WAY.y += back * .5
+  WAY.normalize()
+  // Straight up from the barrel, tipped back or ahead with it. The two are never in line while it points ahead of the chest.
+  TOP.set(0, Math.sqrt(1 - Math.min(1, WAY.y ** 2)), 0).addScaledVector(AHEAD, -WAY.y)
+  SIDE.crossVectors(TOP, WAY).normalize()
+  return to.setFromRotationMatrix(BASIS.makeBasis(SIDE, TOP.crossVectors(WAY, SIDE), WAY))
+}
+
 export class HeroView {
   private root = new THREE.Group()
   private joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
@@ -550,7 +570,7 @@ export class HeroView {
     this.slip = both > 0.99 ? left.distanceTo(free) : 0
     // The gun is in the left hand, or at the hip while that hand is on the weapon.
     gun.position.copy(left).lerp(place(f, 'hips', P.copy(HOLSTER.at)).applyMatrix4(L.hips.matrix), both)
-    gun.quaternion.copy(L.foreL.quaternion).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), both).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw)
+    carried(L.foreL.quaternion, chest, gun.quaternion).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), both).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw)
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */
