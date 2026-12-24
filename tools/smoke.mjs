@@ -322,7 +322,8 @@ async function finds() {
 
 /** Both ways down, from the title to the end, with a bot doing the fighting. */
 async function dives() {
-  await page.reload()
+  // Always the same place, because in one zone in fifty a bot meets the boss in passing and is out before it has been down.
+  await page.goto(`${url}?seed=3`)
   await page.waitForFunction('window.husk')
   await page.click('[data-dive=rooms]')
   ok('Rooms begins a dive', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in')
@@ -495,7 +496,7 @@ async function boss() {
   await page.goto(`${url}?boss`)
   await page.waitForFunction('window.husk?.save()')
   ok('the title says what this address is for', /before its boss.*nothing is saved/.test(await page.textContent('#keeping')))
-  await page.click('[data-dive=zone]')
+  await page.click('[data-dive=delve]')
   await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
   await get(() => {
     const p = WebGL2RenderingContext.prototype, link = p.linkProgram
@@ -511,7 +512,7 @@ async function boss() {
   const seen = await get(async () => {
     const { tune } = husk.settings
     husk.settings.tune = { ...tune, enemyDamage: 0 }
-    await husk.dive('zone', 1)
+    await husk.dive('delve', 1)
     const seen = new Set()
     for (let i = 0; i < 3000 && husk.mode() === 'playing'; i++) {
       const f = husk.run().foes.find((o) => o.kind === 'doorkeeper')
