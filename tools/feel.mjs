@@ -22,7 +22,7 @@ const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split('
 
 if (what === 'strip') await save(more[2] ?? 'strip.png', await page.evaluate(([rows, how]) => strip(rows, how), [JSON.parse(more[0]), JSON.parse(more[1] ?? '{}')]))
 if (what === 'swing') await save('swing-feel.mp4', await page.evaluate(() => swingFilm()))
-if (what === 'ready') await save(`${more[2] ?? 'ready'}.mp4`, await page.evaluate(([weapon, set]) => readyFilm(weapon, set), [more[0] ?? 'worn', more[1] ?? 'leather']))
+if (what === 'ready') await save('ready-stance.mp4', await page.evaluate((cases) => readyFilm(cases), JSON.parse(more[0] ?? '[["worn","leather"],["houndstooth","leather"]]')))
 if (what === 'sheet') await save('sword-feel.png', await page.evaluate(() => sheet()))
 if (what === 'measure') {
   const say = (n) => n.toFixed(2).padStart(6)

@@ -49,7 +49,7 @@ class Take {
     this.draw(0.05)
     this.run.hero.x = x
     this.still = true
-    this.play(settle, {}, 2)
+    this.play(settle, {}, 4)
     this.still = still
   }
   step(input = {}) {
@@ -236,33 +236,35 @@ window.swingFilm = async () => {
 }
 
 /** Standing with nobody about, then with two enemies walking up. Each way is drawn at play size on the left and close up on the right. */
-window.readyFilm = async (weapon, set) => {
+window.readyFilm = async (cases) => {
   const [W, H, FPS] = [1080, 1920, 30]
   const [canvas, g] = board(W, H)
-  const film = new Film(W, H, FPS)
+  const film = new Film(W, H, FPS, 7e6)
   const each = H / 3
   const near = [[3.3, 0.5], [3.7, -1.2]]
-  for (const f of FEELS) { const t = take(f); t.begin({ facing: 'front', weapon, set, foes: near.map(([a, s]) => [a + 12, s]), still: true }) }
-  const long = 12.2
-  for (let n = 0; n < long * FPS; n++) {
-    const at = n / FPS
-    const come = Math.min(1, Math.max(0, (at - 4.9) / 2.2))
-    FEELS.forEach((f, i) => {
-      const t = take(f)
-      t.foes.forEach((o, k) => { const a = near[k][0] + 12 * (1 - come); o.x = t.home.x + t.d[0] * a - t.d[1] * near[k][1]; o.z = t.home.z + t.d[1] * a + t.d[0] * near[k][1] })
-      for (let k = 0; k < 4; k++) t.step()
-      from(t, 13, 0.9, 0.6)
-      t.draw(1 / FPS)
-      copy(g, t, 0, i * each, 538, each, 3)
-      from(t, 4.4, 1, 0.35)
-      t.draw(0)
-      copy(g, t, 542, i * each, 538, each, 2, 0.52)
-      g.fillStyle = '#0d0f14'
-      g.fillRect(0, (i + 1) * each - 4, W, 4)
-      label(g, NAMES[f], 28, i * each + 70, 56)
-      if (!i) label(g, come > 0.45 ? 'Enemies near' : 'Nobody near', W - 300, 56, 34)
-    })
-    await film.add(canvas)
+  for (const [weapon, set] of cases) {
+    for (const f of FEELS) { const t = take(f); t.begin({ facing: 'front', weapon, set, foes: near.map(([a, s]) => [a + 12, s]), still: true }) }
+    const long = 12.2
+    for (let n = 0; n < long * FPS; n++) {
+      const at = n / FPS
+      const come = Math.min(1, Math.max(0, (at - 4.9) / 2.2))
+      FEELS.forEach((f, i) => {
+        const t = take(f)
+        t.foes.forEach((o, k) => { const a = near[k][0] + 12 * (1 - come); o.x = t.home.x + t.d[0] * a - t.d[1] * near[k][1]; o.z = t.home.z + t.d[1] * a + t.d[0] * near[k][1] })
+        for (let k = 0; k < 4; k++) t.step()
+        from(t, 13, 0.9, 0.6)
+        t.draw(1 / FPS)
+        copy(g, t, 0, i * each, 538, each, 3)
+        from(t, 4.4, 1, 0.35)
+        t.draw(0)
+        copy(g, t, 542, i * each, 538, each, 2, 0.52)
+        g.fillStyle = '#0d0f14'
+        g.fillRect(0, (i + 1) * each - 4, W, 4)
+        label(g, NAMES[f], 28, i * each + 70, 56)
+        if (!i) label(g, come > 0.45 ? 'Enemies near' : 'Nobody near', W - 300, 56, 34)
+      })
+      await film.add(canvas)
+    }
   }
   return film.done()
 }
@@ -278,7 +280,7 @@ window.sheet = () => {
     const t = take(f)
     t.begin({ facing: 'right', foes: [[2.5, 0.1]], hp: 9 })
     t.done = false
-    from(t, 6.2, 0.95, 0.85)
+    from(t, 6.4, 0.95, 1.05)
     t.draw(STEP)
     beats.forEach(([name, n, beat], col) => {
       for (let guard = 0; guard < 200 && beat !== 'ready'; guard++) {
@@ -304,7 +306,7 @@ window.sheet = () => {
     const t = take(f)
     t.begin({ facing: 'front', weapon, foes: near ? [[3.4, 0.6]] : [], still: true, settle: 1.6 })
     from(t, 4.7, 1, 0.3)
-    for (let k = 0; k < 400; k++) { const was = t.hero.sway; t.step(); t.draw(STEP * 2); if (f === 'now' || (was < phase && t.hero.sway >= phase)) break }
+    for (let k = 0; k < 400; k++) { const was = t.hero.sway; t.play(STEP * 4, {}, 4); if (f === 'now' || (was < phase && t.hero.sway >= phase)) break }
     copy(g, t, col * sw, down + row * sh, sw - 2, sh - 2, 1, 0.56)
     if (!row && col % 2 === 0) label(g, `${weapon === 'worn' ? 'Quick' : 'Heavy'} sword, ${near ? 'enemy near' : 'calm'}, one leg then the other`, col * sw + 10, down - 14, 18)
     if (!col) label(g, NAMES[f], 12, down + row * sh + 40, 34)

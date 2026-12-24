@@ -11,8 +11,9 @@ const through = all((k: number) => 1 - (1 - k) ** 1.7)
 /** The hips are there first and the blade is flung after them. */
 const fling = { arms: (k: number) => k ** 1.7, hips: lead(1.9), sink: lead(1.7), body: lead(1.25) }
 
-// -------------------------------------------------------------------- A: low guard, wide cuts
+// -------------------------------------------------------------------- how the quick sword cuts
 
+/** A: wide, in one hand. Level across, then back the other way and up. */
 const WIDE: Move[] = [
   {
     exact: 0.5,
@@ -43,18 +44,8 @@ const WIDE: Move[] = [
     trail: { from: 0.72, to: 2, inner: 0.8, rise: 0.45 },
   },
 ]
-/** Held low in front, with the point toward the enemy, rocking from one leg to the other. */
-const LOW: Ready = {
-  calm: { hipY: 0.985, spread: 0.2, step: 0.1, hipYaw: -0.12, twist: -0.1, lean: 0.03, look: 0.06, az: -0.42, el: -0.33, edge: 1.2, grip: 0.06, px: -0.17, py: -0.56, pz: 0.08, offX: 0.36, offY: 0.86, offZ: 0.1 },
-  tense: { hipY: 0.86, spread: 0.25, step: 0.2, hipYaw: -0.3, twist: -0.2, lean: 0.24, nod: -0.12, look: 0.16, az: -0.3, el: -0.2, edge: 1.2, grip: 0.16, px: -0.16, py: -0.5, pz: 0.12, offX: 0.42, offY: 1.06, offZ: 0.26 },
-  shift: { hipX: 0.1, tilt: 0.1, roll: -0.11, hipYaw: 0.07, twist: 0.13, look: -0.08, az: 0.2, el: 0.05, py: 0.02, offX: 0.03, offZ: -0.05, heel: -0.16 },
-  beat: [4.6, 2.3],
-  reach: [1.15, 0.85],
-}
-
-// -------------------------------------------------------------------- B: coiled, two-handed chops
-
 const GRIP: Partial<Pose> = { both: 1, right: 0.04, left: -0.22 }
+/** B: chopped down from the shoulder in both hands, then a low sweep back. */
 const STEEP: Move[] = [
   {
     exact: 0.5,
@@ -84,6 +75,16 @@ const STEEP: Move[] = [
     trail: { from: 0.72, to: 2, inner: 0.8, rise: 0.55 },
   },
 ]
+// -------------------------------------------------------------------- how both swords stand ready
+
+/** Held low in front, with the point toward the enemy, rocking from one leg to the other. */
+const LOW: Ready = {
+  calm: { hipY: 0.985, spread: 0.2, step: 0.1, hipYaw: -0.12, twist: -0.1, lean: 0.03, look: 0.06, az: -0.42, el: -0.33, edge: 1.2, grip: 0.06, px: -0.17, py: -0.56, pz: 0.08, offX: 0.36, offY: 0.86, offZ: 0.1 },
+  tense: { hipY: 0.86, spread: 0.25, step: 0.2, hipYaw: -0.3, twist: -0.2, lean: 0.24, nod: -0.12, look: 0.16, az: -0.3, el: -0.2, edge: 1.2, grip: 0.16, px: -0.16, py: -0.5, pz: 0.12, offX: 0.42, offY: 1.06, offZ: 0.26 },
+  shift: { hipX: 0.1, tilt: 0.1, roll: -0.11, hipYaw: 0.07, twist: 0.13, look: -0.08, az: 0.2, el: 0.05, py: 0.02, offX: 0.03, offZ: -0.05, heel: -0.16 },
+  beat: [4.6, 2.3],
+  reach: [1.15, 0.85],
+}
 /** Side on, with the blade drawn back behind the hip, rocking from the back foot to the front one. */
 const COILED: Ready = {
   calm: { hipY: 0.985, spread: 0.18, step: 0.14, hipYaw: -0.3, twist: -0.08, lean: 0.02, look: 0.22, az: -2.1, el: -0.33, edge: 0.5, grip: 0.12, px: -0.16, py: -0.52, pz: 0, offX: 0.34, offY: 0.9, offZ: 0.16 },
@@ -93,9 +94,7 @@ const COILED: Ready = {
   reach: [1.15, 0.9],
 }
 
-// -------------------------------------------------------------------- the heavy sword, standing
-
-const heavy = STANCES.heavy
+/** The heavy sword held low in both hands, with its point a little off the floor. */
 const HEAVY_LOW: Ready = {
   calm: { ...HILT, hipY: 0.98, spread: 0.22, step: 0.1, hipYaw: -0.2, twist: -0.2, lean: 0.08, look: 0.12, az: -0.55, el: -0.32, edge: 1.1, grip: 0.24, px: -0.04, py: -0.56, pz: 0.06 },
   tense: { ...HILT, hipY: 0.84, spread: 0.27, step: 0.22, hipYaw: -0.4, twist: -0.3, lean: 0.2, nod: -0.08, look: 0.24, az: -0.45, el: -0.26, edge: 1.1, grip: 0.32, px: -0.02, py: -0.5, pz: 0.08 },
@@ -104,7 +103,8 @@ const HEAVY_LOW: Ready = {
   reach: [1.1, 0.85],
   spare: SHOULDERED,
 }
-const HEAVY_COILED: Ready = {
+/** On the shoulder at ease, and lifted off it in both hands when enemies come. */
+const HEAVY_HIGH: Ready = {
   calm: { ...SHOULDERED, hipY: 1, spread: 0.2, step: 0.12, hipYaw: -0.25, twist: -0.05, lean: -0.02, roll: 0.03, look: 0.15, offX: 0.32, offY: 0.86, offZ: 0.1 },
   tense: { ...HILT, hipY: 0.85, spread: 0.22, step: 0.3, hipYaw: -0.55, twist: -0.3, lean: 0.14, look: 0.42, az: 0.35, el: 1.95, edge: 0.3, grip: 0.16, px: -0.27, py: -0.24, pz: 0.2 },
   shift: { hipX: 0.065, hipZ: 0.09, tilt: 0.07, roll: -0.08, lean: 0.06, hipYaw: 0.08, twist: 0.1, look: -0.08, az: 0.05, el: -0.08, heel: -0.2 },
@@ -113,11 +113,11 @@ const HEAVY_COILED: Ready = {
   spare: SHOULDERED,
 }
 
-const { sword } = STANCES
+const { sword, heavy } = STANCES
 const slam = sword.moves[2]
 const TRIALS: Record<Exclude<Feel, 'now'>, Partial<Record<WeaponId, Stance>>> = {
-  a: { sword: { ...sword, ready: LOW, moves: [...WIDE, slam] }, heavy: { ...heavy, ready: HEAVY_LOW, point: 2.15 } },
-  b: { sword: { ...sword, ready: COILED, moves: [...STEEP, slam] }, heavy: { ...heavy, ready: HEAVY_COILED, point: 2.15 } },
+  a: { sword: { ...sword, ready: COILED, moves: [...WIDE, slam] }, heavy: { ...heavy, ready: HEAVY_LOW, point: 2.15 } },
+  b: { sword: { ...sword, ready: LOW, moves: [...STEEP, slam] }, heavy: { ...heavy, ready: HEAVY_HIGH, point: 2.15 } },
 }
 /** How the hero stands and strikes with a class of weapon, in whichever way is being tried. */
 export const stanceOf = (weapon: WeaponId): Stance => (trial.feel === 'now' ? undefined : TRIALS[trial.feel][weapon]) ?? STANCES[weapon]
