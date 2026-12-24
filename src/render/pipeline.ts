@@ -105,6 +105,7 @@ export class Pipeline {
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
      void main(){
        vec4 s=texture2D(tC,vUv); vec3 c=s.rgb;
+       if(s.a<-.5){ gl_FragColor=vec4(c,1); return; }
        float d=dep(vec2(0)), r=dep(vec2(1,0)), l=dep(vec2(-1,0)), u=dep(vec2(0,1)), b=dep(vec2(0,-1));
        // Depth is linear under an orthographic camera, so flat faces have zero second derivative and creases do not.
        float drop=max(max(r,l),max(u,b))-d;

@@ -259,7 +259,7 @@ function spawn(run: Run, kind: FoeKind, group: number, pack: number, elite?: tru
       contain(p, spec.size, area)
     }
     run.foes.push({
-      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: spec.hp, flash: 0,
+      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: spec.hp, full: spec.hp, flash: 0,
       wait: 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
     })
     if (!still) emit(run, { type: 'rise', ...p })

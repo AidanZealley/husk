@@ -6,7 +6,9 @@ import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
 import { additive, DANGER, decal, neon, toon } from './materials'
 import { impact, newBody, pose } from './moves'
+import { UNREFLECTED } from './pipeline'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { F, R, U } from './view'
 import type { World } from './worlds'
 import { PUPPET_STATE, Puppets } from './puppets'
 
@@ -14,6 +16,8 @@ import { PUPPET_STATE, Puppets } from './puppets'
 const ROOM = 56
 const WARNINGS = 48
 const BEAMS = 24
+/** Small health bars at once. Only the wounded have one. */
+const BARS = 64
 const CROWNS = 12
 const KINDS = Object.keys(FOES) as FoeKind[]
 const UP = new THREE.Vector3(0, 1, 0)
@@ -46,6 +50,8 @@ const Q = new THREE.Quaternion()
 const V = new THREE.Vector3()
 const S = new THREE.Vector3()
 const ONE = new THREE.Vector3(1, 1, 1)
+/** Flat to the locked camera. */
+const FACING = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F.clone().negate()))
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Draws every enemy, living and dead, with one draw call for each kind and one for each shape of warning. */
@@ -61,6 +67,7 @@ export class Crowd {
   private lanes: THREE.InstancedMesh
   private beams: THREE.InstancedMesh
   private crowns: THREE.InstancedMesh
+  private bars: THREE.InstancedMesh
 
   constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: Moment) => void) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
@@ -124,6 +131,14 @@ export class Crowd {
       new THREE.TorusGeometry(0.3, 0.035, 4, 10).rotateX(Math.PI / 2),
       ...Array.from({ length: 5 }, (_, i) => new THREE.ConeGeometry(0.07, i % 2 ? 0.3 : 0.42, 4).translate(0, 0.17, 0.3).rotateY((i / 5) * Math.PI * 2)),
     ]), neon('#fff0cc', 1.9), CROWNS)
+    // Over everything, because a crowd would hide its own bars. The gold of an elite's bar, because red is only ever a warning.
+    const bar = decal(`void main(){ vec2 edge=1.1*fwidth(vUv); bool rim=vUv.x<edge.x||vUv.x>1.-edge.x||vUv.y<edge.y||vUv.y>1.-edge.y;
+      gl_FragColor=vec4(!rim&&vUv.x<vI.x?vec3(1.,.85,.54):vec3(.043,.031,.078),-1.); }`, {})
+    Object.assign(bar, { depthTest: false, blending: THREE.NoBlending })
+    this.bars = many(new THREE.PlaneGeometry(1, 1), bar, BARS)
+    this.bars.setColorAt(0, new THREE.Color())
+    this.bars.renderOrder = 10
+    this.bars.layers.set(UNREFLECTED)
   }
 
   /** Puts one of everything in view, so the warm-up frame compiles every shader. */
@@ -138,6 +153,7 @@ export class Crowd {
     this.warn(this.lanes, M, 0.5, 0, 0)
     this.beams.setMatrixAt(this.beams.count++, M)
     this.crowns.setMatrixAt(this.crowns.count++, M)
+    this.bars.setMatrixAt(this.bars.count++, M)
     this.flush()
   }
 
@@ -186,6 +202,7 @@ export class Crowd {
       if (frozen && f.flash > 0) this.shudder(b, time)
       this.drawBody(b, white ? 1 : 0, asleep(run, f) ? 0.12 : 1)
       if (f.elite) this.crown(b, time)
+      else if (f.hp > 0 && f.hp < f.full) this.bar(b, f)
       this.warnFor(f, warning)
     }
     for (const f of run.foes) for (const id of f.holds ?? []) this.beam(this.bodies.get(f.id), this.bodies.get(id))
@@ -242,6 +259,16 @@ export class Crowd {
     V.y += 0.3 + Math.sin(time * 2.4 + b.seed) * 0.05
     M.compose(V, Q.setFromAxisAngle(UP, time * 1.4), S.setScalar(1.25))
     this.crowns.setMatrixAt(this.crowns.count++, M)
+  }
+
+  /** How much is left of someone who has been hurt. An elite's is at the top of the screen instead. */
+  private bar(b: Body, f: Foe) {
+    if (this.bars.count >= BARS) return
+    const { size } = specOf(f)
+    const { head } = DESIGNS[b.kind]
+    V.copy(this.models[b.kind].parts[head].top).applyMatrix4(b.shown[head]).addScaledVector(U, 0.36)
+    this.bars.instanceColor!.setX(this.bars.count, f.hp / f.full)
+    this.bars.setMatrixAt(this.bars.count++, M.compose(V, FACING, S.set(0.6 + size, 0.25, 1)))
   }
 
   private shudder(b: Body, time: number, k = 1) {
@@ -356,7 +383,7 @@ export class Crowd {
   }
 
   private clear() {
-    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = 0
+    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = this.bars.count = 0
     for (const k of KINDS) this.puppets[k].clear()
   }
 
@@ -366,6 +393,7 @@ export class Crowd {
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = mesh.visible
     }
-    for (const mesh of [this.beams, this.crowns]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
+    this.bars.instanceColor!.needsUpdate = this.bars.count > 0
+    for (const mesh of [this.beams, this.crowns, this.bars]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
   }
 }

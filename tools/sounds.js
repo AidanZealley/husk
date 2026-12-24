@@ -151,7 +151,7 @@ export async function fight(canvas, film) {
   let id = 900
   const foe = (kind, r, d, more = {}) => {
     const p = there(h, r, d)
-    const f = { id: id++, group: 0, kind, ...p, vx: 0, vz: 0, facing: Math.atan2(h.x - p.x, h.z - p.z), hp: FOES[kind].hp, flash: 0, wait: 0.6, phase: r, action: { kind: 'move', t: 0 }, ...more }
+    const f = { id: id++, group: 0, kind, ...p, vx: 0, vz: 0, facing: Math.atan2(h.x - p.x, h.z - p.z), hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, wait: 0.6, phase: r, action: { kind: 'move', t: 0 }, ...more }
     run.foes.push(f)
   }
   const many = (kind, n, r, d, more) => { for (let i = 0; i < n; i++) foe(kind, r + (i % 4) * 0.75 - 1.1, d + Math.floor(i / 4) * 0.8 + (i % 2) * 0.3, more) }

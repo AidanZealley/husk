@@ -21,7 +21,7 @@ const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: n
 function hunt(area: Area, kind: FoeKind, from: Vec, to: Vec, elite?: true): Run {
   const run = newRun({ ...area, groups: [], exits: [], orbs: [] }, 1, tune)
   Object.assign(run.hero, to, { hp: 1e9 })
-  run.foes = [{ ...from, id: 1, group: 0, kind, elite, vx: 0, vz: 0, facing: 0, hp: 1e9, flash: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
+  run.foes = [{ ...from, id: 1, group: 0, kind, elite, vx: 0, vz: 0, facing: 0, hp: 1e9, full: 1e9, flash: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
   return run
 }
 

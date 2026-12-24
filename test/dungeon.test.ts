@@ -137,7 +137,7 @@ test('closing the page in the zone keeps what is beaten, and gives nothing back'
   // A fight that goes badly, then well, and is not over.
   const camp = run.area.groups.findIndex((_, i) => run.groups[i].kind === 'waiting')
   run.groups[camp] = { kind: 'awake', wave: 1 }
-  run.foes = [{ id: 100, group: camp, kind: 'brute', x: run.area.start.x, z: run.area.start.z, vx: 0, vz: 0, facing: 0, hp: 9, flash: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 } }]
+  run.foes = [{ id: 100, group: camp, kind: 'brute', x: run.area.start.x, z: run.area.start.z, vx: 0, vz: 0, facing: 0, hp: 9, full: 9, flash: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 } }]
   const from = { x: run.hero.x, z: run.hero.z }
   wait(run, 2 * STEP)
   run.hero.hp = 20

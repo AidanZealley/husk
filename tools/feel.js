@@ -39,7 +39,7 @@ class Take {
     this.run = newRun({ ...ARENAS.crypt }, 3, TUNE, classesOf(arms))
     this.run.groups[0].t = 1e9
     Object.assign(this.run.hero, { x, z, facing: Math.atan2(dx, dz), hp: 1e6 })
-    this.foes = foes.map(([a, s, kind = 'husk'], i) => ({ id: 900 + i, group: 0, kind, x: x + dx * a - dz * s, z: z + dz * a + dx * s, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp, flash: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 } }))
+    this.foes = foes.map(([a, s, kind = 'husk'], i) => ({ id: 900 + i, group: 0, kind, x: x + dx * a - dz * s, z: z + dz * a + dx * s, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp, full: hp, flash: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 } }))
     this.run.foes = this.foes.map((f) => ({ ...f }))
     this.view = { at: new THREE.Vector3(x + dx * ahead, close ? 1 : 0.8, z + dz * ahead), height: close || 13 }
     this.pipe.zoom(this.view.height)

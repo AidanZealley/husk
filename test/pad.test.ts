@@ -11,7 +11,7 @@ function hold(axes: number[], down: number[] = [], mapping = 'standard') {
   const pad = { connected: true, mapping, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) }
   Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad], configurable: true })
 }
-const foe = (x: number, z: number) => ({ id: 1, group: 0, kind: 'husk' as const, x, z, vx: 0, vz: 0, facing: 0, hp: 9, flash: 0, wait: 0, phase: 0, action: { kind: 'move' as const, t: 0 } })
+const foe = (x: number, z: number) => ({ id: 1, group: 0, kind: 'husk' as const, x, z, vx: 0, vz: 0, facing: 0, hp: 9, full: 9, flash: 0, wait: 0, phase: 0, action: { kind: 'move' as const, t: 0 } })
 
 test('a resting stick is still, a full push is whole, and half way is slower', () => {
   const pad = new Pad()

@@ -18,7 +18,7 @@ import { defaultTune } from '../src/sim/tune.ts'
 const tune = defaultTune()
 const LAYOUTS = Object.keys(DIVES) as DiveId[]
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
-const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, flash: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
+const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, full: 3, flash: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
 const items = (id: DiveId, seed: number) => DIVES[id].flatMap((area) => findsOf({ id, seed, grade: 'low' })[area.id])
 type Found = Extract<RunEvent, { type: 'find' }>
 

@@ -287,7 +287,7 @@ function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune
 }
 
 /** What the hero's gear multiplies a shot at this enemy by. */
-const shotPower = ({ hero }: Run, f: Foe) => hero.strength.gun * (f.hp < specOf(f).hp ? hero.strength.gunOnHurt : 1)
+const shotPower = ({ hero }: Run, f: Foe) => hero.strength.gun * (f.hp < f.full ? hero.strength.gunOnHurt : 1)
 
 function collectOrbs(run: Run, tune: Tune) {
   const h = run.hero
