@@ -4,7 +4,7 @@ import type { RunEvent } from '../../sim/run'
 import { crunch } from './crunch'
 import { CUES, cuesOf } from './cues'
 import { huge } from './huge'
-import { type Kit, record, type Tape } from './layers'
+import { type Kit, record, type Tapes } from './layers'
 import { thick } from './thick'
 
 export const KITS = { a: thick, b: crunch, c: huge }
@@ -21,7 +21,7 @@ export const sideOf = (at: Vec, hero: Vec) => Math.max(-1, Math.min(1, (at.x - h
 /** Full in the middle of the fight, and quieter from there. */
 const nearness = (at: Vec, hero: Vec) => 1 / (1 + (Math.max(0, Math.hypot(at.x - hero.x, at.z - hero.z) - 4) / 8) ** 2)
 
-/** Plays combat from a kit's tape. Each sound is three nodes, whatever went into making it. */
+/** Plays combat from a kit's tapes. Each sound is three nodes, whatever went into making it. */
 export class Combat {
   /** Swings, which a landing blow pushes aside, and everything else, which the room answers. */
   private air: GainNode
@@ -34,12 +34,12 @@ export class Combat {
   }
 
   /** `bed` is the loudness of the drone, which dips under heavy blows. */
-  private constructor(private ctx: BaseAudioContext, private kit: Kit, private tape: Tape, out: AudioNode, private bed: AudioParam) {
+  private constructor(private ctx: BaseAudioContext, private kit: Kit, private tapes: Tapes, out: AudioNode, private bed: AudioParam) {
     this.air = ctx.createGain()
     this.hard = ctx.createGain()
     // Only a pile-up reaches this. It lets the first instant through, because that is where the weight is.
     const squash = ctx.createDynamicsCompressor()
-    squash.threshold.value = -9
+    squash.threshold.value = -7
     squash.knee.value = 6
     squash.ratio.value = 5
     squash.attack.value = 0.008
@@ -135,11 +135,11 @@ export class Combat {
       out.source.stop(now + 0.04)
       this.playing.splice(this.playing.indexOf(out), 1)
     }
-    const takes = this.tape.takes.get(id)!
+    const takes = this.tapes.get(id)!
     const take = takes[Math.floor(Math.random() * takes.length)]
     const speed = pitch * (0.97 + Math.random() * 0.06)
     const source = c.createBufferSource()
-    source.buffer = this.tape.sound
+    source.buffer = take.sound
     source.playbackRate.value = speed
     const gain = c.createGain()
     gain.gain.value = loud

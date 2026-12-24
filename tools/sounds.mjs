@@ -1,6 +1,6 @@
 // Renders the game's sounds to files and measures them, because nobody can listen on this machine. Needs no build.
 // Usage: pnpm sounds table [now,a,b,c]        every blow alone: peak, punch, where its energy is, how it starts and rings
-//        pnpm sounds crowd                    twenty busy seconds: clipping, whether warnings can be heard, and what it costs
+//        pnpm sounds crowd                    forty busy seconds: clipping, whether warnings can be heard, and what it costs
 //        pnpm sounds fight <folder> [ffmpeg]  one fight as combat-now.wav and so on, equally loud, and as films if given an ffmpeg with x264
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
@@ -54,28 +54,16 @@ if (what === 'table') {
 }
 
 if (what === 'crowd') {
-  const page = await open()
-  for (const id of ['a', 'b', 'c']) { const b = await page.evaluate((id) => sounds.bake(id), id); console.log(`${id}: made ${b.seconds.toFixed(0)} s of sound in ${b.all.toFixed(0)} ms, ${b.page.toFixed(0)} ms of it on the page's own thread`) }
-  const r = await page.evaluate(async (ids) => {
-    const { script, seconds } = sounds.crowd()
-    const most = Math.max(...script.map((s) => s.events.length))
-    const warns = script.flatMap((s) => (s.events.some((e) => e.type === 'windup') ? [s.t] : []))
-    const out = []
-    for (const id of ids) {
-      const full = await sounds.render(id, script, seconds, { timed: true })
-      // The same fight with only its warnings, and with everything but, to see how far each warning stands out.
-      const only = await sounds.render(id, script.map((s) => ({ ...s, events: s.events.filter((e) => e.type === 'windup') })), seconds, { drone: false })
-      const rest = await sounds.render(id, script.map((s) => ({ ...s, events: s.events.filter((e) => e.type !== 'windup') })), seconds)
-      const clipped = [full.left, full.right].reduce((k, d) => k + d.reduce((n, v) => n + (Math.abs(v) >= 0.999 ? 1 : 0), 0), 0)
-      const clear = warns.map((t) => sounds.clear([only.left, only.right], [rest.left, rest.right], t))
-      const ms = full.ms.sort((a, b) => a - b)
-      const m = sounds.measure([full.left, full.right])
-      out.push({ id, loud: sounds.loudness([full.left, full.right]), peak: m.peak, low: m.low, body: m.body, clipped, clear: clear.sort((a, b) => a - b), mean: ms.reduce((a, b) => a + b, 0) / ms.length, top: ms.at(-1), p95: ms[Math.floor(ms.length * 0.95)], load: full.took / seconds / 10, buried: clear.filter((d) => d < 0).length })
-    }
-    return { out, most, warns: warns.length }
-  }, ALL)
-  console.log(`most events in one frame ${r.most}, ${r.warns} moments with a warning`)
-  for (const o of r.out) console.log(`${o.id}: ${n(o.loud, 1)} LUFS, peak ${n(o.peak, 1)} dB, ${o.clipped} samples clipped, ${n(o.low * 100)}% below 90 Hz, ${n(o.body * 100)}% in 90 to 300 | warnings stand out by ${n(o.clear[Math.floor(o.clear.length / 2)], 1)} dB in the middle case, ${o.buried} buried | page ${o.mean.toFixed(2)} ms a call, p95 ${o.p95.toFixed(2)}, worst ${o.top.toFixed(2)} | audio thread ${o.load.toFixed(1)}%`)
+  const alone = await open()
+  for (const id of ['a', 'b', 'c']) { const b = await alone.evaluate((id) => sounds.bake(id), id); console.log(`${id}: made ${b.seconds.toFixed(0)} s of sound in ${b.all.toFixed(0)} ms, holding the page up for ${b.worst.toFixed(0)} ms at most`) }
+  // What it costs is timed one kit at a time, and the rest is measured on a page each.
+  const costs = []
+  for (const id of ALL) costs.push(await alone.evaluate((id) => sounds.cost(id), id))
+  await Promise.all(ALL.map(async (id, i) => {
+    const o = await (await open()).evaluate((id) => sounds.clarity(id), id)
+    const c = costs[i]
+    console.log(`${id}: ${n(o.loud, 1)} LUFS, peak ${n(o.peak, 1)} dB, ${o.clipped} samples clipped, ${n(o.low * 100)}% below 90 Hz, ${n(o.body * 100)}% in 90 to 300 | ${o.warns} warnings, standing out by ${n(o.middle, 1)} dB in the middle case, ${o.buried} buried | page ${c.mean.toFixed(2)} ms a call, p95 ${c.p95.toFixed(2)}, worst ${c.top.toFixed(2)} | audio thread ${c.load.toFixed(1)}%`)
+  }))
 }
 
 if (what === 'fight') {
@@ -86,7 +74,7 @@ if (what === 'fight') {
   const run = (extra) => { const p = spawn(ffmpeg, ['-v', 'error', '-y', ...extra], { stdio: ['pipe', 'inherit', 'inherit'] }); return { p, done: new Promise((ok) => p.once('close', ok)) } }
   const film = ffmpeg && run(['-f', 'mjpeg', '-r', '60', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-preset', 'fast', silent])
   await page.exposeFunction('take', async (jpg) => { if (!film.p.stdin.write(Buffer.from(jpg.split(',')[1], 'base64'))) await new Promise((go) => film.p.stdin.once('drain', go)) })
-  const { script, seconds } = await page.evaluate((films) => sounds.fight(document.querySelector('canvas'), films && ((c) => take(c.toDataURL('image/jpeg', 0.92)))), !!film)
+  const { script, seconds } = await page.evaluate((films) => sounds.fight(document.querySelector('canvas'), films ? (c) => take(c.toDataURL('image/jpeg', 0.92)) : undefined), !!film)
   if (film) { film.p.stdin.end(); await film.done }
   const tally = {}
   for (const s of script) for (const e of s.events) { const k = e.blow ? `${e.type}-${e.blow}` : e.type; tally[k] = (tally[k] ?? 0) + 1 }

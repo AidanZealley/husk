@@ -149,10 +149,15 @@ export class Sound {
       this.to = this.out
       // Which side a warning comes from is worth knowing.
       if (kit && e.type === 'windup') {
+        // Blows are thicker than they were, so warnings step forward too.
+        const lift = this.ctx.createGain()
+        lift.gain.value = 1.8
         const side = this.ctx.createStereoPanner()
+        // In stereo already, or the middle would come out quieter than it went in.
+        side.channelCountMode = 'explicit'
         side.pan.value = sideOf(e, hero) * 0.75
-        side.connect(this.out)
-        this.to = side
+        lift.connect(side).connect(this.out)
+        this.to = lift
       }
       const v = 0.92 + Math.random() * 0.16
       switch (name) {

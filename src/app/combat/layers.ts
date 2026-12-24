@@ -55,25 +55,45 @@ export type Kit = {
   cry(o: Cry): Voice
 }
 
-/** Where one sound lies on the tape. */
-export type Take = { at: number; length: number }
-export type Tape = { sound: AudioBuffer; takes: Map<string, Take[]> }
+/** One version of a sound, and where it lies among the others of its kind. */
+export type Take = { sound: AudioBuffer; at: number; length: number }
+export type Tapes = Map<string, Take[]>
 
 const lengthOf = ({ after = 0, attack = 0.001, hold = 0, fall }: Layer) => after + attack + hold + fall * 6.5
 
 const curve = (f: (x: number) => number) => Float32Array.from({ length: 2049 }, (_, i) => f(i / 1024 - 1))
+/** Only worked out the first time it is asked for. */
+const once = <K, V>(make: (k: K) => V) => {
+  const made = new Map<K, V>()
+  return (k: K) => { if (!made.has(k)) made.set(k, make(k)); return made.get(k)! }
+}
 /** Bends more one way than the other, which adds the overtones that let a small speaker suggest a low note. */
-const bend = (heat: number) => curve((x) => (Math.tanh(heat * x * 1.6 + 0.35) - Math.tanh(0.35)) * 0.72)
+const bend = once((heat: number) => curve((x) => (Math.tanh(heat * x * 1.6 + 0.35) - Math.tanh(0.35)) * 0.72))
+/** A second of each kind of noise. */
+const noises = once((rate: number) => {
+  const loop = (value: () => number) => {
+    const sound = new AudioBuffer({ length: rate, sampleRate: rate })
+    const d = sound.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = value()
+    return sound
+  }
+  return { white: loop(() => Math.random() * 2 - 1), coarse: loop(() => (Math.random() < 0.5 ? -1 : 1)) }
+})
 
 /**
- * Plays every sound once, end to end, onto one tape. The browser does it away from the page's own thread, and faster than it
- * could be heard. In a fight a sound is then a stretch of the tape, however many layers went into it.
+ * Plays each sound onto a tape of its own, one after another. The browser does it away from the page's own thread, and faster than
+ * it could be heard. In a fight a sound is then a stretch of tape, however many layers went into it.
  */
-export async function record(kit: Kit, cues: Record<string, Cue>): Promise<Tape> {
-  const takes = new Map<string, Take[]>()
+export async function record(kit: Kit, cues: Record<string, Cue>): Promise<Tapes> {
+  const tapes: Tapes = new Map()
+  for (const [id, cue] of Object.entries(cues)) tapes.set(id, await tape(kit, cue))
+  return tapes
+}
+
+async function tape(kit: Kit, cue: Cue): Promise<Take[]> {
   const jobs: { at: number; vary: number; after: number; voice: Voice }[] = []
   let end = 0
-  for (const [id, cue] of Object.entries(cues)) takes.set(id, Array.from({ length: cue.takes ?? 2 }, () => {
+  const takes = Array.from({ length: cue.takes ?? 2 }, () => {
     const parts = cue.parts(kit)
     const length = Math.max(...parts.flatMap(([voice, after = 0]) => voice.layers.map((l) => after + lengthOf(l))))
     const at = end
@@ -81,17 +101,10 @@ export async function record(kit: Kit, cues: Record<string, Cue>): Promise<Tape>
     for (const [voice, after = 0] of parts) jobs.push({ at, vary, after, voice })
     end += length + 0.03
     return { at, length }
-  }))
+  })
 
   const c = new OfflineAudioContext(1, Math.ceil(end * kit.rate), kit.rate)
-  const loop = (value: () => number) => {
-    const b = c.createBuffer(1, kit.rate, kit.rate)
-    const d = b.getChannelData(0)
-    for (let i = 0; i < d.length; i++) d[i] = value()
-    return b
-  }
-  const white = loop(() => Math.random() * 2 - 1)
-  const coarse = loop(() => (Math.random() < 0.5 ? -1 : 1))
+  const { white, coarse } = noises(kit.rate)
   const out = c.createWaveShaper()
   if (kit.steps) out.curve = curve((x) => Math.round(x * kit.steps!) / kit.steps!)
   // Uneven distortion leaves a constant push behind, which would click.
@@ -99,12 +112,10 @@ export async function record(kit: Kit, cues: Record<string, Cue>): Promise<Tape>
   level.type = 'highpass'
   level.frequency.value = 28
   out.connect(level).connect(c.destination)
-  const curves = new Map<number, Float32Array<ArrayBuffer>>()
 
   for (const { at, vary, after, voice } of jobs) {
     const hot = c.createWaveShaper()
-    if (!curves.has(voice.heat)) curves.set(voice.heat, bend(voice.heat))
-    hot.curve = curves.get(voice.heat)!
+    hot.curve = bend(voice.heat)
     hot.connect(out)
     for (const l of voice.layers) {
       const t = at + after + (l.after ?? 0)
@@ -152,5 +163,6 @@ export async function record(kit: Kit, cues: Record<string, Cue>): Promise<Tape>
       s.stop(stop)
     }
   }
-  return { sound: await c.startRendering(), takes }
+  const sound = await c.startRendering()
+  return takes.map((take) => ({ ...take, sound }))
 }

@@ -9,20 +9,24 @@ export const crunch: Kit = {
   level: 1,
   dip: 0.45,
   blow: ({ weight: w, note, edge, rubble }) => ({
-    heat: 2.4 + w * 2,
+    heat: 2 + w * 1.8,
     layers: [
-      { make: 'square', from: note * 4, to: note * 0.95, glide: 0.05 + w * 0.04, level: 0.6, hold: 0.03 + w * 0.06, fall: 0.02 + w * 0.03 },
-      { make: 'square', from: note * 2.02, to: note * 1.42, glide: 0.09, level: 0.3, hold: 0.03 + w * 0.05, fall: 0.02 + w * 0.02 },
-      { make: 'grit', from: 5200, to: 1500, glide: 0.05 + w * 0.05, level: 0.65 * edge, hold: 0.012 + w * 0.012, fall: 0.012 + w * 0.012 },
-      { make: 'grit', from: 1300, to: 420, glide: 0.14, level: 0.26 * rubble, after: 0.045, hold: 0.03 + rubble * 0.05, fall: 0.022 + w * 0.02 },
+      // One full-width burst, louder than all that follows, then the pitch falls out from under it.
+      { make: 'grit', from: 5500, to: 2600, glide: 0.02, level: 0.75 * (0.4 + edge * 0.6), hold: 0.009, fall: 0.003, clean: true },
+      { make: 'square', from: note * 4, to: note * 0.95, glide: 0.05 + w * 0.04, level: 0.52, hold: 0.022 + w * 0.045, fall: 0.012 + w * 0.016 },
+      { make: 'square', from: note * 2.02, to: note * 1.42, glide: 0.09, level: 0.26, hold: 0.02 + w * 0.04, fall: 0.012 + w * 0.012 },
+      { make: 'grit', from: 4200, to: 1300, glide: 0.05 + w * 0.05, level: 0.42 * edge, hold: 0.016 + w * 0.012, fall: 0.012 + w * 0.01 },
+      { make: 'grit', from: 1300, to: 420, glide: 0.14, level: 0.13 * rubble, after: 0.05, hold: 0.02 + rubble * 0.04, fall: 0.012 + w * 0.012, clean: true },
     ],
   }),
   boom: ({ note, size, edge }) => ({
-    heat: 4,
+    heat: 3.4,
     layers: [
-      { make: 'square', from: note * 5, to: note, glide: 0.11 * size, level: 0.6, hold: 0.12 * size, fall: 0.05 * size },
-      { make: 'triangle', from: note * 2.5, to: note * 0.9, glide: 0.08, level: 0.8, hold: 0.13 * size, fall: 0.06 * size },
-      { make: 'grit', from: 5500, to: 380, glide: 0.3 * size, level: 0.6 + edge * 0.15, hold: 0.09 * size, fall: 0.07 * size },
+      { make: 'grit', from: 5500, to: 2200, glide: 0.03, level: 0.5 + 0.25 * edge, hold: 0.014, fall: 0.004, clean: true },
+      { make: 'square', from: note * 5, to: note, glide: 0.11 * size, level: 0.5, hold: 0.08 * size, fall: 0.03 * size },
+      { make: 'triangle', from: note * 2.5, to: note * 1.02, glide: 0.08, level: 0.7, hold: 0.085 * size, fall: 0.036 * size },
+      { make: 'grit', from: 5000, to: 380, glide: 0.26 * size, level: 0.5 + edge * 0.1, hold: 0.05 * size, fall: 0.045 * size },
+      { make: 'grit', from: 900, to: 300, glide: 0.2 * size, level: 0.16, after: 0.12 * size, hold: 0.1 * size, fall: 0.03 * size, clean: true },
     ],
   }),
   air: ({ from, to, crest, tail }) => ({

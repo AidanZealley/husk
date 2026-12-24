@@ -98,9 +98,9 @@ export function measure(channels) {
   const mono = channels[0].map((v, i) => (v + channels[1][i]) / 2)
   const all = band(mono, 0, 0)
   const small = channels.map(laptop)
-  // How loud it is from one 2 ms to the next.
+  // How loud it is, every 2 ms, over 10 ms, so that single waves of a low note do not count as swells.
   const n = Math.round(0.002 * RATE)
-  const env = Array.from({ length: Math.floor(mono.length / n) }, (_, i) => Math.sqrt(energy(mono, i * n, i * n + n) / n))
+  const env = Array.from({ length: Math.floor(mono.length / n) - 4 }, (_, i) => Math.sqrt(energy(mono, i * n, i * n + n * 5) / n))
   const top = Math.max(...env)
   const first = env.findIndex((v) => v > top * 0.02)
   const ring = (db) => (env.findLastIndex((v) => v > top * 10 ** (-db / 20)) - first) * 2
@@ -202,7 +202,7 @@ export async function fight(canvas, film) {
 }
 
 /** A bot in the thick of it, for what a crowd costs and whether it stays clear. */
-export function crowd(seconds = 20, seed = 5) {
+export function crowd(seconds = 40, seed = 5) {
   const tune = defaultTune()
   const run = newRun(ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar' })
   run.groups[0].wave = 11
@@ -217,11 +217,15 @@ export function crowd(seconds = 20, seed = 5) {
 }
 
 export async function bake(id) {
+  // What each sound holds the page up for, seen from outside: how late a timer that should fire at once is.
+  let [last, worst, done] = [performance.now(), 0, false]
+  const beat = new MessageChannel()
+  beat.port1.onmessage = () => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (!done) beat.port2.postMessage(0) }
+  beat.port2.postMessage(0)
   const from = performance.now()
-  const wait = record(KITS[id], CUES)
-  const page = performance.now() - from
-  const { sound } = await wait
-  return { page, all: performance.now() - from, seconds: sound.duration }
+  const tapes = await record(KITS[id], CUES)
+  done = true
+  return { worst, all: performance.now() - from, seconds: [...tapes.values()].reduce((s, [{ sound }]) => s + sound.duration, 0) }
 }
 export { CUES, KITS }
 /** 16-bit samples of both ears, side by side, as text to hand out of the page. */
@@ -244,4 +248,26 @@ export function clear(warn, rest, t) {
     // Too quiet to hear at all does not count as standing out.
     return DB(w / (to - from)) < -62 ? -99 : DB(w) - DB(r)
   }))
+}
+
+/** What the crowd costs: the page's time for each call, and the share of one core the audio thread needs. */
+export async function cost(id) {
+  const { script, seconds } = crowd()
+  const { ms, took } = await render(id, script, seconds, { timed: true })
+  ms.sort((a, b) => a - b)
+  return { mean: ms.reduce((a, b) => a + b, 0) / ms.length, p95: ms[Math.floor(ms.length * 0.95)], top: ms.at(-1), load: took / seconds / 10 }
+}
+/** Whether the crowd clips, and whether its warnings can still be heard. */
+export async function clarity(id) {
+  const { script, seconds } = crowd()
+  const isWarning = (e) => e.type === 'windup'
+  const some = (keep) => script.map((s) => ({ ...s, events: s.events.filter(keep) }))
+  const full = await render(id, script, seconds)
+  // The same fight with only its warnings, and with everything but.
+  const only = await render(id, some(isWarning), seconds, { drone: false })
+  const rest = await render(id, some((e) => !isWarning(e)), seconds)
+  const both = [full.left, full.right]
+  const stand = script.flatMap((s) => (s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
+  const { peak, low, body } = measure(both)
+  return { peak, low, body, loud: loudness(both), clipped: both.reduce((k, d) => k + d.reduce((n, v) => n + (Math.abs(v) >= 0.999 ? 1 : 0), 0), 0), warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
 }
