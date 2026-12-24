@@ -68,6 +68,8 @@ export type Ready = {
   /** Seconds from one leg to the other and back, and how far the weight goes, at ease and with enemies near. */
   beat: [number, number]
   reach: [number, number]
+  /** Seconds to a breath, and what one adds at its fullest and takes away at its emptiest. */
+  breath?: [number, Partial<Pose>]
   /** Where the weapon goes while the left hand is busy with the gun, for one that is stood with in both. */
   spare?: Partial<Pose>
 }

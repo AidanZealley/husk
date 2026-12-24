@@ -7,12 +7,15 @@ import { GUNS } from '../sim/weapons'
 import { decal } from './materials'
 import { UNREFLECTED } from './pipeline'
 import { mix } from './rig'
+import { astray, lobHeight } from './flights'
 import { MUZZLE } from './swings'
 import { R, U } from './view'
 
 const SEGMENTS = 32
 /** Half the width of the arc's strip, which its glow fades out within. */
 const HALF = 0.5
+/** Where the lance starts and ends, ahead of the hero. */
+const LANCE = [1, 7.6]
 const BLAST = GUNS.mortar.blast!
 
 /** Turns `f`, the distance inside a bright shape, into light with a dark rim, over the soft glow already in `o`. */
@@ -66,29 +69,37 @@ export class Sight {
       vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
   }
 
-  /** For whoever is aiming, which is only ever the player. */
-  draw({ area }: Run, hero: Hero, aim: Vec | null) {
+  /** For whoever is aiming, which is only ever the player. It starts at `barrel` once the gun is up, and where that would be until then. */
+  draw({ area }: Run, hero: Hero, aim: Vec | null, barrel: THREE.Vector3, drawn: number) {
     this.group.visible = !!aim
     if (!aim) return
     const facing = Math.atan2(aim.x - hero.x, aim.z - hero.z)
     const lob = !!GUNS[hero.loadout.gun].blast
     this.lance.visible = !lob
     this.arc.visible = this.zone.visible = lob
-    if (lob) return this.bend(area, hero, facing, aim)
+    const [s, c] = [Math.sin(facing), Math.cos(facing)]
+    const from = new THREE.Vector3(hero.x + s, MUZZLE, hero.z + c).lerp(barrel, drawn)
+    if (lob) return this.bend(area, hero, facing, aim, from)
     // At the height shots fly, so on screen they run along it.
-    this.lance.position.set(hero.x, MUZZLE, hero.z)
-    this.lance.rotation.y = facing
+    const to = new THREE.Vector3(hero.x + s * LANCE[1], MUZZLE, hero.z + c * LANCE[1])
+    const long = to.distanceTo(from) / (LANCE[1] - LANCE[0])
+    this.lance.scale.z = long
+    this.lance.lookAt(to.sub(from).add(this.lance.position.set(0, 0, 0)))
+    this.lance.position.copy(from).addScaledVector(to.normalize(), -LANCE[0] * long)
   }
 
-  private bend(area: Area, hero: Hero, facing: number, aim: Vec) {
+  private bend(area: Area, hero: Hero, facing: number, aim: Vec, from: THREE.Vector3) {
     const land = landing(hero, facing, aim, area)
     this.zone.position.set(land.x, 0.2, land.z)
     this.zone.rotation.y = facing
     const { muzzle } = GUNS.mortar
     const [x, z] = [hero.x + Math.sin(facing) * muzzle, hero.z + Math.cos(facing) * muzzle]
+    // The shell joins its path the same way, in `Flights`.
+    const off = from.clone().sub(new THREE.Vector3(x, lobHeight(0), z))
+    const far = Math.hypot(land.x - x, land.z - z)
     const path = Array.from({ length: SEGMENTS + 1 }, (_, i) => {
       const k = i / SEGMENTS
-      return new THREE.Vector3(mix(x, land.x, k), lobHeight(k), mix(z, land.z, k))
+      return new THREE.Vector3(mix(x, land.x, k), lobHeight(k), mix(z, land.z, k)).addScaledVector(off, astray(k * far))
     })
     const spots = this.arc.geometry.attributes.position as THREE.BufferAttribute
     const [way, out] = [new THREE.Vector3(), new THREE.Vector3()]
@@ -104,6 +115,3 @@ export class Sight {
     spots.needsUpdate = true
   }
 }
-
-/** How high a shell is, from 0 as it leaves the mortar to 1 as it lands. */
-export const lobHeight = (k: number) => MUZZLE * (1 - k) + 7 * k * (1 - k)

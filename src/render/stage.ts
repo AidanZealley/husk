@@ -14,16 +14,18 @@ import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
+import { type Fired, Flights } from './flights'
 import { type Pipeline, PLAY_HEIGHT } from './pipeline'
 import { mix } from './rig'
 import { lit, newLit } from './temper'
-import { lobHeight, Sight } from './sight'
-import { MUZZLE } from './swings'
+import { Sight } from './sight'
 import { threatTo } from './threat'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
 type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
+/** How long a plain bolt is. */
+const BOLT = 0.8
 /** How each gun's shot stretches the same plain bolt. */
 const SHELL: Record<GunId, THREE.Vector3> = { pistol: new THREE.Vector3(1, 1, 1), piercer: new THREE.Vector3(0.9, 0.9, 2.4), mortar: new THREE.Vector3(3, 3, 0.55) }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
@@ -89,6 +91,7 @@ export class Stage {
    */
   private deaths = 0
   private sight: Sight
+  private flights = new Flights()
   /** How strongly the effect being shown shakes the view: fully for what the player does or is near, and not at all for the rest. */
   private loud = 1
 
@@ -132,7 +135,7 @@ export class Stage {
       this.scene.add(im)
       return im
     }
-    this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon('#ffffff', 3), 40)
+    this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, BOLT), neon('#ffffff', 3), 40)
     this.bolts.setColorAt(0, new THREE.Color())
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40 * heroes)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
@@ -185,6 +188,7 @@ export class Stage {
     this.built.shift.enter(area)
     this.focus.set(hero.x, 0, hero.z)
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
+    this.flights.clear()
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -254,6 +258,7 @@ export class Stage {
   }
 
   show(events: RunEvent[]) {
+    this.flights.hear(events)
     const { foe } = this.world
     for (const now of events) {
       // A boss is so big that whatever happens to its middle is out of sight, so blows show where they meet it.
@@ -370,17 +375,7 @@ export class Stage {
         this.light(e.x, e.z, color, 40)
         this.jolt(0.3)
       }
-      else if (e.type === 'shot') {
-        const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)]
-        // Bigger guns flash wider, throw more out ahead and shove the view back.
-        const size = { pistol: 0, piercer: 1, mortar: 2 }[e.gun]
-        this.burst(e.x, MUZZLE, e.z, 2 + size * size * 2, bolt, 2 + size, dx * size * 0.8, dz * size * 0.8, 0.1 + size * 0.02)
-        if (size) this.next(this.slashes, e.x, MUZZLE, e.z, 0.3 + size * 0.25, bolt, Math.atan2(-(dx + dz) * 0.55, dx - dz))
-        if (size === 2) this.burst(e.x - dx * 2, 1.2, e.z - dz * 2, 10, this.world.dust, 3, -dx, -dz, 0.18)
-        this.light(e.x, e.z, bolt, 12 + size * 7)
-        this.jolt(0.03 + size * 0.05)
-        this.shove(-dx, -dz, size * 0.12)
-      } else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
+      else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
       else if ((e.type === 'drop' || e.type === 'find') && e.prize) {
         for (const size of [5.5, 3.4]) this.ring(e.x, e.z, size, FOUND)
         this.burst(e.x, 0.3, e.z, 40, FOUND, 8)
@@ -390,6 +385,21 @@ export class Stage {
       else if (e.type === 'find') { this.burst(e.x, 1.1, e.z, 16, FOUND, 3.4); this.ring(e.x, e.z, 1.3, FOUND); this.light(e.x, e.z, FOUND, 16) }
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
     }
+  }
+
+  /** The flash of a shot, at the end of the barrel it leaves. This waits for the picture, because until then nobody knows where that is. */
+  private flare(e: Fired, at: THREE.Vector3) {
+    this.loud = e.hero === this.me ? 1 : 0
+    const bolt = glowsOf(this.players[e.hero].kit.arms).gun
+    const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)]
+    // Bigger guns flash wider, throw more out ahead and shove the view back.
+    const size = { pistol: 0, piercer: 1, mortar: 2 }[e.gun]
+    this.burst(at.x, at.y, at.z, 2 + size * size * 2, bolt, 2 + size, dx * size * 0.8, dz * size * 0.8, 0.1 + size * 0.02)
+    if (size) this.next(this.slashes, at.x, at.y, at.z, 0.3 + size * 0.25, bolt, Math.atan2(-(dx + dz) * 0.55, dx - dz))
+    if (size === 2) this.burst(e.x - dx * 2, 1.2, e.z - dz * 2, 10, this.world.dust, 3, -dx, -dz, 0.18)
+    this.light(at.x, at.z, bolt, 12 + size * 7)
+    this.jolt(0.03 + size * 0.05)
+    this.shove(-dx, -dz, size * 0.12)
   }
 
   /** A boss's blow meets the floor. */
@@ -448,7 +458,7 @@ export class Stage {
       p.view.wear(look, arms, opts.build)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
     })
-    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null)
+    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {
@@ -482,22 +492,21 @@ export class Stage {
       for (let i = 0; i < im.count; i++) { place(list[i]); im.setMatrixAt(i, m) }
       im.visible = im.instanceMatrix.needsUpdate = im.count > 0
     }
-    const glow = (s: Shot) => glowsOf(this.players[s.by ?? this.me].kit.arms).gun
-    const bolts = run.shots.filter((s) => s.from !== 'foe')
-    fill(this.bolts, bolts, (s) => {
-      const gun = s.from as GunId
-      const at = new THREE.Vector3(s.x, MUZZLE, s.z)
-      q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz))
-      if (GUNS[gun].blast) {
-        // A lob always lands as its time runs out, so the arc can be read from what is left.
-        const k = 1 - s.life / GUNS[gun].life
-        at.y = lobHeight(k)
-        q.multiply(spin.setFromAxisAngle(right, k * 9))
-        if (dt) this.burst(at.x, at.y, at.z, 1, glow(s), 0.6, 0, 0, 0.14)
+    const { flights, fired } = this.flights.draw(run, dt, (i) => this.players[i].view.barrel(new THREE.Vector3()))
+    for (const e of fired) this.flare(e, this.players[e.hero].view.barrel(new THREE.Vector3()))
+    const ahead = new THREE.Vector3(0, 0, 1)
+    const glow = (by: number) => glowsOf(this.players[by].kit.arms).gun
+    fill(this.bolts, flights, ({ gun, by, at, way, long, hit, k }) => {
+      q.setFromUnitVectors(ahead, way.clone().normalize())
+      const shell = SHELL[gun].clone()
+      if (k === undefined) shell.z = hit ? long / BOLT : Math.min(shell.z, long / BOLT)
+      if (k !== undefined) {
+        q.setFromAxisAngle(up, Math.atan2(way.x, way.z)).multiply(spin.setFromAxisAngle(right, k * 9))
+        if (dt) this.burst(at.x, at.y, at.z, 1, glow(by), 0.6, 0, 0, 0.14)
       }
-      m.compose(at, q, SHELL[gun])
+      m.compose(at, q, shell)
     })
-    for (let i = 0; i < this.bolts.count; i++) this.bolts.setColorAt(i, C.set(glow(bolts[i])))
+    for (let i = 0; i < this.bolts.count; i++) this.bolts.setColorAt(i, C.set(glow(flights[i].by)))
     this.bolts.instanceColor!.needsUpdate = this.bolts.count > 0
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
     fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
