@@ -13,7 +13,7 @@ const CLOSE = 4.9
 
 /** The hero on show: alone on the floor of the current arena, turning slowly until dragged. */
 export class Armoury {
-  private facing = 0.9
+  facing = 0.9
   private held = false
 
   constructor(canvas: HTMLCanvasElement) {

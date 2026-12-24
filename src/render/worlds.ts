@@ -52,7 +52,7 @@ const reliquary: World = {
     palette: hex(`05050d 0b0a1a 13112b 1d1940 2a2459 3b3378 5048a0 746ccb a7a3ea
       071b29 0c3142 124d5e 1a7684 2bb8b8 7df3e3 d8fff4 240b2b 45124a 781c6c b82a86 f5479b ff9ac8 ffe0ee
       351a1d 6b2e2a ae5430 ef963f ffdc8e 20222f 383c56 5d6485 97a2c0 e2e9f6`),
-    sky: '#07061a', exposure: 1.3, bloom: 0.85, dither: 0.028, vignette: 0.55, rays: { color: '#3a2a7a', strength: 0.12 },
+    sky: '#07061a', exposure: 1.3, bloom: 0.85, dither: 0.028, vignette: 0.55, rays: { color: '#3a2a7a', strength: 0.12 }, rim: '#ffd9a8',
   },
   foe: { color: '#94266e', glow: '#ff3d8a' },
   motes: { color: '#7fd8ff', rise: -9 },
@@ -172,7 +172,7 @@ const crypt: World = {
   look: {
     palette: hex(`08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 2a0e1a 4b1522 74222a a2382c d3562d f38335 ffb24c ffdb7c fff7d2
       2b1b27 452a33 673f42 91594c bc8362 e2b58c 14213c 22395a 38597c 5f8ba3 a6d0d0 2f86a8 4fc9ea d4f8ff 5f2f96 a45cf0 e6bcff`),
-    sky: '#0a0716', exposure: 1.3, bloom: 0.85, dither: 0.04, vignette: 0.65, rays: { color: '#3b4c92', strength: 0.1 },
+    sky: '#0a0716', exposure: 1.3, bloom: 0.85, dither: 0.04, vignette: 0.65, rays: { color: '#3b4c92', strength: 0.1 }, rim: '#8fc4ff',
   },
   foe: { color: '#938abf', glow: '#b06cff' },
   motes: { color: '#ff9a3c', rise: 0.9 },
@@ -288,7 +288,7 @@ const wilds: World = {
   look: {
     palette: hex(`040810 08131f 0d2130 133243 1b495a 2a6878 4c919b 86c0bf cdeedc 0a221f 0f382b 185334 2a7539 529a3c 90bf48 d5e276
       1c182e 2e2849 473e69 6a6190 9b95bb d2d0e2 5d2f92 a259d8 eaa5ff 4a2229 8c4036 d6744a ffbf78 fff0c0 2fe0d8 c9fff6`),
-    sky: '#0f2a3a', exposure: 1.35, bloom: 0.75, dither: 0.022, vignette: 0.5, rays: { color: '#5fb8b4', strength: 0.26 },
+    sky: '#0f2a3a', exposure: 1.35, bloom: 0.75, dither: 0.022, vignette: 0.5, rays: { color: '#5fb8b4', strength: 0.26 }, rim: '#d9d2a4',
   },
   foe: { color: '#7d7699', glow: '#ff5a3c' },
   motes: { color: '#d6ff9a', rise: 0.18 },

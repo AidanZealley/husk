@@ -1,0 +1,2 @@
+# Every thread adds a line at the top, so keep both sides instead of conflicting.
+src/app/news.ts merge=union

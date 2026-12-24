@@ -1,4 +1,5 @@
 import '@fontsource/jersey-10/latin.css'
+import { SETS } from '../render/gear'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { type ArenaId, ARENAS } from '../sim/arenas'
@@ -163,6 +164,21 @@ function film(input: Input, seconds: number, fresh = false) {
     if (i % 2 || i === n - 1) draw(n === 1 ? STEP : STEP * 2)
   }
 }
+/** Draws the hero on show for a few frames, long enough for the cloak to settle, for tools/gear.mjs. */
+function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facing: number, close: boolean, doing: Partial<Run['hero']> = {}) {
+  Object.assign(settings, gear)
+  const view = armoury.view(0, close)
+  pipe.zoom(view.height)
+  stage.focus.copy(view.at)
+  for (let i = 0; i < 8; i++) {
+    armoury.facing = facing
+    const still = armoury.run(settings.loadout, 0)
+    // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
+    if (!i) still.hero.x += 50
+    Object.assign(still.hero, doing)
+    stage.draw(still, 0.05, { x: 0, y: 0 }, { look: settings.look, warning: 1, shake: 0, reach: 1, view })
+  }
+}
 if (!location.search.includes('film')) requestAnimationFrame(frame)
 
 // An open tab learns about new builds without interrupting play.
@@ -172,4 +188,4 @@ setInterval(async () => {
 }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, themes: Object.keys(SETS), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

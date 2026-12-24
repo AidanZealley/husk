@@ -1,32 +1,6 @@
 import * as THREE from 'three'
-import type { GunId, Loadout, WeaponId } from '../sim/weapons'
-import { neon, toon } from './materials'
-import { box, cyl, part } from './parts'
-
-/** Lengths of the hero's limb bones. Limb joints point along +Z, from the joint to the next one. */
-export const [THIGH, SHIN, UPPER, FORE] = [0.5, 0.52, 0.36, 0.36]
-
-export const JOINTS = ['hips', 'chest', 'head', 'hand', 'gun', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'upperL', 'upperR', 'foreL', 'foreR'] as const
-/**
- * Where gear hangs. The torso joints are upright, with +Z the way the hero faces and +X the hero's left.
- * The right hand holds the weapon and the left holds the gun, both pointing along +Z.
- */
-export type Joints = Record<(typeof JOINTS)[number], THREE.Group> & {
-  /** Front, left, right and back flaps, each hanging down from the waist. */
-  skirt: THREE.Group[]
-}
-
-export type Palette = { body: string; trim: string; cloth: string; skin: string; glow: string }
-type Paint = Record<keyof Palette, THREE.Material>
-/** One theme for every slot. Any slot can be worn with any other, so a piece may only assume its own joints. */
-type GearSet = {
-  name: string
-  colors: Palette
-  helm(j: Joints, p: Paint): void
-  chest(j: Joints, p: Paint): void
-  weapon: Record<WeaponId, (hand: THREE.Group, p: Paint) => void>
-  gun: Record<GunId, (gun: THREE.Group, p: Paint) => void>
-}
+import { box, cyl, part } from '../parts'
+import { FORE, type GearSet, type Joints, type Paint, SHIN, THIGH, UPPER } from './kit'
 
 const chest = (j: Joints, p: Paint) => {
   // A narrow waist under broad shoulders reads as a figure even at forty pixels tall.
@@ -93,12 +67,15 @@ const sidearm = (gun: THREE.Group, p: Paint) => {
 }
 const gun = { sidearm, rifle: sidearm, launcher: sidearm }
 
-/** Every theme of gear. Fighting never reads this: how a weapon behaves is in `sim/weapons.ts`. */
-export const SETS = {
+/** A plain full cloak to the calves. */
+const cloak: GearSet['cloak'] = { width: 0.27, flare: 0.15, length: 1.3, stiff: 0, lean: 0, weave: () => 'cloth' }
+
+/** The three looks the game began with. They share everything but the helm and the colours. */
+export const starters = {
   warden: {
     name: 'Warden',
-    colors: { body: '#33293f', trim: '#cfd8e2', cloth: '#2f86a8', skin: '#e0b090', glow: '#58d6f5' },
-    chest, weapon, gun,
+    colors: { body: '#33293f', trim: '#cfd8e2', cloth: '#2f86a8', edge: '#ffffff', bone: '#e0b090', glow: '#58d6f5' },
+    chest, cloak, weapon, gun,
     helm({ head }, p) {
       part(head, cyl(0.16, 0.18, 0.32, 8), p.trim)
       part(head, box(0.21, 0.045, 0.08), p.glow, 0, 0.02, 0.15)
@@ -111,8 +88,8 @@ export const SETS = {
   },
   courier: {
     name: 'Courier',
-    colors: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#dfe4ff', skin: '#e0b090', glow: '#2ff5e0' },
-    chest, weapon, gun,
+    colors: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#dfe4ff', edge: '#ffffff', bone: '#e0b090', glow: '#2ff5e0' },
+    chest, cloak, weapon, gun,
     helm({ head }, p) {
       part(head, new THREE.IcosahedronGeometry(0.17, 1).scale(0.92, 1.12, 1), p.body)
       part(head, box(0.25, 0.055, 0.12), p.glow, 0, 0.02, 0.12)
@@ -122,31 +99,13 @@ export const SETS = {
   },
   pilgrim: {
     name: 'Pilgrim',
-    colors: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#c23a34', skin: '#f0c8a4', glow: '#ffb548' },
-    chest, weapon, gun,
+    colors: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#c23a34', edge: '#ffffff', bone: '#f0c8a4', glow: '#ffb548' },
+    chest, cloak, weapon, gun,
     helm({ head }, p) {
-      part(head, new THREE.IcosahedronGeometry(0.14, 1), p.skin, 0, 0, 0.03)
+      part(head, new THREE.IcosahedronGeometry(0.14, 1), p.bone, 0, 0, 0.03)
       part(head, new THREE.ConeGeometry(0.22, 0.46, 8), p.cloth, 0, 0.07, -0.05, [-0.4, 0, 0])
       part(head, box(0.16, 0.035, 0.04), p.glow, 0, 0, 0.165)
     },
   },
 } satisfies Record<string, GearSet>
 
-export type SetId = keyof typeof SETS
-/** Which theme each slot wears. Kept apart from stats, so the best build never has to be ugly. */
-export type Look = Record<'helm' | 'chest' | 'cloak' | 'weapon' | 'gun', SetId>
-export const PLAIN: Look = { helm: 'warden', chest: 'warden', cloak: 'warden', weapon: 'warden', gun: 'warden' }
-export const glowOf = (id: SetId) => SETS[id].colors.glow
-
-/** Builds the chosen pieces onto the joints. These materials only carry colours to `lift`, and are never drawn. */
-export function dress(joints: Joints, look: Look, loadout: Loadout) {
-  const paint = (id: SetId): Paint => {
-    const c = SETS[id].colors
-    return { body: toon({ color: c.body }), trim: toon({ color: c.trim }), cloth: toon({ color: c.cloth }), skin: toon({ color: c.skin }), glow: neon(c.glow, 2.4) }
-  }
-  SETS[look.helm].helm(joints, paint(look.helm))
-  SETS[look.chest].chest(joints, paint(look.chest))
-  SETS[look.weapon].weapon[loadout.weapon](joints.hand, paint(look.weapon))
-  SETS[look.gun].gun[loadout.gun](joints.gun, paint(look.gun))
-  return { body: glowOf(look.chest), weapon: glowOf(look.weapon), cloak: SETS[look.cloak].colors.cloth }
-}

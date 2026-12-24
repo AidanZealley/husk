@@ -1,10 +1,11 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
 import { type Loadout, STARTER, WEAPONS } from '../sim/weapons'
+import { Cape, tailor } from './cape'
 import { dress, FORE, JOINTS, type Look, PLAIN, SHIN, THIGH, UPPER } from './gear'
-import { Cape } from './cape'
 import { additive } from './materials'
-import { lift, painted, skeleton, skin } from './parts'
+import { lift, skeleton, skin, worn } from './parts'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { type Channel, CHANNELS, isArms, liftAt, type Pose, REST, STANCES, strike, timeAt } from './swings'
 
@@ -33,14 +34,15 @@ export class HeroView {
   private joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
   private skirt: THREE.Group[] = []
   /** Every joint a piece of gear can hang from. Fixed, so changing gear only swaps the geometry. */
-  private bones: THREE.Group[]
+  private bones: THREE.Object3D[]
   private worn = ''
-  private cape: Cape
+  private shoulders = 0
+  private cape = new Cape()
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private light: THREE.PointLight
   /** The whole hero in one mesh. The groups above are only its joints. */
   private figure: THREE.SkinnedMesh
-  /** A flat copy that shows wherever scenery or a crowd covers the hero. */
+  /** A flat copy that shows wherever scenery or a crowd covers the hero, but not through the floor. */
   private outline: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private bounds = new THREE.Sphere(undefined, 2.6)
   private ghosts: { mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number }[]
@@ -68,7 +70,7 @@ export class HeroView {
       this.skirt.push(flap.children[0] as THREE.Group)
     }
     this.root.add(...Object.values(this.joints))
-    this.bones = [...Object.values(this.joints), ...this.skirt]
+    this.bones = [...Object.values(this.joints), ...this.skirt, ...this.cape.bones]
 
     const bones = skeleton(this.bones)
     const add = <M extends THREE.Material>(material: M, s = bones) => {
@@ -78,14 +80,13 @@ export class HeroView {
       scene.add(m)
       return m
     }
-    this.figure = add(painted(0.12))
+    this.figure = add(worn(0.12))
     this.figure.castShadow = this.figure.receiveShadow = true
     this.figure.renderOrder = 2
-    this.outline = add(new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide }))
+    this.outline = add(new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(v(0, 1, 0), 0)] }))
     this.outline.renderOrder = 1
     this.ghosts = Array.from({ length: GHOSTS }, () => ({ mesh: add(ghostly(), skeleton(this.bones.map(() => new THREE.Bone()))), life: 0 }))
 
-    this.cape = new Cape(scene)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3))
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: TRAIL }, (_, i) => [i / (TRAIL - 1), 0, i / (TRAIL - 1), 1]).flat()), 2))
@@ -111,14 +112,16 @@ export class HeroView {
     if (key === this.worn) return
     this.worn = key
     const colors = dress({ ...this.joints, skirt: this.skirt }, look, loadout)
-    const { geometry } = skin(Object.values(this.joints).flatMap(lift), this.bones)
+    const cloth = tailor(colors.cloak, colors.dye, this.bones.indexOf(this.cape.bones[0]))
+    const geometry = mergeGeometries([skin(Object.values(this.joints).flatMap(lift), this.bones).geometry, cloth])
     this.figure.geometry.dispose()
     for (const m of [this.figure, this.outline, ...this.ghosts.map((g) => g.mesh)]) m.geometry = geometry
     this.outline.material.color.set(colors.body).multiplyScalar(0.55)
     for (const g of this.ghosts) g.mesh.material.color.set(colors.body)
     this.trail.material.uniforms.c.value.set(colors.weapon)
     this.light.color.set(colors.body)
-    this.cape.material.color.set(colors.cloak)
+    this.cape.wear(colors.cloak)
+    this.shoulders = colors.cloak.width
   }
 
   private leaveGhost() {
@@ -223,7 +226,7 @@ export class HeroView {
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)
-    this.cape.update(anchor(0.27), anchor(-0.27), v(-Math.sin(hero.facing + p.turn), 0, -Math.cos(hero.facing + p.turn)), dt, t)
+    this.cape.update(anchor(this.shoulders), anchor(-this.shoulders), v(-Math.sin(hero.facing + p.turn), 0, -Math.cos(hero.facing + p.turn)), dt, t)
   }
 
   private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number) {

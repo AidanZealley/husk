@@ -12,7 +12,8 @@
     "release": "flock /tmp/husk-release.lock node tools/release.mjs",
     "live": "node tools/server.mjs",
     "balance": "node tools/balance.mjs",
-    "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs"
+    "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
+    "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",

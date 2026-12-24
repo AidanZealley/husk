@@ -10,12 +10,20 @@ export type Look = {
   dither: number
   vignette: number
   rays: { color: string; strength: number }
+  /** Light along the hero's edge, to stand out from this world. */
+  rim: string
 }
 
 /** World units visible from top to bottom during play. */
 export const PLAY_HEIGHT = 13
 const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
-const MAX_PALETTE = 48
+const MAX_PALETTE = 72
+const hex = (s: string) => s.trim().split(/\s+/)
+/** Accents that gear needs in every world, given to the scenery too so that their glow keeps its colour. */
+const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff')
+/** Colours only the hero is drawn with, so they can be as neutral as armour needs without greying the scenery. */
+const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea 3a2a26 5f473c 8c6f58 c2a684 ecdcba
+  242c17 3f5122 667d30 5c181c 98292b ff5a1e ff8f2e ffc04a 25c8ee 98f0ff`)
 
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
 quad.frustumCulled = false
@@ -78,7 +86,7 @@ export class Pipeline {
   )
   private grade = pass(
     `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float zoom,uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
-     uniform vec3 pal[${MAX_PALETTE}]; uniform vec3 palLab[${MAX_PALETTE}]; uniform int palN; ${NOISE} ${OKLAB}
+     uniform vec3 pal[${MAX_PALETTE}]; uniform vec3 palLab[${MAX_PALETTE}]; uniform int palN,palAll; uniform vec3 rim; ${NOISE} ${OKLAB}
      float dep(vec2 o){ return texture2D(tD,vUv+o*px).r*99.9; }
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
      void main(){
@@ -87,20 +95,32 @@ export class Pipeline {
        // Depth is linear under an orthographic camera, so flat faces have zero second derivative and creases do not.
        float drop=max(max(r,l),max(u,b))-d;
        float crease=max(r+l-2.*d,u+b-2.*d)*zoom;
+       // The hero is lit along the edge and has a dark line around them, whatever is behind.
+       vec4 near=vec4(r,l,u,b), own=step(1.5,vec4(texture2D(tC,vUv+vec2(px.x,0)).a,texture2D(tC,vUv-vec2(px.x,0)).a,texture2D(tC,vUv+vec2(0,px.y)).a,texture2D(tC,vUv-vec2(0,px.y)).a));
+       bool hero=s.a>1.5;
+       if(hero){
+         vec4 bare=(1.-own)*step(d,near);
+         float lit=max(bare.z,max(bare.x,bare.y)*.6)*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
+         vec4 fold=own*step(d+.14,near);
+         c*=1.-.5*max(max(fold.x,fold.y),max(fold.z,fold.w));
+         c=mix(c,rim+c,lit);
+       } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.22;
+       else
        if(s.a>.5){
          if(drop>.45) c*=.42;
          else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d)*zoom);
        }
-       c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom;
+       c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom*(hero?.3:1.); // their own glow would wash out dark armour
        vec2 wp=(gl_FragCoord.xy+cam);
        float a=dot(wp,normalize(vec2(1.,-.62)));
        float ray=smoothstep(.45,.95,vn(vec2(a*.035,uTime*.05)))*.7+smoothstep(.5,.9,vn(vec2(a*.11,uTime*.08+9.)))*.4;
        c+=rayC*ray*rayS*smoothstep(.15,1.15,vUv.y*.8+vUv.x*.4);
        c*=1.-vig*smoothstep(.35,.95,length((vUv-.5)*vec2(1.25,1.)));
        c=1.-exp(-c*exposure);
-       vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither;
+       vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither*(hero?.4:1.);
+       int n=hero?palAll:palN;
        float best=1e9; vec3 pick=vec3(0);
-       for(int i=0;i<palN;i++){ vec3 q=L-palLab[i]; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=pal[i];} }
+       for(int i=0;i<n;i++){ vec3 q=L-palLab[i]; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=pal[i];} }
        gl_FragColor=vec4(pick,1); }`,
     {
       tC: { value: this.main.texture }, tD: { value: this.main.depthTexture },
@@ -110,7 +130,7 @@ export class Pipeline {
       rayC: { value: new THREE.Color() },
       pal: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
       palLab: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
-      palN: { value: 0 },
+      palN: { value: 0 }, palAll: { value: 0 }, rim: { value: new THREE.Color() },
     },
   )
   private blit = pass(
@@ -121,6 +141,7 @@ export class Pipeline {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+    this.renderer.localClippingEnabled = true
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.BasicShadowMap
     this.renderer.shadowMap.autoUpdate = false
@@ -136,13 +157,16 @@ export class Pipeline {
 
   setLook(k: Look) {
     const u = this.grade.uniforms
-    k.palette.forEach((hex, i) => {
-      const c = new THREE.Color('#' + hex)
+    const all = [...k.palette, ...ACCENTS, ...WORN]
+    all.forEach((code, i) => {
+      const c = new THREE.Color('#' + code)
       u.palLab.value[i].copy(oklab(c))
       c.convertLinearToSRGB()
       u.pal.value[i].set(c.r, c.g, c.b)
     })
-    u.palN.value = k.palette.length
+    u.palN.value = k.palette.length + ACCENTS.length
+    u.palAll.value = all.length
+    u.rim.value.set(k.rim)
     u.exposure.value = k.exposure
     u.bloom.value = k.bloom
     u.dither.value = k.dither

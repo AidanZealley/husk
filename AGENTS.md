@@ -30,8 +30,11 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Gear
 
 - A **loadout** (weapon and gun class) changes how the hero fights and belongs to the run. A **look** (which theme each slot wears) is only drawn. Neither may depend on the other.
-- Models are in `src/render/gear.ts`, one theme per entry, built onto the hero's fixed joints. Changing gear swaps one geometry and some colours, so it never compiles a shader.
+- Each theme is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
+- A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`).
+- The pipeline gives the hero a lit edge and a dark outline by the 2 their material writes to alpha, and draws only them with the neutral colours in `WORN`. So a piece never has to solve standing out by itself.
 - Take colour and theme from the concept art in `docs/gear-concepts/`, not exact shapes. The hero is about forty pixels tall, so silhouette and a few bright marks matter more than detail.
+- `pnpm gear <folder> [arena|all] [sets,weapons,mixed] [themes]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas.
 
 ## Animation
 
@@ -46,7 +49,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
 - `pnpm poses <folder> [arena|all] [hero|moves|hits|kills]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
-- `smoke`, `profile`, `poses` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `smoke`, `profile`, `poses`, `gear` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

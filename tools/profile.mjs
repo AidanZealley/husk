@@ -105,9 +105,19 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
     undo.forEach((f) => f())
     for (const k of ['draws', 'tris', 'uniforms', 'uploads']) c[k] = Math.round(c[k] / n)
     for (const k in c.into) c.into[k] = Math.round(c.into[k] / n)
+    // Change every piece of gear mid-fight, which must not compile anything.
+    const before = bench.links
+    const { settings } = husk
+    husk.themes.forEach((id, i) => setTimeout(() => {
+      settings.look = Object.fromEntries(Object.keys(settings.look).map((slot) => [slot, id]))
+      settings.loadout = { weapon: ['blade', 'hammer', 'polearm'][i % 3], gun: ['sidearm', 'rifle', 'launcher'][i % 3] }
+    }, i * 60))
+    await new Promise((done) => setTimeout(done, husk.themes.length * 60))
+    await bench.play(10)
+    c.links = bench.links - before
     return c
   })
-  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links} | ${t.foes} foes`)
+  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links} | ${t.foes} foes`)
 
   if (top) {
     const cdp = await page.context().newCDPSession(page)

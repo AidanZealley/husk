@@ -59,16 +59,24 @@ export function skin(pieces: Piece[], joints = [...new Set(pieces.map((p) => p.j
   const geometry = mergeGeometries(pieces.map((p) => p.geometry))
   const follow = pieces.flatMap((p) => Array.from({ length: p.geometry.attributes.position.count }, () => [joints.indexOf(p.joint), 0, 0, 0]).flat())
   geometry.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(follow, 4))
-  geometry.setAttribute('skinWeight', new THREE.Uint8BufferAttribute(follow.map((_, i) => (i % 4 ? 0 : 1)), 4))
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(follow.map((_, i) => (i % 4 ? 0 : 1)), 4))
   return { geometry, joints }
 }
 
 /** Pieces are already in joint space, so a joint's world matrix is its whole transform. */
 export const skeleton = (joints: THREE.Object3D[]) => new THREE.Skeleton(joints as THREE.Bone[], joints.map(() => new THREE.Matrix4()))
 
-/** Material for lifted models. Colours above 1 glow and ignore the light, as with `neon`. */
-export function painted(grime: number) {
-  const m = toon({ grime, after: 'if (max(vColor.r, max(vColor.g, vColor.b)) > 1.) o = vColor.rgb;' })
+/**
+ * Material for the hero's lifted model. Colours above 1 glow and ignore the light, as with `neon`.
+ * Lamps decide how bright the hero is but barely what colour, so gear keeps its own hue on any floor and is never quite dark.
+ */
+export function worn(grime: number) {
+  const m = toon({
+    grime, outline: 'hero',
+    after: `const vec3 LUM = vec3(.3,.6,.1);
+      o = mix(o, vColor.rgb * min(1.25, dot(o, LUM) / max(.004, dot(vColor.rgb, LUM))), .9) + vColor.rgb * .14;
+      if (max(vColor.r, max(vColor.g, vColor.b)) > 1.) o = vColor.rgb;`,
+  })
   m.vertexColors = true
   return m
 }

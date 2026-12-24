@@ -1,6 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'The polearm has its own moves: two thrusts, a wide sweep and an airborne whirl. The far end hits hardest, so keep your distance.',
+  'Four new gear sets in the armoury: Cinder, Reliquary, Verdant and Null, each with its own armour, cloak, three melee weapons and three guns.',
+  'The hero keeps their own colours in every world, with a lit edge and a dark outline, so they never vanish into the scenery.',
   'The hammer is a weapon of its own: slow, huge, hard to interrupt, and it bats a whole crowd away.',
   'Two new enemies in the Reliquary and the Wilds. Mites swarm in packs and die to anything. Rams charge the whole length of a lane, so step aside, or make them hit a pillar.',
   'An armoury, on the title and pause screens. See the hero close up, mix gear looks and pick a weapon and gun.',

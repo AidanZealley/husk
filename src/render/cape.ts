@@ -1,68 +1,117 @@
 import * as THREE from 'three'
-import { toon } from './materials'
+import type { Cut, Paint } from './gear'
+import { mix } from './rig'
 
 type V = THREE.Vector3
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-
 const ROWS = 8
-const LINK = 0.185
-/** A cloak that hangs in world space, so it lags, swings through and settles by itself. */
+const COLS = 3
+/** Squares the cloth is cut from, across and down. Each is about two pixels wide in play. */
+const [WIDE, TALL] = [18, 22]
+const [X, Y, Z, VEL] = [v(), v(), v(), v()]
+
+/**
+ * A cloak that hangs in world space, so it lags, swings through and settles by itself. It is a grid of bones that the hero's
+ * mesh hangs from, so cloth of any shape costs nothing extra to draw and follows into shadows, reflections and ghosts.
+ */
 export class Cape {
-  readonly material = toon({ double: true })
-  private mesh: THREE.Mesh
-  private now: V[][] = [0, 1, 2].map(() => Array.from({ length: ROWS }, () => v()))
-  private old: V[][] = this.now.map((c) => c.map((p) => p.clone()))
+  /** Row by row from the shoulders down, each row from the hero's left to right. */
+  readonly bones = Array.from({ length: ROWS * COLS }, () => new THREE.Bone())
+  private now = this.bones.map(() => v())
+  private old = this.bones.map(() => v())
+  private shown = this.bones.map(() => v())
+  private cut: Cut | null = null
   private ready = false
 
-  constructor(scene: THREE.Scene) {
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 2, ROWS - 1), this.material)
-    this.mesh.castShadow = this.mesh.receiveShadow = true
-    this.mesh.frustumCulled = false
-    this.mesh.renderOrder = 2
-    scene.add(this.mesh)
+  wear(cut: Cut) {
+    this.cut = cut
+    this.ready = false
   }
 
+  /** `a` and `b` are the left and right shoulder, and `back` points away from the hero's back. */
   update(a: V, b: V, back: V, dt: number, t: number) {
+    const { cut, now, old } = this
+    if (!cut) return
+    const link = cut.length / (ROWS - 1)
     const tops = [a, a.clone().lerp(b, 0.5).addScaledVector(back, 0.03), b]
     const out = a.clone().sub(b).setY(0).normalize()
-    if (!this.ready || this.now[1][0].distanceTo(tops[1]) > 3) {
-      this.now.forEach((c, i) => c.forEach((p, r) => { p.copy(tops[i]).addScaledVector(back, r * 0.03); p.y -= r * LINK; this.old[i][r].copy(p) }))
+    const rest = (p: V, r: number, i: number) => {
+      p.copy(tops[i]).addScaledVector(back, r * link * cut.lean + r * 0.03)
+      p.y -= r * link * Math.sqrt(1 - cut.lean * cut.lean)
+      return p
+    }
+    if (!this.ready || now[1].distanceTo(tops[1]) > 3) {
+      now.forEach((p, k) => old[k].copy(rest(p, Math.floor(k / COLS), k % COLS)))
       this.ready = true
     }
     const steps = Math.min(4, Math.max(dt > 0 ? 1 : 0, Math.round(dt * 120)))
     for (let n = 0; n < steps; n++)
-      this.now.forEach((c, i) => {
-        c[0].copy(tops[i])
+      for (let i = 0; i < COLS; i++) {
+        now[i].copy(tops[i])
         for (let r = 1; r < ROWS; r++) {
-          const p = c[r]
-          const o = this.old[i][r]
-          const vel = p.clone().sub(o).multiplyScalar(0.965).clampLength(0, 0.14)
+          const p = now[r * COLS + i]
+          const o = old[r * COLS + i]
+          VEL.subVectors(p, o).multiplyScalar(0.965).clampLength(0, 0.14)
           o.copy(p)
-          p.add(vel)
+          p.add(VEL)
           p.y -= 0.0017
           p.addScaledVector(back, 0.00035 + 0.00022 * Math.sin(t * 2.6 + r * 0.7 + i))
+          if (cut.stiff) p.lerp(rest(X, r, i), cut.stiff * 0.35)
         }
-        for (let pass = 0; pass < 4; pass++) {
+        for (let pass = 0; pass < 4; pass++)
           for (let r = 1; r < ROWS; r++) {
-            const p = c[r]
-            const d = p.clone().sub(c[r - 1])
-            p.copy(c[r - 1]).addScaledVector(d.normalize(), LINK)
-            // Keep it behind the body and off the floor, flaring toward the hem.
-            const lie = p.clone().sub(tops[i]).dot(back)
+            const p = now[r * COLS + i]
+            const above = now[(r - 1) * COLS + i]
+            p.sub(above).normalize().multiplyScalar(link).add(above)
+            // Keep it behind the body and off the floor.
+            const lie = X.subVectors(p, tops[i]).dot(back)
             const min = 0.02 + r * 0.016
             if (lie < min) p.addScaledVector(back, min - lie)
             if (p.y < 0.07) p.y = 0.07
           }
-        }
-      })
-    const pos = this.mesh.geometry.attributes.position as THREE.BufferAttribute
-    for (let r = 0; r < ROWS; r++)
-      for (let i = 0; i < 3; i++) {
-        const p = this.now[i][r]
-        const flare = (1 - i) * r * 0.022
-        pos.setXYZ(r * 3 + i, p.x + out.x * flare, p.y, p.z + out.z * flare)
       }
-    pos.needsUpdate = true
-    this.mesh.geometry.computeVertexNormals()
+    this.shown.forEach((p, k) => p.copy(now[k]).addScaledVector(out, (1 - (k % COLS)) * (Math.floor(k / COLS) / (ROWS - 1)) * cut.flare))
+    for (let k = 0; k < this.bones.length; k++) {
+      const r = Math.floor(k / COLS)
+      const i = k % COLS
+      X.subVectors(this.shown[r * COLS + Math.max(0, i - 1)], this.shown[r * COLS + Math.min(COLS - 1, i + 1)]).normalize()
+      Y.subVectors(this.shown[Math.max(0, r - 1) * COLS + i], this.shown[Math.min(ROWS - 1, r + 1) * COLS + i]).normalize()
+      Z.crossVectors(X, Y).normalize()
+      this.bones[k].matrixWorld.makeBasis(X, Y, Z).setPosition(this.shown[k])
+    }
   }
+}
+
+/**
+ * Cuts the cloth out of small squares. Every corner hangs between the four nearest bones, and since each bone sits on the cloth,
+ * a vertex only has to say which side it faces. `first` is where the cape's bones start in the hero's skeleton.
+ */
+export function tailor(cut: Cut, dye: Paint, first: number) {
+  const [position, normal, color, bone, weight]: number[][] = [[], [], [], [], []]
+  const corner = (cx: number, cy: number, side: number, c: number[]) => {
+    const [x, y] = [(cx / WIDE) * (COLS - 1), (cy / TALL) * (ROWS - 1)]
+    const [i, r] = [Math.min(COLS - 2, Math.floor(x)), Math.min(ROWS - 2, Math.floor(y))]
+    const [fx, fy] = [x - i, y - r]
+    position.push(0, 0, side * 0.008)
+    normal.push(0, 0, side)
+    color.push(...c)
+    const k = first + r * COLS + i
+    bone.push(k, k + 1, k + COLS, k + COLS + 1)
+    weight.push((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy)
+  }
+  for (let y = 0; y < TALL; y++)
+    for (let x = 0; x < WIDE; x++) {
+      const ink = cut.weave(mix(-1, 1, (x + 0.5) / WIDE), (y + 0.5) / TALL)
+      if (!ink) continue
+      const c = dye[ink].color.toArray()
+      // Bones run from the hero's left to right, so the two sides wind opposite ways.
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) corner(x + dx, y + dy, 1, c)
+      for (const [dx, dy] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) corner(x + dx, y + dy, -1, c)
+    }
+  return new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    .setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+    .setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+    .setAttribute('skinIndex', new THREE.Uint8BufferAttribute(bone, 4))
+    .setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4))
 }
