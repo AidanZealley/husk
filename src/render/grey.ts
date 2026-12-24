@@ -119,7 +119,7 @@ export const grey: World = {
     }
 
     return {
-      unmirrored: [floor, walls, doors, mats, ...pit.parts],
+      unmirrored: [floor, walls, doors, mats, pit.group],
       tick() {},
       shift: {
         enter(next) {

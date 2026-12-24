@@ -6,7 +6,7 @@ import { additive, neon, toon } from './materials'
 
 /** How each grade is told apart from afar: how many stones stand behind the slab, how tall, and how high its light reaches. */
 const LOOKS: Record<Grade, { light: string; stones: number; tall: number; beam: number }> = {
-  low: { light: '#8fd2e8', stones: 1, tall: 1.5, beam: 1.6 },
+  low: { light: '#4c9cc8', stones: 1, tall: 1.5, beam: 1.6 },
   middle: { light: '#2fd8a0', stones: 2, tall: 2.3, beam: 3.4 },
   high: { light: '#fff2c4', stones: 3, tall: 3.3, beam: 7 },
 }
@@ -18,7 +18,8 @@ const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
 /** The way down into a dungeon: a slab in the floor with light coming up round its edges. Spent, it is only stone. */
 export class PitMark {
-  readonly parts: THREE.Object3D[]
+  /** The pipeline hides and shows this whole, for its mirrored picture. What it holds is shown or not by `draw`. */
+  readonly group = new THREE.Group()
   private stones: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
   private tips: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
   private slab: THREE.Mesh<THREE.BoxGeometry, THREE.Material>
@@ -38,18 +39,19 @@ export class PitMark {
       for(int i=0;i<3;i++) if(float(i)<rings) a=max(a,step(abs(r-.93+float(i)*.24),.045));
       a=max(a*(.8+.2*sin(uTime*2.2)), .22*smoothstep(.2,1.,r)); a=max(a,.85*step(1.-held,r));
       gl_FragColor=vec4(c*2.2,a); }`, uniforms))
-    // Four faint walls of light that fade as they rise.
+    // Light that fades as it rises. Only its far side is drawn, so it stands behind whoever is on the slab.
     this.beam = new THREE.Mesh(box(), additive(`uniform vec3 c; uniform float held; void main(){ if(vP.y>.995||vP.y<.005) discard;
-      float y=1.-vP.y; gl_FragColor=vec4(c*1.7, y*y*(.2+.05*sin(uTime*1.7+vP.y*9.)+.4*held)); }`, uniforms))
+      float y=1.-vP.y; gl_FragColor=vec4(c*1.5, y*y*y*(.2+.04*sin(uTime*1.7+vP.y*9.)+.4*held)); }`, uniforms))
+    this.beam.material.side = THREE.BackSide
     this.slab.receiveShadow = this.stones.castShadow = this.stones.receiveShadow = true
-    this.parts = [this.stones, this.tips, this.slab, this.seams, this.beam]
-    for (const p of this.parts) p.frustumCulled = p.matrixAutoUpdate = false
-    scene.add(...this.parts)
+    this.group.add(this.stones, this.tips, this.slab, this.seams, this.beam)
+    for (const p of this.group.children) p.frustumCulled = p.matrixAutoUpdate = false
+    scene.add(this.group)
   }
 
   draw({ area, pit }: Run, seen: boolean) {
     const at = seen && pit ? area.pit : undefined
-    for (const p of this.parts) p.visible = !!at
+    for (const p of this.group.children) p.visible = !!at
     if (!at || !pit) return
     const { light, stones, tall, beam } = LOOKS[pit.grade]
     const { now } = pit
@@ -65,7 +67,7 @@ export class PitMark {
     this.tips.instanceColor!.needsUpdate = true
     this.slab.matrix.makeScale(WIDE * 2, 0.1, WIDE * 2).setPosition(at.x, 0, at.z)
     this.seams.matrix.makeScale(WIDE, 1, WIDE).setPosition(at.x, 0.13, at.z)
-    this.beam.matrix.makeScale(WIDE * 1.9, beam, WIDE * 1.9).setPosition(at.x, 0.1, at.z)
+    this.beam.matrix.makeScale(WIDE * 1.08, beam, WIDE * 1.08).setPosition(at.x, 0.1, at.z)
     this.seams.visible = this.beam.visible = lit
     const { c, rings, held } = this.seams.material.uniforms
     c.value.set(light)

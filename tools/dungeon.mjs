@@ -21,19 +21,20 @@ try {
   await page.waitForFunction('window.husk?.save()')
   const get = (f, a) => page.evaluate(f, a)
   const shots = []
-  /** `crop` is the middle part to show, as a share of the window. */
+  await page.addStyleTag({ content: '#keeping { display: none }' })
+  /** With `crop`, only that share of the window, around the way down. */
   const shot = async (title, crop = 1) => {
     const [width, height] = [W * crop, H * crop]
-    shots.push({ title, data: (await page.screenshot({ clip: { x: (W - width) / 2, y: (H - height) / 2.6, width, height } })).toString('base64') })
+    const [x, y] = crop === 1 ? [W / 2, H / 2] : await get(() => husk.spot(husk.run().area.pit.x, husk.run().area.pit.z))
+    shots.push({ title, data: (await page.screenshot({ clip: { x: x - width / 2, y: Math.max(0, y - height * 0.62), width, height } })).toString('base64') })
   }
-  /** Down a fresh zone with every camp beaten, this far from the way down as the screen sees it. */
+  /** In a fresh zone with the camps around beaten, this far from the way down as the screen sees it. */
   const above = async (grade, right, down) => {
     await get(async ([grade, right, down]) => {
       husk.settings.grade = grade
       await husk.dive('zone')
       const r = husk.run()
-      r.groups = r.groups.map(() => ({ kind: 'waiting' }))
-      r.groups[5] = { kind: 'clear' }
+      r.groups = r.area.groups.map(({ at }) => ({ kind: Math.hypot(at.x - r.area.pit.x, at.z - r.area.pit.z) < 24 ? 'clear' : 'waiting' }))
       Object.assign(r.hero, { x: r.area.pit.x + (right + down) * Math.SQRT1_2, z: r.area.pit.z + (down - right) * Math.SQRT1_2, facing: Math.PI * 1.25 })
     }, [grade, right, down])
     await page.waitForTimeout(2300) // the camera arrives, the floor brightens and the name of the place goes
@@ -44,8 +45,8 @@ try {
   await above('middle', 0.6, 1.6)
   await shot('Close, with its sign')
   for (const grade of ['low', 'middle', 'high']) {
-    await above(grade, 0.2, 6.6)
-    await shot(`${grade[0].toUpperCase()}${grade.slice(1)}`, 0.62)
+    await above(grade, 0.2, 6.3)
+    await shot(`${grade[0].toUpperCase()}${grade.slice(1)}`, 0.6)
   }
   await above('middle', 0.6, 1.6)
   await page.keyboard.down('f')
@@ -59,17 +60,19 @@ try {
     for (let i = 0; i < 2400 && husk.run().area.id !== 'middle-3'; i++) { husk.run().hero.hp = 90; husk.advance(30) }
     for (let i = 0; i < 1200 && husk.run().foes.filter((f) => f.action.kind !== 'rise').length < 22; i++) { husk.run().hero.hp = 72; husk.advance(10) }
   })
-  await page.waitForTimeout(250)
+  await get(() => { window.guard = setInterval(() => { husk.run().hero.hp = 72 }, 30) })
+  await page.waitForTimeout(1900)
+  await get(() => clearInterval(guard))
   await shot(`A fight in the last room`)
-  await get(() => { const r = husk.run(); r.foes = []; r.shots = []; r.groups[0] = { kind: 'clear' }; Object.assign(r.hero, { x: r.area.finds[0].at.x + 4, z: r.area.finds[0].at.z + 3, hp: 64 }) })
-  await page.waitForTimeout(1300)
+  await get(() => { const r = husk.run(); r.foes = []; r.shots = []; r.groups[0] = { kind: 'clear' }; Object.assign(r.hero, { x: r.area.finds[0].at.x + 6, z: r.area.finds[0].at.z + 5, hp: 64 }) })
+  await page.waitForTimeout(1150)
   await shot('The prize rises')
   await page.waitForSelector('#won strong')
   await page.waitForTimeout(500)
   await shot('And is taken')
   await get(() => { Object.assign(husk.run().hero, husk.run().area.exits[0].at) })
   await page.waitForFunction(() => husk.run().area.id === 'zone')
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(450)
   await shot('Back up, and spent')
   console.log(`went down by key into ${fight}`)
 

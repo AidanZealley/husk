@@ -50,7 +50,8 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #pit button:disabled { color: var(--dim); cursor: default }
 #pit kbd { margin: 0; color: var(--gold) }
 #pit button:not(.busy) .wait, #pit button.busy .go { display: none }
-#won { position: fixed; inset: 16% 0 auto; --size: 112px; display: grid; justify-items: center; opacity: 0; pointer-events: none; font-size: 32px; text-shadow: 0 4px 0 var(--night); color: var(--found) }
+/* Below the hero, because the names of places come above. */
+#won { position: fixed; inset: auto 0 9%; --size: 112px; display: grid; justify-items: center; opacity: 0; pointer-events: none; font-size: 32px; text-shadow: 0 4px 0 var(--night); color: var(--found) }
 #won strong { font-size: 72px; font-weight: 400; line-height: 1; color: var(--ink) }
 #dead .over { font-size: 26px }
 #hud { position: fixed; left: 24px; bottom: 24px; pointer-events: none }

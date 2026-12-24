@@ -115,6 +115,19 @@ test('coming back up gives the zone as it was left, with the way down spent and 
   assert.equal(back.left, null, 'nobody goes down twice')
 })
 
+test('a camp sleeps in the same places after coming back, and still does not notice', () => {
+  const dive = begin('zone', 3, tune)
+  const run = enter(dive, tune)
+  Object.assign(run.hero, { x: run.area.groups[8].at.x + 12, z: run.area.groups[8].at.z })
+  const near = (r: Run) => { wait(r, 0.5); return r.foes.map(({ kind, group, x, z }) => [group, kind, x, z]).sort() }
+  const before = near(run)
+  assert.ok(before.length)
+  run.rng = 99 // whatever else was rolled since
+  const back = enter(stored(mark(dive, run, tune)), tune)
+  assert.deepEqual(near(back), before)
+  assert.deepEqual(back.groups, run.groups)
+})
+
 test('closing the page in the zone keeps what is beaten, and gives nothing back', () => {
   const { dive, run } = partway()
   const quiet = enter(stored(mark(dive, run, tune)), tune, undefined, had(run))

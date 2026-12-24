@@ -47,14 +47,18 @@ export class Signs {
       const { prize, danger, rooms } = DUNGEONS[pit.grade]
       const rank = GRADES.indexOf(pit.grade) + 1
       sign.querySelector('.rank')!.replaceChildren(...GRADES.map((_, i) => el('b', { className: i < rank ? 'on' : '' })))
-      sign.querySelector('.prize')!.textContent = `${prize}. Which one is a surprise.`
-      sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms, and no way out before the end. Fall in there and the dive is over.`
+      sign.querySelector('.prize')!.textContent = prize
+      sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms and no way out until the end. Fall in there and the dive is over.`
     }
     const button = sign.querySelector('button')!
     button.disabled = !canDescend({ pit, area, hero, ...run })
     button.classList.toggle('busy', !!run.fight)
     button.style.setProperty('--held', String(Math.min(1, pit.now.held / HOLD)))
+    // Beside the way down, where it hides neither that nor the hero, and never off the window.
     const [x, y] = this.pipe.locate(area.pit!.x, area.pit!.z, stage.focus)
-    sign.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - innerHeight * 0.17)}px) translate(-50%, -100%)`
+    const [w, h] = [sign.offsetWidth, sign.offsetHeight]
+    const aside = innerHeight * 0.17
+    const left = x + aside + w < innerWidth ? x + aside : x - aside - w
+    sign.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, left)))}px, ${Math.round(Math.max(8, Math.min(innerHeight - h - 8, y - h / 2)))}px)`
   }
 }
