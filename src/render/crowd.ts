@@ -122,6 +122,12 @@ export class Crowd {
     if (b) impact(b, blow, dx, dz)
   }
 
+  /** A shield took it: the body behind barely gives. */
+  block(id: number, dx: number, dz: number) {
+    const b = this.bodies.get(id)
+    if (b) impact(b, 'bolt', dx * 0.7, dz * 0.7)
+  }
+
   kill(id: number, blow: Blow, dx: number, dz: number) {
     const b = this.bodies.get(id)
     if (!b) return
@@ -149,7 +155,7 @@ export class Crowd {
       if (!b) this.bodies.set(f.id, (b = newBody(f, this.models[f.kind].parts.length)))
       const foot = pose(b, f, this.models[f.kind], time, step, warning)
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
-      const white = f.flash > 0.03
+      const white = f.flash > 0.03 || (specOf(f).blast > 0 && f.action.kind === 'windup' && this.fuse(f.action.t / (specOf(f).windup * warning)))
       // Whatever was struck shudders while time stands still.
       if (frozen && f.flash > 0) this.shudder(b, time)
       this.drawBody(b, white ? 1 : 0)
@@ -169,8 +175,7 @@ export class Crowd {
       }
       pose(body, null, this.models[body.kind], time, step, warning, k)
       this.shudder(body, time, frozen ? 1 : k)
-      // It flickers white faster and faster before it goes.
-      this.drawBody(body, frozen || Math.sin(k * k * 34) > 0.75 ? 1 : 0)
+      this.drawBody(body, frozen || this.fuse(k) ? 1 : 0)
       return true
     })
     for (const c of this.corpses) c.wrecks = c.wrecks.flatMap((w) => this.fly(c.kind, w, step))
@@ -188,6 +193,11 @@ export class Crowd {
     this.flush()
   }
 
+  /** Whatever is about to blow flickers white faster and faster. */
+  private fuse(k: number) {
+    return Math.sin(k * k * 34) > 0.75
+  }
+
   private shudder(b: Body, time: number, k = 1) {
     const by = Math.sin(time * 120) * 0.055 * k
     for (const m of b.shown) { m.elements[12] += by; m.elements[14] -= by }
@@ -203,12 +213,12 @@ export class Crowd {
   /** Each blow kills in its own way: cuts halve, a slam or an explosion scatters, a bolt knocks the whole body flat, a heave bats it away, a thrust drives it back. */
   private wreck(b: Body, blow: Blow, dx: number, dz: number) {
     const { parts } = this.models[b.kind]
-    const all = parts.map((_, i) => i)
+    const { throes, brittle, core } = DESIGNS[b.kind]
+    const all = parts.map((_, i) => i).filter((i) => blow !== 'burst' || i !== core)
     const one = (which: number[], vx: number, vy: number, vz: number, axis: THREE.Vector3, spin: number) => this.launch(b, which, vx, vy, vz, axis, spin)
     let wrecks: Wreck[]
-    const { throes, brittle } = DESIGNS[b.kind]
     if (throes) wrecks = all.map((i) => one([i], rand(-3.5, 3.5) + dx * 2, rand(3.5, 8), rand(-3.5, 3.5) + dz * 2, V.randomDirection(), rand(4, 9)))
-    else if (blow === 'slam' || brittle) wrecks = all.map((i) => one([i], dx * rand(2, 6.5) + rand(-3, 3), rand(4, 9), dz * rand(2, 6.5) + rand(-3, 3), V.randomDirection(), rand(7, 15)))
+    else if (blow === 'slam' || blow === 'blast' || blow === 'burst' || brittle) wrecks = all.map((i) => one([i], dx * rand(2, 6.5) + rand(-3, 3), rand(4, 9), dz * rand(2, 6.5) + rand(-3, 3), V.randomDirection(), rand(7, 15)))
     else if (blow === 'bolt') wrecks = [one(all, dx * 5.5, 2, dz * 5.5, V.set(dz, 0, -dx), 5.2)]
     // Driven straight back off the point.
     else if (blow === 'thrust') wrecks = [one(all, dx * 11, 2.4, dz * 11, V.set(dz, 0, -dx), 4)]

@@ -1,5 +1,5 @@
 import { FOES, specOf, ORB_SPEED } from './foes.ts'
-import { hurtHero } from './harm.ts'
+import { burst, hurtHero } from './harm.ts'
 import { dist, random, turn, wrap } from './math.ts'
 import { type Arena, emit, type Foe, type FoeKind, type Run, STEP } from './run.ts'
 import { contain, HERO_SIZE, steer } from './space.ts'
@@ -13,6 +13,8 @@ const CRASH = 1.9
 export function moveFoes(run: Run, arena: Arena, tune: Tune) {
   const h = run.hero
   const alive = h.action.kind !== 'dead'
+  // Set off once everyone has moved, because a burst changes who is left.
+  const bursting: Foe[] = []
   for (const f of run.foes) {
     const spec = specOf(f)
     const d = dist(f, h)
@@ -35,8 +37,8 @@ export function moveFoes(run: Run, arena: Arena, tune: Tune) {
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
         // Only a few may attack at once, so a crowd presses in without becoming unfair.
-        // Vermin take up only part of a place, or their nibbling would hold back everything worth dodging.
-        const busy = run.foes.reduce((n, o) => n + (o.action.kind === 'windup' || o.action.kind === 'strike' ? Math.min(1, specOf(o).cost) : 0), 0)
+        // Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none.
+        const busy = run.foes.reduce((n, o) => n + (o.hp > 0 && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
         if (alive && d < spec.range && f.wait <= 0 && busy < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
@@ -47,7 +49,8 @@ export function moveFoes(run: Run, arena: Arena, tune: Tune) {
         const total = spec.windup * tune.warning
         // Aim locks for the last stretch, which is the window to dodge.
         if (t < total * 0.55) f.facing = turn(f.facing, face, STEP * 7)
-        if (t >= total) {
+        if (t >= total && spec.blast) bursting.push(f)
+        else if (t >= total) {
           f.action = { kind: 'strike', t: 0 }
           emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind })
           if (f.kind === 'acolyte') cast(run, f)
@@ -94,6 +97,7 @@ export function moveFoes(run: Run, arena: Arena, tune: Tune) {
       emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind })
     }
   }
+  for (const f of bursting) burst(run, f, tune)
 }
 
 function cast(run: Run, f: Foe) {

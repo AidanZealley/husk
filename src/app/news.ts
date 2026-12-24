@@ -2,6 +2,8 @@
 export const NEWS = [
   'The rifle and launcher are real now. The rifle is planted, steady and goes through the first enemy. The launcher drops a slow shell where you point, for half your ammo.',
   'Weapons and guns come in common, rare and legendary. Rarer ones burn hotter and grow horns, spires or shards, and legendaries are edged in gold.',
+  'Reliquary enemies are gilded now, so they stand out from the pink floor.',
+  'Two more enemies. Wardens hide behind a shield: get round them, wait for the thrust, or break it with a slam. Bloats swell and burst when they die, and the blast hurts their own side too.',
   'The polearm has its own moves: two thrusts, a wide sweep and an airborne whirl. The far end hits hardest, so keep your distance.',
   'Four new gear sets in the armoury: Cinder, Reliquary, Verdant and Null, each with its own armour, cloak, three melee weapons and three guns.',
   'The hero keeps their own colours in every world, with a lit edge and a dark outline, so they never vanish into the scenery.',

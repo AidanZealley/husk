@@ -19,7 +19,11 @@ export function makeBot(seed: number, skill: number) {
       if (!judged.get(f.id)) continue
       const away: Vec = { x: h.x - f.x, z: h.z - f.z }
       const l = Math.hypot(away.x, away.z) || 1
-      input.move = { x: away.x / l + (away.z / l) * 0.5, z: away.z / l - (away.x / l) * 0.5 }
+      // Backs away from most things, but steps out of the side of a lane.
+      const back = specOf(f).warn === 'lane' ? 0 : 1
+      const left = Math.sin(f.facing) * away.z - Math.cos(f.facing) * away.x
+      const side = back ? 0.5 : left > 0 ? -1 : 1
+      input.move = { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }
       input.dash = h.dashWait <= 0
       return input
     }

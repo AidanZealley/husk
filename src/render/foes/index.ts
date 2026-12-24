@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import type { FoeKind } from '../../sim/run'
 import { acolyte } from './acolyte'
+import { bloat } from './bloat'
 import { brute } from './brute'
 import { husk } from './husk'
 import { type Design, type Model, paints } from './kit'
 import { mite } from './mite'
 import { ram } from './ram'
+import { warden } from './warden'
 
 /** Every kind of enemy: its model and how it moves. */
-export const DESIGNS: Record<FoeKind, Design> = { husk, acolyte, brute, mite, ram }
+export const DESIGNS: Record<FoeKind, Design> = { husk, acolyte, brute, mite, ram, warden, bloat }
 
 export function buildModels(look: { color: string; glow: string }) {
   const kit = paints(look)

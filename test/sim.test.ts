@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES } from '../src/sim/foes.ts'
+import { hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
-import { type Arena, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { type Arena, type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { botRun } from './bots.ts'
@@ -160,7 +161,9 @@ test('click to move walks around the fire basin', () => {
 
 test('a ram charges past where the hero stood, then stands open', () => {
   const run = duel('ram', 9)
-  const events = play(run, 2, (i) => idle({ move: run.foes[0].action.kind === 'windup' && i > 60 ? { x: 0, z: 1 } : { x: 0, z: 0 } }))
+  // Steps aside only once its aim has locked.
+  const locked = () => run.foes[0].action.kind === 'windup' && run.foes[0].action.t > FOES.ram.windup * tune.warning * 0.55
+  const events = play(run, 2, () => idle({ move: locked() ? { x: 0, z: 1 } : { x: 0, z: 0 } }))
   assert.ok(events.some((e) => e.type === 'strike'))
   assert.equal(run.hero.hp, tune.health)
   assert.ok(run.foes[0].x < 2, 'it overshoots')
@@ -180,4 +183,32 @@ test('mites arrive as a pack', () => {
   const run = newRun(1, { ...tune, startingWave: 2 })
   for (let i = 0; i < 1.5 / STEP; i++) step(run, idle(), { ...arena, roster: { husk: 1, mite: 2 } }, tune)
   assert.ok(run.foes.filter((f) => f.kind === 'mite').length >= FOES.mite.pack)
+})
+
+/** One blow from the hero's side, straight at the enemy. */
+const strike = (run: Run, blow: Blow, from: 1 | -1, damage = 1) => { run.events = []; hurtFoe(run, run.foes[0], { x: from, z: 0 }, damage, 1, 0, blow); return run.events.map((e) => e.type) }
+
+test('a shield stops light blows from the front, but not from behind and not heavy ones', () => {
+  const run = duel('warden')
+  run.foes[0].facing = -Math.PI / 2 // toward the hero
+  assert.deepEqual(strike(run, 'cut', 1), ['block'])
+  assert.deepEqual(strike(run, 'bolt', 1), ['block'])
+  assert.equal(run.foes[0].hp, FOES.warden.hp)
+  assert.deepEqual(strike(run, 'cut', -1), ['hit'])
+  run.foes[0].action = { kind: 'move', t: 0 }
+  assert.deepEqual(strike(run, 'slam', 1), ['hit', 'break'])
+  assert.equal(run.foes[0].action.kind, 'daze')
+})
+
+test('killing a bloat lights its fuse, and the blast hurts its own side', () => {
+  const run = duel('bloat', 12)
+  const near = { ...duel('husk', 13.5).foes[0], id: 100 }
+  const far = { ...duel('husk', 25).foes[0], id: 101 }
+  run.foes.push(near, far)
+  strike(run, 'cut', 1, 99)
+  assert.equal(run.foes.length, 3, 'still there while the fuse burns')
+  const events = play(run, FOES.bloat.windup)
+  assert.deepEqual(events.filter((e) => e.type === 'kill').map((e) => e.type === 'kill' && e.foe), ['bloat', 'husk'])
+  assert.deepEqual(run.foes.map((f) => f.id), [101])
+  assert.equal(run.kills, 2)
 })

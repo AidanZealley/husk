@@ -169,6 +169,28 @@ export class Sound {
           this.tone(0.14, 0.9 * size, 760 / size, 690 / size, 'triangle')
           break
         }
+        case 'hit-burst': this.hiss(0.6, 0.2, 1200 * v, 120, 'lowpass'); break
+        // Metal on metal, so a blocked blow never sounds like one that landed.
+        case 'block':
+          this.hiss(0.4, 0.05, 8000 * v, 4200, 'highpass')
+          this.tone(0.4, 0.3, 1240 * v, 1180, 'triangle')
+          this.tone(0.22, 0.4, 1810 * v, 1760, 'triangle')
+          break
+        case 'break':
+          this.tone(0.5, 0.9, 620, 560, 'triangle')
+          this.tone(0.35, 1.1, 931, 905, 'triangle')
+          this.hiss(0.9, 0.35, 3800, 200, 'lowpass')
+          break
+        case 'kill-bloat':
+          this.hiss(1, 0.9, 2600, 60, 'lowpass')
+          this.tone(1.2, 0.8, 140, 26)
+          this.hiss(0.35, 0.5, 900, 3200, 'bandpass', 1.5)
+          break
+        case 'kill-warden':
+          this.hiss(0.7, 0.35, 2000 * v, 140, 'lowpass')
+          this.tone(0.9, 0.3, 160 * v, 34)
+          this.tone(0.3, 0.9, 540 * v, 500, 'triangle')
+          break
         case 'kill-mite':
           this.hiss(0.4, 0.09, 3800 * v, 700, 'bandpass', 1.4)
           this.tone(0.3, 0.1, 420 * v, 90, 'triangle')
@@ -241,6 +263,16 @@ export class Sound {
           this.tone(0.3, 0.8, 48, 120, 'sawtooth')
           this.hiss(0.22, 0.2, 500 * v, 1300, 'bandpass', 2)
           break
+        case 'windup-warden':
+          this.tone(0.18, 0.5, 210 * v, 330, 'sawtooth')
+          this.hiss(0.14, 0.3, 2600, 3600, 'bandpass', 4)
+          break
+        case 'strike-warden': this.hiss(0.5, 0.18, 900 * v, 3400, 'bandpass', 1.4); break
+        // A kettle coming to the boil.
+        case 'windup-bloat':
+          this.tone(0.22, 1.05, 240 * v, 980, 'sawtooth')
+          this.hiss(0.3, 1.05, 700, 4200, 'bandpass', 2.5)
+          break
         case 'strike-mite': this.hiss(0.12, 0.08, 3200 * v, 1500); break
         case 'strike-ram':
           this.tone(0.7, 0.4, 150, 55, 'sawtooth')
@@ -257,6 +289,12 @@ export class Sound {
           break
         case 'strike-husk': this.hiss(0.2, 0.12, 1800 * v, 700); break
         case 'wave': [98, 147, 196].forEach((f, i) => this.tone(0.3 - i * 0.06, 2, f, f * 0.995, 'triangle', i * 0.03)); break
+        default:
+          // Any blow or death without a sound of its own still lands.
+          if (e.type === 'hit' || e.type === 'kill') {
+            this.hiss(0.65, 0.2, 1900 * v, 200, 'lowpass')
+            this.tone(0.85, 0.2, 185 * v, 38)
+          }
       }
     }
   }

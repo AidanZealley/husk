@@ -1,6 +1,6 @@
-import { specOf } from './foes.ts'
-import { random, type Vec } from './math.ts'
-import { type Blow, emit, type Foe, type Run } from './run.ts'
+import { guarding, specOf } from './foes.ts'
+import { dist, random, type Vec, wrap } from './math.ts'
+import { type Blow, emit, type Foe, type FoeKind, type Run } from './run.ts'
 import { toward } from './space.ts'
 import type { Tune } from './tune.ts'
 import { WEAPONS } from './weapons.ts'
@@ -26,22 +26,58 @@ export function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
   return true
 }
 
+/** Blows heavy enough to knock a shield aside. */
+const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'blast', 'burst']
+/** How long an enemy whose guard was broken stays helpless. */
+const BROKEN = 2.2
+
 export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow) {
   const spec = specOf(f)
-  f.hp -= damage
+  const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow }
+  const shielded = guarding(f) && Math.abs(wrap(Math.atan2(-dir.x, -dir.z) - f.facing)) < spec.guard
+  if (shielded && !BREAKS_GUARD.includes(blow)) {
+    f.vx += dir.x * push * 0.12
+    f.vz += dir.z * push * 0.12
+    run.freeze = Math.max(run.freeze, stop * 0.6)
+    emit(run, { type: 'block', ...at })
+    return
+  }
+  // At no health and still here, its fuse is burning. It can be knocked about but not put out.
+  const lit = f.hp <= 0
+  f.hp = Math.max(0, f.hp - damage)
   f.flash = 0.09
   f.vx = dir.x * push * spec.give
   f.vz = dir.z * push * spec.give
   run.freeze = Math.max(run.freeze, stop)
-  const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow }
-  if (f.hp > 0) {
-    if (spec.give > 0.3) f.action = { kind: 'stagger', t: 0 }
-    emit(run, { type: 'hit', ...at })
+  if (f.hp <= 0 && !spec.blast) {
+    slay(run, f, at, stop)
     return
   }
+  emit(run, { type: 'hit', ...at })
+  if (shielded) {
+    f.action = { kind: 'daze', t: 0, time: BROKEN }
+    emit(run, { type: 'break', ...at })
+  } else if (f.hp > 0) {
+    if (spec.give > 0.3 && f.action.kind !== 'daze') f.action = { kind: 'stagger', t: 0 }
+  } else if (!lit) {
+    f.action = { kind: 'windup', t: 0 }
+    emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
+  }
+}
+
+function slay(run: Run, f: Foe, at: Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }, stop: number) {
   run.freeze = Math.max(run.freeze, stop * 1.5)
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
   if (f.kind === 'brute' || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
   emit(run, { type: 'kill', ...at })
+}
+
+/** Goes off, hurting everyone near it. Others like it are lit in turn, so they go one after another. */
+export function burst(run: Run, f: Foe, tune: Tune) {
+  const spec = specOf(f)
+  slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04)
+  if (dist(f, run.hero) < spec.reach) hurtHero(run, f, spec.damage, tune)
+  for (const o of [...run.foes])
+    if (o.action.kind !== 'rise' && dist(f, o) < spec.reach + specOf(o).size) hurtFoe(run, o, toward(f, o) ?? { x: 0, z: 1 }, spec.blast, 11, 0, 'burst')
 }

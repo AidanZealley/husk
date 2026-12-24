@@ -54,7 +54,8 @@ const reliquary: World = {
       351a1d 6b2e2a ae5430 ef963f ffdc8e 20222f 383c56 5d6485 97a2c0 e2e9f6`),
     sky: '#07061a', exposure: 1.3, bloom: 0.85, dither: 0.028, vignette: 0.55, rays: { color: '#3a2a7a', strength: 0.12 }, rim: '#ffd9a8',
   },
-  foe: { color: '#94266e', glow: '#ff3d8a' },
+  // Gilded, because anything pink is lost on this floor.
+  foe: { color: '#c28a62', glow: '#ff9430' },
   motes: { color: '#7fd8ff', rise: -9 },
   dust: '#3d3f6e',
   mirrorY: 0,

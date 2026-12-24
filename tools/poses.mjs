@@ -4,6 +4,7 @@
 // A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
 // It also reports any swing where the left hand comes off a weapon it should be holding.
 // Enemies: <kind>-<rise|walk|attack|daze|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>. A kind alone, such as `ram`, films everything it does.
+// A shield is up for blows and down for kills.
 // Add @away, @left or @near to see an enemy from another side.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -141,7 +142,7 @@ function film({ names, WEAPONS, GUNS, specs }) {
     husk.film(go, 0.3)
     const foe = {
       id: 900, kind, x: hero.x + dx * away, z: hero.z + dz * away, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: kill ? 0.1 : 1e6, flash: 0,
-      wait: what === 'attack' ? 0 : 1e9, phase: 1, action: { kind: what === 'rise' || what === 'daze' ? what : 'move', t: 0, time: 9 },
+      wait: what === 'attack' ? 0 : 1e9, phase: 1, action: { kind: what === 'rise' || what === 'daze' ? what : kill && spec.guard ? 'daze' : 'move', t: 0, time: 9 },
     }
     r.foes = [foe]
     husk.film(go, 1 / 120)
@@ -159,7 +160,7 @@ function film({ names, WEAPONS, GUNS, specs }) {
     const n = BLOWS.indexOf(what)
     if (n >= 0) attack(n)
     else husk.film({ ...go, shoot: true }, 1 / 120)
-    for (let i = 0; i < 120 && !r.events.some((e) => e.type === 'hit' || e.type === 'kill'); i++) husk.film(go, 1 / 120)
+    for (let i = 0; i < 120 && !r.events.some((e) => ['hit', 'kill', 'block'].includes(e.type)); i++) husk.film(go, 1 / 120)
     shoot(row, kill ? [0.01, 0.12, 0.2, 0.3, 0.42, 0.56, 0.75, 1.05] : [0.01, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35, 0.5], go, it)
   }
   sheet.id = 'sheet'

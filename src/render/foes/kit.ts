@@ -21,8 +21,10 @@ export const ZERO = {
   rx: 0, ry: 0, rz: 0, lx: 0, ly: 0, lz: 0,
   /** Where the claw or staff points: around the body, and up. */
   az: 0, el: 0,
+  /** A shield: swung out to the side, and tipped back. */
+  swing: 0, tip: 0,
   frx: 0, fry: 0, frz: 0, flx: 0, fly: 0, flz: 0,
-  /** Brightness of its lights, and size of an acolyte's halo. */
+  /** Brightness of its lights, and size of whatever swells: a halo or a belly. */
   heat: 1, aura: 1,
 }
 export type Pose = typeof ZERO
@@ -84,6 +86,8 @@ export type Design = {
   throes?: { time: number; track: Track }
   /** Comes apart entirely, whatever hits it. */
   brittle?: boolean
+  /** The part that is used up when it bursts. */
+  core?: number
   /** Hangs cloth or cable that trails behind it. */
   trails?: boolean
   build(k: Kit): Pick<Model, 'solve'> & { pieces: Part[][] }

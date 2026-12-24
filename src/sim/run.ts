@@ -51,7 +51,7 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram'
+export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'warden' | 'bloat'
 export type FoeAction =
   | { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
   /** Helpless for a while: the reward for beating an enemy at its own game. */
@@ -72,8 +72,8 @@ export type Foe = Vec & {
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** Enemies a shot has already gone through. */ hit?: number[] }
 export type Orb = Vec & { id: number; t: number }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a gun bolt, or an explosion. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt' | 'blast'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a gun bolt, an explosion, or a bloat bursting. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt' | 'blast' | 'burst'
 
 export type RunEvent = Vec &
   (
@@ -83,6 +83,8 @@ export type RunEvent = Vec &
     | { type: 'shot'; gun: GunId; facing: number }
     | { type: 'hit'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'kill'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
+    /** A blow stopped by a shield, and one that knocked it aside. */
+    | { type: 'block' | 'break'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'dash' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }

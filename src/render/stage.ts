@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
+import { FOES } from '../sim/foes'
 import type { Run, RunEvent } from '../sim/run'
 import { type GunId, GUNS } from '../sim/weapons'
 import { Crowd, type Moment } from './crowd'
@@ -133,15 +134,19 @@ export class Stage {
       this.jolt(0.045)
     } else if (m.type === 'land') {
       this.burst(m.x, 0.12, m.z, 6 * this.room(), dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
-    } else {
-      const k = this.room()
-      this.burst(m.x, 1.3, m.z, 34 * k, foe.glow, 8, m.dx * 0.3, m.dz * 0.3, 0.13)
-      this.burst(m.x, 0.3, m.z, 18 * k, dust, 6, 0, 0, 0.2)
-      this.ring(m.x, m.z, 2.4 + 1.6 * k, foe.glow)
-      this.next(this.scars, m.x, 0.12, m.z, 2 + 1.2 * k, foe.glow, Math.random() * 6)
-      this.light(m.x, m.z, foe.glow, 48 * k)
-      this.jolt(0.55)
-    }
+    } else this.blast(m.x, m.z, 4, m.dx, m.dz)
+  }
+
+  /** Something bursting open. `size` is how far it reaches. */
+  private blast(x: number, z: number, size: number, dx: number, dz: number) {
+    const { foe, dust } = this.world
+    const k = this.room()
+    this.burst(x, 1.3, z, 34 * k, foe.glow, 8, dx * 0.3, dz * 0.3, 0.13)
+    this.burst(x, 0.3, z, 18 * k, dust, 6, 0, 0, 0.2)
+    this.ring(x, z, size, foe.glow)
+    this.next(this.scars, x, 0.12, z, size * (0.5 + 0.3 * k), foe.glow, Math.random() * 6)
+    this.light(x, z, foe.glow, 48 * k)
+    this.jolt(0.55)
   }
 
   /** How big a show the next death may have: 1 on its own, less for each one just before it. */
@@ -159,12 +164,22 @@ export class Stage {
     const { foe } = this.world
     const [edge, bolt] = [glowOf(this.look.weapon), glowOf(this.look.gun)]
     for (const e of events) {
-      if (e.type === 'hit' || e.type === 'kill') {
+      if (e.type === 'block' || e.type === 'break') {
+        // White sparks thrown back off the shield, on the side it was struck from.
+        const [x, z] = [e.x - e.dx * 0.7, e.z - e.dz * 0.7]
+        const open = e.type === 'break'
+        if (!open) this.crowd.block(e.id, e.dx, e.dz)
+        this.burst(x, 1, z, open ? 26 : 9, '#ffffff', open ? 6 : 4, -e.dx, -e.dz, 0.07)
+        if (open) { this.ring(x, z, 2.6, '#ffffff'); this.jolt(0.3) }
+        else this.slash(x, z, -e.dz, e.dx, 0.5, '#ffffff')
+        this.shove(e.dx, e.dz, open ? 0.3 : -0.08)
+      } else if (e.type === 'hit' || e.type === 'kill') {
         const kill = e.type === 'kill'
         if (kill) this.deaths++
         const k = kill ? this.room() : 1
         this.crowd[e.type](e.id, e.blow, e.dx, e.dz)
-        if (e.blow === 'bolt') {
+        if (kill && e.blow === 'burst' && FOES[e.foe].blast) this.blast(e.x, e.z, FOES[e.foe].reach, 0, 0)
+        else if (e.blow === 'bolt') {
           // Small and sharp: a puncture that sprays out of the far side.
           this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 14 * k : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
           this.light(e.x, e.z, bolt, kill ? 16 * k : 8)
