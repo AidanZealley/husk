@@ -1,11 +1,11 @@
-// How much detail suits the game: sets side by side, large, then in play. Usage: node tools/detail.mjs <file.png>. Build first.
+// Armour side by side, large from the front and three-quarters, then in play. Usage: node tools/detail.mjs <file.png> '[["drake","DRAKE"]]' [arena]. Build first.
 import { build } from 'vite'
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
-const LINE = JSON.parse(process.argv[3]) // [set, label, flat sides or 0 for smooth]
+const LINE = JSON.parse(process.argv[3]) // [set, label]
 const cache = join(homedir(), '.cache/ms-playwright')
 const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
@@ -14,7 +14,7 @@ const server = await serve('dist', 0)
 const browser = await chromium.launch({ executablePath, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
 page.on('pageerror', (e) => console.error('ERROR', e.message))
-await page.addInitScript(() => localStorage.setItem('husk.settings', JSON.stringify({ arena: 'crypt', rows: 540 })))
+await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540 })), process.argv[4] ?? 'crypt')
 await page.goto(`http://localhost:${server.address().port}/?film`)
 await page.waitForFunction('window.husk')
 await page.addScriptTag({ content: output[0].code })
@@ -26,12 +26,12 @@ const data = await page.evaluate((LINE) => {
   const game = document.querySelector('canvas')
   const idle = { move: { x: 0, z: 0 }, goto: null, attack: false, shoot: false, dash: false }
   const idle0 = { ...idle, aim: { x: 0, z: 0 } }
-  LINE.forEach(([id, , sides = 0], i) => {
+  LINE.forEach(([id], i) => {
     // Gear is only built when it changes, so put on something else first.
     Object.assign(husk.settings, husk.outfit('warden'))
     husk.film(idle0, 1 / 120, true)
-    husk.cut.sides = sides
-    Object.assign(husk.settings, husk.outfit(id))
+    const plain = husk.outfit('leather')
+    Object.assign(husk.settings, { look: { ...husk.outfit(id).look, arms: plain.look.arms }, loadout: plain.loadout })
     ;[[1, 1, {}, 0.6], [-1, -1, {}, 0.6], [1, -1, { move: { x: Math.SQRT1_2, z: -Math.SQRT1_2 } }, 0.33], [1, 1, { attack: true }, 0.3]].forEach(([dx, dz, input, seconds], n) => {
       const aim = { x: 4.2 + dx * 90, z: 5.2 + dz * 90 }
       husk.film({ ...idle, aim }, 1 / 120, true)

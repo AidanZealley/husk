@@ -54,7 +54,8 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 #mix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; margin: 4px 0 10px }
 #mix label { display: grid; color: var(--dim); font-size: 18px }
 select { font: inherit; font-size: 22px; width: 100%; color: var(--ink); background: #2a2140; border: 0; padding: 5px 6px; cursor: pointer }
-#uncast { color: var(--gold); margin-bottom: 10px }
+select:disabled { opacity: .4; cursor: default }
+#uncast, #whole { color: var(--gold); margin-bottom: 10px }
 #earlier { margin: 4px 0 14px }
 #armoury > .row { margin-bottom: 8px; align-items: start }
 /* Where the hero stands belongs with the picture, not the gear, while there is a picture beside the panel. */

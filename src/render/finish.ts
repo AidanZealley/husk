@@ -90,11 +90,15 @@ export function worn() {
         float grain = h21(floor((vOwn.xy + vOwn.z * vec2(.41,.69))*650.));
         float light = (.1 + e*(.38 + lit*.66)) * (.85 + .26*grain);
         o = dye * light * (.9 + polish*.35);
-        vec3 reflection = mix(vec3(.46,.71,1.), dye, .34);
+        // A flat plate takes a reflection all at once, so half of it is the plate's own colour.
+        vec3 reflection = mix(vec3(.46,.71,1.)*.6, dye*1.6, .55);
         o += reflection*(.23*strip + .32*sky + .21*fresnel + .065*smoothstep(1.25,1.9,e))*(.74+.46*grain);
         o = mix(o, dye*(.46 + .91*soft), .26*distant + .69*fine);
         o *= 1. - vStuff.z * (.07*distant + .53*fine);
-        o += mix(dye, vec3(1.), .3 + polish*.25)*smoothstep(1.32 - polish*.3, 1.62 - polish*.3, e)*polish*1.15;
+        // A plate is flat, so all of it faces the light at once. It brightens in its own colour, and only a bar across it goes white.
+        float flash = smoothstep(1.32 - polish*.3, 1.62 - polish*.3, e)*polish;
+        float bar = smoothstep(.13, .08, abs(fract(dot(vOwn, vec3(1.3,2.1,.9)) + own*3.) - .5));
+        o += dye*flash*1.2 + mix(dye, vec3(1.), .5)*bar*flash*.8;
       } else if (${is('cloth')}) {
         float fold = vn(vec2(vOwn.x*9. + vOwn.z*7. + own*20., vOwn.y*1.3 + own*9.));
         o = hard*(.52 + .5*lay)*(.72 + .56*fold) + dye*.28*pow(1. - abs(n.z), 2.);
@@ -140,19 +144,23 @@ export function worn() {
         o *= uBright;
         // Leather and cloth take a sheen where they face up.
         if (!shiny) o += dye*smoothstep(.5, .57, n.y)*uPolish*.6;
+        // The set's own colour at full strength. Light that crosses a flat plate takes it, because a white one would leave the plate grey.
+        vec3 pure = dye/max(.02, max(dye.r, max(dye.g, dye.b)));
         // A line of light with a thin one behind it runs over everything.
         float line = fract(dot(vW, normalize(vec3(.5, 1., -.2)))*.3 - uTime*.45);
         float gleam = smoothstep(.915, .93, line)*step(line, .955) + .6*step(.975, line);
-        o += mix(dye, vec3(1.), shiny ? .4 : .12)*gleam*uShimmer*(shiny ? 1.4 : .7);
+        o += (shiny ? mix(pure*.8, vec3(1.), .12) : mix(dye, vec3(1.), .12))*gleam*uShimmer*.7;
         // Bands of colour slide over every surface as it turns, like oil on water. Dark parts stay dark.
         float turn = n.x*1.1 + n.y*.8 + vOwn.y*.7 + own*.4 - uTime*.17, hue = fract(turn*.5)*3.;
         vec3 oil = hue < 1. ? vec3(.42, .26, 1.) : hue < 2. ? vec3(.12, .72, 1.) : vec3(1., .34, .62);
         float bright = dot(o, vec3(.3, .6, .1));
-        o = mix(o, oil*(.2 + bright*2.9), smoothstep(.42, .5, fract(turn*1.5))*uShimmer*.85*(shiny ? 1. : .75));
+        // They stay thin enough, and near enough the dye, to leave the set its own colour.
+        vec3 stain = mix(oil, pure, .42);
+        o = mix(o, stain*(.1 + min(bright, .24)*2.1), smoothstep(.56, .64, fract(turn*1.5))*uShimmer*.72*(shiny ? 1. : .75));
         // The seams burn in the set's own light, so line work keeps its colour, and the aura lights the foot of every plate.
         // It takes the place of the colour under it, because gold light added to blue steel is only grey.
         float run = .8 + .2*sin(vOwn.y*7. + vOwn.z*7. + own*6. - uTime*3.4), alight = min(1., uBurn);
-        o = mix(o, uTint*.68*uBurn*run, alight*(1. - vStuff.z)*smoothstep(.4, .26, lay)*(shiny ? .78 : .45));
+        o = mix(o, uTint*.68*uBurn*run, alight*(1. - vStuff.z)*smoothstep(.27, .15, lay)*(shiny ? .78 : .45));
         o = mix(o, (uSeam + .03)*1.6*uBurn*run, vStuff.z*alight);
       }`,
   }, lit)

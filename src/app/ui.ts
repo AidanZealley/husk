@@ -1,5 +1,5 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
-import { armsOf, BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS, wield } from '../render/gear'
+import { armsOf, BUILT, built, type BuiltId, cutFor, entry, glowOf, isKnight, LIMB_SLOTS, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS, wield } from '../render/gear'
 import { LEVELS, TEMPER } from '../render/temper'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
@@ -127,11 +127,16 @@ export class UI {
     const take = (v: string) => { const [arm, id] = v.split('/') as [ArmId, BuiltId]; Object.assign(settings, wield(settings, arm, id)) }
     const held = (arm: ArmId) => `${arm}/${settings.look.arms[arm]}`
     $('#mix').append(
-      ...SLOTS.map((slot) => list(slot, BUILT.map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
+      ...SLOTS.map((slot) => list(slot, cutFor(slot).map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
       list('weapon', arms(isWeapon, WEAPONS), () => held(settings.loadout.weapon), take),
       list('off-hand', arms((id) => !isWeapon(id), OFFHANDS), () => held(settings.loadout.offhand), take),
     )
-    const warn = () => { $('#uncast').hidden = settings.loadout.offhand !== 'catalyst' }
+    const warn = () => {
+      $('#uncast').hidden = settings.loadout.offhand !== 'catalyst'
+      const whole = !isKnight(settings.look.chest)
+      $('#whole').hidden = !whole
+      for (const slot of LIMB_SLOTS) $<HTMLSelectElement>(`#mix-${slot}`).disabled = whole
+    }
     this.painters.push(warn)
     warn()
   }

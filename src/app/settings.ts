@@ -1,4 +1,4 @@
-import { armsOf, built, type Look, outfit, PLAIN, PREVIEW } from '../render/gear'
+import { armsOf, built, isKnight, type Look, outfit, PLAIN, PREVIEW } from '../render/gear'
 import { BUILD } from '../render/frame'
 import { fromScaleOfTen, type Level, LEVELS } from '../render/temper'
 import type { ArenaId } from '../sim/arenas'
@@ -25,8 +25,12 @@ function readLook(s: Partial<Look> & Before = {}, plain: Look): Look {
   const arms = s.arms ?? Object.fromEntries((Object.keys(plain.arms) as ArmId[]).map((id) => [id, isWeapon(id) ? s.weapon : s.gun]))
   const before = fromScaleOfTen(s.temper ?? [0, 4, 7][Math.max(s.weaponRank ?? 0, s.gunRank ?? 0)])
   const { helm, chest, cloak } = plain
+  const worn = known({ helm, chest, cloak }, s as Record<string, string>, built)
+  // A look saved before the five pieces keeps the whole suit its chest came with.
+  const { gloves, legs, boots } = isKnight(worn.chest) ? outfit(worn.chest).look : plain
   return {
-    ...known({ helm, chest, cloak }, s as Record<string, string>, built),
+    ...worn,
+    ...known({ gloves, legs, boots }, s as Record<string, string>, (id) => built(id) && isKnight(id)),
     // A set of the ladder makes only one weapon and one off-hand, so being a real set is not enough.
     arms: known(plain.arms, arms, (id, arm) => built(id) && armsOf(id).includes(arm)),
     level: LEVELS.includes(s.level as Level) ? s.level! : before,

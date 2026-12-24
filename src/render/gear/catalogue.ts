@@ -31,9 +31,9 @@ const [iron, arcane, edge] = [on('iron'), on('arcane'), on('edge')]
 const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null, weapon: 'blade', offhand: 'sidearm' })
 
 export const CATALOGUE = {
-  leather: iron(1, 'Leather', 'blade', 'sidearm', 'One black hide, boiled hard and waxed, with a war cap that hides the face.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
-  hound: iron(2, 'Hound', 'hammer', 'rifle', "A war dog's snout and collar in dark iron, with one great shoulder.", { weaponName: 'Kennel maul', offhandName: 'Long scent', draft: true }),
-  drake: iron(3, 'Drake', 'polearm', 'launcher', 'The first horns and scales of a young dragon.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
+  leather: iron(1, 'Leather', 'blade', 'sidearm', 'One hide, boiled hard and waxed, and held together by a pale strap.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
+  hound: iron(2, 'Hound', 'hammer', 'rifle', "A whole wolf's head in brown iron, over tawny hide and one great shoulder.", { weaponName: 'Kennel maul', offhandName: 'Long scent', draft: true }),
+  drake: iron(3, 'Drake', 'polearm', 'launcher', 'A young dragon worn whole, with its pale belly down the front.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
   monolith: iron(6, 'Monolith', 'blade', 'launcher', 'Standing stones for shoulders, taller than the head and cut with light.'),

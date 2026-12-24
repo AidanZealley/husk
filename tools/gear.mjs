@@ -151,11 +151,15 @@ function sheet({ which, ids }) {
       })
     })
   } else if (which === 'mixed') {
+    // Every other piece from another set, so each seam between two pieces is seen with several pairs.
+    const knights = ids.filter((id) => husk.outfit(id).look.gloves === id)
     size(6)
     for (let row = 0; row < 6; row++) {
       const [helm, chest, cloak, arms] = [0, 1, 2, 4].map((i) => ids[(row + i * (1 + (row % 3))) % ids.length])
       const gear = husk.outfit(arms, (row % 5) + 1)
-      outfit(row, [helm, chest, cloak, arms].join(' '), { ...gear, look: { ...gear.look, helm, chest, cloak } })
+      const [gloves, legs, boots] = [1, 2, 3].map((i) => knights[(row + i * (1 + (row % 3))) % knights.length])
+      const limbs = knights.length ? { gloves, legs, boots } : {}
+      outfit(row, [helm, chest, ...Object.values(limbs), cloak, arms].join(' '), { ...gear, look: { ...gear.look, helm, chest, ...limbs, cloak } })
     }
   } else if (which === 'temper') {
     // Each set at five tempers, up close from the front and back, then at play size standing and running.
