@@ -9,7 +9,7 @@ export const world = (r: number, u: number) => ({ x: (r - u) * K, z: (-r - u) * 
 /** In the order of the browser's standard layout. */
 const BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'] as const
 export type Button = (typeof BUTTONS)[number]
-export const DASH: Button[] = ['a', 'lb', 'lt']
+export const DASH: Button[] = ['a', 'lb']
 export const ATTACK: Button[] = ['x', 'rb']
 const SHOOT: Button[] = ['rt', 'y']
 
@@ -58,14 +58,18 @@ function ahead(run: Run, way: Vec, degrees: number) {
     .sort((a, b) => dist(a, h) - dist(b, h))[0]
 }
 
-/** The right stick aims, with a little help. Left alone, the hero goes for whatever is roughly ahead. */
+/**
+ * Holding LT stands still and aims with the left stick, so the right thumb can stay on the buttons. The right stick aims
+ * on the move. Both get a little help. With neither, the hero goes for whatever is roughly ahead.
+ */
 export function padInput(pad: Pad, run: Run, tune: Tune, tapped: { attack: boolean; dash: boolean }): Input {
   const h = run.hero
-  const move = world(pad.move.x, pad.move.y)
-  const way = pad.aiming ? world(pad.aim.x, pad.aim.y) : pad.moving ? move : { x: Math.sin(h.facing), z: Math.cos(h.facing) }
-  const aim = ahead(run, way, pad.aiming ? tune.aimHelp : LEAN) ?? { x: h.x + way.x * REACH, z: h.z + way.z * REACH }
+  const left = world(pad.move.x, pad.move.y)
+  const brace = pad.held('lt') && !pad.aiming
+  const way = pad.aiming ? world(pad.aim.x, pad.aim.y) : pad.moving ? left : { x: Math.sin(h.facing), z: Math.cos(h.facing) }
+  const aim = ahead(run, way, pad.aiming || brace ? tune.aimHelp : LEAN) ?? { x: h.x + way.x * REACH, z: h.z + way.z * REACH }
   return {
-    move, goto: null, aim: { x: aim.x, z: aim.z },
+    move: brace ? { x: 0, z: 0 } : left, goto: null, aim: { x: aim.x, z: aim.z }, brace,
     attack: tapped.attack || pad.held(...ATTACK), shoot: pad.held(...SHOOT), dash: tapped.dash,
   }
 }

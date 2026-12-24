@@ -113,7 +113,8 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       break
     case 'free':
       glide(h, want, tune.moveSpeed)
-      if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
+      if (input.brace) h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 18)
+      else if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
   }
   h.x += h.vx * STEP
   h.z += h.vz * STEP

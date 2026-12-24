@@ -1,6 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
-  'Play with a controller, menus included. Left stick moves, right stick aims, RT shoots, RB or X attacks, LT or A dashes. Aim help and dead zone are in the options.',
+  'Play with a controller, menus included. X attacks, A dashes, RT shoots. Hold LT to stand and aim with the left stick, or use the right stick to aim on the move. Aim help and dead zone are in the options.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then smoke and sparks curling off your armour. Gear you had tempered keeps its place.',

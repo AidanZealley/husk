@@ -49,3 +49,16 @@ test('the right stick is helped onto an enemy it nearly points at, and no other'
   const { aim } = padInput(pad, run, tune, none)
   assert.ok(Math.abs(aim.x - aim.z) < 1e-9 && aim.x < -5)
 })
+
+test('holding LT aims with the left stick instead of walking, and the right stick still aims on the move', () => {
+  const pad = new Pad()
+  const run = newRun(1, tune)
+  const read = (axes: number[], down: number[]) => { hold(axes, down); pad.poll(0.15); return padInput(pad, run, tune, none) }
+  const walking = read([1, 0, 0, 0], [])
+  assert.ok(walking.move.x > 0.7 && !walking.brace)
+  const braced = read([1, 0, 0, 0], [6, 7])
+  assert.deepEqual(braced.move, { x: 0, z: 0 })
+  assert.ok(braced.brace && braced.shoot && !braced.dash && braced.aim.x > run.hero.x + 5)
+  const both = read([1, 0, 0, -1], [6])
+  assert.ok(both.move.x > 0.7 && !both.brace && both.aim.x < run.hero.x - 5)
+})
