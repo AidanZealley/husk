@@ -1,10 +1,11 @@
-// Runs in the page. Plays the ways the hero can move side by side: now, A and B. Goes when the trial does.
+// Runs in the page. Plays the ways the hero can move side by side: now, A and B, or how B rests, from every side. Goes when the trial does.
 import * as THREE from 'three'
 import { classesOf } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { motion } from '../src/render/motions'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
+import { ARENAS } from '../src/sim/arenas'
 import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
@@ -12,32 +13,35 @@ import { OPEN } from '../test/open.ts'
 import { Film } from './mp4.js'
 
 const WAYS = ['now', 'a', 'b']
-const NAMES = { now: 'NOW', a: 'A', b: 'B' }
+const NAMES = { now: 'NOW', a: 'A', b: 'B', b15: '15°', b25: '25°', b35: '35°' }
+/** Sets the page to one of them. The number is how far down the blade points at rest. */
+const choose = (id) => Object.assign(motion, id[0] === 'b' ? { way: 'b', low: Number(id.slice(1) || 25) } : { way: id })
+const AREAS = { open: OPEN, crypt: ARENAS.crypt }
 const TUNE = defaultTune()
 const K = Math.SQRT1_2
 /** What each way on the screen is on the ground, as the player steers. */
-const TO = { right: [K, -K], left: [-K, K], up: [-K, -K], down: [K, K], none: [0, 0] }
+const TO = { right: [K, -K], left: [-K, K], up: [-K, -K], down: [K, K], upright: [0, -1], upleft: [-1, 0], downleft: [0, 1], downright: [1, 0], none: [0, 0] }
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
 
 class Take {
-  constructor(way, [w, h] = [640, 360]) {
-    this.way = way
+  constructor(way, [w, h] = [640, 360], place = 'open') {
+    Object.assign(this, { way, area: AREAS[place] })
     this.canvas = document.body.appendChild(Object.assign(document.createElement('canvas'), { style: `width:${w}px;height:${h}px` }))
     this.pipe = new Pipeline(this.canvas)
-    this.stage = new Stage(this.pipe, OPEN.world, () => {})
+    this.stage = new Stage(this.pipe, this.area.world, () => {})
   }
   /** Puts the hero down, standing. `from` is where, along the screen and up it, and `foes` are placed from the hero, ahead and to the side. */
-  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2 }) {
+  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0 }) {
     Math.random = seeded(7)
-    Object.assign(this, { sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
-    this.run = newRun({ ...OPEN }, 3, TUNE, classesOf(this.arms))
+    Object.assign(this, { come, sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
+    this.run = newRun({ ...this.area }, 3, TUNE, classesOf(this.arms))
     this.run.groups[0].t = 1e9
     const [r, u, d] = [TO.right, TO.up, TO[face]]
     const [x, z] = [r[0] * from[0] + u[0] * from[1], r[1] * from[0] + u[1] * from[1]]
     Object.assign(this.run.heroes[0], { x, z, vx: 0, vz: 0, facing: Math.atan2(...d), hp: 1e6, safe: 0 })
     this.run.foes = foes.map(([a, s, kind = 'husk'], i) => ({ id: 900 + i, group: 0, kind, x: x + d[0] * a - d[1] * s, z: z + d[1] * a + d[0] * s, vx: 0, vz: 0, facing: Math.atan2(-d[0], -d[1]), hp, full: hp, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 } }))
     this.still = this.run.foes.map((f) => ({ ...f }))
-    motion.way = this.way
+    choose(this.way)
     this.stage.enter(this.run.area, this.run.heroes[0])
     this.watch(height)
     // Out of the last take without a trace: the cloak hangs afresh and the pose settles.
@@ -48,7 +52,7 @@ class Take {
   }
   /** One step of play. `move` and `aim` are ways on the screen. */
   step({ move = 'none', aim, ...input } = {}) {
-    motion.way = this.way
+    choose(this.way)
     const h = this.run.heroes[0]
     if (aim) this.aim = aim
     else if (move !== 'none') this.aim = move
@@ -59,13 +63,14 @@ class Take {
     for (const f of this.run.foes) {
       const s = this.still.find((o) => o.id === f.id)
       const gap = Math.hypot(s.x - h.x, s.z - h.z)
+      if (gap > 4.2) Object.assign(s, { x: s.x + ((h.x - s.x) / gap) * this.come * STEP, z: s.z + ((h.z - s.z) / gap) * this.come * STEP })
       if (gap < 1.7) Object.assign(s, { x: h.x + ((s.x - h.x) / gap) * 1.7, z: h.z + ((s.z - h.z) / gap) * 1.7 })
       Object.assign(f, { action: { kind: 'move', t: 0 }, x: s.x, z: s.z, facing: s.facing })
     }
     this.stage.show(this.run.events)
   }
   draw(dt) {
-    motion.way = this.way
+    choose(this.way)
     this.stage.draw(this.run, dt, { x: 0, y: 0 }, { kits: [{ look: this.look, arms: this.arms }], build: this.heads, tune: { ...TUNE, warning: 1, shake: this.shake ?? 0 }, view: this.view, sight: this.sight ? { x: this.run.heroes[0].x + TO[this.aim][0] * this.sight, z: this.run.heroes[0].z + TO[this.aim][1] * this.sight } : null })
   }
   play(input, seconds) {
@@ -80,7 +85,7 @@ class Take {
   get busy() { return this.run.heroes[0].action.kind === 'swing' }
 }
 const takes = {}
-const take = (way) => (takes[way] ??= new Take(way))
+const take = (way, place = 'open') => (takes[way + place] ??= new Take(way, undefined, place))
 
 const label = (g, text, x, y, size = 22) => {
   g.font = `bold ${size}px sans-serif`
@@ -111,8 +116,8 @@ const at = (acts, s) => { for (const [long, input] of acts) if ((s -= long) < -1
 window.rows = (list) => {
   const { cols = 12, w = 220, h = 220 } = list[0]
   const [canvas, g] = board(cols * w, list.length * h)
-  list.forEach(({ way, acts, skip = 0, gap = 1 / 15, close = 4.2, scale = 1, up, note = '', ...how }, row) => {
-    const t = take(way)
+  list.forEach(({ way, acts, skip = 0, gap = 1 / 15, close = 4.2, scale = 1, up, note = '', place, ...how }, row) => {
+    const t = take(way, place)
     t.begin(how)
     let n = 0
     for (let c = 0; c < cols; c++) {
@@ -144,6 +149,8 @@ const SCENES = [
   { title: 'One hit out of a run, at a third of the speed', height: 5, slow: 3, acts: [[0.3, { move: 'right' }], [0.03, { move: 'right', attack: true }], [0.8, { move: 'right' }]] },
   { title: 'Sideways, at half speed', height: 5, face: 'down', slow: 2, acts: [[0.2, { shoot: true }], [1.1, { shoot: true, move: 'right' }]] },
 ]
+/** The eight ways to face, in the order they lie on the screen, with the middle left for an enemy coming near. */
+const ROUND = ['upleft', 'up', 'upright', 'left', null, 'right', 'downleft', 'down', 'downright']
 window.film = async (from = 0, to = SCENES.length) => {
   const [W, H, FPS] = [1080, 540, 60]
   const film = new Film(W, H * 3, FPS, 6e6)
@@ -167,6 +174,49 @@ window.film = async (from = 0, to = SCENES.length) => {
       label(g, title, 130, 48, 28)
       await film.add(canvas)
     }
+  }
+  return film.done()
+}
+/**
+ * At rest in the Crypt from every side, then the three angles beside each other through what comes next. A ninth of the film is a third as
+ * high as a screen, so a third of what the game shows is as large as it is there, and its pixels are too.
+ */
+const [NINTH, CLOSE] = [13 / 3, 3.3]
+window.rest = async (seconds = 4) => {
+  const [W, H, FPS] = [640, 360, 30]
+  const film = new Film(W * 3, H * 3, FPS, 10e6)
+  const [canvas, g] = board(W * 3, H * 3)
+  const takes = ROUND.map(() => new Take('b', [W, H], 'crypt'))
+  const scene = async (title, long, panels, height) => {
+    panels.forEach(({ way, note, acts, ...how }, i) => {
+      takes[i].way = way ?? 'b'
+      takes[i].pipe.setRows(height === NINTH ? 120 : 360)
+      takes[i].begin({ from: [0, -5.2], wait: .5, ...how, height })
+    })
+    for (let f = 0; f < long * FPS; f++) {
+      panels.forEach(({ acts = [], note }, i) => {
+        const t = takes[i]
+        for (let k = 0; k < 4; k++) t.step(at(acts, (f * 4 + k) * STEP))
+        t.watch(height)
+        t.draw(STEP * 4)
+        copy(g, t, (i % 3) * W, Math.floor(i / 3) * H, W, H, t.canvas.width / W)
+        if (note) label(g, note, (i % 3) * W + 16, Math.floor(i / 3) * H + H - 18, 22)
+      })
+      label(g, title, 16, 34, 24)
+      await film.add(canvas)
+    }
+  }
+  const near = { note: 'an enemy comes near', face: 'left', from: [2.4, -5.2], foes: [[10.5, 0]], come: 3.2 }
+  const run = { move: 'right' }
+  for (const [set, weapon, name] of [['leather', 'worn', 'Leather'], ['wyrm', 'hookfang', 'Wyrm']]) {
+    const dressed = { set, weapon }
+    for (const [size, height] of [['as large as in the game', NINTH], ['close up', CLOSE]]) await scene(`${name}, ${size}`, seconds, ROUND.map((face) => ({ ...dressed, ...(face ? { face } : near) })), height)
+    const rows = [
+      ['at rest', { face: 'downleft' }],
+      ['setting off and stopping', { face: 'right', from: [-3, -5.2], acts: [[.3, {}], [.8, run], [9, {}]] }],
+      ['the first cut', { face: 'left', foes: [[2.6, 0]], acts: [[.8, {}], [.05, { attack: true }], [9, {}]] }],
+    ]
+    await scene(`${name}, how far down the sword points`, 3, rows.flatMap(([what, how]) => ['b15', 'b25', 'b35'].map((way) => ({ ...dressed, ...how, way, note: `${NAMES[way]}, ${what}` }))), NINTH)
   }
   return film.done()
 }

@@ -266,7 +266,7 @@ export class HeroView {
   }
 
   /** Standing ready at this moment: between at ease and on guard, with the weight wherever it has got to. */
-  private stand({ calm, tense, shift, beat, reach, spare }: Ready, threat: Threat, hero: Hero, dt: number) {
+  private stand({ calm, tense, shift, beat, reach, breath, spare }: Ready, threat: Threat, hero: Hero, t: number, dt: number) {
     const busy = hero.action.kind === 'shoot'
     this.tense = mix(this.tense, threat.near, 1 - Math.exp(-dt * 3.5))
     const off = threat.at && !busy ? wrap(Math.atan2(threat.at.x - hero.x, threat.at.z - hero.z) - hero.facing) : 0
@@ -276,6 +276,7 @@ export class HeroView {
     const far = mix(reach[0], reach[1], this.tense)
     const out = { ...REST }
     for (const c of CHANNELS) out[c] = mix(calm[c] ?? REST[c], tense[c] ?? REST[c], this.tense) + (shift[c] ? shift[c]! * far * weight(this.sway - lagOf(c)) : 0)
+    if (breath) for (const c in breath[1]) out[c as Channel] += breath[1][c as Channel]! * Math.sin((t / breath[0]) * Math.PI * 2)
     out.look += this.gaze * .6
     out.twist += this.gaze * .3
     out.hipYaw += this.gaze * .15
@@ -308,7 +309,7 @@ export class HeroView {
     const still = 1 - run
     const free = act.kind === 'free' || act.kind === 'shoot'
     this.rested = free ? this.rested + dt : 0
-    const ready = stance.ready && this.stand(stance.ready, threat, hero, dt)
+    const ready = stance.ready && this.stand(stance.ready, threat, hero, t, dt)
     // Blows are built on the plain way of standing, so they look the same whatever the hero was doing.
     const idle: Partial<Pose> = ready && free ? ready : stance.idle
     const want: Pose = { ...REST }

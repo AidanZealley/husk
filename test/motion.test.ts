@@ -10,7 +10,10 @@ const KNIGHTS = [
   { set: 'drake', weapon: 'hookfang', gun: 'firedrake' },
   { set: 'wyrm', weapon: 'oathbreaker', gun: 'spur' },
 ]
-const EVERY: Case[] = (['a', 'b'] as const).flatMap((way) => KNIGHTS.map((k) => ({ way, ...k })))
+/** A, and B with the blade each way at rest, alone and with an enemy near. */
+const WAYS: Pick<Case, 'way' | 'low' | 'near'>[] = [{ way: 'a' }, ...([15, 25, 35] as const).flatMap((low) => [0, 1].map((near) => ({ way: 'b' as const, low, near })))]
+const EVERY: Case[] = WAYS.flatMap((how) => KNIGHTS.map((k) => ({ ...how, ...k })))
+const named = ({ way, low, near, weapon }: Case) => `${way}${low ?? ''}${near ? ' on guard' : ''} ${weapon}`
 const GOING: Record<string, Act[]> = {
   'start and stop': [[1, { move: NORTH }], [1, {}]],
   'a tap': [[.1, { move: NORTH }], [.6, {}]],
@@ -39,15 +42,15 @@ const [THROWN, SNAP] = [125, 60]
 test('setting off, stopping and turning never turn the blade over in the hand', () => {
   for (const who of EVERY) for (const [name, acts] of Object.entries(GOING)) {
     const frames = play(who, acts)
-    assert.ok(range(frames) <= KEEPS, `${who.way} ${who.weapon}, ${name}: ${range(frames).toFixed(0)} degrees in all`)
-    assert.ok(jump(frames) <= STEADY, `${who.way} ${who.weapon}, ${name}: ${jump(frames).toFixed(0)} degrees in a frame`)
+    assert.ok(range(frames) <= KEEPS, `${named(who)}, ${name}: ${range(frames).toFixed(0)} degrees in all`)
+    assert.ok(jump(frames) <= STEADY, `${named(who)}, ${name}: ${jump(frames).toFixed(0)} degrees in a frame`)
   }
 })
 
 test('a blow out of a run keeps to what a wrist can do, and the blade comes back to where it was', () => {
   for (const who of EVERY) {
     const frames = play(who, CUT)
-    const label = `${who.way} ${who.weapon}`
+    const label = `${named(who)}`
     assert.ok(Math.max(...frames.map((f) => f.wrist)) <= THROWN, `${label}: bent ${Math.max(...frames.map((f) => f.wrist)).toFixed(0)} degrees`)
     assert.ok(jump(frames) <= SNAP, `${label}: ${jump(frames).toFixed(0)} degrees in a frame`)
     const last = frames.findLastIndex((f) => f.act === 'swing')
@@ -65,14 +68,14 @@ test('a foot that is down stays where it is', () => {
     }))
     const mean = moved.reduce((a, b) => a + b, 0) / moved.length
     // The hero runs at 6.4, and faster in a lunge. What is left is a leg at full stretch, giving a little as it pushes off.
-    assert.ok(mean < .15, `${who.way} ${who.set}, ${name}: slides at ${mean.toFixed(2)}`)
+    assert.ok(mean < .15, `${named(who)}, ${name}: slides at ${mean.toFixed(2)}`)
   }
 })
 
 test('the point stays off the floor on the move', () => {
   for (const who of EVERY) for (const [name, acts] of Object.entries({ ...GOING, ...STRAFES })) {
     const low = Math.min(...play(who, acts).map((f) => f.tip.y))
-    assert.ok(low > .1, `${who.way} ${who.weapon}, ${name}: ${low.toFixed(2)}`)
+    assert.ok(low > .1, `${named(who)}, ${name}: ${low.toFixed(2)}`)
   }
 })
 
@@ -85,8 +88,8 @@ const HANDLED: Record<string, Act[]> = {
   'a wound, then a shot': [[.2, {}], [.6, { hurt: true }], [.5, { shoot: true }], [.1, { hurt: true }], [.5, { move: EAST }]],
 }
 test('a gun is the right way up in every hand, and never leaves it but for the hip', () => {
-  for (const who of (['now', 'a', 'b'] as const).flatMap((way) => KNIGHTS.map((k) => ({ way, ...k })))) for (const [name, acts] of Object.entries(HANDLED)) for (const { t, gun } of play(who, acts)) {
-    const label = `${who.way} ${who.gun}, ${name} at ${t.toFixed(2)}`
+  for (const who of [...KNIGHTS.map((k) => ({ way: 'now' as const, ...k })), ...EVERY]) for (const [name, acts] of Object.entries(HANDLED)) for (const { t, gun } of play(who, acts)) {
+    const label = `${named(who)}, ${name} at ${t.toFixed(2)}`
     assert.ok(gun.top.y > -.02, `${label}: its top faces down, ${gun.top.y.toFixed(2)}`)
     if (gun.way.y < -.95 && !gun.holstered) assert.ok(gun.top.dot(gun.ahead) > .5, `${label}: points at the floor with its top turned away`)
     // Half a fist, which is what a fully folded arm falls short by.

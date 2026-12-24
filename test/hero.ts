@@ -24,7 +24,7 @@ await server.close()
 
 export const TUNE = defaultTune()
 export type Act = [seconds: number, input: Partial<Input> & { move?: Vec; /** Struck as it begins. */ hurt?: boolean }]
-export type Case = { way: 'now' | 'a' | 'b'; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number }
+export type Case = { way: 'now' | 'a' | 'b'; /** How far down the blade points at rest under B. */ low?: 15 | 25 | 35; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number }
 type V = InstanceType<typeof THREE.Vector3>
 export type Frame = {
   t: number; act: string; speed: number; hero: Vec & { facing: number }
@@ -40,8 +40,8 @@ export type Frame = {
 }
 
 /** Plays what the player does, one act after another, and returns each drawn frame. */
-export function play({ way, weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60, foe }: Case, acts: Act[]) {
-  motion.way = way
+export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60, foe }: Case, acts: Act[]) {
+  Object.assign(motion, { way, low })
   const arms = { weapon, gun } as Parameters<typeof classesOf>[0]
   const hero = new HeroView(new THREE.Scene())
   hero.wear(outfit(set as Parameters<typeof outfit>[0]).look, arms, heads)
