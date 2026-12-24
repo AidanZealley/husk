@@ -1,5 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'You find gear now. The last enemy of a fight may drop a piece, and running over it is enough. A copy of something you own makes it stronger. Everything is saved the moment you pick it up.',
+  'The armoury is now your bag. Open it any time with Tab, I or the View button. All you keep counts at once, and you choose what shows.',
+  'The delve is one open zone. The rooms will come back as small, hard dungeons inside it.',
   'Weapons and guns are their own things now, so carry any of them with any armour. Four swords and four guns are new or recut, from the Worn sword to Oathbreaker.',
   'The heavy sword replaces the hammer: just as slow, just as hard, and it still breaks shields. Polearms are put away until there are spells to cast with them, and catalysts are gone.',
   'Every gun is fired with one hand, so you move faster while shooting and your sword never leaves your grip.',
@@ -7,6 +10,7 @@ export const NEWS = [
   'Leather, Hound, Drake and Wyrm have been recut in big, plain plates. Each has one thing you know it by: a strap, a wolf\'s head, a pale belly, a golden jaw.',
   'Tempered armour keeps its own colour while it shines, and level 5 now stands well clear of level 4.',
   'Make the hero as tall or as stocky as you like, with the Body slider in the armoury, the options and the gear gallery.',
+  'Play with a controller, menus included. Left stick runs, right stick aims a lance of light, and RT fires along it. X or RB attacks, A or LT dashes.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then sparks and faint smoke lifting off your armour. Gear you had tempered keeps its place.',

@@ -16,7 +16,8 @@ import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
 import { Bag } from './bag'
 import { Controls } from './input'
-import { post, stale } from './page'
+import { Menu, type Way } from './menu'
+import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { openSave, Save } from './save'
 import { loadSettings, saveSettings } from './settings'
@@ -25,14 +26,12 @@ import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
 import { type Mode, UI } from './ui'
 
-/** Which way each key and controller direction moves in the bag. */
-const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }
-
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
+const menu = new Menu()
 const sound = new Sound(settings.volume)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
@@ -72,7 +71,7 @@ function record(e: ProfileEvent) {
 }
 function offer() {
   const { dive, bag: loose } = profile()
-  const carry = dive && `${{ rooms: 'Rooms', zone: 'Open zone' }[dive.at.id]}, ${placeOf(dive.at.path.at(-1)!).name}, ${dive.found.length} found`
+  const carry = dive && `${placeOf(dive.at.path.at(-1)!).name}, ${dive.found.length} found`
   const keeping = !save ? '' : showroom ? `Everything is owned at temper ${showroom}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping)
 }
@@ -193,7 +192,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, rows: settings.rows, ...gear(), heads: settings.build, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record)
 
@@ -210,22 +209,37 @@ setTimeout(() => { if (!save) ui.busy('Husk is open in another tab. Close it to 
 offer()
 start('title', 0.95)
 
+/** Escape, or a controller's menu button. */
+function toggle() {
+  if (mode === 'playing') setMode('paused')
+  else if (mode === 'paused') setMode('playing')
+  else if (mode === 'bag') closeBag()
+}
+const toggleBag = () => (mode === 'bag' ? closeBag() : openBag())
+const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 addEventListener('keydown', (e) => {
-  const typing = (e.target as HTMLElement).closest?.('textarea, input')
-  if (e.code === 'Escape') {
-    if (mode === 'playing') setMode('paused')
-    else if (mode === 'paused') setMode('playing')
-    else if (mode === 'bag') closeBag()
-  } else if (typing) return
-  else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) {
-    e.preventDefault()
-    if (mode === 'bag') closeBag()
-    else openBag()
-  } else if (mode === 'bag' && e.code in WAYS) {
-    e.preventDefault()
-    bag.move(...WAYS[e.code])
-  }
+  if (e.code === 'Escape') return toggle()
+  if ((e.target as HTMLElement).closest?.('textarea, input')) return
+  // Tab moves between buttons everywhere else, so it only opens the bag from play.
+  if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleBag()
+  else if (mode === 'bag' && e.code in ARROWS) menu.go($('#bag'), ARROWS[e.code])
+  else return
+  e.preventDefault()
 })
+// A controller that runs flat or drops out should not cost the run.
+addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot && controls.device === 'pad') setMode('paused') })
+// A run begun with a controller may start silent, because browsers want a click or a key before any sound.
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.wake())
+
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', bag: '#bag', dead: '#dead', done: '#done' }
+function usePad(now: number) {
+  const pressed = controls.poll(settings.tune)
+  const panel = PANELS[mode]
+  if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
+  else if (pressed.includes('select')) toggleBag()
+  else if (mode === 'bag' && (pressed.includes('lb') || pressed.includes('rb'))) bag.turn(pressed.includes('rb') ? 1 : -1)
+  else menu.update(panel ? $(panel) : null, controls.pad, pressed, now)
+}
 addEventListener('blur', () => { if (mode === 'playing' && !bot) setMode('paused') })
 
 /** Nobody is using the window. Drawing anyway keeps the whole computer busy, which on a Mac makes typing in other apps lag. */
@@ -239,24 +253,16 @@ function frame(now: number) {
   last = now
   if (away()) return
   const began = performance.now()
+  usePad(now)
   const dt = Math.min(0.05, ms / 1000)
   // Whole steps only, carrying the remainder, so motion stays even at 60 and 120 Hz alike.
   owed += dt / STEP
   const steps = Math.round(owed)
   owed -= steps
-  usePad(now)
   advance(steps)
   draw(dt)
   ui.hud(run, settings.tune)
   log.add(ms, performance.now() - began)
-}
-function usePad(now: number) {
-  const pressed = controls.menu(now)
-  if (pressed.has('bag') || (mode === 'bag' && pressed.has('back'))) return mode === 'bag' ? closeBag() : openBag()
-  if (mode !== 'bag') return
-  for (const way of pressed) if (way in WAYS) bag.move(...WAYS[way])
-  if (pressed.has('before') || pressed.has('after')) bag.turn(pressed.has('after') ? 1 : -1)
-  if (pressed.has('press')) bag.press()
 }
 // A new size clears the picture.
 addEventListener('resize', () => { if (away()) draw(0) })
@@ -266,7 +272,7 @@ function draw(dt: number) {
   const { look, arms } = gear()
   const opts = { look, arms, build, warning: tune.warning, shake: tune.shake, reach: tune.reach }
   if (mode === 'bag') stage.draw(portrait.run(run, arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(bag.hole()) })
-  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, opts)
+  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(run) : null })
   signs.draw(run, stage, mode === 'playing' || mode === 'paused')
 }
 
@@ -275,7 +281,7 @@ function advance(steps: number) {
   const { arms, strength } = gear()
   const events: RunEvent[] = []
   for (let i = 0; i < steps && !run.left; i++) {
-    step(run, { ...(bot ? bot(run) : controls.read(run, stage.focus, settings.scheme)), equip: classesOf(arms), strength, rise: stand }, settings.tune)
+    step(run, { ...(bot ? bot(run) : controls.read(run, stage.focus, settings)), equip: classesOf(arms), strength, rise: stand }, settings.tune)
     stand = false
     events.push(...run.events)
   }

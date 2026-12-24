@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { FOES } from '../sim/foes'
+import type { Vec } from '../sim/math'
 import type { Hero, Run, RunEvent } from '../sim/run'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
@@ -10,7 +11,7 @@ import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
-import { type Pipeline, PLAY_HEIGHT } from './pipeline'
+import { type Pipeline, PLAY_HEIGHT, UNREFLECTED } from './pipeline'
 import { mix } from './rig'
 import { MUZZLE } from './swings'
 import { F, R } from './view'
@@ -53,6 +54,8 @@ export class Stage {
   private deaths = 0
   /** A ring under the hero, over everything else on the floor, so a glance always finds them. */
   private mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+  /** Where a controller is aiming. */
+  private sight: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private look = PLAIN
   private arms = FIRST_ARMS
 
@@ -99,7 +102,21 @@ export class Stage {
         float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
         if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`, { c: { value: new THREE.Color() } }))
     this.mark.renderOrder = 1
-    this.scene.add(this.mark, this.sparks.mesh)
+    // A lance of light: a spearhead by the hero, thinning to a thread, with pulses running out along it.
+    this.sight = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 6.6).rotateX(-Math.PI / 2).translate(0, 0, 4.3), decal(`uniform vec3 c; void main(){
+        float x=abs(vP.x), k=clamp((vP.z-1.)/6.6,0.,1.);
+        float pulse=pow(max(0.,1.-abs(fract(vP.z*.3-uTime*1.5)-.5)*5.),2.);
+        float head=vP.z<2.3?.27*sin((vP.z-1.)*2.+.2):0.;
+        float edge=max(head,(.05+.07*pulse)*(1.-k*.6))-x;
+        float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.-smoothstep(.45,1.,k);
+        vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*fade);
+        if(edge>0.) o=vec4(c*1.6+.6,fade); else if(edge>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
+        if(o.a<.03) discard; gl_FragColor=o; }`, { c: this.mark.material.uniforms.c }))
+    // Over grass and crowds alike, because aim matters most when it is busy.
+    this.sight.material.depthTest = false
+    this.sight.renderOrder = 2
+    this.sight.layers.set(UNREFLECTED)
+    this.scene.add(this.mark, this.sight, this.sparks.mesh)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene)
     // One frame with everything visible compiles every shader now, not during the first fight.
@@ -298,7 +315,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; arms: Arms; build: number; warning: number; shake: number; reach: number; view?: View }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; arms: Arms; build: number; warning: number; shake: number; reach: number; view?: View; sight?: Vec | null }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -306,6 +323,10 @@ export class Stage {
     this.mark.position.set(hero.x, 0.17, hero.z)
     this.mark.rotation.y = hero.facing
     this.mark.visible = hero.action.kind !== 'dead'
+    // At the height shots fly, so on screen they run along it.
+    this.sight.position.set(hero.x, MUZZLE, hero.z)
+    this.sight.visible = this.mark.visible && !!opts.sight
+    if (opts.sight) this.sight.rotation.y = Math.atan2(opts.sight.x - hero.x, opts.sight.z - hero.z)
     this.mark.material.uniforms.c.value.set(glowOf(opts.look.chest))
     this.look = opts.look
     this.arms = opts.arms

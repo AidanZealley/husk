@@ -20,7 +20,7 @@
   <p id="wave"></p>
   <p id="left"></p>
   <ul id="pickups" aria-live="polite"></ul>
-  <button class="open-bag" aria-label="Bag">Bag <b></b><kbd>Tab</kbd></button>
+  <button class="open-bag" aria-label="Bag">Bag <b></b><kbd class="keys">Tab</kbd><kbd class="pad">View</kbd></button>
 </div>
 <div id="banner" aria-live="polite"></div>
 <p id="update" hidden>New build ready. Refresh when you like.</p>
@@ -30,20 +30,20 @@
 
 <main id="title">
   <h1>Husk</h1>
-  <p>The same ten minutes, laid out two ways. Play both.</p>
+  <p>The gods were machines. They are dead, and their congregation is not.</p>
   <div class="choice ways">
     <button id="carry" class="big needs-save" hidden>Carry on<small></small></button>
-    <button data-dive="rooms" class="big needs-save">Rooms<small>One fight at a time, joined by doors</small></button>
-    <button data-dive="zone" class="big needs-save">Open zone<small>One large place, in your own order</small></button>
+    <button data-dive="zone" class="big needs-save">Dive<small>One large place, in your own order</small></button>
+    <button data-dive="rooms" class="big quiet needs-save">Rooms<small>A trial of the challenge rooms to come</small></button>
   </div>
   <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
   <dl>
-    <div><dt>Move</dt><dd>WASD</dd></div>
-    <div><dt>Attack</dt><dd>Left click</dd></div>
-    <div><dt>Shoot</dt><dd>Right click</dd></div>
-    <div><dt>Dash</dt><dd>Space</dd></div>
-    <div><dt>Bag</dt><dd>Tab, or View on a controller</dd></div>
-    <div><dt>Options</dt><dd>Esc</dd></div>
+    <div><dt>Move</dt><dd class="keys">WASD</dd><dd class="pad">Left stick</dd></div>
+    <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
+    <div><dt>Shoot</dt><dd class="keys">Right click</dd><dd class="pad">Right stick and RT</dd></div>
+    <div><dt>Dash</dt><dd class="keys">Space</dd><dd class="pad">A or LT</dd></div>
+    <div><dt>Bag</dt><dd class="keys">Tab</dd><dd class="pad">View</dd></div>
+    <div><dt>Options</dt><dd class="keys">Esc</dd><dd class="pad">Menu</dd></div>
   </dl>
   <section><h2>What's new</h2><ul id="news"></ul><small id="version"></small></section>
 </main>
@@ -66,7 +66,7 @@
     <textarea id="verdict" rows="3" placeholder="Room 2 dragged. I got lost after the first crowd."></textarea>
     <div><button>Send</button> <span role="status"></span></div>
   </form>
-  <div class="choice"><button class="open-bag big">Bag <b></b></button><button class="home big quiet">Back to the two ways</button><button class="again big quiet">Play it again</button></div>
+  <div class="choice"><button class="open-bag big">Bag <b></b></button><button class="home big quiet">Title</button><button class="again big quiet">Play it again</button></div>
 </section>
 
 <section id="bag" aria-label="Bag">

@@ -6,6 +6,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, enter, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
+import { equipped, newProfile } from '../src/profile/profile.ts'
 import { STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
@@ -51,6 +52,8 @@ if (isMainThread) {
 } else {
   const { id, direct, bot: who, from, to } = workerData
   const tune = defaultTune()
+  // What a new player starts with, and nothing found on the way, so this is a dive at its hardest.
+  const { strength } = equipped(newProfile())
   const out = []
   for (let i = from; i < to; i++) {
     const bot = makeBot(100 + i, BOTS[who], direct)
@@ -61,7 +64,7 @@ if (isMainThread) {
       let where = run.area.id
       while (!run.left && dive.time + run.time < LIMIT) {
         const dead = run.hero.action.kind === 'dead'
-        step(run, { ...bot(run), rise: dead && run.hero.action.t > 1 }, tune)
+        step(run, { ...bot(run), strength, rise: dead && run.hero.action.t > 1 }, tune)
         const awake = run.foes.filter((f) => !asleep(run, f))
         if (id === 'zone' && awake.length) where = run.area.groups.indexOf(run.area.groups[awake[0].group])
         const name = id === 'zone' ? zoneName(where) : where

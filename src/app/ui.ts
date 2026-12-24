@@ -94,6 +94,7 @@ export class UI {
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .open-bag').focus()
     if (mode === 'dead') $(arena ? '#dead .again' : '#stand').focus()
+    if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
   }

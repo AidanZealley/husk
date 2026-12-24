@@ -75,6 +75,61 @@ try {
   ok('note is saved with the seed', /"text":"smoke test".*"seed":\d+/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   await shot('options')
 
+  // A controller, as the browser would report it. The page looks once per frame.
+  await get(() => {
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
+    navigator.getGamepads = () => [pad]
+    window.pad = pad
+  })
+  const tilt = async (...axes) => { await page.evaluate((axes) => { pad.axes = axes }, axes); await page.waitForTimeout(60) }
+  const push = async (i) => { for (const on of [true, false]) { await page.evaluate(([i, on]) => { pad.buttons[i].pressed = on }, [i, on]); await page.waitForTimeout(60) } }
+  const focused = () => get(() => document.activeElement.textContent || document.activeElement.id)
+  await push(13)
+  const place = await focused()
+  await push(12)
+  ok('a controller moves through the options', place !== 'Resume' && (await focused()) !== place, place)
+  await get(() => document.querySelector('#volume').focus())
+  await push(14)
+  ok('and moves a slider', (await get(() => husk.settings.volume)) === 0.65)
+  await shot('controller')
+  await push(1)
+  ok('B goes back to the run', (await get(() => husk.mode())) === 'playing')
+  // Open floor and nobody near, so neither a pillar nor a blow gets in the way.
+  const clear = () => get(() => { const r = husk.run(); r.foes = []; r.shots = []; Object.assign(r.hero, { hp: 1e6, x: 4.4, z: 4.4, vx: 0, vz: 0, action: { kind: 'free' }, buffer: null }) })
+  await clear()
+  const c = await hero()
+  await tilt(1, 0, 0, 0); await page.waitForTimeout(300); await tilt(0, 0, 0, 0)
+  const d = await hero()
+  ok('the left stick moves right on screen', d.x - c.x - (d.z - c.z) > 1)
+  await clear()
+  const ammo = await get(() => (husk.run().hero.ammo = 8))
+  await tilt(0, 0, 0, -1)
+  await push(7)
+  const facing = await get(() => husk.run().hero.facing)
+  ok('the right stick aims and RT fires', (await get(() => husk.run().hero.ammo)) < ammo && Math.abs(Math.sin(facing) + Math.SQRT1_2) < 0.3 && Math.cos(facing) < 0, facing.toFixed(2))
+  await tilt(0, 0, 0, 0)
+  await page.waitForTimeout(400)
+  await clear()
+  const e = await hero()
+  await get(() => { pad.buttons[7].pressed = true })
+  await tilt(1, 0, -1, 0); await page.waitForTimeout(300)
+  const f = await hero()
+  const turned = await get(() => husk.run().hero.facing)
+  await shot('aiming')
+  ok('runs right while firing left', f.x - e.x - (f.z - e.z) > 0.8 && Math.cos(turned + Math.PI / 4) > 0.99, turned.toFixed(2))
+  await get(() => { pad.buttons[7].pressed = false })
+  await tilt(0, 0, 0, 0)
+  await clear()
+  await get(() => { pad.buttons[0].pressed = true })
+  await page.waitForFunction(() => husk.run().hero.action.kind === 'dash', null, { timeout: 1000 })
+  await page.waitForTimeout(900)
+  ok('A dashes once, however long it is held', (await get(() => husk.run().hero.action.kind)) === 'free')
+  await get(() => { pad.buttons[0].pressed = false })
+  await push(9)
+  ok('the menu button pauses', (await get(() => husk.mode())) === 'paused' && (await focused()) === 'Resume')
+  await get(() => { navigator.getGamepads = () => [] })
+  await page.mouse.move(600, 300)
+
   for (const [i, id] of ['crypt', 'reliquary', 'wilds'].entries()) {
     if (await get(() => husk.mode()) !== 'paused') await page.keyboard.press('Escape')
     await page.click(`#arenas button:nth-child(${i + 1})`)
@@ -180,7 +235,7 @@ async function finds() {
 
   // With a controller: View opens, A keeps and then shows, B closes.
   await get(() => {
-    const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
     window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
   })
@@ -198,7 +253,8 @@ async function finds() {
   await shot('bag-kept')
   await get(() => tap(1))
   ok('B goes back to the fight', (await get(() => husk.mode())) === 'playing' && (await page.evaluate((p) => husk.gear().look[p], place)) === 'hound')
-  await get(() => { delete navigator.getGamepads })
+  await get(() => { navigator.getGamepads = () => [] })
+  await page.mouse.move(600, 300)
   await page.keyboard.press('Escape')
   await page.click('#options .open-bag')
   await page.click('#leave')

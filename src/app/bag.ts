@@ -24,7 +24,7 @@ export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item
 
 const tabOf = (item: Item): Tab => (isArm(item) ? 'arms' : KNIGHTS.find((set) => item.endsWith(`/${set}`))!)
 const percent = (k: number) => `${Math.round(k * 100)}%`
-const [MAIN, CHOSEN] = ['[data-key="main"]:enabled', '[aria-pressed=true]']
+const [MAIN, CHOSEN] = ['[data-key="main"]', '[aria-pressed=true]']
 const FINDABLE = new Set<string>(Object.values(TROVES).flat())
 
 /**
@@ -41,8 +41,6 @@ export class Bag {
   constructor(private send: (e: ProfileEvent) => Profile) {
     document.documentElement.style.setProperty('--icons', `url(${SHEET.url})`)
     document.documentElement.style.setProperty('--columns', String(SHEET.columns))
-    // Whoever last used buttons needs to see where they are, and a pointer shows that itself.
-    addEventListener('pointerdown', () => document.body.classList.remove('by-buttons'))
   }
 
   /** The thing tried on, if it can be. Something not found yet only has an outline. */
@@ -62,27 +60,6 @@ export class Bag {
   /** The part of the window left free for the hero. */
   hole() {
     return $('#hole').getBoundingClientRect()
-  }
-
-  /** Moves to the nearest button that way, as seen on the screen. */
-  move(dx: number, dy: number) {
-    document.body.classList.add('by-buttons')
-    const from = document.activeElement
-    if (!from || !$('#bag').contains(from)) return this.focus(MAIN, CHOSEN)
-    const middle = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }
-    const [x, y] = middle(from)
-    const [next] = [...$('#bag').querySelectorAll<HTMLElement>('button:enabled')].flatMap((b) => {
-      const [ox, oy] = [middle(b)[0] - x, middle(b)[1] - y]
-      const along = ox * dx + oy * dy
-      return along > 4 ? [{ b, far: along + 2.5 * Math.abs(ox * dy - oy * dx) }] : []
-    }).sort((a, b) => a.far - b.far)
-    next?.b.focus()
-  }
-
-  press() {
-    document.body.classList.add('by-buttons')
-    const on = document.activeElement
-    if (on instanceof HTMLElement && $('#bag').contains(on)) on.click()
   }
 
   /** To the tab before or after. */
@@ -136,7 +113,7 @@ export class Bag {
     this.raised = []
     // The button pressed is gone, or may now say something else, so focus goes to what stands in its place.
     if (on === undefined) return
-    this.focus(`[data-key="${on}"]:enabled`, MAIN, CHOSEN)
+    this.focus(`[data-key="${on}"]`, MAIN, CHOSEN)
   }
 
   private button(key: string, props: Parameters<typeof el<'button'>>[1], ...kids: (Node | string)[]) {
@@ -194,7 +171,7 @@ export class Bag {
     const buttons: HTMLButtonElement[] = []
     if (all && gives) {
       const b = this.button('gift', { textContent: this.profile.gift === set ? 'Gift in use' : 'Use this gift', onclick: () => this.do({ type: 'gift', set }) })
-      b.disabled = this.profile.gift === set
+      b.ariaDisabled = String(this.profile.gift === set)
       buttons.push(b)
     }
     // A set without a cloak looks whole only over a bare back.
@@ -236,7 +213,8 @@ export class Bag {
       ? this.button('main', { textContent: !level ? 'Keep' : level < TOP ? `Merge to temper ${next}` : 'Put away', onclick: () => this.do({ type: 'keep', ids: [id] }) })
       : this.button('main', { textContent: isArm(item) ? (showing ? 'In hand' : 'Take in hand') : showing ? 'Showing' : 'Show this', onclick: () => this.do({ type: 'show', items: [item] }) })
     main.classList.add('main')
-    main.disabled = !id && showing
+    // Still a stop for the keyboard and controller, so that focus is never dropped. Pressing it changes nothing.
+    main.ariaDisabled = String(!id && showing)
     const numbers = el('p', { textContent: item === BARE ? '' : isArm(item) ? `Damage +${worth(next)}% ` : `Armour ${worth(next)} ` })
     if (id && level < TOP && worth(next) > (level ? worth(level) : 0)) numbers.append(el('span', { className: 'better', textContent: `+${worth(next) - (level ? worth(level) : 0)}` }))
     if (id && level === TOP) numbers.append(`Already at temper ${TOP}, so it adds nothing.`)

@@ -11,6 +11,7 @@ import { type DiveId, DIVES } from '../src/sim/places.ts'
 import type { Foe, Input, Run, RunEvent } from '../src/sim/run.ts'
 import { STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
+import { dist } from '../src/sim/math.ts'
 import { NO_GEAR } from '../src/sim/strength.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
@@ -67,10 +68,17 @@ test('a find springs from the last to fall, and comes to a hero who is near', ()
   assert.equal(play(run, 2).length, 0, 'only once')
 })
 
+test('the first fight of either dive gives a Hound piece', () => {
+  for (const id of ['rooms', 'zone'] as const) {
+    const run = enter(begin(id, 5, tune), tune)
+    const first = run.area.groups.reduce((a, g, i, all) => (dist(g.at, run.hero) < dist(all[a].at, run.hero) ? i : a), 0)
+    assert.match(run.finds[run.area.finds.findIndex((f) => f.after === first)].item, /hound$/)
+  }
+})
+
 test('once the way out is open, what was left behind comes from anywhere', () => {
   const run = enter(begin('zone', 5, tune), tune)
-  const lies = run.finds[0].now
-  assert.equal(lies.kind, 'lying')
+  assert.equal(run.finds.filter((f) => f.now.kind === 'lying').length, 1, 'one lies in plain sight')
   assert.equal(play(run, 1).length, 0)
   run.foes = []
   run.groups = run.groups.map(() => ({ kind: 'clear' }))

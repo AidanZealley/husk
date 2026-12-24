@@ -18,6 +18,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
+- `src/app/pad.ts` reads the controller and turns it into the same `Input` as the keys. `Controls.device` is whatever was touched last, and only that is listened to. `menu.ts` works any panel by moving the browser's focus, so new buttons, sliders and lists need nothing extra.
 - Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 

@@ -196,7 +196,7 @@ export const ZONE = draw('zone', 'The open zone', `
 ###....#######################....#############....#######
 ###....#####################..........#####.............##
 ###....#####################..........#####.............##
-###............#############..........#####...a.........##
+###............#############..........#####...a..E......##
 ###............#############...##..............##.......##
 ###............#############...##..............##.......##
 ###....##...s..#############............................##
@@ -216,7 +216,8 @@ export const ZONE = draw('zone', 'The open zone', `
   },
   exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
   finds: {
-    F: { holds: ['hound'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
+    // The first fight gives the first piece. The one lying in plain sight up the side passage is there for looking around.
+    E: { holds: ['hound'], after: 'a' }, F: { holds: ['first'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
   },
 })
 

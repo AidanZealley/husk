@@ -44,6 +44,25 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
 - **Inventory:** the bag, with a tab for each set. The prototype on `proto/inventory` is approved.
 
+## Decided 2026-12-24, after the first knight sets
+
+These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md), that disagrees.
+
+- **House style: blocky.** Plates have a few flat sides, between the first sets, which were too blocky, and the detailed ones. One big feature and one accent colour for each set, plain plates everywhere else, and no fine lines. The spirit of the classic online RPG sets should show in outline, colour and that one feature, in shapes of our own.
+- **Three families of weapon: swords, guns and staffs.** Right click either shoots or casts, never both:
+
+| Style | Left click | Right click |
+| --- | --- | --- |
+| Sword and gun | Sword chain | Shoot |
+| Staff | Staff strikes | Cast |
+| Magic sword | Sword chain | Cast |
+
+- Swords come quick or heavy. The heavy ones take over the hammer's weight, and the staff takes over the polearm's moves. Every gun is one-handed, and passing through enemies or exploding belongs to a particular gun. There is no catalyst. Swords and guns come first, and staffs wait for the first spells.
+- **Weapons are apart from armour.** They have their own collection and their own temper, and any of them goes with any armour. A set may have a weapon that suits it, but owes it nothing.
+- **An armour set has five pieces:** helm, chest, gloves, legs and boots. What hangs on the back, a cloak early on and wings later, is a slot of its own.
+- **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
+- **Inventory:** the bag, with a tab for each set. *Being prototyped.*
+
 ## Gear
 
 - Slots: weapon, gun, helm, chest, cloak, relic, and late in the game **wings**, which are very rare and made by combining materials and lesser wings, with some luck. All are visible on the hero.
