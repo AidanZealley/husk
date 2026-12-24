@@ -4,7 +4,7 @@ import type { Kit, Layer, Turn } from './kit.ts'
 
 /** The parts themselves. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
 
-const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#8a8180', slab: '#48495c', earth: '#3b3b4e', smooth: '#8d8478', bone: '#a89c84' }
+const STONE = { dark: '#332d45', wall: '#575168', worn: '#6e667a', trim: '#8a8180', slab: '#48495c', earth: '#3b3b4e', smooth: '#8d8478', bone: '#a89c84' }
 const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
 const WAX = '#e6d2ac'
 export const AMBER = '#ffa23a'
@@ -108,7 +108,7 @@ export function plain(kit: Kit, x: number, z: number, floor: boolean) {
 }
 
 /** How far wear takes a stone's colour toward `smooth`. */
-const PALER = 0.42
+const PALER = 0.5
 const [FROM, TO] = [new THREE.Color(), new THREE.Color(STONE.smooth)]
 
 /**

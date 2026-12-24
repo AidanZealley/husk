@@ -30,10 +30,11 @@ const place = ([i, j]) => { const { cols, rows } = run.area.shape; return { x: (
 window.tour = {
   /**
    * A new run with the hero in a cell. Camps named in `clear`, by their place in the list, are dead and robbed already.
-   * `all` leaves those that keep the way out shut, because once it opens every find comes flying. */
-  begin({ at, set, seed = 5, clear = [] }) {
+   * `all` leaves those that keep the way out shut, because once it opens every find comes flying. `spent` has the dungeon beaten too. */
+  begin({ at, set, seed = 5, clear = [], grade, spent }) {
     gear = outfit(set)
-    run = enter(begin('zone', seed, tune), tune, classesOf(gear.arms))
+    run = enter(begin('zone', seed, tune, grade), tune, classesOf(gear.arms))
+    if (spent) run.pit.now = { kind: 'spent' }
     const { exits, finds } = run.area
     const dead = (i) => (clear === 'all' ? !exits.some((e) => e.needs.includes(i)) : clear.includes(i))
     run.groups = run.groups.map((g, i) => (dead(i) ? { kind: 'clear' } : g))
@@ -58,6 +59,13 @@ window.tour = {
       draw(1 / fps)
       if (f % 10 === 0) been.push({ ...run.hero })
     }
+  },
+  /** Walks through some cells, one frame at each call, and says when it is there. */
+  walk(cells, fps) {
+    const to = place(cells[0])
+    if (Math.hypot(to.x - run.hero.x, to.z - run.hero.z) < 2.2 && !(cells.length === 1)) cells = cells.slice(1)
+    tour.play(1 / fps, cells[0], fps)
+    return cells
   },
   /** Plays until a warning is showing and the hero is in the middle of it. */
   thick(near, most = 20) {

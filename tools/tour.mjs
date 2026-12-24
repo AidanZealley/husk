@@ -1,7 +1,8 @@
 // Pictures and film of the open zone, to judge its scenery. Draws from the source, so nothing needs building first.
 // Usage: pnpm tour <folder> [column,row ...] [set=id]   the hero standing in each cell, counted from 0 at the drawing's top left
 //        pnpm tour <folder> sheet                       moments of play, grey beside finished, and the corner from above, on one sheet
-//        pnpm tour <folder> film [ffmpeg]               a walk and a fight, as frames, or as an mp4 if given an ffmpeg that has x264
+//        pnpm tour <folder> above                       the corner from above
+//        pnpm tour <folder> film [ffmpeg]               a walk along the way on, as frames, or as an mp4 if given an ffmpeg that has x264
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -39,35 +40,37 @@ async function open({ whole = false, width = 960, height = 540 } = {}) {
   await page.waitForFunction('window.tour')
   return page
 }
+async function above() {
+  const page = await open({ whole: true, width: 1940, height: 1090 })
+  await page.evaluate(() => { tour.begin({ at: [49, 45], set: 'leather', clear: 'all' }); tour.above([19, 17], [56, 52], 48) })
+  return take(page).finally(() => page.close())
+}
 const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame())).split(',')[1], 'base64')
 
 if (words[0] === 'film') {
   const page = await open()
-  await page.evaluate(() => tour.begin({ at: [49, 45], set: 'hound', clear: [0] }))
-  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-zone.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
-  for (let f = 0; f < 14 * 30; f++) {
-    await page.evaluate(() => tour.play(1 / 30, undefined, 30))
+  let left = [[49, 47], [46, 38], [44, 33], [37, 31], [30, 31], [25, 26]]
+  await page.evaluate(() => tour.begin({ at: [53, 51], set: 'hound', clear: 'all' }))
+  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-path.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
+  for (let f = 0; f < 12 * 30; f++) {
+    left = await page.evaluate((cells) => tour.walk(cells, 30), left)
     const jpg = await take(page)
     if (!ff) await writeFile(join(out, `${String(f).padStart(4, '0')}.jpg`), jpg)
     else if (!ff.stdin.write(jpg)) await new Promise((go) => ff.stdin.once('drain', go))
   }
   if (ff) { ff.stdin.end(); await new Promise((done) => ff.once('close', done)) }
-} else if (words[0] === 'sheet') {
+} else if (words[0] === 'above') await writeFile(join(out, 'above.jpg'), await above())
+else if (words[0] === 'sheet') {
   const jpg = async (page) => `data:image/jpeg;base64,${(await take(page)).toString('base64')}`
   /** Each moment: its words, how it begins, and what happens then. Moments on one line share a run. */
   const moments = [
-    [['The way in. The pale road, the lit walls and the next fire lead on', { at: [51, 51], set: 'leather', clear: [0] }, () => tour.play(1.1, [49, 46])]],
+    [['The way in. Worn stones, the lit walls and the next fire lead on', { at: [51, 51], set: 'leather', clear: [0] }, () => tour.play(1.1, [49, 46])]],
     [['Hound at the second camp, under the dead god', { at: [48, 36], set: 'hound', clear: [0] }, () => tour.thick(9)]],
     [['The dead end. Candles lead to moonlight, a stone knight and a find', { at: [52, 24], set: 'leather', clear: 'all' }, () => tour.play(0.4, [52, 21])]],
     [['Drake in the first big crowd', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)]],
     [['One moment, finished', { at: [44, 32], set: 'leather', clear: [0, 2], seed: 9 }, () => tour.thick(7)], ['The same moment in grey', null, () => tour.again('grey')]],
-    ...[[[43, 30], 'Dungeon, first grade'], [[12, 31], 'Second grade'], [[42, 8], 'Third grade'], [[5, 5], 'The gate the boss guards']].map(([at, text]) => [[text, { at, set: 'leather', clear: 'all' }, () => 0]]),
+    ...[['low', 'Dungeon, first grade'], ['middle', 'Second grade'], ['high', 'Third grade'], ['low', 'Spent', true]].map(([grade, text, spent]) => [[text, { at: [34, 27], set: 'leather', clear: 'all', grade, spent }, () => 0]]),
   ]
-  const above = async () => {
-    const page = await open({ whole: true, width: 1940, height: 1090 })
-    await page.evaluate(() => { tour.begin({ at: [49, 45], set: 'leather', clear: 'all' }); tour.above([19, 17], [56, 52], 48) })
-    return jpg(page).finally(() => page.close())
-  }
   const film = async (moments) => {
     const page = await open()
     const shots = []
@@ -81,7 +84,7 @@ if (words[0] === 'film') {
     return shots
   }
   // A few pages at once: quicker, without filling the machine.
-  const jobs = [above, ...moments.map((m) => () => film(m))]
+  const jobs = [async () => `data:image/jpeg;base64,${(await above()).toString('base64')}`, ...moments.map((m) => () => film(m))]
   const done = []
   let next = 0
   await Promise.all([0, 1, 2].map(async () => { while (next < jobs.length) { const n = next++; done[n] = await jobs[n]() } }))
