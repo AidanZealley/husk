@@ -9,13 +9,13 @@ import { F, R, U } from './view'
 
 /** The one colour of anything to pick up. It is in every world's palette, and belongs to no enemy and no warning. */
 export const FOUND = '#a6e22e'
-const MOST = 12
+const MOST = 24
 const [SIZE, TALL, WIDE] = [1.15, 4.2, 0.7]
 /** Turns a flat picture to face the camera, which never turns. */
 const FACING = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F.clone().negate()))
 const [M, P, ONE, C] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(1, 1, 1), new THREE.Color()]
-/** How much larger a dungeon's prize is shown. */
-const GRAND = new THREE.Vector3(1.8, 1.8, 1.8)
+/** How much larger a dungeon's prize is shown, and how much smaller ore, which every camp has. */
+const [GRAND, SMALL] = [new THREE.Vector3(1.8, 1.8, 1.8), new THREE.Vector3(0.7, 0.7, 0.7)]
 const map = new THREE.TextureLoader().load(SHEET.url)
 map.colorSpace = THREE.SRGBColorSpace
 map.magFilter = map.minFilter = THREE.NearestFilter
@@ -56,16 +56,16 @@ export class Finds {
 
   draw(run: Run, time: number, shows: (p: Vec) => boolean) {
     let n = 0
-    run.finds.forEach(({ now, item }, i) => {
+    run.finds.forEach(({ now, item, prize }, i) => {
       if (now.kind !== 'lying' || n === MOST || !shows(now)) return
       const up = Math.max(0, Math.min(1, now.t / AIR))
-      const { prize } = run.area.finds[i]
       // Thrown up and over once, then it hangs there, turning a little from side to side so that it is not taken for scenery.
       const y = 0.95 + Math.sin(up * Math.PI) * 1.5 - (1 - up) * 0.4 + (up === 1 ? Math.sin(time * 3 + i) * 0.08 : 0)
       const [x, row] = cellOf(item)
-      this.pictures.setMatrixAt(n, M.compose(P.set(now.x, prize ? y + 0.5 : y, now.z), FACING, prize ? GRAND : ONE))
+      const ore = item === 'ore' && !prize
+      this.pictures.setMatrixAt(n, M.compose(P.set(now.x, prize ? y + 0.5 : y, now.z), FACING, prize ? GRAND : ore ? SMALL : ONE))
       this.pictures.setColorAt(n, C.setRGB(x, row, 0))
-      this.light.setMatrixAt(n, prize ? M.makeScale(2, 2.4, 2).setPosition(now.x, 0.14, now.z) : M.makeTranslation(now.x, 0.14, now.z))
+      this.light.setMatrixAt(n, prize ? M.makeScale(2, 2.4, 2).setPosition(now.x, 0.14, now.z) : ore ? M.makeScale(0.6, 0.3, 0.6).setPosition(now.x, 0.14, now.z) : M.makeTranslation(now.x, 0.14, now.z))
       this.light.setColorAt(n++, C.setRGB(up ** 3, 0, 0))
     })
     for (const m of [this.pictures, this.light]) {

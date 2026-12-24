@@ -1,5 +1,5 @@
-import { PLACES } from '../profile/items.ts'
-import { apply, type Find, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
+import { isMaterial, MATERIALS, PLACES } from '../profile/items.ts'
+import { apply, type Find, type Haul, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
 import { type Level, LEVELS } from '../render/gear/look.ts'
 import { type Dive, isDive } from '../sim/dive.ts'
 
@@ -9,7 +9,6 @@ import { type Dive, isDive } from '../sim/dive.ts'
  */
 
 export const KEY = 'husk.profile'
-const VERSION = 2
 
 /**
  * - `saved`: storage has everything.
@@ -94,14 +93,22 @@ function setAside(store: Storage, text: string) {
 export function read(text: string): Profile | null {
   try {
     const { version, profile: written } = JSON.parse(text)
-    const profile = version === 1 ? fromFirst(written) : written
-    if ((version !== 1 && version !== VERSION) || !sound(profile)) return null
+    if (!Number.isInteger(version) || version < 1 || version > VERSION) return null
+    const profile = SINCE.slice(version - 1).reduce((p, next) => next(p), written)
+    if (!sound(profile)) return null
     // A dive through a place that is gone cannot be carried on, but what was found on it is in the bag.
     return { ...profile, dive: profile.dive && isDive(profile.dive.at) && areFinds(profile.dive.found) ? profile.dive : null }
   } catch {
     return null
   }
 }
+/** Each brings a save on by one version, from the first to the second and so on. Only ever add to the end. */
+const SINCE: readonly ((p: Profile) => Profile)[] = [
+  fromFirst,
+  // There were no materials.
+  (p) => ({ ...p, ore: 0, cores: 0 }),
+]
+const VERSION = SINCE.length + 1
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
 function fromFirst(profile: Profile): Profile {
   if (!profile.dive) return profile
@@ -109,7 +116,9 @@ function fromFirst(profile: Profile): Profile {
   return { ...profile, dive: { ...profile.dive, at: { ...at, grade: 'low', where: { kind: 'delve', path, kept: null } } } }
 }
 const isText = (s: unknown) => typeof s === 'string'
-const areFinds = (all: readonly Find[]) => Array.isArray(all) && all.every((f) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level)))
-const sound = ({ owned, bag, shown, gift }: Profile) =>
-  Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
+const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
+const isFind = (f: Find) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level))
+const areFinds = (all: readonly (Find | Haul)[]) => Array.isArray(all) && all.every((f) => isFind(f as Find) && (!isMaterial(f.item) || isCount((f as Haul).n)))
+const sound = ({ owned, bag, shown, gift, ...counts }: Profile) =>
+  MATERIALS.every((m) => isCount(counts[m])) && !bag.some((f) => isMaterial(f.item)) && Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
   (gift === null || isText(gift))

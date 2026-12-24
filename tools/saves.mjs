@@ -71,6 +71,20 @@ try {
   await holds(second)
   await pick(second, 'f')
   ok('a damaged save is set aside', (await stored(second, 'husk.profile.aside.1')) === 'broken' && (await owns(second)) === 'f')
+  // As the live game stored it before there were materials.
+  await second.evaluate(() => {
+    const { ore, cores, stall, ...before } = husk.save().profile
+    localStorage.setItem('husk.profile', JSON.stringify({ version: 2, profile: { ...before, owned: { ...before.owned, 'weapon/fang': 5, 'helm/hound': 4 } } }))
+  })
+  await second.reload()
+  await holds(second)
+  const old = await second.evaluate(() => { const { owned, bag, ore, cores } = husk.save().profile; return [owned['weapon/fang'], owned['helm/hound'], bag.length, ore, cores].join() })
+  ok('a save from before there were materials keeps everything', old === '5,4,1,0,0', old)
+  await second.evaluate(() => { const s = husk.save(); for (let n = 0; n < 3; n++) s.apply({ type: 'find', find: { id: `1:way-in:ore-${n}`, item: 'ore', n: 4 } }); s.apply({ type: 'end' }); s.apply({ type: 'temper', item: 'weapon/worn' }) })
+  await second.reload()
+  await holds(second)
+  const now = await second.evaluate(() => { const { owned, ore } = husk.save().profile; return [owned['weapon/worn'], ore].join() })
+  ok('materials and what they paid for are kept', now === '2,2', now)
   ok('settings are left alone', (await stored(second, 'husk.settings')) === settings)
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {

@@ -1,6 +1,6 @@
 import '@fontsource/jersey-10/latin.css'
-import { isItem, type Item } from '../profile/items'
-import { equipped, everything, type Find, gainOf, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
+import { isItem, isMaterial, type Item, type Material, MATERIALS } from '../profile/items'
+import { equipped, everything, type Find, gainOf, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render/gear'
 import { motion } from '../render/motions'
@@ -87,7 +87,7 @@ function record(e: ProfileEvent) {
 }
 function offer() {
   const { dive, bag: loose } = profile()
-  const carry = dive && `${placeOf(dive.at).name}, ${dive.found.length} found`
+  const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
   const keeping = !save ? '' : apart ? `${bossFirst ? 'Every dive starts before its boss. ' : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping)
 }
@@ -144,6 +144,12 @@ function play(next: Run, of: Dive | null) {
 function keep() {
   if (dive && !partner && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune, ME) })
 }
+/** The hero on show just got better: light, sparks and the bell a dungeon's prize has, since the bag is silent otherwise. */
+function cheer() {
+  const at = { x: portrait.spot.x, z: portrait.spot.z }
+  stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
+  sound.play([{ type: 'drop', prize: true, ...at }], { ...me(), ...at })
+}
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
   if (partner && profile().dive) record({ type: 'end' })
@@ -152,7 +158,7 @@ addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: profile().dive?.found.map((f) => f.item), partner: !!partner, bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
@@ -171,7 +177,15 @@ function leave() {
 }
 const total = () => ({ time: Math.round((dive?.time ?? 0) + run.time), kills: (dive?.kills ?? 0) + run.kills })
 const loot = (find: Find) => ({ find, gain: gainOf(profile(), find) })
-const sum = () => ({ ...total(), falls: falls.length, found: dive ? (profile().dive?.found ?? []).map(loot) : [] })
+type Found = NonNullable<Profile['dive']>['found']
+const gearOf = (found: Found) => found.filter((f): f is Find => !isHaul(f))
+/** What this dive has brought so far: the gear, and how much of each material. */
+function haul() {
+  const found = (dive && profile().dive?.found) || []
+  const much = (m: Material) => found.reduce((sum, f) => sum + (isHaul(f) && f.item === m ? f.n : 0), 0)
+  return { gear: gearOf(found), stuff: MATERIALS.map((item) => ({ item, n: much(item) })).filter(({ n }) => n) }
+}
+const sum = () => ({ ...total(), falls: falls.length, found: haul().gear.map(loot), stuff: haul().stuff })
 /** Falling in the open only costs a walk for now, so that a whole dive can be tried out. */
 const canStand = () => !!dive && !partner && !isMortal(dive)
 function setMode(next: Mode) {
@@ -237,7 +251,7 @@ const ui: UI = new UI(settings, {
   note: (text) =>
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const bag = new Bag(record)
+const bag = new Bag(record, cheer)
 controls.holds($('#pit button'))
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
@@ -348,9 +362,10 @@ function advance(steps: number) {
   hear(...events.filter((e) => audible(e)).map((e) => (e.type === 'up' ? { ...e, type: 'heal' as const } : e.type === 'down' || e.type === 'lost' ? { ...e, type: 'dead' as const } : e)))
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
-    if (e.type === 'find' && isItem(e.item)) {
-      const find = { id: e.id, item: e.item, ...(e.temper && { temper: e.temper }) }
-      const got = loot(find)
+    if (e.type === 'find') {
+      const find = isMaterial(e.item) ? { id: e.id, item: e.item, n: e.n ?? 0 } : isItem(e.item) ? { id: e.id, item: e.item, ...(e.temper && { temper: e.temper }) } : null
+      if (!find) continue
+      const got = isHaul(find) ? find : loot(find)
       record({ type: 'find', find })
       if (e.prize) ui.won(got)
       else ui.found(got)
