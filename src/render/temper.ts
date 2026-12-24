@@ -3,10 +3,6 @@ import { type Level, LEVELS, TOP } from './gear/look'
 
 export { type Level, LEVELS, TOP }
 
-/** Where each step of the 0 to 9 scale used before now stands. */
-const SCALE_OF_TEN: Level[] = [1, 1, 1, 2, 2, 3, 3, 4, 4, 5]
-export const fromScaleOfTen = (step: number) => SCALE_OF_TEN[Math.min(9, Math.max(0, Math.round(step) || 0))]
-
 type Finery = {
   name: string
   look: string

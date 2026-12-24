@@ -8,6 +8,8 @@ import { contain } from './space.ts'
 /** Seconds in the air, and until it can be drawn in, which leaves time to see what it is. */
 export const AIR = 0.55
 const SETTLED = 0.95
+/** How long it waits to be run over before it comes by itself. */
+const PATIENCE = 3
 /** How fast it leaves the body, along the floor. */
 const LEAP = 2.6
 /** How near the hero has to come, how near is touching, and how fast it is drawn in. */
@@ -33,7 +35,7 @@ export function moveFinds(run: Run) {
         o.z += o.vz * STEP
         contain(o, 0.4, area)
       } else if (d < TOUCH) take(run, f)
-      else if (o.t > SETTLED && (done || d < NEAR)) {
+      else if (o.t > SETTLED && (d < NEAR || (done && o.t > PATIENCE))) {
         const by = Math.min(1, (Math.max(PULL, d * 4) * STEP) / d)
         o.x += (hero.x - o.x) * by
         o.z += (hero.z - o.z) * by

@@ -8,6 +8,9 @@ const K = Math.SQRT1_2
 /** Screen-relative (right, up) to world axes. */
 const world = (r: number, u: number) => ({ x: (r - u) * K, z: (-r - u) * K })
 
+const pad = () => navigator.getGamepads?.().find((g) => g?.connected)
+const held = (p: Gamepad, ...buttons: number[]) => buttons.some((n) => p.buttons[n]?.pressed)
+
 /** Keyboard, mouse and controller, turned into one simulation input per step. */
 export class Controls {
   look = { x: 0, y: 0 }
@@ -17,6 +20,9 @@ export class Controls {
   private tapped = { attack: false, dash: false }
   private goto: Input['goto'] = null
   private padDash = false
+  /** Controller buttons that were down when `menu` last looked, and when a direction held down moves on again. */
+  private padHeld = new Set<string>()
+  private padNext = 0
   private aim = new THREE.Vector3()
 
   constructor(canvas: HTMLCanvasElement, private pipe: Pipeline) {
@@ -46,6 +52,28 @@ export class Controls {
     this.keys.clear()
     this.mouse.left = this.mouse.right = this.tapped.attack = this.tapped.dash = false
     this.goto = null
+    // A button still held from a menu is not a dash.
+    this.padDash = true
+  }
+
+  /** What was pressed on the controller since the last frame, for opening and using the bag. */
+  menu(now: number): Set<'bag' | 'back' | 'press' | 'left' | 'right' | 'up' | 'down' | 'before' | 'after'> {
+    const p = pad()
+    if (!p) return new Set()
+    const [x, y] = [p.axes[0] ?? 0, p.axes[1] ?? 0]
+    const down = {
+      bag: held(p, 8), back: held(p, 1), press: held(p, 0), before: held(p, 4), after: held(p, 5),
+      left: held(p, 14) || x < -0.6, right: held(p, 15) || x > 0.6, up: held(p, 12) || y < -0.6, down: held(p, 13) || y > 0.6,
+    }
+    const names = (Object.keys(down) as (keyof typeof down)[]).filter((k) => down[k])
+    const pressed = new Set(names.filter((k) => !this.padHeld.has(k)))
+    if (pressed.size) this.padNext = now + 380
+    else if (now > this.padNext) {
+      for (const k of ['left', 'right', 'up', 'down'] as const) if (down[k]) pressed.add(k)
+      this.padNext = now + 120
+    }
+    this.padHeld = new Set(names)
+    return pressed
   }
 
   private point(e: PointerEvent) {
@@ -84,15 +112,14 @@ export class Controls {
   }
 
   private pad(run: Run, input: Input) {
-    const p = navigator.getGamepads?.().find((g) => g?.connected)
+    const p = pad()
     if (!p) return
-    const held = (...i: number[]) => i.some((n) => p.buttons[n]?.pressed)
     const [lx, ly, rx, ry] = [p.axes[0] ?? 0, p.axes[1] ?? 0, p.axes[2] ?? 0, p.axes[3] ?? 0]
     const moving = Math.hypot(lx, ly) > 0.2
     const aiming = Math.hypot(rx, ry) > 0.3
     if (moving) input.move = world(lx, -ly)
-    const dash = held(0, 5)
-    if (moving || aiming || dash || held(2, 3, 7)) {
+    const dash = held(p, 0, 5)
+    if (moving || aiming || dash || held(p, 2, 3, 7)) {
       const h = run.hero
       const d = aiming ? world(rx, -ry) : moving ? input.move : { x: Math.sin(h.facing), z: Math.cos(h.facing) }
       input.aim = { x: h.x + d.x * 5, z: h.z + d.z * 5 }
@@ -105,8 +132,8 @@ export class Controls {
         if (foe) input.aim = { x: foe.x, z: foe.z }
       }
     }
-    input.attack ||= held(2)
-    input.shoot ||= held(7, 3)
+    input.attack ||= held(p, 2)
+    input.shoot ||= held(p, 7, 3)
     input.dash ||= dash && !this.padDash
     this.padDash = dash
   }

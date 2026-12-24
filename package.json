@@ -16,6 +16,7 @@
     "pace": "node tools/pace.mjs",
     "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
+    "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",
     "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs"
   },
   "dependencies": {

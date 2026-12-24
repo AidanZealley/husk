@@ -105,7 +105,7 @@ function sheet({ which, ids }) {
     // Ten moments in a row: at rest, setting off, stopping and swinging.
     size(ids.length)
     ids.forEach((id, row) => {
-      Object.assign(husk.settings, worn(id))
+      husk.wear(worn(id))
       const run = { move: { x: K, z: -K } }
       const swing = { attack: true }
       const moves = [[[{}, 1.2]], [[{}, 1.35]], [[{}, 1.5]], [[{}, 1.65]], [[{}, 1], [run, 0.2]], [[{}, 1], [run, 0.5]], [[{}, 1], [run, 0.6], [{}, 0.25]], [[{}, 1], [swing, 0.15]], [[{}, 1], [swing, 0.3]], [[{}, 1], [swing, 0.6]]]
@@ -135,7 +135,7 @@ function sheet({ which, ids }) {
     size(ids.length)
     const gear = [['worn', 'old'], ['houndstooth', 'scent'], ['hookfang', 'firedrake'], ['oathbreaker', 'spur']]
     gear.forEach(([weapon, gun], col) => {
-      Object.assign(husk.settings, { look: worn(ids[0]).look, arms: { weapon, gun } })
+      husk.wear({ look: worn(ids[0]).look, arms: { weapon, gun } })
       husk.autoplay(0.6)
       const r = husk.run()
       r.groups[0].wave = 7 + col
@@ -144,7 +144,7 @@ function sheet({ which, ids }) {
       for (let i = 0; i < 400 && (i < 40 || close() < 4 || r.hero.safe > 0 || r.hero.action.kind === 'dash'); i++) { r.hero.hp = 1e6; husk.film(null, 0.1) }
       ids.forEach((id, row) => {
         // Only the look, because the moment was fought with the first set's weapon.
-        husk.settings.look = worn(id).look
+        husk.wear({ look: worn(id).look })
         husk.film(null, 0)
         const [px, py] = husk.spot(r.hero.x, r.hero.z)
         copy(row, col * 480, 480, 2, [Math.min(game.width - 122, Math.max(122, px)), py - 14])

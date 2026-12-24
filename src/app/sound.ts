@@ -266,6 +266,12 @@ export class Sound {
           this.tone(1, 1.6, 220, 28, 'sawtooth')
           this.hiss(0.7, 1.2, 900, 60, 'lowpass')
           break
+        // A toss and a bright knock where it lands, then three rising notes as it is taken.
+        case 'drop':
+          this.hiss(0.22, 0.3, 500 * v, 2600, 'bandpass', 1.2)
+          this.tone(0.24, 0.5, 1180, 1175, 'triangle', 0.5)
+          break
+        case 'find': [659, 880, 1319].forEach((f, i) => this.tone(0.2, 0.34, f, f, 'triangle', i * 0.075)); break
         case 'heal': [523, 784].forEach((f, i) => this.tone(0.2, 0.28, f, f * 1.01, 'triangle', i * 0.07)); break
         case 'windup-brute': this.tone(0.42, 0.85, 62, 190, 'sawtooth'); break
         case 'windup-husk': this.tone(0.09, 0.22, 480 * v, 760, 'square'); break

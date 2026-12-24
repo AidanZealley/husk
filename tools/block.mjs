@@ -27,7 +27,7 @@ function play({ id, heads }) {
   const game = document.querySelector('canvas')
   const idle = { move: { x: 0, z: 0 }, goto: null, attack: false, shoot: false, dash: false }
   const K = Math.SQRT1_2
-  Object.assign(husk.settings, husk.outfit(id))
+  husk.wear(husk.outfit(id))
   const acts = [[1, 1, {}, 0.6], [-1, 1, {}, 0.6], [-1, -1, {}, 0.6], [1, -1, { move: { x: K, z: -K } }, 0.33], [1, -1, { attack: true }, 0.3], [1, -1, { shoot: true }, 0.4]]
   acts.forEach(([dx, dz, input, seconds], i) => {
     const aim = { x: 4.2 + dx * 90, z: 5.2 + dz * 90 }

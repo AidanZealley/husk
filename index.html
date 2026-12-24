@@ -19,25 +19,30 @@
   <div id="ammo" aria-label="Gun charge"></div>
   <p id="wave"></p>
   <p id="left"></p>
+  <ul id="pickups" aria-live="polite"></ul>
+  <button class="open-bag" aria-label="Bag">Bag <b></b><kbd>Tab</kbd></button>
 </div>
 <div id="banner" aria-live="polite"></div>
 <p id="update" hidden>New build ready. Refresh when you like.</p>
 
 <p id="busy" role="status"></p>
+<p id="keeping" role="status"></p>
 
 <main id="title">
   <h1>Husk</h1>
   <p>The same ten minutes, laid out two ways. Play both.</p>
   <div class="choice ways">
-    <button data-dive="rooms" class="big">Rooms<small>One fight at a time, joined by doors</small></button>
-    <button data-dive="zone" class="big">Open zone<small>One large place, in your own order</small></button>
+    <button id="carry" class="big needs-save" hidden>Carry on<small></small></button>
+    <button data-dive="rooms" class="big needs-save">Rooms<small>One fight at a time, joined by doors</small></button>
+    <button data-dive="zone" class="big needs-save">Open zone<small>One large place, in your own order</small></button>
   </div>
-  <div class="choice"><button id="begin">Endless arena</button><button class="armoury">Armoury</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed">Run speed test (25s)</button></div>
+  <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd>WASD</dd></div>
     <div><dt>Attack</dt><dd>Left click</dd></div>
     <div><dt>Shoot</dt><dd>Right click</dd></div>
     <div><dt>Dash</dt><dd>Space</dd></div>
+    <div><dt>Bag</dt><dd>Tab, or View on a controller</dd></div>
     <div><dt>Options</dt><dd>Esc</dd></div>
   </dl>
   <section><h2>What's new</h2><ul id="news"></ul><small id="version"></small></section>
@@ -45,38 +50,36 @@
 
 <section id="dead">
   <h1>You fell</h1>
-  <p id="result"></p>
-  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="again big quiet">Start again</button><button class="home big quiet">Title</button></div>
+  <p class="result"></p>
+  <ul class="found"></ul>
+  <p class="safe">All of it is in your bag.</p>
+  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="open-bag big quiet">Bag <b></b></button><button class="again big quiet">Start again</button><button class="home big quiet">Title</button></div>
 </section>
 
 <section id="done">
   <h1>The way down</h1>
-  <p id="sum"></p>
+  <p class="result"></p>
+  <ul class="found"></ul>
+  <p class="safe">All of it is in your bag.</p>
   <form>
     <label for="verdict">Your time has been sent. How did it feel?</label>
     <textarea id="verdict" rows="3" placeholder="Room 2 dragged. I got lost after the first crowd."></textarea>
     <div><button>Send</button> <span role="status"></span></div>
   </form>
-  <div class="choice"><button class="home big">Back to the two ways</button><button class="again big quiet">Play it again</button></div>
+  <div class="choice"><button class="open-bag big">Bag <b></b></button><button class="home big quiet">Back to the two ways</button><button class="again big quiet">Play it again</button></div>
 </section>
 
-<section id="armoury" class="panel" aria-label="Armoury">
-  <header><h1>Armoury</h1><button id="leave" class="big">Done</button></header>
-  <table id="ladder"></table>
-  <p id="idea" aria-live="polite">Seven tiers on three paths. Pick a set to wear it.</p>
-  <div class="row"><h2>Temper</h2><div><div id="temper" class="choice"></div><small id="temper-step"></small></div></div>
-  <div class="row"><h2>Body</h2><div id="build" class="build"></div></div>
-  <h2>Mix pieces</h2>
-  <div id="mix"></div>
-  <p id="whole" hidden>This chest is from before armour came in five pieces, so it covers the arms, legs and feet too.</p>
-  <h2>Earlier looks</h2>
-  <div id="earlier" class="choice"></div>
-  <div id="scene"><div id="halls" class="choice place" role="group" aria-label="Place"></div><div id="view" class="choice" role="group" aria-label="View"></div></div>
-  <small>Drag to turn. The <a href="/gear.html">gear gallery</a> shows one set at a time and works on a phone.</small>
+<section id="bag" aria-label="Bag">
+  <header><h1>Bag</h1><button id="leave">Done</button></header>
+  <div id="hole"></div>
+  <div id="left-side" class="doll"></div>
+  <div id="right-side" class="doll"></div>
+  <div id="tabs" role="group" aria-label="Sets"></div>
+  <div id="side"></div>
 </section>
 
 <section id="options" class="panel" aria-label="Options">
-  <header><h1>Paused</h1><div class="choice"><button class="armoury big quiet">Armoury</button><button id="resume" class="big">Resume</button></div></header>
+  <header><h1>Paused</h1><div class="choice"><button class="open-bag big quiet">Bag <b></b></button><button id="resume" class="big">Resume</button></div></header>
   <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
@@ -88,6 +91,8 @@
     <div><button>Save note</button><span id="sent" role="status"></span></div>
     <small>Your slider values and position in the run are saved with it.</small>
   </form>
+  <h2>For judging gear</h2>
+  <p id="everything">Own everything at temper <a class="button" href="/?everything=1">1</a> <a class="button" href="/?everything=2">2</a> <a class="button" href="/?everything=3">3</a> <a class="button" href="/?everything=4">4</a> <a class="button" href="/?everything=5">5</a> or <a href="/">play with your own gear</a>. Your own is left alone, and nothing is saved meanwhile. The <a href="/gear.html">gear gallery</a> shows one set at a time.</p>
   <h2>Tuning</h2>
   <div id="tuning"></div>
   <button id="reset">Reset tuning</button>

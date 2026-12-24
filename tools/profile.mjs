@@ -54,7 +54,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.fight = async () => {
       c.seed = 7
       if (arena === 'rooms' || arena === 'zone') {
-        husk.dive(arena, 1)
+        await husk.dive(arena, 1)
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
         for (let i = 0; i < 400 && awake() < 24; i++) { husk.run().hero.hp = 1e6; husk.advance(60); await c.play(1) }
@@ -75,12 +75,12 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
   }, { arena, rows, empty })
   await page.goto(`http://localhost:${server.address().port}/`)
   await page.waitForFunction('window.husk')
-  if (set) await page.evaluate((id) => Object.assign(husk.settings, husk.outfit(id)), set)
+  if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)
   // The title plays in the crypt, so the grey world is loaded here, as when its button is pressed. That is not play.
   const loading = await page.evaluate(async (dive) => {
     if (!dive) return 0
     bench.links = 0
-    husk.dive(dive, 1)
+    await husk.dive(dive, 1)
     await bench.play(2)
     const { links } = bench
     bench.links = 0
@@ -127,8 +127,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     for (const k in c.into) c.into[k] = Math.round(c.into[k] / n)
     // Change every piece of gear mid-fight, which must not compile anything.
     const before = bench.links
-    const { settings } = husk
-    husk.sets.forEach((id, i) => setTimeout(() => Object.assign(settings, husk.outfit(id, (i % 5) + 1), { build: 7.5 - (i % 6) * 0.3 }), i * 60))
+    husk.sets.forEach((id, i) => setTimeout(() => { husk.wear(husk.outfit(id, (i % 5) + 1)); husk.settings.build = 7.5 - (i % 6) * 0.3 }, i * 60))
     await new Promise((done) => setTimeout(done, husk.sets.length * 60))
     await bench.play(10)
     c.links = bench.links - before

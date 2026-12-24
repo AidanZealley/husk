@@ -17,7 +17,7 @@ export async function knight(open, folder, mode) {
       g.fillStyle = '#141820'
       g.fillRect(0, 0, canvas.width, canvas.height)
       const game = document.querySelector('canvas')
-      Object.assign(husk.settings, husk.outfit('wyrm'))
+      husk.wear(husk.outfit('wyrm'))
       const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
       for (const [i, [name, dx, dz]] of [['SIDE', 1,-1], ['FRONT',1,1], ['BACK',-1,-1]].entries()) {
         for (const [j, [act, duration, action]] of [['STAND', .55, {}], ['RUN', .31, {move:{x:.707*dx,z:.707*dz}}], ['SWING', .145, {attack:true}]].entries()) {
@@ -52,7 +52,7 @@ export async function knight(open, folder, mode) {
       const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
       for (const [i,id] of ['leather','drake','wyrm'].entries()) {
         g.fillText('CRYPT    /    540 ROWS    /    1×', 32+900*i, 2117)
-        Object.assign(husk.settings, husk.outfit(id))
+        husk.wear(husk.outfit(id))
         for (const [j,facing] of [.785, 1.6, 3.926].entries()) {
           husk.film(idle,1/120,true)
           const r = husk.run()
@@ -126,7 +126,7 @@ function capture() {
   canvas.height = 220
   const g = canvas.getContext('2d')
   const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
-  Object.assign(husk.settings, husk.outfit('wyrm'))
+  husk.wear(husk.outfit('wyrm'))
   const snap = (r, i) => {
     const [x, y] = husk.spot(r.hero.x, r.hero.z)
     g.drawImage(game, Math.round(Math.min(game.width - 394, Math.max(0, x - 197))), Math.round(Math.min(game.height - 220, Math.max(0, y - 140))), 394, 220, i * 400 + 3, 0, 394, 220)

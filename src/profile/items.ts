@@ -41,7 +41,7 @@ export const nameOf = (item: Item) => (isArm(item) ? armOf(item).name : PIECES[i
 export function kindOf(item: Item) {
   if (placeOf(item) === 'weapon') return WEAPONS[ARSENAL.weapon[idOf(item) as Arms['weapon']].class].name
   if (placeOf(item) === 'gun') return GUNS[ARSENAL.gun[idOf(item) as Arms['gun']].class].name
-  return `${entry(idOf(item) as KnightId).name} ${PLACE_NAMES[placeOf(item)].toLowerCase()}`
+  return `${entry(idOf(item) as KnightId).name} ${placeOf(item)}`
 }
 export const ideaOf = (item: Item) => (isArm(item) ? armOf(item).idea : '')
 

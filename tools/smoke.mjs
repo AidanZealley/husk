@@ -28,9 +28,9 @@ const get = (f) => page.evaluate(f)
 const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
 
 try {
-  // The game and the gallery share nothing, so they are checked side by side.
-  const phone = gallery()
-  phone.catch(() => {}) // reported below, where it is waited for
+  // These share nothing with the page below, so they are checked at the same time as it.
+  const [phone, gear] = [gallery(), finds()]
+  for (const p of [phone, gear]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -75,27 +75,6 @@ try {
   ok('note is saved with the seed', /"text":"smoke test".*"seed":\d+/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   await shot('options')
 
-  await page.click('#options .armoury')
-  const seen = await get(() => husk.run().time)
-  await page.click('[aria-label="Wear all of Pilgrim"]')
-  const whole = await get(() => document.querySelector('#mix-gloves').disabled && !document.querySelector('#whole').hidden)
-  await page.click('[aria-label="Wear all of Leather"]')
-  await page.selectOption('#mix-gloves', 'drake')
-  await page.selectOption('#mix-boots', 'wyrm')
-  ok('each of the five pieces can come from its own set', whole && (await get(() => { const { chest, gloves, legs, boots } = husk.settings.look; return [chest, gloves, legs, boots, document.querySelector('#mix-gloves').disabled].join() })) === 'leather,drake,leather,wyrm,false')
-  await shot('pieces')
-  await page.click('[aria-label="Wear all of Pilgrim"]')
-  await page.selectOption('#mix-helm', 'courier')
-  await page.selectOption('#mix-weapon', 'houndstooth')
-  await page.click('#temper button:nth-child(3)')
-  await page.locator('#build input').fill('-7')
-  await page.waitForTimeout(900)
-  ok('the armoury changes looks and weapons', (await get(() => { const { look, arms } = husk.settings; return [look.helm, look.cloak, arms.weapon, arms.gun, look.level].join() })) === 'courier,pilgrim,houndstooth,pilgrim,3')
-  await shot('armoury')
-  ok('the body slider is one setting', (await get(() => [husk.settings.build, document.querySelector('#body input').value, JSON.parse(localStorage.getItem('husk.settings')).build].join())) === '7,-7,7')
-  await page.click('#leave')
-  ok('and returns to the paused run', (await get(() => husk.mode())) === 'paused' && (await get(() => husk.run().time)) === seen)
-
   for (const [i, id] of ['crypt', 'reliquary', 'wilds'].entries()) {
     if (await get(() => husk.mode()) !== 'paused') await page.keyboard.press('Escape')
     await page.click(`#arenas button:nth-child(${i + 1})`)
@@ -135,36 +114,8 @@ try {
   await page.keyboard.press('Enter')
   ok('death leads to a fresh run', (await get(() => husk.mode() + husk.run().groups[0].wave)) === 'playing0')
   await dives()
-  // A staff cannot be carried until there are spells, and a weapon can be gone. Either way the set's own takes its place.
-  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'wyrm', chest: 'wyrm', cloak: 'wyrm', level: 2 }, arms: { weapon: 'rod', gun: 'firedrake' } })))
-  await page.reload()
-  await page.waitForFunction('window.husk')
-  ok('a saved weapon that cannot be carried is replaced', (await get(() => [husk.settings.look.helm, husk.settings.arms.weapon, husk.settings.arms.gun].join())) === 'wyrm,oathbreaker,firedrake')
-  // Temper ran from 0 to 9 before it had five levels. One already on the new scale must be left alone.
-  const levels = []
-  for (const look of [...Array.from({ length: 10 }, (_, temper) => ({ temper })), { level: 3 }, { level: 9 }]) {
-    await page.evaluate((look) => localStorage.setItem('husk.settings', JSON.stringify({ look })), look)
-    await page.reload()
-    await page.waitForFunction('window.husk')
-    levels.push(await get(() => husk.settings.look.level))
-  }
-  ok('old tempers become levels, once', levels.join('') === '111223344531', levels.join(''))
-  // Saves from when weapons hung from armour sets, by the class names of the time.
-  for (const [look, loadout, want] of [
-    [{ helm: 'null', chest: 'gone', cloak: 'vesper', weapon: 'cinder', gun: 'fathom', weaponRank: 2, gunRank: 0 }, { weapon: 'polearm', gun: 'rifle' }, 'null,warden,vesper,4,warden,warden'],
-    [{ helm: 'hound', chest: 'hound', cloak: 'hound', arms: { hammer: 'hound', rifle: 'hound' }, level: 3 }, { weapon: 'hammer', offhand: 'catalyst' }, 'hound,hound,hound,3,houndstooth,scent'],
-  ]) {
-    await page.evaluate((s) => localStorage.setItem('husk.settings', JSON.stringify(s)), { look, loadout })
-    await page.reload()
-    await page.waitForFunction('window.husk')
-    const now = await get(() => { const { look, arms } = husk.settings; return [look.helm, look.chest, look.cloak, look.level, arms.weapon, arms.gun].join() })
-    ok('an old saved look still loads', now === want, now)
-  }
-  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'leather', chest: 'drake', cloak: 'drake', arms: {}, level: 2 } })))
-  await page.reload()
-  await page.waitForFunction('window.husk')
-  ok('a knight saved before the five pieces keeps the whole suit', (await get(() => { const { helm, chest, gloves, legs, boots } = husk.settings.look; return [helm, chest, gloves, legs, boots].join() })) === 'leather,drake,drake,drake,drake')
   await phone
+  await gear
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
   ok('completed', false, `${e.message.split('\n').slice(0, 4).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
@@ -174,6 +125,95 @@ try {
   await rm(home, { recursive: true })
 }
 process.exit(failed ? 1 : 0)
+
+/** A find from the enemy to the floor, the hero, the bag and the hand, with the page closed in between. */
+async function finds() {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
+  const owned = () => get(() => { const { bag, dive, owned } = husk.save().profile; return { bag: bag.map((f) => f.item), found: dive?.found.length ?? -1, owned } })
+  await page.goto(url)
+  await page.waitForFunction('window.husk?.save()')
+  ok('a new player has Leather and an empty bag', (await owned()).bag.length === 0 && Object.keys((await owned()).owned).length === 7)
+  // A bot plays the first room, and stops as soon as something has dropped.
+  await get(() => husk.dive('rooms', 1))
+  // Paused by its own key, without the panel, so that the moment can be looked at.
+  await get(() => {
+    document.querySelector('#options').style.display = 'none'
+    const escape = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+    window.until = (happened) => {
+      if (husk.mode() === 'paused') escape()
+      for (let i = 0; i < 20000 && !happened(); i++) {
+        const r = husk.run()
+        r.hero.hp = 100
+        // Kept away from the door once something has dropped, because leaving takes it along.
+        if (r.finds.some(({ now }) => now.kind === 'lying')) Object.assign(r.hero, r.area.start)
+        husk.advance(1)
+      }
+      escape()
+    }
+  })
+  await get(() => until(() => husk.run().finds.some(({ now }) => now.kind === 'lying' && now.t > 0.6)))
+  await page.waitForTimeout(100)
+  await shot('find-lying')
+  await get(() => until(() => husk.save().profile.bag.length))
+  await page.waitForTimeout(250)
+  await shot('find-taken')
+  const { bag, found } = await owned()
+  ok('a find is picked up, said and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/hound') && (await page.locator('#pickups li').count()) === 1 && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
+  await get(() => { document.querySelector('#options').style.display = '' })
+  await page.click('#resume')
+  await page.keyboard.press('Tab')
+  const at = await get(() => husk.run().time)
+  await page.waitForTimeout(250)
+  ok('Tab opens the bag and stops the fight', (await get(() => husk.mode())) === 'bag' && (await get(() => husk.run().time)) === at)
+  await shot('bag-new')
+
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  ok('after a reload the find is still in the bag, and the dive can go on', (await owned()).bag.join() === bag.join() && (await page.isVisible('#carry')))
+  await shot('title-carry-on')
+  await page.click('#carry')
+  ok('and it is not on the floor again', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in' && (await get(() => husk.run().finds[0].now.kind)) === 'taken')
+
+  // With a controller: View opens, A keeps and then shows, B closes.
+  await get(() => {
+    const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    navigator.getGamepads = () => [pad]
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+  })
+  await get(() => tap(8))
+  await get(() => tap(0))
+  const kept = await owned()
+  await get(() => tap(0))
+  const place = bag[0].split('/')[0]
+  ok('a controller keeps it and shows it', kept.bag.length === 0 && kept.owned[bag[0]] === 1 && (await page.evaluate((p) => husk.save().profile.shown[p], place)) === 'hound')
+  await get(() => tap(14))
+  const from = await get(() => document.activeElement.dataset.key)
+  await get(() => tap(13)); await get(() => tap(13)); await get(() => tap(5))
+  await page.waitForTimeout(300)
+  ok('and moves about in it', !!from && !!(await get(() => document.activeElement.dataset.key)), `${from} to ${await get(() => document.activeElement.dataset.key)}`)
+  await shot('bag-kept')
+  await get(() => tap(1))
+  ok('B goes back to the fight', (await get(() => husk.mode())) === 'playing' && (await page.evaluate((p) => husk.gear().look[p], place)) === 'hound')
+  await get(() => { delete navigator.getGamepads })
+  await page.keyboard.press('Escape')
+  await page.click('#options .open-bag')
+  await page.click('#leave')
+  ok('from the pause screen it goes back there', (await get(() => husk.mode())) === 'paused')
+  await page.click('#resume')
+
+  await page.goto(url + '?everything=4')
+  await page.waitForFunction('window.husk?.save()')
+  await page.click('#title .open-bag')
+  await page.click('[data-key="tab:wyrm"]')
+  await page.click('[data-key="show all"]')
+  await page.waitForTimeout(700)
+  await shot('bag-everything')
+  ok('everything can be owned without touching the save', (await get(() => husk.gear().look.helm + husk.gear().look.level)) === 'wyrm4' && !(await get(() => localStorage.getItem('husk.profile'))).includes('wyrm'))
+}
 
 /** Both ways down, from the title to the end, with a bot doing the fighting. */
 async function dives() {
@@ -196,7 +236,7 @@ async function dives() {
   for (const id of ['rooms', 'zone']) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
-      husk.dive(id, 1)
+      await husk.dive(id, 1)
       const seen = []
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
@@ -208,9 +248,10 @@ async function dives() {
       return seen
     }, id)
     await page.waitForTimeout(100)
-    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === (id === 'rooms' ? 5 : 1), `${seen.join(' > ')}: ${await page.textContent('#sum')}`)
+    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === (id === 'rooms' ? 5 : 1), `${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')
+  ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
   ok('no shader is made during a dive', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.fill('#verdict', 'smoke verdict')
   await page.click('#done form button')
@@ -221,12 +262,6 @@ async function dives() {
   await page.click('#done .again')
   await page.waitForTimeout(300)
   await shot('zone-start')
-  await page.keyboard.press('Escape')
-  await page.click('#options .armoury')
-  await page.waitForTimeout(500)
-  await shot('zone-armoury')
-  await page.click('#leave')
-  await page.click('#resume')
   await get(() => { Object.assign(husk.run().hero, { hp: 0, action: { kind: 'dead', t: 0 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await page.click('#stand')

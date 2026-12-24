@@ -28,9 +28,9 @@ const data = await page.evaluate((LINE) => {
   const idle0 = { ...idle, aim: { x: 0, z: 0 } }
   LINE.forEach(([id], i) => {
     // Gear is only built when it changes, so put on something else first.
-    Object.assign(husk.settings, husk.outfit('warden'))
+    husk.wear(husk.outfit('warden'))
     husk.film(idle0, 1 / 120, true)
-    Object.assign(husk.settings, { look: husk.outfit(id).look, arms: husk.outfit('leather').arms })
+    husk.wear({ look: husk.outfit(id).look, arms: husk.outfit('leather').arms })
     ;[[1, 1, {}, 0.6], [-1, -1, {}, 0.6], [1, -1, { move: { x: Math.SQRT1_2, z: -Math.SQRT1_2 } }, 0.33], [1, 1, { attack: true }, 0.3]].forEach(([dx, dz, input, seconds], n) => {
       const aim = { x: 4.2 + dx * 90, z: 5.2 + dz * 90 }
       husk.film({ ...idle, aim }, 1 / 120, true)

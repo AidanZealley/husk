@@ -1,0 +1,85 @@
+// Runs in the page. Draws every piece of armour, weapon and gun by itself, small, with hard edges and a dark line round it.
+import * as THREE from 'three'
+import { idOf, isArm, ITEMS, placeOf, setOf } from '../src/profile/items'
+import { classesOf, FIRST_ARMS } from '../src/render/arms'
+import { outfit } from '../src/render/gear'
+import { HeroView } from '../src/render/hero'
+
+const COLUMNS = 8
+/** Drawn this many times larger, then shrunk. */
+const OVER = 6
+/** Which joints a piece covers, the side it is seen from, and how high the camera stands. */
+const VIEWS = {
+  helm: [['head'], 0.55, 0.8], chest: [['chest', 'upperL', 'upperR'], 0.35, 0.5], gloves: [['foreL'], 0.9, 0.5],
+  legs: [['hips', 'thighL', 'thighR'], 0.35, 0.5], boots: [['shinL', 'shinR', 'footL', 'footR'], 0.75, 1.2], cloak: [[], Math.PI + 0.35, 0.5],
+  weapon: [['hand'], 0, 0.6, 0.78], gun: [['gun'], 0, 0.6, 0.5],
+}
+
+/** Gives the sheet as a data URL, and the number of each item's square in it, counted along the rows. */
+window.icons = (size) => {
+  const sheet = Object.assign(document.createElement('canvas'), { width: size * COLUMNS, height: size * Math.ceil(ITEMS.length / COLUMNS) })
+  const g = sheet.getContext('2d')
+  g.imageSmoothingQuality = 'high'
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  renderer.setClearColor(0, 0)
+  renderer.setSize(size * OVER, size * OVER)
+  const scene = new THREE.Scene()
+  const key = new THREE.DirectionalLight(0xffffff, 3.4)
+  key.position.set(-3, 4, 3)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb3caff, 2.3), key)
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 16)
+  const knight = new HeroView(scene)
+  knight.outline.visible = false
+  ITEMS.forEach((item, n) => {
+    const place = placeOf(item)
+    const { look } = outfit(setOf(item), 1)
+    const arms = { ...FIRST_ARMS, ...(isArm(item) && { [place]: idOf(item) }) }
+    knight.wear(look, arms)
+    for (let i = 0; i < 240; i++) knight.pose({ x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout: classesOf(arms), safe: 0, action: { kind: 'free' } }, i / 120, 1 / 120, 2.7)
+    const { figure, joints, root } = knight
+    const [names, angle, rise, tilt] = VIEWS[place]
+    if (tilt) {
+      joints[names[0]].position.set(0, 0, 0)
+      joints[names[0]].quaternion.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt))
+    }
+    const under = (b, j) => { for (let o = b; o; o = o.parent) if (o === j) return true; return false }
+    const cape = new Set(knight.cape.bones)
+    const mine = figure.skeleton.bones.map((b) => (place === 'cloak' ? cape.has(b) : !cape.has(b) && names.some((name) => under(b, joints[name]))))
+    const { skinIndex, position } = figure.geometry.attributes
+    const whole = figure.geometry.index
+    const keep = []
+    for (let i = 0; i < (whole ?? position).count; i += 3) {
+      const corners = [0, 1, 2].map((k) => (whole ? whole.getX(i + k) : i + k))
+      if (mine[skinIndex.getX(corners[0])]) keep.push(...corners)
+    }
+    figure.geometry.setIndex(keep)
+    root.updateMatrixWorld(true)
+    figure.updateMatrixWorld(true)
+    figure.skeleton.update()
+    // Fits it to the square, whatever its shape.
+    camera.position.set(Math.sin(angle) * 6, rise, Math.cos(angle) * 6)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const [box, p] = [new THREE.Box3(), new THREE.Vector3()]
+    for (const i of keep) box.expandByPoint(figure.getVertexPosition(i, p).applyMatrix4(figure.matrixWorld).applyMatrix4(camera.matrixWorldInverse))
+    const [c, s] = [box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3())]
+    const half = Math.max(s.x, s.y) * 0.56
+    Object.assign(camera, { left: c.x - half, right: c.x + half, top: c.y + half, bottom: c.y - half })
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+    // The next piece may be of the same outfit, which is then not put on again.
+    figure.geometry.setIndex(whole)
+    g.drawImage(renderer.domElement, (n % COLUMNS) * size, Math.floor(n / COLUMNS) * size, size, size)
+  })
+  const im = g.getImageData(0, 0, sheet.width, sheet.height), d = im.data
+  const on = new Uint8Array(sheet.width * sheet.height)
+  for (let i = 0; i < on.length; i++) {
+    on[i] = d[i * 4 + 3] > 110 ? 1 : 0
+    d[i * 4 + 3] = on[i] * 255
+    // Fewer shades, as the game's palette gives.
+    if (on[i]) for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.min(255, Math.round(d[i * 4 + k] / 20) * 20)
+  }
+  for (let i = 0; i < on.length; i++) if (!on[i] && (on[i - 1] || on[i + 1] || on[i - sheet.width] || on[i + sheet.width])) d.set([11, 8, 20, 255], i * 4)
+  g.putImageData(im, 0, 0)
+  return { png: sheet.toDataURL(), cells: Object.fromEntries(ITEMS.map((item, n) => [item, n])), columns: COLUMNS, rows: sheet.height / size }
+}

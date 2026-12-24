@@ -1,41 +1,39 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
-import { armsOffered, type Hand } from '../render/arms'
-import { BUILT, built, type BuiltId, entry, glowOf, isKnight, LIMB_SLOTS, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS } from '../render/gear'
-import { LEVELS, TEMPER } from '../render/temper'
 import { isEndless, isOpen } from '../sim/area'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import { GUNS, WEAPONS } from '../sim/weapons'
+import { GUNS } from '../sim/weapons'
+import type { Find } from '../profile/profile'
+import { icon, newsOf, plainly } from './bag'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'armoury'
-type Hooks = { change(): void; armoury(): void; leave(): void; begin(): void; descend(id: DiveId): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag'
+/** How a dive went, as the screens after a fall and at the end tell it. */
+export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[] }
+/** A find, and how many of its kind there were once it was picked up. */
+export type Loot = { find: Find; count: number }
+type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
   private painters: (() => void)[] = []
-  /** Whether the armoury shows the hero up close, or as small as in play. */
-  close = true
 
   constructor(private settings: Settings, private hooks: Hooks) {
     $('#news').replaceChildren(...NEWS.map((n) => el('li', { textContent: n })))
     $('#version').textContent = `Build ${__VERSION__}`
     const arenas = (Object.keys(ARENAS) as ArenaId[]).map((id) => [id, ARENA_NAMES[id]] as const)
-    for (const where of ['#arenas', '#halls']) this.choice(where, arenas, () => settings.arena, (v) => { settings.arena = v })
+    this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
-    this.choice('#view', [[true, 'Close up'], [false, 'As in play']], () => this.close, (v) => { this.close = v })
-    for (const where of ['#build', '#body']) this.painters.push(buildSlider(where, () => settings.build, (v) => { settings.build = v; this.paint() }))
-    this.ladder()
-    this.temper()
-    this.mix()
-    for (const b of document.querySelectorAll<HTMLButtonElement>('.armoury')) b.onclick = () => hooks.armoury()
+    this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
+    $('#carry').onclick = () => hooks.carryOn()
     $('#leave').onclick = () => hooks.leave()
     const volume = $<HTMLInputElement>('#volume')
     volume.value = String(settings.volume)
@@ -72,83 +70,6 @@ export class UI {
     mark()
   }
 
-  /** Every set in its place on the climb, highest first. One that is not built yet still shows what is to come. */
-  private ladder() {
-    const { settings } = this
-    const now = () => JSON.stringify([settings.look, settings.arms])
-    const whole = (id: BuiltId) => outfit(id, settings.look.level, settings.arms)
-    const button = (id: SetId) => {
-      const { name, idea, draft } = entry(id)
-      const pick = () => {
-        $('#idea').textContent = built(id) ? (draft ? `${idea} Still a draft.` : idea) : `${idea} Not made yet.`
-        if (!built(id)) return
-        Object.assign(settings, whole(id))
-        this.paint()
-      }
-      const b = el('button', { type: 'button', textContent: name, className: built(id) ? '' : 'empty', onclick: pick })
-      if (!built(id)) { b.setAttribute('aria-disabled', 'true'); return b }
-      b.setAttribute('aria-label', `Wear all of ${name}`)
-      b.style.setProperty('--glow', glowOf(id))
-      const mark = () => {
-        const { look, arms } = whole(id)
-        b.setAttribute('aria-pressed', String(now() === JSON.stringify([look, arms])))
-      }
-      this.painters.push(mark)
-      mark()
-      return b
-    }
-    const paths = Object.keys(PATHS) as Path[]
-    const at = (path: Path, tier: number) => SET_IDS.find((id) => entry(id).rung?.path === path && entry(id).rung?.tier === tier)!
-    $('#ladder').append(
-      el('tr', {}, el('td'), ...paths.map((p) => el('th', { textContent: PATHS[p].name }))),
-      ...[...TIERS].reverse().map((tier) => el('tr', {}, el('th', { textContent: String(tier) }), ...paths.map((p) => el('td', {}, button(at(p, tier)))))),
-    )
-    $('#earlier').append(...SET_IDS.filter((id) => !entry(id).rung).map(button))
-    $('#earlier').previousElementSibling!.toggleAttribute('hidden', !$('#earlier').childElementCount)
-  }
-
-  private temper() {
-    const { settings } = this
-    this.choice('#temper', LEVELS.map((level) => [level, String(level)] as const), () => settings.look.level, (level) => { settings.look = { ...settings.look, level } })
-    const say = () => { const { name, look } = TEMPER[settings.look.level]; $('#temper-step').textContent = `${name}. ${look}.` }
-    this.painters.push(say)
-    say()
-  }
-
-  /** One list for each piece, so any of them can come from another set. */
-  private mix() {
-    const { settings } = this
-    const list = (label: string, options: HTMLElement[], now: () => string, pick: (v: string) => void) => {
-      const s = el('select', {}, ...options)
-      s.id = `mix-${label}`
-      s.onchange = () => { pick(s.value); this.paint() }
-      const mark = () => { s.value = now() }
-      this.painters.push(mark)
-      mark()
-      return el('label', {}, el('span', { textContent: sentence(label) }), s)
-    }
-    const option = (value: string, text: string) => Object.assign(el('option', { textContent: text }), { value })
-    /** Everything there is for one hand, under the name of its class. */
-    const arms = (hand: Hand, classes: Record<string, { name: string }>) => list(hand, Object.entries(classes).flatMap(([kind, { name }]) => {
-      const all = armsOffered(hand).filter(([, a]) => a.class === kind)
-      const group = el('optgroup', {}, ...all.map(([id, a]) => option(id, a.name)))
-      group.label = name
-      return all.length ? [group] : []
-    }), () => settings.arms[hand], (id) => { settings.arms = { ...settings.arms, [hand]: id } })
-    $('#mix').append(
-      ...SLOTS.map((slot) => list(slot, BUILT.filter((id) => slot in modelOf(id)).map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
-      arms('weapon', WEAPONS),
-      arms('gun', GUNS),
-    )
-    const warn = () => {
-      const whole = !isKnight(settings.look.chest)
-      $('#whole').hidden = !whole
-      for (const slot of LIMB_SLOTS) $<HTMLSelectElement>(`#mix-${slot}`).disabled = whole
-    }
-    this.painters.push(warn)
-    warn()
-  }
-
   private sliders() {
     const { tune } = this.settings
     $('#tuning').replaceChildren(...Object.entries(TUNING).map(([group, items]) =>
@@ -165,27 +86,45 @@ export class UI {
       }))))
   }
 
-  mode(mode: Mode, run: Run, sum: { time: number; kills: number; falls: number }) {
+  mode(mode: Mode, run: Run) {
     document.body.dataset.mode = mode
-    document.body.classList.toggle('diving', !isEndless(run.area))
     const arena = isEndless(run.area)
-    const [first] = run.groups
-    const broken = `${sum.kills} ${sum.kills === 1 ? 'husk' : 'husks'} broken`
-    const clock = `${Math.floor(sum.time / 60)}:${String(sum.time % 60).padStart(2, '0')}`
+    document.body.classList.toggle('diving', !arena)
     $('#stand').hidden = arena
-    if (mode === 'dead') $('#result').textContent = arena ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : `${run.area.name}, ${clock}, ${broken}`
-    if (mode === 'done') $('#sum').textContent = `${clock}, ${broken}, ${sum.falls ? `fell ${sum.falls === 1 ? 'once' : `${sum.falls} times`}` : 'never fell'}`
-    if (mode === 'title') $('[data-dive]').focus()
-    if (mode === 'done') $('#done button').focus()
-    if (mode === 'armoury') $('#leave').focus()
+    if (mode === 'title') $('#title .ways button:not([hidden])').focus()
+    if (mode === 'done') $('#done .open-bag').focus()
     if (mode === 'dead') $(arena ? '#dead .again' : '#stand').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
   }
 
-  /** How much of the window's width the armoury covers. */
-  panel() {
-    return $('#armoury').offsetWidth
+  /** Says how a dive or a run in the arena went, on the screen that is about to show it. */
+  tell(where: '#dead' | '#done', run: Run, { time, kills, falls, found }: Sum) {
+    const [first] = run.groups
+    const broken = `${kills} ${kills === 1 ? 'husk' : 'husks'} broken`
+    const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`
+    const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
+    $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
+    $(`${where} .found`).replaceChildren(...found.map(({ find, count }) => el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: newsOf(count) }))))
+    $(`${where} .safe`).hidden = !found.length
+  }
+
+  /** What the title and the bag buttons offer, which depends on the profile. Nothing can be played before there is one. */
+  offer(ready: boolean, carry: string | null, bag: number, keeping: string) {
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
+    $('#carry').hidden = carry === null
+    $('#carry small').textContent = carry
+    for (const n of document.querySelectorAll('.open-bag b')) n.textContent = bag ? String(bag) : ''
+    $('#keeping').textContent = keeping
+  }
+
+  /** One line for something just picked up. It goes by itself, and only the last few stay. */
+  found({ find, count }: Loot) {
+    const line = el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: count === 1 ? 'New' : newsOf(count) === 'Full' ? 'Nothing more to gain' : `Temper ${count}` }))
+    const list = $('#pickups')
+    list.append(line)
+    while (list.childElementCount > 4) list.firstElementChild!.remove()
+    line.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: 3400, easing: 'ease-out' }).onfinish = () => line.remove()
   }
 
   private shown = ''

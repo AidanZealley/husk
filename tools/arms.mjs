@@ -39,7 +39,7 @@ function play(pairs) {
     })
     label('in hand', 1522, y + 25)
     g.drawImage(held(husk.outfit(set).look, { weapon, gun }, 492, ALONE), 1508, y + 34)
-    Object.assign(husk.settings, { look: husk.outfit(set).look, arms: { weapon, gun } })
+    husk.wear({ look: husk.outfit(set).look, arms: { weapon, gun } })
     const swing = (n) => { husk.run().hero.combo = { next: n, t: 1 }; return { attack: true } }
     const { fires, gap } = { pistol: { fires: 0, gap: 1 }, piercer: { fires: 0.1, gap: 1.8 }, mortar: { fires: 0.22, gap: 6 } }[husk.ARSENAL.gun[gun].class]
     const shot = gap * husk.settings.tune.shotGap

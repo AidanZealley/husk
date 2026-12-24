@@ -14,7 +14,7 @@ import type { World } from './worlds'
 const [TALL, LOW] = [2.6, 0.35]
 /** How far the hero sees, which reaches past the edges of the screen. */
 const SIGHT = 14
-const [MOST_BLOCKS, MOST_EXITS, MOST_FINDS] = [2600, 4, 8]
+const [MOST_BLOCKS, MOST_EXITS] = [2600, 4]
 const SUN = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
@@ -83,7 +83,6 @@ export const grey: World = {
     const doors = pool(neon('#ffffff', 1), MOST_EXITS)
     const mats = pool(additive(`void main(){ float r=max(abs(vP.x),abs(vP.z))*2.; float rim=step(.88,r); if(vI.x<.5&&rim<.5) discard;
       gl_FragColor=vec4(vec3(1.,.93,.8)*(vI.x>.5?1.5:.5), rim>.5?.9:.25+.2*sin(uTime*3.)); }`), MOST_EXITS, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
-    const finds = pool(neon('#2fd89a', 1.7), MOST_FINDS, new THREE.OctahedronGeometry(0.34))
     scene.add(floor)
 
     let plan: Plan
@@ -92,7 +91,6 @@ export const grey: World = {
     let seen = new Uint8Array(1)
     let brightening: number[] = []
     let stood = -1
-    let clock = 0
 
     function inView(a: Vec, b: Vec) {
       const n = Math.ceil(dist(a, b) / 0.7)
@@ -119,8 +117,8 @@ export const grey: World = {
     }
 
     return {
-      unmirrored: [floor, walls, doors, mats, finds],
-      tick(t) { clock = t },
+      unmirrored: [floor, walls, doors, mats],
+      tick() {},
       shift: {
         enter(next) {
           if (next.shape.kind !== 'plan') throw new Error(`${next.id} has no plan`)
@@ -169,7 +167,7 @@ export const grey: World = {
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)
 
-          doors.count = mats.count = finds.count = 0
+          doors.count = mats.count = 0
           for (const exit of run.area.exits) {
             const cell = cellAt(plan, exit.at)
             if (!seen[cell]) continue
@@ -184,11 +182,7 @@ export const grey: World = {
             doors.setMatrixAt(doors.count, M.makeScale(dj ? 1.9 : 0.12, 2.1, dj ? 0.12 : 1.9).setPosition(x + di * off, 1.05, z + dj * off))
             doors.setColorAt(doors.count++, open ? C.setRGB(1.5, 1.35, 1.1) : C.setRGB(0.05, 0.05, 0.06))
           }
-          run.area.finds.forEach(({ at, after }) => {
-            if (!seen[cellAt(plan, at)] || (after !== undefined && run.groups[after].kind !== 'clear')) return
-            finds.setMatrixAt(finds.count++, M.makeRotationY(clock * 1.5).setPosition(at.x, 1 + Math.sin(clock * 2) * 0.1, at.z))
-          })
-          for (const m of [doors, mats, finds]) {
+          for (const m of [doors, mats]) {
             m.visible = m.count > 0
             m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.visible
           }

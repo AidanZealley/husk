@@ -82,11 +82,12 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
     const [what_, side = 'right'] = title.split('@')
     const name = what_.split('/').at(-1)
     const gear = what_.split('/')[0].split('+')
-    husk.settings.look = husk.outfit(set).look
+    husk.wear({ look: husk.outfit(set).look })
     // By its own name, or the first of its class.
     const find = (all, otherwise) => gear.flatMap((g) => (g in all ? [g] : Object.keys(all).filter((id) => all[id].class === g)))[0] ?? otherwise
-    husk.settings.arms = { weapon: find(husk.ARSENAL.weapon, 'worn'), gun: find(husk.ARSENAL.gun, 'old') }
-    const classes = { weapon: husk.ARSENAL.weapon[husk.settings.arms.weapon].class, gun: husk.ARSENAL.gun[husk.settings.arms.gun].class }
+    const arms = { weapon: find(husk.ARSENAL.weapon, 'worn'), gun: find(husk.ARSENAL.gun, 'old') }
+    husk.wear({ arms })
+    const classes = { weapon: husk.ARSENAL.weapon[arms.weapon].class, gun: husk.ARSENAL.gun[arms.gun].class }
     const { swings } = WEAPONS[classes.weapon]
     husk.film(idle, 1 / 120, true)
     const r = husk.run()

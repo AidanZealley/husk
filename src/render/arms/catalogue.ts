@@ -47,6 +47,3 @@ export const armsIn = (hand: Hand) => Object.entries(ARSENAL[hand] as Record<str
 /** What the player may pick. Staffs wait for something to cast. */
 const offered = (a: Arm<WeaponId | GunId>) => a.class !== 'staff' && !(a.early && import.meta.env?.MODE === 'preview')
 export const armsOffered = (hand: Hand) => armsIn(hand).filter(([, a]) => offered(a))
-/** Keeps what still exists out of an unknown save. */
-export const knownArms = (saved: Partial<Record<Hand, string>>, otherwise: Arms) =>
-  Object.fromEntries(HANDS.map((h) => [h, armsOffered(h).some(([id]) => id === saved[h]) ? saved[h] : otherwise[h]])) as Arms

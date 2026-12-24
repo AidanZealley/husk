@@ -5,6 +5,7 @@ import type { Hero, Run, RunEvent } from '../sim/run'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { Crowd, type Moment } from './crowd'
+import { Finds, FOUND } from './finds'
 import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
@@ -34,6 +35,7 @@ export class Stage {
   private bolts: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
+  private finds: Finds
   private sparks = new Sparks()
   /** Fixed pools. Disposing a material also discards its shader, so making these on demand recompiles mid-fight. */
   private slashes: Fx[]
@@ -99,6 +101,7 @@ export class Stage {
     this.mark.renderOrder = 1
     this.scene.add(this.mark, this.sparks.mesh)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
+    this.finds = new Finds(this.scene)
     // One frame with everything visible compiles every shader now, not during the first fight.
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
@@ -279,6 +282,8 @@ export class Stage {
         this.jolt(0.03 + size * 0.05)
         this.shove(-dx, -dz, size * 0.12)
       } else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
+      else if (e.type === 'drop') { this.burst(e.x, 1, e.z, 14, FOUND, 5); this.ring(e.x, e.z, 1.8, FOUND); this.light(e.x, e.z, FOUND, 20) }
+      else if (e.type === 'find') { this.burst(e.x, 1.1, e.z, 16, FOUND, 3.4); this.ring(e.x, e.z, 1.3, FOUND); this.light(e.x, e.z, FOUND, 16) }
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
     }
   }
@@ -352,6 +357,8 @@ export class Stage {
     })
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
     fill(this.orbs, shift ? run.orbs.filter(shift.shows) : run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
+
+    this.finds.draw(run, this.time, this.shows)
 
     this.built.tick(this.time)
 

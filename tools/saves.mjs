@@ -27,8 +27,8 @@ try {
     return page
   }
   const holds = (page) => page.waitForFunction(() => husk.save())
-  const pick = (page, id) => page.evaluate((id) => { husk.save().apply({ type: 'find', id, found: { set: 'cinder', slot: 'helm', temper: 1 } }) }, id)
-  const owns = (page) => page.evaluate(() => Object.keys(husk.save().profile.finds).filter((id) => !id.startsWith('start')).join())
+  const pick = (page, id) => page.evaluate((id) => { husk.save().apply({ type: 'begin', dive: { id: 'rooms', seed: 1, path: ['way-in'], hp: 100, ammo: 8, time: 0, kills: 0 } }); husk.save().apply({ type: 'find', find: { id: `1:way-in:${id}`, item: 'helm/hound' } }) }, id)
+  const owns = (page) => page.evaluate(() => husk.save().profile.bag.map((f) => f.id.split(':')[2]).join())
   const stored = (page, key = 'husk.profile') => page.evaluate((key) => localStorage.getItem(key), key)
 
   const settings = '{"rows":540,"volume":0}'
@@ -37,7 +37,7 @@ try {
   ok('opening the game writes nothing', (await first.evaluate(() => localStorage.length)) === 0)
   await first.evaluate((s) => localStorage.setItem('husk.settings', s), settings)
   await pick(first, 'a')
-  ok('a find is stored at once', (await stored(first)).includes('"a"'))
+  ok('a find is stored at once', (await stored(first)).includes(':a"'))
 
   const second = await tab()
   await second.waitForTimeout(400)
@@ -64,7 +64,7 @@ try {
   ok('full storage keeps the last save', (await second.evaluate(() => husk.save().keeping)) === 'behind' && (await stored(second)) === before)
   await second.evaluate(() => localStorage.removeItem('filler'))
   await pick(second, 'e')
-  ok('and the next change catches up', (await second.evaluate(() => husk.save().keeping)) === 'saved' && (await stored(second)).includes('"d"'))
+  ok('and the next change catches up', (await second.evaluate(() => husk.save().keeping)) === 'saved' && (await stored(second)).includes(':d"'))
 
   await second.evaluate(() => localStorage.setItem('husk.profile', 'broken'))
   await second.reload()
