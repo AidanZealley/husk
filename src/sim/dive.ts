@@ -4,7 +4,7 @@ import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { type DiveId, DIVES, placesOf } from './places.ts'
 import { newRun, type Placed, type Run, stands } from './run.ts'
-import { spoilsOf } from './spoils.ts'
+import { spoilsOf, spoilsOn } from './spoils.ts'
 import type { Tune } from './tune.ts'
 import type { Loadout } from './weapons.ts'
 
@@ -87,7 +87,7 @@ export function findsOf({ id, seed, grade }: Pick<Dive, 'id' | 'seed' | 'grade'>
     const item = deal(trove)
     const t = temper ? temper[0] + Math.floor(random(s) * (temper[1] - temper[0] + 1)) : 1
     return t > 1 ? { ...find, item, temper: t } : { ...find, item }
-  }), ...spoilsOf(area).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.item}-${f.after}` }))]]))
+  }), ...spoilsOn(area, seed).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.item}-${f.after}` }))]]))
 }
 
 /** The run for the area a dive has reached, as it was left, without the finds already `taken`. The same dive always gives the same run. */

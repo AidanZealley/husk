@@ -3,7 +3,7 @@ import { type KnightId, KNIGHTS } from '../render/gear/catalogue.ts'
 import type { Level, Look } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
-import { armourOf, BARE, COPIED, type Cost, damageOf, GIFTS, isArm, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, mightOf, type Place, PLACES, piecesOf, placeOf, takenWith, TEMPERS } from './items.ts'
+import { armourOf, BARE, COPIED, type Cost, damageOf, GIFTS, HEART, isArm, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, mightOf, type Place, PLACES, piecesOf, placeOf, takenWith, TEMPERS } from './items.ts'
 import { offersOf } from './trade.ts'
 
 /** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. */
@@ -22,6 +22,7 @@ export type Profile = {
   /** Materials. They are never in the bag, and count from the moment they are picked up. */
   ore: number
   cores: number
+  hearts: number
   /** What the hero shows in each place, and carries in each hand. For armour this is only looks. */
   shown: Readonly<Record<Place, string>>
   /** The one whole set whose gift is in use. */
@@ -43,6 +44,8 @@ export type ProfileEvent =
   | { type: 'gift'; set: KnightId }
   /** Raises something owned by one, for materials. It never fails, and is only done at home. */
   | { type: 'temper'; item: Item }
+  /** Makes one heart out of cores, also only at home. */
+  | { type: 'heart' }
   /** Takes one of the trader's offers, by its id. What it gives is owned at once, and also only at home. */
   | { type: 'buy'; id: string }
 
@@ -50,10 +53,10 @@ const FIRST: readonly Item[] = [...piecesOf('leather'), `weapon/${FIRST_ARMS.wea
 const showing = (items: readonly Item[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
 /** A new player: all of Leather, and the first sword and pistol. */
 export const newProfile = (): Profile => ({
-  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null, stall: { seed: 0, taken: [] },
+  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null, stall: { seed: 0, taken: [] },
 })
 /** Everything there is, for judging sets, and plenty to temper it with. */
-export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 999, cores: 99, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
+export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 999, cores: 99, hearts: 9, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
 
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
@@ -86,6 +89,11 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const next = nextTemper(p, e.item)
       return next && isHome(p) && canPay(p, next.cost) ? { ...tempered(p, e.item), ...paid(p, next.cost) } : p
     }
+    case 'heart': {
+      if (!canMakeHeart(p)) return p
+      const less = { ...p, ...paid(p, HEART) }
+      return { ...less, ...gained(less, { hearts: 1 }) }
+    }
     case 'buy': {
       const offer = isHome(p) && offersOf(p).find(({ id }) => id === e.id)
       if (!offer || !canPay(p, offer.cost)) return p
@@ -117,7 +125,8 @@ function merged(from: number, copies: number) {
 /** With no dive in progress the hero is at home, where the smith and the trader are. */
 export const isHome = (p: Profile) => !p.dive
 export const canPay = (p: Profile, cost: Cost) => MATERIALS.every((m) => p[m] >= (cost[m] ?? 0))
-/** The next temper of something owned and what it costs, or null if nobody can take it further yet. */
+export const canMakeHeart = (p: Profile) => isHome(p) && canPay(p, HEART)
+/** The next temper of something owned and what it costs, or null at the top. */
 export function nextTemper(p: Profile, item: Item) {
   const to = ((p.owned[item] ?? NaN) + 1) as Level
   const cost = TEMPERS[to]

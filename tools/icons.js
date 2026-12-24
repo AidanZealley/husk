@@ -19,6 +19,14 @@ const STUFF = {
     ...[-0.62, 0.62].map((y) => solid(new THREE.CylinderGeometry(0.72, 0.72, 0.2, 6, 1), '#4a4a5c', 0, y, 0)),
     ...[0, 1, 2].map((i) => solid(new THREE.BoxGeometry(0.17, 1.5, 0.17), '#6c6c82', Math.sin(i * 2.094 + 0.5) * 0.82, 0, Math.cos(i * 2.094 + 0.5) * 0.82)),
   ],
+  // A machine's: a violet light in an iron cage with cut pipes, and nothing red, which is for warnings.
+  hearts: () => [
+    solid(new THREE.IcosahedronGeometry(0.8, 0).scale(1, 1.12, 0.9), '#c77bff', 0, -0.12, 0, 0.7),
+    solid(new THREE.ConeGeometry(0.62, 0.7, 6).rotateX(Math.PI), '#54506a', 0, -0.98, 0),
+    solid(new THREE.TorusGeometry(0.86, 0.13, 5, 8).rotateX(Math.PI / 2 - 0.35), '#8a86a4', 0, 0.05, 0),
+    solid(new THREE.TorusGeometry(0.86, 0.11, 5, 8).rotateY(0.75), '#6f6b88', 0, -0.1, 0),
+    ...[[-0.42, 0.95, 0.35], [0.2, 1.12, -0.1], [0.66, 0.8, -0.5]].map(([x, y, tilt], i) => solid(new THREE.CylinderGeometry(0.2, 0.2, 0.75, 6).rotateZ(tilt), i === 1 ? '#8a86a4' : '#6f6b88', x, y, 0)),
+  ],
 }
 function solid(geometry, color, x, y, z, glow = 0) {
   const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: color, emissiveIntensity: glow }))

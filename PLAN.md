@@ -89,7 +89,7 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Run (area, hero, enemies, projectiles, what lies on the floor, the fight going on, the way down, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
-| Profile (temper of everything kept, the bag, ore and cores, what the trader deals from, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
+| Profile (temper of everything kept, the bag, ore, cores and hearts, what the trader deals from, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
 | Classes (how each kind of weapon and gun fights) | Files in the repo: `src/sim/weapons.ts` | Sim, animation, sound |
 | Weapons and guns (name, class, paints, glow, shape) | Files in the repo: `src/render/arms/` | Renderer, interface |
 | Arms (which weapon and which gun the hero carries) | Nobody: `equipped` works it out from the Profile | Renderer, and `classesOf`, which gives the sim its loadout |

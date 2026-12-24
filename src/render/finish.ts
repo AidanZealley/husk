@@ -50,7 +50,7 @@ export function worn(own: Lit) {
     grime: 0, outline: 'hero',
     vertexHead: 'attribute vec4 stuff; varying vec4 vStuff; varying vec3 vOwn;',
     vertex: 'vStuff = stuff; vOwn = position;',
-    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uBright,uGlow,uShimmer,uBurn,uMark,uGone; uniform vec3 uTint,uSeam;
+    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uSheen,uBright,uGlow,uShimmer,uBurn,uMark,uGone; uniform vec3 uTint,uSeam;
       const vec3 SKY = vec3(0., .819, .574);
       float room(vec3 n){
         vec3 r = reflect(vec3(0.,0.,-1.), n);
@@ -147,6 +147,8 @@ export function worn(own: Lit) {
         if (!shiny) o += dye*smoothstep(.5, .57, n.y)*uPolish*.6;
         // The set's own colour at full strength. Light that crosses a flat plate takes it, because a white one would leave the plate grey.
         vec3 pure = dye/max(.02, max(dye.r, max(dye.g, dye.b)));
+        // Each face turned to the light is a clear step brighter, which shows even on a hero of forty pixels.
+        if (${is('wax')} || !shiny) o += mix(pure, vec3(1.), .25)*smoothstep(.5, .62, dot(n, normalize(vec3(-.5, .72, .48))))*uSheen*(.07 + .35*max(dye.r, max(dye.g, dye.b)));
         // A line of light with a thin one behind it runs over everything.
         float line = fract(dot(vW, normalize(vec3(.5, 1., -.2)))*.3 - uTime*.45);
         float gleam = smoothstep(.915, .93, line)*step(line, .955) + .6*step(.975, line);

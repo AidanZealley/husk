@@ -1,7 +1,7 @@
 import '@fontsource/jersey-10/latin.css'
 import { ARSENAL, type Arms, classesOf } from '../render/arms'
 import { built, BUILT, CATALOGUE, entry, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId } from '../render/gear'
-import { type Level, LEVELS, TEMPER, TOP } from '../render/temper'
+import { exalted, type Level, LEVELS, TEMPER, TOP } from '../render/temper'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { defaultTune } from '../sim/tune'
@@ -45,6 +45,7 @@ const asked = () => { const id = location.hash.slice(1); return id in CATALOGUE 
 /** Opens on the newest thing there is to judge: the first made set without a reaction, with the ladder before the earlier themes. */
 const first = () => asked() ?? SET_IDS.find((id) => built(id) && !sent[id]) ?? SET_IDS.find(built)!
 
+exalted.way = loadSettings().exalted
 let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, level: 1, build: loadSettings().build }
 /** What the hero carries: whatever suits the set, or the first sword and pistol. */
 const hands = (): Arms => outfit(built(shown.id) ? shown.id : BUILT[0]).arms

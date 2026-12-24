@@ -25,6 +25,8 @@ export * from './look'
 const MODELS = { leather, hound, drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Record<KnightId, KnightSet> & Record<BuiltId, GearSet>
 export const modelOf = (id: BuiltId): GearSet => MODELS[id]
 export const glowOf = (id: BuiltId) => MODELS[id].colors.glow
+/** The light a set gives off from the fourth temper on. */
+export const auraOf = (id: BuiltId) => MODELS[id].colors.aura
 
 // Only geometry changes on equip. All pieces of a set can read the same paints.
 const paints = Object.fromEntries((Object.keys(MODELS) as BuiltId[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<BuiltId, Paint>

@@ -9,8 +9,9 @@ import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type Low, LOWS, type MotionWay } from '../render/motions'
+import type { ExaltedWay } from '../render/temper'
 import { GUNS } from '../sim/weapons'
-import { type Item, kindOf, type Material, nameOf, say } from '../profile/items'
+import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
 import { NEWS } from './news'
@@ -28,7 +29,7 @@ export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' 
 export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
 /** So much of a material. */
 export type Stuff = { item: Material; n: number }
-const stuffOf = ({ item, n }: Stuff) => (item === 'ore' ? 'Ore' : n === 1 ? 'Core' : 'Cores')
+const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
@@ -50,6 +51,7 @@ export class UI {
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
     this.choice<Low>('#low', LOWS.map((n) => [n, `${n}°`]), () => settings.low, (v) => { settings.low = v })
+    this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()

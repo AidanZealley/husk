@@ -6,7 +6,7 @@ import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render
 import { motion } from '../render/motions'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { type Kit, Stage } from '../render/stage'
-import type { Level } from '../render/temper'
+import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
 import { atBoss, beforeBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
@@ -35,6 +35,7 @@ import { type Mode, UI } from './ui'
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
 Object.assign(motion, { way: settings.motion, low: settings.low })
+exalted.way = settings.exalted
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
@@ -175,11 +176,16 @@ function play(next: Run, of: Dive | null) {
 function keep() {
   if (dive && !partner && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune, ME) })
 }
-/** The hero on show just got better: light, sparks and a sound of its own, since the bag is silent otherwise. Something bought has the bell of a dungeon's prize. */
-function cheer(how: 'forged' | 'bought') {
+/**
+ * The hero on show just got better: light, sparks and a sound of its own, since the bag is silent otherwise. Something bought has the bell of a
+ * dungeon's prize, and so has the last temper, a moment after the hammer, when its light comes. That is the biggest thing that happens here.
+ */
+function cheer(how: 'forged' | 'bought' | 'exalted') {
   const at = { x: portrait.spot.x, z: portrait.spot.z }
+  const heard = (type: 'forged' | 'bell') => sound.play([type === 'forged' ? { type, ...at } : { type: 'drop', prize: true, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
+  heard(how === 'bought' ? 'bell' : 'forged')
+  if (how === 'exalted') return stage.exalt(() => heard('bell'))
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
-  sound.play([how === 'forged' ? { type: 'forged', ...at } : { type: 'drop', prize: true, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
 }
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
@@ -260,6 +266,7 @@ const ui: UI = new UI(settings, {
   change() {
     saveSettings(settings)
     Object.assign(motion, { way: settings.motion, low: settings.low })
+    exalted.way = settings.exalted
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)
@@ -287,9 +294,9 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, miss: settings.miss, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, miss: settings.miss, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const bag = new Bag(record, () => cheer('forged'))
+const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
 const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
 

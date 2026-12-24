@@ -11,7 +11,7 @@ import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Moti
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
-import { type Lit, newLit, temper, TEMPER } from './temper'
+import { exalted, GATHER, type Lit, newLit, SETTLED, temper, TEMPER } from './temper'
 import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { AIM, beatAt, type Channel, CHANNELS, isArms, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt } from './swings'
@@ -102,6 +102,7 @@ export class HeroView {
   private mouth = v()
   /** What the hero's temper gives them. */
   private finery = TEMPER[1]
+  private show: { t: number; burst: () => void } | null = null
   /** The whole hero in one mesh. The groups above are only its joints. */
   private figure: THREE.SkinnedMesh
   /** A flat copy that shows wherever scenery or a crowd covers the hero, but not through the floor. */
@@ -194,9 +195,35 @@ export class HeroView {
     this.wear(PLAIN, FIRST_ARMS)
   }
 
+  /**
+   * The show when something reaches the last temper: the hero's light sinks while motes are drawn in, and then all of it comes at once and
+   * settles. `burst` is called as it comes. Only what is drawn waits for it.
+   */
+  exalt(burst: () => void) {
+    this.show = { t: 0, burst }
+  }
+  /** Moves the show on. It only scales what `temper` set, so nothing compiles and it always ends where it began. */
+  private swell(dt: number) {
+    const { show, finery, own } = this
+    if (!show) return 0
+    const before = show.t
+    show.t += dt
+    if (before < GATHER && show.t >= GATHER) show.burst()
+    const sunk = span(show.t, 0, GATHER) * (show.t < GATHER ? 1 : 0)
+    const lit = show.t < GATHER ? 0 : 1 - span(show.t, GATHER, SETTLED)
+    own.uBright.value = finery.bright * (1 - .55 * sunk + 1.5 * lit ** 4)
+    own.uGlow.value = finery.glow * (1 - .4 * sunk + lit)
+    own.uSpill.value = finery.spill * (1 - sunk) + 1.9 * lit ** 2
+    own.uBurn.value = finery.burn * (1 - sunk) + 1.2 * lit
+    own.uPool.value = finery.pool * (1 - sunk) + .5 * lit
+    this.light.intensity = finery.lamp * (1 - .6 * sunk + 2.2 * lit ** 2)
+    if (show.t > SETTLED) this.show = null
+    return sunk ? -sunk : lit
+  }
+
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
   wear(look: Look, arms: Arms, build = BUILD.base) {
-    const key = JSON.stringify([look, arms, build])
+    const key = JSON.stringify([look, arms, build, exalted.way])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -422,7 +449,7 @@ export class HeroView {
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = !gone && (!stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4)
-    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt)
+    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(dt))
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5 * this.size.f.torso, -0.2 * this.size.f.deep).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)

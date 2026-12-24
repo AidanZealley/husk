@@ -12,7 +12,7 @@ import { BossView } from './boss/view'
 import { rang } from './camp'
 import { Crowd, type CrowdMoment, type Moment } from './crowd'
 import { Finds, FOUND } from './finds'
-import { glowOf, type Look, PLAIN } from './gear'
+import { auraOf, glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
@@ -424,6 +424,20 @@ export class Stage {
     // As far as it hurts, and no further.
     this.ring(x, z, ATTACKS.knock.reach * 1.1, BONE)
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; this.burst(x + Math.sin(a) * 4, 0.15, z + Math.cos(a) * 4, 4, dust, 3.4, Math.sin(a), Math.cos(a), 0.22) }
+  }
+
+  /** The player's hero has something that reached the last temper. `then` is called as the light comes, which is a moment after. */
+  exalt(then: () => void) {
+    const { view, mark, kit } = this.players[this.me]
+    view.exalt(() => {
+      const { x, z } = mark.position
+      const aura = auraOf(kit.look.chest)
+      for (const size of [6.5, 4.2, 2.4]) this.ring(x, z, size, aura)
+      this.burst(x, 1, z, 60, aura, 7)
+      this.light(x, z, aura, 90)
+      this.jolt(0.45)
+      then()
+    })
   }
 
   private shove(dx: number, dz: number, power: number) {
