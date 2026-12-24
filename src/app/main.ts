@@ -10,7 +10,8 @@ import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
 import { Armoury } from './armoury'
 import { Controls } from './input'
-import { post, stale } from './page'
+import { Menu } from './menu'
+import { $, post, stale } from './page'
 import { loadSettings, saveSettings } from './settings'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
@@ -21,6 +22,7 @@ const settings = loadSettings()
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
+const menu = new Menu()
 const sound = new Sound(settings.volume)
 const log = new FrameLog()
 const armoury = new Armoury(canvas)
@@ -94,16 +96,29 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: settings.arena, scheme: settings.scheme, device: controls.device, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 start('title', 0.95)
 
-addEventListener('keydown', (e) => {
-  if (e.code !== 'Escape') return
+/** Escape, or a controller's menu button. */
+function toggle() {
   if (mode === 'playing') setMode('paused')
   else if (mode === 'paused') setMode('playing')
   else if (mode === 'armoury') closeArmoury()
-})
+}
+addEventListener('keydown', (e) => { if (e.code === 'Escape') toggle() })
+// A controller that runs flat or drops out should not cost the run.
+addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot && controls.device === 'pad') setMode('paused') })
+// A run begun with a controller may start silent, because browsers want a click or a key before any sound.
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.wake())
+
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', armoury: '#armoury', dead: '#dead' }
+function usePad(now: number) {
+  const pressed = controls.poll(settings.tune)
+  const panel = PANELS[mode]
+  if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
+  else menu.update(panel ? $(panel) : null, controls.pad, pressed, now)
+}
 addEventListener('blur', () => { if (mode === 'playing' && !bot) setMode('paused') })
 
 /** Nobody is using the window. Drawing anyway keeps the whole computer busy, which on a Mac makes typing in other apps lag. */
@@ -117,6 +132,7 @@ function frame(now: number) {
   last = now
   if (away()) return
   const began = performance.now()
+  usePad(now)
   const dt = Math.min(0.05, ms / 1000)
   // Whole steps only, carrying the remainder, so motion stays even at 60 and 120 Hz alike.
   owed += dt / STEP
@@ -142,7 +158,7 @@ function advance(steps: number) {
   const events: RunEvent[] = []
   const arena = ARENAS[settings.arena]
   for (let i = 0; i < steps; i++) {
-    step(run, { ...(bot ? bot(run, arena) : controls.read(run, stage.focus, settings.scheme)), equip: settings.loadout }, arena, settings.tune)
+    step(run, { ...(bot ? bot(run, arena) : controls.read(run, stage.focus, settings)), equip: settings.loadout }, arena, settings.tune)
     events.push(...run.events)
   }
   stage.show(events)

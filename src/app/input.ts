@@ -2,21 +2,22 @@ import * as THREE from 'three'
 import type { Pipeline } from '../render/pipeline'
 import { dist } from '../sim/math'
 import type { Input, Run } from '../sim/run'
+import type { Tune } from '../sim/tune'
+import { ATTACK, type Button, DASH, Pad, padInput, world } from './pad'
 import type { Settings } from './settings'
-
-const K = Math.SQRT1_2
-/** Screen-relative (right, up) to world axes. */
-const world = (r: number, u: number) => ({ x: (r - u) * K, z: (-r - u) * K })
 
 /** Keyboard, mouse and controller, turned into one simulation input per step. */
 export class Controls {
+  /** Where the camera leans: toward the cursor, or the way the right stick points. */
   look = { x: 0, y: 0 }
+  readonly pad = new Pad()
+  /** Whatever was touched last. Only it is listened to, so an idle mouse never pulls a controller's aim away. */
+  device: 'keys' | 'pad' = 'keys'
   private keys = new Set<string>()
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, left: false, right: false }
   /** Presses since the last step, so a tap shorter than a frame still counts. */
   private tapped = { attack: false, dash: false }
   private goto: Input['goto'] = null
-  private padDash = false
   private aim = new THREE.Vector3()
 
   constructor(canvas: HTMLCanvasElement, private pipe: Pipeline) {
@@ -24,6 +25,7 @@ export class Controls {
       if ((e.target as HTMLElement).closest?.('textarea, input')) return
       if (e.code === 'Space') e.preventDefault()
       if (e.repeat) return
+      this.use('keys')
       this.keys.add(e.code)
       if (e.code === 'Space') this.tapped.dash = true
     })
@@ -48,23 +50,47 @@ export class Controls {
     this.goto = null
   }
 
+  private use(device: Controls['device']) {
+    if (device === this.device) return
+    this.device = device
+    this.goto = null
+    document.body.dataset.device = device // shows its controls on the title screen, and hides the cursor
+  }
+
+  /** Looks at the controller. Call once per frame. Gives the buttons that just went down. */
+  poll(tune: Tune): Button[] {
+    const pressed = this.pad.poll(tune.deadZone)
+    if (this.pad.active) this.use('pad')
+    if (this.device === 'pad') this.look = this.pad.aim
+    // Kept until the next step, because a frame may pass without one.
+    this.tapped.attack ||= pressed.some((b) => ATTACK.includes(b))
+    this.tapped.dash ||= pressed.some((b) => DASH.includes(b))
+    return pressed
+  }
+
   private point(e: PointerEvent) {
+    // Browsers also report a still cursor when the page changes under it.
+    if (e.type === 'pointermove' && !e.movementX && !e.movementY) return
+    this.use('keys')
     this.mouse.x = e.clientX
     this.mouse.y = e.clientY
     this.look = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }
   }
 
-  read(run: Run, focus: THREE.Vector3, scheme: Settings['scheme']): Input {
+  read(run: Run, focus: THREE.Vector3, { scheme, tune }: Settings): Input {
+    const { tapped } = this
+    this.tapped = { attack: false, dash: false }
+    if (this.device === 'pad') return padInput(this.pad, run, tune, tapped)
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const aim = this.pipe.ground(this.mouse.x, this.mouse.y, focus, this.aim)
-    const press = this.mouse.left || this.tapped.attack
+    const press = this.mouse.left || tapped.attack
     const input: Input = {
       move: world(down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'), down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')),
       goto: null,
       aim: { x: aim.x, z: aim.z },
       attack: press,
       shoot: this.mouse.right || !!down('KeyQ'),
-      dash: this.tapped.dash,
+      dash: tapped.dash,
     }
     if (scheme === 'mouse') {
       input.move = { x: 0, z: 0 }
@@ -78,36 +104,6 @@ export class Controls {
       }
       input.goto = this.goto
     } else this.goto = null
-    this.pad(run, input)
-    this.tapped.attack = this.tapped.dash = false
     return input
-  }
-
-  private pad(run: Run, input: Input) {
-    const p = navigator.getGamepads?.().find((g) => g?.connected)
-    if (!p) return
-    const held = (...i: number[]) => i.some((n) => p.buttons[n]?.pressed)
-    const [lx, ly, rx, ry] = [p.axes[0] ?? 0, p.axes[1] ?? 0, p.axes[2] ?? 0, p.axes[3] ?? 0]
-    const moving = Math.hypot(lx, ly) > 0.2
-    const aiming = Math.hypot(rx, ry) > 0.3
-    if (moving) input.move = world(lx, -ly)
-    const dash = held(0, 5)
-    if (moving || aiming || dash || held(2, 3, 7)) {
-      const h = run.hero
-      const d = aiming ? world(rx, -ry) : moving ? input.move : { x: Math.sin(h.facing), z: Math.cos(h.facing) }
-      input.aim = { x: h.x + d.x * 5, z: h.z + d.z * 5 }
-      if (!aiming) {
-        // Without a second stick, lean toward the nearest foe roughly ahead.
-        const l = Math.hypot(d.x, d.z) || 1
-        const foe = run.foes
-          .filter((f) => dist(f, h) < 8 && ((f.x - h.x) * d.x + (f.z - h.z) * d.z) / (dist(f, h) * l || 1) > 0.6)
-          .sort((a, b) => dist(a, h) - dist(b, h))[0]
-        if (foe) input.aim = { x: foe.x, z: foe.z }
-      }
-    }
-    input.attack ||= held(2)
-    input.shoot ||= held(7, 3)
-    input.dash ||= dash && !this.padDash
-    this.padDash = dash
   }
 }

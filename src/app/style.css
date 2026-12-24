@@ -1,4 +1,7 @@
 canvas { position: fixed; inset: 0; cursor: crosshair }
+[data-device=pad], [data-device=pad] * { cursor: none !important }
+/* The browser only marks focus moved by a keyboard. */
+[data-device=pad] :focus { outline: 4px solid var(--ink); outline-offset: 2px }
 #title, #dead, #options, #armoury, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead { display: flex }
@@ -11,6 +14,7 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 #title > p { max-width: 24ch; font-size: 28px }
 #title dl { display: flex; flex-wrap: wrap; gap: 6px 26px }
 #title dt { color: var(--dim) }
+body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #title section { max-width: 46ch; color: var(--dim) }
 /* Grows with every build, so it scrolls rather than pushing the buttons off the screen. */
 #title ul { max-height: 24vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }

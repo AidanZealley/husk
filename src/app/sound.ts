@@ -25,6 +25,11 @@ export class Sound {
     this.drone()
   }
 
+  /** Carries on once the browser allows it, if it did not at the start. */
+  wake() {
+    if (this.ctx?.state === 'suspended') void this.ctx.resume()
+  }
+
   setVolume(v: number) {
     this.volume = v
     if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)

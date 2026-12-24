@@ -154,6 +154,7 @@ export class UI {
     document.body.dataset.mode = mode
     if (mode === 'dead') $('#result').textContent = `Wave ${run.wave}, ${run.kills} ${run.kills === 1 ? 'husk' : 'husks'} broken`
     if (mode === 'title') $('#begin').focus()
+    if (mode === 'paused') $('#resume').focus()
     if (mode === 'armoury') $('#leave').focus()
     if (mode === 'dead') $('#again').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
