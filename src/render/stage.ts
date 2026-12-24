@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
 import type { Run, RunEvent } from '../sim/run'
+import { type GunId, GUNS } from '../sim/weapons'
 import { Crowd, type Moment } from './crowd'
 import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
@@ -8,10 +9,13 @@ import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Pipeline, PLAY_HEIGHT } from './pipeline'
 import { mix } from './rig'
+import { HOLDS } from './swings'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
 type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
+/** How each gun's shot stretches the same plain bolt. */
+const SHELL: Record<GunId, THREE.Vector3> = { sidearm: new THREE.Vector3(1, 1, 1), rifle: new THREE.Vector3(0.9, 0.9, 2.4), launcher: new THREE.Vector3(3, 3, 0.55) }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
@@ -180,7 +184,7 @@ export class Stage {
           this.light(e.x, e.z, edge, kill ? 24 * k : 14)
           this.jolt(kill ? 0.26 : 0.18)
           this.shove(e.dx, e.dz, kill ? 0.55 : 0.35)
-        } else if (e.blow === 'slam') {
+        } else if (e.blow === 'slam' || e.blow === 'blast') {
           this.burst(e.x, 0.6, e.z, kill ? 18 * k : 10, foe.glow, 8, e.dx * 0.5, e.dz * 0.5, 0.13)
           this.slash(e.x, e.z, e.dx, e.dz, 1.1, edge)
           this.jolt(0.2)
@@ -203,6 +207,13 @@ export class Stage {
         this.burst(e.x, 0.2, e.z, Math.round(16 * size), edge, 7 * size)
         this.light(e.x, e.z, edge, 34 / size)
         this.jolt(0.34 * size)
+      } else if (e.type === 'blast') {
+        this.next(this.scars, e.x, 0.12, e.z, e.size, bolt, Math.random() * 6)
+        this.ring(e.x, e.z, e.size * 1.25, bolt)
+        this.burst(e.x, 0.4, e.z, 24, bolt, 7, 0, 0, 0.13)
+        this.burst(e.x, 0.2, e.z, 18, this.world.dust, 5, 0, 0, 0.22)
+        this.light(e.x, e.z, bolt, 36)
+        this.jolt(0.3)
       } else if (e.type === 'sweep' && e.weapon === 'hammer') {
         // The head is close enough to the floor to drag the dust along.
         this.burst(e.x + Math.sin(e.facing) * 1.6, 0.12, e.z + Math.cos(e.facing) * 1.6, 12, this.world.dust, 3.4, Math.sin(e.facing) * 0.5, Math.cos(e.facing) * 0.5, 0.18)
@@ -225,9 +236,16 @@ export class Stage {
         this.ring(e.x, e.z, 1.2, glowOf(this.look.chest))
       }
       else if (e.type === 'shot') {
-        this.burst(e.x, 0.95, e.z, 2, bolt, 2)
-        this.light(e.x, e.z, bolt, 12)
-        this.jolt(0.03)
+        const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)]
+        const { muzzle } = HOLDS[e.gun]
+        // Bigger guns flash wider, throw more out ahead and shove the view back.
+        const size = { sidearm: 0, rifle: 1, launcher: 2 }[e.gun]
+        this.burst(e.x, muzzle, e.z, 2 + size * size * 2, bolt, 2 + size, dx * size * 0.8, dz * size * 0.8, 0.1 + size * 0.02)
+        if (size) this.next(this.slashes, e.x, muzzle, e.z, 0.3 + size * 0.25, bolt, Math.atan2(-(dx + dz) * 0.55, dx - dz))
+        if (size === 2) this.burst(e.x - dx * 2, 1.2, e.z - dz * 2, 10, this.world.dust, 3, -dx, -dz, 0.18)
+        this.light(e.x, e.z, bolt, 12 + size * 7)
+        this.jolt(0.03 + size * 0.05)
+        this.shove(-dx, -dz, size * 0.12)
       } else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
     }
@@ -276,12 +294,26 @@ export class Stage {
     const q = new THREE.Quaternion()
     const one = new THREE.Vector3(1, 1, 1)
     const up = new THREE.Vector3(0, 1, 0)
+    const right = new THREE.Vector3(1, 0, 0)
+    const spin = new THREE.Quaternion()
     const fill = <T>(im: THREE.InstancedMesh, list: T[], place: (o: T) => void) => {
       im.count = Math.min(im.instanceMatrix.count, list.length)
       for (let i = 0; i < im.count; i++) { place(list[i]); im.setMatrixAt(i, m) }
       im.visible = im.instanceMatrix.needsUpdate = im.count > 0
     }
-    fill(this.bolts, run.shots.filter((s) => s.from === 'hero'), (s) => m.compose(new THREE.Vector3(s.x, 0.95, s.z), q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz)), one))
+    fill(this.bolts, run.shots.filter((s) => s.from !== 'foe'), (s) => {
+      const gun = s.from as GunId
+      const at = new THREE.Vector3(s.x, HOLDS[gun].muzzle, s.z)
+      q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz))
+      if (GUNS[gun].blast) {
+        // A lob always lands as its time runs out, so the arc can be read from what is left.
+        const k = 1 - s.life / GUNS[gun].life
+        at.y = HOLDS[gun].muzzle * (1 - k) + 7 * k * (1 - k)
+        q.multiply(spin.setFromAxisAngle(right, k * 9))
+        if (dt) this.burst(at.x, at.y, at.z, 1, glowOf(this.look.gun), 0.6, 0, 0, 0.14)
+      }
+      m.compose(at, q, SHELL[gun])
+    })
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
     fill(this.orbs, run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 

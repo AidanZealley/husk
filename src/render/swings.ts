@@ -1,4 +1,4 @@
-import { WEAPONS, type WeaponId } from '../sim/weapons'
+import { type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
 import { clamp01, mix, smooth, span } from './rig'
 
 /** How the hero stands, runs and strikes with each class of weapon. Timing comes from the simulation, never from here. */
@@ -16,14 +16,14 @@ export const REST = {
   hold: 0, right: 0, left: -0.2,
   /** How much the left hand is on the weapon, and where it is otherwise. */
   both: 0, offX: 0.42, offY: 0.92, offZ: 0.12,
-  /** How much the gun is drawn. */
-  draw: 0,
+  /** How much the gun is drawn, and for one held in both hands, where its trigger is and how far it points up. */
+  draw: 0, gunX: -0.2, gunY: 1.3, gunZ: 0.2, pitch: 0,
   step: 0, spread: 0.13, fall: 0,
 }
 export type Pose = typeof REST
 export type Channel = keyof Pose
 export const CHANNELS = Object.keys(REST) as Channel[]
-const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'hold', 'right', 'left', 'both', 'offX', 'offY', 'offZ', 'draw'])
+const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'hold', 'right', 'left', 'both', 'offX', 'offY', 'offZ', 'draw', 'gunX', 'gunY', 'gunZ', 'pitch'])
 export const isArms = (c: Channel) => ARMS.has(c)
 
 /** How a key pose is reached. The weapon, the hips, the drop of the body and everything else can each run ahead or behind. */
@@ -58,8 +58,12 @@ type Stance = {
   sway: number
   /** Whether both hands stay on it, so a gun has to wait in its holster. */
   twoHanded?: boolean
+  /** Where it hangs on the back while both hands are on a gun. */
+  stow: Slot
   moves: Move[]
 }
+/** A place on the chest, and which way the thing hung there points. */
+export type Slot = { at: [number, number, number]; to: [number, number, number] }
 
 const IDLE: Partial<Pose> = { hipX: -0.05, hipY: 0.87, hipYaw: -0.42, lean: 0.1, roll: 0.05, twist: -0.12, look: 0.12, step: 0.17, spread: 0.19 }
 const RUN: Partial<Pose> = { hipY: 0.85, lean: 0.42, nod: -0.24, spread: 0.08 }
@@ -89,6 +93,7 @@ const BLADE: Stance = {
   hurt: { ...HURT, az: -1.7, el: 0.7 },
   heft: 16,
   sway: 1,
+  stow: { at: [-0.3, 0.66, -0.3], to: [0.45, -0.9, 0] },
   moves: [
     cut(1, [-2.3, 0.45], [1.75, -0.3], [2.15, -0.5]),
     cut(-1, [2.5, -0.55], [-1.7, 0.55], [-2.1, 0.75]),
@@ -119,6 +124,7 @@ const HAMMER: Stance = {
   hurt: { ...HURT, both: 1, az: -0.9, el: 0.9, left: -0.32 },
   heft: 9,
   sway: 0.45,
+  stow: { at: [0.3, -0.2, -0.34], to: [-0.5, 0.87, 0] },
   twoHanded: true,
   moves: [
     {
@@ -194,6 +200,7 @@ const POLEARM: Stance = {
   hurt: { ...HURT, both: 1, az: -0.7, el: 0.8, hold: -0.2, right: -0.36, left: 0 },
   heft: 13,
   sway: 0.4,
+  stow: { at: [0.05, 0.2, -0.34], to: [-0.45, 0.9, 0] },
   twoHanded: true,
   moves: [
     thrust(0),
@@ -227,6 +234,46 @@ const POLEARM: Stance = {
 }
 
 export const STANCES: Record<WeaponId, Stance> = { blade: BLADE, hammer: HAMMER, polearm: POLEARM }
+
+// -------------------------------------------------------------------- guns
+
+type Hold = {
+  /** The stance while firing, laid over standing or running. */
+  aim: Partial<Pose>
+  /** What the shot adds at the instant it leaves, and the share of the time between shots it takes to fade. */
+  kick: Partial<Pose>
+  fade: number
+  /** For a gun held in both hands: where along it the left hand goes, and where it hangs otherwise. */
+  both?: { left: number; stow: Slot }
+  /** Height the shot leaves from. */
+  muzzle: number
+}
+const SHOULDERED: Partial<Pose> = { draw: 1, nod: 0, look: 0.3, roll: 0 }
+export const HOLDS: Record<GunId, Hold> = {
+  /** Out at arm's length in the left hand, body still free to move. */
+  sidearm: {
+    aim: { draw: 1, twist: -0.35, offX: 0.12, offY: 1.36, offZ: 0.68, nod: 0 },
+    kick: { offY: 0.05, offZ: -0.2, lean: -0.08 },
+    fade: 1,
+    muzzle: 1.4,
+  },
+  /** Stock in the right shoulder, side on, weight over the front foot. */
+  rifle: {
+    aim: { ...SHOULDERED, hipY: 0.82, hipYaw: -0.5, twist: -0.4, lean: 0.2, step: 0.32, spread: 0.18, gunX: -0.16, gunY: 1.4, gunZ: 0.3 },
+    kick: { gunZ: -0.12, pitch: 0.09, lean: -0.1, hipZ: -0.04, nod: -0.06 },
+    fade: 0.7,
+    both: { left: 0.42, stow: { at: [0.16, 0.16, -0.3], to: [-0.5, 0.87, 0] } },
+    muzzle: 1.5,
+  },
+  /** Up on the shoulder, sunk low to take the shove. */
+  launcher: {
+    aim: { ...SHOULDERED, hipY: 0.72, hipYaw: -0.45, twist: -0.3, lean: 0.16, step: 0.4, spread: 0.26, gunX: -0.24, gunY: 1.44, gunZ: 0.24, pitch: 0.42 },
+    kick: { gunY: 0.03, gunZ: -0.26, pitch: 0.5, lean: -0.42, hipZ: -0.2, hipY: -0.1, nod: 0.2, step: 0.15 },
+    fade: 0.6,
+    both: { left: 0.35, stow: { at: [0.1, 0.2, -0.36], to: [-0.5, 0.87, 0] } },
+    muzzle: 1.75,
+  },
+}
 
 // -------------------------------------------------------------------- reading them
 

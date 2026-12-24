@@ -31,7 +31,32 @@ export type Weapon = {
   /** Any number of blows. The last is the finisher. */
   swings: readonly Swing[]
 }
-export type Gun = { name: string }
+export type Gun = {
+  name: string
+  /** Multiplies the time between shots, and the share of that time before the shot leaves. */
+  gap: number
+  fires: number
+  /** Ammo spent by one shot. */
+  cost: number
+  /** Share of normal speed the hero may still move at while firing. */
+  pace: number
+  /** How fast a shot flies and for how long. A lobbed shot always takes this long, however far it goes. */
+  speed: number
+  life: number
+  spread: number
+  /** How far ahead of the hero a shot appears. */
+  muzzle: number
+  /** Damage and stop multiply the sliders. Push does not, so guns never knock as hard as weapons. */
+  damage: number
+  push: number
+  stop: number
+  /** Speed at which firing shoves the hero back. */
+  kick: number
+  /** How many enemies a shot passes through before it stops. */
+  pierce: number
+  /** A shot that is lobbed over everything to where the player aims, and hurts this far around where it lands. */
+  blast?: number
+}
 
 export type WeaponId = 'blade' | 'hammer' | 'polearm'
 export type GunId = 'sidearm' | 'rifle' | 'launcher'
@@ -74,10 +99,14 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   },
 }
 
+/** Ammo only comes back through melee hits, so every gun is a way to spend a fight's momentum. */
 export const GUNS: Record<GunId, Gun> = {
-  sidearm: { name: 'Sidearm' },
-  rifle: { name: 'Rifle' },
-  launcher: { name: 'Launcher' },
+  /** Fired on the move, straight away, at whatever is close. */
+  sidearm: { name: 'Sidearm', gap: 1, fires: 0, cost: 1, pace: 0.65, speed: 24, life: 0.45, spread: 0.035, muzzle: 0.7, damage: 1, push: 3, stop: 0, kick: 0, pierce: 0 },
+  /** Planted, steady fire that carries across the room and through the first enemy. */
+  rifle: { name: 'Rifle', gap: 1.8, fires: 0.1, cost: 1, pace: 0.35, speed: 34, life: 0.55, spread: 0.012, muzzle: 1.4, damage: 1.5, push: 4.5, stop: 0.35, kick: 1.2, pierce: 1 },
+  /** A slow shell that drops where the player points and throws everything around it. */
+  launcher: { name: 'Launcher', gap: 6, fires: 0.22, cost: 4, pace: 0.2, speed: 0, life: 0.5, spread: 0, muzzle: 1.1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }
 
 /** The parts of the equipment that change how the hero fights. */

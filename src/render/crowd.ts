@@ -161,7 +161,7 @@ export class Crowd {
       d.t += step
       const { body } = d
       const { time: long } = DESIGNS[body.kind].throes!
-      const k = d.t / (d.blow === 'slam' || d.blow === 'heave' ? long * 0.7 : long)
+      const k = d.t / (d.blow === 'slam' || d.blow === 'heave' || d.blow === 'blast' ? long * 0.7 : long)
       if (k >= 1) {
         this.wreck(body, d.blow, d.dx, d.dz)
         this.tell({ type: 'erupt', x: body.x, z: body.z, dx: d.dx, dz: d.dz })
@@ -200,7 +200,7 @@ export class Crowd {
 
   // ---------------------------------------------------------------- the dead
 
-  /** Each blow kills in its own way: cuts halve, the slam scatters, a bolt knocks the whole body flat, a heave bats it away, a thrust drives it back. */
+  /** Each blow kills in its own way: cuts halve, a slam or an explosion scatters, a bolt knocks the whole body flat, a heave bats it away, a thrust drives it back. */
   private wreck(b: Body, blow: Blow, dx: number, dz: number) {
     const { parts } = this.models[b.kind]
     const all = parts.map((_, i) => i)

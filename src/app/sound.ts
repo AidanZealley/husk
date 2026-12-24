@@ -104,7 +104,7 @@ export class Sound {
   play(events: (RunEvent | Moment)[]) {
     if (!this.ctx || this.ctx.state !== 'running') return
     for (const e of events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type
+      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
@@ -201,9 +201,24 @@ export class Sound {
           break
         case 'land': this.hiss(0.4, 0.09, 1600 * v, 600, 'bandpass', 2); break
         case 'dash': this.hiss(0.42, 0.2, 380 * v, 1700, 'bandpass', 0.7); break
-        case 'shot':
+        case 'shot-sidearm':
           this.tone(0.3, 0.11, 1500 * v, 210, 'square')
           this.hiss(0.25, 0.06, 5200, 1400, 'highpass')
+          break
+        case 'shot-rifle':
+          this.tone(0.34, 0.1, 980 * v, 120, 'square')
+          this.tone(0.5, 0.12, 190 * v, 48)
+          this.hiss(0.5, 0.11, 4600 * v, 620, 'highpass')
+          break
+        case 'shot-launcher':
+          this.tone(1, 0.26, 210 * v, 40)
+          this.hiss(0.5, 0.2, 800 * v, 130, 'lowpass')
+          this.hiss(0.16, 0.45, 700, 2600, 'bandpass', 2)
+          break
+        case 'blast':
+          this.tone(1.3, 0.75, 118 * v, 22)
+          this.hiss(1, 0.7, 2600, 60, 'lowpass')
+          this.hiss(0.2, 0.5, 5200, 1500, 'highpass', 1, 0.08)
           break
         case 'empty': this.tone(0.14, 0.05, 320, 240, 'square'); break
         case 'cast': this.tone(0.22, 0.3, 260 * v, 760, 'sawtooth'); break

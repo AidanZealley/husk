@@ -2,7 +2,7 @@ import { specOf, threatens } from './foes.ts'
 import { dist, random, type Vec } from './math.ts'
 import type { Arena, Input, Run } from './run.ts'
 import { steer } from './space.ts'
-import { WEAPONS } from './weapons.ts'
+import { GUNS, WEAPONS } from './weapons.ts'
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. */
 export function makeBot(seed: number, skill: number) {
@@ -26,10 +26,13 @@ export function makeBot(seed: number, skill: number) {
     const near = live[0]
     const caster = live.find((f) => f.kind === 'acolyte')
     if (!near) return input
+    const { cost } = GUNS[h.loadout.gun]
+    const target = h.ammo < cost ? null : (caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
     const { swings } = WEAPONS[h.loadout.weapon]
     const next = h.action.kind === 'swing' ? h.action.n + 1 : h.combo.t > 0 ? h.combo.next : 0
     if (dist(near, h) < 2.6 * swings[next % swings.length].reach) input.attack = true
-    else if (caster && h.ammo >= 1 && dist(caster, h) < 9) { input.aim = caster; input.shoot = true }
+    // Casters first. Otherwise a gun that is nearly full is worth emptying into whatever is on its way.
+    else if (target && dist(target, h) > 2.5 && dist(target, h) < 9) { input.aim = target; input.shoot = true }
     else input.move = steer(h, near, arena, 0.4)
     return input
   }

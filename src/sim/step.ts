@@ -5,12 +5,15 @@ import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
-import { stepIn, TIP, WEAPONS } from './weapons.ts'
+import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
 const HURT_TIME = 0.22
-const BOLT_SPEED = 24
+/** A shell cannot be dropped closer or further than this. */
+const LOB = [2, 9] as const
+/** How long the click of an empty gun takes. */
+const EMPTY = 0.3
 const HEAL = 14
 
 /** Advances the run by one fixed step. */
@@ -43,7 +46,6 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
   const h = run.hero
   h.safe = Math.max(0, h.safe - STEP)
   h.dashWait -= STEP
-  h.shotWait -= STEP
   h.combo.t -= STEP
   if (h.buffer && (h.buffer.t -= STEP) <= 0) h.buffer = null
 
@@ -55,19 +57,20 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
   if (input.equip && h.action.kind === 'free') h.loadout = input.equip
   const { swings, drift } = WEAPONS[h.loadout.weapon]
   const act = h.action
-  const canAct = act.kind === 'free' || act.kind === 'swing'
+  const canAct = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot'
   if (h.buffer?.want === 'dash' && canAct && h.dashWait <= 0) {
     const d = moving ? unit(want) : aim
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', x: h.x, z: h.z })
-  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || (act.kind === 'swing' && act.t >= swings[act.n].chain))) {
+  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || act.kind === 'shoot' || (act.kind === 'swing' && act.t >= swings[act.n].chain))) {
     const n = (act.kind === 'swing' ? act.n + 1 : h.combo.t > 0 ? h.combo.next : 0) % swings.length
     h.action = { kind: 'swing', n, t: 0, hit: [] }
     h.buffer = null
     h.facing = Math.atan2(aim.x, aim.z)
     emit(run, { type: 'swing', x: h.x, z: h.z, weapon: h.loadout.weapon, n, facing: h.facing })
-  } else if (input.shoot && act.kind === 'free' && h.shotWait <= 0) shoot(run, aim, tune)
+  } else if (input.shoot && (act.kind === 'free' || (act.kind === 'shoot' && act.t >= 1))) raise(run, aim)
+  else if (act.kind === 'shoot' && act.t >= 1) h.action = { kind: 'free' }
 
   switch (h.action.kind) {
     case 'dash':
@@ -89,6 +92,16 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       if (!leap || cut.t > active[0]) glide(h, want, tune.moveSpeed * drift)
       break
     }
+    case 'shoot': {
+      const gun = GUNS[h.loadout.gun]
+      const { action } = h
+      const before = action.t
+      action.t += STEP / (action.live ? gun.gap * tune.shotGap : EMPTY)
+      h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
+      glide(h, want, tune.moveSpeed * gun.pace)
+      if (action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, arena)
+      break
+    }
     case 'hurt':
       h.action.t += STEP
       glide(h, { x: 0, z: 0 }, 0, 0.35)
@@ -99,28 +112,42 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0)
       break
     case 'free':
-      glide(h, want, tune.moveSpeed * (h.shotWait > 0 ? 0.6 : 1))
-      if (moving && h.shotWait <= 0) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
+      glide(h, want, tune.moveSpeed)
+      if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
   }
   h.x += h.vx * STEP
   h.z += h.vz * STEP
   contain(h, HERO_SIZE, arena)
 }
 
-function shoot(run: Run, aim: Vec, tune: Tune) {
+function raise(run: Run, aim: Vec) {
   const h = run.hero
   h.facing = Math.atan2(aim.x, aim.z)
-  h.shotWait = tune.shotGap
-  if (h.ammo < 1) {
-    h.shotWait = 0.3
-    emit(run, { type: 'empty', x: h.x, z: h.z })
-    return
+  const live = h.ammo >= GUNS[h.loadout.gun].cost
+  h.action = { kind: 'shoot', t: 0, live }
+  if (!live) emit(run, { type: 'empty', x: h.x, z: h.z })
+}
+
+function fire(run: Run, aim: Vec, arena: Arena) {
+  const h = run.hero
+  const id = h.loadout.gun
+  const gun = GUNS[id]
+  h.ammo -= gun.cost
+  const a = h.facing + (random(run) - 0.5) * 2 * gun.spread
+  const [s, c] = [Math.sin(a), Math.cos(a)]
+  const [x, z] = [h.x + s * gun.muzzle, h.z + c * gun.muzzle]
+  let [vx, vz] = [s * gun.speed, c * gun.speed]
+  if (gun.blast) {
+    const far = Math.min(LOB[1], Math.max(LOB[0], dist(h, aim)))
+    const land = { x: h.x + s * far, z: h.z + c * far }
+    contain(land, 0.2, arena)
+    vx = (land.x - x) / gun.life
+    vz = (land.z - z) / gun.life
   }
-  h.ammo -= 1
-  const a = h.facing + (random(run) - 0.5) * 0.07
-  const [x, z] = [h.x + Math.sin(a) * 0.7, h.z + Math.cos(a) * 0.7]
-  run.shots.push({ id: run.nextId++, x, z, vx: Math.sin(a) * BOLT_SPEED, vz: Math.cos(a) * BOLT_SPEED, life: 0.7, from: 'hero' })
-  emit(run, { type: 'shot', x, z })
+  run.shots.push({ id: run.nextId++, x, z, vx, vz, life: gun.life, from: id, hit: [] })
+  h.vx -= s * gun.kick
+  h.vz -= c * gun.kick
+  emit(run, { type: 'shot', x, z, gun: id, facing: a })
 }
 
 function swing(run: Run, s: { n: number; t: number; hit: number[] }, aim: Vec, tune: Tune) {
@@ -168,16 +195,20 @@ function moveShots(run: Run, arena: Arena, tune: Tune) {
     s.x += s.vx * STEP
     s.z += s.vz * STEP
     s.life -= STEP
-    if (arena.blockers.some((b) => dist(b, s) < b.r * 0.85)) {
+    if (s.from !== 'foe' && GUNS[s.from].blast) {
+      if (s.life <= 0) explode(run, s, GUNS[s.from], tune)
+    } else if (arena.blockers.some((b) => dist(b, s) < b.r * 0.85)) {
       s.life = 0
       emit(run, { type: 'spark', x: s.x, z: s.z })
     } else if (s.from === 'foe') {
       if (dist(s, run.hero) < 0.6 && hurtHero(run, s, FOES.acolyte.damage, tune)) s.life = 0
     } else {
-      const f = run.foes.find((o) => o.action.kind !== 'rise' && dist(o, s) < specOf(o).size + 0.25)
+      const f = run.foes.find((o) => o.action.kind !== 'rise' && !s.hit?.includes(o.id) && dist(o, s) < specOf(o).size + 0.25)
       if (f) {
-        s.life = 0
-        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage, 3, 0, 'bolt')
+        const gun = GUNS[s.from]
+        s.hit?.push(f.id)
+        if ((s.hit?.length ?? 0) > gun.pierce) s.life = 0
+        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt')
       }
     }
   }
@@ -191,6 +222,13 @@ function moveShots(run: Run, arena: Arena, tune: Tune) {
         emit(run, { type: 'spark', x: s.x, z: s.z })
       }
   run.shots = run.shots.filter((s) => s.life > 0)
+}
+
+function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune: Tune) {
+  emit(run, { type: 'blast', x: at.x, z: at.z, size: blast })
+  for (const f of [...run.foes])
+    if (f.action.kind !== 'rise' && dist(f, at) < blast + specOf(f).size)
+      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast')
 }
 
 function collectOrbs(run: Run, tune: Tune) {

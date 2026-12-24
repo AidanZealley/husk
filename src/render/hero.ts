@@ -1,19 +1,28 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
-import { type Loadout, STARTER, WEAPONS } from '../sim/weapons'
+import { GUNS, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { Cape, tailor } from './cape'
 import { dress, FORE, JOINTS, type Look, PLAIN, SHIN, THIGH, UPPER } from './gear'
 import { additive } from './materials'
 import { lift, skeleton, skin, worn } from './parts'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { type Channel, CHANNELS, isArms, liftAt, type Pose, REST, STANCES, strike, timeAt } from './swings'
+import { type Channel, CHANNELS, HOLDS, isArms, liftAt, type Pose, REST, type Slot, STANCES, strike, timeAt } from './swings'
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 const SCALE = 1.16
 const KNEE = v(0, 0.25, 1)
 const LEVEL = new THREE.Quaternion()
+const ACROSS = v(1, 0, 0)
+const P = v()
+const Q = new THREE.Quaternion()
+/** Hangs something on the back, flat against it. */
+function hang(o: THREE.Object3D, { at, to }: Slot, chest: THREE.Object3D) {
+  aim(o, P.set(...at), v(...at).add(v(...to)), v(1, 0, 0))
+  o.position.applyMatrix4(chest.matrix)
+  o.quaternion.premultiply(chest.quaternion)
+}
 const SLACK = Object.fromEntries(CHANNELS.filter(isArms).map((c) => [c, REST[c]])) as Partial<Pose>
 /** All a trail needs to know about a swing. */
 const PATH: Channel[] = ['az', 'el', 'turn']
@@ -26,7 +35,7 @@ const ghostly = () => new THREE.MeshBasicMaterial({
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 })
 
-/** Where a gun waits while both hands are busy: hanging at the left hip. */
+/** Where a small gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
 export class HeroView {
@@ -136,7 +145,7 @@ export class HeroView {
     const { weapon } = hero.loadout
     const stance = STANCES[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
-    const run = act.kind === 'free' || act.kind === 'swing' ? clamp01(speed / 6) : 0
+    const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' ? clamp01(speed / 6) : 0
     // Velocity in the hero's own space, so feet step the way the body is really moving.
     const s = Math.sin(hero.facing)
     const c = Math.cos(hero.facing)
@@ -177,7 +186,7 @@ export class HeroView {
     want.offY += still * breath * 0.02 - Math.cos(c1) * 0.14 * run
 
     // Every other action says for itself what the arms do.
-    if (act.kind !== 'free') Object.assign(want, SLACK)
+    if (act.kind !== 'free' && act.kind !== 'shoot') Object.assign(want, SLACK)
     let trail = 0
     if (act.kind === 'swing') {
       const [from, to] = WEAPONS[weapon].swings[act.n].active
@@ -197,10 +206,15 @@ export class HeroView {
       ease = arms = 9
       const kneel = smooth(span(act.t, 0, 0.35))
       Object.assign(want, { hipY: mix(0.94, 0.5, kneel), lean: 0.35, nod: 0.6, az: -0.5, el: -0.5, step: 0.1, fall: smooth(span(act.t, 0.55, 1)) })
-    } else if (hero.shotWait > 0) {
-      ease = arms = 34
-      const kick = clamp01(hero.shotWait / 0.15)
-      Object.assign(want, { draw: 1, twist: -0.35, offX: 0.12, offY: 1.36 + kick * 0.05, offZ: 0.68 - kick * 0.2, nod: 0, lean: want.lean * 0.5 - kick * 0.08 })
+    } else if (act.kind === 'shoot') {
+      const { fires } = GUNS[hero.loadout.gun]
+      const hold = HOLDS[hero.loadout.gun]
+      const fired = act.live && act.t >= fires
+      ease = arms = fired ? 60 : 34
+      Object.assign(want, hold.aim, { lean: (hold.aim.lean ?? 0) + want.lean * 0.5 })
+      // Snaps to the full kick, then settles.
+      const k = fired ? 1 - span(act.t, fires, fires + hold.fade) : 0
+      for (const c in hold.kick) want[c as Channel] += hold.kick[c as Channel]! * k
     }
     if (act.kind !== 'dash') this.ghostWait = 0
 
@@ -262,26 +276,44 @@ export class HeroView {
       foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, 0, 0)
     }
 
+    const { gun, hand, chest } = L
+    const hold = HOLDS[hero.loadout.gun]
+    const stance = STANCES[hero.loadout.weapon]
+    // A gun held in both hands trades places with the weapon: one is on the back whenever the other is in use.
+    const swap = hold.both ? p.draw : 0
+    if (hold.both) {
+      hang(gun, hold.both.stow, chest)
+      gun.position.lerp(P.set(p.gunX, p.gunY + (p.hipY - 0.8), p.gunZ + p.hipZ), swap)
+      gun.quaternion.slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), swap)
+    }
+
     // The weapon leads and the arms follow it, so every swing is a clean arc.
     const dir = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     const blade = dir(p.az, p.el)
-    const held = v(-0.12 * (1 - p.both) + p.px, 0.36 + p.py, 0.04 + p.pz).applyMatrix4(L.chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
-    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(L.chest.matrix), held.addScaledVector(blade, p.right - p.hold), UPPER, FORE, v(-0.7, -0.6, -0.5))
+    const held = v(-0.12 * (1 - p.both) + p.px, 0.36 + p.py, 0.04 + p.pz).applyMatrix4(chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
+    held.addScaledVector(blade, p.right - p.hold).lerp(gun.position, swap)
+    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(chest.matrix), held, UPPER, FORE, v(-0.7, -0.6, -0.5))
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
-    aim(L.hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
-    if (p.edge) L.hand.rotateZ(p.edge)
+    aim(hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
+    if (p.edge) hand.rotateZ(p.edge)
 
     const both = p.both * (1 - p.draw)
     const grip = origin.addScaledVector(blade, p.left)
     const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ).lerp(grip, both)
-    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(L.chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
-    this.slip = both > 0.99 ? left.distanceTo(grip) : 0
-    const { gun } = L
-    if (STANCES[hero.loadout.weapon].twoHanded) {
-      gun.position.copy(HOLSTER.at).applyMatrix4(L.hips.matrix)
+    if (hold.both) free.lerp(v(0, 0, hold.both.left).applyQuaternion(gun.quaternion).add(gun.position), swap)
+    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
+    this.slip = both > 0.99 || swap > 0.99 ? left.distanceTo(free) : 0
+    if (swap) {
+      const [at, turn] = [hand.position.clone(), hand.quaternion.clone()]
+      hang(hand, stance.stow, chest)
+      hand.position.lerp(at, 1 - swap)
+      hand.quaternion.slerp(turn, 1 - swap)
+    }
+    if (hold.both) return
+    if (stance.twoHanded) {
+      gun.position.copy(HOLSTER.at).applyMatrix4(L.hips.matrix).lerp(left, p.draw)
       gun.quaternion.copy(L.hips.quaternion).multiply(HOLSTER.turn)
-      gun.position.lerp(left, p.draw)
     } else {
       gun.position.copy(left)
       gun.quaternion.copy(L.foreL.quaternion)

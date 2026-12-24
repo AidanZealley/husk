@@ -132,13 +132,16 @@ export class UI {
   private shown = ''
   hud(run: Run, tune: Tune) {
     const hp = Math.max(0, run.hero.hp / tune.health)
-    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${tune.ammo}|${run.wave}|${run.foes.length}`
+    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.gun}|${tune.ammo}|${run.wave}|${run.foes.length}`
     if (now === this.shown) return
     this.shown = now
     $('#hp i').style.width = $('#hp b').style.width = `${hp * 100}%`
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(run.hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
-    $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < Math.floor(run.hero.ammo) ? 'full' : '' })))
+    // Only what the gun in hand can spend is lit, so an empty launcher looks empty.
+    const { cost } = GUNS[run.hero.loadout.gun]
+    const shots = Math.floor(run.hero.ammo / cost) * cost
+    $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
     $('#wave').textContent = run.wave ? `Wave ${run.wave}` : ''
     $('#left').textContent = run.foes.length ? `${run.foes.length} left` : ''
   }

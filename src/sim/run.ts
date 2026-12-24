@@ -1,6 +1,6 @@
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
-import { type Loadout, STARTER, type WeaponId } from './weapons.ts'
+import { type GunId, type Loadout, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
 
@@ -28,6 +28,8 @@ export type Input = {
 export type HeroAction =
   | { kind: 'free' }
   | { kind: 'swing'; n: number; t: number; hit: number[] }
+  /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
+  | { kind: 'shoot'; t: number; live: boolean }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
   | { kind: 'dead'; t: number }
@@ -43,7 +45,6 @@ export type Hero = Vec & {
   /** Seconds of safety left after being hit. */
   safe: number
   dashWait: number
-  shotWait: number
   /** The latest press, held briefly so an early press still counts. */
   buffer: { want: 'dash' | 'attack'; t: number } | null
   /** Which blow of the chain comes next, while the chain is still alive. */
@@ -68,20 +69,21 @@ export type Foe = Vec & {
   phase: number
   action: FoeAction
 }
-export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: 'hero' | 'foe' }
+export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** Enemies a shot has already gone through. */ hit?: number[] }
 export type Orb = Vec & { id: number; t: number }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, or a gun bolt. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a gun bolt, or an explosion. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt' | 'blast'
 
 export type RunEvent = Vec &
   (
     /** The press, then the moment the weapon comes through. */
     | { type: 'swing' | 'sweep'; weapon: WeaponId; n: number; facing: number }
-    | { type: 'slam'; size: number }
+    | { type: 'slam' | 'blast'; size: number }
+    | { type: 'shot'; gun: GunId; facing: number }
     | { type: 'hit'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
     | { type: 'kill'; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow }
-    | { type: 'dash' | 'shot' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
+    | { type: 'dash' | 'empty' | 'spark' | 'heal' | 'dead' | 'cast' | 'rise' }
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
     | { type: 'wave'; n: number }
@@ -114,7 +116,7 @@ export function newRun(seed: number, tune: Tune, loadout = STARTER): Run {
     seed, rng: seed, time: 0, freeze: 0, wave: Math.round(tune.startingWave) - 1, lull: 1.2, kills: 0, nextId: 1,
     hero: {
       x: 3.1, z: 3.1, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout,
-      action: { kind: 'free' }, safe: 0, dashWait: 0, shotWait: 0, buffer: null, combo: { next: 0, t: 0 },
+      action: { kind: 'free' }, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
     },
     foes: [], shots: [], orbs: [], events: [],
   }

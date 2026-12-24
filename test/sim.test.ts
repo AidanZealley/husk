@@ -75,6 +75,32 @@ test('blade hits refill the gun', () => {
   assert.equal(run.hero.ammo, tune.ammoPerHit)
 })
 
+test('a rifle bolt goes through one enemy and stops in the second', () => {
+  const run = duel('brute', 6)
+  run.hero.loadout = { weapon: 'blade', gun: 'rifle' }
+  run.foes.push({ ...run.foes[0], id: 98, x: 8 }, { ...run.foes[0], id: 97, x: 10 })
+  const hits = play(run, 0.35, (i) => idle({ shoot: i === 0 })).filter((e) => e.type === 'hit')
+  assert.deepEqual(hits.map((e) => e.type === 'hit' && e.id), [99, 98])
+})
+
+test('a launcher shell flies over what is close and hurts everything where it lands', () => {
+  const run = duel('brute', 5)
+  run.hero.loadout = { weapon: 'blade', gun: 'launcher' }
+  run.foes = [5, 9.5, 11].map((x, i) => ({ ...run.foes[0], id: i, x, action: { kind: 'daze' as const, t: 0, time: 9 } }))
+  const events = play(run, 0.9, (i) => idle({ shoot: i === 0, aim: { x: 10.1, z: 3.1 } }))
+  assert.deepEqual(events.flatMap((e) => (e.type === 'hit' ? [e.id] : [])), [1, 2])
+  assert.equal(run.hero.ammo, tune.ammo - 4)
+})
+
+test('a gun without enough ammo only clicks', () => {
+  const run = duel('brute', 20)
+  run.hero.loadout = { weapon: 'blade', gun: 'launcher' }
+  run.hero.ammo = 3
+  const events = play(run, 0.5, (i) => idle({ shoot: i === 0 }))
+  assert.deepEqual(events.map((e) => e.type), ['empty'])
+  assert.equal(run.hero.action.kind, 'free')
+})
+
 test('a new weapon waits until the swing in progress is over', () => {
   const run = duel('brute', 20)
   const equip = { weapon: 'hammer', gun: 'rifle' } as const

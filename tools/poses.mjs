@@ -1,6 +1,6 @@
 // Films moves frame by frame, close up, into one sheet per arena.
 // Usage: pnpm poses <folder> [arena|all] [names]. Build first.
-// Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot, and swing1, swing2 and so on. Put a class in front to film it, as in hammer/swing1.
+// Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot (one shot), strafe, volley (held fire into a line of enemies), and swing1, swing2 and so on. Put a class in front to film it, as in hammer/swing1 or hammer+rifle/shoot.
 // A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
 // It also reports any swing where the left hand comes off a weapon it should be holding.
 // Enemies: <kind>-<rise|walk|attack|daze|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>. A kind alone, such as `ram`, films everything it does.
@@ -17,7 +17,7 @@ const all = (prefix, names) => names.map((n) => `${prefix}/${n}`).join()
 const SETS = {
   hero: 'idle,run,stop,swing1,swing2,swing3,combo,dash',
   ...Object.fromEntries(Object.entries(WEAPONS).map(([id, w]) => [id, all(id, ['idle', 'run', 'stop', ...w.swings.map((_, i) => `swing${i + 1}`), 'combo', 'fight', 'dash'])])),
-  ...Object.fromEntries(Object.keys(GUNS).map((id) => [id, all(id, ['idle', 'run', 'shoot', 'strafe', 'retreat', 'volley'])])),
+  ...Object.fromEntries(Object.keys(GUNS).map((id) => [id, all(id, ['idle', 'run', 'shoot', 'strafe', 'volley', 'swing1'])])),
   moves: FOES.flatMap((f) => ['rise', 'walk', 'attack'].map((m) => `${f}-${m}`)).join(),
   hits: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-${m}`)).join(),
   kills: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-kill-${m}`)).join(),
@@ -79,8 +79,8 @@ function film({ names, WEAPONS, GUNS, specs }) {
   for (const [row, title] of names.entries()) {
     const [what_, side = 'right'] = title.split('@')
     const name = what_.split('/').at(-1)
-    const gear = what_.includes('/') ? what_.split('/')[0] : 'blade'
-    husk.settings.loadout = { weapon: gear in WEAPONS ? gear : 'blade', gun: gear in GUNS ? gear : 'sidearm' }
+    const gear = what_.split('/')[0].split('+')
+    husk.settings.loadout = { weapon: gear.find((g) => g in WEAPONS) ?? 'blade', gun: gear.find((g) => g in GUNS) ?? 'sidearm' }
     const { swings } = WEAPONS[husk.settings.loadout.weapon]
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
@@ -112,6 +112,15 @@ function film({ names, WEAPONS, GUNS, specs }) {
       const beats = ({ time, active: [from, to] }) => [from * 0.3, from * 0.6, from * 0.9, from + 0.01 / time, (from + to) / 2, to, (to * 2 + 1) / 3, 1].map((t) => t * time)
       if (name.startsWith('swing')) { const n = Number(name.slice(5)) - 1; attack(n); shoot(row, beats(swings[n]), go, me) }
       // The attack button held down through the whole chain, which is how it is really played.
+      const gun = GUNS[husk.settings.loadout.gun]
+      const total = gun.gap * husk.settings.tune.shotGap
+      const fire = { ...go, shoot: true }
+      if (name === 'shoot') { husk.film(fire, 1 / 120); shoot(row, [gun.fires * 0.6, gun.fires + 0.04, 0.3, 0.42, 0.55, 0.7, 0.9, 1.3].map((t) => t * total), go, me) }
+      if (name === 'strafe') { husk.film({ ...fire, move: { x: -dz, z: dx } }, 0.3); shoot(row, even(0.06), { ...fire, move: { x: -dz, z: dx } }, me) }
+      if (name === 'volley') {
+        r.foes = [3.2, 4.2, 4.9].map((ahead, i) => ({ id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * (i - 1) * 0.5, z: hero.z + dz * ahead + dx * (i - 1) * 0.5, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 3, flash: 0, wait: 1e9, phase: i, action: { kind: 'daze', t: 0, time: 9 } }))
+        shoot(row, even(gun.blast ? 0.12 : total * 0.6), { ...fire, aim: { x: hero.x + dx * 4.2, z: hero.z + dz * 4.2 } }, () => husk.spot(hero.x + dx * 2.2, hero.z + dz * 2.2))
+      }
       if (name === 'fight') {
         // Tough enemies, so every blow of the chain has something to land on and its hit-stop shows.
         const foe = (i, ahead, side) => ({
