@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type Area, isOpen, type Plan } from '../../sim/area'
+import { isCamp } from '../../sim/camp'
 import { candles } from '../foes/dress'
 import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
@@ -180,7 +181,8 @@ export const crypt: World = {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape
           camp.enter(area)
-          fog.enter(plan, opaque(plan, heights(plan)))
+          // Nobody hides behind a counter.
+          fog.enter(plan, isCamp(area) ? plan.solid.map(() => false) : opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const { kit, all: pieces } = dressed(area)
           all = pieces

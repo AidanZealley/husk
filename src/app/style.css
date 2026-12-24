@@ -21,14 +21,14 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #title section { max-width: 46ch; color: var(--dim) }
 /* Grows with every build, so it scrolls rather than pushing the buttons off the screen. */
-#title ul { max-height: 18vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
+#title ul { max-height: 15vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
 
 #dead, #done { position: fixed; inset: 0; overflow-y: auto; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
 [hidden], .diving .place, .camping :is(#hp, #ammo), body:not(.camping) :is(#hud .purse, .in-camp) { display: none !important }
-.ways button { width: 300px; text-align: left; line-height: 1.05 }
+.ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
 #fade { position: fixed; inset: 0; opacity: 0; pointer-events: none; background: #08080b }
@@ -190,6 +190,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .gains { color: var(--dim) }
 #bag .main:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
 .better { color: var(--found) }
+.dim { color: var(--dim) }
 
 /* The trader. The hero stands where they do in the bag, trying things on. */
 #trade { grid-template-rows: auto minmax(0, 1fr) }
@@ -210,7 +211,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 /* A phone held upright */
 @media (max-width: 760px) {
   #bag { grid-template: auto minmax(0, 36fr) auto minmax(0, 64fr) / minmax(0, 1fr) } #trade { grid-template: auto minmax(0, 36fr) minmax(0, 64fr) / minmax(0, 1fr) }
-  :is(#bag, #trade) header { padding: calc(4px + env(safe-area-inset-top)) 12px 4px } :is(#bag, #trade) header h1 { font-size: 28px }
+  :is(#bag, #trade) header { padding: calc(4px + env(safe-area-inset-top)) 12px 4px } :is(#bag, #trade) header h1 { font-size: 26px; white-space: nowrap } .purse { gap: 10px } #trade .purse { font-size: 22px }
   #trade .side { grid-area: 3 / 1; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
   #bag .doll { gap: 4px } #left-side { margin-left: 8px } #right-side { margin-right: 8px }
   #bag .doll .tile { --size: 44px } #bag .doll:has(> :nth-child(4)) { gap: 1px } #bag .doll:has(> :nth-child(4)) .tile { --size: 32px } .doll small { font-size: 17px; line-height: 1 }

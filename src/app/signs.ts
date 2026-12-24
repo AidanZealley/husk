@@ -41,7 +41,7 @@ export class Signs {
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
 
-  /** The button that deals with whoever the hero stands by, over their counter. */
+  /** The button that deals with whoever the hero stands by, over their name. */
   private talk(run: Run, hero: Hero, stage: Stage, on: boolean) {
     const who = on ? beside(run.area, hero) : undefined
     const button = $('#talk')
@@ -49,8 +49,9 @@ export class Signs {
     if (!who) return
     const say = button.querySelector('span')!
     if (say.textContent !== PERSONS[who.id].does) say.textContent = PERSONS[who.id].does
-    const [x, y] = this.pipe.locate(who.at.x, who.at.z + 3, stage.focus)
-    button.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, 0)`
+    const [x, y] = this.pipe.locate(who.at.x, who.at.z, stage.focus)
+    const half = button.offsetWidth / 2 + 8
+    button.style.transform = `translate(${Math.round(Math.max(half, Math.min(innerWidth - half, x)))}px, ${Math.round(Math.max(button.offsetHeight + 8, y - innerHeight * 0.23))}px) translate(-50%, -100%)`
   }
 
   /** What a way down says of the dungeon under it, and the button that takes it. Not during a fight, which it would cover. */

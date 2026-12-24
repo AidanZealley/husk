@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'There is a camp to come home to. A smith tempers what you own, a trader has three offers that change with every dive, and the gate leads to the next one. Walk up to either and press F, B on a controller, or the button. Go again still skips it. On a touch screen, press the floor and your hero walks there.',
   'Monsters drop ore now, elites leave a core, and some dungeons pay in them. Once a dive is over, open your bag, pick anything you own and temper it there, up to temper 4. You can see the difference on your hero at once. Copies still raise a piece up to 3, and melt into ore after that.',
   'The whole Crypt is built now. Every part of the zone has something of its own, from an ossuary to a flooded stair, so you can tell where you are. The dungeon under it is darker, and going down no longer makes you wait. Fires still show the way out from anywhere.',
   'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',

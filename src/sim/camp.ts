@@ -6,7 +6,7 @@ import { dist, type Vec } from './math.ts'
  * left by what already does that for the rest. This says who is here and where, and nothing about what they do.
  */
 
-/** `s` is the smith and `t` the trader. Each stands behind a counter, out of reach. */
+/** `s` is the smith and `t` the trader. Each stands behind a counter, out of reach. Both and the gate are on the screen from where the hero wakes. */
 const PLAN = `
 #####################
 #####################
@@ -17,10 +17,10 @@ const PLAN = `
 ####.............####
 ###...............###
 ###...............###
-###......###......###
-###......###......###
-###...............###
 ###.......S.......###
+###...............###
+###......###......###
+###......###......###
 ####.............####
 #####################
 #####################`
