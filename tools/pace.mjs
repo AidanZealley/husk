@@ -49,8 +49,8 @@ const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) %
 if (isMainThread) {
   const words = process.argv.slice(2)
   const dungeon = words.includes('dungeon')
-  if (words.includes('partner')) { await partners(Number(words.find((w) => /^\d+$/.test(w)) ?? 24)); process.exit() }
-  if (words.includes('alone')) { await alone(Number(words.find((w) => /^\d+$/.test(w)) ?? 24)); process.exit() }
+  if (words.includes('partner')) { await partners(Number(words.find((w) => /^\d+$/.test(w)) ?? 8)); process.exit() }
+  if (words.includes('alone')) { await alone(Number(words.find((w) => /^\d+$/.test(w)) ?? 3)); process.exit() }
   const runs = Number(words.find((w) => /^\d+$/.test(w)) ?? (dungeon ? 90 : 24))
   const wanted = (w, all) => !words.some((x) => all.includes(x)) || words.includes(w)
   const jobs = (dungeon ? [['dungeon', false]] : [['rooms', false], ['zone', false], ['zone', true]]).flatMap(([id, direct]) => Object.keys(BOTS).map((bot) => ({ id, direct, bot })))
