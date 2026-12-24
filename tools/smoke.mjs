@@ -174,7 +174,7 @@ try {
   await below
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
-  ok('completed', false, `${e.message.split('\n').slice(0, 4).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
+  ok('completed', false, `${e.stack.split('\n').filter((l) => !l.includes('node_modules')).slice(0, 6).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
 } finally {
   await browser.close()
   server.close()
@@ -293,18 +293,22 @@ async function dives() {
   for (const id of ['rooms', 'zone']) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
+      const drawn = () => new Promise((done) => requestAnimationFrame(done))
+      /** The zone and the rooms below it are each a world of their own, whose shaders are made as it loads behind the fade. That is not play. */
+      const loaded = async (before) => { await drawn(); await drawn(); window.links = before }
       const before = window.links
       await husk.dive(id, 1, true)
-      // The zone has a world of its own, whose shaders are made as it loads. That is not play.
-      for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
-      window.links = before
+      await loaded(before)
       const seen = []
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.hero.hp = Math.max(80, run.hero.hp)
+        const [before, { world }] = [window.links, run.area]
+        const from = performance.now()
         husk.advance(120)
-        await new Promise((done) => requestAnimationFrame(done))
+        if (husk.run().area.world !== world) { window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]; await loaded(before) }
+        else await drawn()
       }
       return seen
     }, id)
@@ -313,7 +317,7 @@ async function dives() {
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
-  ok('no shader is made during a dive', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  ok('no shader is made during a dive', (await get(() => window.links)) === 0, `${await get(() => window.links)} in play. Changing worlds took ${await get(() => window.loads?.join(' and '))} ms`)
   await page.fill('#verdict', 'smoke verdict')
   await page.click('#done form button')
   await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))

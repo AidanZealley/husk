@@ -1,5 +1,5 @@
 // Pictures and film of the open zone, to judge its scenery. Draws from the source, so nothing needs building first.
-// Usage: pnpm tour <folder> [column,row ...] [set=id]   the hero standing in each cell, counted from 0 at the drawing's top left
+// Usage: pnpm tour <folder> [column,row ...] [set=id] [grade=low|middle|high] [spent]   the hero standing in each cell, counted from 0 at the drawing's top left
 //        pnpm tour <folder> sheet                       moments of play, grey beside finished, and the corner from above, on one sheet
 //        pnpm tour <folder> above                       the corner from above
 //        pnpm tour <folder> film [ffmpeg]               a walk along the way on, as frames, or as an mp4 if given an ffmpeg that has x264
@@ -100,9 +100,10 @@ else if (words[0] === 'sheet') {
   await sheet.screenshot({ path: join(out, 'crypt-zone.png'), fullPage: true })
 } else {
   const page = await open()
-  const set = words.find((w) => w.startsWith('set='))?.slice(4) ?? 'leather'
+  const word = (name) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1)
+  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), clear: 'all' }
   for (const w of words.filter((w) => /^\d+,\d+$/.test(w))) {
-    await page.evaluate((o) => tour.begin(o), { at: w.split(',').map(Number), set, clear: 'all' })
+    await page.evaluate((o) => tour.begin(o), { ...how, at: w.split(',').map(Number) })
     await writeFile(join(out, `${w.replace(',', '-')}.jpg`), await take(page))
   }
 }
