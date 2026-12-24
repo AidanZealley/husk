@@ -131,7 +131,7 @@ type WayMap = { steps: Int16Array; /** 0 until someone asks, then 1 for yes and 
 
 /** The latest few. Each depends only on its plan, goal and reach, so an old one is never wrong. */
 const kept = new WeakMap<Plan, Map<number, WayMap>>()
-const KEEP = 12
+const KEEP = 24
 
 function mapTo(plan: Plan, goal: number, reach = REACH): WayMap {
   let maps = kept.get(plan)

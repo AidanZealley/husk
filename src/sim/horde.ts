@@ -45,11 +45,15 @@ function choose(run: Run, f: Foe) {
 const attacking = (run: Run, hero: number) =>
   run.foes.reduce((n, o) => n + (o.quarry === hero && o.hp > 0 && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
 
+/** The furthest apart two enemies can be and still push each other: the two largest, side by side. */
+const ROOMY = Math.max(...Object.values(ELITES).map((s) => s.size)) * 2 + 0.25
+
 export function moveFoes(run: Run, tune: Tune) {
   const { area } = run
   // Set off once everyone has moved, because a burst changes who is left.
   const bursting: Foe[] = []
   sing(run)
+  const sung = new Set(run.foes.flatMap((o) => o.holds ?? []))
   for (const f of run.foes) {
     if (f.held > 0) { f.held -= STEP; continue }
     const spec = specOf(f)
@@ -71,7 +75,7 @@ export function moveFoes(run: Run, tune: Tune) {
         if (t > 0.9) f.action = { kind: 'move', t: 0 }
         break
       case 'move': {
-        const speed = spec.speed * tune.enemySpeed * (heldBy(run, f) ? 1.3 : 1)
+        const speed = spec.speed * tune.enemySpeed * (sung.has(f.id) ? 1.3 : 1)
         // With no one left to sing to, a choir has to do its own fighting.
         const hold = spec.tether && !f.holds?.length ? 1.6 : spec.hold
         const to = steer(f, h, area, spec.size)
@@ -123,12 +127,17 @@ export function moveFoes(run: Run, tune: Tune) {
     const k = Math.min(1, STEP * grip)
     f.vx += (want.x - f.vx) * k
     f.vz += (want.z - f.vz) * k
+    // Every enemy asks this of every other, so most are turned away before anything is worked out.
     for (const o of run.foes) {
-      const gap = spec.size + specOf(o).size + 0.25
-      const q = dist(f, o)
-      if (o === f || q >= gap || q === 0) continue
-      f.vx += ((f.x - o.x) / q) * 14 * STEP * specOf(o).size
-      f.vz += ((f.z - o.z) / q) * 14 * STEP * specOf(o).size
+      const x = f.x - o.x
+      if (x > ROOMY || x < -ROOMY) continue
+      const z = f.z - o.z
+      if (z > ROOMY || z < -ROOMY) continue
+      const { size } = specOf(o)
+      const q = Math.hypot(x, z)
+      if (o === f || q >= spec.size + size + 0.25 || q === 0) continue
+      f.vx += (x / q) * 14 * STEP * size
+      f.vz += (z / q) * 14 * STEP * size
     }
     f.x += f.vx * STEP
     f.z += f.vz * STEP
