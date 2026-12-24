@@ -36,10 +36,10 @@ export class Signs {
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
 
-  /** What a way down says of the dungeon under it, and the button that takes it. */
+  /** What a way down says of the dungeon under it, and the button that takes it. Not during a fight, which it would cover. */
   private pit({ pit, area, hero, ...run }: Run, stage: Stage, on: boolean) {
     const sign = $('#pit')
-    const near = on && pit?.now.kind === 'open' && dist(area.pit!, hero) < READ && stage.shows(area.pit!)
+    const near = on && !run.fight && pit?.now.kind === 'open' && dist(area.pit!, hero) < READ && stage.shows(area.pit!)
     sign.hidden = !near
     if (!near || pit.now.kind !== 'open') return
     if (sign.dataset.grade !== pit.grade) {
@@ -52,7 +52,6 @@ export class Signs {
     }
     const button = sign.querySelector('button')!
     button.disabled = !canDescend({ pit, area, hero, ...run })
-    button.classList.toggle('busy', !!run.fight)
     button.style.setProperty('--held', String(Math.min(1, pit.now.held / HOLD)))
     // Beside the way down, where it hides neither that nor the hero, and never off the window.
     const [x, y] = this.pipe.locate(area.pit!.x, area.pit!.z, stage.focus)

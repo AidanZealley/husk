@@ -355,6 +355,10 @@ async function dungeon() {
     return [x + width / 2, y + height / 2]
   }
   await load()
+  await get(async () => { await husk.dive('zone'); const r = husk.run(); Object.assign(r.hero, { x: r.area.pit.x + 1, z: r.area.pit.z + 1 }) })
+  await page.waitForFunction(() => husk.run().fight)
+  await page.waitForTimeout(50)
+  ok('a fight at the way down is not covered by its sign', await page.locator('#pit').isHidden())
   await arrive()
 
   await page.keyboard.press('f')
