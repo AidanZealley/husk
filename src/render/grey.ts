@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
-import { dist, type Vec } from '../sim/math'
-import type { Run } from '../sim/run'
 import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
+import { Sight } from './sight'
 import type { World } from './worlds'
 
 /**
@@ -12,8 +11,6 @@ import type { World } from './worlds'
  */
 
 const [TALL, LOW] = [2.6, 0.35]
-/** How far the hero sees, which reaches past the edges of the screen. */
-const SIGHT = 14
 const [MOST_BLOCKS, MOST_EXITS] = [2600, 4]
 const SUN = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
@@ -33,7 +30,7 @@ export function heights(plan: Plan): number[] {
 }
 
 /** Walls block the view, but a pillar standing alone does not: everything touching it is low, so the player sees over it. */
-function opaque(plan: Plan, high: number[]) {
+export function opaque(plan: Plan, high: number[]) {
   const wall = high.map((h) => h === TALL)
   const queue = wall.flatMap((w, i) => (w ? [i] : []))
   for (let q = 0; q < queue.length; q++)
@@ -61,9 +58,9 @@ export const grey: World = {
     sun.shadow.normalBias = 0.03
     scene.add(sun, sun.target)
 
-    // One byte for each cell, blurred between cells by the graphics card.
-    const fog = { uFog: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) as THREE.DataTexture }, uSize: { value: new THREE.Vector2(1, 1) } }
-    const dark = { fragmentHead: 'uniform sampler2D uFog; uniform vec2 uSize;', after: 'o *= smoothstep(.12,.88,texture2D(uFog, vW.xz/uSize+.5).r);' }
+    const sight = new Sight()
+    const fog = sight.uniforms
+    const dark = { fragmentHead: Sight.HEAD, after: 'o *= seen(vec3(vW.x,0.,vW.z));' }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), toon({
       ...dark, color: '#565660',
       // Faint tiles, because on a blank floor nobody can tell that they are moving.
@@ -86,35 +83,6 @@ export const grey: World = {
     scene.add(floor)
 
     let plan: Plan
-    let blocks: boolean[] = []
-    /** Which cells have been seen. The floor's brightness eases toward it. */
-    let seen = new Uint8Array(1)
-    let brightening: number[] = []
-    let stood = -1
-
-    function inView(a: Vec, b: Vec) {
-      const n = Math.ceil(dist(a, b) / 0.7)
-      for (let i = 1; i < n; i++) if (blocks[cellAt(plan, { x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n })]) return false
-      return true
-    }
-    function look(from: Vec) {
-      const here = cellAt(plan, from)
-      if (here === stood) return
-      stood = here
-      const reach = Math.ceil(SIGHT / CELL)
-      const [ci, cj] = [here % plan.cols, Math.floor(here / plan.cols)]
-      const see = (cell: number) => { if (!seen[cell]) { seen[cell] = 1; brightening.push(cell) } }
-      for (let j = Math.max(1, cj - reach); j <= Math.min(plan.rows - 2, cj + reach); j++)
-        for (let i = Math.max(1, ci - reach); i <= Math.min(plan.cols - 2, ci + reach); i++) {
-          const cell = j * plan.cols + i
-          if (seen[cell] || plan.solid[cell] || Math.hypot(i - ci, j - cj) > reach || !inView(middle(plan, cell), middle(plan, here))) continue
-          // The walls around a floor are seen with it.
-          for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
-            const next = cell + dj * plan.cols + di
-            if ((!di && !dj) || plan.solid[next]) see(next)
-          }
-        }
-    }
 
     return {
       unmirrored: [floor, walls, doors, mats],
@@ -124,20 +92,11 @@ export const grey: World = {
           if (next.shape.kind !== 'plan') throw new Error(`${next.id} has no plan`)
           plan = next.shape
           const { cols, rows, solid } = plan
-          seen = new Uint8Array(cols * rows)
-          brightening = []
-          stood = -1
-          fog.uFog.value.dispose()
-          const t = (fog.uFog.value = new THREE.DataTexture(new Uint8Array(cols * rows), cols, rows, THREE.RedFormat))
-          t.minFilter = t.magFilter = THREE.LinearFilter
-          t.unpackAlignment = 1
-          t.needsUpdate = true
-          fog.uSize.value.set(cols * CELL, rows * CELL)
           floor.scale.set(cols * CELL, 1, rows * CELL)
           floor.updateMatrix()
 
           const high = heights(plan)
-          blocks = opaque(plan, high)
+          sight.enter(plan, opaque(plan, high))
           // Wall that touches no floor, even at a corner two cells away, is never lit and need not be there.
           const shown = solid.map((s, cell) => {
             if (!s) return false
@@ -155,22 +114,15 @@ export const grey: World = {
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
-          look(run.hero)
-          if (brightening.length) {
-            const t = fog.uFog.value
-            const data = t.image.data as Uint8Array
-            const by = Math.max(1, Math.round(dt * 700))
-            brightening = brightening.filter((cell) => (data[cell] = Math.min(255, data[cell] + by)) < 255)
-            t.needsUpdate = true
-          }
+          sight.follow(run.hero, dt)
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)
 
           doors.count = mats.count = 0
           for (const exit of run.area.exits) {
+            if (!sight.shows(exit.at)) continue
             const cell = cellAt(plan, exit.at)
-            if (!seen[cell]) continue
             const open = isOpen(run, exit)
             const { x, z } = exit.at
             mats.setMatrixAt(mats.count, M.makeScale(CELL * 1.6, 1, CELL * 1.6).setPosition(x, 0.06, z))
@@ -187,7 +139,7 @@ export const grey: World = {
             m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.visible
           }
         },
-        shows: (p) => !!seen[cellAt(plan, p)],
+        shows: sight.shows,
       },
     }
   },

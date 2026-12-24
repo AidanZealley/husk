@@ -10,7 +10,7 @@ export type Area = {
   id: string
   name: string
   /** Which of the renderer's worlds it is drawn in. */
-  world: 'crypt' | 'reliquary' | 'wilds' | 'grey'
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone'
   shape: Hall | Plan
   start: Vec
   groups: Group[]

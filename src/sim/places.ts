@@ -149,7 +149,8 @@ export const ROOMS: Area[] = [
   }),
 ]
 
-export const ZONE = draw('zone', 'The open zone', `
+/** Its scenery is finished only where `PLACES` in `src/render/kit/lay.ts` says so. Set `world` back to `grey` to see all of it plain. */
+export const ZONE: Area = { ...draw('zone', 'The open zone', `
 ##########################################################
 ##########################################################
 ##########################################################
@@ -219,7 +220,7 @@ export const ZONE = draw('zone', 'The open zone', `
     // The first fight gives the first piece. The one lying in plain sight up the side passage is there for looking around.
     E: { holds: ['hound'], after: 'a' }, F: { holds: ['first'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
   },
-})
+}), world: 'crypt-zone' }
 
 /** The two ways to play the dive. Each begins in its first area. */
 export const DIVES = { rooms: ROOMS, zone: [ZONE] } as const satisfies Record<string, readonly Area[]>

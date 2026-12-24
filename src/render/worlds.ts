@@ -7,6 +7,7 @@ import type { Run } from '../sim/run'
 import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
 import { grey } from './grey'
+import { crypt as kitCrypt } from './kit/crypt'
 import { bake } from './parts'
 import { rng, S } from './view'
 
@@ -453,4 +454,4 @@ const wilds: World = {
   },
 }
 
-export const WORLDS: Record<Area['world'], World> = { crypt, reliquary, wilds, grey }
+export const WORLDS: Record<Area['world'], World> = { crypt, reliquary, wilds, grey, 'crypt-zone': kitCrypt }
