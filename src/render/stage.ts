@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
 import { FOES } from '../sim/foes'
+import type { Vec } from '../sim/math'
 import type { Run, RunEvent } from '../sim/run'
 import { type GunId, GUNS, STARTER } from '../sim/weapons'
 import { Crowd, type Moment } from './crowd'
@@ -50,7 +51,7 @@ export class Stage {
   private deaths = 0
   /** A ring under the hero, over everything else on the floor, so a glance always finds them. */
   private mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-  /** Where a controller is aiming: an arrow circling the hero and a broken line running out from it. */
+  /** Where a controller is aiming. */
   private sight: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private look = PLAIN
   private wields = STARTER
@@ -98,12 +99,16 @@ export class Stage {
         float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
         if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`, { c: { value: new THREE.Color() } }))
     this.mark.renderOrder = 1
-    this.sight = new THREE.Mesh(new THREE.PlaneGeometry(2, 8).rotateX(-Math.PI / 2).translate(0, 0, 4), decal(`uniform vec3 c; void main(){
-        float z=vP.z, x=abs(vP.x), d=fract(z*1.1);
-        float arrow=min((2.-z)*.62-x,z-1.1);
-        float line=z>2.1?min(.075-x,.24-abs(d-.5)):-1.;
-        float f=max(arrow,line); if(f<-.07) discard;
-        gl_FragColor=vec4(f>0.?c*1.6+.5:vec3(.01,.01,.03),1.-smoothstep(4.,8.,z)); }`, { c: this.mark.material.uniforms.c }))
+    // A lance of light: a spearhead by the hero, thinning to a thread, with pulses running out along it.
+    this.sight = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 6.6).rotateX(-Math.PI / 2).translate(0, 0, 4.3), decal(`uniform vec3 c; void main(){
+        float x=abs(vP.x), k=clamp((vP.z-1.)/6.6,0.,1.);
+        float pulse=pow(max(0.,1.-abs(fract(vP.z*.3-uTime*1.5)-.5)*5.),2.);
+        float head=vP.z<2.3?.27*sin((vP.z-1.)*2.+.2):0.;
+        float edge=max(head,(.05+.07*pulse)*(1.-k*.6))-x;
+        float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.-smoothstep(.45,1.,k);
+        vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*fade);
+        if(edge>0.) o=vec4(c*1.6+.6,fade); else if(edge>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
+        if(o.a<.03) discard; gl_FragColor=o; }`, { c: this.mark.material.uniforms.c }))
     // Over grass and crowds alike, because aim matters most when it is busy.
     this.sight.material.depthTest = false
     this.sight.renderOrder = 2
@@ -296,7 +301,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number; view?: View; sight?: number | null }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number; view?: View; sight?: Vec | null }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -306,8 +311,8 @@ export class Stage {
     this.mark.visible = hero.action.kind !== 'dead'
     // At the height shots fly, so on screen they run along it.
     this.sight.position.set(hero.x, HOLDS[hero.loadout.offhand].muzzle, hero.z)
-    this.sight.rotation.y = opts.sight ?? 0
-    this.sight.visible = this.mark.visible && opts.sight != null
+    this.sight.visible = this.mark.visible && !!opts.sight
+    if (opts.sight) this.sight.rotation.y = Math.atan2(opts.sight.x - hero.x, opts.sight.z - hero.z)
     this.mark.material.uniforms.c.value.set(glowOf(opts.look.chest))
     this.look = opts.look
     this.wields = hero.loadout

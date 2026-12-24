@@ -150,7 +150,7 @@ function draw(dt: number) {
   const { look, loadout, tune } = settings
   const opts = { look, warning: tune.warning, shake: tune.shake, reach: tune.reach }
   if (mode === 'armoury') stage.draw(armoury.run(loadout, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
-  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight : null })
+  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(run) : null })
 }
 
 function advance(steps: number) {

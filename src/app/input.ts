@@ -3,7 +3,7 @@ import type { Pipeline } from '../render/pipeline'
 import { dist } from '../sim/math'
 import type { Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
-import { ATTACK, type Button, DASH, Pad, padInput, world } from './pad'
+import { ATTACK, type Button, DASH, Pad, padInput, pointed, world } from './pad'
 import type { Settings } from './settings'
 
 /** Keyboard, mouse and controller, turned into one simulation input per step. */
@@ -68,11 +68,9 @@ export class Controls {
     return pressed
   }
 
-  /** Which way the right stick points, as a facing, for the line the stage draws. Null while it rests. */
-  get sight(): number | null {
-    if (this.device !== 'pad' || !this.pad.aiming) return null
-    const { x, z } = world(this.pad.aim.x, this.pad.aim.y)
-    return Math.atan2(x, z)
+  /** Where the right stick is aiming, for the mark the stage draws. Null while it rests. */
+  sight(run: Run) {
+    return this.device === 'pad' && this.pad.aiming ? pointed(this.pad, run.hero) : null
   }
 
   private point(e: PointerEvent) {

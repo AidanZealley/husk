@@ -1,6 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
-  'Play with a controller, menus included. Left stick runs, right stick aims and shows a line, and RT fires along it. X or RB attacks, A or LT dashes.',
+  'Play with a controller, menus included. Left stick runs, right stick aims a lance of light, and RT fires along it. X or RB attacks, A or LT dashes.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then smoke and sparks curling off your armour. Gear you had tempered keeps its place.',
