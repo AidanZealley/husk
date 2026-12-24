@@ -33,7 +33,9 @@ export type HeroAction =
   | { kind: 'shoot'; t: number; live: boolean }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
-  /** Down, `t` seconds ago. */
+  /** On the floor for `t` seconds, while the others do harm to save them: `done` so far, of the `need` that gets them up. */
+  | { kind: 'down'; t: number; done: number; need: number }
+  /** Out of the run for `t` seconds. */
   | { kind: 'dead'; t: number }
 
 export type Hero = Vec & {
@@ -110,6 +112,8 @@ export type Fight = {
   heroes: (Vec & { hp: number; ammo: number })[]
   /** Anything with this number or a later one came after it began. */
   from: number
+  /** How many times a hero has gone down in it. */
+  falls: number
 }
 
 /** How far a group of enemies has got. `wave` counts from 1. */
@@ -142,8 +146,8 @@ export type RunEvent = Vec &
     | ({ type: 'kill'; held: number } & Struck)
     /** A blow stopped by a shield, and one that knocked it aside. */
     | ({ type: 'block' | 'break' } & Struck)
-    /** `up` is a fallen hero back on their feet. */
-    | ({ type: 'dash' | 'empty' | 'heal' | 'dead' | 'up' } & Who)
+    /** A blow that fells a hero leaves them `down` or, with nobody to save them, `dead`. `lost` is when nobody did in time, and `up` is back on their feet. */
+    | ({ type: 'dash' | 'empty' | 'heal' | 'down' | 'dead' | 'lost' | 'up' } & Who)
     | { type: 'spark' | 'cast' | 'rise' }
     /** An enemy whose choir just died. */
     | { type: 'snap' }
@@ -174,6 +178,8 @@ export type Run = {
   /** The way out that was taken, or down into the dungeon. Nothing happens after that. */
   left: Exit | 'down' | null
   kills: number
+  /** How many times someone may still die. Shared by everyone. */
+  lives: number
   nextId: number
   /** One input of every step belongs to each, in this order, which never changes. */
   heroes: Hero[]
@@ -200,11 +206,23 @@ export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick
   return run
 }
 
-export const isDown = (h: Hero) => h.action.kind === 'dead'
-/** Seconds until a fallen hero gets up, which they do if anyone else is still standing by then. */
-export const backIn = (h: Hero, tune: Tune) => (h.action.kind === 'dead' ? Math.max(0, tune.secondsDown - h.action.t) : 0)
-/** Whether the run is lost. */
-export const allDown = (run: Run) => run.heroes.every(isDown)
+/** Brings everyone into a new area as they left the last one. Nobody leaves one while someone is down, but the dead come along and wait on. */
+export function carry(run: Run, { lives, heroes }: Run) {
+  run.lives = lives
+  run.heroes.forEach((h, i) => {
+    const { hp, ammo, action } = heroes[i]
+    Object.assign(h, { hp, ammo }, action.kind === 'dead' && { action: { ...action } })
+  })
+  return run
+}
+
+/** Whether a hero is on their feet, neither down nor dead. */
+export const stands = ({ action }: Hero) => action.kind !== 'down' && action.kind !== 'dead'
+/** How long someone who is down can still be saved, or someone dead is still gone. */
+export const secondsLeft = ({ action }: Hero, tune: Tune) =>
+  action.kind === 'down' ? Math.max(0, tune.secondsDown - action.t) : action.kind === 'dead' ? Math.max(0, tune.secondsDead - action.t) : 0
+/** Whether the delve is lost: the last life is gone, or nobody is left standing. */
+export const isOver = (run: Run) => run.lives <= 0 || !run.heroes.some(stands)
 /** The one nearest to a point, of those that will do. */
 export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean = () => true): T | null {
   let best: T | null = null
@@ -214,7 +232,7 @@ export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean
 
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Find[] = []): Run {
   return {
-    seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, nextId: 1,
+    seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
     foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),

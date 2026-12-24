@@ -3,7 +3,7 @@ import { type Grade, GRADES } from './dungeon.ts'
 import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { areaOf, DEEP, type DiveId, DIVES } from './places.ts'
-import { type Find, isDown, newRun, type Run } from './run.ts'
+import { type Find, newRun, type Run, stands } from './run.ts'
 import type { Tune } from './tune.ts'
 import type { Loadout } from './weapons.ts'
 
@@ -106,7 +106,7 @@ function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
 export function mark(dive: Dive, run: Run, tune: Tune, me = 0): Dive {
   const now = { ...dive, ...totals(dive, run, me), where: { ...dive.where, kept: keep(run, me) } }
   // Loading does for the fallen what standing up does.
-  if (isDown(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
+  if (!stands(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
   const had = run.fight?.heroes[me]
   return had ? { ...now, hp: had.hp, ammo: had.ammo } : now
 }

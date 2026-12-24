@@ -1,6 +1,6 @@
 import { guarding, heldBy, specOf } from './foes.ts'
 import { dist, random, type Vec, wrap } from './math.ts'
-import { type Blow, emit, type Foe, type FoeKind, type Hero, isDown, type Run } from './run.ts'
+import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
 import { toward } from './space.ts'
 import type { Tune } from './tune.ts'
 import { WEAPONS } from './weapons.ts'
@@ -13,7 +13,7 @@ const SAFE_TIME = 0.8
 export const hold = (o: { held: number }, seconds: number) => { o.held = Math.max(o.held, seconds) }
 
 export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune) {
-  if (h.safe > 0 || isDown(h)) return false
+  if (h.safe > 0 || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
   h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
@@ -21,12 +21,30 @@ export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tun
     h.vx = d.x * 9
     h.vz = d.z * 9
     h.buffer = null
-    h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : { kind: 'dead', t: 0 }
+    h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : fallen(run, h, tune)
   }
   hold(h, h.hp > 0 ? 0.07 : 0.25)
   const hero = run.heroes.indexOf(h)
-  emit(run, h.hp > 0 ? { type: 'hurt', hero, x: h.x, z: h.z, dx: d.x, dz: d.z } : { type: 'dead', hero, x: h.x, z: h.z })
+  emit(run, stands(h) ? { type: 'hurt', hero, x: h.x, z: h.z, dx: d.x, dz: d.z } : { type: h.action.kind === 'down' ? 'down' : 'dead', hero, x: h.x, z: h.z })
   return true
+}
+
+/** How much more it takes to save someone for each fall before theirs in the same fight. */
+const HARDER = 1.5
+/** What harm to an elite is worth towards saving someone. A swing through a crowd strikes several at once, and an elite is often alone. */
+const PRIZED = 5
+
+/** What becomes of a hero with no health left. They are down if anyone is standing to save them, and dead if not. */
+const fallen = (run: Run, h: Hero, tune: Tune): Hero['action'] => run.heroes.some((o) => o !== h && stands(o))
+  ? { kind: 'down', t: 0, done: 0, need: tune.harmToSave * HARDER ** (run.fight?.falls ?? 0) }
+  : { kind: 'dead', t: 0 }
+
+/** Takes health from an enemy. What a hero takes also goes towards saving everyone else who is down. */
+function wound(run: Run, f: Foe, damage: number, hero?: number) {
+  // No more than there was to take, so that one great blow to something small is not worth a crowd.
+  const harm = Math.min(damage, Math.max(0, f.hp))
+  if (hero !== undefined) run.heroes.forEach(({ action }, i) => { if (action.kind === 'down' && i !== hero) action.done += harm * (f.elite ? PRIZED : 1) })
+  f.hp -= harm
 }
 
 /** Blows heavy enough to knock a shield aside. */
@@ -51,7 +69,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     clash(stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
-      f.hp -= (damage * power) / 2
+      wound(run, f, (damage * power) / 2, hero)
       f.flash = 0.09
       if (f.hp <= 0) slay(run, f, at, stop)
     }
@@ -60,7 +78,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   // At no health and still here, its fuse is burning. It can be knocked about but not put out.
   const lit = f.hp <= 0
   const held = heldBy(run, f)
-  f.hp = Math.max(0, f.hp - damage * power * (held ? 0.5 : 1))
+  wound(run, f, damage * power * (held ? 0.5 : 1), hero)
   f.flash = 0.09
   f.vx = dir.x * push * spec.give
   f.vz = dir.z * push * spec.give

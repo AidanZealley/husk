@@ -43,8 +43,11 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #marks p:empty { display: none }
 #marks span { width: 78px; height: 9px; background: #0b0814d0; box-shadow: 0 0 0 3px #0b0814 }
 #marks i { display: block; height: 100%; background: var(--of); box-shadow: inset 0 -3px #0004 }
-#marks .down i { background: var(--ink) }
+#marks strong { padding: 0 8px; font-size: 40px; line-height: .9; color: var(--ink); background: #0b0814c8 }
+#marks strong:empty, #marks .away p { display: none }
+#marks .down span { width: 120px; height: 14px }
 #marks b { display: none; position: absolute; width: 0; height: 0; left: calc(50% - 10px); top: calc(50% - 13px); border: 13px solid transparent; border-left: 20px solid var(--of); border-right: 0; transform: rotate(var(--turn)) translateX(56px) }
+#marks .down b { border-left-color: var(--ink); transform: rotate(var(--turn)) translateX(74px) }
 #marks .away b { display: block }
 
 /* A way down into a dungeon. Only its button can be pressed, so it never gets in the way of a blow. */
@@ -83,8 +86,13 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
 #hp b { background: var(--ink); box-shadow: none; transition: width .5s .25s }
 #hp em { position: absolute; inset: -3px 0 auto 10px; font-style: normal; color: var(--ink) }
-#hp.down i { background: #7a6b9c }
+#hp.down i { background: #a45cf0 }
 #hp.down b { display: none }
+/* Lives are shared, so they stand apart from the health of either. */
+#lives { margin-top: 14px; font-size: 24px; line-height: 1; text-shadow: 0 3px 0 var(--night) }
+#lives b { display: inline-block; width: 14px; height: 14px; margin: 0 5px; background: #453a5c; transform: rotate(45deg); box-shadow: 0 0 0 3px #0b0814 }
+#lives b.on { background: var(--ink) }
+#lives span { margin-left: 10px }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
 #ammo i.full { background: var(--gold); box-shadow: inset 0 -5px #0004 }

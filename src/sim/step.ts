@@ -4,8 +4,8 @@ import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { allDown, backIn, emit, type Foe, type Hero, type Input, isDown, nearest, type Run, STEP } from './run.ts'
-import { clampUnit, contain, glide, HERO_SIZE, steer, stops, toward, unit } from './space.ts'
+import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
+import { clampUnit, contain, glide, HERO_SIZE, open, sees, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
 import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
@@ -35,14 +35,14 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
     // Presses during a hit pause still count, otherwise heavy hits would swallow input.
     remember(h, inputs[i])
     if (h.held > 0) { h.held -= STEP; return }
-    if (inputs[i].rise && isDown(h)) rise(run, h, tune)
+    if (inputs[i].rise && isOver(run)) rise(run, h, tune)
     moveHero(run, h, inputs[i], tune)
   })
-  getUp(run, tune)
+  returnFallen(run, tune)
   moveFoes(run, tune)
   moveShots(run, tune)
   collectOrbs(run, tune)
-  if (allDown(run)) return takeWon(run)
+  if (isOver(run)) return takeWon(run)
   moveGroups(run, tune)
   moveFinds(run)
   followFight(run)
@@ -51,8 +51,8 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
     run.left = 'down'
     return emit(run, { type: 'descend', ...run.area.pit! })
   }
-  // One takes everyone along, but nobody is left behind on the floor.
-  if (!run.heroes.some(isDown)) run.left = run.area.exits.find((e) => run.heroes.some((h) => dist(e.at, h) < DOORWAY) && isOpen(run, e)) ?? null
+  // One takes everyone along, the dead too. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in.
+  if (!run.heroes.some((h) => h.action.kind === 'down')) run.left = run.area.exits.find((e) => run.heroes.some((h) => stands(h) && dist(e.at, h) < DOORWAY) && isOpen(run, e)) ?? null
   if (!run.left) return
   takeWon(run)
   emit(run, { type: 'leave', ...(run.left as Exit).at })
@@ -60,16 +60,20 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
 
 /** Knows what everyone had when a fight began, and the least since. The only writer of `run.fight`. */
 function followFight(run: Run) {
-  if (!run.groups.some(({ kind }) => kind === 'awake' || kind === 'lull')) run.fight = null
-  else if (!run.fight) run.fight = { heroes: run.heroes.map(({ x, z, hp, ammo }) => ({ x, z, hp, ammo })), from: run.nextId }
+  if (!isFighting(run)) run.fight = null
+  else if (!run.fight) run.fight = { heroes: run.heroes.map(({ x, z, hp, ammo }) => ({ x, z, hp, ammo })), from: run.nextId, falls: 0 }
   else run.fight.heroes.forEach((had, i) => {
     had.hp = Math.min(had.hp, run.heroes[i].hp)
     had.ammo = Math.min(had.ammo, run.heroes[i].ammo)
   })
+  if (run.fight) run.fight.falls += run.events.filter((e) => e.type === 'down').length
 }
 
-/** Whether a hero stands where a way down can be taken. Never with a fight going on, so it is no way out of one, and never with someone down. */
-export const canDescend = ({ pit, fight, heroes, area }: Run, h: Hero) => pit?.now.kind === 'open' && !fight && !heroes.some(isDown) && dist(area.pit!, h) < BRINK
+/** Whether there is anyone awake to fight, or on their way. */
+const isFighting = (run: Run) => run.groups.some(({ kind }) => kind === 'awake' || kind === 'lull')
+
+/** Whether a hero stands where a way down can be taken. Never with a fight going on, so it is no way out of one. */
+export const canDescend = ({ pit, fight, area }: Run, h: Hero) => pit?.now.kind === 'open' && !fight && stands(h) && dist(area.pit!, h) < BRINK
 
 /** Counts how long going down has been held, and says when that is enough. The only writer of `run.pit`. */
 function descends(run: Run, inputs: readonly Input[]) {
@@ -78,14 +82,35 @@ function descends(run: Run, inputs: readonly Input[]) {
   return run.pit.now.held >= HOLD
 }
 
-/** A fallen hero whose time is up gets up where they lie, if there is anyone left to get up for. */
-function getUp(run: Run, tune: Tune) {
+/**
+ * What happens to whoever is not standing. Someone down gets up where they lie once enough harm is done for them, or there is nothing
+ * left to do it to, and dies when their time runs out, which costs a life. The dead come back beside someone who stands.
+ */
+function returnFallen(run: Run, tune: Tune) {
   for (const h of run.heroes) {
-    if (!isDown(h) || backIn(h, tune) > 0 || allDown(run)) continue
-    Object.assign(h, { hp: tune.health * LIFTED, safe: 2, action: { kind: 'free' } })
-    clearSpace(run, h, ELBOW_ROOM, 16)
-    emit(run, { type: 'up', hero: run.heroes.indexOf(h), x: h.x, z: h.z })
+    const now = h.action
+    const pal = run.heroes.find(stands)
+    if (!pal || isOver(run)) return
+    const hero = run.heroes.indexOf(h)
+    const saved = now.kind === 'down' && (now.done >= now.need || !isFighting(run))
+    const back = now.kind === 'dead' && now.t >= tune.secondsDead
+    if (saved || back) {
+      if (back) Object.assign(h, beside(run, pal))
+      Object.assign(h, { vx: 0, vz: 0, hp: tune.health * LIFTED, safe: 2, action: { kind: 'free' } })
+      clearSpace(run, h, ELBOW_ROOM, 16)
+      emit(run, { type: 'up', hero, x: h.x, z: h.z })
+    } else if (now.kind === 'down' && now.t >= tune.secondsDown) {
+      run.lives--
+      h.action = { kind: 'dead', t: 0 }
+      emit(run, { type: 'lost', hero, x: h.x, z: h.z })
+    }
   }
+}
+
+/** A place next to a hero, on the same side of every wall. */
+function beside({ area }: Run, { x, z }: Vec): Vec {
+  const around = Array.from({ length: 8 }, (_, i) => ({ x: x + Math.sin(i * 0.785 - 0.785) * 1.6, z: z + Math.cos(i * 0.785 - 0.785) * 1.6 }))
+  return around.find((p) => open(area, p) && sees(area, p, { x, z })) ?? { x, z }
 }
 
 function rise(run: Run, h: Hero, tune: Tune) {
@@ -170,6 +195,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0, 0.35)
       if (h.action.t >= HURT_TIME) h.action = { kind: 'free' }
       break
+    case 'down':
     case 'dead':
       h.action.t += STEP
       glide(h, { x: 0, z: 0 }, 0)
@@ -308,8 +334,8 @@ function shotPower(run: Run, f: Foe, tune: Tune, hero = 0) {
 
 function collectOrbs(run: Run, tune: Tune) {
   // Whoever is hurt has the first claim.
-  const hurt = (h: Hero) => !isDown(h) && h.hp < tune.health
-  const claims = run.heroes.some(hurt) ? hurt : (h: Hero) => !isDown(h)
+  const hurt = (h: Hero) => stands(h) && h.hp < tune.health
+  const claims = run.heroes.some(hurt) ? hurt : stands
   run.orbs = run.orbs.filter((o) => {
     o.t += STEP
     const h = nearest(run.heroes, o, claims)

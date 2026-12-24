@@ -1,9 +1,9 @@
 import { isOpen } from './area.ts'
-import { makeDodge, makeLastOut, still } from './bot.ts'
+import { FAINT, makeDodge, makeLastOut, still } from './bot.ts'
 import { FOES, specOf } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random } from './math.ts'
-import { type Foe, type Input, isDown, nearest, type Run } from './run.ts'
+import { type Foe, type Input, nearest, type Run, stands } from './run.ts'
 import { sees, steer, toward } from './space.ts'
 import { GUNS, WEAPONS } from './weapons.ts'
 
@@ -15,12 +15,14 @@ const [STRAY, BESIDE, CROWDING] = [4.6, 3, 1.7]
 const LATE = 8
 /** How much of what it would miss it catches after all, when it is the last one standing. */
 const WARY = 0.4
+/** With less health than this it goes and fetches an orb, once there is nobody to fight. */
+const HURT = 70
 /** How often it looks for something better to fight. */
 const GLANCE = 0.3
 
 /**
  * A friend to fight beside. It only gives inputs, so the simulation cannot tell it from a person. It stays near one hero, fights what they
- * are not already fighting, and plays for time when they fall, because they only get up if it lasts. `skill` runs from 0 to 1: how many attacks it dodges, and how soon it strikes again.
+ * are not already fighting, and fights on by itself when they fall, because that is what saves them. `skill` runs from 0 to 1: how many attacks it dodges, and how soon it strikes again.
  */
 export function makePartner(seed: number, skill: () => number, me = 1, friend = 0) {
   const s = { rng: seed }
@@ -39,8 +41,8 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     const { area, time } = run
     const [h, pal] = [run.heroes[me], run.heroes[friend]]
     const input = still({ x: h.x + Math.sin(h.facing), z: h.z + Math.cos(h.facing) })
-    if (isDown(h)) return input
-    alone = isDown(pal)
+    if (!stands(h)) return input
+    alone = !stands(pal)
     const foes = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f))
     const escape = dodge(h, foes, input)
     if (escape) return escape
@@ -54,13 +56,14 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     }
     if (h.action.kind === 'swing' && h.action.n === swings.length - 1 && time >= ready) ready = time + 0.4 + (1 - skill()) * (0.5 + random(s) * 1.5)
 
-    if (alone && lastOut(run, h, pal, foes, input)) return input
+    // Brave, but not stupid: nobody is saved if it falls too.
+    if (alone && h.hp < FAINT && lastOut(run, h, h, foes, input)) return input
 
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE
       // Leaves its friend whatever they already have their hands on, and stays with what it has begun.
       const cost = (f: Foe) => dist(f, h) + (f.quarry === friend && dist(f, pal) < 3 ? 3 : 0) - (f === mark ? 1.5 : 0) - (FOES[f.kind].warn === 'aim' ? 2 : 0)
-      mark = foes.filter((f) => f.hp > 0 && dist(f, pal) < LEASH && sees(area, f, h)).reduce<Foe | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null)
+      mark = foes.filter((f) => f.hp > 0 && (alone || dist(f, pal) < LEASH) && sees(area, f, h)).reduce<Foe | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null)
     }
     if (mark) {
       if (strike(mark)) {
@@ -76,6 +79,12 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
       return input
     }
 
+    // With nobody to follow it only sees to itself.
+    if (alone) {
+      const orb = h.hp < HURT ? nearest(run.orbs, h) : null
+      if (orb && dist(orb, h) < 14) input.move = steer(h, orb, area, 0.4, Infinity)
+      return input
+    }
     const d = dist(h, pal)
     if (d > STRAY || !sees(area, h, pal)) following = true
     else if (d < BESIDE) following = false

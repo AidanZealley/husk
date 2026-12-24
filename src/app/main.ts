@@ -12,7 +12,7 @@ import { begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim
 import { isEndless } from '../sim/area'
 import { makePartner } from '../sim/partner'
 import type { DiveId } from '../sim/places'
-import { allDown, type Hero, type Input, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
+import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import { Bag } from './bag'
@@ -111,10 +111,11 @@ function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
   delve(next)
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
-function delve(next: Dive, friend?: Hero) {
+function delve(next: Dive, from?: Run) {
   const run = enter(next, rules(), classesOf(gear().arms), profile().dive?.found)
   // The partner comes along as they are, but what is found is the player's.
-  if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false, ...(friend && { hp: friend.hp, ammo: friend.ammo }) })
+  if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
+  if (partner && from) carry(run, from)
   play(run, next)
   setMode('playing')
 }
@@ -158,7 +159,7 @@ function leave() {
     if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
     record({ type: 'enter', dive: next })
     ui.fade()
-    return delve(next, run.heroes[1])
+    return delve(next, run)
   }
   ui.tell('#done', run, sum())
   finish('home')
@@ -198,7 +199,7 @@ const ui: UI = new UI(settings, {
   again: () => (dive ? descend(dive.id, !!partner) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
-  resume: () => { if (!allDown(run)) setMode('playing') },
+  resume: () => { if (!isOver(run)) setMode('playing') },
   bag: openBag,
   leave: closeBag,
   change() {
@@ -334,7 +335,7 @@ function advance(steps: number) {
     if (lost(2)) start('title', 0.95)
     return
   }
-  hear(...events.filter((e) => audible(e)).map((e) => (e.type === 'up' ? { ...e, type: 'heal' as const } : e)))
+  hear(...events.filter((e) => audible(e)).map((e) => (e.type === 'up' ? { ...e, type: 'heal' as const } : e.type === 'down' || e.type === 'lost' ? { ...e, type: 'dead' as const } : e)))
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
     if (e.type === 'find' && isItem(e.item)) {
@@ -344,10 +345,11 @@ function advance(steps: number) {
       if (e.prize) ui.won(got)
       else ui.found(got)
     }
-    if (e.type === 'dead' && dive && e.hero === ME) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
-    if ((e.type === 'hurt' || e.type === 'dead') && e.hero === ME) ui.hurt()
+    if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === ME) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
+    if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === ME) ui.hurt()
+    if (e.type === 'lost' && !isOver(run)) ui.banner(`${e.hero === ME ? 'You' : 'Your partner'} died. ${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }
-  if (allDown(run) && events.some((e) => e.type === 'dead')) {
+  if (isOver(run) && events.some((e) => e.type === 'dead' || e.type === 'lost')) {
     ui.tell('#dead', run, sum())
     if (dive && !canStand()) finish('fell')
   }
@@ -355,8 +357,8 @@ function advance(steps: number) {
   if (mode === 'playing' && lost(1.1)) setMode('dead')
   if (mode === 'playing' && run.left) leave()
 }
-/** Whether everyone has been down for this long. */
-const lost = (seconds: number) => run.heroes.every(({ action }) => action.kind === 'dead' && action.t > seconds)
+/** Whether it has been over for this long. Whoever died last ended it. */
+const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
 /** What someone else presses is not worth hearing, only what comes of it. */
 const audible = (e: RunEvent) => !('hero' in e) || e.hero === ME || e.hero === undefined || !['swing', 'empty', 'dash', 'heal', 'hurt'].includes(e.type)
 /** Where a point on the floor is in the window, for tools/poses.mjs. */

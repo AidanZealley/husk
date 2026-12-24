@@ -1,20 +1,22 @@
 // Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [rooms|zone|dungeon|partner|alone] [careless|middling|careful]
-// `partner` plays the zone with the partner beside each bot, against normal and double the monsters.
-// `alone` fells the player in the middle of a big crowd, and reports how often the partner lasts until they are up.
+// `partner` plays the zone with a partner of each skill beside each bot, against double the monsters.
+// `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
 // `dungeon` plays the zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { makeBot } from '../src/sim/bot.ts'
+import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
-import { STEP } from '../src/sim/run.ts'
+import { ARENAS } from '../src/sim/arenas.ts'
+import { healthOf } from '../src/sim/foes.ts'
+import { hurtHero } from '../src/sim/harm.ts'
+import { isOver, join, newRun, stands, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { makePartner } from '../src/sim/partner.ts'
-import { isDown, join } from '../src/sim/run.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
 
 const AIDAN = 1.9
@@ -24,7 +26,23 @@ const BATCH = 3
 const BIG = 25
 /** What the partner has left when the player falls. */
 const LEFT = [100, 50, 25]
+const SKILLS = [0.25, 0.55, 0.9]
+const ELITE_KINDS = ['brute', 'ram', 'bulwark']
+/** For trying another size of meter, without the comparison: HARM=40 pnpm pace alone */
+const RIVALS = process.env.HARM ? ['fights'] : ['fights', 'circles, shooting', 'only circles']
+const HARM = process.env.HARM ? { harmToSave: Number(process.env.HARM) } : {}
 const BOTS = { careless: 0.25, middling: 0.6, careful: 0.9 }
+/** Something that plays the partner's hero. The two who circle are only here to be compared with: nobody should be better off running. */
+const SURVIVORS = {
+  fights: (seed, skill) => makePartner(seed, () => skill),
+  // Shoots what is far enough off and strikes at whoever is alone, but never stands in a crowd.
+  'circles, shooting': circler(true),
+  'only circles': circler(false),
+}
+const percent = (rows, fits) => (rows.length ? `${Math.round((rows.filter(fits).length / rows.length) * 100)}%` : '-')
+const seconds = (l) => (l.length ? l.toSorted((a, b) => a - b) : null)
+const at = (l, share) => (seconds(l) ? seconds(l)[Math.min(l.length - 1, Math.floor(l.length * share))].toFixed(1) : '-')
+const copyOf = (run) => ({ ...structuredClone({ ...run, area: null }), area: run.area })
 const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
 const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
@@ -63,8 +81,8 @@ if (isMainThread) {
     const deaths = all.reduce((n, r) => n + r.deaths.length, 0) || 1
     console.log(`${id}${direct ? ', straight down' : ''}, ${bot}: ` + Object.entries(spent).map(([k, v]) => `${k} ${clock(v / all.length)}${fell[k] ? ` (${Math.round((fell[k] / deaths) * 100)}% of deaths)` : ''}`).join(', '))
   }
-} else if (workerData.skill) parentPort.postMessage(left(workerData))
-else if (workerData.crowd) parentPort.postMessage(beside(workerData))
+} else if (workerData.alone) parentPort.postMessage(left(workerData))
+else if (workerData.beside) parentPort.postMessage(beside(workerData))
 else {
   const { id, direct, bot: who, from, to } = workerData
   const tune = defaultTune()
@@ -150,93 +168,131 @@ function dungeons(rows) {
   for (const { bot, all } of rows) console.log(`${bot}: ${there(all).length} of ${all.length} went down, ${clock(mid(there(all).map((r) => r.low.at)))} into the dive`)
 }
 
-/** One dive with a partner, until it is home or both are down. */
-function beside({ seed, bot: who, crowd }) {
-  const base = { ...defaultTune(), partnerCrowd: crowd }
-  const tune = together(base)
-  const { strength } = equipped(newProfile())
+function circler(armed) {
+  return (seed, skill) => {
+    const s = { rng: seed }
+    const [dodge, lastOut] = [makeDodge(s, () => skill), makeLastOut(s, () => skill)]
+    return (run) => {
+      const h = run.heroes[1]
+      const foes = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f))
+      const input = still({ x: h.x + Math.sin(h.facing), z: h.z + Math.cos(h.facing) })
+      const does = dodge(h, foes, input) ?? lastOut(run, h, run.heroes[0], foes, input) ?? input
+      return armed ? does : { ...does, attack: false, shoot: false }
+    }
+  }
+}
+/** One dive with a partner, until it is home or lost. */
+function beside({ seed, bot: who, skill }) {
+  const tune = together(defaultTune())
+  const strength = equipped(newProfile()).strength
   const run = join(enter(begin('zone', seed, tune), tune), tune, undefined, { gathers: false })
-  const inputs = [makeBot(seed, BOTS[who]), makePartner(seed, () => base.partnerSkill)]
-  const r = { kills: [0, 0], downs: [0, 0], ups: 0, apart: 0, most: 0, husks: 0, turns: 0, chased: 0, both: [0, 0] }
+  const inputs = [makeBot(seed, BOTS[who]), makePartner(seed, () => skill)]
+  const r = { kills: [0, 0], downs: [0, 0], deaths: [0, 0], saves: [[], []], waits: [], apart: 0, most: 0, turns: 0, chased: 0, both: [0, 0] }
   const quarry = new Map()
-  while (!run.left && run.time < LIMIT / 2) {
+  const since = [null, null]
+  while (!run.left && !isOver(run) && run.time < LIMIT / 2) {
+    const before = run.heroes.map((h) => h.action.kind)
     step(run, inputs.map((f) => ({ ...f(run), strength })), tune)
     for (const e of run.events) {
       if (e.type === 'kill' && e.hero !== undefined) r.kills[e.hero]++
-      if (e.type === 'dead') r.downs[e.hero]++
-      if (e.type === 'up') r.ups++
+      if (e.type === 'down') { r.downs[e.hero]++; since[e.hero] = run.time }
+      if (e.type === 'lost') r.deaths[e.hero]++
+      if (e.type === 'up') { r.waits.push(run.time - since[e.hero]); if (before[e.hero] === 'down') r.saves[e.hero].push(run.time - since[e.hero]) }
     }
     const awake = run.foes.filter((f) => !asleep(run, f))
     r.most = Math.max(r.most, awake.length)
-    r.husks = Math.max(r.husks, run.foes.filter((f) => f.kind === 'husk').length)
     for (const f of awake) {
       r.chased += STEP
       r.both[f.quarry] += STEP
       if (quarry.has(f.id) && quarry.get(f.id) !== f.quarry) r.turns++
       quarry.set(f.id, f.quarry)
     }
-    r.apart = Math.max(r.apart, Math.hypot(run.heroes[0].x - run.heroes[1].x, run.heroes[0].z - run.heroes[1].z))
-    if (run.heroes.every(isDown)) break
   }
-  return { ...r, time: run.time, won: !!run.left, stuck: !run.left && !run.heroes.every(isDown) }
+  return { ...r, time: run.time, won: !!run.left, stuck: !run.left && !isOver(run) }
 }
 
-/** Fells the player whenever the crowd is big, at most three times a dive, and plays each on in a copy. */
-function left({ seed, skill }) {
-  const base = { ...defaultTune(), partnerSkill: skill }
-  const tune = together(base)
-  const { strength } = equipped(newProfile())
+/** Fells the first hero and plays on until they stand again or it is over, with the second played by `kind`. */
+function fell(run, hp, kind, seed, skill, tune, strength) {
+  run.heroes[0].safe = 0
+  hurtHero(run, run.heroes[0], { x: run.heroes[0].x + 1, z: run.heroes[0].z }, 1e9, tune)
+  if (hp) run.heroes[1].hp = hp
+  const plays = SURVIVORS[kind](seed, skill)
+  const from = run.time
+  const nobody = still({ x: 0, z: 0 })
+  while (!stands(run.heroes[0]) && !isOver(run)) step(run, [nobody, { ...plays(run), strength }], tune)
+  const died = run.lives < Math.round(tune.lives)
+  return { took: run.time - from, saved: stands(run.heroes[0]) && !died, died, over: isOver(run), least: run.heroes[1].hp }
+}
+
+/** Fells the player whenever the crowd is big, at most three times a dive, and plays each on in copies, once for each kind of survivor. */
+function left({ seed, skill, elites }) {
+  const tune = { ...together(defaultTune()), ...HARM }
+  const strength = equipped(newProfile()).strength
+  if (elites) return ELITE_KINDS.map((kind) => {
+    const run = join(newRun(ARENAS.crypt, seed, tune), tune)
+    run.groups = [{ kind: 'awake', wave: 99 }]
+    run.foes = [{ id: 1, group: 0, kind, elite: true, x: 0, z: -5, vx: 0, vz: 0, facing: 0, hp: healthOf({ kind, elite: true }, tune), flash: 0, held: 0, quarry: 1, wait: 1, phase: 0, action: { kind: 'move', t: 0 } }]
+    Object.assign(run.heroes[0], { x: 6, z: 4 })
+    Object.assign(run.heroes[1], { x: -4, z: -4 })
+    return { kind, ...fell(run, 0, 'fights', seed, skill, tune, strength) }
+  })
   const run = join(enter(begin('zone', seed, tune), tune), tune, undefined, { gathers: false })
   const inputs = [makeBot(seed, 0.6), makePartner(seed, () => skill)]
   const tries = []
   const near = (r, d) => r.foes.filter((f) => !asleep(r, f) && Math.hypot(f.x - r.heroes[1].x, f.z - r.heroes[1].z) < d).length
   let next = 0
-  while (!run.left && run.time < 240 && tries.length < 3 * LEFT.length && !run.heroes.every(isDown)) {
+  while (!run.left && run.time < 240 && !isOver(run) && next < 1e9) {
     step(run, inputs.map((f) => ({ ...f(run), strength })), tune)
-    if (run.time < next || run.heroes.some(isDown) || near(run, 12) < BIG) continue
-    next = run.time + 25
-    const { area } = run
-    for (const hp of LEFT) {
-      const copy = { ...structuredClone({ ...run, area: null }), area }
-      Object.assign(copy.heroes[0], { hp: 0, action: { kind: 'dead', t: 0 } })
-      copy.heroes[1].hp = hp
-      const friend = makePartner(seed * 7 + tries.length, () => skill)
-      const crowd = near(copy, 12)
-      while (isDown(copy.heroes[0]) && !isDown(copy.heroes[1])) step(copy, [inputs[0](copy), { ...friend(copy), strength }], tune)
-      tries.push({ hp, crowd, lasted: !isDown(copy.heroes[0]), least: copy.heroes[1].hp, after: copy.heroes[0].action.t ?? 0 })
-    }
+    if (run.time < next || !run.heroes.every(stands) || near(run, 12) < BIG) continue
+    next = tries.length >= 2 * LEFT.length * RIVALS.length ? 1e9 : run.time + 25
+    const crowd = near(run, 12)
+    for (const hp of LEFT) for (const kind of RIVALS) tries.push({ hp, crowd, kind, ...fell(copyOf(run), hp, kind, seed * 7 + tries.length, skill, tune, strength) })
   }
   return tries
 }
 
-async function alone(runs) {
-  const jobs = [0.25, 0.55, 0.9].flatMap((skill) => Array.from({ length: runs }, (_, i) => ({ skill, seed: 300 + i })))
+/** Shares jobs out among workers, small ones so that nobody is left with one long row. */
+async function share(jobs) {
   const done = []
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
-    for (let job = jobs.shift(); job; job = jobs.shift()) done.push(...(await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: job }).once('message', ok).once('error', no))).map((t) => ({ ...job, ...t })))
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const data = job
+      const out = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: data }).once('message', ok).once('error', no))
+      for (const o of [out].flat()) done.push({ ...data, ...o })
+    }
   }))
-  console.log(`how often the partner lasts until the player is up, with at least ${BIG} enemies near, by the health it had\npartner skill  times  enemies near  ${LEFT.map((hp) => `with ${hp}`.padStart(9)).join('')}  health left if so  otherwise falls after`)
-  for (const skill of [0.25, 0.55, 0.9]) {
-    const rows = done.filter((t) => t.skill === skill)
-    const [ok, no] = [rows.filter((t) => t.lasted), rows.filter((t) => !t.lasted)]
-    const share = (hp) => { const l = rows.filter((t) => t.hp === hp); return `${Math.round((l.filter((t) => t.lasted).length / l.length) * 100)}%` }
-    console.log([String(skill).padEnd(13), String(rows.length / LEFT.length).padStart(6), String(mid(rows.map((t) => t.crowd))).padStart(13), ' ' + LEFT.map((hp) => share(hp).padStart(9)).join(''),
-      String(ok.length ? Math.round(mid(ok.map((t) => t.least))) : '-').padStart(18), (no.length ? `${mid(no.map((t) => t.after)).toFixed(1)} s` : '-').padStart(22)].join(' '))
+  return done
+}
+
+async function alone(runs) {
+  const done = await share(SKILLS.flatMap((skill) => Array.from({ length: runs }, (_, i) => [{ skill, seed: 300 + i, alone: true }, ...(i < 8 ? [{ skill, seed: 500 + i, elites: true, alone: true }] : [])])).flat())
+  console.log(`the player falls with at least ${BIG} enemies near. Seconds until saved: half of them within, and nine in ten.\npartner skill  survivor             times  saved  ${LEFT.map((hp) => `from ${hp}`.padStart(9)).join('')}   seconds  dies, comes back   delve over  waited`)
+  for (const skill of SKILLS) for (const kind of RIVALS) {
+    const rows = done.filter((t) => t.skill === skill && t.kind === kind && !t.elites)
+    const took = rows.filter((t) => t.saved).map((t) => t.took)
+    console.log([String(skill).padEnd(13), kind.padEnd(19), String(rows.length).padStart(6), percent(rows, (t) => t.saved).padStart(6), ' ' + LEFT.map((hp) => percent(rows.filter((t) => t.hp === hp), (t) => t.saved).padStart(9)).join(''),
+      `${at(took, 0.5)} / ${at(took, 0.9)}`.padStart(11), percent(rows, (t) => t.died && !t.over).padStart(14), percent(rows, (t) => t.over).padStart(14), at(rows.filter((t) => !t.over).map((t) => t.took), 1).padStart(8)].join(' '))
   }
+  console.log('\nthe player falls beside one lone elite\npartner skill  ' + ELITE_KINDS.map((k) => k.padStart(20)).join(''))
+  for (const skill of SKILLS) console.log(String(skill).padEnd(13), ELITE_KINDS.map((k) => {
+    const rows = done.filter((t) => t.elites && t.skill === skill && t.kind === k)
+    const took = rows.filter((t) => t.saved).map((t) => t.took)
+    return `${percent(rows, (t) => t.saved)}, ${at(took, 0.5)} / ${at(took, 0.9)}`.padStart(20)
+  }).join(''))
 }
 
 async function partners(runs) {
-  const jobs = [1, 2].flatMap((crowd) => Object.keys(BOTS).flatMap((bot) => Array.from({ length: runs }, (_, i) => ({ crowd, bot, seed: 100 + i }))))
-  const done = []
-  await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
-    for (let job = jobs.shift(); job; job = jobs.shift()) done.push({ ...job, ...await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: job }).once('message', ok).once('error', no)) })
-  }))
-  console.log('monsters  player     home  median time  partner kills  falls you/partner    got up  chasing partner  changes of mind a minute  most awake  most husks  stuck')
-  for (const crowd of [1, 2]) for (const bot of Object.keys(BOTS)) {
-    const rows = done.filter((r) => r.crowd === crowd && r.bot === bot)
-    const per = (f) => (rows.reduce((n, r) => n + f(r), 0) / rows.length)
-    const share = (k) => `${Math.round((100 * per((r) => r[k][1])) / (per((r) => r[k][0]) + per((r) => r[k][1])))}%`
-    console.log([`x${crowd}`.padEnd(9), bot.padEnd(9), `${Math.round(per((r) => +r.won) * 100)}%`.padStart(5), clock(mid(rows.map((r) => r.time))).padStart(12), share('kills').padStart(14), `${per((r) => r.downs[0]).toFixed(1)} / ${per((r) => r.downs[1]).toFixed(1)}`.padStart(18),
-      per((r) => r.ups).toFixed(1).padStart(10), share('both').padStart(16), (per((r) => r.turns) / (per((r) => r.chased) / 60)).toFixed(1).padStart(25), String(Math.max(...rows.map((r) => r.most))).padStart(11), String(Math.max(...rows.map((r) => r.husks))).padStart(11), String(rows.filter((r) => r.stuck).length).padStart(6)].join(' '))
+  const done = await share(SKILLS.flatMap((skill) => Object.keys(BOTS).flatMap((bot) => Array.from({ length: runs }, (_, i) => ({ skill, bot, seed: 100 + i, beside: true })))))
+  const total = (rows, f) => rows.reduce((n, r) => n + f(r), 0)
+  console.log('partner skill  player     home  lost  median time  partner kills  falls you/partner  saved you/partner  seconds to save  deaths  longest wait  chasing partner  changes of mind a minute  most awake  stuck')
+  for (const skill of SKILLS) for (const bot of Object.keys(BOTS)) {
+    const rows = done.filter((r) => r.skill === skill && r.bot === bot)
+    const per = (f) => total(rows, f) / rows.length
+    const part = (k) => `${Math.round((100 * per((r) => r[k][1])) / (per((r) => r[k][0]) + per((r) => r[k][1])))}%`
+    const saved = [0, 1].map((i) => { const n = total(rows, (r) => r.downs[i]); return n ? `${Math.round((total(rows, (r) => r.saves[i].length) / n) * 100)}%` : '-' })
+    const took = rows.flatMap((r) => r.saves.flat())
+    console.log([String(skill).padEnd(13), bot.padEnd(9), percent(rows, (r) => r.won).padStart(5), percent(rows, (r) => !r.won && !r.stuck).padStart(5), clock(mid(rows.map((r) => r.time))).padStart(12), part('kills').padStart(14),
+      `${per((r) => r.downs[0]).toFixed(1)} / ${per((r) => r.downs[1]).toFixed(1)}`.padStart(18), saved.join(' / ').padStart(18), `${at(took, 0.5)} / ${at(took, 0.9)}`.padStart(16), per((r) => r.deaths[0] + r.deaths[1]).toFixed(1).padStart(7),
+      at(rows.flatMap((r) => r.waits), 1).padStart(13), part('both').padStart(16), (per((r) => r.turns) / (per((r) => r.chased) / 60)).toFixed(1).padStart(25), String(Math.max(...rows.map((r) => r.most))).padStart(11), String(rows.filter((r) => r.stuck).length).padStart(6)].join(' '))
   }
 }

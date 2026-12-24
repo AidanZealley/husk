@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { FOES } from '../sim/foes'
 import { dist, type Vec } from '../sim/math'
-import { allDown, backIn, type Hero, isDown, type Run, type RunEvent, type Shot } from '../sim/run'
+import { type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
@@ -30,6 +30,8 @@ const NEARBY = 14
 const MARGIN = 4.5
 const C = new THREE.Color()
 
+/** How long ago a hero fell. */
+const fell = ({ action }: Hero) => (action.kind === 'down' || action.kind === 'dead' ? action.t : 0)
 /** The ring under every hero but the player's. Violet is no world's enemy colour, and far from the red of a warning. */
 export const FRIEND = '#a45cf0'
 /** What a hero wears and carries. */
@@ -125,7 +127,7 @@ export class Stage {
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40 * heroes)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
     const under = (radius: number, fragment: string) => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, p: { value: 0 } }))
+      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, p: { value: 0 }, q: { value: 0 } }))
       m.renderOrder = 1
       return m
     }
@@ -134,12 +136,14 @@ export class Stage {
       const mark = under(0.85, `uniform vec3 c; void main(){
         float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
         if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`)
-      // Starts at the top of the screen and goes round with the clock.
-      const clock = under(1.5, `uniform vec3 c; uniform float p; void main(){
-        float r=length(vP.xz)/1.5; bool done=mod(atan(vP.x-vP.z,-vP.x-vP.z)/6.2832+1.,1.)<p;
-        if(r<.84){ if(!done) discard; gl_FragColor=vec4(c,.22); return; }
-        gl_FragColor=vec4(c*(done?2.2:.8),done?1.:.3); }`)
-      // Someone alone never gets up again, so a stage for one leaves it out.
+      // Two things that must not be mistaken for each other. The time left is a thin ring that runs out clockwise, from the top of the
+      // screen. What has been done to save them is a disc that grows from the middle until it touches the ring.
+      const clock = under(1.7, `uniform vec3 c; uniform float p,q; void main(){
+        float r=length(vP.xz)/1.7; bool left=mod(atan(vP.x-vP.z,-vP.x-vP.z)/6.2832+1.,1.)>1.-p;
+        if(r>.93){ gl_FragColor=vec4(vec3(1.7),left?1.:.12); return; }
+        float full=.86*sqrt(q); if(r>.86) discard;
+        gl_FragColor=vec4(c*(r<full&&r>full-.07?2.6:1.1),r<full?(r>full-.07?1.:.45):.1); }`)
+      // Nobody can save someone alone, so a stage for one leaves it out.
       group.add(mark, ...(heroes > 1 ? [clock] : []))
       this.scene.add(group)
       return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS } }
@@ -324,14 +328,20 @@ export class Stage {
         this.burst(e.x, 0.8, e.z, 22, this.world.dust, 6, 0, 0, 0.22)
         this.ring(e.x, e.z, 2.4, '#ffffff')
         this.jolt(0.4)
-      } else if (e.type === 'hurt' || e.type === 'dead') {
+      } else if (e.type === 'hurt' || e.type === 'down' || e.type === 'dead') {
         this.burst(e.x, 1.1, e.z, 22, '#ff3040', 5)
         this.light(e.x, e.z, '#ff3040', 40)
-        this.jolt(e.type === 'dead' ? 0.6 : 0.34)
+        this.jolt(e.type === 'hurt' ? 0.34 : 0.6)
         if (e.type === 'hurt') this.shove(e.dx, e.dz, 0.45)
       } else if (e.type === 'dash') {
         this.burst(e.x, 0.12, e.z, 12, this.world.dust, 3, 0, 0, 0.17)
         this.ring(e.x, e.z, 1.2, glowOf(kit.look.chest))
+      } else if (e.type === 'lost') {
+        // Comes apart into their own colour, and is gone.
+        const color = who === this.me ? glowOf(kit.look.chest) : FRIEND
+        this.burst(e.x, 0.4, e.z, 40, color, 3.4, 0, 0, 0.16)
+        this.ring(e.x, e.z, 2.2, color)
+        this.light(e.x, e.z, color, 30)
       } else if (e.type === 'up') {
         const color = who === this.me ? glowOf(kit.look.chest) : FRIEND
         this.burst(e.x, 0.6, e.z, 34, color, 7)
@@ -387,16 +397,19 @@ export class Stage {
       const color = i === this.me ? glowOf(look.chest) : FRIEND
       p.mark.position.set(h.x, 0.17, h.z)
       p.mark.rotation.y = h.facing
-      p.mark.visible = !isDown(h)
+      p.mark.visible = stands(h)
       p.mark.material.uniforms.c.value.set(color)
       p.clock.position.set(h.x, 0.18, h.z)
-      p.clock.visible = isDown(h) && !allDown(run)
+      p.clock.visible = h.action.kind === 'down' && !isOver(run)
       p.clock.material.uniforms.c.value.set(color)
-      p.clock.material.uniforms.p.value = 1 - backIn(h, opts.tune) / opts.tune.secondsDown
+      if (h.action.kind === 'down') {
+        p.clock.material.uniforms.p.value = secondsLeft(h, opts.tune) / opts.tune.secondsDown
+        p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
+      }
       p.view.wear(look, arms, opts.build)
-      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach)
+      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, h.action.kind === 'dead' && run.heroes.some(stands))
     })
-    this.sight.draw(run, hero, isDown(hero) ? null : opts.sight ?? null)
+    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {
@@ -455,8 +468,8 @@ export class Stage {
     this.built.tick(this.time)
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
-    // Whoever is down watches whoever is left.
-    const seen = isDown(hero) ? run.heroes.find((h) => !isDown(h)) ?? hero : hero
+    // Whoever is down or dead watches whoever is left, and stays with them when they fall too.
+    const seen = stands(hero) ? hero : run.heroes.find(stands) ?? run.heroes.reduce((a, b) => (fell(b) < fell(a) ? b : a))
     const lead = new THREE.Vector3(seen.x, 0, seen.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
     const ease = 1 - Math.exp(-dt * 7)
     this.focus.lerp(opts.view?.at ?? lead, ease)

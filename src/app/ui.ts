@@ -3,7 +3,7 @@ import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
-import { allDown, backIn, type Hero, isDown, type Run } from '../sim/run'
+import { type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { GUNS } from '../sim/weapons'
 import { kindOf, nameOf } from '../profile/items'
@@ -81,7 +81,7 @@ export class UI {
         const key = k as TuneKey
         const out = el('output')
         const paint = () => { out.textContent = String(tune[key]); out.className = tune[key] === base ? '' : 'changed' }
-        const step = max > 20 ? 1 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
+        const step = max > 20 || key === 'lives' ? 1 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
         const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
         input.value = String(tune[key])
         input.oninput = () => { tune[key] = Number(input.value); paint(); this.hooks.change() }
@@ -91,17 +91,17 @@ export class UI {
   }
 
   /** `stands` is whether a hero who fell may get up again, and `beside` whether there is a partner. */
-  mode(mode: Mode, run: Run, stands: boolean, beside: boolean) {
+  mode(mode: Mode, run: Run, canStand: boolean, beside: boolean) {
     document.body.dataset.mode = mode
     const arena = isEndless(run.area)
     document.body.classList.toggle('diving', !arena)
-    $('#stand').hidden = !stands
-    $('#dead .over').hidden = arena || stands
-    $('#dead h1').textContent = beside ? 'You both fell' : 'You fell'
-    $('#dead .over').textContent = beside ? 'Nobody was left standing. This dive is over.' : 'Nobody climbs back out of a dungeon. This dive is over.'
+    $('#stand').hidden = !canStand
+    $('#dead .over').hidden = arena || canStand
+    $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
+    $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .open-bag').focus()
-    if (mode === 'dead') $(stands ? '#stand' : '#dead .again').focus()
+    if (mode === 'dead') $(canStand ? '#stand' : '#dead .again').focus()
     if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
@@ -151,21 +151,32 @@ export class UI {
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
     const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
-    // Only counts while there is somebody left to get up for.
-    const back = isDown(hero) && !allDown(run) ? backIn(hero, tune) : null
-    const now = `${back?.toFixed(1)}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${place}|${left}`
+    const { action } = hero
+    // While down the bar is what has been done to save them. The seconds are always a number.
+    const saved = action.kind === 'down' ? Math.min(1, action.done / action.need) : null
+    const friend = run.heroes.find((h) => h !== hero)
+    const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
+    const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
+    const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
-    const full = `${(back === null ? hp : 1 - back / tune.secondsDown) * 100}%`
+    const full = `${(saved ?? hp) * 100}%`
     $('#hp i').style.width = $('#hp b').style.width = full
-    $('#hp').classList.toggle('down', back !== null)
-    $('#hp em').textContent = back === null ? '' : `Up in ${Math.ceil(back)}`
+    $('#hp').classList.toggle('down', !stands(hero))
+    $('#hp em').textContent = mine
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
     const { cost } = GUNS[hero.loadout.gun]
     // Only what the gun in hand can spend is lit, so an empty mortar looks empty.
     const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
+    $('#lives').hidden = !friend
+    if (friend) {
+      const most = Math.max(run.lives, Math.round(tune.lives))
+      $('#lives').replaceChildren('Lives ', ...Array.from({ length: most }, (_, i) => el('b', { className: i < run.lives ? 'on' : '' })), ' ', el('span', { textContent: theirs }))
+      $('#lives').setAttribute('aria-label', `${run.lives} of ${most} lives left`)
+    }
     $('#wave').textContent = place
     $('#left').textContent = left
   }

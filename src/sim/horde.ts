@@ -2,7 +2,7 @@ import { type Group, type Roster, type Wave } from './area.ts'
 import { ELITES, FOES, healthOf, heldBy, ORB_SPEED, specOf } from './foes.ts'
 import { burst, hurtHero } from './harm.ts'
 import { dist, random, turn, wrap } from './math.ts'
-import { emit, type Foe, type FoeKind, isDown, nearest, type Run, STEP } from './run.ts'
+import { emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
 import { contain, crashes, HERO_SIZE, sees, steer } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
@@ -37,8 +37,8 @@ const KEENER = 0.6
 /** Goes for the nearest hero, and stays with them until another is much nearer or they fall. */
 function choose(run: Run, f: Foe) {
   const now = run.heroes[f.quarry]
-  const near = nearest(run.heroes, f, (h) => !isDown(h))
-  if (near && near !== now && (isDown(now) || dist(f, near) < dist(f, now) * KEENER)) f.quarry = run.heroes.indexOf(near)
+  const near = nearest(run.heroes, f, stands)
+  if (near && near !== now && (!stands(now) || dist(f, near) < dist(f, now) * KEENER)) f.quarry = run.heroes.indexOf(near)
 }
 
 /** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
@@ -60,7 +60,7 @@ export function moveFoes(run: Run, tune: Tune) {
     // Never in the middle of an attack, so a warning is always meant for whoever it was aimed at.
     if (f.action.kind === 'move' && !asleep(run, f)) choose(run, f)
     const h = run.heroes[f.quarry]
-    const alive = !isDown(h)
+    const alive = stands(h)
     const d = dist(f, h)
     const face = Math.atan2(h.x - f.x, h.z - f.z)
     f.flash = Math.max(0, f.flash - STEP)
@@ -177,9 +177,11 @@ const REST = 10
 
 /** Moves every group on: places it, wakes it, and sends its next wave. The only writer of `run.groups`. */
 export function moveGroups(run: Run, tune: Tune) {
-  const { heroes, area } = run
+  const { area } = run
+  // Whoever is not on their feet wakes nobody.
+  const heroes = run.heroes.filter(stands)
   const near = (p: { x: number; z: number }, d: number) => heroes.some((h) => dist(p, h) <= d)
-  const rest = () => { for (const h of heroes) if (!isDown(h)) h.hp = Math.min(tune.health, h.hp + REST) }
+  const rest = () => { for (const h of heroes) h.hp = Math.min(tune.health, h.hp + REST) }
   area.groups.forEach((group, i) => {
     const now = run.groups[i]
     if (now.kind === 'clear' || (now.kind === 'waiting' && !near(group.at, PLACED))) return

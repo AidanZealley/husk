@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Hero } from '../sim/run'
+import { type Hero, stands } from '../sim/run'
 import { GUNS, WEAPONS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
@@ -197,7 +197,8 @@ export class HeroView {
     g.mesh.skeleton.bones.forEach((b, i) => b.matrixWorld.copy(this.figure.skeleton.bones[i].matrixWorld))
   }
 
-  pose(hero: Hero, t: number, dt: number, reachTo: number) {
+  /** Someone `gone` is not to be seen. Only the figure goes, because the light they carry has to stay. */
+  pose(hero: Hero, t: number, dt: number, reachTo: number, gone = false) {
     const act = hero.action
     const { weapon } = hero.loadout
     const stance = STANCES[weapon]
@@ -259,7 +260,7 @@ export class HeroView {
     } else if (act.kind === 'hurt') {
       ease = arms = 40
       Object.assign(want, stance.hurt)
-    } else if (act.kind === 'dead') {
+    } else if (act.kind === 'down' || act.kind === 'dead') {
       // Down to the knees, a pause, then over.
       ease = arms = 9
       const kneel = smooth(span(act.t, 0, 0.35))
@@ -298,8 +299,8 @@ export class HeroView {
     }
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
-    this.figure.visible = this.outline.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
-    this.shine.update(hero, this.joints, this.size.f, act.kind === 'dead' ? TEMPER[1] : this.finery, dt)
+    this.figure.visible = this.outline.visible = !gone && (!stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4)
+    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt)
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5 * this.size.f.torso, -0.2 * this.size.f.deep).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)

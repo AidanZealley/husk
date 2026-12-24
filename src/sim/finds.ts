@@ -1,7 +1,7 @@
 import { isOpen } from './area.ts'
 import { dist, random } from './math.ts'
 import { hold } from './harm.ts'
-import { emit, type Hero, isDown, type LyingFind, nearest, type Run, STEP } from './run.ts'
+import { emit, type Hero, type LyingFind, nearest, type Run, stands, STEP } from './run.ts'
 import { contain } from './space.ts'
 
 /** Things to pick up: they spring from the last enemy of a group, land, and come to the hero. The only writer of `run.finds`. */
@@ -39,7 +39,7 @@ export function moveFinds(run: Run) {
     } else if (f.now.kind === 'lying') {
       const o = f.now
       o.t += STEP
-      const hero = nearest(run.heroes, o, (h) => h.gathers && !isDown(h))
+      const hero = nearest(run.heroes, o, (h) => h.gathers && stands(h))
       const d = hero ? dist(o, hero) : Infinity
       if (o.t < AIR) {
         o.x += o.vx * STEP
