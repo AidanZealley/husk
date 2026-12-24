@@ -1,7 +1,7 @@
 // Films moves frame by frame, close up, into one sheet per arena.
 // Usage: pnpm poses <folder> [arena|all] [names] [gear set] [how many heads tall, 6 to 7.5]. Build first.
-// Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot (one shot), strafe, volley (held fire into a line of enemies), and swing1, swing2 and so on. Put a class in front to film it, as in hammer/swing1 or hammer+rifle/shoot.
-// A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
+// Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot (one shot), strafe, volley (held fire into a line of enemies), and swing1, swing2 and so on. Put a class or a particular weapon or gun in front to film it, as in heavy/swing1 or hookfang+mortar/shoot.
+// A whole class at once: sword, heavy, staff, pistol, piercer, mortar. Swings are filmed at each beat, whatever their timing.
 // It also reports any swing where the left hand comes off a weapon it should be holding.
 // Enemies: <kind>-<rise|walk|attack|daze|cut|back|slam|bolt>, plus -kill-<cut|back|slam|bolt>. A kind alone, such as `ram`, films everything it does.
 // Put `elite-` in front of a move for the crowned version, as in elite-husk-walk. A choir walks with two husks to sing to.
@@ -83,8 +83,11 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
     const name = what_.split('/').at(-1)
     const gear = what_.split('/')[0].split('+')
     husk.settings.look = husk.outfit(set).look
-    husk.settings.loadout = { weapon: gear.find((g) => g in WEAPONS) ?? 'blade', offhand: gear.find((g) => g in GUNS) ?? 'sidearm' }
-    const { swings } = WEAPONS[husk.settings.loadout.weapon]
+    // By its own name, or the first of its class.
+    const find = (all, otherwise) => gear.flatMap((g) => (g in all ? [g] : Object.keys(all).filter((id) => all[id].class === g)))[0] ?? otherwise
+    husk.settings.arms = { weapon: find(husk.ARSENAL.weapon, 'worn'), gun: find(husk.ARSENAL.gun, 'old') }
+    const classes = { weapon: husk.ARSENAL.weapon[husk.settings.arms.weapon].class, gun: husk.ARSENAL.gun[husk.settings.arms.gun].class }
+    const { swings } = WEAPONS[classes.weapon]
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
     const hero = r.hero
@@ -116,7 +119,7 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
       const beats = ({ time, active: [from, to] }) => [from * 0.3, from * 0.6, from * 0.9, from + 0.01 / time, (from + to) / 2, to, (to * 2 + 1) / 3, 1].map((t) => t * time)
       if (name.startsWith('swing')) { const n = Number(name.slice(5)) - 1; attack(n); shoot(row, beats(swings[n]), go, me) }
       // The attack button held down through the whole chain, which is how it is really played.
-      const gun = GUNS[husk.settings.loadout.offhand]
+      const gun = GUNS[classes.gun]
       const total = gun.gap * husk.settings.tune.shotGap
       const fire = { ...go, shoot: true }
       if (name === 'shoot') { husk.film(fire, 1 / 120); shoot(row, [gun.fires * 0.6, gun.fires + 0.04, 0.3, 0.42, 0.55, 0.7, 0.9, 1.3].map((t) => t * total), go, me) }

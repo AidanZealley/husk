@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { cut } from './gear/forge'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
-import { gunOf, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
+import { GUNS, WEAPONS } from '../sim/weapons'
+import { type Arms, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
 import { BUILD, frameOf, grade, measure, type Measures, place } from './frame'
@@ -12,7 +13,7 @@ import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
 import { lit, temper, TEMPER } from './temper'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { type Channel, CHANNELS, HOLDS, isArms, liftAt, type Pose, REST, type Slot, STANCES, strike, timeAt } from './swings'
+import { AIM, type Channel, CHANNELS, isArms, liftAt, type Pose, RECOIL, REST, STANCES, strike, timeAt } from './swings'
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
@@ -20,17 +21,9 @@ const SCALE = 1.16
 const STRIDE = 3.63
 const PLANTED = .34
 const KNEE = v(0, 0.25, 1)
-const LEVEL = new THREE.Quaternion()
 const ACROSS = v(1, 0, 0)
 const P = v()
 const Q = new THREE.Quaternion()
-/** Hangs something on the back, flat against it. */
-function hang(o: THREE.Object3D, { at, to }: Slot, chest: THREE.Object3D, m: Measures) {
-  place(m.f, 'chest', P.set(...at))
-  aim(o, P, P.clone().add(v(...to)), v(1, 0, 0))
-  o.position.applyMatrix4(chest.matrix)
-  o.quaternion.premultiply(chest.quaternion)
-}
 const SLACK = Object.fromEntries(CHANNELS.filter(isArms).map((c) => [c, REST[c]])) as Partial<Pose>
 /** All a trail needs to know about a swing. */
 const PATH: Channel[] = ['az', 'el', 'turn']
@@ -43,11 +36,8 @@ const ghostly = () => new THREE.MeshBasicMaterial({
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 })
 
-/** Where a small gun waits while both hands are busy: hanging at the left hip. */
+/** Where the gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
-
-/** Where a catalyst floats while both hands are busy: off the left shoulder. */
-const PERCH = v(0.62, 0.62, -0.1)
 
 export class HeroView {
   private root = new THREE.Group()
@@ -140,12 +130,12 @@ export class HeroView {
     this.light.position.set(0.4, 1.5, 1.2)
     this.root.add(this.light)
     this.shine = new Shine(scene)
-    this.wear(PLAIN, STARTER)
+    this.wear(PLAIN, FIRST_ARMS)
   }
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
-  wear(look: Look, loadout: Loadout, build = BUILD.base) {
-    const key = JSON.stringify([look, loadout, build, cut.sides])
+  wear(look: Look, arms: Arms, build = BUILD.base) {
+    const key = JSON.stringify([look, arms, build, cut.sides])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -173,7 +163,9 @@ export class HeroView {
       parent.add(g)
       return g
     }
-    const colors = dress({ ...this.joints, skirt: this.skirt, move }, look, loadout)
+    const joints = { ...this.joints, skirt: this.skirt, move }
+    const colors = dress(joints, look)
+    wield(joints, arms)
     this.body = colors.body
     this.root.scale.setScalar(SCALE * this.body.size * size.scale)
     const cloak = { ...colors.cloak, width: colors.cloak.width * size.f.wide, length: colors.cloak.length * mix(size.f.leg, size.f.torso, .4) * size.scale }
@@ -190,7 +182,7 @@ export class HeroView {
     for (const m of [this.figure, this.outline, ...this.ghosts.map((g) => g.mesh)]) m.geometry = geometry
     this.outline.material.color.set(colors.tint).multiplyScalar(0.55)
     for (const g of this.ghosts) g.mesh.material.color.set(colors.tint)
-    this.trail.material.uniforms.c.value.set(colors.weapon)
+    this.trail.material.uniforms.c.value.set(glowsOf(arms).weapon)
     this.finery = temper(look.level, colors.tint, colors.aura)
     this.light.color.copy(lit.uTint.value)
     this.light.intensity = this.finery.lamp
@@ -273,14 +265,15 @@ export class HeroView {
       const kneel = smooth(span(act.t, 0, 0.35))
       Object.assign(want, { hipY: mix(0.94, 0.5, kneel), lean: 0.35, nod: 0.6, az: -0.5, el: -0.5, step: 0.1, fall: smooth(span(act.t, 0.55, 1)) })
     } else if (act.kind === 'shoot') {
-      const fires = gunOf(hero.loadout)?.fires ?? 0
-      const hold = HOLDS[hero.loadout.offhand]
+      const { gun } = hero.loadout
+      const { fires } = GUNS[gun]
+      const { pitch, kick, fade } = RECOIL[gun]
       const fired = act.live && act.t >= fires
       ease = arms = fired ? 60 : 34
-      Object.assign(want, hold.aim, { lean: (hold.aim.lean ?? 0) + want.lean * 0.5 })
+      Object.assign(want, AIM, { pitch, lean: want.lean * 0.5 })
       // Snaps to the full kick, then settles.
-      const k = fired ? 1 - span(act.t, fires, fires + hold.fade) : 0
-      for (const c in hold.kick) want[c as Channel] += hold.kick[c as Channel]! * k
+      const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
+      for (const c in kick) want[c as Channel] += kick[c as Channel]! * k
     }
     if (act.kind !== 'dash') this.ghostWait = 0
 
@@ -351,27 +344,18 @@ export class HeroView {
     }
 
     const { gun, hand, chest } = L
-    const hold = HOLDS[hero.loadout.offhand]
-    const stance = STANCES[hero.loadout.weapon]
-    // A gun held in both hands trades places with the weapon: one is on the back whenever the other is in use.
-    const swap = hold.both ? p.draw : 0
-    if (hold.both) {
-      hang(gun, hold.both.stow, chest, m)
-      gun.position.lerp(P.set(p.gunX * f.wide, m.hips(p.hipY) + (p.gunY - 0.8) * f.torso, p.gunZ * f.arm + p.hipZ), swap)
-      gun.quaternion.slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), swap)
-    }
-
     // The weapon leads and the arms follow it, so every swing is a clean arc.
     const dir = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     const blade = dir(p.az, p.el)
     const held = v((-0.12 * (1 - p.both) + p.px) * f.wide, (0.36 + p.py) * f.torso, (0.04 + p.pz) * f.arm).applyMatrix4(chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip * f.arm)
-    held.addScaledVector(blade, p.right - p.hold).lerp(gun.position, swap)
+    held.addScaledVector(blade, p.right - p.hold)
     const right = reach(L.upperR, L.foreR, v(-0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), held, m.upper, m.fore, v(-.22, -.56, -.94))
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
     // A sword held low rests its point on the floor, however short the hero is.
-    if (hero.action.kind === 'free' && hero.loadout.weapon === 'blade' && origin.y + 1.9 * blade.y < 0.012) {
-      const el = -Math.asin(Math.min(1, (origin.y - 0.012) / 1.9))
+    const { point } = STANCES[hero.loadout.weapon]
+    if (hero.action.kind === 'free' && point && origin.y + point * blade.y < 0.012) {
+      const el = -Math.asin(Math.min(1, (origin.y - 0.012) / point))
       blade.copy(dir(p.az, el))
     }
     aim(hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
@@ -380,30 +364,11 @@ export class HeroView {
     const both = p.both * (1 - p.draw)
     const grip = origin.addScaledVector(blade, p.left)
     const free = v(p.offX * f.wide, m.hips(p.hipY) + (p.offY - 0.94) * f.arm, p.offZ * f.arm).lerp(grip, both)
-    if (hold.both) free.lerp(v(0, 0, hold.both.left).applyQuaternion(gun.quaternion).add(gun.position), swap)
     const left = reach(L.upperL, L.foreL, v(0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), free, m.upper, m.fore, v(.23, -.56, -.94))
-    this.slip = both > 0.99 || swap > 0.99 ? left.distanceTo(free) : 0
-    if (swap) {
-      const [at, turn] = [hand.position.clone(), hand.quaternion.clone()]
-      hang(hand, stance.stow, chest, m)
-      hand.position.lerp(at, 1 - swap)
-      hand.quaternion.slerp(turn, 1 - swap)
-    }
-    if (hold.both) return
-    if (hold.hover) {
-      // It needs no hand: it floats over the palm, and beside the shoulder while the hand is busy.
-      gun.position.copy(left).add(P.set(0, hold.hover, 0)).lerp(place(f, 'chest', PERCH.clone()).applyMatrix4(chest.matrix), both)
-      gun.quaternion.identity()
-      return
-    }
-    if (stance.twoHanded) {
-      gun.position.copy(place(f, 'hips', HOLSTER.at.clone())).applyMatrix4(L.hips.matrix).lerp(left, p.draw)
-      gun.quaternion.copy(L.hips.quaternion).multiply(HOLSTER.turn)
-    } else {
-      gun.position.copy(left)
-      gun.quaternion.copy(L.foreL.quaternion)
-    }
-    gun.quaternion.slerp(LEVEL, p.draw)
+    this.slip = both > 0.99 ? left.distanceTo(free) : 0
+    // The gun is in the left hand, or at the hip while that hand is on the weapon.
+    gun.position.copy(left).lerp(place(f, 'hips', P.copy(HOLSTER.at)).applyMatrix4(L.hips.matrix), both)
+    gun.quaternion.copy(L.foreL.quaternion).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), both).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw)
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */

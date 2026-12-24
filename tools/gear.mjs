@@ -6,7 +6,7 @@
 // temper: every set at each temper from 1 to 5, close up from both sides, then at play size standing and running.
 // moving: ten moments of each set at rest, running and swinging, to judge what only shows in motion.
 // lineup: the sets side by side at one scale, to judge how bulk grows. Up to eight.
-// arms: the weapons and off-hands each set brings, up close and then small.
+// arms: every weapon and gun, or only those named, on its own, then in play at rest, swinging and shooting. Name them as weapon/gun pairs, as in worn/old.
 // mixed: outfits with pieces from different sets.
 // cloaks: every cloak setting off, running, stopping, thrusting, sweeping, aiming on the move and dashing.
 // fights: four crowded moments from wave 7 on, each drawn again in every set.
@@ -30,6 +30,7 @@ const jobs = (where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).flatM
 // A few pages at once: quicker, without filling the machine.
 if (which === 'knight') await (await import('./knight.mjs')).knight(open, out, themes)
 else if (which === 'block') await (await import('./block.mjs')).block(open, out, ids, Number(process.argv[6] ?? 6.24))
+else if (which === 'arms') await (await import('./arms.mjs')).arms(open, out, themes)
 else await Promise.all([0, 1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
 await browser.close()
 server.close()
@@ -132,9 +133,9 @@ function sheet({ which, ids }) {
     })
   } else if (which === 'fights') {
     size(ids.length)
-    const gear = [['blade', 'sidearm'], ['hammer', 'rifle'], ['polearm', 'sidearm'], ['blade', 'launcher']]
+    const gear = [['worn', 'old'], ['houndstooth', 'scent'], ['hookfang', 'firedrake'], ['oathbreaker', 'spur']]
     gear.forEach(([weapon, gun], col) => {
-      Object.assign(husk.settings, { look: worn(ids[0]).look, loadout: { weapon, offhand: gun } })
+      Object.assign(husk.settings, { look: worn(ids[0]).look, arms: { weapon, gun } })
       husk.autoplay(0.6)
       const r = husk.run()
       r.wave = 7 + col
@@ -172,31 +173,6 @@ function sheet({ which, ids }) {
       act(i * 3 + 2, col * 384 + 192, 192, [K, -K], [{ move: { x: K, z: -K } }, 0.35])
       label(i * 3, `${col ? '' : id + ' '}${temper}`, col * 384)
     }))
-  } else {
-    // Every weapon and off-hand each set has, up close and then small.
-    const rows = ids.flatMap((id) => {
-      const { arms } = husk.outfit(id).look
-      const own = Object.keys(arms).filter((arm) => arms[arm] === id)
-      const [weapons, offhands] = [['blade', 'hammer', 'polearm'], ['sidearm', 'rifle', 'launcher', 'catalyst']].map((all) => all.filter((a) => own.includes(a)))
-      return [{ id, weapons, offhands }]
-    })
-    size(ids.length * 2)
-    // The melee weapons are held out as a blow ends, turned so they lie across the picture.
-    const out = { blade: [0.4, 0.85, 70], hammer: [0.4, 0.85, 70], polearm: [right, 0.48, 140] }
-    rows.forEach(({ id, weapons, offhands }, i) => {
-      const { look, loadout } = husk.outfit(id)
-      const show = (col, over, facing, aside, doing) => {
-        const gear = { look, loadout: { ...loadout, ...over } }
-        const [w, h] = [game.width / 2, game.height / 2]
-        husk.exhibit(gear, facing, true, doing)
-        copy(i * 2, col * 320, 320, 1, [w + aside, h])
-        husk.exhibit(gear, facing, false, doing)
-        copy(i * 2 + 1, col * 320, 320, 2, [w + aside / 3, h])
-      }
-      weapons.forEach((weapon, k) => { const [facing, t, aside] = out[weapon]; show(k, { weapon }, facing, aside, { action: { kind: 'swing', n: 0, t, hit: [] } }) })
-      offhands.forEach((offhand, k) => show(k + 3, { offhand }, right, 70, { action: { kind: 'shoot', t: 0.1, live: true } }))
-      label(i * 2, id)
-    })
   }
   canvas.id = 'sheet'
   canvas.style = `position:fixed;inset:0;z-index:9;width:1920px;height:${canvas.height}px;cursor:auto`

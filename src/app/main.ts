@@ -1,4 +1,5 @@
 import '@fontsource/jersey-10/latin.css'
+import { ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, outfit } from '../render/gear'
 import { cut } from '../render/gear/forge'
 import { Pipeline } from '../render/pipeline'
@@ -39,7 +40,7 @@ function hear(...heard: Parameters<Sound['play']>[0]) {
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
-  run = newRun(seed, settings.tune, settings.loadout)
+  run = newRun(seed, settings.tune, classesOf(settings.arms))
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
   controls.release()
   setMode(next)
@@ -74,7 +75,7 @@ const ui: UI = new UI(settings, {
     openArena(settings.arena)
     // Positions from one arena mean nothing in another.
     if (bot) { start('title', 0.95); if (mode !== was) setMode(was) }
-    else { run = newRun(freshSeed(), settings.tune, settings.loadout); ui.mode(mode, run) }
+    else { run = newRun(freshSeed(), settings.tune, classesOf(settings.arms)); ui.mode(mode, run) }
   },
   async speedTest() {
     const { arena, rows, tune } = settings
@@ -95,7 +96,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, heads: settings.build, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, heads: settings.build, arms: settings.arms, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 start('title', 0.95)
 
@@ -132,9 +133,9 @@ function frame(now: number) {
 addEventListener('resize', () => { if (away()) draw(0) })
 
 function draw(dt: number) {
-  const { look, build, loadout, tune } = settings
-  const opts = { look, build, warning: tune.warning, shake: tune.shake, reach: tune.reach }
-  if (mode === 'armoury') stage.draw(armoury.run(loadout, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
+  const { look, arms, build, tune } = settings
+  const opts = { look, arms, build, warning: tune.warning, shake: tune.shake, reach: tune.reach }
+  if (mode === 'armoury') stage.draw(armoury.run(arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, opts)
 }
 
@@ -143,7 +144,7 @@ function advance(steps: number) {
   const events: RunEvent[] = []
   const arena = ARENAS[settings.arena]
   for (let i = 0; i < steps; i++) {
-    step(run, { ...(bot ? bot(run, arena) : controls.read(run, stage.focus, settings.scheme)), equip: settings.loadout }, arena, settings.tune)
+    step(run, { ...(bot ? bot(run, arena) : controls.read(run, stage.focus, settings.scheme)), equip: classesOf(settings.arms) }, arena, settings.tune)
     events.push(...run.events)
   }
   stage.show(events)
@@ -175,7 +176,7 @@ function film(input: Input | null, seconds: number, fresh = false) {
 }
 let posed = ''
 /** Draws the hero on show for long enough that the cloak settles and any smoke rises, for tools/gear.mjs. */
-function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facing: number, close: boolean, doing: Partial<Run['hero']> = {}) {
+function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'arms'>>, facing: number, close: boolean, doing: Partial<Run['hero']> = {}) {
   Object.assign(settings, gear)
   // The same pose seen from another distance is already settled.
   const pose = JSON.stringify([gear, facing, doing])
@@ -186,11 +187,11 @@ function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facin
   stage.focus.copy(view.at)
   for (let i = settled ? 39 : 0; i < 40; i++) {
     armoury.facing = facing
-    const still = armoury.run(settings.loadout, 0)
+    const still = armoury.run(settings.arms, 0)
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
     if (!i) still.hero.x += 50
     Object.assign(still.hero, doing)
-    stage.draw(still, 0.05, { x: 0, y: 0 }, { look: settings.look, build: settings.build, warning: 1, shake: 0, reach: 1, view })
+    stage.draw(still, 0.05, { x: 0, y: 0 }, { look: settings.look, arms: settings.arms, build: settings.build, warning: 1, shake: 0, reach: 1, view })
   }
 }
 if (!location.search.includes('film')) {
@@ -210,4 +211,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { cut, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { cut, ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

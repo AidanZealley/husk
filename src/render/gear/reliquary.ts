@@ -1,5 +1,5 @@
 import { box, part } from '../parts'
-import { barrel, drum, FORE, type GearSet, gem, LIMBS, plate, ring, shaft, SHIN, SIDES, spike, THIGH, UPPER, wedge } from './kit'
+import { barrel, drum, FORE, type GearSet, gem, LIMBS, ring, SHIN, SIDES, spike, THIGH, UPPER, wedge } from './kit'
 
 /** A cathedral warden: tall and narrow, all spires, with a halo and cold light in the windows. */
 export const reliquary: GearSet = {
@@ -77,78 +77,6 @@ export const reliquary: GearSet = {
       const fork = v > 0.42 && v < 0.6 && Math.abs(x - 0.27) < 0.06
       const arch = Math.abs(v - (0.36 + x * x * 1.1)) < 0.026 && x < 0.33
       return x < 0.07 || fork || arch ? 'glow' : 'cloth'
-    },
-  },
-
-  arms: {
-    blade(hand, p) {
-      part(hand, shaft(-0.32, 0.18, 0.04), p.cloth)
-      part(hand, gem(0.07, 0.8, 0.8, 1.6), p.edge, 0, 0, -0.38)
-      const span = 0.36
-      part(hand, plate([[0.16, -span], [0.3, -span * 0.4], [0.32, 0], [0.3, span * 0.4], [0.16, span], [0.2, 0]], 0.09), p.edge)
-      part(hand, plate([[0.28, -0.085], [1.45, -0.06], [1.9, 0], [1.45, 0.06], [0.28, 0.085]], 0.06), p.edge)
-      part(hand, plate([[0.3, -0.11], [0.75, -0.09], [0.9, 0], [0.75, 0.09], [0.3, 0.11]], 0.09), p.trim)
-      part(hand, box(0.1, 0.07, 1.06), p.glow, 0, 0, 0.85)
-      part(hand, ring(0.25, 0.032, 14).rotateY(Math.PI / 2), p.glow, 0, 0, 0.34)
-    },
-    hammer(hand, p) {
-      part(hand, shaft(-0.45, 0.98, 0.042), p.trim)
-      part(hand, gem(0.08, 0.8, 0.8, 1.6), p.edge, 0, 0, -0.5)
-      for (const z of [-0.15, 0.4]) part(hand, shaft(z, z + 0.05, 0.065), p.edge)
-      // A bell tower on its side: a lit nave with a spire on each striking face.
-      part(hand, box(0.24, 0.42, 0.3), p.glow, 0, 0, 1.25)
-      for (const z of [1.07, 1.43]) part(hand, box(0.32, 0.5, 0.08), p.trim, 0, 0, z)
-      for (const x of SIDES) part(hand, box(0.06, 0.46, 0.06), p.trim, x * 0.13, 0, 1.25)
-      for (const s of SIDES) {
-        part(hand, box(0.38, 0.1, 0.5), p.edge, 0, s * 0.26, 1.25)
-        part(hand, wedge([0.32, 0.42], [0.16, 0.2], 0.16), p.trim, 0, s * 0.38, 1.25, [s > 0 ? 0 : Math.PI, 0, 0])
-        part(hand, spike(0.1, 0.29), p.edge, 0, s * 0.54, 1.25, [s > 0 ? 0 : Math.PI, 0, 0])
-      }
-      part(hand, ring(0.37, 0.024, 16).rotateY(Math.PI / 2), p.glow, 0, 0, 1.25)
-    },
-    polearm(hand, p) {
-      part(hand, shaft(-1.08, 1.05, 0.036), p.trim)
-      part(hand, gem(0.07, 0.8, 0.8, 1.8), p.edge, 0, 0, -1.13)
-      for (const z of [-0.6, 0.3]) part(hand, shaft(z, z + 0.05, 0.058), p.edge)
-      part(hand, plate([[1.1, -0.06], [1.35, -0.12], [1.9, 0], [1.35, 0.12], [1.1, 0.06]], 0.06), p.edge)
-      part(hand, box(0.09, 0.04, 0.5), p.glow, 0, 0, 1.4)
-      // The blade rises out of a halo.
-      part(hand, ring(0.27, 0.028, 16).rotateY(Math.PI / 2), p.glow, 0, 0, 1.12)
-      for (const s of SIDES) {
-        part(hand, plate([[1.0, s * 0.04], [1.1, s * 0.39], [1.42, s * 0.47], [1.18, s * 0.24], [1.12, s * 0.04]], 0.06), p.edge)
-      }
-    },
-
-    sidearm(gun, p) {
-      part(gun, box(0.07, 0.2, 0.09), p.cloth, 0, -0.08, -0.02, [0.3, 0, 0])
-      part(gun, box(0.1, 0.13, 0.42), p.trim, 0, 0.06, 0.16)
-      part(gun, shaft(0.1, 0.52, 0.035), p.glow, 0, 0.12, 0)
-      part(gun, box(0.12, 0.15, 0.05), p.edge, 0, 0.07, 0.4)
-      for (const z of [0, 0.12]) part(gun, spike(0.045, 0.23), p.edge, 0, 0.25, z, [-0.5, 0, 0])
-      part(gun, ring(0.22, 0.03, 12), p.glow, 0, 0.08, 0.34)
-    },
-    rifle(gun, p) {
-      part(gun, plate([[-0.4, -0.12], [-0.4, 0.06], [-0.05, 0.08], [-0.05, 0]], 0.07), p.trim)
-      part(gun, box(0.06, 0.18, 0.07), p.cloth, 0, -0.08, 0, [0.3, 0, 0])
-      part(gun, box(0.1, 0.13, 0.42), p.trim, 0, 0.05, 0.14)
-      part(gun, box(0.07, 0.07, 0.3), p.body, 0, 0, 0.45)
-      // Organ pipes for a barrel.
-      part(gun, shaft(0.3, 1.05, 0.032), p.edge, 0, 0.03, 0)
-      part(gun, shaft(0.3, 0.92, 0.03), p.glow, 0, 0.1, 0)
-      part(gun, shaft(0.3, 0.78, 0.026), p.edge, 0, 0.16, 0)
-      part(gun, box(0.1, 0.18, 0.04), p.edge, 0, 0.09, 0.72)
-      for (const z of [0.1, 0.34]) part(gun, spike(0.055, 0.36), p.edge, 0, 0.3, z, [-0.5, 0, 0])
-      part(gun, ring(0.19, 0.03, 12), p.glow, 0, 0.08, 0.88)
-    },
-    launcher(gun, p) {
-      part(gun, box(0.07, 0.18, 0.08), p.cloth, 0, -0.16, 0, [0.3, 0, 0])
-      part(gun, barrel(0.13, 0.13, 1.1, 6), p.trim, 0, 0.05, 0.13)
-      part(gun, barrel(0.16, 0.16, 0.3, 6), p.glow, 0, 0.05, 0.12)
-      for (const z of [-0.06, 0.12, 0.3]) part(gun, barrel(0.185, 0.185, 0.05, 6), p.edge, 0, 0.05, z)
-      part(gun, barrel(0.24, 0.13, 0.22, 6), p.edge, 0, 0.05, 0.69)
-      part(gun, barrel(0.18, 0.18, 0.04, 6), p.glow, 0, 0.05, 0.79)
-      for (const a of [-1, 0, 1]) part(gun, spike(0.06, 0.4).translate(0, 0.3, 0).rotateZ(a * 0.8), p.edge, 0, 0.05, -0.2, [-0.5, 0, 0])
-      part(gun, ring(0.35, 0.032, 14), p.glow, 0, 0.05, 0.5)
     },
   },
 }

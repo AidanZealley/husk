@@ -79,11 +79,11 @@ try {
   const seen = await get(() => husk.run().time)
   await page.click('[aria-label="Wear all of Pilgrim"]')
   await page.selectOption('#mix-helm', 'courier')
-  await page.selectOption('#mix-weapon', 'hammer/cinder')
+  await page.selectOption('#mix-weapon', 'houndstooth')
   await page.click('#temper button:nth-child(3)')
   await page.locator('#build input').fill('-7')
   await page.waitForTimeout(900)
-  ok('the armoury changes looks and weapons', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.cloak, loadout.weapon, look.arms.hammer, look.level].join() })) === 'courier,pilgrim,hammer,cinder,3')
+  ok('the armoury changes looks and weapons', (await get(() => { const { look, arms } = husk.settings; return [look.helm, look.cloak, arms.weapon, arms.gun, look.level].join() })) === 'courier,pilgrim,houndstooth,pilgrim,3')
   await shot('armoury')
   ok('the body slider is one setting', (await get(() => [husk.settings.build, document.querySelector('#body input').value, JSON.parse(localStorage.getItem('husk.settings')).build].join())) === '7,-7,7')
   await page.click('#leave')
@@ -127,11 +127,11 @@ try {
   await shot('dead')
   await page.keyboard.press('Enter')
   ok('death leads to a fresh run', (await get(() => husk.mode() + husk.run().wave)) === 'playing0')
-  // A set of the ladder makes only two of the arms, so a look can name one that was never made.
-  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'bellows', chest: 'bellows', cloak: 'bellows', arms: { blade: 'bellows', hammer: 'bellows' }, temper: 9 }, loadout: { weapon: 'blade' } })))
+  // A staff cannot be carried until there are spells, and a weapon can be gone. Either way the set's own takes its place.
+  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'wyrm', chest: 'wyrm', cloak: 'wyrm', level: 2 }, arms: { weapon: 'rod', gun: 'firedrake' } })))
   await page.reload()
   await page.waitForFunction('window.husk')
-  ok('a saved weapon its set never made is replaced', (await get(() => [husk.settings.look.helm, husk.settings.look.arms.blade, husk.settings.look.arms.hammer].join())) === 'bellows,warden,bellows')
+  ok('a saved weapon that cannot be carried is replaced', (await get(() => [husk.settings.look.helm, husk.settings.arms.weapon, husk.settings.arms.gun].join())) === 'wyrm,oathbreaker,firedrake')
   // Temper ran from 0 to 9 before it had five levels. One already on the new scale must be left alone.
   const levels = []
   for (const look of [...Array.from({ length: 10 }, (_, temper) => ({ temper })), { level: 3 }, { level: 9 }]) {
@@ -141,11 +141,17 @@ try {
     levels.push(await get(() => husk.settings.look.level))
   }
   ok('old tempers become levels, once', levels.join('') === '111223344531', levels.join(''))
-  // A look saved before the ladder had one theme for all weapons, one for all guns, and a rank for each.
-  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'null', chest: 'gone', cloak: 'vesper', weapon: 'cinder', gun: 'fathom', weaponRank: 2, gunRank: 0 }, loadout: { weapon: 'polearm', gun: 'rifle' } })))
-  await page.reload()
-  await page.waitForFunction('window.husk')
-  ok('an old saved look still loads', (await get(() => { const { look, loadout } = husk.settings; return [look.helm, look.chest, look.cloak, look.arms.polearm, look.arms.rifle, look.level, loadout.weapon, loadout.offhand].join() })) === 'null,warden,vesper,cinder,fathom,4,polearm,rifle')
+  // Saves from when weapons hung from armour sets, by the class names of the time.
+  for (const [look, loadout, want] of [
+    [{ helm: 'null', chest: 'gone', cloak: 'vesper', weapon: 'cinder', gun: 'fathom', weaponRank: 2, gunRank: 0 }, { weapon: 'polearm', gun: 'rifle' }, 'null,warden,vesper,4,warden,warden'],
+    [{ helm: 'hound', chest: 'hound', cloak: 'hound', arms: { hammer: 'hound', rifle: 'hound' }, level: 3 }, { weapon: 'hammer', offhand: 'catalyst' }, 'hound,hound,hound,3,houndstooth,scent'],
+  ]) {
+    await page.evaluate((s) => localStorage.setItem('husk.settings', JSON.stringify(s)), { look, loadout })
+    await page.reload()
+    await page.waitForFunction('window.husk')
+    const now = await get(() => { const { look, arms } = husk.settings; return [look.helm, look.chest, look.cloak, look.level, arms.weapon, arms.gun].join() })
+    ok('an old saved look still loads', now === want, now)
+  }
   await phone
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {

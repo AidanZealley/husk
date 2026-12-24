@@ -1,10 +1,10 @@
 import * as THREE from 'three'
+import { type Arms, classesOf } from '../render/arms'
 import type { View } from '../render/stage'
 import { PLAY_HEIGHT } from '../render/pipeline'
 import { R } from '../render/view'
 import { newRun, type Run } from '../sim/run'
 import { defaultTune } from '../sim/tune'
-import type { Loadout } from '../sim/weapons'
 
 const EMPTY = newRun(0, defaultTune())
 /** Open floor in every arena, away from the strongest lamps. */
@@ -23,9 +23,9 @@ export class Armoury {
   }
 
   /** A run in which nothing happens, which is all the stage needs to draw the hero. */
-  run(loadout: Loadout, dt: number): Run {
+  run(arms: Arms, dt: number): Run {
     if (!this.held) this.facing += dt * 0.5
-    return { ...EMPTY, hero: { ...EMPTY.hero, ...SPOT, facing: this.facing, loadout } }
+    return { ...EMPTY, hero: { ...EMPTY.hero, ...SPOT, facing: this.facing, loadout: classesOf(arms) } }
   }
 
   /** Centres the hero in the part of the window the panel leaves free. */

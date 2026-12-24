@@ -1,4 +1,4 @@
-import { type OffhandId, WEAPONS, type WeaponId } from '../sim/weapons'
+import { type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
 import { clamp01, mix, smooth, span } from './rig'
 
 /** How the hero stands, runs and strikes with each class of weapon. Timing comes from the simulation, never from here. */
@@ -16,14 +16,14 @@ export const REST = {
   hold: 0, right: 0, left: -0.2,
   /** How much the left hand is on the weapon, and where it is otherwise. */
   both: 0, offX: 0.42, offY: 0.92, offZ: 0.12,
-  /** How much the gun is drawn, and for one held in both hands, where its trigger is and how far it points up. */
-  draw: 0, gunX: -0.2, gunY: 1.3, gunZ: 0.2, pitch: 0,
+  /** How much the gun is drawn, and how far it then points up. */
+  draw: 0, pitch: 0,
   step: 0, spread: 0.13, fall: 0,
 }
 export type Pose = typeof REST
 export type Channel = keyof Pose
 export const CHANNELS = Object.keys(REST) as Channel[]
-const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'hold', 'right', 'left', 'both', 'offX', 'offY', 'offZ', 'draw', 'gunX', 'gunY', 'gunZ', 'pitch'])
+const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'hold', 'right', 'left', 'both', 'offX', 'offY', 'offZ', 'draw', 'pitch'])
 export const isArms = (c: Channel) => ARMS.has(c)
 
 /** How a key pose is reached. The weapon, the hips, the drop of the body and everything else can each run ahead or behind. */
@@ -56,14 +56,10 @@ type Stance = {
   heft: number
   /** How freely the shoulders and arms pump in a run. */
   sway: number
-  /** Whether both hands stay on it, so a gun has to wait in its holster. */
-  twoHanded?: boolean
-  /** Where it hangs on the back while both hands are on a gun. */
-  stow: Slot
+  /** How far its point is from the hand, if standing rests that on the floor. */
+  point?: number
   moves: Move[]
 }
-/** A place on the chest, and which way the thing hung there points. */
-export type Slot = { at: [number, number, number]; to: [number, number, number] }
 
 const IDLE: Partial<Pose> = {
   hipY: 1.041, hipYaw: -.04, twist: -.04, look: .02, step: .071, spread: .19,
@@ -73,13 +69,13 @@ const RUN: Partial<Pose> = { hipY: .934, lean: .173, nod: -.071, spread: .088 }
 const DASH: Partial<Pose> = { hipY: 0.74, lean: 0.95, nod: -0.75, step: 0.5, twist: 0.35, offX: 0.4, offY: 0.8, offZ: -0.4 }
 const HURT: Partial<Pose> = { hipY: 0.84, lean: -0.5, nod: 0.4, step: -0.3, offX: 0.7, offY: 1.35, offZ: 0.2 }
 
-// -------------------------------------------------------------------- blade
+// -------------------------------------------------------------------- sword
 
-/** A flat cut. `way` is 1 for right to left. */
+/** A flat cut, with the cutting edge leading. `way` is 1 for right to left. */
 const cut = (way: 1 | -1, wind: [number, number], end: [number, number], rest: [number, number]): Move => ({
   keys: [
     [0, {
-      az: wind[0], el: wind[1] * 0.8, grip: 0.56, offX: 0.5, offY: 1.2, offZ: 0.35,
+      az: wind[0], el: wind[1] * 0.8, edge: (Math.PI / 2) * way, grip: 0.56, offX: 0.5, offY: 1.2, offZ: 0.35,
       hipY: 0.88, hipZ: -0.08, hipYaw: -0.5 * way, twist: -0.75 * way, lean: -0.04, roll: 0.2 * way, look: 0.25 * way, nod: -0.1, step: -0.12 * way, spread: 0.2,
     }],
     [0.75, { az: wind[0] * 1.08, el: wind[1] }],
@@ -89,14 +85,14 @@ const cut = (way: 1 | -1, wind: [number, number], end: [number, number], rest: [
   ],
   trail: { from: 1, to: 2, inner: 0.7, rise: 0.55 },
 })
-const BLADE: Stance = {
+const SWORD: Stance = {
   idle: { ...IDLE, az: -.16, el: -.486, edge: .43, grip: 0, px: -.184, py: -.606, pz: .047 },
   run: { ...RUN, az: -2.77, el: -.24, edge: .64, grip: .24, px: -.119, py: -.276, pz: .13, offX: .318, offY: 1.13, offZ: .112 },
   dash: { ...DASH, az: -2.7, el: 0.1 },
   hurt: { ...HURT, az: -1.7, el: 0.7 },
   heft: 16,
   sway: .56,
-  stow: { at: [-0.3, 0.66, -0.3], to: [0.45, -0.9, 0] },
+  point: 1.9,
   moves: [
     cut(1, [-2.3, 0.45], [1.75, -0.3], [2.15, -0.5]),
     cut(-1, [2.5, -0.55], [-1.7, 0.55], [-2.1, 0.75]),
@@ -114,69 +110,69 @@ const BLADE: Stance = {
   ],
 }
 
-// -------------------------------------------------------------------- hammer
+// -------------------------------------------------------------------- heavy sword
 
-/** A flat swing hits with the end of the head, so the weapon is rolled onto its side. */
+/** Rolls it so that it lies flat on the shoulder, and so that its edge leads a level swing. */
 const FLAT = Math.PI / 2
-const HAMMER: Stance = {
-  // Leaning on it, head on the floor.
-  idle: { ...IDLE, hipYaw: -.32, lean: .145, roll: .055, both: 1, az: -.445, el: -1.055, grip: .22, py: .435, pz: .27, right: -0.18, left: -0.36, hold: -0.25, spread: .194 },
-  // Over the shoulder.
-  run: { ...RUN, lean: .403, both: 1, az: .355, el: 2.41, grip: .34, px: -.16, py: -.27, pz: .347, hold: 0, right: 0.05, left: -0.32 },
-  dash: { ...DASH, both: 1, az: -2.4, el: 0.1, left: -0.32 },
-  hurt: { ...HURT, both: 1, az: -0.9, el: 0.9, left: -0.32 },
+/** Laid back over the right shoulder in one hand, which leaves the left free for the gun. */
+const SHOULDERED: Partial<Pose> = { az: .3, el: 2.42, edge: FLAT, grip: .34, px: -.14, py: -.25, pz: .3 }
+/** Where both hands are for every blow. */
+const HILT: Partial<Pose> = { both: 1, right: .04, left: -.3 }
+const HEAVY: Stance = {
+  idle: { ...IDLE, ...SHOULDERED, hipYaw: -.2, lean: -.03, roll: .04, spread: .2 },
+  run: { ...RUN, ...SHOULDERED, lean: .3, offX: .318, offY: 1.1, offZ: .112 },
+  dash: { ...DASH, ...HILT, az: -2.4, el: 0.1, edge: FLAT },
+  hurt: { ...HURT, az: -0.9, el: 0.9 },
   heft: 9,
   sway: 0.45,
-  stow: { at: [0.3, -0.2, -0.34], to: [-0.5, 0.87, 0] },
-  twoHanded: true,
   moves: [
     {
       keys: [
-        [0, { az: -1.3, el: -0.55, edge: FLAT, grip: 0.5, both: 1, right: 0.1, left: -0.34, hipX: 0, hipY: 0.8, hipZ: 0, hipYaw: -0.2, twist: -0.4, lean: 0.3, roll: 0, look: 0.2, nod: -0.05, step: 0.05, spread: 0.24 }],
-        // The right hand runs up to the head to lift it, and the body coils right round behind.
-        [0.55, { az: -2.35, el: 0.35, right: 0.42, hipX: -0.08, hipY: 0.9, hipZ: -0.16, hipYaw: -0.65, twist: -0.85, lean: -0.12, roll: 0.18, look: 0.55, step: -0.22 }, slowOut],
-        [0.8, { az: -2.6, el: 0.55, hipZ: -0.2, hipYaw: -0.75, twist: -0.98, roll: 0.24 }],
+        // Off the shoulder and round behind, with the whole body coiling after it.
+        [0, { ...HILT, az: -1.2, el: 1.25, edge: FLAT, grip: 0.46, hipX: 0, hipY: 0.86, hipZ: 0, hipYaw: -0.2, twist: -0.4, lean: 0.1, roll: 0, look: 0.2, nod: -0.05, step: 0.05, spread: 0.24 }],
+        [0.55, { az: -2.3, el: 0.4, hipX: -0.08, hipY: 0.88, hipZ: -0.16, hipYaw: -0.65, twist: -0.85, lean: -0.08, roll: 0.18, look: 0.55, step: -0.22 }, slowOut],
+        [0.8, { az: -2.6, el: 0.5, hipZ: -0.2, hipYaw: -0.75, twist: -0.98, roll: 0.24 }],
         // It lands square in front, which is where the hit-stop holds it.
-        [0.96, { az: -0.35, el: -0.02, right: 0.05, hipX: 0.02, hipY: 0.74, hipZ: 0.12, hipYaw: 0.45, twist: 0.2, lean: 0.4, roll: -0.1, look: 0.1, step: 0.3 }, haul],
-        [2, { az: 1.9, el: -0.12, right: -0.08, hipX: 0.08, hipZ: 0.2, hipYaw: 0.7, twist: 0.95, lean: 0.5, roll: -0.3, look: -0.2, step: 0.5 }, all((k) => k)],
+        [0.96, { az: -0.35, el: 0, grip: 0.54, hipX: 0.02, hipY: 0.74, hipZ: 0.12, hipYaw: 0.45, twist: 0.2, lean: 0.4, roll: -0.1, look: 0.1, step: 0.3 }, haul],
+        [2, { az: 1.9, el: -0.1, hipX: 0.08, hipZ: 0.2, hipYaw: 0.7, twist: 0.95, lean: 0.46, roll: -0.3, look: -0.2, step: 0.5 }, all((k) => k)],
         // The weight keeps going and drags the hero after it.
-        [2.45, { az: 2.75, el: -0.3, hipX: 0.16, hipY: 0.7, hipYaw: 1, twist: 1.25, lean: 0.6, roll: -0.38, nod: 0.2 }, slowOut],
-        [3, { az: 2.45, el: -0.55, hipY: 0.76, hipYaw: 0.8, twist: 1, roll: -0.25 }],
+        [2.45, { az: 2.7, el: -0.26, hipX: 0.16, hipY: 0.7, hipYaw: 1, twist: 1.25, lean: 0.54, roll: -0.36, nod: 0.2 }, slowOut],
+        [3, { az: 2.4, el: -0.4, hipY: 0.76, hipYaw: 0.8, twist: 1, roll: -0.25 }],
       ],
-      trail: { from: 0.85, to: 2, inner: 1.05, rise: 0.55 },
+      trail: { from: 0.85, to: 2, inner: 0.95, rise: 0.55 },
     },
     {
       keys: [
-        [0, { az: 2.45, el: -0.55, edge: 0.6, grip: 0.5, both: 1, right: -0.05, left: -0.34, hipX: 0.1, hipY: 0.74, hipZ: 0, hipYaw: 0.7, twist: 1, lean: 0.55, roll: -0.25, look: -0.4, nod: 0, step: 0.4, spread: 0.26 }],
-        [0.7, { az: 2.7, el: -0.72, right: 0.12, hipY: 0.66, hipYaw: 0.85, twist: 1.15, lean: 0.68, roll: -0.35 }],
-        // Scooped along the floor, then up through whatever is in front.
-        [0.96, { az: 0.4, el: -0.42, edge: 0.3, right: 0, hipX: 0, hipY: 0.78, hipZ: 0.12, hipYaw: 0.1, twist: 0.1, lean: 0.35, roll: 0, look: 0, step: 0 }, haul],
-        [2, { az: -0.75, el: 1.05, edge: 0, grip: 0.62, hipX: -0.04, hipY: 0.98, hipZ: 0.06, hipYaw: -0.45, twist: -0.6, lean: -0.22, roll: 0.2, look: 0.3, nod: -0.15, step: -0.3 }, all((k) => k)],
-        [2.5, { az: -0.45, el: 2.05, grip: 0.6, hipY: 1.02, hipZ: -0.04, twist: -0.7, lean: -0.36 }, slowOut],
-        [3, { az: -0.2, el: 2.3, hipY: 0.94, hipYaw: -0.3, twist: -0.4, lean: -0.25 }],
+        [0, { ...HILT, az: 2.4, el: -0.4, edge: FLAT, grip: 0.5, hipX: 0.1, hipY: 0.76, hipZ: 0, hipYaw: 0.7, twist: 1, lean: 0.5, roll: -0.25, look: -0.4, nod: 0, step: 0.4, spread: 0.26 }],
+        [0.7, { az: 2.65, el: -0.52, hipY: 0.68, hipYaw: 0.85, twist: 1.15, lean: 0.6, roll: -0.35 }],
+        // Up from the floor, through whatever is in front.
+        [0.96, { az: 0.5, el: -0.34, edge: 0.9, hipX: 0, hipY: 0.78, hipZ: 0.12, hipYaw: 0.1, twist: 0.1, lean: 0.35, roll: 0, look: 0, step: 0 }, haul],
+        [2, { az: -0.75, el: 1.05, edge: 0.7, grip: 0.58, hipX: -0.04, hipY: 0.98, hipZ: 0.06, hipYaw: -0.45, twist: -0.6, lean: -0.16, roll: 0.2, look: 0.3, nod: -0.15, step: -0.3 }, all((k) => k)],
+        [2.5, { az: -0.45, el: 1.95, grip: 0.54, hipY: 1.02, hipZ: -0.04, twist: -0.7, lean: -0.3 }, slowOut],
+        [3, { az: -0.2, el: 2.2, hipY: 0.94, hipYaw: -0.3, twist: -0.4, lean: -0.22 }],
       ],
-      trail: { from: 0.85, to: 2.15, inner: 1.05, rise: 0.8 },
+      trail: { from: 0.85, to: 2.15, inner: 0.95, rise: 0.8 },
     },
     {
       keys: [
         // Sinks under the weight before it goes up.
-        [0, { az: 0, el: 1.9, edge: 0, grip: 0.5, both: 1, right: 0.1, left: -0.34, hipX: 0, hipY: 0.82, hipZ: 0, hipYaw: -0.1, twist: 0, lean: 0.15, roll: 0, look: 0, nod: 0, step: 0.1, spread: 0.24 }],
-        [0.3, { el: 1.75, hipY: 0.72, lean: 0.28 }],
-        [0.68, { el: 2.6, grip: 0.62, right: 0.36, hipY: 1.03, hipZ: -0.1, lean: -0.42, nod: 0.1, step: 0.2 }, slowOut],
-        [0.86, { el: 2.8, hipY: 1.05, hipZ: -0.14, lean: -0.52 }],
+        [0, { ...HILT, az: 0, el: 1.9, edge: 0, grip: 0.48, hipX: 0, hipY: 0.82, hipZ: 0, hipYaw: -0.1, twist: 0, lean: 0.15, roll: 0, look: 0, nod: 0, step: 0.1, spread: 0.24 }],
+        [0.3, { el: 1.8, hipY: 0.74, lean: 0.24 }],
+        [0.68, { el: 2.5, grip: 0.58, hipY: 1.03, hipZ: -0.1, lean: -0.36, nod: 0.1, step: 0.2 }, slowOut],
+        [0.86, { el: 2.7, hipY: 1.05, hipZ: -0.14, lean: -0.46 }],
         // Contact is the first instant that hurts, so the crack and the hit-stop find it in the floor.
-        [1, { el: -0.6, grip: 0.62, right: -0.05, hipY: 0.62, hipZ: 0.24, lean: 0.95, nod: -0.2, step: 0.5, spread: 0.3 }, { arms: (k) => k ** 1.6, hips: lead(1.6), sink: lead(1.6), body: lead(1.5) }],
-        [2, { el: -0.5, hipY: 0.66 }, slowOut],
-        [2.3, { el: -0.6, hipY: 0.6, lean: 1, nod: 0.3 }],
+        [1, { el: -0.46, grip: 0.6, hipY: 0.64, hipZ: 0.24, lean: 0.86, nod: -0.2, step: 0.5, spread: 0.3 }, { arms: (k) => k ** 1.6, hips: lead(1.6), sink: lead(1.6), body: lead(1.5) }],
+        [2, { el: -0.4, hipY: 0.68 }, slowOut],
+        [2.3, { el: -0.44, hipY: 0.62, lean: 0.92, nod: 0.3 }],
         // Heaves it back out.
-        [3, { el: -0.7, hipY: 0.8, hipZ: 0.05, lean: 0.6, nod: 0 }],
+        [3, { el: -0.3, hipY: 0.8, hipZ: 0.05, lean: 0.5, nod: 0 }],
       ],
-      trail: { from: 0.86, to: 1.1, inner: 1, rise: 0.85 },
+      trail: { from: 0.86, to: 1.1, inner: 0.9, rise: 0.85 },
     },
   ],
 }
 
-// -------------------------------------------------------------------- polearm
+// -------------------------------------------------------------------- staff
 
 /** The right hand drives from behind and the shaft runs through the left. `high` comes down from the shoulder instead of the hip. */
 const thrust = (high: 0 | 1): Move => ({
@@ -194,7 +190,7 @@ const thrust = (high: 0 | 1): Move => ({
   ],
   trail: { from: 0.8, to: 1.5, inner: -0.4, rise: 1, lance: true },
 })
-const POLEARM: Stance = {
+const STAFF: Stance = {
   // Stood upright at the hero's side, taller than they are.
   idle: { ...IDLE, az: -.32, el: 1.35, grip: .245, px: -.144, py: -.387, pz: .178, hold: .135, right: .135, offX: .274, offY: .905, offZ: .256 },
   // Levelled like a lance.
@@ -203,8 +199,6 @@ const POLEARM: Stance = {
   hurt: { ...HURT, both: 1, az: -0.7, el: 0.8, hold: -0.2, right: -0.36, left: 0 },
   heft: 13,
   sway: 0.4,
-  stow: { at: [0.05, 0.2, -0.34], to: [-0.45, 0.9, 0] },
-  twoHanded: true,
   moves: [
     thrust(0),
     thrust(1),
@@ -236,56 +230,22 @@ const POLEARM: Stance = {
   ],
 }
 
-export const STANCES: Record<WeaponId, Stance> = { blade: BLADE, hammer: HAMMER, polearm: POLEARM }
+export const STANCES: Record<WeaponId, Stance> = { sword: SWORD, heavy: HEAVY, staff: STAFF }
 
-// -------------------------------------------------------------------- off-hands
+// -------------------------------------------------------------------- guns
 
-type Hold = {
-  /** The stance while firing, laid over standing or running. */
-  aim: Partial<Pose>
-  /** What the shot adds at the instant it leaves, and the share of the time between shots it takes to fade. */
-  kick: Partial<Pose>
-  fade: number
-  /** For a gun held in both hands: where along it the left hand goes, and where it hangs otherwise. */
-  both?: { left: number; stow: Slot }
-  /** For something that floats: how far above the left palm. */
-  hover?: number
-  /** Height the shot leaves from. */
-  muzzle: number
-}
-const SHOULDERED: Partial<Pose> = { draw: 1, nod: 0, look: 0.3, roll: 0 }
-export const HOLDS: Record<OffhandId, Hold> = {
-  /** Out at arm's length in the left hand, body still free to move. */
-  sidearm: {
-    aim: { draw: 1, twist: -0.35, offX: 0.12, offY: 1.36, offZ: 0.68, nod: 0 },
-    kick: { offY: 0.05, offZ: -0.2, lean: -0.08 },
-    fade: 1,
-    muzzle: 1.4,
-  },
-  /** Stock in the right shoulder, side on, weight over the front foot. */
-  rifle: {
-    aim: { ...SHOULDERED, hipY: 0.82, hipYaw: -0.5, twist: -0.4, lean: 0.2, step: 0.32, spread: 0.18, gunX: -0.16, gunY: 1.4, gunZ: 0.3 },
-    kick: { gunZ: -0.12, pitch: 0.09, lean: -0.1, hipZ: -0.04, nod: -0.06 },
-    fade: 0.7,
-    both: { left: 0.42, stow: { at: [0.16, 0.16, -0.3], to: [-0.5, 0.87, 0] } },
-    muzzle: 1.5,
-  },
-  /** Up on the shoulder, sunk low to take the shove. */
-  launcher: {
-    aim: { ...SHOULDERED, hipY: 0.72, hipYaw: -0.45, twist: -0.3, lean: 0.16, step: 0.4, spread: 0.26, gunX: -0.24, gunY: 1.44, gunZ: 0.24, pitch: 0.42 },
-    kick: { gunY: 0.03, gunZ: -0.26, pitch: 0.5, lean: -0.42, hipZ: -0.2, hipY: -0.1, nod: 0.2, step: 0.15 },
-    fade: 0.6,
-    both: { left: 0.35, stow: { at: [0.16, 0.12, -0.3], to: [-0.86, 0.5, 0] } },
-    muzzle: 1.75,
-  },
-  /** Held out over an open palm. */
-  catalyst: {
-    aim: { draw: 1, twist: -0.3, offX: 0.2, offY: 1.42, offZ: 0.6, nod: -0.05 },
-    kick: {},
-    fade: 1,
-    hover: 0.2,
-    muzzle: 1.6,
-  },
+/** Every gun is fired the same way: out at arm's length in the left hand, so the legs and the sword arm stay free. */
+export const AIM: Partial<Pose> = { draw: 1, twist: -0.35, offX: 0.12, offY: 1.2, offZ: 0.68, nod: 0 }
+/** Height a shot leaves from. */
+export const MUZZLE = 1.6
+/**
+ * What sets them apart. `pitch` is how far it is tipped up to fire, `kick` what the shot adds at the instant it leaves, and
+ * `fade` the share of the time between shots that takes to settle.
+ */
+export const RECOIL: Record<GunId, { pitch: number; kick: Partial<Pose>; fade: number }> = {
+  pistol: { pitch: 0, kick: { offY: 0.05, offZ: -0.2, lean: -0.08 }, fade: 1 },
+  piercer: { pitch: 0, kick: { offY: 0.09, offZ: -0.26, pitch: 0.2, lean: -0.12, twist: 0.12 }, fade: 0.8 },
+  mortar: { pitch: 0.4, kick: { offY: 0.2, offZ: -0.36, pitch: 0.7, lean: -0.34, twist: 0.3, hipZ: -0.14, hipY: -0.08, step: 0.2 }, fade: 0.6 },
 }
 
 // -------------------------------------------------------------------- reading them

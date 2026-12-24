@@ -1,9 +1,10 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
-import { armsOf, BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS, wield } from '../render/gear'
+import { armsOffered, type Hand } from '../render/arms'
+import { BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS } from '../render/gear'
 import { LEVELS, TEMPER } from '../render/temper'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import { type ArmId, gunOf, isWeapon, OFFHANDS, WEAPONS } from '../sim/weapons'
+import { GUNS, WEAPONS } from '../sim/weapons'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
@@ -67,13 +68,14 @@ export class UI {
   /** Every set in its place on the climb, highest first. One that is not built yet still shows what is to come. */
   private ladder() {
     const { settings } = this
-    const now = () => JSON.stringify([settings.look, settings.loadout])
+    const now = () => JSON.stringify([settings.look, settings.arms])
+    const whole = (id: BuiltId) => outfit(id, settings.look.level, settings.arms)
     const button = (id: SetId) => {
       const { name, idea, draft } = entry(id)
       const pick = () => {
         $('#idea').textContent = built(id) ? (draft ? `${idea} Still a draft.` : idea) : `${idea} Not made yet.`
         if (!built(id)) return
-        Object.assign(settings, outfit(id, settings.look.level))
+        Object.assign(settings, whole(id))
         this.paint()
       }
       const b = el('button', { type: 'button', textContent: name, className: built(id) ? '' : 'empty', onclick: pick })
@@ -81,8 +83,8 @@ export class UI {
       b.setAttribute('aria-label', `Wear all of ${name}`)
       b.style.setProperty('--glow', glowOf(id))
       const mark = () => {
-        const { look, loadout } = outfit(id, settings.look.level)
-        b.setAttribute('aria-pressed', String(now() === JSON.stringify([look, loadout])))
+        const { look, arms } = whole(id)
+        b.setAttribute('aria-pressed', String(now() === JSON.stringify([look, arms])))
       }
       this.painters.push(mark)
       mark()
@@ -119,21 +121,18 @@ export class UI {
       return el('label', {}, el('span', { textContent: sentence(label) }), s)
     }
     const option = (value: string, text: string) => Object.assign(el('option', { textContent: text }), { value })
-    const arms = (holds: (id: ArmId) => boolean, all: Record<string, { name: string }>) => Object.keys(all).filter((k) => holds(k as ArmId)).map((arm) => {
-      const group = el('optgroup', {}, ...BUILT.filter((id) => armsOf(id).includes(arm as ArmId)).map((id) => option(`${arm}/${id}`, `${entry(id).name} ${all[arm].name.toLowerCase()}`)))
-      group.label = all[arm].name
-      return group
-    })
-    const take = (v: string) => { const [arm, id] = v.split('/') as [ArmId, BuiltId]; Object.assign(settings, wield(settings, arm, id)) }
-    const held = (arm: ArmId) => `${arm}/${settings.look.arms[arm]}`
+    /** Everything there is for one hand, under the name of its class. */
+    const arms = (hand: Hand, classes: Record<string, { name: string }>) => list(hand, Object.entries(classes).flatMap(([kind, { name }]) => {
+      const all = armsOffered(hand).filter(([, a]) => a.class === kind)
+      const group = el('optgroup', {}, ...all.map(([id, a]) => option(id, a.name)))
+      group.label = name
+      return all.length ? [group] : []
+    }), () => settings.arms[hand], (id) => { settings.arms = { ...settings.arms, [hand]: id } })
     $('#mix').append(
       ...SLOTS.map((slot) => list(slot, BUILT.map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
-      list('weapon', arms(isWeapon, WEAPONS), () => held(settings.loadout.weapon), take),
-      list('off-hand', arms((id) => !isWeapon(id), OFFHANDS), () => held(settings.loadout.offhand), take),
+      arms('weapon', WEAPONS),
+      arms('gun', GUNS),
     )
-    const warn = () => { $('#uncast').hidden = settings.loadout.offhand !== 'catalyst' }
-    this.painters.push(warn)
-    warn()
   }
 
   private sliders() {
@@ -170,16 +169,16 @@ export class UI {
   private shown = ''
   hud(run: Run, tune: Tune) {
     const hp = Math.max(0, run.hero.hp / tune.health)
-    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.offhand}|${tune.ammo}|${run.wave}|${run.foes.length}`
+    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.gun}|${tune.ammo}|${run.wave}|${run.foes.length}`
     if (now === this.shown) return
     this.shown = now
     $('#hp i').style.width = $('#hp b').style.width = `${hp * 100}%`
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(run.hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
-    const gun = gunOf(run.hero.loadout)
-    // Only what the gun in hand can spend is lit, so an empty launcher looks empty.
-    const shots = gun ? Math.floor(run.hero.ammo / gun.cost) * gun.cost : 0
-    $('#ammo').replaceChildren(...(gun ? Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })) : ['No spells yet']))
+    const { cost } = GUNS[run.hero.loadout.gun]
+    // Only what the gun in hand can spend is lit, so an empty mortar looks empty.
+    const shots = Math.floor(run.hero.ammo / cost) * cost
+    $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
     $('#wave').textContent = run.wave ? `Wave ${run.wave}` : ''
     $('#left').textContent = run.foes.length ? `${run.foes.length} left` : ''
   }

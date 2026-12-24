@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import type { ArmId } from '../../sim/weapons'
 import type { Dye, Finish } from '../finish'
 import { neon } from '../materials'
 import { part } from '../parts'
@@ -62,7 +61,7 @@ export type Palette = Record<Exclude<Ink, 'alloy' | 'glass' | 'spark'>, string> 
 export type Paint = Record<Ink, Dye>
 
 /** Mixes a paint for each ink. What an ink is made of can differ from set to set. */
-export function mixPaint(c: Palette, finish: Partial<Record<Ink, Finish>> = {}): Paint {
+export function mixPaint(c: Omit<Palette, 'aura'>, finish: Partial<Record<Ink, Finish>> = {}): Paint {
   const usual: Record<Ink, [color: string, finish: Finish]> = {
     body: [c.body, 'matte'], trim: [c.trim, 'metal'], edge: [c.edge, 'metal'], cloth: [c.cloth, 'cloth'], bone: [c.bone, 'matte'], glow: [c.glow, 'glow'],
     alloy: [c.alloy ?? c.edge, 'metal'], glass: [c.glass ?? c.glow, 'glass'], spark: [c.spark ?? c.glow, 'glow'],
@@ -112,15 +111,8 @@ export type Armour = {
   body?: Body
   cloak: Cut & { /** Collars and mantles that sit on the shoulders. */ mantle?(j: Joints, p: Paint): void }
 }
-/**
- * What is held. Weapons are built along +Z from the right hand at 0. The blade's tip is at 1.9. The hammer's shaft is bare from
- * -0.45 to 0.95 and its head is centred on 1.25. The polearm's shaft is bare from -1.05 to 1 and its tip is at 1.9. Edges and
- * striking faces point along Y. Guns are built along +Z from the trigger hand at 0: the rifle runs from -0.4 to 1.05 and is held
- * at 0.42, the launcher from -0.45 to 0.8, held at 0.35. A catalyst floats over the left palm, which is at 0, standing along +Y.
- */
-export type Arms = Partial<Record<ArmId, (at: THREE.Group, p: Paint, move: Joints['move']) => void>>
-/** One set. A set of the ladder brings one weapon and one off-hand, and the earlier themes bring one of every class. */
-export type GearSet = Armour & { colors: Palette; finish?: Partial<Record<Ink, Finish>>; arms: Arms }
+/** One set: what is worn on the body. Weapons are a collection of their own, in `../arms/`. */
+export type GearSet = Armour & { colors: Palette; finish?: Partial<Record<Ink, Finish>> }
 
 /** Gives every face its own flat shade, so armour looks cut rather than moulded. */
 export function facet(g: THREE.BufferGeometry) {

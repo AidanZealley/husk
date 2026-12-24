@@ -110,21 +110,21 @@ export class Sound {
       this.last.set(name, this.ctx.currentTime)
       const v = 0.92 + Math.random() * 0.16
       switch (name) {
-        case 'swing-blade': {
+        case 'swing-sword': {
           const heavy = e.type === 'swing' && e.n === 2
           this.hiss(heavy ? 0.4 : 0.42, heavy ? 0.42 : 0.24, (heavy ? 260 : 420) * v, heavy ? 1500 : 2700, 'bandpass', 1.1)
           break
         }
         // Heavy weapons strain as they are lifted, and only cut the air once they are moving.
-        case 'swing-hammer':
+        case 'swing-heavy':
           this.tone(0.16, 0.34, 52 * v, 96, 'sawtooth')
           this.hiss(0.1, 0.3, 200, 520, 'bandpass', 0.8)
           break
-        case 'sweep-hammer':
+        case 'sweep-heavy':
           this.hiss(0.62, 0.36, 170 * v, 950, 'bandpass', 0.8)
           this.tone(0.4, 0.3, 105 * v, 42)
           break
-        case 'sweep-polearm': {
+        case 'sweep-staff': {
           // Thrusts are a quick hiss, the sweep a long one, and the whirl goes round twice.
           const n = e.type === 'sweep' ? e.n : 0
           if (n < 2) this.hiss(0.42, 0.13, (n ? 1700 : 1350) * v, 4200, 'bandpass', 1.4)
@@ -236,16 +236,16 @@ export class Sound {
           break
         case 'land': this.hiss(0.4, 0.09, 1600 * v, 600, 'bandpass', 2); break
         case 'dash': this.hiss(0.42, 0.2, 380 * v, 1700, 'bandpass', 0.7); break
-        case 'shot-sidearm':
+        case 'shot-pistol':
           this.tone(0.3, 0.11, 1500 * v, 210, 'square')
           this.hiss(0.25, 0.06, 5200, 1400, 'highpass')
           break
-        case 'shot-rifle':
+        case 'shot-piercer':
           this.tone(0.34, 0.1, 980 * v, 120, 'square')
           this.tone(0.5, 0.12, 190 * v, 48)
           this.hiss(0.5, 0.11, 4600 * v, 620, 'highpass')
           break
-        case 'shot-launcher':
+        case 'shot-mortar':
           this.tone(1, 0.26, 210 * v, 40)
           this.hiss(0.5, 0.2, 800 * v, 130, 'lowpass')
           this.hiss(0.16, 0.45, 700, 2600, 'bandpass', 2)

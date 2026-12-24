@@ -1,7 +1,8 @@
 // Studio turnaround. Use the game's mesh and material, with a plain backdrop and no pixel reduction.
 import * as THREE from 'three'
 import { HeroView } from '../src/render/hero'
-import { entry, outfit, modelOf, mixPaint } from '../src/render/gear'
+import { ARSENAL, classesOf } from '../src/render/arms'
+import { outfit, modelOf, mixPaint } from '../src/render/gear'
 import { body, coif } from '../src/render/gear/body'
 
 window.studio = (rough) => {
@@ -20,8 +21,8 @@ window.studio = (rough) => {
   scene.add(key)
   const camera = new THREE.OrthographicCamera(-.95, .95, 1.5, -1.5, .1, 16)
   const model = modelOf('wyrm')
-  const { look, loadout } = outfit('wyrm')
-  const hero = { x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout, safe: 0, action: { kind: 'free' } }
+  const { look, arms } = outfit('wyrm')
+  const hero = { x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout: classesOf(arms), safe: 0, action: { kind: 'free' } }
   const counts = {}
   const label = (text, x, y) => {
     g.fillStyle = '#e4c588'
@@ -43,10 +44,10 @@ window.studio = (rough) => {
     g.fillStyle = '#141820'
     g.fillRect(0, 0, canvas.width, canvas.height)
     for (const [i, id] of ids.entries()) {
-      const { look, loadout } = outfit(id)
+      const { look, arms } = outfit(id)
       const knight = new HeroView(scene)
-      knight.wear(look, loadout)
-      for (let step = 0; step < 240; step++) knight.pose({ ...hero, loadout }, step/120, 1/120, 2.7)
+      knight.wear(look, arms)
+      for (let step = 0; step < 240; step++) knight.pose({ ...hero, loadout: classesOf(arms) }, step/120, 1/120, 2.7)
       const x = 900*i + 3
       label(['01    LEATHER', '03    DRAKE', '07    WYRM'][i], x+30, 46)
       for (const [row, a] of [0, id === 'drake' ? .77 : -.77].entries()) {
@@ -60,7 +61,7 @@ window.studio = (rough) => {
       const geo = knight.figure.geometry
       counts[id] = geo.attributes.position.count/3
       knight.outline.visible = false
-      const names = entry(id)
+      const names = [ARSENAL.weapon[arms.weapon], ARSENAL.gun[arms.gun]]
       for (const [k, joint] of [knight.joints.hand, knight.joints.gun].entries()) {
         const index = geo.attributes.skinIndex
         const bone = knight.figure.skeleton.bones.indexOf(joint)
@@ -73,7 +74,7 @@ window.studio = (rough) => {
         joint.rotation.set(0,Math.PI/2,0)
         const center = (k ? [.135, .17, .15] : [.815,.37,.74])[i]*1.16
         const y = 2480 + k*360
-        label((k ? names.offhandName : names.weaponName).toUpperCase(), x+30, y-11)
+        label(names[k].name.toUpperCase(), x+30, y-11)
         size(894, 298, 1.29)
         camera.position.set(center, k ? .55 : .68,6)
         camera.lookAt(center,k ? .04 : 0,0)
@@ -89,7 +90,7 @@ window.studio = (rough) => {
   }
   // Isolate the sword in the same skinned mesh. Its grip is the origin and local Z points at the tip.
   const armed = new HeroView(scene)
-  armed.wear(look, loadout)
+  armed.wear(look, arms)
   armed.pose(hero, 0, 1 / 120, 2.7)
   const geometry = armed.figure.geometry
   counts.equipped = geometry.attributes.position.count / 3
@@ -118,11 +119,11 @@ window.studio = (rough) => {
     if (bare) {
       // This bundle runs in isolation. Strip the plates and weapons for the fitting view.
       const dye = mixPaint({ ...model.colors, body: '#818993' })
-      Object.assign(model, { arms: { blade() {}, sidearm() {} }, chest: j => body(j, dye, 'open'), helm: j => coif(j, dye), cloak: { ...model.cloak, ribs: [], weave: () => null } })
+      Object.assign(model, { chest: j => body(j, dye, 'open'), helm: j => coif(j, dye), cloak: { ...model.cloak, ribs: [], weave: () => null } })
     }
 
     const knight = new HeroView(scene)
-    knight.wear(look, loadout)
+    knight.wear(look, arms)
     if (bare) counts.bare = knight.figure.geometry.attributes.position.count / 3
     // Settle the actual idle animation, cloak included.
     for (let step = 0; step <= 600; step++) knight.pose(hero, step / 120, 1 / 120, 2.7)
@@ -143,15 +144,15 @@ window.studio = (rough) => {
     scene.remove(knight.figure, knight.root)
     knight.outline.visible = false
   }
-  // Check the grip and floor clearance over a few idle breaths. The hammer sample is its centre.
-  for (const weapon of ['blade', 'hammer', 'polearm']) {
+  // Check the grip and floor clearance over a few idle breaths. Each is sampled at its point, or a staff at its butt.
+  for (const weapon of ['sword', 'heavy', 'staff']) {
     const sample = new HeroView(new THREE.Scene())
     let low = Infinity, high = -Infinity, feet = 0, slip = 0
     for (let i = 0; i < 1200; i++) {
-      sample.pose({ ...hero, loadout: { ...loadout, weapon } }, i / 120, 1 / 120, 2.7)
+      sample.pose({ ...hero, loadout: { ...hero.loadout, weapon } }, i / 120, 1 / 120, 2.7)
       if (i < 120) continue
       const { hand, footL, footR } = sample.joints
-      const point = new THREE.Vector3(0, 0, weapon === 'hammer' ? 1.25 : weapon === 'polearm' ? -1.14 : 1.9)
+      const point = new THREE.Vector3(0, 0, { sword: 1.9, heavy: 2.15, staff: -1.14 }[weapon])
       const y = point.applyQuaternion(hand.quaternion).y + hand.position.y
       low = Math.min(low, y)
       high = Math.max(high, y)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { box, cyl, part } from '../parts'
-import { barrel, drum, FORE, type GearSet, gem, ico, type Joints, LIMBS, type Paint, plate, shaft, SHIN, SIDES, THIGH, UPPER, wedge } from './kit'
+import { barrel, drum, FORE, type GearSet, ico, type Joints, LIMBS, type Paint, plate, SHIN, SIDES, THIGH, UPPER, wedge } from './kit'
 
 const wardenChest = (j: Joints, p: Paint) => {
   // A narrow waist under broad shoulders reads as a figure even at forty pixels tall.
@@ -96,81 +96,6 @@ const pilgrimChest = (j: Joints, p: Paint) => {
   }
 }
 
-const wings = (hand: THREE.Group, p: Paint, z: number, size: number) => {
-  for (const s of SIDES) part(hand, plate([[z, s * 0.05], [z + 0.04, s * size], [z - 0.22, s * size * 1.45], [z - 0.08, s * size * 0.6]], 0.06), p.edge)
-}
-
-/** On guns the wings are a pair of swept fins, high enough to break the outline, with a light between them. */
-const fins = (gun: THREE.Group, p: Paint, z: number, size: number) => {
-  const top = 0.15 + size
-  for (const s of SIDES) part(gun, plate([[z + 0.22, 0.08], [z + 0.1, top], [z - 0.29, top + 0.12], [z - 0.06, 0.08]], 0.05).rotateZ(-s * 0.55), p.edge, 0, 0.04, 0)
-  part(gun, box(0.07, 0.07, 0.36), p.glow, 0, 0.24, z)
-}
-
-const arms: GearSet['arms'] = {
-  blade(hand, p) {
-    const m = p.trim
-    part(hand, box(0.07, 0.08, 0.5), p.body, 0, 0, -0.06)
-    part(hand, box(0.12, 0.12, 0.12), p.glow, 0, 0, -0.34)
-    part(hand, box(0.09, 0.52, 0.1), m, 0, 0, 0.22)
-    part(hand, box(0.055, 0.24, 1.25), p.trim, 0, 0.03, 0.88)
-    part(hand, new THREE.ConeGeometry(0.15, 0.42, 4).rotateX(Math.PI / 2).scale(0.3, 1, 1), p.trim, 0, 0.02, 1.7)
-    part(hand, box(0.075, 0.1, 1.4), p.glow, 0, -0.09, 0.95)
-    wings(hand, p, 0.3, 0.3)
-  },
-  hammer(hand, p) {
-    part(hand, shaft(-0.48, 1.0, 0.05), p.body)
-    part(hand, box(0.12, 0.12, 0.1), p.trim, 0, 0, -0.48)
-    part(hand, box(0.4, 0.62, 0.44), p.trim, 0, 0, 1.25)
-    for (const s of SIDES) {
-      part(hand, box(0.46, 0.09, 0.5), p.glow, 0, s * 0.2, 1.25)
-      part(hand, wedge([0.44, 0.5], [0.5, 0.58], 0.16), p.trim, 0, s * 0.36, 1.25, [s > 0 ? 0 : Math.PI, 0, 0])
-    }
-    wings(hand, p, 1.0, 0.36)
-  },
-  polearm(hand, p) {
-    part(hand, shaft(-1.05, 1.05, 0.04), p.body)
-    part(hand, box(0.1, 0.1, 0.12), p.trim, 0, 0, -1.08)
-    part(hand, box(0.1, 0.24, 0.1), p.trim, 0, 0, 1.0)
-    part(hand, plate([[1.05, -0.06], [1.3, -0.17], [1.9, 0], [1.3, 0.17], [1.05, 0.06]], 0.07), p.trim)
-    part(hand, box(0.09, 0.075, 0.6), p.glow, 0, 0, 1.36)
-    wings(hand, p, 1.06, 0.26)
-  },
-
-  sidearm(gun, p) {
-    part(gun, box(0.1, 0.17, 0.5), p.trim, 0, 0.02, 0.16)
-    part(gun, box(0.06, 0.06, 0.46), p.glow, 0, 0.09, 0.24)
-    part(gun, box(0.14, 0.12, 0.14), p.body, 0, 0, 0.42)
-    fins(gun, p, 0.06, 0.24)
-  },
-  rifle(gun, p) {
-    part(gun, wedge([0.07, 0.12], [0.07, 0.16], 0.18), p.trim, 0, -0.02, -0.33)
-    part(gun, box(0.06, 0.07, 0.3), p.body, 0, 0.03, -0.14)
-    part(gun, box(0.06, 0.16, 0.08), p.body, 0, -0.08, 0, [0.3, 0, 0])
-    part(gun, box(0.11, 0.16, 0.36), p.trim, 0, 0.05, 0.12)
-    part(gun, box(0.09, 0.09, 0.4), p.body, 0, 0.03, 0.46)
-    part(gun, shaft(0.6, 1.0, 0.04), p.trim, 0, 0.04, 0)
-    part(gun, box(0.1, 0.11, 0.09), p.trim, 0, 0.04, 1.0)
-    part(gun, box(0.05, 0.05, 0.62), p.glow, 0, 0.12, 0.36)
-    fins(gun, p, 0.1, 0.3)
-  },
-  launcher(gun, p) {
-    part(gun, box(0.07, 0.18, 0.09), p.body, 0, -0.16, 0, [0.3, 0, 0])
-    part(gun, barrel(0.16, 0.16, 1.1, 8), p.trim, 0, 0.05, 0.1)
-    for (const z of [-0.38, 0.3]) part(gun, barrel(0.185, 0.185, 0.1, 8), p.body, 0, 0.05, z)
-    part(gun, barrel(0.21, 0.18, 0.2, 8), p.trim, 0, 0.05, 0.69)
-    part(gun, barrel(0.15, 0.15, 0.04, 8), p.glow, 0, 0.05, 0.79)
-    part(gun, box(0.07, 0.05, 0.4), p.glow, 0, 0.21, 0.0)
-    fins(gun, p, 0.3, 0.42)
-  },
-  /** A bare stone between two brackets. */
-  catalyst(palm, p) {
-    part(palm, gem(0.13, 0.8, 1.3, 0.8), p.glow, 0, 0.16, 0)
-    for (const s of SIDES) part(palm, plate([[-0.06, 0], [0.02, 0.04], [0.06, 0.16], [0.02, 0.3], [-0.06, 0.36], [-0.02, 0.16]], 0.05), p.trim, s * 0.15, 0, 0)
-    part(palm, drum(0.05, 0.13, 0.05), p.trim, 0, -0.02, 0)
-  },
-}
-
 /** A plain full cloak to the calves. */
 const wardenCloak: GearSet['cloak'] = { width: 0.27, flare: 0.15, length: 1.3, stiff: 0, lean: 0, weave: () => 'cloth' }
 
@@ -200,11 +125,11 @@ const blanket: GearSet['cloak'] = {
   },
 }
 
-/** The three looks the game began with: humble next to the themed sets, and all carrying the same plain weapons. */
+/** The three looks the game began with: humble next to the themed sets. */
 export const starters = {
   warden: {
     colors: { body: '#33293f', trim: '#cfd8e2', cloth: '#2f86a8', edge: '#ffffff', bone: '#e0b090', glow: '#58d6f5', aura: '#1fd0e8' },
-    chest: wardenChest, cloak: wardenCloak, arms,
+    chest: wardenChest, cloak: wardenCloak,
     helm({ head }, p) {
       part(head, cyl(0.16, 0.18, 0.32, 8), p.trim)
       part(head, box(0.21, 0.045, 0.08), p.glow, 0, 0.02, 0.15)
@@ -217,7 +142,7 @@ export const starters = {
   },
   courier: {
     colors: { body: '#2a2c46', trim: '#c3cbe6', cloth: '#eef0ff', edge: '#ffffff', bone: '#b98a62', glow: '#2ff5e0', aura: '#38e0d0' },
-    chest: courierChest, cloak: scarf, arms,
+    chest: courierChest, cloak: scarf,
     helm({ head }, p) {
       part(head, new THREE.IcosahedronGeometry(0.17, 1).scale(0.92, 1.12, 1), p.body)
       part(head, box(0.25, 0.055, 0.12), p.glow, 0, 0.02, 0.12)
@@ -227,7 +152,7 @@ export const starters = {
   },
   pilgrim: {
     colors: { body: '#2c2e4c', trim: '#d9d6ea', cloth: '#a8322e', edge: '#ffffff', bone: '#e6cfa6', glow: '#ffb548', aura: '#58d8e8' },
-    chest: pilgrimChest, cloak: blanket, arms,
+    chest: pilgrimChest, cloak: blanket,
     helm({ head }, p) {
       part(head, new THREE.IcosahedronGeometry(0.14, 1), p.bone, 0, 0, 0.03)
       part(head, new THREE.ConeGeometry(0.22, 0.46, 8), p.cloth, 0, 0.07, -0.05, [-0.4, 0, 0])

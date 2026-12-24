@@ -1,50 +1,37 @@
-import { armsOf, built, type Look, outfit, PLAIN, PREVIEW } from '../render/gear'
+import { type Arms, FIRST_ARMS, knownArms } from '../render/arms'
+import { built, type Look, outfit, PLAIN, PREVIEW, type Slot, SLOTS } from '../render/gear'
 import { BUILD } from '../render/frame'
 import { fromScaleOfTen, type Level, LEVELS } from '../render/temper'
 import type { ArenaId } from '../sim/arenas'
 import { defaultTune, type Tune } from '../sim/tune'
-import { type ArmId, isWeapon, type Loadout, OFFHANDS, STARTER, WEAPONS } from '../sim/weapons'
 
-export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; look: Look; /** How many heads tall the hero is. */ build: number; loadout: Loadout; tune: Tune }
+export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; look: Look; /** How many heads tall the hero is. */ build: number; arms: Arms; tune: Tune }
 const KEY = 'husk.settings'
 const defaults = (): Settings => ({
-  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, look: PLAIN, build: BUILD.base, loadout: { ...STARTER }, tune: defaultTune(),
+  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, look: PLAIN, build: BUILD.base, arms: FIRST_ARMS, tune: defaultTune(),
   ...(PREVIEW && { rows: 540, ...outfit('leather') }),
 })
 
-/** Keeps what still exists out of an unknown save, so renaming a piece of gear never breaks an old one. */
-const known = <K extends string, V extends string>(base: Record<K, V>, saved: Partial<Record<string, string>> = {}, exists: (id: string, k: K) => boolean) =>
-  Object.fromEntries((Object.keys(base) as K[]).map((k) => [k, exists(saved[k] ?? '', k) ? (saved[k] as V) : base[k]])) as Record<K, V>
-
 /**
- * Before the ladder, a look had one theme for all weapons, one for all guns, and a rank of 0 to 2 for each. After that, `temper`
- * ran from 0 to 9. `level` has a name of its own, so nothing is ever converted twice.
+ * Before the ladder, a look had a rank of 0 to 2 for its weapons and one for its guns. After that, `temper` ran from 0 to 9. `level`
+ * has a name of its own, so nothing is ever converted twice.
  */
-type Before = { weapon?: string; gun?: string; weaponRank?: number; gunRank?: number; temper?: number }
+type Before = { weaponRank?: number; gunRank?: number; temper?: number }
+/** Keeps what still exists out of an unknown save, so renaming a piece of gear never breaks an old one. */
 function readLook(s: Partial<Look> & Before = {}, plain: Look): Look {
-  const arms = s.arms ?? Object.fromEntries((Object.keys(plain.arms) as ArmId[]).map((id) => [id, isWeapon(id) ? s.weapon : s.gun]))
+  const worn = Object.fromEntries(SLOTS.map((k) => [k, built(s[k] ?? '') ? s[k] : plain[k]])) as Pick<Look, Slot>
   const before = fromScaleOfTen(s.temper ?? [0, 4, 7][Math.max(s.weaponRank ?? 0, s.gunRank ?? 0)])
-  const { helm, chest, cloak } = plain
-  return {
-    ...known({ helm, chest, cloak }, s as Record<string, string>, built),
-    // A set of the ladder makes only one weapon and one off-hand, so being a real set is not enough.
-    arms: known(plain.arms, arms, (id, arm) => built(id) && armsOf(id).includes(arm)),
-    level: LEVELS.includes(s.level as Level) ? s.level! : before,
-  }
+  return { ...worn, level: LEVELS.includes(s.level as Level) ? s.level! : before }
 }
 
 export function loadSettings(): Settings {
   const d = defaults()
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return {
-      ...d, ...s, tune: { ...d.tune, ...s.tune },
-      look: readLook(s.look, d.look),
-      loadout: {
-        weapon: s.loadout?.weapon in WEAPONS ? s.loadout.weapon : d.loadout.weapon,
-        offhand: [s.loadout?.offhand, s.loadout?.gun].find((id) => id in OFFHANDS) ?? d.loadout.offhand,
-      },
-    }
+    // Arms used to be models hung from a set, picked by class. A save from then gets what suits the set it wears.
+    const { loadout: _, ...rest } = s
+    const look = readLook(s.look, d.look)
+    return { ...d, ...rest, tune: { ...d.tune, ...s.tune }, look, arms: knownArms(s.arms ?? {}, outfit(look.chest, look.level, d.arms).arms) }
   } catch {
     return d
   }

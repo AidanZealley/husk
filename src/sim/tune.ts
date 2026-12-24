@@ -7,7 +7,7 @@ export const TUNING = {
     dashCooldown: [0.4, 0, 1.2],
     health: [100, 40, 300],
   },
-  'Blade': {
+  'Sword': {
     swingSpeed: [1, 0.5, 2],
     reach: [2.9, 1.8, 4],
     lunge: [6.5, 0, 14],

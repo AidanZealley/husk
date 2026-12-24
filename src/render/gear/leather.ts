@@ -69,20 +69,4 @@ export const leather: GearSet = {
     tabard(j, p.trim, p.edge, 470, 78)
   },
   cloak: { width: .18, length: .4, lean: 0, stiff: 0, flare: 0, weave: () => null },
-  arms: {
-    blade(j, p) {
-      const { loft, sweep } = forge(j, { blade: true })
-      loft(p.glass, [[-217, 31, 30], [126, 29, 26]])
-      loft(p.alloy, [[-272, 1, 1], [-227, 47, 43], [-190, 33, 31]])
-      sweep(p.alloy, [[-188, 158, 0, 12], [-130, 121, 0, 23], [0, 108, 0, 39], [130, 121, 0, 23], [188, 158, 0, 12]])
-      loft(p.spark, [[115, 82, 22], [286, 78, 22], [1580, 48, 15], [1900, 0, 0]], undefined, 6)
-    },
-    sidearm(j, p) {
-      const { sweep } = forge(j)
-      sweep(p.trim, [[0, -118, -88, 33], [0, -72, -45, 43], [0, 45, 0, 39], [0, 46, 191, 26]])
-      sweep(p.spark, [[0, 71, -61, 26], [0, 77, 78, 42], [0, 77, 378, 28], [0, 77, 401, 37], [0, 77, 401, 20]], 10)
-      sweep(p.bone, [[0, 77, 401, 21], [0, 77, 394, 0]])
-      sweep(p.alloy, [[0, 51, -35, 15], [0, 128, -58, 17], [0, 149, -25, 13]])
-    },
-  },
 }

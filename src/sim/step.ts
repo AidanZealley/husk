@@ -5,7 +5,7 @@ import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
-import { type Gun, type GunId, gunOf, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
+import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
@@ -69,6 +69,7 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
     h.buffer = null
     h.facing = Math.atan2(aim.x, aim.z)
     emit(run, { type: 'swing', x: h.x, z: h.z, weapon: h.loadout.weapon, n, facing: h.facing })
+  // Right click. Casting will branch off here.
   } else if (input.shoot && (act.kind === 'free' || (act.kind === 'shoot' && act.t >= 1))) raise(run, aim)
   else if (act.kind === 'shoot' && act.t >= 1) h.action = { kind: 'free' }
 
@@ -93,13 +94,13 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       break
     }
     case 'shoot': {
-      const gun = gunOf(h.loadout)
+      const gun = GUNS[h.loadout.gun]
       const { action } = h
       const before = action.t
-      action.t += STEP / (gun && action.live ? gun.gap * tune.shotGap : EMPTY)
+      action.t += STEP / (action.live ? gun.gap * tune.shotGap : EMPTY)
       h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
-      glide(h, want, tune.moveSpeed * (gun?.pace ?? 1))
-      if (gun && action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, arena, gun)
+      glide(h, want, tune.moveSpeed * gun.pace)
+      if (action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, arena)
       break
     }
     case 'hurt':
@@ -123,16 +124,15 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
 function raise(run: Run, aim: Vec) {
   const h = run.hero
   h.facing = Math.atan2(aim.x, aim.z)
-  const gun = gunOf(h.loadout)
-  // A catalyst is raised like an empty gun until there are spells to cast.
-  const live = !!gun && h.ammo >= gun.cost
+  const live = h.ammo >= GUNS[h.loadout.gun].cost
   h.action = { kind: 'shoot', t: 0, live }
   if (!live) emit(run, { type: 'empty', x: h.x, z: h.z })
 }
 
-function fire(run: Run, aim: Vec, arena: Arena, gun: Gun) {
+function fire(run: Run, aim: Vec, arena: Arena) {
   const h = run.hero
-  const id = h.loadout.offhand as GunId
+  const id = h.loadout.gun
+  const gun = GUNS[id]
   h.ammo -= gun.cost
   const a = h.facing + (random(run) - 0.5) * 2 * gun.spread
   const [s, c] = [Math.sin(a), Math.cos(a)]

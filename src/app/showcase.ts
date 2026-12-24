@@ -6,7 +6,7 @@ import { dist } from '../sim/math'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
-import { GUNS, type Loadout, WEAPONS } from '../sim/weapons'
+import { type Loadout, WEAPONS } from '../sim/weapons'
 
 export const DOING = { stand: 'Stand', run: 'Run', attack: 'Attack' } as const
 export type Doing = keyof typeof DOING
@@ -136,7 +136,7 @@ export class Showcase {
   }
 
   /** What the player presses: a lap of the room, or a whole chain, a few shots and a walk back to the middle. */
-  private press({ hero }: Run, { weapon, offhand }: Loadout): Input {
+  private press({ hero }: Run, { weapon }: Loadout): Input {
     const home = HOMES[this.place]
     const input: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
     if (this.doing === 'run') {
@@ -151,9 +151,9 @@ export class Showcase {
     const last = swings[swings.length - 1].time
     const chain = swings.reduce((sum, s) => sum + s.time * s.chain, 0)
     const shoot = chain + 0.8
-    const back = shoot + (offhand in GUNS ? 1.4 : 0)
+    const back = shoot + 1.4
     input.attack = this.clock < chain - last * 0.7
-    input.shoot = offhand in GUNS && this.clock > shoot && this.clock < shoot + 0.8
+    input.shoot = this.clock > shoot && this.clock < shoot + 0.8
     if (this.clock > back) input.goto = home
     if (this.clock > back + 1.2) this.clock = 0
     return input

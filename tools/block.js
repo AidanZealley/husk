@@ -1,10 +1,11 @@
 // Runs in the page. Draws a set with the game's own mesh and material, on a plain backdrop and without pixels.
 import * as THREE from 'three'
 import { HeroView } from '../src/render/hero'
+import { ARSENAL, classesOf } from '../src/render/arms'
 import { entry, outfit } from '../src/render/gear'
 
 /** How each class of arms fits its frame: the middle of it, along its length, in metres. */
-const MIDDLE = { blade: 0.8, hammer: 0.5, polearm: 0.95, sidearm: 0.15, rifle: 0.33, launcher: 0.18, catalyst: 0 }
+const MIDDLE = { sword: 0.75, heavy: 0.8, staff: 0.4, pistol: 0.12, piercer: 0.2, mortar: 0.16 }
 
 window.block = (id, neighbours, build) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 2560 })
@@ -30,29 +31,29 @@ window.block = (id, neighbours, build) => {
     g.drawImage(renderer.domElement, x, y, w, h)
   }
   const stand = (id, then) => {
-    const { look, loadout } = outfit(id)
+    const { look, arms } = outfit(id)
     const knight = new HeroView(scene)
-    knight.wear(look, loadout, build)
-    for (let i = 0; i < 240; i++) knight.pose({ x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout, safe: 0, action: { kind: 'free' } }, i / 120, 1 / 120, 2.7)
-    then(knight, loadout)
+    knight.wear(look, arms, build)
+    for (let i = 0; i < 240; i++) knight.pose({ x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout: classesOf(arms), safe: 0, action: { kind: 'free' } }, i / 120, 1 / 120, 2.7)
+    then(knight, arms)
     scene.remove(knight.figure, knight.root, knight.outline)
     for (const { mesh } of knight.ghosts) scene.remove(mesh)
   }
   const middle = new THREE.Vector3(0, 1.2, 0)
-  stand(id, (knight, loadout) => {
+  stand(id, (knight, arms) => {
     const views = [['Front', 0], ['Three-quarter', 0.7], ['Side', Math.PI / 2], ['Back', Math.PI]]
     views.forEach(([name, a], i) => { shoot(i * 600 + 2, 40, 596, 900, 2.75, a, middle, 0.25); label(name, i * 600 + 14, 28) })
     const { figure, joints } = knight
     const index = figure.geometry.attributes.skinIndex
     knight.outline.visible = false
-    ;[[joints.hand, loadout.weapon, entry(id).weaponName], [joints.gun, loadout.offhand, entry(id).offhandName]].forEach(([joint, arm, name], i) => {
+    ;[[joints.hand, ARSENAL.weapon[arms.weapon]], [joints.gun, ARSENAL.gun[arms.gun]]].forEach(([joint, { class: kind, name }], i) => {
       const bone = figure.skeleton.bones.indexOf(joint)
       const own = Array.from({ length: index.count }, (_, k) => k).filter((k) => index.getX(k) === bone)
       figure.geometry.setDrawRange(own[0], own.length)
       joint.position.set(0, 0, 0)
       joint.rotation.set(0, Math.PI / 2, 0)
-      shoot(i * 1200 + 2, 990, 1196, 440, i ? 0.72 : 0.96, 0, new THREE.Vector3(MIDDLE[arm] * 1.16, 0, 0), 0.9)
-      label(`${name ?? ''}   /   ${arm}`, i * 1200 + 14, 976)
+      shoot(i * 1200 + 2, 990, 1196, 440, i ? 0.5 : 1.05, 0, new THREE.Vector3(MIDDLE[kind] * 1.16, 0, 0), 0.9)
+      label(`${name}   /   ${kind}`, i * 1200 + 14, 976)
     })
   })
   const line = [neighbours[0], id, neighbours[1]].filter(Boolean)

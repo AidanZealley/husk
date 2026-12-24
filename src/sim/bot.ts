@@ -2,7 +2,7 @@ import { specOf, threatens } from './foes.ts'
 import { dist, random, type Vec } from './math.ts'
 import type { Arena, Input, Run } from './run.ts'
 import { steer } from './space.ts'
-import { gunOf, WEAPONS } from './weapons.ts'
+import { GUNS, WEAPONS } from './weapons.ts'
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. */
 export function makeBot(seed: number, skill: number) {
@@ -30,7 +30,7 @@ export function makeBot(seed: number, skill: number) {
     const near = live[0]
     const caster = live.find((f) => f.kind === 'acolyte' || f.kind === 'choir')
     if (!near) return input
-    const cost = gunOf(h.loadout)?.cost ?? Infinity
+    const { cost } = GUNS[h.loadout.gun]
     const target = h.ammo < cost ? null : (caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
     const { swings } = WEAPONS[h.loadout.weapon]
     const next = h.action.kind === 'swing' ? h.action.n + 1 : h.combo.t > 0 ? h.combo.next : 0

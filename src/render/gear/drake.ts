@@ -80,30 +80,6 @@ export const drake: GearSet = {
     belt(j, p.glass, p.edge, 200, 58)
   },
   cloak: { width: .22, flare: .17, length: 1.3, stiff: .1, lean: .04, weave: (u, v) => (v > .97 - .15 * Math.abs(Math.sin(u * Math.PI * 1.8)) ? null : 'cloth') },
-  arms: {
-    polearm(j, p) {
-      const { loft, sweep } = forge(j, { blade: true })
-      loft(p.body, [[-1096, 0, 0], [-1040, 32, 32], [1070, 30, 30], [1190, 54, 50]], p.edge)
-      loft(p.trim, [[946, 41, 38], [1120, 75, 52], [1280, 42, 34]], p.edge)
-      loft(p.edge, [[1080, 35, 12], [1283, 133, 19, 0, 33], [1530, 123, 17, 0, 58], [1780, 62, 9, 0, 3], [1900, 0, 0, 0, -96]], undefined, 8)
-      loft(p.trim, [[1050, 33, 28], [1290, 112, 32, 0, 28], [1540, 94, 27, 0, 47], [1780, 45, 12], [1888, 0, 0, 0, -90]], undefined, 8)
-      sweep(p.alloy, [[0, 1030, 0, 33], [-94, 1155, 0, 47], [-157, 1223, 0, 34], [-199, 1390, 0, 0]])
-    },
-    // A long throat, no thicker than a forearm, that opens into jaws.
-    launcher(j, p) {
-      const { sweep } = forge(j)
-      sweep(p.body, [[0, -107, -37, 34], [0, 50, 0, 40]])
-      sweep(p.glass, [[0, 84, -440, 0], [0, 84, -436, 46], [0, 88, -300, 70], [0, 92, 380, 64], [0, 92, 640, 56]], 12)
-      for (const z of [-250, -110, 30]) sweep(p.trim, [[0, 90, z, 82], [0, 90, z + 60, 80], [0, 90, z + 120, 66]], 10)
-      sweep(p.trim, [[0, 92, 540, 60], [0, 92, 660, 78], [0, 92, 740, 92], [0, 92, 742, 66]], 12)
-      sweep(p.bone, [[0, 92, 741, 68], [0, 92, 700, 0]], 12)
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2, [x, y] = [Math.cos(a), Math.sin(a)]
-        sweep(p.edge, [[x * 80, 92 + y * 80, 700, 13], [x * 88, 92 + y * 88, 752, 10], [x * 74, 92 + y * 74, 804, 0]], 5)
-      }
-      sweep(p.edge, [[0, 170, -200, 2], [0, 182, 0, 10], [0, 164, 420, 8], [0, 150, 600, 2]], 6)
-    },
-  },
 }
 
 /** A gold rib across one piece of the tail, bent down in the middle. */

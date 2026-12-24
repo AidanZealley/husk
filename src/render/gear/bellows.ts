@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { breath } from '../finish'
 import { box, part } from '../parts'
-import { barrel, drum, FORE, type GearSet, lame, LIMBS, shaft, SHIN, SIDES, THIGH, UPPER, wedge } from './kit'
+import { barrel, drum, FORE, type GearSet, lame, LIMBS, SHIN, SIDES, THIGH, UPPER, wedge } from './kit'
 
 /** Copper ribs along +Y with a fire behind them, from 0 up. */
 const ribs = (at: THREE.Object3D, copper: THREE.Material, fire: THREE.Material, n: number, r: number, gap: number, sides = 9) => {
@@ -87,39 +87,6 @@ export const bellows: GearSet = {
       if (v > hem) return null
       if (v > hem - 0.05) return Math.sin(u * 31) > 0.1 ? 'glow' : 'body'
       return Math.abs(Math.abs(u) - 0.8) < 0.09 ? 'bone' : 'cloth'
-    },
-  },
-
-  arms: {
-    /** Drop forge: two anvils with a bellows between them. */
-    hammer(hand, p, move) {
-      part(hand, shaft(-0.46, 1.0, 0.05, 7), p.body)
-      for (const z of [-0.36, 0.3]) part(hand, shaft(z, z + 0.2, 0.066, 7), p.cloth)
-      part(hand, barrel(0.085, 0.085, 0.09, 7), p.trim, 0, 0, -0.48)
-      part(hand, barrel(0.1, 0.075, 0.12, 7), p.trim, 0, 0, 0.98)
-      const head = move(hand, (g, { t }) => g.scale.set(1, 0.95 + 0.12 * breath(t), 1))
-      head.position.z = 1.27
-      for (let i = -1; i <= 1; i++) part(head, box(0.42, 0.055, 0.46), p.trim, 0, i * 0.115, 0)
-      part(head, box(0.34, 0.3, 0.38), p.glow)
-      for (const s of SIDES) {
-        part(head, wedge([0.42, 0.46], [0.5, 0.56], 0.16), p.alloy, 0, s * 0.27, 0, [s > 0 ? 0 : Math.PI, 0, 0])
-        part(head, wedge([0.51, 0.57], [0.47, 0.53], 0.07), p.bone, 0, s * 0.385, 0, [s > 0 ? 0 : Math.PI, 0, 0])
-      }
-    },
-    /** Clinker: a slag pot with a grip on it. */
-    launcher(gun, p, move) {
-      part(gun, box(0.08, 0.18, 0.1), p.cloth, 0, -0.16, 0, [0.3, 0, 0])
-      part(gun, barrel(0.13, 0.13, 0.34, 8), p.alloy, 0, 0.05, -0.26)
-      part(gun, barrel(0.17, 0.12, 0.07, 8), p.trim, 0, 0.05, -0.43)
-      const lung = move(gun, (g, { t }) => g.scale.set(1, 1, 0.92 + 0.16 * breath(t)))
-      lung.position.set(0, 0.05, -0.06)
-      lung.userData.limb = true
-      for (let i = 0; i < 4; i++) part(lung, barrel(0.19, 0.17, 0.05, 9), p.trim, 0, 0, i * 0.1)
-      part(lung, barrel(0.14, 0.14, 0.32, 9), p.glow, 0, 0, 0.15)
-      part(gun, barrel(0.27, 0.17, 0.36, 9), p.alloy, 0, 0.05, 0.52)
-      part(gun, barrel(0.29, 0.29, 0.06, 9), p.trim, 0, 0.05, 0.71)
-      part(gun, barrel(0.24, 0.24, 0.04, 9), p.body, 0, 0.05, 0.73)
-      part(gun, barrel(0.13, 0.13, 0.03, 9), p.glow, 0, 0.05, 0.75)
     },
   },
 }

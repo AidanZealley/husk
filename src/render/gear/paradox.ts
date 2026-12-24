@@ -152,34 +152,4 @@ export const paradox: GearSet = {
       return fray > 0 && Math.abs(Math.sin(lane * 12.9 + Math.floor(v * 22) * 78.2)) < fray * 1.25 ? null : 'glass'
     },
   },
-
-  arms: {
-    /** Both edges: a greatsword that is only steel on one side. */
-    blade(hand, p) {
-      part(hand, box(0.075, 0.09, 0.52), p.body, 0, 0, -0.1)
-      for (const z of [-0.26, -0.1, 0.06]) part(hand, box(0.085, 0.1, 0.045), p.edge, 0, 0, z)
-      part(hand, gem(0.095, 0.8, 1, 1), p.glow, 0, 0, -0.4)
-      // Steel under, light over, and the gap between them is the point.
-      part(hand, plate([[0.24, -0.04], [0.3, -0.24], [0.6, -0.2], [1.3, -0.24], [1.62, -0.2], [1.96, 0.0], [1.5, -0.045]], 0.1), p.trim)
-      part(hand, plate([[0.34, -0.26], [0.6, -0.225], [1.3, -0.27], [1.64, -0.22], [1.98, 0.0], [1.6, -0.16], [1.28, -0.2], [0.6, -0.165]], 0.065), p.bone)
-      part(hand, plate([[0.3, 0.05], [1.5, 0.05], [1.84, 0.1], [1.46, 0.24], [1.0, 0.2], [0.5, 0.24], [0.34, 0.18]], 0.06), p.glass)
-      part(hand, box(0.115, 0.06, 1.16), p.glow, 0, 0.0, 0.92)
-      // One horn of the guard is gold, and the other is not there.
-      part(hand, plate([[0.14, 0], [0.18, -0.18], [0.06, -0.42], [0.3, -0.36], [0.36, -0.14], [0.32, 0]], 0.12), p.alloy)
-      part(hand, plate([[0.14, 0.02], [0.18, 0.16], [0.08, 0.36], [0.28, 0.3], [0.34, 0.14], [0.32, 0.02]], 0.08), p.glass)
-      part(hand, gem(0.1, 1, 1, 1), p.glow, 0, 0, 0.23)
-    },
-    /** The counterpart: half a pistol, and the light it left. */
-    sidearm(gun, p, move) {
-      part(gun, box(0.08, 0.2, 0.11), p.body, 0, -0.08, -0.02, [0.3, 0, 0])
-      part(gun, plate([[-0.14, -0.02], [-0.1, 0.07], [0.56, 0.07], [0.6, 0.0], [0.42, -0.06], [0.08, -0.05]], 0.13), p.trim)
-      part(gun, plate([[0.1, -0.075], [0.42, -0.085], [0.62, -0.01], [0.4, -0.045], [0.1, -0.04]], 0.15), p.edge)
-      part(gun, plate([[-0.16, 0.12], [0.62, 0.12], [0.44, 0.23], [0.0, 0.26], [-0.28, 0.34]], 0.09), p.glass)
-      part(gun, box(0.15, 0.035, 0.62), p.glow, 0, 0.095, 0.22)
-      const sight = move(gun, (g, { t }) => { g.rotation.z = t * 2 })
-      sight.position.set(0, 0.09, 0.5)
-      part(sight, ring(0.17, 0.028, 10), p.alloy)
-      for (const s of SIDES) part(sight, gem(0.05), p.glow, s * 0.17, 0, 0)
-    },
-  },
 }

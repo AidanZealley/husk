@@ -1,5 +1,5 @@
 import { box, part } from '../parts'
-import { barrel, drum, FORE, type GearSet, gem, horn, ico, LIMBS, plate, ring, shaft, SHIN, SIDES, spike, THIGH, UPPER, wedge } from './kit'
+import { barrel, drum, FORE, type GearSet, gem, ico, LIMBS, plate, SHIN, SIDES, spike, THIGH, UPPER, wedge } from './kit'
 
 /** A flat shape facing forward, drawn as [out, up] points on the hero's left and mirrored to the right. */
 const leaf = (side: number, outline: [number, number][], thick = 0.04) => plate(outline, thick).rotateY((side * Math.PI) / 2)
@@ -77,74 +77,6 @@ export const vesper: GearSet = {
       if (near < 0.42) return 'body'
       if (near < 1) return 'glow'
       return inside < 0.06 ? 'trim' : 'bone'
-    },
-  },
-
-  arms: {
-    blade(hand, p) {
-      part(hand, shaft(-0.3, 0.2, 0.038), p.body)
-      part(hand, ico(0.075), p.bone, 0, 0, -0.34)
-      part(hand, drum(0.11, 0.07, 0.1, 7).rotateX(Math.PI / 2), p.bone, 0, 0, 0.18)
-      for (const s of SIDES) part(hand, horn([[0, s * 0.04, 0.2], [0, s * 0.24, 0.24], [0, s * 0.37, 0.46]], 0.035, 0.012), p.edge)
-      // A single wing, held by its root. The eye sits where it is widest.
-      part(hand, plate([[0.24, -0.05], [0.8, -0.13], [1.3, -0.17], [1.9, 0.12], [1.5, 0.2], [0.9, 0.15], [0.24, 0.06]], 0.05), p.bone)
-      part(hand, plate([[0.3, -0.08], [0.8, -0.17], [1.32, -0.23], [1.93, 0.12], [1.3, -0.09], [0.8, -0.06]], 0.067), p.glow)
-      part(hand, plate([[0.26, -0.02], [0.8, -0.02], [1.6, 0.1], [0.8, 0.03], [0.26, 0.02]], 0.075), p.trim)
-      part(hand, barrel(0.09, 0.09, 0.08, 8).rotateY(Math.PI / 2), p.glow, 0, 0.02, 1.2)
-      part(hand, plate([[0.34, 0.08], [0.6, 0.3], [0.98, 0.39], [0.8, 0.14]], 0.045), p.edge)
-    },
-    hammer(hand, p) {
-      part(hand, shaft(-0.45, 1.0, 0.042), p.trim)
-      part(hand, ico(0.08), p.bone, 0, 0, -0.48)
-      // A cocoon bound in silk, lit from inside.
-      part(hand, ico(0.27, 0.95, 1.72, 0.95), p.bone, 0, 0, 1.25)
-      for (const s of SIDES) {
-        part(hand, drum(0.268, 0.268, 0.055, 8), p.glow, 0, s * 0.12, 1.25)
-        part(hand, drum(0.15, 0.2, 0.1, 7), p.trim, 0, s * 0.4, 1.25, [s > 0 ? 0 : Math.PI, 0, 0])
-        part(hand, plate([[1.18, s * 0.12], [0.94, s * 0.34], [0.7, s * 0.5], [0.8, s * 0.16], [1.0, s * 0.05]], 0.05), p.edge)
-      }
-      part(hand, drum(0.275, 0.275, 0.07, 8), p.edge, 0, 0, 1.25)
-    },
-    polearm(hand, p) {
-      part(hand, shaft(-1.08, 1.1, 0.036), p.trim)
-      part(hand, ico(0.075, 0.9, 0.9, 1.3), p.bone, 0, 0, -1.1)
-      part(hand, drum(0.12, 0.07, 0.12, 7).rotateX(Math.PI / 2), p.bone, 0, 0, 1.0)
-      // A moth at rest on the shaft: the needle is its body and the edges are its wings.
-      part(hand, plate([[1.05, -0.05], [1.4, -0.07], [1.9, 0], [1.4, 0.07], [1.05, 0.05]], 0.08), p.glow)
-      for (const s of SIDES) {
-        part(hand, plate([[1.1, s * 0.04], [1.32, s * 0.4], [1.14, s * 0.55], [0.94, s * 0.4], [1.0, s * 0.06]], 0.05), p.bone)
-        part(hand, barrel(0.06, 0.06, 0.07, 7).rotateY(Math.PI / 2), p.glow, 0, s * 0.31, 1.14)
-        part(hand, plate([[0.94, s * 0.06], [0.9, s * 0.32], [0.7, s * 0.36], [0.72, s * 0.14]], 0.045), p.edge)
-      }
-    },
-
-    sidearm(gun, p) {
-      part(gun, box(0.07, 0.2, 0.09), p.trim, 0, -0.08, -0.02, [0.3, 0, 0])
-      part(gun, ico(0.11, 0.7, 0.8, 1.5), p.bone, 0, 0.06, 0.06)
-      part(gun, barrel(0.03, 0.055, 0.36), p.edge, 0, 0.06, 0.34)
-      part(gun, gem(0.05, 0.8, 0.8, 1.4), p.glow, 0, 0.06, 0.52)
-      for (const s of SIDES) part(gun, plate([[0.16, 0.06], [0.0, 0.36], [-0.28, 0.3], [-0.04, 0.06]], 0.035), p.glow, s * 0.05, 0.02, 0, [0, 0, -s * 0.5])
-    },
-    rifle(gun, p) {
-      part(gun, plate([[-0.4, -0.1], [-0.4, 0.06], [-0.05, 0.08], [-0.05, 0]], 0.07), p.trim)
-      part(gun, box(0.06, 0.18, 0.07), p.body, 0, -0.08, 0, [0.3, 0, 0])
-      part(gun, ico(0.12, 0.65, 0.75, 2), p.bone, 0, 0.06, 0.12)
-      // The tongue of a moth: a long needle that leaves the body in a coil.
-      part(gun, barrel(0.02, 0.045, 0.8), p.edge, 0, 0.05, 0.65)
-      part(gun, ring(0.115, 0.026, 12).rotateY(Math.PI / 2), p.glow, 0, 0.15, 0.4)
-      part(gun, gem(0.045, 0.8, 0.8, 1.8), p.glow, 0, 0.05, 1.02)
-      for (const s of SIDES) part(gun, plate([[0.34, 0.06], [0.16, 0.49], [-0.21, 0.43], [0.04, 0.06]], 0.035), p.glow, s * 0.04, 0.02, 0, [0, 0, -s * 0.6])
-    },
-    launcher(gun, p) {
-      part(gun, box(0.07, 0.18, 0.08), p.body, 0, -0.16, 0, [0.3, 0, 0])
-      part(gun, ico(0.21, 0.85, 0.85, 1.55), p.bone, 0, 0.05, -0.08)
-      part(gun, barrel(0.17, 0.17, 0.05, 8), p.glow, 0, 0.05, 0.1)
-      part(gun, barrel(0.13, 0.15, 0.4, 8), p.trim, 0, 0.05, 0.34)
-      part(gun, barrel(0.13, 0.13, 0.04, 8), p.glow, 0, 0.05, 0.62)
-      // A flower opens at the mouth, wider when rarer.
-      const petals = 6
-      for (let i = 0; i < petals; i++) part(gun, wedge([0.16, 0.035], [0.06, 0.02], 0.36).translate(0, 0.12, 0).rotateX(0.83).translate(0, 0.12, 0).rotateZ((i / petals) * Math.PI * 2), p.edge, 0, 0.05, 0.55)
-      for (const s of SIDES) part(gun, plate([[0.14, 0.16], [-0.04, 0.53], [-0.42, 0.49], [-0.2, 0.14]], 0.04), p.glow, s * 0.04, 0.02, 0, [0, 0, -s * 0.6])
     },
   },
 }

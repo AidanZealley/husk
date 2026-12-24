@@ -1,5 +1,5 @@
-import { type ArmId, isWeapon, type Loadout } from '../../sim/weapons'
 import type { Level } from '../temper'
+import { type Arms, FIRST_ARMS } from '../arms/catalogue'
 import { entry, offered, SET_IDS, type SetId } from './catalogue'
 import { type Armour, type Body, type GearSet, type Joints, mixPaint, type Paint } from './kit'
 import { bellows } from './bellows'
@@ -32,29 +32,15 @@ export const glowOf = (id: BuiltId) => MODELS[id].colors.glow
 export const SLOTS = ['helm', 'chest', 'cloak'] as const satisfies readonly (keyof Armour)[]
 export type Slot = (typeof SLOTS)[number]
 /**
- * What the hero looks like, kept apart from how they fight, so the best build never has to be ugly. `arms` says whose model is
- * used for each class of weapon and off-hand, so whatever the loadout is, there is always something to draw.
+ * What the hero wears, which is only looks. How they fight comes from what they carry, which is kept apart (`../arms/`).
  * `level` is how far it has been tempered (`temper.ts`), and changes the whole hero.
  */
-export type Look = Record<Slot, BuiltId> & { arms: Record<ArmId, BuiltId>; level: Level }
-export const PLAIN: Look = {
-  helm: 'warden', chest: 'warden', cloak: 'warden', level: 1,
-  arms: { blade: 'warden', hammer: 'warden', polearm: 'warden', sidearm: 'warden', rifle: 'warden', launcher: 'warden', catalyst: 'warden' },
-}
+export type Look = Record<Slot, BuiltId> & { level: Level }
+export const PLAIN: Look = { helm: 'warden', chest: 'warden', cloak: 'warden', level: 1 }
 
-/** The arms one set has a model for. */
-export const armsOf = (id: BuiltId) => Object.keys(MODELS[id].arms) as ArmId[]
-/** Takes up one weapon or off-hand, in the look of one set. */
-export const wield = (now: { look: Look; loadout: Loadout }, arm: ArmId, id: BuiltId) => ({
-  look: { ...now.look, arms: { ...now.look.arms, [arm]: id } },
-  loadout: { ...now.loadout, [isWeapon(arm) ? 'weapon' : 'offhand']: arm } as Loadout,
-})
-/** A whole set, with the weapon and off-hand made for it. */
-export function outfit(id: BuiltId, level: Level = 1): { look: Look; loadout: Loadout } {
-  const { weapon, offhand } = entry(id)
-  const arms = { ...PLAIN.arms, ...Object.fromEntries(armsOf(id).map((arm) => [arm, id])) }
-  return { look: { helm: id, chest: id, cloak: id, arms, level }, loadout: { weapon, offhand } }
-}
+/** A whole set, with the weapons that suit it. One that names none leaves the hero what they had. */
+export const outfit = (id: BuiltId, level: Level = 1, arms = FIRST_ARMS): { look: Look; arms: Arms } =>
+  ({ look: { helm: id, chest: id, cloak: id, level }, arms: entry(id).suits ?? arms })
 
 // Only geometry changes on equip. All pieces of a set can read the same paints.
 const paints = Object.fromEntries((Object.keys(MODELS) as BuiltId[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<BuiltId, Paint>
@@ -62,14 +48,10 @@ for (const p of Object.values(paints)) { cut.keep.add(p.glow) }
 const PLAIN_BODY: Body = { size: 1, broad: 1 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */
-export function dress(joints: Joints, look: Look, loadout: Loadout) {
+export function dress(joints: Joints, look: Look) {
   const { cloak } = modelOf(look.cloak)
   MODELS[look.helm].helm(joints, paints[look.helm])
   MODELS[look.chest].chest(joints, paints[look.chest])
   cloak.mantle?.(joints, paints[look.cloak])
-  for (const [arm, joint] of [[loadout.weapon, joints.hand], [loadout.offhand, joints.gun]] as const) {
-    const id = look.arms[arm]
-    modelOf(id).arms[arm]!(joint, paints[id], joints.move)
-  }
-  return { tint: glowOf(look.chest), aura: modelOf(look.chest).colors.aura, weapon: glowOf(look.arms[loadout.weapon]), cloak, dye: paints[look.cloak], body: modelOf(look.chest).body ?? PLAIN_BODY }
+  return { tint: glowOf(look.chest), aura: modelOf(look.chest).colors.aura, cloak, dye: paints[look.cloak], body: modelOf(look.chest).body ?? PLAIN_BODY }
 }

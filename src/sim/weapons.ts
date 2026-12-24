@@ -58,12 +58,13 @@ export type Gun = {
   blast?: number
 }
 
-export type WeaponId = 'blade' | 'hammer' | 'polearm'
-export type GunId = 'sidearm' | 'rifle' | 'launcher'
+/** The classes. The simulation never hears of a particular sword or gun, only of its class. */
+export type WeaponId = 'sword' | 'heavy' | 'staff'
+export type GunId = 'pistol' | 'piercer' | 'mortar'
 
 /** Quick and close. Two wide cuts, then a leaping slam that hits all around. */
-const BLADE: Weapon = {
-  name: 'Blade',
+const SWORD: Weapon = {
+  name: 'Sword',
   drift: 0.2,
   swings: [
     { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, reach: 1, damage: 1, push: 1, stop: 1, lunge: 1, blow: 'cut' },
@@ -74,21 +75,21 @@ const BLADE: Weapon = {
 
 /** How each class of weapon fights. How it moves is in `render/swings.ts` and how it looks is in `render/gear/`. */
 export const WEAPONS: Record<WeaponId, Weapon> = {
-  blade: BLADE,
-  /** Slow and huge. A haul across, a scoop that throws them, then the floor gives way. */
-  hammer: {
-    name: 'Hammer',
+  sword: SWORD,
+  /** Slow and huge, in both hands. A haul across, a rising cut that throws them, then the floor gives way. */
+  heavy: {
+    name: 'Heavy sword',
     drift: 0.12,
     steady: true,
     swings: [
-      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 0.95, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
-      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 0.95, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
+      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 1.05, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
+      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 1.05, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
       { time: 1, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
     ],
   },
-  /** Long and rhythmic. Two thrusts, a wide sweep, then a whirl that clears the ring. The point hits hardest. */
-  polearm: {
-    name: 'Polearm',
+  /** Long and rhythmic. Two thrusts, a wide sweep, then a whirl that clears the ring. The point hits hardest. Nobody can carry one until there are spells. */
+  staff: {
+    name: 'Staff',
     drift: 0.3,
     swings: [
       { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.4, stop: 0.9, lunge: 0.7, blow: 'thrust' },
@@ -99,27 +100,25 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   },
 }
 
-/** Ammo only comes back through melee hits, so every gun is a way to spend a fight's momentum. */
+/**
+ * Ammo only comes back through melee hits, so every gun is a way to spend a fight's momentum. All are held in one hand, so the
+ * heavier ones slow the hero down but never root them.
+ */
 export const GUNS: Record<GunId, Gun> = {
   /** Fired on the move, straight away, at whatever is close. */
-  sidearm: { name: 'Sidearm', gap: 1, fires: 0, cost: 1, pace: 0.65, speed: 24, life: 0.45, spread: 0.035, muzzle: 0.7, damage: 1, push: 3, stop: 0, kick: 0, pierce: 0 },
-  /** Planted, steady fire that carries across the room and through the first enemy. */
-  rifle: { name: 'Rifle', gap: 1.8, fires: 0.1, cost: 1, pace: 0.35, speed: 34, life: 0.55, spread: 0.012, muzzle: 1.4, damage: 1.5, push: 4.5, stop: 0.35, kick: 1.2, pierce: 1 },
+  pistol: { name: 'Pistol', gap: 1, fires: 0, cost: 1, pace: 0.8, speed: 24, life: 0.45, spread: 0.035, muzzle: 0.9, damage: 1, push: 3, stop: 0, kick: 0, pierce: 0 },
+  /** Steady fire that carries across the room and through the first enemy. */
+  piercer: { name: 'Piercing gun', gap: 1.8, fires: 0.1, cost: 1, pace: 0.55, speed: 34, life: 0.55, spread: 0.012, muzzle: 1.2, damage: 1.5, push: 4.5, stop: 0.35, kick: 1.2, pierce: 1 },
   /** A slow shell that drops where the player points and throws everything around it. */
-  launcher: { name: 'Launcher', gap: 6, fires: 0.22, cost: 4, pace: 0.2, speed: 0, life: 0.5, spread: 0, muzzle: 1.1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
+  mortar: { name: 'Mortar', gap: 6, fires: 0.22, cost: 4, pace: 0.35, speed: 0, life: 0.5, spread: 0, muzzle: 1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }
 
-/** What the left hand carries: a gun, or a catalyst for spells. Nothing can be cast yet, so a catalyst only looks the part. */
-export type OffhandId = GunId | 'catalyst'
-export const OFFHANDS: Record<OffhandId, { name: string }> = { ...GUNS, catalyst: { name: 'Catalyst' } }
-export type ArmId = WeaponId | OffhandId
-export const isWeapon = (id: ArmId): id is WeaponId => id in WEAPONS
-
-/** The parts of the equipment that change how the hero fights. */
-export type Loadout = { weapon: WeaponId; offhand: OffhandId }
-export const STARTER: Loadout = { weapon: 'blade', offhand: 'sidearm' }
-/** The gun in hand, if that is what the off-hand is. */
-export const gunOf = ({ offhand }: Loadout): Gun | null => (offhand === 'catalyst' ? null : GUNS[offhand])
+/**
+ * The parts of the equipment that change how the hero fights: what left click does, and what right click does. Right click only
+ * shoots so far. When it can cast, `gun` becomes a choice of a gun or a spell, and `step` has one place that asks which.
+ */
+export type Loadout = { weapon: WeaponId; gun: GunId }
+export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol' }
 
 /** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
 const STEP_IN = 0.08

@@ -86,8 +86,11 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | --- | --- | --- |
 | Run (room, hero, enemies, projectiles, drops, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
 | Profile (owned items, equipped items, looks, codex, checkpoint) | `profile.apply(event)` | Sim at room start or on equip, interface |
-| Loadout (weapon, off-hand and skills in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, renderer |
-| Look (theme worn in each slot) | Armoury, later Profile | Renderer only |
+| Classes (how each kind of weapon and gun fights) | Files in the repo: `src/sim/weapons.ts` | Sim, animation, sound |
+| Weapons and guns (name, class, paints, glow, shape) | Files in the repo: `src/render/arms/` | Renderer, interface |
+| Arms (which weapon and which gun the hero carries) | Armoury, later Profile | Renderer, and `classesOf`, which gives the sim its loadout |
+| Loadout (the class of each, and skills in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, animation |
+| Look (set worn in each armour slot, and temper) | Armoury, later Profile | Renderer only |
 | Input for this step | Input module: keyboard and mouse, or controller | Sim |
 | Saved copy in browser storage | Save module, a snapshot of Profile | Loaded once at start |
 | Content (items, enemies, rooms) | Files in the repo | Everything |
@@ -99,7 +102,9 @@ Must always hold:
 2. The simulation never imports rendering, sound or browser code.
 3. A pickup or room clear is one Profile event, saved as one write, so an item can never be half-owned or duplicated.
 4. Game state is one explicit value: `title`, `hub`, `diving`, `dead`. Not a set of flags.
-5. Only one tab may play a save at a time, enforced with the browser's Web Locks.
+5. The simulation never hears of a particular weapon, only of its class. The loadout is always worked out from the arms, never picked or saved.
+6. A look never names a weapon. A set may name arms that suit it, which is only a suggestion.
+7. Only one tab may play a save at a time, enforced with the browser's Web Locks.
 
 Stack: TypeScript, Three.js, Vite. No game engine and no physics library, since circles and room edges are enough.
 

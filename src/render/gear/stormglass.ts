@@ -1,11 +1,7 @@
 import * as THREE from 'three'
 import { box, part } from '../parts'
-import { ball, barrel, drum, FORE, type GearSet, gem, horn, lame, LIMBS, loose, type Paint, plate, ring, shaft, SHIN, shell, SIDES, spike, THIGH, UPPER, wedge } from './kit'
+import { ball, barrel, drum, FORE, type GearSet, gem, horn, lame, LIMBS, loose, type Paint, ring, SHIN, shell, SIDES, spike, THIGH, UPPER, wedge } from './kit'
 
-/** A stack of porcelain discs, like the ones that hold a power line off its mast. */
-const insulator = (at: THREE.Object3D, p: Paint, y: number, r: number, n = 3) => {
-  for (let i = 0; i < n; i++) part(at, drum(r * (0.72 - i * 0.14), r * (1 - i * 0.16), 0.045, 9), i % 2 ? p.alloy : p.bone, 0, y + i * 0.06, 0)
-}
 /** A crooked spark along points. */
 const spark = (at: THREE.Object3D, p: Paint, path: [number, number, number][]) => part(at, horn(path, 0.03, 0.008, 3), p.spark)
 
@@ -110,40 +106,6 @@ export const stormglass: GearSet = {
       if (v > 0.1 && Math.abs(u - main) < 0.075) return 'glow'
       if (Math.abs(u - limb) < 0.05 || Math.abs(u - twig) < 0.05) return 'glow'
       return 'cloth'
-    },
-  },
-
-  arms: {
-    /** Groundfall: a lightning rod with the strike still in it. */
-    polearm(hand, p, move) {
-      part(hand, shaft(-1.08, 1.06, 0.04, 6), p.trim)
-      for (const z of [-0.95, -0.35, 0.3, 0.84]) part(hand, barrel(0.065, 0.065, 0.07, 7), p.edge, 0, 0, z)
-      part(hand, barrel(0.02, 0.085, 0.16, 7).rotateY(Math.PI), p.alloy, 0, 0, -1.14)
-      for (const [i, z] of [0.96, 1.03].entries()) part(hand, barrel(0.1 + i * 0.02, 0.07 + i * 0.02, 0.05, 9), p.bone, 0, 0, z)
-      // Two dark prongs, open in the middle, with the strike held between them.
-      for (const s of SIDES) {
-        part(hand, plate([[1.02, s * 0.04], [1.14, s * 0.27], [1.42, s * 0.33], [1.86, s * 0.16], [1.5, s * 0.2], [1.26, s * 0.16], [1.14, s * 0.03]], 0.08), p.trim)
-        part(hand, plate([[1.16, s * 0.285], [1.42, s * 0.36], [1.88, s * 0.16], [1.44, s * 0.3]], 0.055), p.edge)
-      }
-      const heart = move(hand, (g, { t }) => g.rotation.set(0, 0, t * 2.2))
-      heart.position.z = 1.38
-      part(heart, gem(0.075, 1, 1, 2), p.glow)
-      spark(hand, p, [[0, 0.18, 1.72], [0.03, 0.05, 1.6], [0, 0.1, 1.5], [0, 0, 1.4]])
-      spark(hand, p, [[0, -0.18, 1.72], [-0.03, -0.08, 1.64], [0, -0.1, 1.5], [0, 0, 1.4]])
-    },
-    /** Caught storm: a jar of weather, with its own two orbits. */
-    catalyst(palm, p, move) {
-      part(palm, drum(0.12, 0.07, 0.06, 9), p.trim, 0, -0.02, 0)
-      part(palm, drum(0.135, 0.135, 0.035, 9), p.edge, 0, 0.02, 0)
-      part(palm, ball(0.17), p.glass, 0, 0.17, 0)
-      insulator(palm, p, 0.35, 0.09, 2)
-      part(palm, spike(0.025, 0.14, 5), p.alloy, 0, 0.51, 0)
-      for (const s of SIDES) {
-        const hoop = move(palm, (g, { t }) => g.rotation.set(s * 0.6, s * t * 1.9, 0.4 * Math.sin(t)))
-        hoop.position.y = 0.17
-        part(hoop, ring(s > 0 ? 0.25 : 0.3, 0.02, 16), s > 0 ? p.edge : p.alloy)
-        part(hoop, gem(0.04), p.glow, s > 0 ? 0.25 : 0.3, 0, 0)
-      }
     },
   },
 }

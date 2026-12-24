@@ -1,6 +1,7 @@
 // Runs in the page. Sets side by side from the front and from three-quarters, without pixels.
 import * as THREE from 'three'
 import { HeroView } from '../src/render/hero'
+import { classesOf } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { cut } from '../src/render/gear/forge'
 window.detail = (line, heads) => {
@@ -19,10 +20,10 @@ window.detail = (line, heads) => {
   const camera = new THREE.OrthographicCamera(-wide / 2, wide / 2, tall / 2, -tall / 2, 0.1, 16)
   line.forEach(([id, name, sides = 0], i) => {
     cut.sides = sides
-    const { look, loadout } = outfit(id)
+    const { look, arms } = outfit(id)
     const knight = new HeroView(scene)
-    knight.wear(look, loadout, heads)
-    for (let n = 0; n < 240; n++) knight.pose({ x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout, safe: 0, action: { kind: 'free' } }, n / 120, 1 / 120, 2.7)
+    knight.wear(look, arms, heads)
+    for (let n = 0; n < 240; n++) knight.pose({ x: 0, z: 0, vx: 0, vz: 0, facing: 0, loadout: classesOf(arms), safe: 0, action: { kind: 'free' } }, n / 120, 1 / 120, 2.7)
     for (const [row, a] of [[0, 0], [1, 0.75]]) {
       camera.position.set(Math.sin(a) * 6, 1.45, Math.cos(a) * 6)
       camera.lookAt(0, 1.2, 0)

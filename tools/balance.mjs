@@ -14,7 +14,7 @@ if (isMainThread) {
   const args = process.argv.slice(2)
   const runs = Number(args.find((a) => /^\d+$/.test(a)) ?? 12)
   const pairs = args.filter((a) => a.includes('/'))
-  const names = pairs.length ? pairs : [...Object.keys(WEAPONS).map((w) => `${w}/sidearm`), ...Object.keys(GUNS).filter((g) => g !== 'sidearm').map((g) => `blade/${g}`)]
+  const names = pairs.length ? pairs : [...Object.keys(WEAPONS).map((w) => `${w}/pistol`), ...Object.keys(GUNS).filter((g) => g !== 'pistol').map((g) => `sword/${g}`)]
   const jobs = names.flatMap((name) => [0.25, 0.9].map((skill) => ({ name, skill, runs })))
   console.log('class'.padEnd(20), 'bot       median wave   pace   hurt')
   const rows = []
@@ -33,7 +33,7 @@ if (isMainThread) {
   const out = []
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
-      const run = newRun(100 + i, tune, { weapon, offhand: gun })
+      const run = newRun(100 + i, tune, { weapon, gun })
       const bot = makeBot(100 + i, skill)
       let hurt = 0
       let early = 0

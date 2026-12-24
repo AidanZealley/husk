@@ -28,7 +28,7 @@ export function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
 
 /** Blows heavy enough to knock a shield aside. */
 const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'blast', 'burst']
-/** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a rifle's shot, or the far end of a polearm. */
+/** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a piercing shot, or the far end of a staff. */
 const SOAKS = 1.2
 /** How long an enemy whose guard was broken stays helpless. */
 const BROKEN = 2.2

@@ -1,4 +1,4 @@
-import type { OffhandId, WeaponId } from '../../sim/weapons'
+import type { Arms } from '../arms/catalogue'
 
 /** Every set of gear, built or not. The armoury and the gallery both read this, and `docs/gear-ladder.md` has the reasoning. */
 
@@ -16,56 +16,52 @@ export type Entry = {
   idea: string
   /** Where it stands on the ladder. The earlier themes are looks outside it. */
   rung: { path: Path; tier: Tier } | null
-  /** The class of weapon and off-hand the set brings. */
-  weapon: WeaponId
-  offhand: OffhandId
-  /** What this weapon and off-hand are called, once they are built. */
-  weaponName?: string
-  offhandName?: string
+  /** A weapon and a gun that go well with it. Any others may be carried instead. */
+  suits?: Arms
   /** Built, but still being worked on. */
   draft?: true
 }
-const on = (path: Path) => (tier: Tier, name: string, weapon: WeaponId, offhand: OffhandId, idea: string, made: Pick<Entry, 'weaponName' | 'offhandName' | 'draft'> = {}): Entry =>
-  ({ name, idea, rung: { path, tier }, weapon, offhand, ...made })
+const on = (path: Path) => (tier: Tier, name: string, idea: string, made: Pick<Entry, 'suits' | 'draft'> = {}): Entry => ({ name, idea, rung: { path, tier }, ...made })
 const [iron, arcane, edge] = [on('iron'), on('arcane'), on('edge')]
-const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null, weapon: 'blade', offhand: 'sidearm' })
+const earlier = (name: string, idea: string, suits?: Arms): Entry => ({ name, idea, rung: null, suits })
+const own = <Id extends Arms['weapon'] & Arms['gun']>(id: Id): Arms => ({ weapon: id, gun: id })
 
 export const CATALOGUE = {
-  leather: iron(1, 'Leather', 'blade', 'sidearm', 'One black hide, boiled hard and waxed, with a war cap that hides the face.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
-  hound: iron(2, 'Hound', 'hammer', 'rifle', "A war dog's snout and collar in dark iron, with one great shoulder.", { weaponName: 'Kennel maul', offhandName: 'Long scent', draft: true }),
-  drake: iron(3, 'Drake', 'polearm', 'launcher', 'The first horns and scales of a young dragon.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
-  belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
-  piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
-  monolith: iron(6, 'Monolith', 'blade', 'launcher', 'Standing stones for shoulders, taller than the head and cut with light.'),
-  wyrm: iron(7, 'Wyrm', 'blade', 'sidearm', 'The lower jaw of a dragon-god still guards the throat. Its wings hang in tatters.', { weaponName: 'Oathbreaker', offhandName: 'Spur', draft: true }),
+  leather: iron(1, 'Leather', 'One black hide, boiled hard and waxed, with a war cap that hides the face.', { suits: { weapon: 'worn', gun: 'old' }, draft: true }),
+  hound: iron(2, 'Hound', "A war dog's snout and collar in dark iron, with one great shoulder.", { suits: { weapon: 'houndstooth', gun: 'scent' }, draft: true }),
+  drake: iron(3, 'Drake', 'The first horns and scales of a young dragon.', { suits: { weapon: 'hookfang', gun: 'firedrake' }, draft: true }),
+  belfry: iron(4, 'Belfry', 'Bells for a helm and shoulders, with clappers hanging inside.'),
+  piston: iron(5, 'Piston', 'One huge hydraulic arm, with rams that travel as you move.'),
+  monolith: iron(6, 'Monolith', 'Standing stones for shoulders, taller than the head and cut with light.'),
+  wyrm: iron(7, 'Wyrm', 'The lower jaw of a dragon-god still guards the throat. Its wings hang in tatters.', { suits: { weapon: 'oathbreaker', gun: 'spur' }, draft: true }),
 
-  tarpaulin: arcane(1, 'Tarpaulin', 'polearm', 'catalyst', 'A waxed sheet for a hood, and copper wire twisted into charms.'),
-  inkwell: arcane(2, 'Inkwell', 'polearm', 'catalyst', "A scribe's layered coat, hung with long paper strips."),
-  censer: arcane(3, 'Censer', 'polearm', 'catalyst', 'A tall split mitre, and smoking lamps that swing at the waist.'),
-  astrolabe: arcane(4, 'Astrolabe', 'polearm', 'catalyst', 'A broad disc collar with sliding rules and star marks.'),
-  stormglass: arcane(5, 'Stormglass', 'polearm', 'catalyst', 'Glass domes on the shoulders, with lightning trapped inside.', { weaponName: 'Groundfall', offhandName: 'Caught storm', draft: true }),
-  cathode: arcane(6, 'Cathode', 'polearm', 'catalyst', 'A blank screen for a face, and veils of scanlines that weigh nothing.'),
-  eventide: arcane(7, 'Eventide', 'polearm', 'catalyst', 'A dark disc that swallows light, and robes that fray into stars.'),
+  tarpaulin: arcane(1, 'Tarpaulin', 'A waxed sheet for a hood, and copper wire twisted into charms.'),
+  inkwell: arcane(2, 'Inkwell', "A scribe's layered coat, hung with long paper strips."),
+  censer: arcane(3, 'Censer', 'A tall split mitre, and smoking lamps that swing at the waist.'),
+  astrolabe: arcane(4, 'Astrolabe', 'A broad disc collar with sliding rules and star marks.'),
+  stormglass: arcane(5, 'Stormglass', 'Glass domes on the shoulders, with lightning trapped inside.', { draft: true }),
+  cathode: arcane(6, 'Cathode', 'A blank screen for a face, and veils of scanlines that weigh nothing.'),
+  eventide: arcane(7, 'Eventide', 'A dark disc that swallows light, and robes that fray into stars.'),
 
-  splint: edge(1, 'Splint', 'blade', 'sidearm', 'One arm bound in leaf springs, the other bare.'),
-  lineman: edge(2, 'Lineman', 'polearm', 'catalyst', "Cable wound round the sword arm, over a climber's harness."),
-  reed: edge(3, 'Reed', 'blade', 'sidearm', 'Organ pipes stepped down one shoulder, and a narrow slit mask.'),
-  shrike: edge(4, 'Shrike', 'polearm', 'catalyst', 'Hooked plates raked back along one side, over a long split tail.'),
-  galvan: edge(5, 'Galvan', 'blade', 'sidearm', 'Plate on one half, a bare coil frame on the other, and sparks between.'),
-  pendulum: edge(6, 'Pendulum', 'polearm', 'catalyst', 'Blades hung from a high yoke, swinging half a beat behind you.'),
-  paradox: edge(7, 'Paradox', 'blade', 'sidearm', 'A plated saint on one side and a figure of pure light on the other.', { weaponName: 'Both edges', offhandName: 'The counterpart', draft: true }),
+  splint: edge(1, 'Splint', 'One arm bound in leaf springs, the other bare.'),
+  lineman: edge(2, 'Lineman', "Cable wound round the sword arm, over a climber's harness."),
+  reed: edge(3, 'Reed', 'Organ pipes stepped down one shoulder, and a narrow slit mask.'),
+  shrike: edge(4, 'Shrike', 'Hooked plates raked back along one side, over a long split tail.'),
+  galvan: edge(5, 'Galvan', 'Plate on one half, a bare coil frame on the other, and sparks between.'),
+  pendulum: edge(6, 'Pendulum', 'Blades hung from a high yoke, swinging half a beat behind you.'),
+  paradox: edge(7, 'Paradox', 'A plated saint on one side and a figure of pure light on the other.', { suits: own('paradox'), draft: true }),
 
   /** Its place on the ladder went to Hound. */
-  bellows: { ...iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }), rung: null },
-  cinder: earlier('Cinder', 'A furnace knight with fire behind every grate.'),
-  reliquary: earlier('Reliquary', 'A walking shrine of spires and cold blue light.'),
-  verdant: earlier('Verdant', 'Old armour the forest has taken back.'),
-  null: earlier('Null', 'Smooth black ceramic with violet light in the seams.'),
-  vesper: earlier('Vesper', 'A moth knight in dusty wings.'),
-  fathom: earlier('Fathom', 'A deep-sea diver with a lure.'),
-  warden: earlier('Warden', 'A plain knight in pale steel.'),
-  courier: earlier('Courier', 'A light messenger with a long scarf.'),
-  pilgrim: earlier('Pilgrim', 'A robed wanderer with a lantern.'),
+  bellows: { ...iron(2, 'Bellows', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { draft: true }), rung: null },
+  cinder: earlier('Cinder', 'A furnace knight with fire behind every grate.', own('cinder')),
+  reliquary: earlier('Reliquary', 'A walking shrine of spires and cold blue light.', own('reliquary')),
+  verdant: earlier('Verdant', 'Old armour the forest has taken back.', own('verdant')),
+  null: earlier('Null', 'Smooth black ceramic with violet light in the seams.', own('null')),
+  vesper: earlier('Vesper', 'A moth knight in dusty wings.', own('vesper')),
+  fathom: earlier('Fathom', 'A deep-sea diver with a lure.', own('fathom')),
+  warden: earlier('Warden', 'A plain knight in pale steel.', own('warden')),
+  courier: earlier('Courier', 'A light messenger with a long scarf.', own('courier')),
+  pilgrim: earlier('Pilgrim', 'A robed wanderer with a lantern.', own('pilgrim')),
 } satisfies Record<string, Entry>
 export type SetId = keyof typeof CATALOGUE
 /** The same data, for code that only knows it has some set. */

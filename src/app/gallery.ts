@@ -1,9 +1,10 @@
 import '@fontsource/jersey-10/latin.css'
-import { armsOf, built, BUILT, CATALOGUE, entry, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId } from '../render/gear'
+import { ARSENAL, type Arms, classesOf } from '../render/arms'
+import { built, BUILT, CATALOGUE, entry, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId } from '../render/gear'
 import { type Level, LEVELS, TEMPER, TOP } from '../render/temper'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
-import { isWeapon, type Loadout, OFFHANDS, type OffhandId, WEAPONS, type WeaponId } from '../sim/weapons'
+import { GUNS, WEAPONS } from '../sim/weapons'
 import type { ArenaId } from '../sim/arenas'
 import { $, ARENA_NAMES, buildSlider, el, post, stale } from './page'
 import { loadSettings, saveSettings } from './settings'
@@ -13,7 +14,7 @@ import { type Doing, DOING, PIECES, Showcase } from './showcase'
  * The gear gallery, made for a phone. Everything it lists comes from the catalogue, so a new set appears here as soon as it is built.
  * `show` is the only writer of what is on show, and `paint` is the only thing that turns it into the page.
  */
-type Shown = { id: SetId; place: ArenaId; doing: Doing; close: boolean; level: Level; /** Saved with the game's settings, so it is the same body in both. */ build: number; /** Only for themes that come in every class. */ hands: Loadout }
+type Shown = { id: SetId; place: ArenaId; doing: Doing; close: boolean; level: Level; /** Saved with the game's settings, so it is the same body in both. */ build: number }
 const REACTIONS = { love: 'Love', fine: 'Fine', drop: 'Drop' } as const
 type Reaction = keyof typeof REACTIONS
 
@@ -25,7 +26,7 @@ let sent: Partial<Record<SetId, Reaction>> = {}
 try { sent = JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { /* start with none */ }
 
 async function react(id: SetId, reaction: Reaction | undefined, text = '') {
-  const ok = await post({ kind: 'gear', set: id, reaction, text, level: shown.level, heads: shown.build, place: shown.place, doing: shown.doing, close: shown.close, loadout: hands() })
+  const ok = await post({ kind: 'gear', set: id, reaction, text, level: shown.level, heads: shown.build, place: shown.place, doing: shown.doing, close: shown.close, arms: hands() })
   if (ok && reaction) {
     sent[id] = reaction
     try { localStorage.setItem(KEY, JSON.stringify(sent)) } catch { /* private window: marks last for this visit */ }
@@ -43,9 +44,9 @@ const asked = () => { const id = location.hash.slice(1); return id in CATALOGUE 
 /** Opens on the newest thing there is to judge: the first made set without a reaction, with the ladder before the earlier themes. */
 const first = () => asked() ?? SET_IDS.find((id) => built(id) && !sent[id]) ?? SET_IDS.find(built)!
 
-let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, level: 1, build: loadSettings().build, hands: outfit(BUILT[0]).loadout }
-/** What the hero carries: the set's own pair, or the chosen classes for a theme that has them all. */
-const hands = (): Loadout => (entry(shown.id).rung && built(shown.id) ? outfit(shown.id).loadout : shown.hands)
+let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, level: 1, build: loadSettings().build }
+/** What the hero carries: whatever suits the set, or the first sword and pistol. */
+const hands = (): Arms => outfit(built(shown.id) ? shown.id : BUILT[0]).arms
 
 function show(change: Partial<Shown>) {
   const was = shown
@@ -125,16 +126,9 @@ function paint(moved = false) {
   less.disabled = level === 1
   more.disabled = level === TOP
 
-  const held = hands()
-  // A theme from before the ladder comes in several classes. A set on it has one weapon and one off-hand.
-  const spare = made && !rung ? armsOf(id) : []
-  const named = <K extends string>(ids: K[], all: Record<K, { name: string }>) => Object.fromEntries(ids.map((k) => [k, all[k].name])) as Record<K, string>
-  choices('#weapons', named<WeaponId>(spare.filter(isWeapon), WEAPONS), held.weapon, (weapon) => show({ hands: { ...held, weapon } }))
-  choices('#offhands', named(spare.filter((a): a is OffhandId => !isWeapon(a)), OFFHANDS), held.offhand, (offhand) => show({ hands: { ...held, offhand } }))
-  const { weapon, offhand } = made ? held : entry(id)
-  const { weaponName, offhandName } = entry(id)
-  const own = (name: string | undefined, kind: string) => (name ? `${name} (${kind.toLowerCase()})` : kind)
-  const pieces = { Weapon: own(weaponName, WEAPONS[weapon].name), 'Off-hand': own(offhandName, OFFHANDS[offhand].name) + (offhand === 'catalyst' ? '. Cannot be cast yet' : '') }
+  const { suits } = entry(id)
+  const [weapon, gun] = suits ? [ARSENAL.weapon[suits.weapon], ARSENAL.gun[suits.gun]] : []
+  const pieces = weapon && gun ? { 'Suits it': `${weapon.name} (${WEAPONS[weapon.class].name.toLowerCase()}) and ${gun.name} (${GUNS[gun.class].name.toLowerCase()})` } : {}
   $('#pieces').replaceChildren(...Object.entries(pieces).map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))))
   verdict()
 }
@@ -253,13 +247,13 @@ function tick(now: number) {
 function draw(dt: number) {
   const { id, close, level, build } = shown
   if (!stage || building || !built(id)) return
-  const loadout = hands()
-  const { run, events } = hero.play(dt, loadout)
+  const arms = hands()
+  const { run, events } = hero.play(dt, classesOf(arms))
   const view = hero.view(close)
   // In play the camera trails a little. Here the hero is all there is to see, so it never leaves them.
   stage.focus.copy(view.at)
   stage.show(events)
-  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, level).look, build, warning: 1, shake: 0.3, reach: REACH, view })
+  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, level).look, arms, build, warning: 1, shake: 0.3, reach: REACH, view })
 }
 const REACH = 2.9
 /** Matches the picture's fineness to its size on the page. */

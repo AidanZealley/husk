@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
 import { FOES } from '../sim/foes'
 import type { Run, RunEvent } from '../sim/run'
-import { type GunId, GUNS, STARTER } from '../sim/weapons'
+import { type GunId, GUNS } from '../sim/weapons'
+import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { Crowd, type Moment } from './crowd'
 import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
@@ -10,13 +11,13 @@ import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Pipeline, PLAY_HEIGHT } from './pipeline'
 import { mix } from './rig'
-import { HOLDS } from './swings'
+import { MUZZLE } from './swings'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
 type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
 /** How each gun's shot stretches the same plain bolt. */
-const SHELL: Record<GunId, THREE.Vector3> = { sidearm: new THREE.Vector3(1, 1, 1), rifle: new THREE.Vector3(0.9, 0.9, 2.4), launcher: new THREE.Vector3(3, 3, 0.55) }
+const SHELL: Record<GunId, THREE.Vector3> = { pistol: new THREE.Vector3(1, 1, 1), piercer: new THREE.Vector3(0.9, 0.9, 2.4), mortar: new THREE.Vector3(3, 3, 0.55) }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
@@ -51,7 +52,7 @@ export class Stage {
   /** A ring under the hero, over everything else on the floor, so a glance always finds them. */
   private mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private look = PLAIN
-  private wields = STARTER
+  private arms = FIRST_ARMS
 
   /** With `later`, nothing is compiled or drawn yet, so that `pipe.compile` can do it without a pause. */
   constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void, later = false) {
@@ -164,7 +165,7 @@ export class Stage {
 
   show(events: RunEvent[]) {
     const { foe } = this.world
-    const [edge, bolt] = [glowOf(this.look.arms[this.wields.weapon]), glowOf(this.look.arms[this.wields.offhand])]
+    const { weapon: edge, gun: bolt } = glowsOf(this.arms)
     for (const e of events) {
       if (e.type === 'block' || e.type === 'break') {
         // White sparks thrown back off the shield, on the side it was struck from.
@@ -231,8 +232,8 @@ export class Stage {
         this.burst(e.x, 0.2, e.z, 18, this.world.dust, 5, 0, 0, 0.22)
         this.light(e.x, e.z, bolt, 36)
         this.jolt(0.3)
-      } else if (e.type === 'sweep' && e.weapon === 'hammer') {
-        // The head is close enough to the floor to drag the dust along.
+      } else if (e.type === 'sweep' && e.weapon === 'heavy') {
+        // The point is close enough to the floor to drag the dust along.
         this.burst(e.x + Math.sin(e.facing) * 1.6, 0.12, e.z + Math.cos(e.facing) * 1.6, 12, this.world.dust, 3.4, Math.sin(e.facing) * 0.5, Math.cos(e.facing) * 0.5, 0.18)
       } else if (e.type === 'strike' && e.foe === 'brute') {
         this.ring(e.x, e.z, 3.6, foe.glow)
@@ -260,11 +261,10 @@ export class Stage {
       }
       else if (e.type === 'shot') {
         const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)]
-        const { muzzle } = HOLDS[e.gun]
         // Bigger guns flash wider, throw more out ahead and shove the view back.
-        const size = { sidearm: 0, rifle: 1, launcher: 2 }[e.gun]
-        this.burst(e.x, muzzle, e.z, 2 + size * size * 2, bolt, 2 + size, dx * size * 0.8, dz * size * 0.8, 0.1 + size * 0.02)
-        if (size) this.next(this.slashes, e.x, muzzle, e.z, 0.3 + size * 0.25, bolt, Math.atan2(-(dx + dz) * 0.55, dx - dz))
+        const size = { pistol: 0, piercer: 1, mortar: 2 }[e.gun]
+        this.burst(e.x, MUZZLE, e.z, 2 + size * size * 2, bolt, 2 + size, dx * size * 0.8, dz * size * 0.8, 0.1 + size * 0.02)
+        if (size) this.next(this.slashes, e.x, MUZZLE, e.z, 0.3 + size * 0.25, bolt, Math.atan2(-(dx + dz) * 0.55, dx - dz))
         if (size === 2) this.burst(e.x - dx * 2, 1.2, e.z - dz * 2, 10, this.world.dust, 3, -dx, -dz, 0.18)
         this.light(e.x, e.z, bolt, 12 + size * 7)
         this.jolt(0.03 + size * 0.05)
@@ -284,7 +284,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; build: number; warning: number; shake: number; reach: number; view?: View }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; arms: Arms; build: number; warning: number; shake: number; reach: number; view?: View }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -294,9 +294,9 @@ export class Stage {
     this.mark.visible = hero.action.kind !== 'dead'
     this.mark.material.uniforms.c.value.set(glowOf(opts.look.chest))
     this.look = opts.look
-    this.wields = hero.loadout
-    const bolt = glowOf(opts.look.arms[hero.loadout.offhand])
-    this.hero.wear(opts.look, hero.loadout, opts.build)
+    this.arms = opts.arms
+    const bolt = glowsOf(opts.arms).gun
+    this.hero.wear(opts.look, opts.arms, opts.build)
     this.bolts.material.color.set(bolt).multiplyScalar(3)
     this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach)
 
@@ -328,12 +328,12 @@ export class Stage {
     }
     fill(this.bolts, run.shots.filter((s) => s.from !== 'foe'), (s) => {
       const gun = s.from as GunId
-      const at = new THREE.Vector3(s.x, HOLDS[gun].muzzle, s.z)
+      const at = new THREE.Vector3(s.x, MUZZLE, s.z)
       q.setFromAxisAngle(up, Math.atan2(s.vx, s.vz))
       if (GUNS[gun].blast) {
         // A lob always lands as its time runs out, so the arc can be read from what is left.
         const k = 1 - s.life / GUNS[gun].life
-        at.y = HOLDS[gun].muzzle * (1 - k) + 7 * k * (1 - k)
+        at.y = MUZZLE * (1 - k) + 7 * k * (1 - k)
         q.multiply(spin.setFromAxisAngle(right, k * 9))
         if (dt) this.burst(at.x, at.y, at.z, 1, bolt, 0.6, 0, 0, 0.14)
       }
