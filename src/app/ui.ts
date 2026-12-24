@@ -34,6 +34,7 @@ export class UI {
     this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
+    this.choice<Settings['combat']>('#combat', [['now', 'Now'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.combat, (v) => { settings.combat = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()

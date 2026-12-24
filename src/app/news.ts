@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',
   'There is a way down in the open zone now, if you spot it. It drops you into a small, hard dungeon with a prize at the end. The sign tells you what sort of prize and how hard, never which piece. Fall in there and the dive is over, but you keep everything you found.',
   'Closing the page in the zone keeps what you have beaten. Only a fight you had not finished starts again.',
   'You find gear now. The last enemy of a fight may drop a piece, and running over it is enough. A copy of something you own makes it stronger. Everything is saved the moment you pick it up.',
