@@ -21,14 +21,14 @@ const known = <K extends string, V extends string>(base: Record<K, V>, saved: Pa
  * ran from 0 to 9. `level` has a name of its own, so nothing is ever converted twice.
  */
 type Before = { weapon?: string; gun?: string; weaponRank?: number; gunRank?: number; temper?: number }
-function readLook(s: Partial<Look> & Before = {}): Look {
-  const arms = s.arms ?? Object.fromEntries((Object.keys(PLAIN.arms) as ArmId[]).map((id) => [id, isWeapon(id) ? s.weapon : s.gun]))
+function readLook(s: Partial<Look> & Before = {}, plain: Look): Look {
+  const arms = s.arms ?? Object.fromEntries((Object.keys(plain.arms) as ArmId[]).map((id) => [id, isWeapon(id) ? s.weapon : s.gun]))
   const before = fromScaleOfTen(s.temper ?? [0, 4, 7][Math.max(s.weaponRank ?? 0, s.gunRank ?? 0)])
-  const { helm, chest, cloak } = PLAIN
+  const { helm, chest, cloak } = plain
   return {
     ...known({ helm, chest, cloak }, s as Record<string, string>, built),
     // A set of the ladder makes only one weapon and one off-hand, so being a real set is not enough.
-    arms: known(PLAIN.arms, arms, (id, arm) => built(id) && armsOf(id).includes(arm)),
+    arms: known(plain.arms, arms, (id, arm) => built(id) && armsOf(id).includes(arm)),
     level: LEVELS.includes(s.level as Level) ? s.level! : before,
   }
 }
@@ -39,7 +39,7 @@ export function loadSettings(): Settings {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     return {
       ...d, ...s, tune: { ...d.tune, ...s.tune },
-      look: readLook(s.look),
+      look: readLook(s.look, d.look),
       loadout: {
         weapon: s.loadout?.weapon in WEAPONS ? s.loadout.weapon : d.loadout.weapon,
         offhand: [s.loadout?.offhand, s.loadout?.gun].find((id) => id in OFFHANDS) ?? d.loadout.offhand,
