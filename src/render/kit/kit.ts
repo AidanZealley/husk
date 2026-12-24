@@ -45,13 +45,13 @@ export class Kit {
     const upright = !turn[0] && !turn[2]
     let least = Infinity
     let [over, top] = [false, -Infinity]
-    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of [-1, 1]) {
+    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of upright ? [1] : [-1, 1]) {
       V.set((a * w) / 2, (c * h) / 2, (b * d) / 2).applyQuaternion(Q)
       const [px, py, pz] = [V.x + x, V.y + y, V.z + z]
       top = Math.max(top, py)
       // Upright boxes are measured at their top, and tilted ones all over.
-      if (layer !== 'slab' && (c > 0 || !upright)) least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py))
-      over ||= this.overFloor(px, pz)
+      if (layer !== 'slab') least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py))
+      if (layer !== 'slab') over ||= this.overFloor(px, pz)
     }
     let fits = layer === 'slab' ? top <= FLAT : !over
     if (fits && layer !== 'slab') {
@@ -72,7 +72,7 @@ export class Kit {
   /** Whether a point is further out over floor than stone may lean. */
   overFloor(x: number, z: number) {
     const s = SKIRT + 0.01
-    for (const a of [0, -s, s]) for (const b of [0, -s, s]) if (!this.land.isFloor(x + a, z + b)) return false
+    for (let a = -s; a <= s; a += s) for (let b = -s; b <= s; b += s) if (!this.land.isFloor(x + a, z + b)) return false
     return true
   }
 

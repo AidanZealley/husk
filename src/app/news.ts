@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The whole Crypt is built now. Every part of the zone has something of its own, from an ossuary to a flooded stair, so you can tell where you are. The dungeon under it is darker, and going down no longer makes you wait. Fires still show the way out from anywhere.',
   'Two new quick sword swings, each with its own way of standing ready. Pick A or B under Sword feel in the options, and say which you like.',
   'Three new directions for the sound of combat, A, B and C. Pick one under Combat sound in the options, and say which hits hardest.',
   'There is a way down in the open zone now, if you spot it. It drops you into a small, hard dungeon with a prize at the end. The sign tells you what sort of prize and how hard, never which piece. Fall in there and the dive is over, but you keep everything you found.',

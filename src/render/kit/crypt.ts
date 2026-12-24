@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { isOpen, type Plan } from '../../sim/area'
+import { type Area, isOpen, type Plan } from '../../sim/area'
 import { candles } from '../foes/dress'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
@@ -7,7 +7,7 @@ import { PLAY_HEIGHT, UNREFLECTED } from '../pipeline'
 import { lightOf, PitMark } from '../pit'
 import { Fog } from '../fog'
 import type { World } from '../worlds'
-import { type Beam, type Layer, LAYERS } from './kit'
+import { type Beam, type Kit, type Layer, LAYERS } from './kit'
 import { Lamps } from './lamps'
 import { lay } from './lay'
 import { LANTERN, POST } from './parts'
@@ -23,6 +23,17 @@ const MOONSHINE = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 /** How far from the middle of the view the moon casts shadows. */
 const REACH = 22
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
+
+/** An area always comes out the same, so coming back to one costs nothing. */
+const laid = new WeakMap<Area, { kit: Kit; all: Patch[] }>()
+function dressed(area: Area) {
+  const had = laid.get(area)
+  if (had) return had
+  const kit = lay(area)
+  const made = { kit, all: patches(kit.pieces) }
+  laid.set(area, made)
+  return made
+}
 
 /** A box without the three sides the camera never sees, which halves what every pass has to draw. */
 function openBox() {
@@ -168,8 +179,8 @@ export const crypt: World = {
           const plan: Plan = area.shape
           fog.enter(plan, opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
-          const kit = lay(area)
-          all = patches(kit.pieces)
+          const { kit, all: pieces } = dressed(area)
+          all = pieces
           const { worn } = kit.land
           chart(uWorn, worn.data, worn.cols, worn.rows)
           chart(uWet, kit.wet, plan.cols, plan.rows)

@@ -295,21 +295,20 @@ async function dives() {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
-      /** The zone and the rooms below it are each a world of their own, whose shaders are made as it loads behind the fade. That is not play. */
-      const loaded = async (before) => { await drawn(); await drawn(); window.links = before }
+      // Its world loads behind the fade, which is not play. The zone and the dungeon under it share one.
       const before = window.links
       await husk.dive(id, 1, true)
-      await loaded(before)
+      await drawn(); await drawn()
+      window.links = before
       const seen = []
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.hero.hp = Math.max(80, run.hero.hp)
-        // The page draws by itself too, so a change of world may come from either.
-        const [before, { world }, from] = [window.links, run.area, performance.now()]
+        const from = performance.now()
         husk.advance(120)
         await drawn()
-        if (husk.run().area.world !== world) { window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]; await loaded(before) }
+        if (id === 'zone' && husk.run().area !== run.area) window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]
       }
       return seen
     }, id)
@@ -318,7 +317,7 @@ async function dives() {
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
-  ok('no shader is made during a dive', (await get(() => window.links)) === 0, `${await get(() => window.links)} in play. Changing worlds took ${await get(() => window.loads?.join(' and '))} ms`)
+  ok('no shader is made during a dive', (await get(() => window.links)) === 0, `${await get(() => window.links)} in play. Going down, through and back up took ${await get(() => window.loads?.join(', '))} ms`)
   await page.fill('#verdict', 'smoke verdict')
   await page.click('#done form button')
   await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))

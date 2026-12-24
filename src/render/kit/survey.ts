@@ -41,16 +41,16 @@ export function survey(area: Area) {
     let far = 0
     if (isFloor(x, z)) {
       // Nobody can stand on the strip along the foot of a wall, so stone may hide that, less what it already leans out behind its wall.
-      let out = 0
-      while (out < SKIRT && isFloor(x + out, z) && isFloor(x, z + out)) out += 0.02
+      const [i, j] = [Math.floor(u), Math.floor(v)]
+      const out = Math.min(floor(i + 1, j) ? Infinity : (i + 1 - u) * CELL, floor(i, j + 1) ? Infinity : (j + 1 - v) * CELL)
       far = (out < SKIRT ? SKIRT + 0.02 - out : SKIRT + 0.02) / CELL
       u -= far
       v -= far
     }
     while (far * CELL * Math.SQRT2 * RISE < HIGHEST) {
-      if (floor(Math.floor(u - 1e-6), Math.floor(v - 1e-6))) return LOW + far * CELL * Math.SQRT2 * RISE
-      const [fu, fv] = [u - Math.floor(u - 1e-6), v - Math.floor(v - 1e-6)]
-      const by = Math.max(1e-4, Math.min(fu, fv))
+      const [i, j] = [Math.floor(u - 1e-6), Math.floor(v - 1e-6)]
+      if (floor(i, j)) return LOW + far * CELL * Math.SQRT2 * RISE
+      const by = Math.max(1e-4, Math.min(u - i, v - j))
       u -= by
       v -= by
       far += by
@@ -210,18 +210,25 @@ export type Worn = { cols: number; rows: number; data: Uint8Array; at(x: number,
 function wear(plan: Plan, ways: Vec[][], isFloor: (x: number, z: number) => boolean): Worn {
   const [cols, rows] = [plan.cols * CELL * FINE, plan.rows * CELL * FINE]
   const data = new Uint8Array(cols * rows)
-  const clear = (x: number, z: number) => [-ELBOW, 0, ELBOW].every((a) => [-ELBOW, 0, ELBOW].every((b) => isFloor(x + a, z + b)))
+  const clear = (x: number, z: number) => {
+    for (let a = -ELBOW; a <= ELBOW; a += ELBOW) for (let b = -ELBOW; b <= ELBOW; b += ELBOW) if (!isFloor(x + a, z + b)) return false
+    return true
+  }
   /** Slow waves that never line up, from -1 to 1. */
   const drift = (t: number) => (Math.sin(t) + Math.sin(t * 0.43 + 2) + Math.sin(t * 1.71 + 5) * 0.6) / 2.6
 
   ways.forEach((way, n) => {
     const often = n ? 0.75 : 1
     const line = way.map(({ x, z }) => ({ x, z }))
-    for (let r = 0; r < 90; r++) for (let i = 1; i < line.length - 1; i++) {
-      const [a, p, b] = [line[i - 1], line[i], line[i + 1]]
-      const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2]
-      // A road that begins too near a wall may still move away from it.
-      if (clear(x, z) || !clear(p.x, p.z)) line[i] = { x, z }
+    for (let r = 0, moved = true; moved && r < 90; r++) {
+      moved = false
+      for (let i = 1; i < line.length - 1; i++) {
+        const [a, p, b] = [line[i - 1], line[i], line[i + 1]]
+        const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2]
+        if (Math.abs(x - p.x) + Math.abs(z - p.z) < 0.01) continue
+        // A road that begins too near a wall may still move away from it.
+        if (clear(x, z) || !clear(p.x, p.z)) { p.x = x; p.z = z; moved = true }
+      }
     }
     for (const own of [n * 17, n * 17 + 40]) {
       let far = own
