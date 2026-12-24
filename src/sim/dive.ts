@@ -30,3 +30,7 @@ export function onward(dive: Dive, { left, hero, time, kills }: Run): Dive | nul
   if (!left?.to) return null
   return { ...dive, path: [...dive.path, left.to], hp: hero.hp, ammo: hero.ammo, time: dive.time + time, kills: dive.kills + kills }
 }
+
+/** Whether something out of a save is a dive this build can carry on with. */
+export const isDive = (d: Dive) =>
+  Object.hasOwn(DIVES, d.id) && Array.isArray(d.path) && d.path.length > 0 && d.path.every((id) => placeOf(id)) && [d.seed, d.hp, d.ammo, d.time, d.kills].every(Number.isFinite)

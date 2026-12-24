@@ -20,14 +20,16 @@ export type Entry = {
   suits?: Arms
   /** Built, but still being worked on. */
   draft?: true
+  /** Leaves the back bare. */
+  noCloak?: true
 }
-const on = (path: Path) => (tier: Tier, name: string, idea: string, made: Pick<Entry, 'suits' | 'draft'> = {}): Entry => ({ name, idea, rung: { path, tier }, ...made })
+const on = (path: Path) => (tier: Tier, name: string, idea: string, made: Pick<Entry, 'suits' | 'draft' | 'noCloak'> = {}): Entry => ({ name, idea, rung: { path, tier }, ...made })
 const [iron, arcane, edge] = [on('iron'), on('arcane'), on('edge')]
 const earlier = (name: string, idea: string, suits?: Arms): Entry => ({ name, idea, rung: null, suits })
 const own = <Id extends Arms['weapon'] & Arms['gun']>(id: Id): Arms => ({ weapon: id, gun: id })
 
 export const CATALOGUE = {
-  leather: iron(1, 'Leather', 'One hide, boiled hard and waxed, and held together by a pale strap.', { suits: { weapon: 'worn', gun: 'old' }, draft: true }),
+  leather: iron(1, 'Leather', 'One hide, boiled hard and waxed, and held together by a pale strap.', { suits: { weapon: 'worn', gun: 'old' }, draft: true, noCloak: true }),
   hound: iron(2, 'Hound', "A whole wolf's head in brown iron, over tawny hide and one great shoulder.", { suits: { weapon: 'houndstooth', gun: 'scent' }, draft: true }),
   drake: iron(3, 'Drake', 'A young dragon worn whole, with its pale belly down the front.', { suits: { weapon: 'hookfang', gun: 'firedrake' }, draft: true }),
   belfry: iron(4, 'Belfry', 'Bells for a helm and shoulders, with clappers hanging inside.'),
@@ -66,7 +68,19 @@ export const CATALOGUE = {
 export type SetId = keyof typeof CATALOGUE
 /** The same data, for code that only knows it has some set. */
 export const entry = (id: SetId): Entry => CATALOGUE[id]
-/** `vite build --mode preview` offers only the sets cut for the hero's new body, so that Aidan can judge them on their own. */
-export const PREVIEW = import.meta.env.MODE === 'preview'
-export const offered = (id: SetId) => !PREVIEW || ['leather', 'hound', 'drake', 'wyrm'].includes(id)
+/**
+ * The sets that have a model in `index.ts`, which the compiler holds to these lists. Knights are cut in five pieces and a cloak, and only
+ * they can be found and owned. The others are from before the split: their chest covers everything below the neck.
+ */
+export const KNIGHTS = ['leather', 'hound', 'drake', 'wyrm'] as const satisfies readonly SetId[]
+const EARLIER = ['bellows', 'stormglass', 'paradox', 'cinder', 'reliquary', 'verdant', 'null', 'vesper', 'fathom', 'warden', 'courier', 'pilgrim'] as const satisfies readonly SetId[]
+export type KnightId = (typeof KNIGHTS)[number]
+export type BuiltId = KnightId | (typeof EARLIER)[number]
+export const isKnight = (id: string): id is KnightId => (KNIGHTS as readonly string[]).includes(id)
+
+/** `vite build --mode preview` offers only the knights, so that Aidan can judge them on their own. */
+export const PREVIEW = import.meta.env?.MODE === 'preview'
+export const offered = (id: string) => !PREVIEW || isKnight(id)
 export const SET_IDS = (Object.keys(CATALOGUE) as SetId[]).filter((id) => offered(id) || entry(id).rung)
+export const built = (id: string): id is BuiltId => (isKnight(id) || (EARLIER as readonly string[]).includes(id)) && offered(id)
+export const BUILT = SET_IDS.filter(built)

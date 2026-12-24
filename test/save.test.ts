@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { KEY, openSave, read, Save } from '../src/app/save.ts'
+import { newProfile, type ProfileEvent } from '../src/profile/profile.ts'
+import { begin } from '../src/sim/dive.ts'
+import { defaultTune } from '../src/sim/tune.ts'
+
+/** Browser storage with a limited number of characters. */
+class Shelf {
+  room = Infinity
+  all = new Map<string, string>()
+  getItem(k: string) { return this.all.get(k) ?? null }
+  removeItem(k: string) { this.all.delete(k) }
+  setItem(k: string, v: string) {
+    const others = [...this.all].reduce((n, [key, text]) => (key === k ? n : n + text.length), 0)
+    if (others + v.length > this.room) throw new DOMException('full', 'QuotaExceededError')
+    this.all.set(k, v)
+  }
+}
+const shelf = (saved?: string) => {
+  const s = new Shelf()
+  s.setItem('husk.settings', '{"rows":540}')
+  if (saved !== undefined) s.setItem(KEY, saved)
+  return s
+}
+const open = (s: Shelf) => new Save(s as unknown as Storage)
+const dive = begin('rooms', 7, defaultTune())
+const find = (n: number): ProfileEvent => ({ type: 'find', find: { id: `7:hall:${n}`, item: 'helm/hound' } })
+const events: ProfileEvent[] = [
+  { type: 'begin', dive }, find(0), find(1), { type: 'keep', ids: ['7:hall:0'] }, { type: 'show', items: ['helm/hound'] },
+  { type: 'enter', dive: { ...dive, path: ['way-in', 'first-crowd'], hp: 40 } }, { type: 'end' },
+]
+
+
+test('loading gives the profile that was saved, after every event', () => {
+  const s = shelf()
+  const save = open(s)
+  assert.deepEqual([save.profile, s.getItem(KEY)], [newProfile(), null])
+  for (const e of events) {
+    save.apply(e)
+    assert.deepEqual([open(s).profile, save.keeping], [save.profile, 'saved'])
+  }
+  assert.equal(s.getItem('husk.settings'), '{"rows":540}')
+})
+
+test('a save that cannot be read is set aside, and each one is kept', () => {
+  const good = JSON.stringify({ version: 1, profile: newProfile() })
+  const bad = ['', '{"version":1,"prof', 'null', good.replace('"version":1', '"version":2'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', '')]
+  const s = shelf()
+  for (const [i, text] of bad.entries()) {
+    assert.notEqual(text, good)
+    assert.equal(read(text), null, text)
+    s.setItem(KEY, text)
+    const save = open(s)
+    assert.deepEqual(save.profile, newProfile())
+    save.apply(events[0])
+    assert.equal(save.keeping, 'saved')
+    for (let n = 0; n <= i; n++) assert.equal(s.getItem(`${KEY}.aside.${n + 1}`), bad[n])
+  }
+})
+
+test('with no room to set it aside, a save that cannot be read is left alone', () => {
+  const s = shelf('broken')
+  s.room = 20
+  const save = open(s)
+  s.room = Infinity
+  save.apply(events[0])
+  assert.deepEqual([s.getItem(KEY), save.keeping, save.profile.dive?.at], ['broken', 'never', dive])
+})
+
+test('things from a set that is gone survive a load and a write, and so does everything else when a room is gone', () => {
+  const p = newProfile()
+  const bag = [{ id: '7:hall:0', item: 'helm/gone' }]
+  const s = shelf(JSON.stringify({ version: 1, profile: { ...p, owned: { ...p.owned, 'helm/gone': 3 }, bag, dive: { at: { ...dive, path: ['gone'] }, found: bag } } }))
+  assert.equal(open(s).profile.dive, null)
+  open(s).apply(events[0])
+  const now = open(s).profile
+  assert.deepEqual([now.owned['helm/gone'], now.bag, now.dive?.at], [3, bag, dive])
+})
+
+test('when storage fills up the last save stays, and the next change writes everything', () => {
+  const s = shelf()
+  const save = open(s)
+  save.apply(events[0])
+  const last = s.getItem(KEY)
+  s.room = 0
+  save.apply(events[1])
+  assert.deepEqual([save.keeping, s.getItem(KEY)], ['behind', last])
+  s.room = Infinity
+  save.apply(events[2])
+  assert.deepEqual([save.keeping, open(s).profile], ['saved', save.profile])
+})
+
+test('without storage or locks the game still has a profile, and nothing is written', async () => {
+  const s = shelf()
+  const refused = { request: () => Promise.reject(new DOMException('no', 'SecurityError')) } as unknown as LockManager
+  for (const save of [new Save(null), await openSave(s as unknown as Storage, refused)]) {
+    save.apply(events[0])
+    assert.deepEqual([save.keeping, save.profile.dive?.at, s.getItem(KEY)], ['never', dive, null])
+  }
+})

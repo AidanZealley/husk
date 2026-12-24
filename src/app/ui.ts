@@ -1,6 +1,6 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { armsOffered, type Hand } from '../render/arms'
-import { built, type BuiltId, cutFor, entry, glowOf, isKnight, LIMB_SLOTS, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS } from '../render/gear'
+import { BUILT, built, type BuiltId, entry, glowOf, isKnight, LIMB_SLOTS, modelOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS } from '../render/gear'
 import { LEVELS, TEMPER } from '../render/temper'
 import { isEndless, isOpen } from '../sim/area'
 import { asleep } from '../sim/horde'
@@ -136,7 +136,7 @@ export class UI {
       return all.length ? [group] : []
     }), () => settings.arms[hand], (id) => { settings.arms = { ...settings.arms, [hand]: id } })
     $('#mix').append(
-      ...SLOTS.map((slot) => list(slot, cutFor(slot).map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
+      ...SLOTS.map((slot) => list(slot, BUILT.filter((id) => slot in modelOf(id)).map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
       arms('weapon', WEAPONS),
       arms('gun', GUNS),
     )
