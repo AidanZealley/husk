@@ -1,6 +1,7 @@
-import type { Loadout } from '../../sim/weapons'
+import { type ArmId, isWeapon, type Loadout } from '../../sim/weapons'
 import { neon } from '../materials'
-import type { Joints, Paint, Rank } from './kit'
+import { entry, type SetId } from './catalogue'
+import type { Armour, GearSet, Joints, Paint } from './kit'
 import { cinder } from './cinder'
 import { fathom } from './fathom'
 import { nul } from './null'
@@ -9,40 +10,58 @@ import { starters } from './starters'
 import { verdant } from './verdant'
 import { vesper } from './vesper'
 
+export * from './catalogue'
 export * from './kit'
 
-/** Every theme of gear. Fighting never reads this: how a weapon behaves is in `sim/weapons.ts`. */
-export const SETS = { cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters }
+/** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
+const MODELS = { cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
+export type BuiltId = keyof typeof MODELS
+export const BUILT = Object.keys(MODELS) as BuiltId[]
+export const built = (id: string): id is BuiltId => id in MODELS
+export const modelOf = (id: BuiltId): GearSet => MODELS[id]
+export const glowOf = (id: BuiltId) => MODELS[id].colors.glow
 
-export type SetId = keyof typeof SETS
-export const SLOTS = ['helm', 'chest', 'cloak', 'weapon', 'gun'] as const
+export const SLOTS = ['helm', 'chest', 'cloak'] as const satisfies readonly (keyof Armour)[]
 export type Slot = (typeof SLOTS)[number]
-/** Which theme each slot wears, and how rare the weapons look. Kept apart from stats, so the best build never has to be ugly. */
-export type Look = Record<Slot, SetId> & { weaponRank: Rank; gunRank: Rank }
-export const PLAIN: Look = { helm: 'warden', chest: 'warden', cloak: 'warden', weapon: 'warden', gun: 'warden', weaponRank: 0, gunRank: 0 }
 /**
- * What rarity does to any weapon. A theme keeps its own colour at every rank: rarer ones burn hotter, and a legendary's
- * edges are gold whatever it is made of. Each model also grows bigger trophies with rank, which is what changes its outline.
+ * What the hero looks like, kept apart from how they fight, so the best build never has to be ugly. `arms` says whose model is
+ * used for each class of weapon and off-hand, so whatever the loadout is, there is always something to draw.
+ * `temper` runs from 0 to 9 and changes the whole hero.
  */
-export const RANKS: Record<Rank, { name: string; glow: number; edge?: string }> = {
-  0: { name: 'Common', glow: 1.9 },
-  1: { name: 'Rare', glow: 2.5 },
-  2: { name: 'Legendary', glow: 3.2, edge: '#ffb92e' },
+export type Look = Record<Slot, BuiltId> & { arms: Record<ArmId, BuiltId>; temper: number }
+export const PLAIN: Look = {
+  helm: 'warden', chest: 'warden', cloak: 'warden', temper: 0,
+  arms: { blade: 'warden', hammer: 'warden', polearm: 'warden', sidearm: 'warden', rifle: 'warden', launcher: 'warden', catalyst: 'warden' },
 }
-export const glowOf = (id: SetId) => SETS[id].colors.glow
 
-const paint = (id: SetId, { glow: heat, edge: gilt }: { glow: number; edge?: string } = { glow: 2.4 }): Paint => {
-  const { body, trim, edge, cloth, bone, glow } = SETS[id].colors
-  return { body: neon(body, 1), trim: neon(trim, 1), edge: neon(gilt ?? edge, 1), cloth: neon(cloth, 1), bone: neon(bone, 1), glow: neon(glow, heat) }
+/** The arms one set has a model for. */
+export const armsOf = (id: BuiltId) => Object.keys(MODELS[id].arms) as ArmId[]
+/** Takes up one weapon or off-hand, in the look of one set. */
+export const wield = (now: { look: Look; loadout: Loadout }, arm: ArmId, id: BuiltId) => ({
+  look: { ...now.look, arms: { ...now.look.arms, [arm]: id } },
+  loadout: { ...now.loadout, [isWeapon(arm) ? 'weapon' : 'offhand']: arm } as Loadout,
+})
+/** A whole set, with the weapon and off-hand made for it. */
+export function outfit(id: BuiltId, temper = 0): { look: Look; loadout: Loadout } {
+  const { weapon, offhand } = entry(id)
+  const arms = { ...PLAIN.arms, ...Object.fromEntries(armsOf(id).map((arm) => [arm, id])) }
+  return { look: { helm: id, chest: id, cloak: id, arms, temper }, loadout: { weapon, offhand } }
+}
+
+const paint = (id: BuiltId, heat = 2.4): Paint => {
+  const { body, trim, edge, cloth, bone, glow } = MODELS[id].colors
+  return { body: neon(body, 1), trim: neon(trim, 1), edge: neon(edge, 1), cloth: neon(cloth, 1), bone: neon(bone, 1), glow: neon(glow, heat) }
 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */
 export function dress(joints: Joints, look: Look, loadout: Loadout) {
-  const { cloak } = SETS[look.cloak]
-  SETS[look.helm].helm(joints, paint(look.helm))
-  SETS[look.chest].chest(joints, paint(look.chest))
+  const { cloak } = MODELS[look.cloak] as GearSet
+  MODELS[look.helm].helm(joints, paint(look.helm))
+  MODELS[look.chest].chest(joints, paint(look.chest))
   cloak.mantle?.(joints, paint(look.cloak))
-  SETS[look.weapon].weapon[loadout.weapon](joints.hand, paint(look.weapon, RANKS[look.weaponRank]), look.weaponRank)
-  SETS[look.gun].gun[loadout.gun](joints.gun, paint(look.gun, RANKS[look.gunRank]), look.gunRank)
-  return { body: glowOf(look.chest), weapon: glowOf(look.weapon), cloak, dye: paint(look.cloak) }
+  for (const [arm, joint] of [[loadout.weapon, joints.hand], [loadout.offhand, joints.gun]] as const) {
+    const id = look.arms[arm]
+    modelOf(id).arms[arm]!(joint, paint(id, 2.2 + look.temper * 0.12))
+  }
+  return { body: glowOf(look.chest), weapon: glowOf(look.arms[loadout.weapon]), cloak, dye: paint(look.cloak) }
 }

@@ -1,15 +1,24 @@
-import { type Look, PLAIN, RANKS, SETS } from '../render/gear'
+import { built, type Look, PLAIN, TOP_TEMPER } from '../render/gear'
 import type { ArenaId } from '../sim/arenas'
 import { defaultTune, type Tune } from '../sim/tune'
-import { GUNS, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
+import { type ArmId, isWeapon, type Loadout, OFFHANDS, STARTER, WEAPONS } from '../sim/weapons'
 
 export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; look: Look; loadout: Loadout; tune: Tune }
 const KEY = 'husk.settings'
-const defaults = (): Settings => ({ scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, look: { ...PLAIN }, loadout: { ...STARTER }, tune: defaultTune() })
+const defaults = (): Settings => ({ scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, look: PLAIN, loadout: { ...STARTER }, tune: defaultTune() })
 
-/** Keeps saved choices that still exist, so renaming a piece of gear never breaks an old save. */
-const known = <T extends object>(base: T, saved: Partial<T> = {}, exists: (id: string, slot: string) => boolean): T =>
-  ({ ...base, ...Object.fromEntries(Object.entries(saved).filter(([slot, id]) => slot in base && exists(String(id), slot))) })
+/** Keeps what still exists out of an unknown save, so renaming a piece of gear never breaks an old one. */
+const known = <K extends string, V extends string>(base: Record<K, V>, saved: Partial<Record<string, string>> = {}, exists: (id: string) => boolean) =>
+  Object.fromEntries((Object.keys(base) as K[]).map((k) => [k, exists(saved[k] ?? '') ? (saved[k] as V) : base[k]])) as Record<K, V>
+
+/** Before the ladder, a look had one theme for all weapons, one for all guns, and a rank of 0 to 2 for each. */
+type Before = { weapon?: string; gun?: string; weaponRank?: number; gunRank?: number }
+function readLook(s: Partial<Look> & Before = {}): Look {
+  const arms = s.arms ?? Object.fromEntries((Object.keys(PLAIN.arms) as ArmId[]).map((id) => [id, isWeapon(id) ? s.weapon : s.gun]))
+  const temper = s.temper ?? [0, 4, 7][Math.max(s.weaponRank ?? 0, s.gunRank ?? 0)]
+  const { helm, chest, cloak } = PLAIN
+  return { ...known({ helm, chest, cloak }, s as Record<string, string>, built), arms: known(PLAIN.arms, arms, built), temper: Math.min(TOP_TEMPER, Math.max(0, Math.round(temper) || 0)) }
+}
 
 export function loadSettings(): Settings {
   const d = defaults()
@@ -17,8 +26,11 @@ export function loadSettings(): Settings {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     return {
       ...d, ...s, tune: { ...d.tune, ...s.tune },
-      look: known(d.look, s.look, (id, slot) => id in (slot.endsWith('Rank') ? RANKS : SETS)),
-      loadout: known(d.loadout, s.loadout, (id, slot) => id in (slot === 'gun' ? GUNS : WEAPONS)),
+      look: readLook(s.look),
+      loadout: {
+        weapon: s.loadout?.weapon in WEAPONS ? s.loadout.weapon : d.loadout.weapon,
+        offhand: [s.loadout?.offhand, s.loadout?.gun].find((id) => id in OFFHANDS) ?? d.loadout.offhand,
+      },
     }
   } catch {
     return d

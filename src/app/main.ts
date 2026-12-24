@@ -1,5 +1,5 @@
 import '@fontsource/jersey-10/latin.css'
-import { SETS } from '../render/gear'
+import { BUILT, type BuiltId, outfit } from '../render/gear'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { type ArenaId, ARENAS } from '../sim/arenas'
@@ -195,4 +195,4 @@ setInterval(async () => {
 }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, themes: Object.keys(SETS), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, temper?: number) => outfit(id, temper), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

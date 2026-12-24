@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { GunId, WeaponId } from '../../sim/weapons'
+import type { ArmId } from '../../sim/weapons'
 
 /** Lengths of the hero's limb bones. Limb joints point along +Z, from the joint to the next one. */
 export const [THIGH, SHIN, UPPER, FORE] = [0.5, 0.52, 0.36, 0.36]
@@ -39,25 +39,21 @@ export type Cut = {
   weave(u: number, v: number): Ink | null
 }
 
-/** How rare a piece is: 0 is plain, 1 rare and 2 legendary. */
-export type Rank = 0 | 1 | 2
-export type Build<K extends string> = Record<K, (hand: THREE.Group, p: Paint, rank: Rank) => void>
-
-/** One theme for every slot. Any slot can be worn with any other, so a piece may only assume its own joints. */
-export type GearSet = {
-  name: string
-  colors: Palette
+/** What is worn on the body. Any piece can be worn with any other, so each may only assume its own joints. */
+export type Armour = {
   helm(j: Joints, p: Paint): void
   chest(j: Joints, p: Paint): void
   cloak: Cut & { /** Collars and mantles that sit on the shoulders. */ mantle?(j: Joints, p: Paint): void }
-  /**
-   * Built along +Z from the right hand at 0. The blade's tip is at 1.9. The hammer's shaft is bare from -0.45 to 0.95 and its head
-   * is centred on 1.25. The polearm's shaft is bare from -1.05 to 1 and its tip is at 1.9. Edges and striking faces point along Y.
-   */
-  weapon: Build<WeaponId>
-  /** Built along +Z from the trigger hand at 0. The rifle runs from -0.4 to 1.05 and is held at 0.42, the launcher from -0.45 to 0.8, held at 0.35. */
-  gun: Build<GunId>
 }
+/**
+ * What is held. Weapons are built along +Z from the right hand at 0. The blade's tip is at 1.9. The hammer's shaft is bare from
+ * -0.45 to 0.95 and its head is centred on 1.25. The polearm's shaft is bare from -1.05 to 1 and its tip is at 1.9. Edges and
+ * striking faces point along Y. Guns are built along +Z from the trigger hand at 0: the rifle runs from -0.4 to 1.05 and is held
+ * at 0.42, the launcher from -0.45 to 0.8, held at 0.35. A catalyst floats over the left palm, which is at 0, standing along +Y.
+ */
+export type Arms = Partial<Record<ArmId, (at: THREE.Group, p: Paint) => void>>
+/** One set. A set of the ladder brings one weapon and one off-hand, and the earlier themes bring one of every class. */
+export type GearSet = Armour & { colors: Palette; arms: Arms }
 
 /** Gives every face its own flat shade, so armour looks cut rather than moulded. */
 export function facet(g: THREE.BufferGeometry) {

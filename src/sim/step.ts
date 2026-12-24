@@ -5,7 +5,7 @@ import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
-import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
+import { type Gun, type GunId, gunOf, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
@@ -93,13 +93,13 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       break
     }
     case 'shoot': {
-      const gun = GUNS[h.loadout.gun]
+      const gun = gunOf(h.loadout)
       const { action } = h
       const before = action.t
-      action.t += STEP / (action.live ? gun.gap * tune.shotGap : EMPTY)
+      action.t += STEP / (gun && action.live ? gun.gap * tune.shotGap : EMPTY)
       h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
-      glide(h, want, tune.moveSpeed * gun.pace)
-      if (action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, arena)
+      glide(h, want, tune.moveSpeed * (gun?.pace ?? 1))
+      if (gun && action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, arena, gun)
       break
     }
     case 'hurt':
@@ -123,15 +123,16 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
 function raise(run: Run, aim: Vec) {
   const h = run.hero
   h.facing = Math.atan2(aim.x, aim.z)
-  const live = h.ammo >= GUNS[h.loadout.gun].cost
+  const gun = gunOf(h.loadout)
+  // A catalyst is raised like an empty gun until there are spells to cast.
+  const live = !!gun && h.ammo >= gun.cost
   h.action = { kind: 'shoot', t: 0, live }
   if (!live) emit(run, { type: 'empty', x: h.x, z: h.z })
 }
 
-function fire(run: Run, aim: Vec, arena: Arena) {
+function fire(run: Run, aim: Vec, arena: Arena, gun: Gun) {
   const h = run.hero
-  const id = h.loadout.gun
-  const gun = GUNS[id]
+  const id = h.loadout.offhand as GunId
   h.ammo -= gun.cost
   const a = h.facing + (random(run) - 0.5) * 2 * gun.spread
   const [s, c] = [Math.sin(a), Math.cos(a)]

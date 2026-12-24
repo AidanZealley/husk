@@ -1,8 +1,8 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
-import { RANKS, type Rank, SETS, type SetId, type Slot, SLOTS } from '../render/gear'
+import { armsOf, BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, temperStep, TIERS, TOP_TEMPER, wield } from '../render/gear'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import { GUNS, type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
+import { type ArmId, gunOf, isWeapon, OFFHANDS, WEAPONS } from '../sim/weapons'
 import { NEWS } from './news'
 import type { Settings } from './settings'
 
@@ -33,14 +33,10 @@ export class UI {
     for (const where of ['#arenas', '#halls']) this.choice(where, arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
-    const named = <K extends string>(all: Record<K, { name: string }>) => (Object.keys(all) as K[]).map((id) => [id, all[id].name] as const)
-    this.choice('#weapons', named<WeaponId>(WEAPONS), () => settings.loadout.weapon, (weapon) => { settings.loadout = { ...settings.loadout, weapon } })
-    this.choice('#guns', named<GunId>(GUNS), () => settings.loadout.gun, (gun) => { settings.loadout = { ...settings.loadout, gun } })
-    const ranks = ([0, 1, 2] as Rank[]).map((r) => [r, RANKS[r].name] as const)
-    this.choice('#weapon-ranks', ranks, () => settings.look.weaponRank, (weaponRank) => { settings.look = { ...settings.look, weaponRank } })
-    this.choice('#gun-ranks', ranks, () => settings.look.gunRank, (gunRank) => { settings.look = { ...settings.look, gunRank } })
     this.choice('#view', [[true, 'Close up'], [false, 'As in play']], () => this.close, (v) => { this.close = v })
-    this.wardrobe()
+    this.ladder()
+    this.temper()
+    this.mix()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.armoury')) b.onclick = () => hooks.armoury()
     $('#leave').onclick = () => hooks.leave()
     const volume = $<HTMLInputElement>('#volume')
@@ -74,30 +70,75 @@ export class UI {
     mark()
   }
 
-  /** One row per theme and one column per slot. A theme's name wears all of it. */
-  private wardrobe() {
+  /** Every set in its place on the climb, highest first. One that is not built yet still shows what is to come. */
+  private ladder() {
     const { settings } = this
-    const wear = (id: SetId, slots: readonly Slot[]) => {
-      settings.look = { ...settings.look, ...Object.fromEntries(slots.map((s) => [s, id])) }
-      this.paint()
-    }
-    const rows = (Object.keys(SETS) as SetId[]).map((id) => {
-      const { name, colors } = SETS[id]
-      const button = (label: string, slots: readonly Slot[], ...kids: Node[]) => {
-        const b = el('button', { type: 'button', onclick: () => wear(id, slots) }, ...kids)
-        b.setAttribute('aria-label', label)
-        const mark = () => b.setAttribute('aria-pressed', String(slots.every((s) => settings.look[s] === id)))
-        this.painters.push(mark)
-        mark()
-        return b
+    const now = () => JSON.stringify([settings.look, settings.loadout])
+    const button = (id: SetId) => {
+      const { name, idea } = entry(id)
+      const pick = () => {
+        $('#idea').textContent = built(id) ? idea : `${idea} Not made yet.`
+        if (!built(id)) return
+        Object.assign(settings, outfit(id, settings.look.temper))
+        this.paint()
       }
-      return el('tr', {}, el('th', {}, button(`Wear all of ${name}`, SLOTS, new Text(name))), ...SLOTS.map((s) => {
-        const swatch = el('i')
-        swatch.style.background = `linear-gradient(135deg, ${colors.body} 0 34%, ${colors.trim} 0 52%, ${s === 'cloak' ? colors.cloth : colors.glow} 0)`
-        return el('td', {}, button(`${name} ${s}`, [s], swatch))
-      }))
+      const b = el('button', { type: 'button', textContent: name, className: built(id) ? '' : 'empty', onclick: pick })
+      if (!built(id)) { b.setAttribute('aria-disabled', 'true'); return b }
+      b.setAttribute('aria-label', `Wear all of ${name}`)
+      b.style.setProperty('--glow', glowOf(id))
+      const mark = () => {
+        const { look, loadout } = outfit(id, settings.look.temper)
+        b.setAttribute('aria-pressed', String(now() === JSON.stringify([look, loadout])))
+      }
+      this.painters.push(mark)
+      mark()
+      return b
+    }
+    const paths = Object.keys(PATHS) as Path[]
+    const at = (path: Path, tier: number) => SET_IDS.find((id) => entry(id).rung?.path === path && entry(id).rung?.tier === tier)!
+    $('#ladder').append(
+      el('tr', {}, el('td'), ...paths.map((p) => el('th', { textContent: PATHS[p].name }))),
+      ...[...TIERS].reverse().map((tier) => el('tr', {}, el('th', { textContent: String(tier) }), ...paths.map((p) => el('td', {}, button(at(p, tier)))))),
+    )
+    $('#earlier').append(...SET_IDS.filter((id) => !entry(id).rung).map(button))
+  }
+
+  private temper() {
+    const { settings } = this
+    this.choice('#temper', Array.from({ length: TOP_TEMPER + 1 }, (_, i) => [i, String(i)] as const), () => settings.look.temper, (temper) => { settings.look = { ...settings.look, temper } })
+    const say = () => { const { name, look } = temperStep(settings.look.temper); $('#temper-step').textContent = `${name}. ${look}.` }
+    this.painters.push(say)
+    say()
+  }
+
+  /** One list for each piece, so any of them can come from another set. */
+  private mix() {
+    const { settings } = this
+    const list = (label: string, options: HTMLElement[], now: () => string, pick: (v: string) => void) => {
+      const s = el('select', {}, ...options)
+      s.id = `mix-${label}`
+      s.onchange = () => { pick(s.value); this.paint() }
+      const mark = () => { s.value = now() }
+      this.painters.push(mark)
+      mark()
+      return el('label', {}, el('span', { textContent: sentence(label) }), s)
+    }
+    const option = (value: string, text: string) => Object.assign(el('option', { textContent: text }), { value })
+    const arms = (holds: (id: ArmId) => boolean, all: Record<string, { name: string }>) => Object.keys(all).filter((k) => holds(k as ArmId)).map((arm) => {
+      const group = el('optgroup', {}, ...BUILT.filter((id) => armsOf(id).includes(arm as ArmId)).map((id) => option(`${arm}/${id}`, `${entry(id).name} ${all[arm].name.toLowerCase()}`)))
+      group.label = all[arm].name
+      return group
     })
-    $('#looks').append(el('tr', {}, el('td'), ...SLOTS.map((s) => el('th', { textContent: sentence(s) }))), ...rows)
+    const take = (v: string) => { const [arm, id] = v.split('/') as [ArmId, BuiltId]; Object.assign(settings, wield(settings, arm, id)) }
+    const held = (arm: ArmId) => `${arm}/${settings.look.arms[arm]}`
+    $('#mix').append(
+      ...SLOTS.map((slot) => list(slot, BUILT.map((id) => option(id, entry(id).name)), () => settings.look[slot], (id) => { settings.look = { ...settings.look, [slot]: id } })),
+      list('weapon', arms(isWeapon, WEAPONS), () => held(settings.loadout.weapon), take),
+      list('off-hand', arms((id) => !isWeapon(id), OFFHANDS), () => held(settings.loadout.offhand), take),
+    )
+    const warn = () => { $('#uncast').hidden = settings.loadout.offhand !== 'catalyst' }
+    this.painters.push(warn)
+    warn()
   }
 
   private sliders() {
@@ -134,16 +175,16 @@ export class UI {
   private shown = ''
   hud(run: Run, tune: Tune) {
     const hp = Math.max(0, run.hero.hp / tune.health)
-    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.gun}|${tune.ammo}|${run.wave}|${run.foes.length}`
+    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.offhand}|${tune.ammo}|${run.wave}|${run.foes.length}`
     if (now === this.shown) return
     this.shown = now
     $('#hp i').style.width = $('#hp b').style.width = `${hp * 100}%`
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(run.hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
+    const gun = gunOf(run.hero.loadout)
     // Only what the gun in hand can spend is lit, so an empty launcher looks empty.
-    const { cost } = GUNS[run.hero.loadout.gun]
-    const shots = Math.floor(run.hero.ammo / cost) * cost
-    $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
+    const shots = gun ? Math.floor(run.hero.ammo / gun.cost) * gun.cost : 0
+    $('#ammo').replaceChildren(...(gun ? Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })) : ['No spells yet']))
     $('#wave').textContent = run.wave ? `Wave ${run.wave}` : ''
     $('#left').textContent = run.foes.length ? `${run.foes.length} left` : ''
   }

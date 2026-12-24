@@ -36,7 +36,7 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gp
 await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).map(async (arena) => {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
-  await page.addInitScript(([arena, set]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540, look: Object.fromEntries(['helm', 'chest', 'cloak', 'weapon', 'gun'].map((slot) => [slot, set])) })), [arena, set])
+  await page.addInitScript(([arena, set]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540, look: { helm: set, chest: set, cloak: set, weapon: set, gun: set } })), [arena, set])
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
   for (const line of await page.evaluate(film, { names, WEAPONS, GUNS, specs: SPECS })) console.log(line)
@@ -82,7 +82,7 @@ function film({ names, WEAPONS, GUNS, specs }) {
     const [what_, side = 'right'] = title.split('@')
     const name = what_.split('/').at(-1)
     const gear = what_.split('/')[0].split('+')
-    husk.settings.loadout = { weapon: gear.find((g) => g in WEAPONS) ?? 'blade', gun: gear.find((g) => g in GUNS) ?? 'sidearm' }
+    husk.settings.loadout = { weapon: gear.find((g) => g in WEAPONS) ?? 'blade', offhand: gear.find((g) => g in GUNS) ?? 'sidearm' }
     const { swings } = WEAPONS[husk.settings.loadout.weapon]
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
@@ -115,7 +115,7 @@ function film({ names, WEAPONS, GUNS, specs }) {
       const beats = ({ time, active: [from, to] }) => [from * 0.3, from * 0.6, from * 0.9, from + 0.01 / time, (from + to) / 2, to, (to * 2 + 1) / 3, 1].map((t) => t * time)
       if (name.startsWith('swing')) { const n = Number(name.slice(5)) - 1; attack(n); shoot(row, beats(swings[n]), go, me) }
       // The attack button held down through the whole chain, which is how it is really played.
-      const gun = GUNS[husk.settings.loadout.gun]
+      const gun = GUNS[husk.settings.loadout.offhand]
       const total = gun.gap * husk.settings.tune.shotGap
       const fire = { ...go, shoot: true }
       if (name === 'shoot') { husk.film(fire, 1 / 120); shoot(row, [gun.fires * 0.6, gun.fires + 0.04, 0.3, 0.42, 0.55, 0.7, 0.9, 1.3].map((t) => t * total), go, me) }

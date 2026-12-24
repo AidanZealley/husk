@@ -72,7 +72,7 @@ const BLADE: Weapon = {
   ],
 }
 
-/** How each class of weapon fights. How it moves is in `render/swings.ts` and how it looks is in `render/gear.ts`. */
+/** How each class of weapon fights. How it moves is in `render/swings.ts` and how it looks is in `render/gear/`. */
 export const WEAPONS: Record<WeaponId, Weapon> = {
   blade: BLADE,
   /** Slow and huge. A haul across, a scoop that throws them, then the floor gives way. */
@@ -109,9 +109,17 @@ export const GUNS: Record<GunId, Gun> = {
   launcher: { name: 'Launcher', gap: 6, fires: 0.22, cost: 4, pace: 0.2, speed: 0, life: 0.5, spread: 0, muzzle: 1.1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }
 
+/** What the left hand carries: a gun, or a catalyst for spells. Nothing can be cast yet, so a catalyst only looks the part. */
+export type OffhandId = GunId | 'catalyst'
+export const OFFHANDS: Record<OffhandId, { name: string }> = { ...GUNS, catalyst: { name: 'Catalyst' } }
+export type ArmId = WeaponId | OffhandId
+export const isWeapon = (id: ArmId): id is WeaponId => id in WEAPONS
+
 /** The parts of the equipment that change how the hero fights. */
-export type Loadout = { weapon: WeaponId; gun: GunId }
-export const STARTER: Loadout = { weapon: 'blade', gun: 'sidearm' }
+export type Loadout = { weapon: WeaponId; offhand: OffhandId }
+export const STARTER: Loadout = { weapon: 'blade', offhand: 'sidearm' }
+/** The gun in hand, if that is what the off-hand is. */
+export const gunOf = ({ offhand }: Loadout): Gun | null => (offhand === 'catalyst' ? null : GUNS[offhand])
 
 /** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
 const STEP_IN = 0.08

@@ -37,7 +37,7 @@ button.quiet:hover { background: #3c3059 }
 #hp { width: 300px; height: 24px; background: #0b0814d0; position: relative; box-shadow: 0 0 0 4px #0b0814 }
 #hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
 #hp b { background: var(--ink); box-shadow: none; transition: width .5s .25s }
-#ammo { display: flex; gap: 4px; margin-top: 12px }
+#ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px; line-height: 16px; color: var(--dim); text-shadow: 0 2px 0 var(--night) }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
 #ammo i.full { background: var(--gold); box-shadow: inset 0 -5px #0004 }
 #wave, #left { position: fixed; top: 20px; left: 24px; font-size: 32px; text-shadow: 0 3px 0 var(--night) }
@@ -56,21 +56,27 @@ button.quiet:hover { background: #3c3059 }
 .choice { display: flex; flex-wrap: wrap; gap: 6px }
 .choice [aria-pressed=true] { background: var(--ink); color: var(--night) }
 [data-mode=armoury] canvas { cursor: grab }
-#looks { width: 100%; margin-bottom: 12px; border-spacing: 0 2px; table-layout: fixed }
-#looks th { font-weight: 400; color: var(--dim) }
-#looks tr > :first-child { width: 128px }
-#looks th button { width: 120px; text-align: left; display: block }
-#looks td { text-align: center }
-#looks td button { padding: 5px 6px }
-#looks th button { padding-block: 4px }
-.ranks button { font-size: 18px; padding: 3px 10px; color: var(--dim) }
+#ladder { width: 100%; margin-bottom: 6px; border-spacing: 4px; table-layout: fixed }
+#ladder th { font-weight: 400; color: var(--dim) }
+#ladder tr > :first-child { width: 22px }
+#ladder button, #earlier button { width: 100%; padding: 4px 8px; box-shadow: inset 6px 0 var(--glow), inset 0 -4px #0005; padding-left: 16px; text-align: left }
+#earlier button { width: auto }
+#ladder [aria-pressed=true], #earlier [aria-pressed=true] { background: var(--ink); color: var(--night) }
+/* A place on the climb that nothing fills yet. */
+#ladder .empty { color: #7d6f90; background: none; box-shadow: inset 0 0 0 2px var(--line) }
+#idea { min-height: 2.5em; margin-bottom: 8px }
+#temper { gap: 3px }
+#temper button { padding: 4px 11px }
+#mix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; margin: 4px 0 10px }
+#mix label { display: grid; color: var(--dim); font-size: 18px }
+select { font: inherit; font-size: 22px; width: 100%; color: var(--ink); background: #2a2140; border: 0; padding: 5px 6px; cursor: pointer }
+#uncast { color: var(--gold); margin-bottom: 10px }
+#earlier { margin: 4px 0 14px }
 #armoury > .row { margin-bottom: 8px; align-items: start }
 /* Where the hero stands belongs with the picture, not the gear, while there is a picture beside the panel. */
 #scene { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 14px }
 @media (min-width: 1000px) { #scene { position: fixed; left: 24px; right: 584px; bottom: 24px; margin: 0 } }
 #scene button { font-size: 20px; padding: 6px 12px }
-#looks i { display: block; width: 44px; height: 24px }
-#looks [aria-pressed=true] { background: var(--ink); color: var(--night) }
 #notes { margin: 22px 0 }
 #notes div { display: flex; gap: 14px; align-items: center }
 textarea { width: 100%; font: inherit; color: var(--ink); background: #0b0814; border: 0; box-shadow: inset 0 0 0 4px var(--line); padding: 10px 12px; margin: 6px 0; resize: vertical }

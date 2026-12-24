@@ -10,7 +10,6 @@ const lamp = (parent: THREE.Object3D, ringInk: THREE.Material, glow: THREE.Mater
 
 /** A guardian that the forest has grown through: broad, stooped with moss, and crowned with antlers. */
 export const verdant: GearSet = {
-  name: 'Verdant',
   colors: { body: '#1c1b1a', trim: '#3a3735', edge: '#8f887d', cloth: '#2f3d1b', bone: '#dcc49a', glow: '#a8f51c' },
 
   helm({ head }, p) {
@@ -82,21 +81,19 @@ export const verdant: GearSet = {
     },
   },
 
-  weapon: {
-    blade(hand, p, rank) {
+  arms: {
+    blade(hand, p) {
       part(hand, shaft(-0.34, 0.16, 0.05), p.bone)
       part(hand, ico(0.075), p.cloth, 0, 0, -0.36)
-      lamp(hand, p.edge, p.glow, 0.1 + rank * 0.03, 0, 0, 0.26, [0, Math.PI / 2, 0])
+      lamp(hand, p.edge, p.glow, 0.13, 0, 0, 0.26, [0, Math.PI / 2, 0])
       // A leaf of iron, swelling toward the end, with roots gripping its base.
       part(hand, plate([[0.34, -0.09], [0.8, -0.13], [1.3, -0.24], [1.62, -0.18], [1.9, 0.04], [1.55, 0.14], [1.0, 0.12], [0.34, 0.09]], 0.07), p.trim)
       part(hand, plate([[0.6, -0.14], [0.8, -0.18], [1.3, -0.31], [1.66, -0.24], [1.92, 0.04], [1.62, -0.15], [1.3, -0.21], [0.8, -0.1]], 0.05), p.glow)
-      for (const s of SIDES) part(hand, horn([[0, s * 0.08, 0.2], [0, s * (0.24 + rank * 0.05), 0.28], [0, s * (0.2 + rank * 0.07), 0.58]], 0.05, 0.01), p.bone)
+      for (const s of SIDES) part(hand, horn([[0, s * 0.08, 0.2], [0, s * 0.29, 0.28], [0, s * 0.27, 0.58]], 0.05, 0.01), p.bone)
       part(hand, plate([[0.34, 0.05], [1.0, 0.09], [1.5, 0.12], [1.0, 0.16], [0.34, 0.12]], 0.09), p.edge)
-      if (rank) part(hand, horn([[0, 0.1, 0.6], [0, 0.26, 0.74], [0, 0.24, 1.0]], 0.045, 0.01), p.bone)
-      if (rank > 1) part(hand, horn([[0, 0.12, 0.95], [0, 0.3, 1.1], [0, 0.26, 1.4]], 0.05, 0.01), p.bone)
-      if (rank > 1) part(hand, plate([[0.6, -0.02], [1.35, -0.1], [1.7, 0.0], [1.35, 0.05], [0.6, 0.04]], 0.09), p.glow)
+      part(hand, horn([[0, 0.1, 0.6], [0, 0.26, 0.74], [0, 0.24, 1.0]], 0.045, 0.01), p.bone)
     },
-    hammer(hand, p, rank) {
+    hammer(hand, p) {
       part(hand, shaft(-0.45, 1.0, 0.055), p.bone)
       part(hand, ico(0.08), p.cloth, 0, 0, -0.47)
       // A boulder held in a fist of roots.
@@ -105,51 +102,46 @@ export const verdant: GearSet = {
       lamp(hand, p.edge, p.glow, 0.15, -0.24, 0, 1.25, [0, Math.PI / 2, 0])
       for (const s of SIDES) {
         part(hand, ico(0.2, 1, 0.45, 1.1), p.cloth, 0, s * 0.36, 1.2)
-        part(hand, ring(0.24, 0.035 + rank * 0.012, 10).rotateX(Math.PI / 2).scale(0.85, 1, 1), p.edge, 0, s * 0.24, 1.25)
+        part(hand, ring(0.24, 0.047, 10).rotateX(Math.PI / 2).scale(0.85, 1, 1), p.edge, 0, s * 0.24, 1.25)
         for (const x of SIDES) part(hand, horn([[x * 0.03, s * 0.04, 0.92], [x * 0.16, s * 0.3, 0.98], [x * 0.14, s * 0.42, 1.3]], 0.05, 0.015), p.bone)
-        if (rank) part(hand, horn([[0, s * 0.36, 1.3], [0, s * 0.56, 1.22], [0, s * (0.66 + rank * 0.05), 1.0]], 0.07, 0.012), p.bone)
-        if (rank > 1) part(hand, horn([[0, s * 0.3, 1.45], [0, s * 0.5, 1.5], [0, s * 0.72, 1.42]], 0.06, 0.012), p.bone)
+        part(hand, horn([[0, s * 0.36, 1.3], [0, s * 0.56, 1.22], [0, s * 0.71, 1.0]], 0.07, 0.012), p.bone)
       }
     },
-    polearm(hand, p, rank) {
+    polearm(hand, p) {
       part(hand, shaft(-1.05, 1.05, 0.045), p.bone)
       part(hand, ico(0.08), p.cloth, 0, 0, -1.08)
       for (const z of [-0.7, 0.55]) part(hand, ico(0.06, 1, 1, 1.6), p.cloth, 0.02, 0.02, z)
       part(hand, shaft(0.86, 0.96, 0.062), p.edge)
-      lamp(hand, p.edge, p.glow, 0.1 + rank * 0.025, 0, 0, 1.06, [0, Math.PI / 2, 0])
+      lamp(hand, p.edge, p.glow, 0.125, 0, 0, 1.06, [0, Math.PI / 2, 0])
       // One great hook of a blade, like a scythe opened out.
       part(hand, plate([[1.12, 0.1], [1.5, 0.12], [1.8, -0.04], [1.9, -0.34], [1.74, -0.2], [1.5, -0.08], [1.12, -0.08]], 0.07), p.trim)
-      part(hand, plate([[1.2, -0.12], [1.5, -0.14], [1.7, -0.24], [1.88, -0.5 - rank * 0.05], [1.8, -0.2], [1.5, -0.05], [1.2, -0.04]], 0.045), p.glow)
+      part(hand, plate([[1.2, -0.12], [1.5, -0.14], [1.7, -0.24], [1.88, -0.55], [1.8, -0.2], [1.5, -0.05], [1.2, -0.04]], 0.045), p.glow)
       part(hand, horn([[0, 0.06, 1.0], [0, 0.26, 1.08], [0, 0.4, 1.36]], 0.055, 0.01), p.bone)
       part(hand, horn([[0, -0.06, 0.98], [0, -0.22, 0.94], [0, -0.32, 0.76]], 0.045, 0.01), p.bone)
-      if (rank) part(hand, horn([[0, 0.1, 1.4], [0, 0.26, 1.5], [0, 0.32, 1.72]], 0.05, 0.01), p.bone)
-      if (rank > 1) part(hand, horn([[0, 0.24, 1.08], [0, 0.42, 1.0], [0, 0.52, 0.82]], 0.045, 0.01), p.bone)
+      part(hand, horn([[0, 0.1, 1.4], [0, 0.26, 1.5], [0, 0.32, 1.72]], 0.05, 0.01), p.bone)
     },
-  },
 
-  gun: {
-    sidearm(gun, p, rank) {
+    sidearm(gun, p) {
       part(gun, box(0.08, 0.2, 0.09), p.bone, 0, -0.08, -0.02, [0.3, 0, 0])
       part(gun, barrel(0.075, 0.1, 0.46), p.trim, 0, 0.06, 0.18)
       for (const z of [0, 0.25, 0.4]) part(gun, barrel(0.095, 0.095, 0.045), p.edge, 0, 0.06, z)
-      part(gun, ico(0.105 + rank * 0.025, 1, 1, 1.15), p.glow, 0, 0.1, 0.12)
-      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.06, 0.1, 0.26], [s * 0.26, 0.24, 0.22], [s * 0.3, 0.44 + rank * 0.05, 0.02]], 0.055, 0.014), p.bone)
-      part(gun, horn([[0, 0.1, 0.2], [0, 0.2, 0.12], [0, 0.26 + rank * 0.05, -0.08]], 0.04, 0.01), p.bone)
-      part(gun, horn([[0, 0.02, 0.26], [0, -0.06, 0.36], [0, -0.02, 0.5 + rank * 0.03]], 0.035, 0.01), p.bone)
+      part(gun, ico(0.13, 1, 1, 1.15), p.glow, 0, 0.1, 0.12)
+      for (const s of SIDES) part(gun, horn([[s * 0.06, 0.1, 0.26], [s * 0.26, 0.24, 0.22], [s * 0.3, 0.49, 0.02]], 0.055, 0.014), p.bone)
+      part(gun, horn([[0, 0.1, 0.2], [0, 0.2, 0.12], [0, 0.31, -0.08]], 0.04, 0.01), p.bone)
+      part(gun, horn([[0, 0.02, 0.26], [0, -0.06, 0.36], [0, -0.02, 0.53]], 0.035, 0.01), p.bone)
     },
-    rifle(gun, p, rank) {
+    rifle(gun, p) {
       part(gun, horn([[0, 0.03, -0.02], [0, 0.02, -0.2], [0, -0.06, -0.4]], 0.05, 0.07), p.bone)
       part(gun, box(0.07, 0.18, 0.08), p.bone, 0, -0.08, 0, [0.3, 0, 0])
       part(gun, barrel(0.075, 0.09, 0.5), p.trim, 0, 0.05, 0.18)
       for (const z of [-0.04, 0.28, 0.92]) part(gun, barrel(0.095, 0.095, 0.05), p.edge, 0, 0.05, z)
-      part(gun, ico(0.1 + rank * 0.025, 0.9, 1, 1.4), p.glow, 0, 0.11, 0.12)
+      part(gun, ico(0.125, 0.9, 1, 1.4), p.glow, 0, 0.11, 0.12)
       part(gun, horn([[0, 0.04, 0.38], [0.02, 0.07, 0.6], [0, 0.04, 0.82], [0, 0.05, 1.05]], 0.05, 0.035), p.bone)
       part(gun, ico(0.07, 1, 0.8, 1.6), p.cloth, 0, 0.09, 0.6)
       part(gun, barrel(0.06, 0.05, 0.1), p.trim, 0, 0.05, 1.0)
-      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.04, 0.07, 0.68], [s * 0.2, 0.28, 0.62], [s * 0.2, 0.5, 0.84]], 0.06, 0.014), p.bone)
-      if (rank > 1) part(gun, horn([[0, 0.1, 0.36], [0, 0.34, 0.36], [0, 0.46, 0.58]], 0.045, 0.01), p.bone)
+      for (const s of SIDES) part(gun, horn([[s * 0.04, 0.07, 0.68], [s * 0.2, 0.28, 0.62], [s * 0.2, 0.5, 0.84]], 0.06, 0.014), p.bone)
     },
-    launcher(gun, p, rank) {
+    launcher(gun, p) {
       part(gun, box(0.08, 0.18, 0.09), p.bone, 0, -0.16, 0, [0.3, 0, 0])
       // A hollow log with a lamp burning in it.
       part(gun, barrel(0.18, 0.15, 1.05, 7), p.trim, 0, 0.05, 0.12)
@@ -158,8 +150,8 @@ export const verdant: GearSet = {
       for (const z of [-0.36, 0.5]) part(gun, barrel(0.2, 0.2, 0.07, 7), p.edge, 0, 0.05, z)
       part(gun, barrel(0.17, 0.17, 0.05, 7), p.glow, 0, 0.05, 0.77)
       part(gun, ico(0.16, 1.1, 0.7, 1.3), p.cloth, 0, 0.17, -0.22)
-      for (const s of SIDES) part(gun, horn([[s * 0.1, 0.12, 0.4], [s * 0.22, 0.26, 0.2], [s * 0.12, 0.34 + rank * 0.05, -0.06]], 0.045, 0.012), p.bone)
-      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.16, 0.08, 0.56], [s * 0.44, 0.2, 0.62], [s * 0.46, 0.44 + rank * 0.05, 0.86]], 0.065, 0.014), p.bone)
+      for (const s of SIDES) part(gun, horn([[s * 0.1, 0.12, 0.4], [s * 0.22, 0.26, 0.2], [s * 0.12, 0.39, -0.06]], 0.045, 0.012), p.bone)
+      for (const s of SIDES) part(gun, horn([[s * 0.16, 0.08, 0.56], [s * 0.44, 0.2, 0.62], [s * 0.46, 0.49, 0.86]], 0.065, 0.014), p.bone)
     },
   },
 }

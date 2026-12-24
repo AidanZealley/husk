@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The armoury now shows the whole climb: seven tiers on three paths, 21 sets to come. Temper, from 0 to 9, replaces common, rare and legendary.',
   'Every world has left its mark on its enemies: candles and shrouds in the Crypt, aerials and cables in the Reliquary, branches and glowing caps in the Wilds.',
   'Courier and Pilgrim are their own people now: a light messenger with a satchel and a long scarf, and a robed wanderer with a lantern.',
   'You stand out in a crowd. The hero has a brighter edge and a darker outline, tuned to the enemies of each world.',

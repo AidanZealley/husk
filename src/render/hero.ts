@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
-import { GUNS, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
+import { gunOf, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { Cape, tailor } from './cape'
 import { dress, FORE, JOINTS, type Look, PLAIN, SHIN, THIGH, UPPER } from './gear'
 import { additive } from './materials'
@@ -37,6 +37,9 @@ const ghostly = () => new THREE.MeshBasicMaterial({
 
 /** Where a small gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
+
+/** Where a catalyst floats while both hands are busy: off the left shoulder. */
+const PERCH = v(0.62, 0.62, -0.1)
 
 export class HeroView {
   private root = new THREE.Group()
@@ -207,8 +210,8 @@ export class HeroView {
       const kneel = smooth(span(act.t, 0, 0.35))
       Object.assign(want, { hipY: mix(0.94, 0.5, kneel), lean: 0.35, nod: 0.6, az: -0.5, el: -0.5, step: 0.1, fall: smooth(span(act.t, 0.55, 1)) })
     } else if (act.kind === 'shoot') {
-      const { fires } = GUNS[hero.loadout.gun]
-      const hold = HOLDS[hero.loadout.gun]
+      const fires = gunOf(hero.loadout)?.fires ?? 0
+      const hold = HOLDS[hero.loadout.offhand]
       const fired = act.live && act.t >= fires
       ease = arms = fired ? 60 : 34
       Object.assign(want, hold.aim, { lean: (hold.aim.lean ?? 0) + want.lean * 0.5 })
@@ -277,7 +280,7 @@ export class HeroView {
     }
 
     const { gun, hand, chest } = L
-    const hold = HOLDS[hero.loadout.gun]
+    const hold = HOLDS[hero.loadout.offhand]
     const stance = STANCES[hero.loadout.weapon]
     // A gun held in both hands trades places with the weapon: one is on the back whenever the other is in use.
     const swap = hold.both ? p.draw : 0
@@ -311,6 +314,12 @@ export class HeroView {
       hand.quaternion.slerp(turn, 1 - swap)
     }
     if (hold.both) return
+    if (hold.hover) {
+      // It needs no hand: it floats over the palm, and beside the shoulder while the hand is busy.
+      gun.position.copy(left).add(P.set(0, hold.hover, 0)).lerp(PERCH.clone().applyMatrix4(chest.matrix), both)
+      gun.quaternion.identity()
+      return
+    }
     if (stance.twoHanded) {
       gun.position.copy(HOLSTER.at).applyMatrix4(L.hips.matrix).lerp(left, p.draw)
       gun.quaternion.copy(L.hips.quaternion).multiply(HOLSTER.turn)

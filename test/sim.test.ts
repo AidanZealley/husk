@@ -78,7 +78,7 @@ test('blade hits refill the gun', () => {
 
 test('a rifle bolt goes through one enemy and stops in the second', () => {
   const run = duel('brute', 6)
-  run.hero.loadout = { weapon: 'blade', gun: 'rifle' }
+  run.hero.loadout = { weapon: 'blade', offhand: 'rifle' }
   run.foes.push({ ...run.foes[0], id: 98, x: 8 }, { ...run.foes[0], id: 97, x: 10 })
   const hits = play(run, 0.35, (i) => idle({ shoot: i === 0 })).filter((e) => e.type === 'hit')
   assert.deepEqual(hits.map((e) => e.type === 'hit' && e.id), [99, 98])
@@ -86,7 +86,7 @@ test('a rifle bolt goes through one enemy and stops in the second', () => {
 
 test('a launcher shell flies over what is close and hurts everything where it lands', () => {
   const run = duel('brute', 5)
-  run.hero.loadout = { weapon: 'blade', gun: 'launcher' }
+  run.hero.loadout = { weapon: 'blade', offhand: 'launcher' }
   run.foes = [5, 9.5, 11].map((x, i) => ({ ...run.foes[0], id: i, x, action: { kind: 'daze' as const, t: 0, time: 9 } }))
   const events = play(run, 0.9, (i) => idle({ shoot: i === 0, aim: { x: 10.1, z: 3.1 } }))
   assert.deepEqual(events.flatMap((e) => (e.type === 'hit' ? [e.id] : [])), [1, 2])
@@ -95,7 +95,7 @@ test('a launcher shell flies over what is close and hurts everything where it la
 
 test('a gun without enough ammo only clicks', () => {
   const run = duel('brute', 20)
-  run.hero.loadout = { weapon: 'blade', gun: 'launcher' }
+  run.hero.loadout = { weapon: 'blade', offhand: 'launcher' }
   run.hero.ammo = 3
   const events = play(run, 0.5, (i) => idle({ shoot: i === 0 }))
   assert.deepEqual(events.map((e) => e.type), ['empty'])
@@ -104,7 +104,7 @@ test('a gun without enough ammo only clicks', () => {
 
 test('a new weapon waits until the swing in progress is over', () => {
   const run = duel('brute', 20)
-  const equip = { weapon: 'hammer', gun: 'rifle' } as const
+  const equip = { weapon: 'hammer', offhand: 'rifle' } as const
   play(run, 0.1, (i) => idle({ attack: i === 0, equip: i > 0 ? equip : undefined }))
   assert.equal(run.hero.loadout.weapon, 'blade')
   play(run, 1, () => idle({ equip }))
@@ -114,7 +114,7 @@ test('a new weapon waits until the swing in progress is over', () => {
 test('a hammer swing carries on through a hit, and a blade swing does not', () => {
   for (const [weapon, after] of [['hammer', 'swing'], ['blade', 'hurt']] as const) {
     const run = duel('brute', 20)
-    run.hero.loadout = { weapon, gun: 'sidearm' }
+    run.hero.loadout = { weapon, offhand: 'sidearm' }
     play(run, 0.05, (i) => idle({ attack: i === 0 }))
     run.shots.push({ id: 1, x: run.hero.x, z: run.hero.z, vx: 0.01, vz: 0, life: 1, from: 'foe' })
     play(run, STEP)
@@ -127,7 +127,7 @@ test('a thrust hits harder with the point, and only in a line', () => {
   const hurt = (x: number, z: number) => {
     const run = duel('brute', x)
     run.foes[0].z = z
-    run.hero.loadout = { weapon: 'polearm', gun: 'sidearm' }
+    run.hero.loadout = { weapon: 'polearm', offhand: 'sidearm' }
     play(run, 0.25, (i) => idle({ attack: i === 0 }))
     return FOES.brute.hp - (run.foes[0]?.hp ?? 0)
   }
@@ -137,7 +137,7 @@ test('a thrust hits harder with the point, and only in a line', () => {
 
 test('a heavy swing can still be turned until the hero steps into it', () => {
   const run = duel('brute', 20)
-  run.hero.loadout = { weapon: 'hammer', gun: 'sidearm' }
+  run.hero.loadout = { weapon: 'hammer', offhand: 'sidearm' }
   play(run, 0.5, (i) => idle({ attack: i === 0, aim: i < 5 ? { x: 9, z: 3.1 } : { x: 3.1, z: 9 } }))
   assert.ok(Math.abs(run.hero.facing) < 0.1, `faces ${run.hero.facing}`)
 })
@@ -240,4 +240,15 @@ test('elites arrive one at a time, and only in later waves', () => {
     })
     assert.equal(Math.max(...crowned), wave === 4 ? 0 : 1)
   }
+})
+
+test('a catalyst cannot be cast yet, and a run still works', () => {
+  const run = duel('husk', 20)
+  run.hero.loadout = { weapon: 'polearm', offhand: 'catalyst' }
+  const { ammo } = run.hero
+  const events = play(run, 0.5, (i) => idle({ shoot: i === 0 }))
+  assert.ok(events.some((e) => e.type === 'empty'))
+  assert.equal(run.shots.length, 0)
+  assert.equal(run.hero.ammo, ammo)
+  assert.equal(run.hero.action.kind, 'free')
 })

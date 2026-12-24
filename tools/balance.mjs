@@ -33,7 +33,7 @@ if (isMainThread) {
   const out = []
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
-      const run = newRun(100 + i, tune, { weapon, gun })
+      const run = newRun(100 + i, tune, { weapon, offhand: gun })
       const bot = makeBot(100 + i, skill)
       let hurt = 0
       let early = 0

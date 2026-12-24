@@ -1,4 +1,4 @@
-import { type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
+import { type OffhandId, WEAPONS, type WeaponId } from '../sim/weapons'
 import { clamp01, mix, smooth, span } from './rig'
 
 /** How the hero stands, runs and strikes with each class of weapon. Timing comes from the simulation, never from here. */
@@ -235,7 +235,7 @@ const POLEARM: Stance = {
 
 export const STANCES: Record<WeaponId, Stance> = { blade: BLADE, hammer: HAMMER, polearm: POLEARM }
 
-// -------------------------------------------------------------------- guns
+// -------------------------------------------------------------------- off-hands
 
 type Hold = {
   /** The stance while firing, laid over standing or running. */
@@ -245,11 +245,13 @@ type Hold = {
   fade: number
   /** For a gun held in both hands: where along it the left hand goes, and where it hangs otherwise. */
   both?: { left: number; stow: Slot }
+  /** For something that floats: how far above the left palm. */
+  hover?: number
   /** Height the shot leaves from. */
   muzzle: number
 }
 const SHOULDERED: Partial<Pose> = { draw: 1, nod: 0, look: 0.3, roll: 0 }
-export const HOLDS: Record<GunId, Hold> = {
+export const HOLDS: Record<OffhandId, Hold> = {
   /** Out at arm's length in the left hand, body still free to move. */
   sidearm: {
     aim: { draw: 1, twist: -0.35, offX: 0.12, offY: 1.36, offZ: 0.68, nod: 0 },
@@ -272,6 +274,14 @@ export const HOLDS: Record<GunId, Hold> = {
     fade: 0.6,
     both: { left: 0.35, stow: { at: [0.16, 0.12, -0.36], to: [-0.86, 0.5, 0] } },
     muzzle: 1.75,
+  },
+  /** Held out over an open palm. */
+  catalyst: {
+    aim: { draw: 1, twist: -0.3, offX: 0.2, offY: 1.42, offZ: 0.6, nod: -0.05 },
+    kick: {},
+    fade: 1,
+    hover: 0.2,
+    muzzle: 1.6,
   },
 }
 

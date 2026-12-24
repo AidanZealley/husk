@@ -44,11 +44,16 @@
 
 <section id="armoury" class="panel" aria-label="Armoury">
   <header><h1>Armoury</h1><button id="leave" class="big">Done</button></header>
-  <table id="looks"></table>
-  <div class="row"><h2>Weapon</h2><div class="choice"><div id="weapons" class="choice"></div><div id="weapon-ranks" class="choice ranks" role="group" aria-label="Weapon rarity"></div></div></div>
-  <div class="row"><h2>Gun</h2><div class="choice"><div id="guns" class="choice"></div><div id="gun-ranks" class="choice ranks" role="group" aria-label="Gun rarity"></div></div></div>
+  <table id="ladder"></table>
+  <p id="idea" aria-live="polite">Seven tiers on three paths. Pick a set to wear it.</p>
+  <div class="row"><h2>Temper</h2><div><div id="temper" class="choice"></div><small id="temper-step"></small></div></div>
+  <h2>Mix pieces</h2>
+  <div id="mix"></div>
+  <p id="uncast" hidden>A catalyst can be carried but not cast yet. Spells come later.</p>
+  <h2>Earlier looks</h2>
+  <div id="earlier" class="choice"></div>
   <div id="scene"><div id="halls" class="choice" role="group" aria-label="Place"></div><div id="view" class="choice" role="group" aria-label="View"></div></div>
-  <small>Pick a name to wear the whole set. Drag to turn.</small>
+  <small>Drag to turn.</small>
 </section>
 
 <section id="options" class="panel" aria-label="Options">

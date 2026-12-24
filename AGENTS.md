@@ -29,13 +29,15 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Gear
 
-- A **loadout** (weapon and gun class) changes how the hero fights and belongs to the run. A **look** (which theme each slot wears) is only drawn. Neither may depend on the other.
-- Each theme is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
-- Rarity is a `Rank` on the weapon and the gun. `RANKS` holds what it does to every weapon (hotter glow, gold edges on legendaries), and each model adds its own trophies with `rank`. A theme keeps its colour at every rank.
+- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the class of weapon and off-hand it brings. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
+- A **loadout** (weapon and off-hand class) changes how the hero fights and belongs to the run. A **look** (which set each slot wears, and whose model is used for each class of arms) is only drawn. Neither may depend on the other. `outfit(id, temper)` gives both for a whole set.
+- Each set is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
+- **Temper**, from 0 to 9, is one number for the whole hero and looks the same on every set.
+- A catalyst can be carried but not cast. Until spells exist, the armoury and the charge bar say so.
 - A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`), and no row may rise above the one it hangs from.
 - The pipeline gives the hero a lit edge and a dark outline by the 2 their material writes to alpha, and draws only them with the neutral colours in `WORN`. So a piece never has to solve standing out by itself. The edge colour (`rim` in `worlds.ts`) must differ from that world's enemies as well as its floor.
 - Take colour and theme from the concept art in `docs/gear-concepts/`, not exact shapes. The hero is about forty pixels tall, so silhouette and a few bright marks matter more than detail.
-- `pnpm gear <folder> [arena|all] [sets,weapons,mixed,cloaks,fights] [themes]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas, and by `fights` last: a look that is clear alone can vanish in a crowd.
+- `pnpm gear <folder> [arena|all] [sets,temper,arms,mixed,cloaks,fights] [set ids]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas, and by `fights` last: a look that is clear alone can vanish in a crowd.
 
 ## Animation
 
@@ -43,7 +45,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Each enemy has one file in `src/render/foes/` with its model, key poses and traits. `kit.ts` there has the shared limbs and helpers, and `moves.ts` blends poses and takes the shock of hits. To add an enemy: numbers in `src/sim/foes.ts`, a place in an arena's `roster`, a file there, and its sounds. Add `head`, the part an elite's crown floats above. `stand` and `hang` say where each world's outfit (`dress.ts`) goes on it. Blows that break a shield are listed in `harm.ts`. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
 - `crowd.ts` draws all enemies, living and dead. `puppets.ts` draws every body of one kind in a single call, with its joints rewritten every frame, so there is nothing to pool or recycle and more enemies cost no more draw calls.
 - How a weapon class fights, including its timing, is in `src/sim/weapons.ts`. How the hero stands, runs and swings with it is in `swings.ts`, as key poses placed on beats (0 press, 1 first instant that hurts, 2 last, 3 end). Change timing in the simulation and the animation follows. A new move is a list of keys there, never a special case in `hero.ts`.
-- A gun's fighting numbers are in `GUNS` in the same file and its stance and recoil in `HOLDS` in `swings.ts`. The sidearm is one-handed. A rifle or launcher trades places with the melee weapon, so exactly one of them is on the back.
+- An off-hand's fighting numbers are in `GUNS` in the same file and its stance and recoil in `HOLDS` in `swings.ts`. The sidearm is one-handed, and a catalyst floats over the palm. A rifle or launcher trades places with the melee weapon, so exactly one of them is on the back.
 - Heavy weapons should be in contact at beat 1, because hit-stop holds that frame.
 
 ## Checks

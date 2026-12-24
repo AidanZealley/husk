@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
 import { FOES } from '../sim/foes'
 import type { Run, RunEvent } from '../sim/run'
-import { type GunId, GUNS } from '../sim/weapons'
+import { type GunId, GUNS, STARTER } from '../sim/weapons'
 import { Crowd, type Moment } from './crowd'
 import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
@@ -51,6 +51,7 @@ export class Stage {
   /** A ring under the hero, over everything else on the floor, so a glance always finds them. */
   private mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private look = PLAIN
+  private wields = STARTER
 
   constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void) {
     const w = (this.world = WORLDS[id])
@@ -162,7 +163,7 @@ export class Stage {
 
   show(events: RunEvent[]) {
     const { foe } = this.world
-    const [edge, bolt] = [glowOf(this.look.weapon), glowOf(this.look.gun)]
+    const [edge, bolt] = [glowOf(this.look.arms[this.wields.weapon]), glowOf(this.look.arms[this.wields.offhand])]
     for (const e of events) {
       if (e.type === 'block' || e.type === 'break') {
         // White sparks thrown back off the shield, on the side it was struck from.
@@ -292,8 +293,10 @@ export class Stage {
     this.mark.visible = hero.action.kind !== 'dead'
     this.mark.material.uniforms.c.value.set(glowOf(opts.look.chest))
     this.look = opts.look
+    this.wields = hero.loadout
+    const bolt = glowOf(opts.look.arms[hero.loadout.offhand])
     this.hero.wear(opts.look, hero.loadout)
-    this.bolts.material.color.set(glowOf(opts.look.gun)).multiplyScalar(3)
+    this.bolts.material.color.set(bolt).multiplyScalar(3)
     this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
@@ -331,7 +334,7 @@ export class Stage {
         const k = 1 - s.life / GUNS[gun].life
         at.y = HOLDS[gun].muzzle * (1 - k) + 7 * k * (1 - k)
         q.multiply(spin.setFromAxisAngle(right, k * 9))
-        if (dt) this.burst(at.x, at.y, at.z, 1, glowOf(this.look.gun), 0.6, 0, 0, 0.14)
+        if (dt) this.burst(at.x, at.y, at.z, 1, bolt, 0.6, 0, 0, 0.14)
       }
       m.compose(at, q, SHELL[gun])
     })
