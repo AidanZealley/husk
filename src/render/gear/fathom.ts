@@ -11,7 +11,7 @@ const port = (parent: THREE.Object3D, frame: THREE.Material, glow: THREE.Materia
 /** A deep-sea diver in green copper: a great round helm with a lure hung before it, tanks on the back and lead in the boots. */
 export const fathom: GearSet = {
   name: 'Fathom',
-  colors: { body: '#1f2429', trim: '#2f6a62', edge: '#c0713f', cloth: '#3a4a45', bone: '#d9c79e', glow: '#ffd873' },
+  colors: { body: '#1f2429', trim: '#17786a', edge: '#c0713f', cloth: '#3a4a45', bone: '#d9c79e', glow: '#ffd873' },
 
   helm({ head }, p) {
     part(head, ico(0.265, 1, 1, 1), p.trim, 0, 0.06, -0.01)

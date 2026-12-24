@@ -24,7 +24,7 @@ const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff')
 /** Colours only the hero is drawn with, so they can be as neutral as armour needs without greying the scenery. */
 const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea 3a2a26 5f473c 8c6f58 c2a684 ecdcba
   242c17 3f5122 667d30 5c181c 98292b ff5a1e ff8f2e ffc04a 25c8ee 98f0ff
-  ff6fa3 ffb8d2 1f4a46 34756b 5fa394 8a4a2c c0713f ffd873 fff1c0`)
+  ff6fa3 ffb8d2 0c4f48 128070 3fb59c 8a4a2c c0713f ffd873 fff1c0`)
 
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
 quad.frustumCulled = false

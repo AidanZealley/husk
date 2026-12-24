@@ -56,14 +56,15 @@ button.quiet:hover { background: #3c3059 }
 .choice { display: flex; flex-wrap: wrap; gap: 6px }
 .choice [aria-pressed=true] { background: var(--ink); color: var(--night) }
 [data-mode=armoury] canvas { cursor: grab }
-#looks { width: 100%; margin-bottom: 18px; border-spacing: 0 2px; table-layout: fixed }
+#looks { width: 100%; margin-bottom: 12px; border-spacing: 0 2px; table-layout: fixed }
 #looks th { font-weight: 400; color: var(--dim) }
 #looks tr > :first-child { width: 128px }
 #looks th button { width: 120px; text-align: left; display: block }
 #looks td { text-align: center }
-#looks td button { padding: 6px }
+#looks td button { padding: 5px 6px }
+#looks th button { padding-block: 4px }
 .ranks button { font-size: 18px; padding: 3px 10px; color: var(--dim) }
-#armoury > .row { margin-bottom: 14px; align-items: start }
+#armoury > .row { margin-bottom: 8px; align-items: start }
 /* Where the hero stands belongs with the picture, not the gear, while there is a picture beside the panel. */
 #scene { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 14px }
 @media (min-width: 1000px) { #scene { position: fixed; left: 24px; right: 584px; bottom: 24px; margin: 0 } }

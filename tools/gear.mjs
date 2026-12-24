@@ -1,8 +1,9 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena. Weapons get a sheet for each theme too.
-// Usage: pnpm gear <folder> [arena|all] [sets,weapons,mixed] [themes]. Build first.
+// Usage: pnpm gear <folder> [arena|all] [sets,weapons,mixed,cloaks] [themes]. Build first.
 // sets: every theme worn whole, from three sides up close, then small, running, swinging and shooting.
 // weapons: every theme's three melee weapons and three guns in each rarity, up close and then small.
 // mixed: outfits with every slot from a different theme.
+// cloaks: every theme's cloak setting off, running, stopping, thrusting, sweeping, aiming on the move and dashing.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -64,15 +65,15 @@ function sheet({ which, ids }) {
     g.fillText(text, 8, row * H + 20)
   }
   const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
-  /** Plays a move for real and copies it at play size. */
-  const act = (row, x, w, [dx, dz], input, seconds) => {
+  /** Plays moves for real, one after another, and copies the last moment at play size. */
+  const act = (row, x, w, [dx, dz], ...moves) => {
     husk.film(idle, 1 / 120, true)
     const r = husk.run()
     r.lull = 1e9
     Object.assign(r.hero, { x: 2.7, z: 3.5 })
     const go = { ...idle, aim: { x: 2.7 + dx * 90, z: 3.5 + dz * 90 } }
     husk.film(go, 0.3)
-    husk.film({ ...go, ...input }, seconds)
+    for (const [input, seconds] of moves) husk.film({ ...go, ...input }, seconds)
     const [px, py] = husk.spot(r.hero.x, r.hero.z)
     copy(row, x, w, 2, [px, py - 28])
   }
@@ -82,15 +83,24 @@ function sheet({ which, ids }) {
     const gear = { look, loadout }
     ;[near + 0.35, right, away - 0.35].forEach((f, i) => { husk.exhibit(gear, f, true); copy(row, i * 240, 240, 1) })
     ;[near + 0.35, away - 0.35].forEach((f, i) => { husk.exhibit(gear, f, false); copy(row, 720 + i * 240, 240, 2) })
-    act(row, 1200, 240, [K, -K], { move: { x: K, z: -K } }, 0.35)
-    act(row, 1440, 240, [K, -K], { attack: true }, 0.13)
-    act(row, 1680, 240, [K, K], { shoot: true }, 0.12)
+    act(row, 1200, 240, [K, -K], [{ move: { x: K, z: -K } }, 0.35])
+    act(row, 1440, 240, [K, -K], [{ attack: true }, 0.13])
+    act(row, 1680, 240, [K, K], [{ shoot: true }, 0.12])
     label(row, name)
   }
   const size = (rows) => { canvas.width = 1920; canvas.height = rows * H }
   if (which === 'sets') {
     size(ids.length)
     ids.forEach((id, row) => outfit(row, id, whole(id), { weapon: 'blade', gun: 'sidearm' }))
+  } else if (which === 'cloaks') {
+    size(ids.length)
+    const run = { move: { x: K, z: -K } }
+    ids.forEach((id, row) => {
+      husk.exhibit({ look: whole(id), loadout: { weapon: 'polearm', gun: 'rifle' } }, 0, false)
+      const moves = [[[run, 0.08]], [[run, 0.45]], [[run, 0.4], [{}, 0.05]], [[run, 0.4], [{}, 0.2]], [[{ attack: true }, 0.12]], [[{ attack: true }, 0.75]], [[{ shoot: true, move: { x: K, z: K } }, 0.3]], [[{ ...run, dash: true }, 0.12]]]
+      moves.forEach((m, i) => act(row, i * 240, 240, [K, -K], ...m))
+      label(row, id)
+    })
   } else if (which === 'mixed') {
     size(6)
     for (let row = 0; row < 6; row++) {

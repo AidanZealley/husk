@@ -8,6 +8,8 @@ const ROWS = 8
 const COLS = 3
 /** Squares the cloth is cut from, across and down. Each is about two pixels wide in play. */
 const [WIDE, TALL] = [18, 22]
+/** How far each row stays below the one above at the least, as a share of the gap between them. Streaming out flat is close to 0. */
+const DROOP = 0.25
 const [X, Y, Z, VEL] = [v(), v(), v(), v()]
 
 /**
@@ -62,7 +64,10 @@ export class Cape {
           for (let r = 1; r < ROWS; r++) {
             const p = now[r * COLS + i]
             const above = now[(r - 1) * COLS + i]
-            p.sub(above).normalize().multiplyScalar(link).add(above)
+            p.sub(above)
+            // Cloth hangs from what is above it. Without this, a sudden drop of the shoulders leaves it standing on end.
+            p.y = Math.min(p.y, -link * DROOP)
+            p.normalize().multiplyScalar(link).add(above)
             // Keep it behind the body and off the floor.
             const lie = X.subVectors(p, tops[i]).dot(back)
             const min = 0.02 + r * 0.016

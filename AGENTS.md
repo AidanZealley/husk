@@ -32,10 +32,10 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - A **loadout** (weapon and gun class) changes how the hero fights and belongs to the run. A **look** (which theme each slot wears) is only drawn. Neither may depend on the other.
 - Each theme is one file in `src/render/gear/`, built onto the hero's fixed joints from the shapes in `kit.ts`, which also gives the sizes weapons must keep. Changing gear swaps one geometry and some colours, so it never compiles a shader.
 - Rarity is a `Rank` on the weapon and the gun. `RANKS` holds what it does to every weapon (hotter glow, gold edges on legendaries), and each model adds its own trophies with `rank`. A theme keeps its colour at every rank.
-- A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`).
+- A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`), and no row may rise above the one it hangs from.
 - The pipeline gives the hero a lit edge and a dark outline by the 2 their material writes to alpha, and draws only them with the neutral colours in `WORN`. So a piece never has to solve standing out by itself.
 - Take colour and theme from the concept art in `docs/gear-concepts/`, not exact shapes. The hero is about forty pixels tall, so silhouette and a few bright marks matter more than detail.
-- `pnpm gear <folder> [arena|all] [sets,weapons,mixed] [themes]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas.
+- `pnpm gear <folder> [arena|all] [sets,weapons,mixed,cloaks] [themes]` draws contact sheets, close up and at play size. Judge gear by them in all three arenas.
 
 ## Animation
 
