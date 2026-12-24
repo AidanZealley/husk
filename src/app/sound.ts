@@ -199,7 +199,7 @@ export class Sound {
           this.tone(1.2, 0.8, 140, 26)
           this.hiss(0.35, 0.5, 900, 3200, 'bandpass', 1.5)
           break
-        case 'kill-warden':
+        case 'kill-bulwark':
           this.hiss(0.7, 0.35, 2000 * v, 140, 'lowpass')
           this.tone(0.9, 0.3, 160 * v, 34)
           this.tone(0.3, 0.9, 540 * v, 500, 'triangle')
@@ -276,11 +276,11 @@ export class Sound {
           this.tone(0.3, 0.8, 48, 120, 'sawtooth')
           this.hiss(0.22, 0.2, 500 * v, 1300, 'bandpass', 2)
           break
-        case 'windup-warden':
+        case 'windup-bulwark':
           this.tone(0.18, 0.5, 210 * v, 330, 'sawtooth')
           this.hiss(0.14, 0.3, 2600, 3600, 'bandpass', 4)
           break
-        case 'strike-warden': this.hiss(0.5, 0.18, 900 * v, 3400, 'bandpass', 1.4); break
+        case 'strike-bulwark': this.hiss(0.5, 0.18, 900 * v, 3400, 'bandpass', 1.4); break
         // A kettle coming to the boil.
         case 'windup-bloat':
           this.tone(0.22, 1.05, 240 * v, 980, 'sawtooth')

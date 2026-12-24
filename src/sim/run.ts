@@ -51,7 +51,7 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'warden' | 'bloat' | 'choir'
+export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
 export type FoeAction =
   | { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
   /** Helpless for a while: the reward for beating an enemy at its own game. */

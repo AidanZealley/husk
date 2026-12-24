@@ -15,6 +15,8 @@ const SKID = key(RAM, { hipY: 0.72, hipZ: -0.12, lean: 0.22, twist: 0.7, roll: -
 export const ram: Design = {
   size: 1.08,
   head: 2,
+  stand: [[1, 0, 0.56, 0.4, 1.1], [0, 0.18, 0.4, -0.55, 0.9]],
+  hang: [[2, 0, -0.4, 0.55, 0.7]],
   loose: 0.7,
   stride: 2.3,
   rest: RAM,

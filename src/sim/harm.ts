@@ -28,6 +28,8 @@ export function hurtHero(run: Run, from: Vec, damage: number, tune: Tune) {
 
 /** Blows heavy enough to knock a shield aside. */
 const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'blast', 'burst']
+/** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a rifle's shot, or the far end of a polearm. */
+const SOAKS = 1.2
 /** How long an enemy whose guard was broken stays helpless. */
 const BROKEN = 2.2
 /** How long the death of a choir stuns everyone it was singing to. */
@@ -42,6 +44,11 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     f.vz += dir.z * push * 0.12
     run.freeze = Math.max(run.freeze, stop * 0.6)
     emit(run, { type: 'block', ...at })
+    if (damage > SOAKS) {
+      f.hp -= damage / 2
+      f.flash = 0.09
+      if (f.hp <= 0) slay(run, f, at, stop)
+    }
     return
   }
   // At no health and still here, its fuse is burning. It can be knocked about but not put out.

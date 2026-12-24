@@ -63,11 +63,15 @@ export const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5; re
 // -------------------------------------------------------------------- one enemy
 
 export type Walk = { time: number; amount: number; ahead: number; side: number }
+export type Spot = [part: number, x: number, y: number, z: number, size?: number]
 /** Everything the renderer needs to know about one kind of enemy. */
 export type Design = {
   size: number
   /** The part a crown floats above. */
   head: number
+  /** Where its world's things stand on it and hang from it: which part, where on that part, and how big. */
+  stand?: Spot[]
+  hang?: Spot[]
   /** How far a blow throws its body about, where 1 is a husk. */
   loose: number
   /** Ground covered by one full cycle of steps. */

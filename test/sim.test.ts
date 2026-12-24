@@ -189,15 +189,20 @@ test('mites arrive as a pack', () => {
 const strike = (run: Run, blow: Blow, from: 1 | -1, damage = 1) => { run.events = []; hurtFoe(run, run.foes[0], { x: from, z: 0 }, damage, 1, 0, blow); return run.events.map((e) => e.type) }
 
 test('a shield stops light blows from the front, but not from behind and not heavy ones', () => {
-  const run = duel('warden')
+  const run = duel('bulwark')
   run.foes[0].facing = -Math.PI / 2 // toward the hero
   assert.deepEqual(strike(run, 'cut', 1), ['block'])
   assert.deepEqual(strike(run, 'bolt', 1), ['block'])
-  assert.equal(run.foes[0].hp, FOES.warden.hp)
+  assert.equal(run.foes[0].hp, FOES.bulwark.hp)
+  assert.deepEqual(strike(run, 'thrust', 1, 1.8), ['block'])
+  assert.equal(run.foes[0].hp, FOES.bulwark.hp - 0.9, 'half of a strong blow gets through')
   assert.deepEqual(strike(run, 'cut', -1), ['hit'])
   run.foes[0].action = { kind: 'move', t: 0 }
-  assert.deepEqual(strike(run, 'slam', 1), ['hit', 'break'])
-  assert.equal(run.foes[0].action.kind, 'daze')
+  for (const heavy of ['slam', 'heave', 'blast'] as const) {
+    run.foes[0].action = { kind: 'move', t: 0 }
+    assert.deepEqual(strike(run, heavy, 1), ['hit', 'break'])
+    assert.equal(run.foes[0].action.kind, 'daze')
+  }
 })
 
 test('killing a bloat lights its fuse, and the blast hurts its own side', () => {

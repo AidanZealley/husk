@@ -10,6 +10,8 @@ const ACOLYTE_CAST = key(ACOLYTE, { hipY: 1.02, hipZ: 0.14, lean: 0.5, twist: 0.
 export const acolyte: Design = {
   size: 1.12,
   head: 1,
+  stand: [[0, -0.32, 0.48, -0.02], [0, 0.32, 0.46, -0.04, 0.8]],
+  hang: [[8, 0, -0.04, 0.3, 0.8]],
   stride: 3,
   windup: [
     [0, key(ACOLYTE, { hipY: 0.92, lean: 0.3 })],

@@ -5,31 +5,33 @@ import { arms, bone, type Design, feet, foot, key, legs, type Limbs, piece, poin
 /** A door that learned to walk. From the front there is only the shield, its one lit slit, and a spear over the top. */
 const LIMBS: Limbs = { thigh: 0.46, shin: 0.48, upper: 0.44, fore: 0.44, hip: 0.18, shoulder: [0.36, 0.52, 0], neck: [0, 0.7, 0.12], knee: v(0, 0.2, 1), elbow: v(0.9, -0.3, -0.5) }
 
-const WARDEN = key(ZERO, {
+const BULWARK = key(ZERO, {
   hipY: 0.82, lean: 0.24, nod: 0.12, ...feet(0.26, 0.08, -0.28, 0.16),
   lx: 0.1, ly: 0.92, lz: 0.62, rx: -0.52, ry: 1.28, rz: 0.02, az: 0.06, el: 0.1,
 })
-const THRUST = key(WARDEN, {
+const THRUST = key(BULWARK, {
   hipY: 0.74, hipZ: 0.24, lean: 0.52, twist: 0.6, nod: 0, ...feet(0.28, 0.08, -0.62, 0.42),
   rx: -0.16, ry: 1.02, rz: 0.98, az: 0.02, el: -0.1, lx: 0.72, ly: 0.8, lz: 0.02, swing: 1.15, heat: 3,
 })
-const SPENT = key(WARDEN, {
+const SPENT = key(BULWARK, {
   hipY: 0.68, hipZ: 0.16, lean: 0.72, twist: 0.35, nod: 0.5, ...feet(0.3, 0.08, -0.5, 0.34),
   rx: -0.3, ry: 0.72, rz: 0.72, az: 0.1, el: -0.34, lx: 0.7, ly: 0.62, lz: 0.05, swing: 1.2, tip: 0.3, heat: 0.5,
 })
 
-export const warden: Design = {
+export const bulwark: Design = {
   size: 1.12,
   head: 2,
+  stand: [[11, 0.3, 0.88, 0.02, 0.9], [1, -0.32, 0.62, -0.08, 0.9]],
+  hang: [[11, 0.36, 0.72, 0.17, 0.8]],
   loose: 0.7,
   stride: 1.7,
-  rest: WARDEN,
+  rest: BULWARK,
   tread: [0.26, 0.2],
   windup: [
-    [0, WARDEN],
+    [0, BULWARK],
     // Everything but the shield draws back, so the spear is the only thing that says what is coming.
-    [0.5, key(WARDEN, { hipY: 0.7, hipZ: -0.16, lean: 0.12, twist: -0.75, nod: 0.05, look: 0.1, ...feet(0.3, 0.08, -0.48, 0.26), rx: -0.62, ry: 1.36, rz: -0.52, el: 0.08, heat: 2 }), slowOut],
-    [0.87, key(WARDEN, { hipY: 0.66, hipZ: -0.24, lean: 0.06, twist: -0.95, nod: 0.05, look: 0.1, ...feet(0.32, 0.08, -0.5, 0.26), rx: -0.62, ry: 1.36, rz: -0.66, el: 0.06, heat: 3 })],
+    [0.5, key(BULWARK, { hipY: 0.7, hipZ: -0.16, lean: 0.12, twist: -0.75, nod: 0.05, look: 0.1, ...feet(0.3, 0.08, -0.48, 0.26), rx: -0.62, ry: 1.36, rz: -0.52, el: 0.08, heat: 2 }), slowOut],
+    [0.87, key(BULWARK, { hipY: 0.66, hipZ: -0.24, lean: 0.06, twist: -0.95, nod: 0.05, look: 0.1, ...feet(0.32, 0.08, -0.5, 0.26), rx: -0.62, ry: 1.36, rz: -0.66, el: 0.06, heat: 3 })],
     [1, THRUST, slowIn],
   ],
   after: [
@@ -39,19 +41,19 @@ export const warden: Design = {
     // The shield is out wide and too heavy to bring back quickly.
     [0.46, SPENT],
     [0.86, key(SPENT, { hipY: 0.72, lean: 0.62, lx: 0.56, ly: 0.7, lz: 0.3, swing: 0.8 })],
-    [1.04, key(WARDEN, { hipY: 0.7, ly: 0.8 }), slowOut],
-    [1.16, WARDEN],
+    [1.04, key(BULWARK, { hipY: 0.7, ly: 0.8 }), slowOut],
+    [1.16, BULWARK],
   ],
   rise: [
     // The shield stands up out of the floor like a headstone, and then something gets up behind it.
-    [0, key(WARDEN, { hipY: -1.6, ly: -1.3, lz: 0.62, ry: -1.2, el: 1.5, ...feet(0.26, -2, 0, 0) })],
-    [0.42, key(WARDEN, { hipY: -0.5, lean: 0.5, ly: 0.74, lz: 0.62, ry: -0.4, el: 1.5, ...feet(0.26, -1.4, 0, 0), heat: 2 }), slowOut],
-    [0.62, key(WARDEN, { hipY: 0.05, lean: 0.8, nod: 0.6, ly: 0.7, lz: 0.62, ry: 0.5, el: 1.2, ...feet(0.26, -0.5, -0.1, -0.1), heat: 2 })],
-    [0.86, key(WARDEN, { hipY: 0.64, lean: 0.4, ry: 1.3, el: 0.5 }), slowOut],
-    [1, WARDEN],
+    [0, key(BULWARK, { hipY: -1.6, ly: -1.3, lz: 0.62, ry: -1.2, el: 1.5, ...feet(0.26, -2, 0, 0) })],
+    [0.42, key(BULWARK, { hipY: -0.5, lean: 0.5, ly: 0.74, lz: 0.62, ry: -0.4, el: 1.5, ...feet(0.26, -1.4, 0, 0), heat: 2 }), slowOut],
+    [0.62, key(BULWARK, { hipY: 0.05, lean: 0.8, nod: 0.6, ly: 0.7, lz: 0.62, ry: 0.5, el: 1.2, ...feet(0.26, -0.5, -0.1, -0.1), heat: 2 })],
+    [0.86, key(BULWARK, { hipY: 0.64, lean: 0.4, ry: 1.3, el: 0.5 }), slowOut],
+    [1, BULWARK],
   ],
   // Guard broken: the shield hangs flat at its side and its chest is open.
-  daze: key(WARDEN, { hipY: 0.7, hipZ: -0.2, lean: -0.3, twist: 0.5, nod: -0.3, cock: 0.4, ...feet(0.36, 0.08, -0.4, 0.3), lx: 0.86, ly: 0.52, lz: -0.2, swing: 1.6, tip: -0.35, rx: -0.6, ry: 0.55, rz: 0.2, az: -0.5, el: -0.5, heat: 0.4 }),
+  daze: key(BULWARK, { hipY: 0.7, hipZ: -0.2, lean: -0.3, twist: 0.5, nod: -0.3, cock: 0.4, ...feet(0.36, 0.08, -0.4, 0.3), lx: 0.86, ly: 0.52, lz: -0.2, swing: 1.6, tip: -0.35, rx: -0.6, ry: 0.55, rz: 0.2, az: -0.5, el: -0.5, heat: 0.4 }),
   walk(p, b, { time, amount, ahead, side }) {
     // A march: plant, drag the shield up to it, plant.
     const c = b.cycle * Math.PI * 2

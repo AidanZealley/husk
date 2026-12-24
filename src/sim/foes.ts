@@ -63,7 +63,7 @@ export const FOES: Record<FoeKind, FoeSpec> = {
     warn: 'lane', reach: 1.25, arc: 0.9, lunge: 12.5, give: 0.35, cost: 2.5,
   },
   /** Nothing gets through its shield from the front but a heavy blow. It turns slowly, and thrusting opens its guard. */
-  warden: {
+  bulwark: {
     ...HUSK, hp: 8, speed: 2.1, turn: 1.9, size: 0.55, damage: 17, range: 2.8, hold: 2, windup: 0.75, strike: 0.16, recover: 1, rest: 1.1,
     reach: 3.3, arc: 0.4, lunge: 4, give: 0.4, guard: 1.25, cost: 2.5,
   },

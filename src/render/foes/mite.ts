@@ -16,6 +16,7 @@ const LEGS = [-1, 1].flatMap((side) => [0.17, 0, -0.17].map((z, i) => ({ side, z
 export const mite: Design = {
   size: 1.25,
   head: 0,
+  stand: [[0, 0, 0.28, -0.3, 0.75]],
   loose: 1.3,
   stride: 1.1,
   rest: MITE,

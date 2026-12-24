@@ -17,6 +17,8 @@ const THROES: Track = [
 export const brute: Design = {
   size: 1,
   head: 2,
+  stand: [[1, 0.56, 1.02, 0.12, 1.3], [1, -0.6, 0.98, 0, 1.1]],
+  hang: [[1, -0.02, 0.12, 0.62, 1.2]],
   stride: 2.5,
   windup: [
     [0, BRUTE],

@@ -13,6 +13,7 @@ const MASKS = 3
 export const choir: Design = {
   size: 1.1,
   head: 0,
+  hang: [[0, -0.3, 0.46, 0.02], [0, 0.3, 0.46, 0.02]],
   loose: 1.2,
   stride: 3,
   trails: true,

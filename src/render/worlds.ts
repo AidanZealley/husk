@@ -2,13 +2,14 @@ import * as THREE from 'three'
 import { additive, neon, toon } from './materials'
 import type { Look } from './pipeline'
 import type { ArenaId } from '../sim/arenas'
+import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
 import { bake } from './parts'
 import { rng, S } from './view'
 
 export type World = {
   look: Look
-  foe: { color: string; glow: string }
+  foe: { color: string; glow: string; outfit: Outfit }
   motes: { color: string; rise: number }
   /** Colour of debris thrown up from the floor. */
   dust: string
@@ -55,7 +56,7 @@ const reliquary: World = {
     sky: '#07061a', exposure: 1.3, bloom: 0.85, dither: 0.028, vignette: 0.55, rays: { color: '#3a2a7a', strength: 0.12 }, rim: '#ffd9a8',
   },
   // Gilded, because anything pink is lost on this floor.
-  foe: { color: '#c28a62', glow: '#ff9430' },
+  foe: { color: '#c8805c', glow: '#ff9430', outfit: aerials },
   motes: { color: '#7fd8ff', rise: -9 },
   dust: '#3d3f6e',
   mirrorY: 0,
@@ -175,7 +176,7 @@ const crypt: World = {
       2b1b27 452a33 673f42 91594c bc8362 e2b58c 14213c 22395a 38597c 5f8ba3 a6d0d0 2f86a8 4fc9ea d4f8ff 5f2f96 a45cf0 e6bcff`),
     sky: '#0a0716', exposure: 1.3, bloom: 0.85, dither: 0.04, vignette: 0.65, rays: { color: '#3b4c92', strength: 0.1 }, rim: '#8fc4ff',
   },
-  foe: { color: '#938abf', glow: '#b06cff' },
+  foe: { color: '#938abf', glow: '#b06cff', outfit: candles },
   motes: { color: '#ff9a3c', rise: 0.9 },
   dust: '#7a5648',
   mirrorY: 0,
@@ -291,7 +292,7 @@ const wilds: World = {
       1c182e 2e2849 473e69 6a6190 9b95bb d2d0e2 5d2f92 a259d8 eaa5ff 4a2229 8c4036 d6744a ffbf78 fff0c0 2fe0d8 c9fff6`),
     sky: '#0f2a3a', exposure: 1.35, bloom: 0.75, dither: 0.022, vignette: 0.5, rays: { color: '#5fb8b4', strength: 0.26 }, rim: '#d9d2a4',
   },
-  foe: { color: '#7d7699', glow: '#ff5a3c' },
+  foe: { color: '#7d7699', glow: '#ff5a3c', outfit: roots },
   motes: { color: '#d6ff9a', rise: 0.18 },
   dust: '#4f7a33',
   mirrorY: -0.14,

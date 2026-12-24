@@ -6,6 +6,7 @@ import type { Body, Model } from './foes/kit'
 import { additive, decal, neon, toon } from './materials'
 import { impact, newBody, pose } from './moves'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { World } from './worlds'
 import { PUPPET_STATE, Puppets } from './puppets'
 
 /** Most bodies of one kind drawn at once, living and dead. */
@@ -60,7 +61,7 @@ export class Crowd {
   private beams: THREE.InstancedMesh
   private crowns: THREE.InstancedMesh
 
-  constructor(scene: THREE.Scene, look: { color: string; glow: string }, private tell: (m: Moment) => void) {
+  constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: Moment) => void) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
     const own = new THREE.Color(look.color)
     const hue = glsl(own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)))

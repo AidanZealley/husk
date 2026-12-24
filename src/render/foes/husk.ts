@@ -15,6 +15,8 @@ const HUSK_SPENT = key(HUSK, { hipY: 0.48, hipZ: 0.12, lean: 1.1, twist: 0.75, n
 export const husk: Design = {
   size: 1.22,
   head: 2,
+  stand: [[1, 0.24, 0.52, -0.06]],
+  hang: [[1, -0.05, 0.1, 0.2, 0.8]],
   stride: 2.1,
   windup: [
     [0, key(HUSK, { hipY: 0.44, lean: 1.05 })],

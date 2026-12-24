@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Every world has left its mark on its enemies: candles and shrouds in the Crypt, aerials and cables in the Reliquary, branches and glowing caps in the Wilds.',
   'Two new looks in the armoury: Vesper, a moth knight, and Fathom, a deep-sea diver with an anchor for a hammer.',
   'Cloaks stream out behind you instead of standing up over your head.',
   'Elites: from wave 5 a larger, tougher version of any enemy may turn up, wearing a burning crown. They always drop health.',
@@ -7,7 +8,7 @@ export const NEWS = [
   'The rifle and launcher are real now. The rifle is planted, steady and goes through the first enemy. The launcher drops a slow shell where you point, for half your ammo.',
   'Weapons and guns come in common, rare and legendary. Rarer ones burn hotter and grow horns, spires or shards, and legendaries are edged in gold.',
   'Reliquary enemies are gilded now, so they stand out from the pink floor.',
-  'Two more enemies. Wardens hide behind a shield: get round them, wait for the thrust, or break it with a slam. Bloats swell and burst when they die, and the blast hurts their own side too.',
+  'Two more enemies. Bulwarks hide behind a shield: get round them, wait for the thrust, or break it with a heavy blow. Rifle shots and the far end of a polearm get partly through. Bloats swell and burst when they die, and the blast hurts their own side too.',
   'The polearm has its own moves: two thrusts, a wide sweep and an airborne whirl. The far end hits hardest, so keep your distance.',
   'Four new gear sets in the armoury: Cinder, Reliquary, Verdant and Null, each with its own armour, cloak, three melee weapons and three guns.',
   'The hero keeps their own colours in every world, with a lit edge and a dark outline, so they never vanish into the scenery.',

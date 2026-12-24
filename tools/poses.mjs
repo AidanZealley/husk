@@ -162,8 +162,10 @@ function film({ names, WEAPONS, GUNS, specs }) {
     // A blow: film from the instant it lands.
     const n = BLOWS.indexOf(what)
     if (n >= 0) attack(n)
-    else husk.film({ ...go, shoot: true }, 1 / 120)
-    for (let i = 0; i < 120 && !r.events.some((e) => ['hit', 'kill', 'block'].includes(e.type)); i++) husk.film(go, 1 / 120)
+    // Aimed at the enemy itself, because that is where a shell comes down.
+    const at = { ...go, aim: { x: foe.x, z: foe.z } }
+    if (n < 0) husk.film({ ...at, shoot: true }, 1 / 120)
+    for (let i = 0; i < 120 && !r.events.some((e) => ['hit', 'kill', 'block'].includes(e.type)); i++) husk.film(at, 1 / 120)
     shoot(row, kill ? [0.01, 0.12, 0.2, 0.3, 0.42, 0.56, 0.75, 1.05] : [0.01, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35, 0.5], go, it)
   }
   sheet.id = 'sheet'
