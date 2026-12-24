@@ -16,12 +16,12 @@ import { allDown, type Hero, type Input, join, newRun, type Run, type RunEvent, 
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import { Bag } from './bag'
-import { Friend } from './friend'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { openSave, Save } from './save'
+import { Marks } from './marks'
 import { loadSettings, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
@@ -38,11 +38,11 @@ const sound = new Sound(settings.volume)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
 const signs = new Signs(pipe)
-const friend = new Friend(pipe)
 
 /** Which of the run's heroes the player is. The simulation never asks, so only the page and what it draws know. */
 const ME = 0
 const me = () => run.heroes[ME]
+const marks = new Marks(pipe, ME)
 /** What the partner wears. Pale steel, against the browns and reds of what is found. */
 const PARTNER = outfit('warden', 2)
 
@@ -308,12 +308,12 @@ function draw(dt: number) {
   const { build, tune } = settings
   const { look, arms } = gear()
   const kits: Kit[] = [{ look, arms }, PARTNER]
-  const opts = { kits, build, warning: tune.warning, shake: tune.shake, reach: tune.reach }
+  const opts = { kits, build, tune }
   if (mode === 'bag') stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(bag.hole()) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, on)
-  friend.draw(on ? run.heroes[1] : undefined, me(), stage, tune.health)
+  marks.draw(run, stage, tune, on)
 }
 
 function advance(steps: number) {
@@ -393,7 +393,7 @@ function exhibit(worn: typeof costume, facing: number, close: boolean, doing: Pa
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
     if (!i) still.heroes[0].x += 50
     Object.assign(still.heroes[0], doing)
-    stage.draw(still, 0.05, { x: 0, y: 0 }, { kits: [{ look, arms }], build: settings.build, warning: 1, shake: 0, reach: 1, view })
+    stage.draw(still, 0.05, { x: 0, y: 0 }, { kits: [{ look, arms }], build: settings.build, tune: { ...settings.tune, warning: 1, shake: 0, reach: 1 }, view })
   }
 }
 if (!location.search.includes('film')) {

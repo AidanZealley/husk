@@ -21,7 +21,7 @@ export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tun
     h.vx = d.x * 9
     h.vz = d.z * 9
     h.buffer = null
-    h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : { kind: 'dead', t: 0, helped: 0 }
+    h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : { kind: 'dead', t: 0 }
   }
   hold(h, h.hp > 0 ? 0.07 : 0.25)
   const hero = run.heroes.indexOf(h)
@@ -93,6 +93,19 @@ function slay(run: Run, f: Foe, at: Vec & { id: number; dx: number; dz: number; 
       o.action = { kind: 'daze', t: 0, time: SILENCED }
       emit(run, { type: 'snap', x: o.x, z: o.z })
     }
+}
+
+/** Throws back everyone near a point without hurting them, and breaks off whatever the lighter ones were doing. */
+export function clearSpace(run: Run, at: Vec, reach: number, push: number) {
+  for (const f of run.foes) {
+    const d = dist(f, at)
+    const spec = specOf(f)
+    if (f.action.kind === 'rise' || d > reach + spec.size) continue
+    const dir = toward(at, f) ?? { x: 0, z: 1 }
+    f.vx = dir.x * push * spec.give
+    f.vz = dir.z * push * spec.give
+    if (f.hp > 0 && spec.give > 0.3 && f.action.kind !== 'daze') f.action = { kind: 'stagger', t: 0 }
+  }
 }
 
 /** Goes off, hurting everyone near it. Others like it are lit in turn, so they go one after another. */

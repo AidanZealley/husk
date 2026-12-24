@@ -8,7 +8,7 @@ import { FOES, specOf } from '../src/sim/foes.ts'
 import { dist } from '../src/sim/math.ts'
 import { makePartner } from '../src/sim/partner.ts'
 import { allDown, type Foe, type FoeKind, type Hero, type Input, isDown, join, newRun, type Run, STEP } from '../src/sim/run.ts'
-import { HELP, REACH_OUT, step } from '../src/sim/step.ts'
+import { step } from '../src/sim/step.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
 
 const tune = defaultTune()
@@ -27,7 +27,7 @@ function pair(at: [number, number], other: [number, number], foes: Foe[] = []) {
 const wait = (run: Run, seconds: number, inputs = [still(), still()], each: () => void = () => {}) => {
   for (let i = 0; i < Math.round(seconds / STEP); i++) { step(run, inputs, tune); each() }
 }
-const fall = (h: Hero) => Object.assign(h, { hp: 0, action: { kind: 'dead', t: 0, helped: 0 } })
+const fall = (h: Hero) => Object.assign(h, { hp: 0, action: { kind: 'dead', t: 0 } })
 const hash = (runs: unknown[]) => createHash('sha256').update(JSON.stringify(runs)).digest('hex')
 
 test('two heroes: the same seed and the same inputs give the same run', () => {
@@ -138,39 +138,51 @@ test('a hit pause holds only who struck and who was struck', () => {
   assert.ok(friend.x > theirs && other.z !== free && run.time > time)
 })
 
-test('standing by a fallen hero gets them up with part of their health, and stepping away undoes it', () => {
-  // Clear of the fire in the middle.
-  const run = pair([4, 4], [5, 4])
-  const [me, friend] = run.heroes
+test('a fallen hero gets up where they fell, if the other lasts that long', () => {
+  // Clear of the fire in the middle, and out of reach of each other.
+  const run = pair([6, 4], [-6, 4])
+  const [me] = run.heroes
   fall(me)
-  wait(run, HELP / 2)
-  assert.ok(isDown(me))
-  friend.x = 4 + REACH_OUT + 0.5
-  wait(run, HELP)
-  assert.equal(me.action.kind === 'dead' && me.action.helped, 0)
-  friend.x = 5
-  wait(run, HELP - 0.1)
-  assert.ok(isDown(me))
-  wait(run, 0.2)
-  assert.ok(!isDown(me) && me.hp > 0 && me.hp < tune.health && me.safe > 0)
+  wait(run, tune.secondsDown - 0.1)
+  assert.ok(isDown(me) && !allDown(run))
+  // Someone light stands over them, and is about to strike.
+  run.foes = [foe(1, 6, 5, { action: { kind: 'windup', t: 0 }, quarry: 1 })]
+  let up = 0
+  wait(run, 0.2, undefined, () => { up += run.events.filter((e) => e.type === 'up' && e.hero === 0).length })
+  assert.equal(up, 1)
+  assert.ok(!isDown(me) && me.safe > 0 && Math.hypot(me.x - 6, me.z - 4) < 0.5)
+  assert.equal(me.hp, tune.health / 2)
+  assert.ok(run.foes[0].vz > 2 && run.foes[0].action.kind === 'stagger', 'enemies are thrown back')
 })
 
-test('the partner comes to help, through a fight', () => {
-  const run = pair([-5, 0], [5, 0], [foe(1, 0, 1, { wait: 0 })])
-  const friend = makePartner(1, () => 0.55)
+test('the delve is over once nobody is up, however little time was left', () => {
+  const run = pair([6, 4], [-6, 4])
   fall(run.heroes[0])
-  for (let i = 0; i < 12 / STEP && isDown(run.heroes[0]); i++) step(run, [still(), friend(run)], tune)
-  assert.ok(!isDown(run.heroes[0]))
-})
-
-test('with both down nobody can help, and nobody gets up', () => {
-  const run = pair([4, 4], [5, 4])
-  fall(run.heroes[0])
+  wait(run, tune.secondsDown - 0.05)
   assert.ok(!allDown(run))
   fall(run.heroes[1])
   assert.ok(allDown(run))
-  wait(run, HELP * 2)
+  wait(run, tune.secondsDown * 2)
   assert.ok(allDown(run))
+})
+
+test('enemies leave the fallen alone and turn on whoever is left, no more at once than before', () => {
+  const run = pair([6, 4], [-6, 4], Array.from({ length: 12 }, (_, i) => foe(i + 1, 6 + Math.sin(i) * 2, 4 + Math.cos(i) * 2, { wait: 0 })))
+  fall(run.heroes[0])
+  wait(run, 5, undefined, () => {
+    run.heroes[1].hp = 1e6
+    const busy = run.foes.filter((f) => f.action.kind === 'windup' || f.action.kind === 'strike')
+    assert.ok(busy.length <= tune.attackers)
+  })
+  assert.ok(run.foes.every((f) => f.quarry === 1))
+})
+
+test('the partner lasts, when nobody else is left to', () => {
+  const run = pair([6, 4], [-6, 4], Array.from({ length: 5 }, (_, i) => foe(i + 1, i - 2, 4, { wait: 0 })))
+  const friend = makePartner(1, () => 0.55)
+  fall(run.heroes[0])
+  for (let i = 0; i < 9 / STEP && isDown(run.heroes[0]) && !allDown(run); i++) step(run, [still(), friend(run)], tune)
+  assert.ok(!isDown(run.heroes[0]))
 })
 
 test('finds are left for whoever gathers them', () => {

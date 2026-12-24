@@ -3,7 +3,7 @@ import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
-import type { Hero, Run } from '../sim/run'
+import { allDown, backIn, type Hero, isDown, type Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { GUNS } from '../sim/weapons'
 import { kindOf, nameOf } from '../profile/items'
@@ -151,10 +151,15 @@ export class UI {
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
     const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
-    const now = `${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${place}|${left}`
+    // Only counts while there is somebody left to get up for.
+    const back = isDown(hero) && !allDown(run) ? backIn(hero, tune) : null
+    const now = `${back?.toFixed(1)}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
-    $('#hp i').style.width = $('#hp b').style.width = `${hp * 100}%`
+    const full = `${(back === null ? hp : 1 - back / tune.secondsDown) * 100}%`
+    $('#hp i').style.width = $('#hp b').style.width = full
+    $('#hp').classList.toggle('down', back !== null)
+    $('#hp em').textContent = back === null ? '' : `Up in ${Math.ceil(back)}`
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
     const { cost } = GUNS[hero.loadout.gun]

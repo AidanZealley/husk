@@ -4,6 +4,7 @@ import { built, BUILT, CATALOGUE, entry, modelOf, outfit, PATHS, type Path, SET_
 import { type Level, LEVELS, TEMPER, TOP } from '../render/temper'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
+import { defaultTune } from '../sim/tune'
 import { GUNS, WEAPONS } from '../sim/weapons'
 import type { ArenaId } from '../sim/arenas'
 import { $, ARENA_NAMES, buildSlider, el, post, stale } from './page'
@@ -253,9 +254,9 @@ function draw(dt: number) {
   // In play the camera trails a little. Here the hero is all there is to see, so it never leaves them.
   stage.focus.copy(view.at)
   stage.show(events)
-  stage.draw(run, dt, { x: 0, y: 0 }, { kits: [{ look: outfit(id, level).look, arms }], build, warning: 1, shake: 0.3, reach: REACH, view })
+  stage.draw(run, dt, { x: 0, y: 0 }, { kits: [{ look: outfit(id, level).look, arms }], build, tune: TUNE, view })
 }
-const REACH = 2.9
+const TUNE = { ...defaultTune(), shake: 0.3 }
 /** Matches the picture's fineness to its size on the page. */
 function fit() {
   if (!pipe) return

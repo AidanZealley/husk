@@ -117,7 +117,7 @@ test('the fallen stand up at the start, and the living cannot', () => {
   const { x } = run.heroes[0]
   step(run, [idle({ rise: true })], tune)
   assert.equal(run.heroes[0].x, x)
-  run.heroes[0].action = { kind: 'dead', t: 0, helped: 0 }
+  run.heroes[0].action = { kind: 'dead', t: 0 }
   step(run, [idle({ rise: true })], tune)
   assert.equal(run.heroes[0].x, run.area.start.x)
   assert.equal(run.heroes[0].hp, tune.health)

@@ -164,19 +164,19 @@ test('closing the page in a dungeon starts its room again, with the least health
   for (let i = 0; i < 8 / STEP; i++) step(room, [bot(room)], tune)
   assert.equal(room.groups[0].kind, 'awake')
   // Safe for that moment, so that nothing takes them any lower.
-  Object.assign(room.heroes[0], { hp: 33, safe: 1 })
+  Object.assign(room.heroes[0], { hp: 5, safe: 1 })
   wait(room, STEP)
   room.heroes[0].hp = 90
   const at = stored(mark(down, room, tune))
   const again = enter(at, tune)
-  assert.deepEqual([again.area.id, again.groups[0].kind, again.foes.length, again.heroes[0].hp], ['middle-1', 'waiting', 0, 33])
+  assert.deepEqual([again.area.id, again.groups[0].kind, again.foes.length, again.heroes[0].hp], ['middle-1', 'waiting', 0, 5])
   assert.deepEqual(at.where.kind === 'dungeon' && at.where.above, down.where.kind === 'dungeon' && down.where.above, 'the zone waits unchanged')
   assert.ok(isMortal(at))
 })
 
 test('closing the page after a fall in the zone is the same as standing up', () => {
   const { dive, run } = partway()
-  run.heroes[0].action = { kind: 'dead', t: 0, helped: 0 }
+  run.heroes[0].action = { kind: 'dead', t: 0 }
   run.heroes[0].hp = 0
   const back = enter(stored(mark(dive, run, tune)), tune)
   wait(run, STEP, idle({ rise: true }))
@@ -196,7 +196,7 @@ test('falling in a dungeon hands over what was won, and the dive cannot be carri
   wait(last, 3 * STEP)
   assert.equal(last.finds[0].now.kind, 'lying')
   last.heroes[0].held = 0
-  last.heroes[0].action = { kind: 'dead', t: 0, helped: 0 }
+  last.heroes[0].action = { kind: 'dead', t: 0 }
   step(last, [idle()], tune)
   for (const e of last.events) if (e.type === 'find') p = apply(p, { type: 'find', find: { id: e.id, item: e.item as never, temper: e.temper } })
   p = apply(p, { type: 'end' })

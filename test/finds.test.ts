@@ -90,12 +90,12 @@ test('falling or leaving hands over what was won, and nothing else', () => {
     const run = lastOne(3)
     step(run, [idle()], tune)
     run.heroes[0].held = 0
-    if (end === 'fall') run.heroes[0].action = { kind: 'dead', t: 0, helped: 0 }
+    if (end === 'fall') run.heroes[0].action = { kind: 'dead', t: 0 }
     else Object.assign(run.heroes[0], run.area.exits[0].at)
     assert.equal(play(run, 2 * STEP).length, 1, end)
   }
   const run = enter(begin('zone', 5, tune), tune)
-  run.heroes[0].action = { kind: 'dead', t: 0, helped: 0 }
+  run.heroes[0].action = { kind: 'dead', t: 0 }
   assert.equal(play(run, 1).length, 0, 'what was never reached stays')
 })
 

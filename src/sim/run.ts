@@ -33,8 +33,8 @@ export type HeroAction =
   | { kind: 'shoot'; t: number; live: boolean }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
-  /** Down. `helped` is how many seconds someone has stood close by. */
-  | { kind: 'dead'; t: number; helped: number }
+  /** Down, `t` seconds ago. */
+  | { kind: 'dead'; t: number }
 
 export type Hero = Vec & {
   vx: number
@@ -201,6 +201,8 @@ export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick
 }
 
 export const isDown = (h: Hero) => h.action.kind === 'dead'
+/** Seconds until a fallen hero gets up, which they do if anyone else is still standing by then. */
+export const backIn = (h: Hero, tune: Tune) => (h.action.kind === 'dead' ? Math.max(0, tune.secondsDown - h.action.t) : 0)
 /** Whether the run is lost. */
 export const allDown = (run: Run) => run.heroes.every(isDown)
 /** The one nearest to a point, of those that will do. */

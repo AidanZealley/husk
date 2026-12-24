@@ -37,15 +37,15 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #signs .shut { color: var(--dim) }
 #signs .find { color: var(--found) }
 
-/* The partner: health over their head, or at the edge of the window with an arrow when they are out of sight. */
-#friend { position: fixed; left: 0; top: 0; display: grid; justify-items: center; gap: 4px; pointer-events: none }
-#friend p { width: max-content; padding: 0 8px 3px; line-height: 1.05; background: #0b0814c8 }
-#friend p:empty { display: none }
-#friend div { width: 78px; height: 9px; background: #0b0814d0; box-shadow: 0 0 0 3px #0b0814 }
-#friend i { display: block; height: 100%; background: var(--friend); box-shadow: inset 0 -3px #0004 }
-#friend.down i { background: var(--ink) }
-#friend b { display: none; position: absolute; width: 0; height: 0; left: calc(50% - 13px); top: calc(50% - 13px); border: 13px solid transparent; border-left: 20px solid var(--friend); border-right: 0; transform: rotate(var(--turn)) translateX(54px); filter: drop-shadow(0 0 0 #0b0814) }
-#friend.away b { display: block }
+/* Over a hero who is not the player, or anyone who is down: their health, or how long until they are up. At the edge of the window with an arrow when out of sight. */
+#marks > div { position: fixed; left: 0; top: 0; display: grid; justify-items: center; pointer-events: none }
+#marks p { width: max-content; padding: 0 8px 3px; line-height: 1.05; background: #0b0814c8 }
+#marks p:empty { display: none }
+#marks span { width: 78px; height: 9px; background: #0b0814d0; box-shadow: 0 0 0 3px #0b0814 }
+#marks i { display: block; height: 100%; background: var(--of); box-shadow: inset 0 -3px #0004 }
+#marks .down i { background: var(--ink) }
+#marks b { display: none; position: absolute; width: 0; height: 0; left: calc(50% - 10px); top: calc(50% - 13px); border: 13px solid transparent; border-left: 20px solid var(--of); border-right: 0; transform: rotate(var(--turn)) translateX(56px) }
+#marks .away b { display: block }
 
 /* A way down into a dungeon. Only its button can be pressed, so it never gets in the way of a blow. */
 #pit { position: fixed; left: 0; top: 0; width: 330px; display: grid; justify-items: center; gap: 6px; padding: 10px 14px 12px; text-align: center; line-height: 1.05; background: #0b0814e0; pointer-events: none }
@@ -82,6 +82,9 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #hp { width: 300px; height: 24px; background: #0b0814d0; position: relative; box-shadow: 0 0 0 4px #0b0814 }
 #hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
 #hp b { background: var(--ink); box-shadow: none; transition: width .5s .25s }
+#hp em { position: absolute; inset: -3px 0 auto 10px; font-style: normal; color: var(--ink) }
+#hp.down i { background: #7a6b9c }
+#hp.down b { display: none }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
 #ammo i.full { background: var(--gold); box-shadow: inset 0 -5px #0004 }

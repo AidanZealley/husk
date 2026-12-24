@@ -42,6 +42,8 @@ export const TUNING = {
     partnerElites: [2, 1, 3],
     /** The chance it dodges an attack it could, and how soon it strikes again. A careful bot has 0.9. */
     partnerSkill: [0.55, 0, 1],
+    /** How long the other has to last before a fallen hero gets up. */
+    secondsDown: [8, 5, 10],
   },
   'Controller': {
     /** How far a stick moves before it counts. */

@@ -319,7 +319,7 @@ async function dives() {
   await page.click('#done .again')
   await page.waitForTimeout(300)
   await shot('zone-start')
-  await get(() => { Object.assign(husk.run().heroes[0], { hp: 0, action: { kind: 'dead', t: 0, helped: 0 } }) })
+  await get(() => { Object.assign(husk.run().heroes[0], { hp: 0, action: { kind: 'dead', t: 0 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await page.click('#stand')
   await page.waitForTimeout(100)

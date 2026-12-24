@@ -1,10 +1,10 @@
 import { FOES, healthOf, specOf } from './foes.ts'
-import { hurtFoe, hurtHero } from './harm.ts'
+import { clearSpace, hurtFoe, hurtHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { allDown, emit, type Foe, type Hero, type Input, isDown, nearest, type Run, STEP } from './run.ts'
+import { allDown, backIn, emit, type Foe, type Hero, type Input, isDown, nearest, type Run, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
 import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
@@ -22,10 +22,9 @@ const DOORWAY = 1.2
 /** How close to a way down it can be taken, and how many seconds the choice has to be held. */
 export const BRINK = 2.4
 export const HOLD = 0.7
-/** How close to stand to help someone up, how many seconds it takes, and the share of their health they rise with. */
-export const REACH_OUT = 1.8
-export const HELP = 2
-const LIFTED = 0.4
+/** The share of their health a fallen hero gets up with, and how far off enemies are thrown to make room. */
+const LIFTED = 0.5
+const ELBOW_ROOM = 3.4
 
 /** Advances the run by one fixed step. `inputs` has one for each hero, in the same order. */
 export function step(run: Run, inputs: readonly Input[], tune: Tune) {
@@ -39,7 +38,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
     if (inputs[i].rise && isDown(h)) rise(run, h, tune)
     moveHero(run, h, inputs[i], tune)
   })
-  helpUp(run, tune)
+  getUp(run, tune)
   moveFoes(run, tune)
   moveShots(run, tune)
   collectOrbs(run, tune)
@@ -79,14 +78,12 @@ function descends(run: Run, inputs: readonly Input[]) {
   return run.pit.now.held >= HOLD
 }
 
-/** Someone close by gets a fallen hero back on their feet. Stepping away loses what was gained as fast as it came. */
-function helpUp(run: Run, tune: Tune) {
+/** A fallen hero whose time is up gets up where they lie, if there is anyone left to get up for. */
+function getUp(run: Run, tune: Tune) {
   for (const h of run.heroes) {
-    if (h.action.kind !== 'dead') continue
-    const near = run.heroes.some((o) => !isDown(o) && dist(o, h) < REACH_OUT)
-    h.action.helped = Math.max(0, h.action.helped + (near ? STEP : -STEP))
-    if (h.action.helped < HELP) continue
-    Object.assign(h, { hp: tune.health * LIFTED, safe: 1.5, action: { kind: 'free' } })
+    if (!isDown(h) || backIn(h, tune) > 0 || allDown(run)) continue
+    Object.assign(h, { hp: tune.health * LIFTED, safe: 2, action: { kind: 'free' } })
+    clearSpace(run, h, ELBOW_ROOM, 16)
     emit(run, { type: 'up', hero: run.heroes.indexOf(h), x: h.x, z: h.z })
   }
 }

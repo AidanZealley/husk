@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { FOES } from '../sim/foes'
 import { dist, type Vec } from '../sim/math'
-import { type Hero, isDown, type Run, type RunEvent, type Shot } from '../sim/run'
-import { HELP, REACH_OUT } from '../sim/step'
+import { allDown, backIn, type Hero, isDown, type Run, type RunEvent, type Shot } from '../sim/run'
+import type { Tune } from '../sim/tune'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { Crowd, type Moment } from './crowd'
@@ -40,8 +40,8 @@ type Player = {
   view: HeroView
   /** A ring under them, over everything else on the floor, so a glance always finds them. */
   mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-  /** Where to stand to help them up, filling as they rise. */
-  help: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+  /** A ring that fills round them while they are down. Full is when they get up. */
+  clock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   kit: Kit
 }
 
@@ -134,14 +134,15 @@ export class Stage {
       const mark = under(0.85, `uniform vec3 c; void main(){
         float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
         if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`)
-      const help = under(REACH_OUT, `uniform vec3 c; uniform float p; void main(){
-        float r=length(vP.xz)/${REACH_OUT.toFixed(2)}, a=atan(vP.x,-vP.z)/6.2832+.5; bool done=a<p;
-        if(r<.94) { if(!done) discard; gl_FragColor=vec4(c,.16); return; }
-        gl_FragColor=vec4(c*(done?2.4:1.),done?1.:.35+.2*sin(uTime*5.)); }`)
-      // In a stage for one there is nobody to help, so it is left out.
-      group.add(mark, ...(heroes > 1 ? [help] : []))
+      // Starts at the top of the screen and goes round with the clock.
+      const clock = under(1.5, `uniform vec3 c; uniform float p; void main(){
+        float r=length(vP.xz)/1.5; bool done=mod(atan(vP.x-vP.z,-vP.x-vP.z)/6.2832+1.,1.)<p;
+        if(r<.84){ if(!done) discard; gl_FragColor=vec4(c,.22); return; }
+        gl_FragColor=vec4(c*(done?2.2:.8),done?1.:.3); }`)
+      // Someone alone never gets up again, so a stage for one leaves it out.
+      group.add(mark, ...(heroes > 1 ? [clock] : []))
       this.scene.add(group)
-      return { group, mark, help, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS } }
+      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS } }
     })
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.scene.add(this.sight.group, this.sparks.mesh)
@@ -333,9 +334,11 @@ export class Stage {
         this.ring(e.x, e.z, 1.2, glowOf(kit.look.chest))
       } else if (e.type === 'up') {
         const color = who === this.me ? glowOf(kit.look.chest) : FRIEND
-        this.burst(e.x, 0.6, e.z, 24, color, 5)
-        this.ring(e.x, e.z, 2.4, color)
-        this.light(e.x, e.z, color, 20)
+        this.burst(e.x, 0.6, e.z, 34, color, 7)
+        this.burst(e.x, 0.2, e.z, 20, this.world.dust, 7, 0, 0, 0.2)
+        this.ring(e.x, e.z, 3.6, color)
+        this.light(e.x, e.z, color, 40)
+        this.jolt(0.3)
       }
       else if (e.type === 'shot') {
         const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)]
@@ -369,7 +372,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; warning: number; shake: number; reach: number; view?: View; sight?: Vec | null }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; tune: Tune; view?: View; sight?: Vec | null }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -382,17 +385,16 @@ export class Stage {
       p.kit = opts.kits[i]
       const { look, arms } = p.kit
       const color = i === this.me ? glowOf(look.chest) : FRIEND
-      const { action } = h
       p.mark.position.set(h.x, 0.17, h.z)
       p.mark.rotation.y = h.facing
       p.mark.visible = !isDown(h)
       p.mark.material.uniforms.c.value.set(color)
-      p.help.position.set(h.x, 0.18, h.z)
-      p.help.visible = isDown(h)
-      p.help.material.uniforms.c.value.set(color)
-      p.help.material.uniforms.p.value = action.kind === 'dead' ? action.helped / HELP : 0
+      p.clock.position.set(h.x, 0.18, h.z)
+      p.clock.visible = isDown(h) && !allDown(run)
+      p.clock.material.uniforms.c.value.set(color)
+      p.clock.material.uniforms.p.value = 1 - backIn(h, opts.tune) / opts.tune.secondsDown
       p.view.wear(look, arms, opts.build)
-      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.reach)
+      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach)
     })
     this.sight.draw(run, hero, isDown(hero) ? null : opts.sight ?? null)
 
@@ -412,7 +414,7 @@ export class Stage {
     const { shift } = this.built
     shift?.follow(run, this.focus, dt)
     const [w, h] = this.pipe.extent
-    this.crowd.draw(run, this.time, dt, opts.warning, this.shows, (f) => {
+    this.crowd.draw(run, this.time, dt, opts.tune.warning, this.shows, (f) => {
       const [x, z] = [f.x - this.focus.x, f.z - this.focus.z]
       return Math.abs(x * R.x + z * R.z) < w / 2 + MARGIN && Math.abs(x * DEPTH.x + z * DEPTH.z) < h / 2 / -F.y + MARGIN
     })
@@ -453,7 +455,9 @@ export class Stage {
     this.built.tick(this.time)
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
-    const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
+    // Whoever is down watches whoever is left.
+    const seen = isDown(hero) ? run.heroes.find((h) => !isDown(h)) ?? hero : hero
+    const lead = new THREE.Vector3(seen.x, 0, seen.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
     const ease = 1 - Math.exp(-dt * 7)
     this.focus.lerp(opts.view?.at ?? lead, ease)
     const height = mix(this.pipe.view, opts.view?.height ?? PLAY_HEIGHT, ease)
@@ -463,9 +467,9 @@ export class Stage {
     this.kick.x *= settle
     this.kick.z *= settle
     const view = this.focus.clone()
-    view.x += this.kick.x * opts.shake
-    view.z += this.kick.z * opts.shake
-    view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.shake)
+    view.x += this.kick.x * opts.tune.shake
+    view.z += this.kick.z * opts.tune.shake
+    view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.tune.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.tune.shake)
     this.pipe.render(view, this.time)
   }
 

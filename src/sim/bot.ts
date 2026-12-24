@@ -3,8 +3,8 @@ import { specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, isDown, type Run } from './run.ts'
-import { sees, steer, walk } from './space.ts'
-import { canDescend, REACH_OUT } from './step.ts'
+import { open, sees, steer, walk } from './space.ts'
+import { canDescend } from './step.ts'
 import { GUNS, WEAPONS } from './weapons.ts'
 
 /** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes. `who` is the hero it plays. */
@@ -35,10 +35,51 @@ export function makeDodge(s: { rng: number }, skill: () => number) {
   }
 }
 
+/** Sixteen ways to run. */
+const WAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 8), z: Math.cos((i * Math.PI) / 8) }))
+/** How far from a fallen friend it runs, so that it is there when they get up. */
+const WATCH = 9
+
+/**
+ * Plays for time while a friend is down: runs for whatever is open without leaving them behind, shoots what is far enough off, and strikes
+ * only at one or two that are alone. The lower its `skill`, the longer it runs one way before it looks again, and the less often it
+ * thinks to dash. Gives nothing when no one is near enough to run from.
+ */
+export function makeLastOut(s: { rng: number }, skill: () => number) {
+  let way = WAYS[0]
+  let again = 0
+  let dash = false
+  return ({ area, time }: Run, h: Hero, fallen: Vec, foes: Foe[], input: Input): Input | null => {
+    const near = foes.filter((f) => dist(f, h) < 8).sort((a, b) => dist(a, h) - dist(b, h))
+    if (!near.length) return null
+    const [first] = near
+    const close = near.filter((f) => dist(f, h) < 3.4).length
+    if (close <= 2 && dist(first, h) < 2.6) return Object.assign(input, { aim: first, attack: true })
+    // `again` is only ever behind the clock or a moment ahead, and a new run starts its clock afresh.
+    if (time >= again || again > time + 1) {
+      again = time + 0.08 + (1 - skill()) * 0.45
+      dash = random(s) < skill()
+      // How crowded it is a stride and three strides that way. Turning back on itself is a waste, and a wall is no way at all.
+      const costs = WAYS.map((w) => [1.3, 3.6].reduce((sum, k) => {
+        const p = { x: h.x + w.x * k, z: h.z + w.z * k }
+        const crowd = open(area, p) ? near.reduce((n, f) => n + 1 / Math.max(0.2, dist(f, p) - specOf(f).size) ** 2, 0) : 9
+        return sum + crowd + Math.max(0, dist(p, fallen) - WATCH)
+      }, -0.05 * (w.x * h.vx + w.z * h.vz)))
+      way = WAYS[costs.indexOf(Math.min(...costs))]
+    }
+    input.move = way
+    if (!close && h.ammo >= GUNS[h.loadout.gun].cost) Object.assign(input, { aim: first, shoot: true })
+    // Out of a ring that is closing, before it has closed.
+    else if (close > 2 && dash && h.dashWait <= 0) { input.dash = true; dash = false }
+    return input
+  }
+}
+
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
 export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: Route = {}) {
   const s = { rng: seed }
   const dodge = makeDodge(s, () => skill)
+  const lastOut = makeLastOut(s, () => skill)
   let chosen: Exit | undefined
 
   /** Where to go when there is no one to fight. In an endless arena it just waits. */
@@ -70,11 +111,7 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     if (escape) return escape
     const near = live[0]
     const fallen = run.heroes.find((o) => o !== h && isDown(o))
-    if (fallen) {
-      if (dist(fallen, h) > REACH_OUT * 0.7) input.move = steer(h, fallen, area, 0.4, Infinity)
-      else input.attack = !!near && dist(near, h) < 2.6
-      return input
-    }
+    if (fallen && lastOut(run, h, fallen, live, input)) return input
     const caster = live.find((f) => (f.kind === 'acolyte' || f.kind === 'choir') && sees(area, f, h))
     if (!near) {
       const to = isEndless(area) ? null : errand(run)
