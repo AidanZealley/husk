@@ -11,6 +11,12 @@ Aidan's reaction to the first drafts, 2026-12-24: too blocky and cartoony. This 
 - **Human proportions.** An athletic adult about seven and a half heads tall: small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
 - **Armour is fitted to a body.** The breastplate follows ribs, chest and spine. Plates overlap the way real ones do, taper to points and curve in two directions. No boxes, drums or plain cones on show.
 - **One deep colour, one bright metal.** A dark, rich base with fine line work in a single bright metal, which follows the anatomy: along ribs, breastbone, knuckles and the edges of plates. Most of the surface stays dark, so the lines and the shine have something to stand out from.
+- **A whole suit from the first tier.** Helm, chest, gauntlets, legs and boots are one material in one colour family. Even Leather is armour, never clothes.
+- **No faces.** A helm covers the face, or leaves it in shadow with two points of light for eyes. A modelled face looks wrong long before it looks real.
+- **Dark, rich and worn bright.** Start near black and let light catch the bends and edges. A flat fill of colour looks like a toy.
+- **Long at the front.** The chest runs on into a panel that hangs to the knees, split so the legs can stride.
+- **Every joint flares.** Shoulders sweep up and out, gauntlets rise to a point at the elbow and greaves to one at the knee. These points make most of the outline, and they grow with tier.
+- **Pattern is earned.** Bold lines in one pale metal or bone colour follow ribs and muscle. The first set has none, and a dragon has a great deal.
 - **Beasts and myth before machines.** The knightly sets take their character from creatures: dragons, birds of prey, fire birds, crows. Jaws, horns, talons, wing bones, feathers and scales, worked in metal. Husk's machine-gods can stay in the story, the world and the guns.
 - **Regal and dangerous.** Helms and shoulders carry the outline, swept up and back. Light and glow are earned by temper, and an untempered set is all metal and cloth.
 

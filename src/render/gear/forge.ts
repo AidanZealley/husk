@@ -26,6 +26,9 @@ function surface(rows: Point[][]) {
 
 /** The origin belongs to this group of pieces only. Never move the joint shared with other slots. */
 export function forge(joint: THREE.Group, { blade, origin }: { blade?: boolean; origin?: Point } = {}) {
+  /** Fine lines are drawn thicker on a stockier frame, which has fewer pixels for each. */
+  const line = (joint.userData.line as number | undefined) ?? 1
+  const bold = (r: number) => r * (1 + (line - 1) * Math.max(0, 1 - r / 20))
   const put = (d: Dye, g: THREE.BufferGeometry) => {
     if (origin) g.translate(...origin)
     if (blade) g.rotateX(Math.PI / 2).rotateZ(Math.PI / 2)
@@ -45,7 +48,7 @@ export function forge(joint: THREE.Group, { blade, origin }: { blade?: boolean; 
     if (rim) {
       const [, , , z = 0, x = 0] = sections[0]
       const lip = (scale: number, dy: number) => rows[0].map(([u, v, w]): Point => [x + (u - x) * scale, v + dy, z + (w - z) * scale])
-      put(rim, surface([lip(.88, -1), lip(1.016, -3), lip(1.023, 5), lip(.97, 8)]))
+      put(rim, surface([lip(.88, -1), lip(1.016, -3), lip(1 + .023 * line, 5 * line ** 2), lip(.97, 8 * line ** 2)]))
     }
     return mesh
   }
@@ -58,7 +61,7 @@ export function forge(joint: THREE.Group, { blade, origin }: { blade?: boolean; 
       const axis = centers[Math.min(i + 1, centers.length - 1)].clone().sub(centers[Math.max(i - 1, 0)]).normalize()
       const front = across.clone().cross(axis).normalize()
       across = axis.clone().cross(front)
-      const r = path[i][3]
+      const r = bold(path[i][3])
       return Array.from({ length: n }, (_, k) => p.clone().addScaledVector(across, Math.sin(tau * k / n) * r).addScaledVector(front, Math.cos(tau * k / n) * r).toArray())
     })
     put(d, surface(rows))

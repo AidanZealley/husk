@@ -35,7 +35,7 @@ export function bake(root: THREE.Object3D) {
 }
 
 /** A rigid plate or a soft piece that crosses a joint. */
-export type Piece = { joint: THREE.Object3D; geometry: THREE.BufferGeometry; bend?: { next: THREE.Object3D; weight: (y: number, z: number) => number } }
+export type Piece = { joint: THREE.Object3D; geometry: THREE.BufferGeometry; bend?: { next: THREE.Object3D; weight: (y: number, z: number, i: number) => number } }
 
 /** Takes the meshes out of a posed tree, leaving the bare joints. `finish` may add to each piece before its material is forgotten. */
 export function lift(root: THREE.Object3D, finish?: (piece: Piece, m: THREE.Material) => void): Piece[] {
@@ -52,7 +52,7 @@ export function lift(root: THREE.Object3D, finish?: (piece: Piece, m: THREE.Mate
     const joint = o.parent!
     o.removeFromParent()
     finish?.({ joint, geometry }, o.material as THREE.Material)
-    return { joint, geometry, bend: o.userData.bend }
+    return { joint, geometry, bend: o.userData.bend && { ...o.userData.bend } }
   })
 }
 
@@ -73,7 +73,7 @@ export function skin(pieces: Piece[], joints: THREE.Object3D[], inverses: THREE.
     const next = bend ? bone(bend.next) : 0
     const at = geometry.attributes.position
     for (let i = 0; i < at.count; i++, offset += 4) {
-      const w = bend ? bend.weight(at.getY(i), at.getZ(i)) : 0
+      const w = bend ? bend.weight(at.getY(i), at.getZ(i), i) : 0
       index[offset] = k
       index[offset + 1] = next
       weight[offset] = 1 - w

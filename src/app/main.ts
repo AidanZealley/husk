@@ -1,5 +1,6 @@
 import '@fontsource/jersey-10/latin.css'
 import { BUILT, type BuiltId, entry, outfit } from '../render/gear'
+import { worn } from '../render/frame'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import type { Level } from '../render/temper'
@@ -200,4 +201,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, ladder, frame: worn, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

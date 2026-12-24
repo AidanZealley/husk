@@ -66,3 +66,7 @@ After a build, `pnpm gear /tmp crypt knight rough` draws the first sets at a com
 `pnpm gear /tmp crypt block hound` does the same for any one set: four sides, its arms alone, in play at 540 rows, and between its neighbours on the ladder. Start a new set there.
 
 - **Give a `scale` enough crown to wrap.** It is a shallow leaf, so on a limb a small crown leaves the edges floating, which only shows from the side. Hound's knee is 66 half-wide with a crown of 74.
+
+## Proportions
+
+Always cut gear on the pattern body, whatever the hero's proportions are. [frame.ts](../frame.ts) holds them in one table, and `grade` stretches every finished piece to fit when it is worn. The skeleton reads the same table, so changing a number moves both. `userData.line` on a joint is how much thicker line work is drawn. A set can ask it whether there is room for its finest pieces, as Wyrm does.

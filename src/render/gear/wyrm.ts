@@ -2,6 +2,9 @@ import { body } from './body'
 import { forge } from './forge'
 import { type GearSet, type Joints, LIMBS, type Paint, SIDES } from './kit'
 
+/** From here up there is no room for the finest work, so there is less of it, and larger. */
+const stocky = (j: { userData: Record<string, unknown> }) => (j.userData.line as number) >= 1.3
+
 function helm({ head }: Joints, p: Paint) {
   const { glass: crown, spark: steel } = p
   const { loft, sweep } = forge(head, { origin: [0, 32, 41] })
@@ -16,7 +19,7 @@ function helm({ head }: Joints, p: Paint) {
     sweep(crown, [[s * 83, 19, 26, 47], [s * 115, 69, -14, 45], [s * 144, 118, -72, 36], [s * 166, 166, -115, 27], [s * 176, 242, -160, 15], [s * 171, 331, -176, 0]])
     sweep(p.edge, [[s * 60, 28, 121, 2], [s * 123, 77, 43, 9], [s * 156, 129, -32, 9], [s * 180, 178, -89, 8], [s * 179, 239, -145, 13], [s * 171, 331, -176, 0]])
     sweep(p.alloy, [[s * 84, -52, 48, 13], [s * 115, -19, 1, 16], [s * 132, 11, -88, 13], [s * 143, 61, -198, 0]])
-    for (let i = 0; i < 3; i++) sweep(p.body, [[s * (21 + i * 18), -55 + i * 8, 146 - i * 14, 5], [s * (16 + i * 17), -107 + i * 13, 137 - i * 13, 2]])
+    if (!stocky(head)) for (let i = 0; i < 3; i++) sweep(p.body, [[s * (21 + i * 18), -55 + i * 8, 146 - i * 14, 5], [s * (16 + i * 17), -107 + i * 13, 137 - i * 13, 2]])
   }
 }
 
@@ -42,8 +45,9 @@ function cuirass({ chest, hips }: Joints, p: Paint) {
   for (const s of SIDES) {
     // Two tapered ribs on each side, with dark scales below them.
     sweep(p.edge, [[0, 220, 216, 10], [s * 43, 283, 197, 8], [s * 95, 328, 187, 6], [s * 158, 355, 151, 4], [s * 208, 397, 107, 0]])
-    sweep(p.edge, [[0, 285, 229, 4], [s * 51, 352, 199, 6], [s * 109, 391, 175, 10], [s * 175, 418, 128, 1]])
-    for (let i = 0; i < 3; i++) {
+    if (!stocky(chest)) sweep(p.edge, [[0, 285, 229, 4], [s * 51, 352, 199, 6], [s * 109, 391, 175, 10], [s * 175, 418, 128, 1]])
+    if (stocky(chest)) for (let r = 0; r < 2; r++) scale(p.trim, [[s * 60, r * 92 - 10, 160, 1, 0], [s * 88, 62 + r * 92, 158, 66, 40], [s * 88, 130 + r * 92, 160, 60, 42], [s * 80, 190 + r * 92, 136, 22, 24]])
+    else for (let i = 0; i < 3; i++) {
       const x = s * (51 + i * 51)
       for (let r = 0; r < 3; r++) {
         const y = 25 + r * 64 + i * 18, z = 156 + r * 10 - i * (18 + i * 5)
@@ -52,9 +56,10 @@ function cuirass({ chest, hips }: Joints, p: Paint) {
     }
     // The jaw opens at the temples, exposing the teeth inside the collar.
     sweep(p.alloy, [[0, 441, 186, 30], [s * 90, 479, 160, 35], [s * 167, 531, 89, 36], [s * 181, 578, -32, 50], [s * 146, 623, -138, 26], [s * 88, 669, -190, 0]])
-    for (let i = 0; i < 4; i++) {
-      const x = s * (65 + i * 35), y = 474 + i * 23, z = 176 - i * 27
-      sweep(p.edge, [[x, y, z, 15 + i * 2], [x + 5 * s, y + 46, z, 11 + i], [x, y + 72 + i * 9, z - 14, 1]])
+    const [teeth, fat] = stocky(chest) ? [3, 1.35] : [4, 1]
+    for (let i = 0; i < teeth; i++) {
+      const k = (i * 3) / (teeth - 1), x = s * (65 + k * 35), y = 474 + k * 23, z = 176 - k * 27
+      sweep(p.edge, [[x, y, z, (15 + k * 2) * fat], [x + 5 * s, y + 46, z, (11 + k) * fat], [x, y + (72 + k * 9) * fat, z - 14, 1]])
     }
     sweep(p.alloy, [[0, 342, -333, 3], [s * 120, 408, -329, 11], [s * 199, 472, -262, 12], [s * 305, 532, -196, 4]])
     sweep(p.edge, [[s * 182, 489, -239, 1], [s * 303, 510, -274, 10], [s * 405, 577, -340, 8], [s * 468, 640, -386, 2]])
@@ -101,7 +106,8 @@ function harness(j: Joints, p: Paint) {
       const y = -231 + 75 * i, x = s * (42 - i * 4)
       thigh.loft(p.trim, [[y, 101, 141, 0, x, 69, 9], [y + 48, 105, 135, 0, x, 48, 12], [y + 116, 93, 122, -9, x - s * 15]], i === 2 ? p.edge : p.trim)
     }
-    for (let i = 0; i < 3; i++) {
+    if (stocky(j.chest)) thigh.scale(p.trim, [[s * 30, -330, 128, 2, 0], [s * 40, -240, 156, 70, 44], [s * 44, -140, 168, 84, 56], [s * 60, -40, 120, 44, 34]], p.edge)
+    else for (let i = 0; i < 3; i++) {
       const h = -262 + i * 76
       thigh.scale(p.trim, [[s * 27, h - 53, 140, 2, 0], [s * 41, h + 25, 169, 66, 36], [s * 46, h + 72, 155, 58, 39], [s * 65, h + 118, 103, 21, 19]], i === 2 ? p.edge : p.alloy)
     }

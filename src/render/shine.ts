@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { type Frame, place } from './frame'
 import type { Joints } from './gear'
 import { additive, decal, shared } from './materials'
 import { lit, type TEMPER } from './temper'
@@ -93,8 +94,8 @@ export class Shine {
     }
   }
 
-  update({ x, z, vx, vz }: { x: number; z: number; vx: number; vz: number }, joints: Joints | Omit<Joints, 'skirt' | 'move'>, { sparks, smoke, stars, pool }: (typeof TEMPER)[1], dt: number) {
-    const on = ([joint, ...at]: Place) => P.set(...at).applyMatrix4(joints[joint].matrixWorld)
+  update({ x, z, vx, vz }: { x: number; z: number; vx: number; vz: number }, joints: Joints | Omit<Joints, 'skirt' | 'move'>, frame: Frame, { sparks, smoke, stars, pool }: (typeof TEMPER)[1], dt: number) {
+    const on = ([joint, ...at]: Place) => place(frame, joint, P.set(...at)).applyMatrix4(joints[joint].matrixWorld)
     this.pool.visible = pool > 0
     this.pool.position.set(x, 0.14, z)
     // How fast the weapon's tip is moving decides how much it sheds and how far that is flung.

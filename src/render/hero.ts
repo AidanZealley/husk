@@ -4,7 +4,8 @@ import type { Hero } from '../sim/run'
 import { gunOf, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
-import { type Body, dress, type Drive, FORE, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN, SHIN, THIGH, UPPER } from './gear'
+import { FRAMES, grade, measure, type Measures, place, worn as choice } from './frame'
+import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN } from './gear'
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
@@ -17,15 +18,15 @@ const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const SCALE = 1.16
 const STRIDE = 3.63
 const PLANTED = .34
-const CHEST_HEIGHT = .12
 const KNEE = v(0, 0.25, 1)
 const LEVEL = new THREE.Quaternion()
 const ACROSS = v(1, 0, 0)
 const P = v()
 const Q = new THREE.Quaternion()
 /** Hangs something on the back, flat against it. */
-function hang(o: THREE.Object3D, { at, to }: Slot, chest: THREE.Object3D) {
-  aim(o, P.set(...at), v(...at).add(v(...to)), v(1, 0, 0))
+function hang(o: THREE.Object3D, { at, to }: Slot, chest: THREE.Object3D, m: Measures) {
+  place(m.f, 'chest', P.set(...at))
+  aim(o, P, P.clone().add(v(...to)), v(1, 0, 0))
   o.position.applyMatrix4(chest.matrix)
   o.quaternion.premultiply(chest.quaternion)
 }
@@ -59,6 +60,7 @@ export class HeroView {
   /** Every joint a piece of gear can hang from. Fixed, so changing gear only swaps the geometry. Movers come last, so that spare ones can be left out. */
   private bones: THREE.Object3D[]
   private worn = ''
+  private size: Measures = measure(FRAMES.tall)
   private shoulders = 0
   private cape = new Cape()
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
@@ -86,26 +88,21 @@ export class HeroView {
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root)
-    for (const n of JOINTS) this.joints[n].userData.limb = /^(thigh|shin|upper|fore)/.test(n)
+    for (const n of JOINTS) Object.assign(this.joints[n].userData, { part: n, limb: /^(thigh|shin|upper|fore)/.test(n) })
     for (const [x, z, yaw] of [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const) {
       const flap = new THREE.Group()
-      flap.position.set(x, 0.06, z)
       flap.rotation.y = yaw
+      flap.userData.at = [x, 0.06, z]
       flap.add(new THREE.Group())
+      flap.children[0].userData.part = 'skirt'
       this.joints.hips.add(flap)
       this.skirt.push(flap.children[0] as THREE.Group)
     }
     this.root.add(...Object.values(this.joints))
     this.bones = [...Object.values(this.joints), ...this.skirt, ...this.cape.bones, ...this.movers]
 
-    // Bind each flexible pair in one local frame. The ghosts reuse these same offsets.
+    // The ghosts reuse these same offsets, which `wear` sets.
     const bones = skeleton(this.bones)
-    const inverse = (j: THREE.Group) => bones.boneInverses[this.bones.indexOf(j)]
-    inverse(this.joints.hips).makeTranslation(0, CHEST_HEIGHT, 0)
-    for (const k of ['L', 'R'] as const) {
-      inverse(this.joints[`shin${k}`]).makeTranslation(0, 0, -THIGH)
-      inverse(this.joints[`fore${k}`]).makeTranslation(0, 0, -UPPER)
-    }
     const add = <M extends THREE.Material>(material: M, s = bones) => {
       // Sized for every bone now, because fewer are used once dressed.
       if (!s.boneTexture) s.computeBoneTexture()
@@ -147,7 +144,7 @@ export class HeroView {
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
   wear(look: Look, loadout: Loadout) {
-    const key = JSON.stringify([look, loadout])
+    const key = JSON.stringify([look, loadout, choice])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -157,20 +154,32 @@ export class HeroView {
       g.scale.setScalar(1)
     }
     this.drives = []
+    const size = (this.size = measure(FRAMES[choice.frame]))
+    for (const j of [...Object.values(this.joints), ...this.skirt]) j.userData.line = size.f.line
+    for (const { parent: flap } of this.skirt) place(size.f, 'hips', flap!.position.set(...(flap!.userData.at as [number, number, number])))
+    // Bind each flexible pair in one local frame.
+    const inverse = (j: THREE.Group) => this.figure.skeleton.boneInverses[this.bones.indexOf(j)]
+    inverse(this.joints.hips).makeTranslation(0, size.chest, 0)
+    for (const k of ['L', 'R'] as const) {
+      inverse(this.joints[`shin${k}`]).makeTranslation(0, 0, -size.thigh)
+      inverse(this.joints[`fore${k}`]).makeTranslation(0, 0, -size.upper)
+    }
     const move: Joints['move'] = (parent, drive) => {
       const g = this.movers[this.drives.length]
       if (!g) throw new Error(`Gear asks for more than ${MOVERS} moving parts`)
-      g.userData.limb = parent.userData.limb
+      Object.assign(g.userData, { limb: parent.userData.limb, part: parent.userData.part, line: parent.userData.line })
       this.drives.push(drive)
       parent.add(g)
       return g
     }
     const colors = dress({ ...this.joints, skirt: this.skirt, move }, look, loadout)
     this.body = colors.body
-    this.root.scale.setScalar(SCALE * this.body.size)
-    const cloth = tailor(colors.cloak, colors.dye, this.bones.indexOf(this.cape.bones[0]))
+    this.root.scale.setScalar(SCALE * this.body.size * size.scale)
+    const cloak = { ...colors.cloak, width: colors.cloak.width * size.f.wide, length: colors.cloak.length * mix(size.f.leg, size.f.torso, .4) * size.scale }
+    const cloth = tailor(cloak, colors.dye, this.bones.indexOf(this.cape.bones[0]))
     let own = 0
     const pieces = Object.values(this.joints).flatMap((j) => lift(j, (piece, m) => fit(piece, (m as Dye).userData, (own += 0.618) % 1)))
+    for (const piece of pieces) grade(size.f, piece)
     const geometry = mergeGeometries([skin(pieces, this.bones, this.figure.skeleton.boneInverses), cloth])
     // Every bone costs script time in every pass, so movers no one asked for are left out.
     const used = this.bones.length - MOVERS + this.drives.length
@@ -184,8 +193,8 @@ export class HeroView {
     this.finery = temper(look.level, colors.tint, colors.aura)
     this.light.color.copy(lit.uTint.value)
     this.light.intensity = this.finery.lamp
-    this.cape.wear(colors.cloak)
-    this.shoulders = colors.cloak.width
+    this.cape.wear(cloak)
+    this.shoulders = cloak.width
   }
 
   private leaveGhost() {
@@ -206,7 +215,7 @@ export class HeroView {
     const c = Math.cos(hero.facing)
     const side = speed > 0.1 ? (hero.vx * c - hero.vz * s) / speed : 0
     const ahead = speed > 0.1 ? (hero.vx * s + hero.vz * c) / speed : 1
-    this.phase = (this.phase + (speed * dt) / STRIDE) % 1
+    this.phase = (this.phase + (speed * dt) / (STRIDE * this.size.f.leg * this.size.scale)) % 1
     const turned = Math.atan2(Math.sin(hero.facing - this.heading), Math.cos(hero.facing - this.heading))
     this.heading = hero.facing
     if (dt > 0) this.bank = mix(this.bank, THREE.MathUtils.clamp((turned / dt) * 0.035, -0.4, 0.4) * run, 1 - Math.exp(-dt * 10))
@@ -296,26 +305,28 @@ export class HeroView {
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
-    this.shine.update(hero, this.joints, act.kind === 'dead' ? TEMPER[1] : this.finery, dt)
+    this.shine.update(hero, this.joints, this.size.f, act.kind === 'dead' ? TEMPER[1] : this.finery, dt)
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
-    const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)
+    const anchor = (x: number) => v(x, 0.5 * this.size.f.torso, -0.2 * this.size.f.deep).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)
     this.cape.update(anchor(this.shoulders), anchor(-this.shoulders), v(-Math.sin(hero.facing + p.turn), 0, -Math.cos(hero.facing + p.turn)), dt, t)
   }
 
   private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number) {
     const L = this.joints
     const { broad } = this.body
+    const m = this.size
+    const { f } = m
     this.root.position.set(hero.x, 0, hero.z)
     this.bounds.center.set(hero.x, 1, hero.z)
     this.root.rotation.set(p.fall * 1.45, hero.facing + p.turn, 0, 'YXZ')
-    this.joints.hips.position.set(p.hipX, p.hipY, p.hipZ)
+    this.joints.hips.position.set(p.hipX, m.hips(p.hipY), p.hipZ)
     this.joints.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5, 'YXZ')
     this.joints.hips.updateMatrix()
-    this.joints.chest.position.set(0, CHEST_HEIGHT, 0).applyMatrix4(this.joints.hips.matrix)
+    this.joints.chest.position.set(0, m.chest, 0).applyMatrix4(this.joints.hips.matrix)
     this.joints.chest.rotation.set(p.lean, p.hipYaw + p.twist, p.roll, 'YXZ')
     this.joints.chest.updateMatrix()
-    this.joints.head.position.set(0, 0.674, 0.013).applyMatrix4(this.joints.chest.matrix)
+    this.joints.head.position.set(0, m.neck, 0.013 * f.deep).applyMatrix4(this.joints.chest.matrix)
     // The head stays on the target while the body winds up around it.
     this.joints.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25 + p.look, p.roll * 0.3, 'YXZ')
     this.skirt.forEach((f, i) => { f.rotation.x = -(0.12 + run * [0.25, 0.3, 0.3, 0.75][i] + Math.abs(p.step) * 0.5) })
@@ -326,15 +337,15 @@ export class HeroView {
       const u = (this.phase + i * 0.5) % 1
       const down = u < PLANTED
       const k = down ? u / PLANTED : (u - PLANTED) / (1 - PLANTED)
-      const step = STRIDE * PLANTED / this.root.scale.x
+      const step = STRIDE * f.leg * m.scale * PLANTED / this.root.scale.x
       const travel = (down ? .5 - k : smooth(k) - .5 - .14 * Math.sin(Math.PI * 2 * k)) * step * run
       // The heel kicks up behind first, then the knee drives through.
-      const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.39 * run
-      const air = Math.max(0, p.hipY - 1.045)
-      const at = v(sign * p.spread * broad + travel * side, 0.1 + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * (1 - run * 0.6))
-      const hip = v(sign * 0.098 * broad, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
-      const end = reach(thigh, shin, hip, at, THIGH, SHIN, KNEE, .001)
-      foot.position.set(end.x, end.y - 0.1, end.z)
+      const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.39 * f.leg * run
+      const air = Math.max(0, p.hipY - 1.045) * f.leg
+      const at = v(sign * p.spread * broad * f.knee + travel * side, m.ankle + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * f.leg * (1 - run * 0.6))
+      const hip = v(sign * 0.098 * broad * f.hip, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
+      const end = reach(thigh, shin, hip, at, m.thigh, m.shin, KNEE, .001)
+      foot.position.set(end.x, end.y - m.ankle, end.z)
       foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, sign * .145 * (1 - run), 0)
     }
 
@@ -344,43 +355,48 @@ export class HeroView {
     // A gun held in both hands trades places with the weapon: one is on the back whenever the other is in use.
     const swap = hold.both ? p.draw : 0
     if (hold.both) {
-      hang(gun, hold.both.stow, chest)
-      gun.position.lerp(P.set(p.gunX, p.gunY + (p.hipY - 0.8), p.gunZ + p.hipZ), swap)
+      hang(gun, hold.both.stow, chest, m)
+      gun.position.lerp(P.set(p.gunX * f.wide, m.hips(p.hipY) + (p.gunY - 0.8) * f.torso, p.gunZ * f.arm + p.hipZ), swap)
       gun.quaternion.slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), swap)
     }
 
     // The weapon leads and the arms follow it, so every swing is a clean arc.
     const dir = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     const blade = dir(p.az, p.el)
-    const held = v(-0.12 * (1 - p.both) + p.px, 0.36 + p.py, 0.04 + p.pz).applyMatrix4(chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
+    const held = v((-0.12 * (1 - p.both) + p.px) * f.wide, (0.36 + p.py) * f.torso, (0.04 + p.pz) * f.arm).applyMatrix4(chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip * f.arm)
     held.addScaledVector(blade, p.right - p.hold).lerp(gun.position, swap)
-    const right = reach(L.upperR, L.foreR, v(-0.224 * broad, 0.46, 0).applyMatrix4(chest.matrix), held, UPPER, FORE, v(-.22, -.56, -.94))
+    const right = reach(L.upperR, L.foreR, v(-0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), held, m.upper, m.fore, v(-.22, -.56, -.94))
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
+    // A sword held low rests its point on the floor, however short the hero is.
+    if (hero.action.kind === 'free' && hero.loadout.weapon === 'blade' && origin.y + 1.9 * blade.y < 0.012) {
+      const el = -Math.asin(Math.min(1, (origin.y - 0.012) / 1.9))
+      blade.copy(dir(p.az, el))
+    }
     aim(hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
     if (p.edge) hand.rotateZ(p.edge)
 
     const both = p.both * (1 - p.draw)
     const grip = origin.addScaledVector(blade, p.left)
-    const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ).lerp(grip, both)
+    const free = v(p.offX * f.wide, m.hips(p.hipY) + (p.offY - 0.94) * f.arm, p.offZ * f.arm).lerp(grip, both)
     if (hold.both) free.lerp(v(0, 0, hold.both.left).applyQuaternion(gun.quaternion).add(gun.position), swap)
-    const left = reach(L.upperL, L.foreL, v(0.224 * broad, 0.46, 0).applyMatrix4(chest.matrix), free, UPPER, FORE, v(.23, -.56, -.94))
+    const left = reach(L.upperL, L.foreL, v(0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), free, m.upper, m.fore, v(.23, -.56, -.94))
     this.slip = both > 0.99 || swap > 0.99 ? left.distanceTo(free) : 0
     if (swap) {
       const [at, turn] = [hand.position.clone(), hand.quaternion.clone()]
-      hang(hand, stance.stow, chest)
+      hang(hand, stance.stow, chest, m)
       hand.position.lerp(at, 1 - swap)
       hand.quaternion.slerp(turn, 1 - swap)
     }
     if (hold.both) return
     if (hold.hover) {
       // It needs no hand: it floats over the palm, and beside the shoulder while the hand is busy.
-      gun.position.copy(left).add(P.set(0, hold.hover, 0)).lerp(PERCH.clone().applyMatrix4(chest.matrix), both)
+      gun.position.copy(left).add(P.set(0, hold.hover, 0)).lerp(place(f, 'chest', PERCH.clone()).applyMatrix4(chest.matrix), both)
       gun.quaternion.identity()
       return
     }
     if (stance.twoHanded) {
-      gun.position.copy(HOLSTER.at).applyMatrix4(L.hips.matrix).lerp(left, p.draw)
+      gun.position.copy(place(f, 'hips', HOLSTER.at.clone())).applyMatrix4(L.hips.matrix).lerp(left, p.draw)
       gun.quaternion.copy(L.hips.quaternion).multiply(HOLSTER.turn)
     } else {
       gun.position.copy(left)
@@ -400,7 +416,7 @@ export class HeroView {
     const head = Math.min(t, to + 0.02)
     const tail = Math.max(from, head - (to - from) * 1.1)
     const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute
-    const outer = (reachTo * reach) / (SCALE * this.body.size)
+    const outer = (reachTo * reach) / this.root.scale.x
     const p = this.sample
     this.trail.material.uniforms.lance.value = trail.lance ? 1 : 0
     if (trail.lance) {

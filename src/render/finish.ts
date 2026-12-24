@@ -7,10 +7,10 @@ import { lit } from './temper'
  * What a surface is made of, and how it answers light. Every piece of gear says which, so metal, cloth and glass read apart
  * even at the few pixels each gets in play.
  */
-export const FINISHES = ['matte', 'metal', 'cloth', 'stone', 'glass', 'glow', 'ember', 'radiant', 'arc'] as const
+export const FINISHES = ['matte', 'metal', 'cloth', 'stone', 'glass', 'wax', 'glow', 'ember', 'radiant', 'arc'] as const
 /**
  * `glow` is a steady light and `ember` one that swells with `breath`. `radiant` is a body made of light, with form.
- * `arc` is a jagged spark that comes and goes. `glass` needs smooth normals, and holds a small storm.
+ * `wax` is hardened leather: near black in the shade, with a warm worn streak where it bends. `arc` is a jagged spark that comes and goes. `glass` needs smooth normals, and holds a small storm.
  */
 export type Finish = (typeof FINISHES)[number]
 
@@ -110,6 +110,12 @@ export function worn() {
         o += uTint*.35*(1. - edge)*(.6 + .4*sin(uTime*5. + own*9.));
         if (dot(n, normalize(vec3(-.45, .62, .65))) > .955) o = vec3(.6 + 2.*polish);
         shiny = true;
+      } else if (${is('wax')}) {
+        shiny = true;
+        float e = room(n), worn = vn(vOwn.xy*vec2(26.,7.) + vOwn.z*17. + own*40.);
+        float sky = smoothstep(.55, .95, dot(reflect(vec3(0.,0.,-1.), n), normalize(vec3(-.35,.8,-.1))));
+        o = dye*(.2 + lit*.22 + soft*.5 + .16*lay)*(.82 + .3*worn);
+        o += mix(dye, vec3(.6,.5,.33), .32)*((smoothstep(1.05,1.5,e)*.34 + sky*.42)*(.45 + .9*worn) + polish*.3*smoothstep(1.2,1.5,e))*(1. - .55*fine);
       } else if (${is('glow')}) o = dye*uGlow;
       else if (${is('ember')}) o = dye*(.42 + .58*(.5 - .5*cos(uTime*1.9)))*uGlow;
       else if (${is('radiant')}) {
@@ -129,7 +135,7 @@ export function worn() {
         o = dye;
       } else o = hard*(.82 + .11*lay);
 
-      float glows = step(4.5, kind);
+      float glows = step(5.5, kind);
       if (glows < .5) {
         o *= uBright;
         // Leather and cloth take a sheen where they face up.

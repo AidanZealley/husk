@@ -1,58 +1,84 @@
 import { body } from './body'
-import { belt, boots, bracers } from './fittings'
+import { belt, boots, points, tabard } from './fittings'
 import { forge } from './forge'
-import { type GearSet, LIMBS, SIDES } from './kit'
+import { type GearSet, LIMBS, type Paint, SIDES } from './kit'
 
+/** A heavy buckle: a plate with a dark slot and a tongue across it. */
+const buckle = ({ sweep, scale }: ReturnType<typeof forge>, p: Paint, x: number, y: number, z: number, size: number) => {
+  scale(p.alloy, [[x, y - size, z, size * .7, 6], [x, y - size * .8, z + 6, size, 9], [x, y + size * .8, z + 6, size, 9], [x, y + size, z, size * .7, 6]])
+  sweep(p.bone, [[x - size * .55, y, z + 8, size * .2], [x, y, z + 11, size * .42], [x + size * .55, y, z + 8, size * .2]], 6)
+  sweep(p.alloy, [[x - size, y, z + 10, 5], [x + size * .7, y, z + 22, 6]], 5)
+}
+
+/** One hide, boiled hard and waxed. Humble, but a whole suit: nothing on it is cloth, and there is no face to see. */
 export const leather: GearSet = {
-  colors: { body: '#342822', trim: '#884526', edge: '#b08a51', alloy: '#898688', bone: '#cc8a63', cloth: '#c5af89', glass: '#38201b', spark: '#733c2b', glow: '#ffc57b', aura: '#38e0d0' },
-  finish: { trim: 'matte', glass: 'matte', spark: 'matte' },
+  // `trim` is the hide and `glass` the darker hide under it. `edge` is where it has worn pale. `bone` is shadow, and `spark` steel.
+  colors: { body: '#15120d', trim: '#2f2817', edge: '#6e5f42', alloy: '#a39878', bone: '#060505', cloth: '#1c1810', glass: '#1e1910', spark: '#85847c', glow: '#ffd79a', aura: '#38e0d0' },
+  finish: { trim: 'wax', glass: 'wax', edge: 'wax', spark: 'metal' },
   helm({ head }, p) {
-    const { loft, sweep } = forge(head)
-    const { bone: skin, glass: hair, spark: shadow } = p
-    loft(skin, [[-128,28,39,61],[-111,58,65,40],[-72,78,87,16],[-28,87,103,3],[3,88,96,4],[28,90,107],[79,83,95,-7],[118,37,55,-8]], undefined, 22)
-    loft(skin, [[-50,16,12,108],[-40,18,22,111],[7,9,12,101],[28,15,13,93]], undefined, 10)
-    sweep(shadow, [[-32,-78,97,1],[0,-75,105,4],[32,-78,97,1]])
+    const { loft, sweep, scale } = forge(head)
+    loft(p.bone, [[-122, 50, 58, 22], [-60, 80, 92, 6], [10, 88, 102, 0], [70, 80, 92, -6]], undefined, 20)
+    // The cap comes down to a short point between the eyes, and behind to the nape.
+    loft(p.trim, [[30, 104, 122, -6, 0, 20, 8], [72, 100, 116, -12, 0, 6, 8], [112, 76, 92, -20], [138, 38, 50, -26], [146, 1, 2, -28]], p.edge, 22)
+    loft(p.glass, [[-128, 96, 84, -46], [-60, 100, 86, -38], [36, 101, 96, -26]], p.edge, 18)
+    sweep(p.trim, [[0, 40, 122, 2], [0, 96, 98, 9], [0, 142, 32, 13], [0, 146, -50, 12], [0, 96, -118, 6], [0, 30, -124, 1]], 6)
     for (const s of SIDES) {
-      sweep(hair, [[s*12,8,105,5],[s*45,17,96,8],[s*70,12,72,1]])
-      sweep(shadow, [[s*16,-6,102,1],[s*40,-6,95,6],[s*63,-3,77,1]])
-      sweep(hair, [[s*38,-3,97,6],[s*38,-10,97,5]])
-      sweep(skin, [[s*81,-54,4,9],[s*91,-19,0,16],[s*86,6,-4,10]])
-      sweep(hair, [[s*83,-54,23,2],[s*81,29,24,19],[s*58,88,30,32]])
+      // Cheek guards, long enough to pass the jaw. They leave a slot to see and breathe through.
+      scale(p.trim, [[s * 40, -168, 76, 2, 1], [s * 48, -138, 88, 24, 22], [s * 60, -84, 98, 35, 40], [s * 72, -30, 88, 36, 50], [s * 84, 30, 58, 32, 50]], p.edge)
+      sweep(p.glow, [[s * 22, 2, 96, 2], [s * 32, 5, 98, 9], [s * 42, 9, 94, 2]], 6)
+      loft(p.alloy, [[-22, 12, 12, 48, s * 104], [2, 12, 12, 48, s * 104]], undefined, 8)
     }
-    loft(hair, [[-96,56,46,-56],[-42,85,74,-46],[45,101,113,-9],[100,93,115,-16,-13],[140,69,82,-30,-14],[158,3,6,-47,-12]], undefined, 20)
-    sweep(hair, [[-89,1,66,1],[-76,53,87,24],[-36,92,94,44],[35,110,64,38],[80,70,38,11]], 10)
-    sweep(hair, [[-48,32,105,0],[-17,76,109,24],[39,94,87,26],[80,43,53,9]])
   },
   chest(j, p) {
     body(j, p)
-    const { loft, sweep } = forge(j.chest)
-    loft(p.bone, [[462,78,86],[539,81,88,8],[640,69,81,25]])
-    loft(p.cloth, [[370,232,173],[455,242,154],[521,162,105],[562,95,92]])
-    loft(p.trim, [[-141,201,158,0,0,33],[-30,174,136],[110,162,127],[277,199,145],[380,234,186],[447,230,157],[494,191,114,0,0,83]])
-    sweep(p.body, [[-188,476,79,28],[-118,399,162,29],[0,293,169,29],[122,172,96,27],[164,89,21,24]])
-    for (const [k,s] of LIMBS) {
-      sweep(p.trim, [[s*143,402,145,32],[s*154,499,77,34],[s*151,528,-25,33],[s*142,425,-128,31]])
-      forge(j[`upper${k}`]).loft(p.cloth, [[-302,57,58],[-265,74,81],[-159,83,83],[-65,95,101],[19,92,99],[66,60,61],[86,5,5]], p.cloth)
+    const chest = forge(j.chest)
+    const { loft, sweep, scale } = chest
+    // The hide is moulded over the ribs and belly in one piece with the panel below.
+    loft(p.glass, [[-128, 188, 150, 0, 0, 30, 6], [-30, 176, 140, 0, 0, 0, 8], [70, 170, 136, 0, 0, 0, 10], [170, 184, 146]], p.edge, 20)
+    loft(p.trim, [[52, 176, 142, 0, 0, 34, 14], [130, 180, 148, 0, 0, 20, 14], [220, 202, 160, 0, 0, 0, 10]], p.edge, 20)
+    loft(p.trim, [[176, 196, 158, 0, 0, 44, 18], [262, 218, 178, 0, 0, 26, 20], [350, 240, 192, 0, 0, 0, 12], [430, 236, 164], [496, 184, 122], [520, 130, 110]], p.edge, 24)
+    for (const s of SIDES) scale(p.trim, [[s * 60, 252, 184, 10, 4], [s * 78, 290, 200, 56, 26], [s * 90, 362, 202, 72, 38], [s * 92, 424, 176, 58, 30], [s * 88, 456, 148, 14, 8]])
+    // A collar high enough to meet the cap.
+    loft(p.glass, [[486, 134, 122, -4], [540, 112, 106, 2], [586, 116, 112, 4]], p.edge, 20)
+    // One heavy strap, over the left shoulder.
+    sweep(p.glass, [[190, 484, 90, 26], [128, 412, 186, 27], [20, 292, 206, 27], [-90, 186, 172, 27], [-168, 120, 92, 26], [-150, 90, -70, 24], [30, 260, -164, 24], [160, 420, -150, 25], [196, 492, -40, 25]], 6)
+    buckle(chest, p, 62, 340, 222, 34)
+    for (const [k, s] of LIMBS) {
+      // Short caps, flicked up at the ends.
+      loft(p.glass, [[320, 84, 108, -2, s * 304, 24], [374, 98, 124, -4, s * 294], [430, 84, 106, -8, s * 276]], p.edge, 18)
+      loft(p.trim, [[384, 106, 132, -4, s * 298, 28], [440, 108, 132, -8, s * 288], [488, 84, 106, -14, s * 268], [520, 40, 56, -16, s * 246], [528, 1, 2, -16, s * 240]], p.edge, 20)
+      loft(p.trim, [[404, 60, 112, -6, s * 350, 16], [446, 54, 98, -12, s * 378], [488, 34, 66, -22, s * 412], [534, 1, 2, -36, s * 450]], p.edge, 14)
+      const arm = forge(j[`upper${k}`])
+      for (let i = 0; i < 2; i++) arm.loft(p.glass, [[-300 + i * 92, 66, 72, 0, 0, 16], [-250 + i * 92, 74, 82], [-196 + i * 92, 72, 80]], p.edge, 14)
+      const thigh = forge(j[`thigh${k}`])
+      thigh.loft(p.glass, [[-404, 78, 88, 4, 0, 20, 8], [-280, 94, 104, 6], [-120, 110, 124, 2], [-20, 112, 126]], p.edge)
+      forge(j[`shin${k}`]).loft(p.trim, [[-400, 62, 74, -2, 0, 16, 8], [-300, 68, 82, -6, 0, 0, 10], [-180, 82, 96, -10], [-70, 86, 98, -4], [-52, 80, 90, -2]], p.edge)
+      for (const y of [-330, -210]) {
+        const shin = forge(j[`shin${k}`])
+        shin.loft(p.glass, [[y - 15, 78, 92, -7], [y + 15, 82, 96, -8]], undefined, 14)
+        buckle(shin, p, s * 34, y, 88, 19)
+      }
     }
-    belt(j, p.body, p.edge, 195, 58)
-    boots(j, p.trim, p.body, 397)
-    bracers(j, p.trim, p.body, 67)
+    points(j, p.trim, p.edge, .8)
+    boots(j, p.trim, p.body, 210)
+    belt(j, p.glass, p.alloy, 200, 66)
+    tabard(j, p.trim, p.edge, 470, 78)
   },
   cloak: { width: .18, length: .4, lean: 0, stiff: 0, flare: 0, weave: () => null },
   arms: {
     blade(j, p) {
       const { loft, sweep } = forge(j, { blade: true })
-      loft(p.body, [[-217,31,30],[126,29,26]])
-      loft(p.edge, [[-272,1,1],[-227,47,43],[-190,33,31]])
-      sweep(p.alloy, [[-188,158,0,12],[-130,121,0,23],[0,108,0,39],[130,121,0,23],[188,158,0,12]])
-      loft(p.alloy, [[115,72,22],[286,69,22],[1580,41,15],[1900,0,0]], undefined, 6)
+      loft(p.glass, [[-217, 31, 30], [126, 29, 26]])
+      loft(p.alloy, [[-272, 1, 1], [-227, 47, 43], [-190, 33, 31]])
+      sweep(p.alloy, [[-188, 158, 0, 12], [-130, 121, 0, 23], [0, 108, 0, 39], [130, 121, 0, 23], [188, 158, 0, 12]])
+      loft(p.spark, [[115, 82, 22], [286, 78, 22], [1580, 48, 15], [1900, 0, 0]], undefined, 6)
     },
     sidearm(j, p) {
       const { sweep } = forge(j)
-      sweep(p.trim, [[0,-118,-88,33],[0,-72,-45,43],[0,45,0,39],[0,46,191,26]])
-      sweep(p.alloy, [[0,71,-61,26],[0,77,78,42],[0,77,378,28],[0,77,401,37],[0,77,401,20]], 10)
-      sweep(p.body, [[0,77,401,21],[0,77,394,0]])
-      sweep(p.edge, [[0,51,-35,15],[0,128,-58,17],[0,149,-25,13]])
+      sweep(p.trim, [[0, -118, -88, 33], [0, -72, -45, 43], [0, 45, 0, 39], [0, 46, 191, 26]])
+      sweep(p.spark, [[0, 71, -61, 26], [0, 77, 78, 42], [0, 77, 378, 28], [0, 77, 401, 37], [0, 77, 401, 20]], 10)
+      sweep(p.bone, [[0, 77, 401, 21], [0, 77, 394, 0]])
+      sweep(p.alloy, [[0, 51, -35, 15], [0, 128, -58, 17], [0, 149, -25, 13]])
     },
   },
 }
