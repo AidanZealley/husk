@@ -69,7 +69,7 @@ export type FoeAction =
   /** Free to choose. A boss knows which attack it did `last`. */
   | { kind: 'move'; t: number; last?: AttackId }
   | { kind: 'windup' | 'strike' | 'recover'; t: number; attack?: AttackId }
-  /** Caught by its own blow: helpless, unguarded, and takes more harm. */
+  /** Caught by its own blow: a door wedged in the floor, or a charge into a wall. Helpless, unguarded, and takes more harm. */
   | { kind: 'stuck'; t: number; time: number; attack?: AttackId }
   /** A boss with no health left. It can neither hurt nor be hurt, and still stands in the way. */
   | { kind: 'dying'; t: number }

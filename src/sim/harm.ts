@@ -60,6 +60,8 @@ const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'blast', 'burst']
 const SOAKS = 1.5
 /** How much more harm someone takes while stuck. */
 export const STUCK_HARM = 2
+/** Already unable to do anything for longer than a blow would stop it for. */
+const isHelpless = ({ action }: Foe) => action.kind === 'daze' || action.kind === 'stuck'
 /** How long an enemy whose guard was broken stays helpless. */
 const BROKEN = 2.2
 /** How long the death of a choir stuns everyone it was singing to. */
@@ -100,7 +102,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     f.action = { kind: 'daze', t: 0, time: BROKEN }
     emit(run, { type: 'break', ...at })
   } else if (f.hp > 0) {
-    if (spec.give > 0.3 && !held && f.action.kind !== 'daze') f.action = { kind: 'stagger', t: 0 }
+    if (spec.give > 0.3 && !held && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
   } else if (!lit) {
     f.action = { kind: 'windup', t: 0 }
     emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
@@ -143,7 +145,7 @@ export function clearSpace(run: Run, at: Vec, reach: number, push: number) {
     const dir = toward(at, f) ?? { x: 0, z: 1 }
     f.vx = dir.x * push * spec.give
     f.vz = dir.z * push * spec.give
-    if (f.hp > 0 && spec.give > 0.3 && f.action.kind !== 'daze') f.action = { kind: 'stagger', t: 0 }
+    if (f.hp > 0 && spec.give > 0.3 && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
   }
 }
 

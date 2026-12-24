@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'A ram that charges into a wall or a pillar gets stuck there, and takes twice the harm until it comes loose. So stand in front of something hard, and step aside.',
   'The whole Crypt is built now. Every part of the zone has something of its own, from an ossuary to a flooded stair, so you can tell where you are. The dungeon under it is darker, and going down no longer makes you wait. Fires still show the way out from anywhere.',
   'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',

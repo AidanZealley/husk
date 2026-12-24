@@ -9,7 +9,7 @@ import { type Tune, TUNING } from './tune.ts'
 
 /** How enemies think, move and arrive. */
 
-/** How long a charge into a pillar leaves an enemy helpless. */
+/** How long whoever charges into a wall or a pillar is stuck there. */
 const CRASH = 1.9
 /** How long a boss takes to fall. */
 const THROES = 1.9
@@ -173,7 +173,7 @@ export function moveFoes(run: Run, tune: Tune) {
     contain(f, spec.size, area)
     if (f.action.kind === 'strike' && spec.warn === 'lane' && crashes(area, f, spec.size, f.facing)) {
       const { attack } = f.action
-      f.action = isBoss(f) ? { kind: 'stuck', t: 0, time: CRASH, attack } : { kind: 'daze', t: 0, time: CRASH }
+      f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
       f.vx *= -0.25
       f.vz *= -0.25
       emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind, attack })

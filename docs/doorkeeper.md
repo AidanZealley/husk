@@ -69,4 +69,5 @@ What must always hold:
 - **It sleeps until its crowd is beaten.** It stands by the way out in plain sight and ignores the rabble. `after` on its group says whose death wakes it. Striking it wakes it early.
 - **A lost fight starts again.** When everyone has fallen and someone stands up at the start, the boss is whole again and back at its place. Closing the page in the middle does the same.
 - Its health is the large bar for elites at the top.
+- **Rams get stuck too.** An ordinary or crowned ram that charges into a wall or a pillar goes into the same `stuck` state, for as long and at the same double harm as the boss. `moveFoes` puts them there in one line for everyone who charges.
 - It needs no sounds of its own yet: `voiceOf` in `src/app/combat/cues.ts` lends it a brute's and a ram's.
