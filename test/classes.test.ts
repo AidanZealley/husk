@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GUNS, type OffhandId, STARTER, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
-import { botRun } from './bots.ts'
+import { botRun, waveOf } from './bots.ts'
 
 /** Middle wave a careful bot reaches in four minutes, which is mostly how fast the class clears. */
 const pace = (weapon: WeaponId, gun: OffhandId) =>
-  Array.from({ length: 9 }, (_, i) => botRun(300 + i, 0.9, 'crypt', 4, { weapon, offhand: gun }).wave).sort((a, b) => a - b)[4]
+  Array.from({ length: 9 }, (_, i) => waveOf(botRun(300 + i, 0.9, 'crypt', 4, { weapon, offhand: gun }))).sort((a, b) => a - b)[4]
 
 test('every class clears at a similar pace', (t) => {
   const base = pace(STARTER.weapon, STARTER.offhand)

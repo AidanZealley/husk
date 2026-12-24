@@ -90,8 +90,7 @@ export class Showcase {
   }
 
   private fresh() {
-    const run = newRun(1, TUNE)
-    run.lull = Infinity // nobody comes
+    const run = newRun({ ...ARENAS[this.place], groups: [] }, 1, TUNE)
     const { x, z } = HOMES[this.place]
     Object.assign(run.hero, { x, z, facing: this.facing })
     return run
@@ -128,7 +127,7 @@ export class Showcase {
     }
     const events: RunEvent[] = []
     for (let n = Math.round(dt / STEP); n > 0; n--) {
-      step(run, { ...this.press(run, loadout), equip: loadout }, ARENAS[this.place], TUNE)
+      step(run, { ...this.press(run, loadout), equip: loadout }, TUNE)
       events.push(...run.events)
       this.clock += STEP
     }

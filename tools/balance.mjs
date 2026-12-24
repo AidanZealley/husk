@@ -33,17 +33,18 @@ if (isMainThread) {
   const out = []
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
-      const run = newRun(100 + i, tune, { weapon, offhand: gun })
+      const run = newRun(arena, 100 + i, tune, { weapon, offhand: gun })
       const bot = makeBot(100 + i, skill)
       let hurt = 0
       let early = 0
       for (let n = 0; n < (8 * 60) / STEP && run.hero.action.kind !== 'dead'; n++) {
         const { hp } = run.hero
-        step(run, bot(run, arena), arena, tune)
+        step(run, bot(run), tune)
         hurt += Math.max(0, hp - run.hero.hp)
-        if (run.wave <= 8) early = run.time
+        if (run.groups[0].wave <= 8) early = run.time
       }
-      out.push({ wave: run.wave, pace: early / Math.min(8, run.wave), hurt: hurt / run.wave })
+      const { wave } = run.groups[0]
+      out.push({ wave, pace: early / Math.min(8, wave), hurt: hurt / wave })
     }
   parentPort.postMessage({ wave: mid(out.map((o) => o.wave)), pace: mid(out.map((o) => o.pace)), hurt: mid(out.map((o) => o.hurt)) })
 }

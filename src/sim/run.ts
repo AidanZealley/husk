@@ -1,17 +1,9 @@
+import { type Area, type Exit } from './area.ts'
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
 import { type GunId, type Loadout, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
-
-export type Arena = {
-  radius: number
-  /** How far toward the screen's bottom edge the floor extends. */
-  front: number
-  blockers: { x: number; z: number; r: number }[]
-  /** Who lives here, and the first wave each appears in. */
-  roster: Partial<Record<FoeKind, number>>
-}
 
 export type Input = {
   move: Vec
@@ -23,6 +15,8 @@ export type Input = {
   dash: boolean
   /** What the player wants to carry. Taken up as soon as the hero is free. */
   equip?: Loadout
+  /** Stand up again at the start of the area, for trying a whole dive out. Ignored by the living. */
+  rise?: boolean
 }
 
 export type HeroAction =
@@ -58,6 +52,8 @@ export type FoeAction =
   | { kind: 'daze'; t: number; time: number }
 export type Foe = Vec & {
   id: number
+  /** Which of the area's groups it came with. */
+  group: number
   kind: FoeKind
   vx: number
   vz: number
@@ -74,7 +70,18 @@ export type Foe = Vec & {
   holds?: number[]
 }
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** Enemies a shot has already gone through. */ hit?: number[] }
-export type Orb = Vec & { id: number; t: number }
+export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
+
+/** How far a group of enemies has got. `wave` counts from 1. */
+export type GroupState =
+  /** Nobody is there yet, because the hero has not been near. */
+  | { kind: 'waiting' }
+  /** Its first wave stands where it was placed, and has not noticed anything. */
+  | { kind: 'asleep' }
+  | { kind: 'awake'; wave: number }
+  /** That wave is dead, or there was none, and the next comes in `t` seconds. */
+  | { kind: 'lull'; wave: number; t: number }
+  | { kind: 'clear' }
 
 /** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a gun bolt, an explosion, or a bloat bursting. */
 export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt' | 'blast' | 'burst'
@@ -97,18 +104,23 @@ export type RunEvent = Vec &
     | { type: 'hurt'; dx: number; dz: number }
     | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
     | { type: 'wave'; n: number }
+    /** A group notices the hero, and the last of a group dies. */
+    | { type: 'wake' | 'clear'; group: number }
+    | { type: 'leave' }
   )
 
 /** The whole state of a run. `step` is its only writer. */
 export type Run = {
   seed: number
+  area: Area
   rng: number
   time: number
   /** Remaining freeze on impact. */
   freeze: number
-  wave: number
-  /** Seconds until the next wave, once the floor is clear. */
-  lull: number
+  /** One for each of the area's groups, in the same order. */
+  groups: GroupState[]
+  /** The way out that was taken. Nothing happens after that. */
+  left: Exit | null
   kills: number
   nextId: number
   hero: Hero
@@ -121,13 +133,14 @@ export type Run = {
 
 export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
-export function newRun(seed: number, tune: Tune, loadout = STARTER): Run {
+export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER): Run {
   return {
-    seed, rng: seed, time: 0, freeze: 0, wave: Math.round(tune.startingWave) - 1, lull: 1.2, kills: 0, nextId: 1,
+    seed, area, rng: seed, time: 0, freeze: 0, left: null, kills: 0, nextId: 1,
+    groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     hero: {
-      x: 3.1, z: 3.1, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout,
+      ...area.start, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout,
       action: { kind: 'free' }, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
     },
-    foes: [], shots: [], orbs: [], events: [],
+    foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })), events: [],
   }
 }

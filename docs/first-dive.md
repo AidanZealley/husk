@@ -21,7 +21,7 @@ Worked out when asked, never stored: whether an exit is open, how many enemies a
 
 How a group moves on:
 
-- `waiting` until the hero is within 24 metres. Then its first wave is placed, `asleep`. So a frame costs what is near, not how big the area is.
+- `waiting` until the hero is within 20 metres. Then its first wave is placed, `asleep`. So a frame costs what is near, not how big the area is.
 - `asleep` until the hero is close and in sight, or a blow lands nearby. Then all of it is `awake`.
 - `awake` until that wave is dead, then a `lull`, then the next wave. After the last wave it is `clear`, for good.
 - The endless arena's group starts in a `lull` and never becomes `clear`.

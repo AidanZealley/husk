@@ -1,6 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'Attack warnings are red in every world, so danger always looks the same.',
+  'Two grey layouts of the first dive to compare: five rooms joined by doors, and one open zone to explore. Plain on purpose.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then smoke and sparks curling off your armour. Gear you had tempered keeps its place.',
   'The three ladder drafts have been reworked.',
   'A gear gallery that works on a phone. Turn each set, watch it run and fight, and say what you think of it.',

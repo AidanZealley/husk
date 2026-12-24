@@ -1,9 +1,10 @@
 import { FOES, specOf } from './foes.ts'
 import { hurtFoe, hurtHero } from './harm.ts'
-import { moveFoes, nextWave } from './horde.ts'
+import { isOpen } from './area.ts'
+import { moveFoes, moveGroups } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { type Arena, emit, type Input, type Run, STEP } from './run.ts'
-import { clampUnit, contain, glide, HERO_SIZE, steer, toward, unit } from './space.ts'
+import { emit, type Input, type Run, STEP } from './run.ts'
+import { clampUnit, contain, glide, HERO_SIZE, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
 import { type Gun, type GunId, gunOf, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
@@ -15,10 +16,13 @@ const LOB = [2, 9] as const
 /** How long the click of an empty gun takes. */
 const EMPTY = 0.3
 const HEAL = 14
+/** How close to an open exit counts as going through it. */
+const DOORWAY = 1.2
 
 /** Advances the run by one fixed step. */
-export function step(run: Run, input: Input, arena: Arena, tune: Tune) {
+export function step(run: Run, input: Input, tune: Tune) {
   run.events = []
+  if (run.left) return
   if (run.freeze > 0) {
     // Presses during the freeze still count, otherwise heavy hits would swallow input.
     remember(run, input)
@@ -27,11 +31,19 @@ export function step(run: Run, input: Input, arena: Arena, tune: Tune) {
   }
   run.time += STEP
   remember(run, input)
-  moveHero(run, input, arena, tune)
-  moveFoes(run, arena, tune)
-  moveShots(run, arena, tune)
+  if (input.rise && run.hero.action.kind === 'dead') rise(run, tune)
+  moveHero(run, input, tune)
+  moveFoes(run, tune)
+  moveShots(run, tune)
   collectOrbs(run, tune)
-  if (run.hero.action.kind !== 'dead') nextWave(run, arena, tune)
+  if (run.hero.action.kind === 'dead') return
+  moveGroups(run, tune)
+  run.left = run.area.exits.find((e) => dist(e.at, run.hero) < DOORWAY && isOpen(run, e)) ?? null
+  if (run.left) emit(run, { type: 'leave', x: run.hero.x, z: run.hero.z })
+}
+
+function rise(run: Run, tune: Tune) {
+  Object.assign(run.hero, run.area.start, { vx: 0, vz: 0, hp: tune.health, safe: 2, action: { kind: 'free' } })
 }
 
 function remember(run: Run, input: Input) {
@@ -42,7 +54,7 @@ function remember(run: Run, input: Input) {
 
 // ------------------------------------------------------------------ hero
 
-function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
+function moveHero(run: Run, input: Input, tune: Tune) {
   const h = run.hero
   h.safe = Math.max(0, h.safe - STEP)
   h.dashWait -= STEP
@@ -51,7 +63,7 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
 
   const aim = toward(h, input.aim) ?? { x: Math.sin(h.facing), z: Math.cos(h.facing) }
   let want = clampUnit(input.move)
-  if (!want.x && !want.z && input.goto && dist(h, input.goto) > 0.15) want = steer(h, input.goto, arena, HERO_SIZE)
+  if (!want.x && !want.z && input.goto && dist(h, input.goto) > 0.15) want = steer(h, input.goto, run.area, HERO_SIZE)
   const moving = Math.hypot(want.x, want.z) > 0.1
 
   if (input.equip && h.action.kind === 'free') h.loadout = input.equip
@@ -99,7 +111,7 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
       action.t += STEP / (gun && action.live ? gun.gap * tune.shotGap : EMPTY)
       h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
       glide(h, want, tune.moveSpeed * (gun?.pace ?? 1))
-      if (gun && action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, arena, gun)
+      if (gun && action.live && before <= gun.fires && action.t > gun.fires) fire(run, input.aim, gun)
       break
     }
     case 'hurt':
@@ -117,7 +129,7 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
   }
   h.x += h.vx * STEP
   h.z += h.vz * STEP
-  contain(h, HERO_SIZE, arena)
+  contain(h, HERO_SIZE, run.area)
 }
 
 function raise(run: Run, aim: Vec) {
@@ -130,7 +142,7 @@ function raise(run: Run, aim: Vec) {
   if (!live) emit(run, { type: 'empty', x: h.x, z: h.z })
 }
 
-function fire(run: Run, aim: Vec, arena: Arena, gun: Gun) {
+function fire(run: Run, aim: Vec, gun: Gun) {
   const h = run.hero
   const id = h.loadout.offhand as GunId
   h.ammo -= gun.cost
@@ -141,7 +153,7 @@ function fire(run: Run, aim: Vec, arena: Arena, gun: Gun) {
   if (gun.blast) {
     const far = Math.min(LOB[1], Math.max(LOB[0], dist(h, aim)))
     const land = { x: h.x + s * far, z: h.z + c * far }
-    contain(land, 0.2, arena)
+    contain(land, 0.2, run.area)
     vx = (land.x - x) / gun.life
     vz = (land.z - z) / gun.life
   }
@@ -191,14 +203,14 @@ function swing(run: Run, s: { n: number; t: number; hit: number[] }, aim: Vec, t
 
 // ------------------------------------------------------------------ shots, orbs
 
-function moveShots(run: Run, arena: Arena, tune: Tune) {
+function moveShots(run: Run, tune: Tune) {
   for (const s of run.shots) {
     s.x += s.vx * STEP
     s.z += s.vz * STEP
     s.life -= STEP
     if (s.from !== 'foe' && GUNS[s.from].blast) {
       if (s.life <= 0) explode(run, s, GUNS[s.from], tune)
-    } else if (arena.blockers.some((b) => dist(b, s) < b.r * 0.85)) {
+    } else if (stops(run.area, s)) {
       s.life = 0
       emit(run, { type: 'spark', x: s.x, z: s.z })
     } else if (s.from === 'foe') {
@@ -237,7 +249,7 @@ function collectOrbs(run: Run, tune: Tune) {
   run.orbs = run.orbs.filter((o) => {
     o.t += STEP
     const d = dist(o, h)
-    if (h.action.kind === 'dead' || o.t < 0.4) return true
+    if (h.action.kind === 'dead' || o.t < 0.4 || (o.rests && h.hp >= tune.health)) return true
     if (d < 0.6) {
       h.hp = Math.min(tune.health, h.hp + HEAL)
       emit(run, { type: 'heal', x: o.x, z: o.z })

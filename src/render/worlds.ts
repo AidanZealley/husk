@@ -1,20 +1,30 @@
 import * as THREE from 'three'
 import { additive, neon, toon } from './materials'
 import type { Look } from './pipeline'
-import type { ArenaId } from '../sim/arenas'
+import type { Area } from '../sim/area'
+import type { Vec } from '../sim/math'
+import type { Run } from '../sim/run'
 import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
+import { grey } from './grey'
 import { bake } from './parts'
 import { rng, S } from './view'
 
 export type World = {
   look: Look
   foe: { color: string; glow: string; outfit: Outfit }
-  motes: { color: string; rise: number }
+  /** Dust or embers in the air. */
+  motes?: { color: string; rise: number }
   /** Colour of debris thrown up from the floor. */
   dust: string
   mirrorY: number
-  build(scene: THREE.Scene): { unmirrored: THREE.Object3D[]; tick(t: number): void }
+  build(scene: THREE.Scene): Built
+}
+export type Built = {
+  unmirrored: THREE.Object3D[]
+  tick(t: number): void
+  /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `shows` says what has been seen. */
+  shift?: { enter(area: Area): void; follow(run: Run, focus: THREE.Vector3, dt: number): void; shows(p: Vec): boolean }
 }
 
 const hex = (s: string) => s.trim().split(/\s+/)
@@ -443,4 +453,4 @@ const wilds: World = {
   },
 }
 
-export const WORLDS: Record<ArenaId, World> = { crypt, reliquary, wilds }
+export const WORLDS: Record<Area['world'], World> = { crypt, reliquary, wilds, grey }

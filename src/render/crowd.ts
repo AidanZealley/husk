@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FOES, laneOf, specOf } from '../sim/foes'
+import { asleep } from '../sim/horde'
 import type { Blow, Foe, FoeKind, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
@@ -161,7 +162,8 @@ export class Crowd {
     } else this.wreck(b, blow, dx, dz)
   }
 
-  draw(run: Run, time: number, dt: number, warning: number) {
+  /** `shows` leaves out whoever stands where the player has not looked yet. */
+  draw(run: Run, time: number, dt: number, warning: number, shows: (f: Foe) => boolean = () => true) {
     this.clear()
     if (run !== this.run) {
       this.run = run
@@ -173,6 +175,7 @@ export class Crowd {
     const step = frozen ? 0 : dt
     const alive = new Set<number>()
     for (const f of run.foes) {
+      if (!shows(f)) continue
       alive.add(f.id)
       let b = this.bodies.get(f.id)
       if (!b) this.bodies.set(f.id, (b = newBody(f, this.models[f.kind].parts.length)))
@@ -181,7 +184,7 @@ export class Crowd {
       const white = f.flash > 0.03 || (specOf(f).blast > 0 && f.action.kind === 'windup' && this.fuse(f.action.t / (specOf(f).windup * warning)))
       // Whatever was struck shudders while time stands still.
       if (frozen && f.flash > 0) this.shudder(b, time)
-      this.drawBody(b, white ? 1 : 0)
+      this.drawBody(b, white ? 1 : 0, asleep(run, f) ? 0.12 : 1)
       if (f.elite) this.crown(b, time)
       this.warnFor(f, warning)
     }
@@ -246,9 +249,10 @@ export class Crowd {
     for (const m of b.shown) { m.elements[12] += by; m.elements[14] -= by }
   }
 
-  private drawBody(b: Body, flash: number) {
+  /** `lit` dims its lights, which are out until it wakes. */
+  private drawBody(b: Body, flash: number, lit = 1) {
     const body = this.puppets[b.kind].add()
-    if (body >= 0) for (let i = 0; i < b.shown.length; i++) this.puppets[b.kind].set(body, i, b.shown[i], flash, b.now.heat, 0)
+    if (body >= 0) for (let i = 0; i < b.shown.length; i++) this.puppets[b.kind].set(body, i, b.shown[i], flash, b.now.heat * lit, 0)
   }
 
   // ---------------------------------------------------------------- the dead

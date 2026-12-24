@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import type { ArenaId } from '../sim/arenas'
+import type { Area } from '../sim/area'
 import { FOES } from '../sim/foes'
-import type { Run, RunEvent } from '../sim/run'
+import type { Hero, Run, RunEvent } from '../sim/run'
 import { type GunId, GUNS, STARTER } from '../sim/weapons'
 import { Crowd, type Moment } from './crowd'
 import { glowOf, type Look, PLAIN } from './gear'
@@ -54,7 +54,7 @@ export class Stage {
   private wields = STARTER
 
   /** With `later`, nothing is compiled or drawn yet, so that `pipe.compile` can do it without a pause. */
-  constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void, later = false) {
+  constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment) => void, later = false) {
     const w = (this.world = WORLDS[id])
     pipe.setLook(w.look)
     this.built = w.build(this.scene)
@@ -96,11 +96,20 @@ export class Stage {
         float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
         if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`, { c: { value: new THREE.Color() } }))
     this.mark.renderOrder = 1
-    this.scene.add(this.mark, this.sparks.mesh, motes(w.motes.color, w.motes.rise))
+    this.scene.add(this.mark, this.sparks.mesh)
+    if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     // One frame with everything visible compiles every shader now, not during the first fight.
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
     if (!later) pipe.render(this.focus, 0)
+  }
+
+  /** Takes the shape of the area a new run is in. A no-op in worlds built for one arena. */
+  enter(area: Area, hero: Hero) {
+    if (!this.built.shift) return
+    this.built.shift.enter(area)
+    this.focus.set(hero.x, 0, hero.z)
+    for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -313,7 +322,9 @@ export class Stage {
     }
     this.flash.intensity *= Math.exp(-dt * 16)
 
-    this.crowd.draw(run, this.time, dt, opts.warning)
+    const { shift } = this.built
+    shift?.follow(run, this.focus, dt)
+    this.crowd.draw(run, this.time, dt, opts.warning, shift?.shows)
 
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
@@ -340,12 +351,12 @@ export class Stage {
       m.compose(at, q, SHELL[gun])
     })
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
-    fill(this.orbs, run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
+    fill(this.orbs, shift ? run.orbs.filter(shift.shows) : run.orbs, (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
     this.built.tick(this.time)
 
-    // Leaning toward the cursor shows more of what the player is aiming at.
-    const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
+    // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
+    const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
     const ease = 1 - Math.exp(-dt * 7)
     this.focus.lerp(opts.view?.at ?? lead, ease)
     const height = mix(this.pipe.view, opts.view?.height ?? PLAY_HEIGHT, ease)
@@ -360,6 +371,9 @@ export class Stage {
     view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.shake)
     this.pipe.render(view, this.time)
   }
+
+  /** Whether the player has seen this part of the floor. */
+  shows = (p: { x: number; z: number }) => this.built.shift?.shows(p) ?? true
 
   /** How far the left hand has come off a weapon it should be holding, for tools/poses.mjs. */
   slip = () => this.hero.slip

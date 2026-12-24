@@ -3,8 +3,11 @@ import { BUILT, type BuiltId, outfit } from '../render/gear'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import type { Level } from '../render/temper'
-import { type ArenaId, ARENAS } from '../sim/arenas'
+import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
+import { begin, type Dive, enter, onward } from '../sim/dive'
+import { isEndless } from '../sim/area'
+import type { DiveId } from '../sim/places'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
@@ -12,6 +15,7 @@ import { Armoury } from './armoury'
 import { Controls } from './input'
 import { post, stale } from './page'
 import { loadSettings, saveSettings } from './settings'
+import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
 import { type Mode, UI } from './ui'
@@ -24,10 +28,17 @@ const controls = new Controls(canvas, pipe)
 const sound = new Sound(settings.volume)
 const log = new FrameLog()
 const armoury = new Armoury(canvas)
+const signs = new Signs(pipe)
 
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
 let mode: Mode = 'title'
 let stage = new Stage(pipe, settings.arena, hear)
+/** The dive the current run belongs to, or null in the endless arena. */
+let dive: Dive | null = null
+/** Where and when the hero fell on this dive, to send with its result. */
+let falls: { area: string; x: number; z: number; time: number }[] = []
+/** The fallen hero asked to stand up again. Taken by the next step. */
+let stand = false
 let run: Run
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
@@ -38,22 +49,49 @@ function hear(...heard: Parameters<Sound['play']>[0]) {
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
-  run = newRun(seed, settings.tune, settings.loadout)
+  dive = null
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
-  controls.release()
+  play(newRun(ARENAS[settings.arena], seed, settings.tune, settings.loadout))
   setMode(next)
 }
+function descend(id: DiveId, botSkill?: number) {
+  const seed = freshSeed()
+  bot = botSkill === undefined ? null : makeBot(seed, botSkill)
+  falls = []
+  dive = begin(id, seed, settings.tune)
+  play(enter(dive, settings.tune, settings.loadout))
+  setMode('playing')
+}
+/** The only place a new run is taken up, so the stage always has the shape of the area the run is in. */
+function play(next: Run) {
+  run = next
+  controls.release()
+  openWorld(run.area.world)
+  stage.enter(run.area, run.hero)
+  if (dive) ui.banner(run.area.name)
+}
+/** Through an open exit: into the next area, or out. */
+function leave() {
+  const next = dive && onward(dive, run)
+  if (next) {
+    dive = next
+    ui.fade()
+    return play(enter(dive, settings.tune, settings.loadout))
+  }
+  void post({ kind: 'dive', dive: dive?.id, seed: dive?.seed, path: dive?.path, ...total(), falls, bot: !!bot })
+  setMode('done')
+}
+const total = () => ({ time: Math.round((dive?.time ?? 0) + run.time), kills: (dive?.kills ?? 0) + run.kills })
 function setMode(next: Mode) {
   mode = next
   controls.release()
-  ui.mode(next, run)
+  ui.mode(next, run, { ...total(), falls: falls.length })
 }
 
 /** The armoury opens over the title or the pause screen, and closes back onto it. */
 const closeArmoury = () => setMode(bot ? 'title' : 'paused')
 
-function openArena(id: ArenaId) {
-  settings.arena = id
+function openWorld(id: Run['area']['world']) {
   if (stage.id === id) return
   stage.dispose()
   stage = new Stage(pipe, id, hear)
@@ -61,6 +99,10 @@ function openArena(id: ArenaId) {
 
 const ui: UI = new UI(settings, {
   begin: () => { sound.start(); start('playing') },
+  descend: (id) => { sound.start(); descend(id) },
+  again: () => (dive ? descend(dive.id) : start('playing')),
+  stand: () => { stand = true; setMode('playing') },
+  title: () => start('title', 0.95),
   resume: () => { if (run.hero.action.kind !== 'dead') setMode('playing') },
   armoury: () => setMode('armoury'),
   leave: closeArmoury,
@@ -68,33 +110,30 @@ const ui: UI = new UI(settings, {
     saveSettings(settings)
     sound.setVolume(settings.volume)
     pipe.setRows(settings.rows)
-    if (stage.id === settings.arena) return
+    // Positions from one arena mean nothing in another. A dive is not in an arena, so it carries on.
+    if (dive || stage.id === settings.arena) return
     const was = mode
-    openArena(settings.arena)
-    // Positions from one arena mean nothing in another.
-    if (bot) { start('title', 0.95); if (mode !== was) setMode(was) }
-    else { run = newRun(freshSeed(), settings.tune, settings.loadout); ui.mode(mode, run) }
+    start(was, bot ? 0.95 : undefined)
   },
   async speedTest() {
     const { arena, rows, tune } = settings
     settings.tune = defaultTune()
     ui.busy('Speed test')
     const results = await speedTest(pipe, log, (a, r) => {
-      openArena(a)
+      settings.arena = a
       pipe.setRows(r)
       start('testing', 1)
-      run.wave = 9
+      Object.assign(run.groups[0], { wave: 9 })
       run.hero.hp = 1e6
     }, (t) => ui.busy(t))
     Object.assign(settings, { arena, rows, tune })
     pipe.setRows(rows)
-    openArena(arena)
     start('title', 0.95)
     const sent = await post({ kind: 'speed', ...machine(pipe), arithmetic: arithmetic(), results })
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 start('title', 0.95)
 
@@ -127,16 +166,17 @@ function frame(now: number) {
 function draw(dt: number) {
   const { look, loadout, tune } = settings
   const opts = { look, warning: tune.warning, shake: tune.shake, reach: tune.reach }
-  if (mode === 'armoury') stage.draw(armoury.run(loadout, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
+  if (mode === 'armoury') stage.draw(armoury.run(run, loadout, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, opts)
+  signs.draw(run, stage, mode === 'playing' || mode === 'paused')
 }
 
 function advance(steps: number) {
   if (mode === 'paused' || mode === 'armoury') return
   const events: RunEvent[] = []
-  const arena = ARENAS[settings.arena]
-  for (let i = 0; i < steps; i++) {
-    step(run, { ...(bot ? bot(run, arena) : controls.read(run, stage.focus, settings.scheme)), equip: settings.loadout }, arena, settings.tune)
+  for (let i = 0; i < steps && !run.left; i++) {
+    step(run, { ...(bot ? bot(run) : controls.read(run, stage.focus, settings.scheme)), equip: settings.loadout, rise: stand }, settings.tune)
+    stand = false
     events.push(...run.events)
   }
   stage.show(events)
@@ -147,10 +187,12 @@ function advance(steps: number) {
   }
   hear(...events)
   for (const e of events) {
-    if (e.type === 'wave') ui.banner(`Wave ${e.n}`)
+    if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
+    if (e.type === 'dead' && dive) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
     if (e.type === 'hurt' || e.type === 'dead') ui.hurt()
   }
   if (mode === 'playing' && run.hero.action.kind === 'dead' && run.hero.action.t > 1.1) setMode('dead')
+  if (mode === 'playing' && run.left) leave()
 }
 /** Where a point on the floor is in the window, for tools/poses.mjs. */
 const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
@@ -160,8 +202,7 @@ function film(input: Input | null, seconds: number, fresh = false) {
   if (!seconds) return draw(STEP)
   const n = Math.max(1, Math.round(seconds / STEP))
   for (let i = 0; i < n; i++) {
-    const arena = ARENAS[settings.arena]
-    step(run, input ?? bot!(run, arena), arena, settings.tune)
+    step(run, input ?? bot!(run), settings.tune)
     stage.show(run.events)
     if (i % 2 || i === n - 1) draw(n === 1 ? STEP : STEP * 2)
   }
@@ -179,7 +220,7 @@ function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facin
   stage.focus.copy(view.at)
   for (let i = settled ? 39 : 0; i < 40; i++) {
     armoury.facing = facing
-    const still = armoury.run(settings.loadout, 0)
+    const still = armoury.run(run, settings.loadout, 0)
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
     if (!i) still.hero.x += 50
     Object.assign(still.hero, doing)
@@ -192,4 +233,4 @@ if (!location.search.includes('film')) requestAnimationFrame(frame)
 setInterval(async () => { if (await stale()) ui.update() }, 60_000)
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number) => descend(id, skill), progress: () => dive, advance, arithmetic } })

@@ -92,7 +92,7 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
     const [x, z] = side === 'right' && name.includes('-') ? [1.1, 5.1] : [2.7, 3.5]
     hero.x = x
     hero.z = z
-    r.lull = 1e9
+    r.groups[0].t = 1e9 // nobody comes
     hero.hp = 1e6
     const [dx, dz] = FACING[side]
     const go = { ...idle, aim: { x: hero.x + 90 * dx, z: hero.z + 90 * dz } }

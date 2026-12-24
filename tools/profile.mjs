@@ -1,5 +1,5 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|all] [rows] [jitless] [empty] [top]
+// Usage: pnpm run profile [arena|rooms|zone|all] [rows] [jitless] [empty] [top]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
@@ -8,12 +8,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
+const ALL = ['crypt', 'reliquary', 'wilds', 'rooms', 'zone']
 const words = process.argv.slice(2)
 const jitless = words.includes('jitless')
 const empty = words.includes('empty')
 const top = words.includes('top')
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
-const pick = words.find((w) => ['crypt', 'reliquary', 'wilds', 'all'].includes(w)) ?? 'crypt'
+const pick = words.find((w) => [...ALL, 'all'].includes(w)) ?? 'crypt'
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
@@ -25,10 +26,10 @@ const args = ['--ignore-gpu-blocklist', '--use-angle=gl-egl', '--disable-frame-r
 if (jitless) args.push('--js-flags=--jitless')
 const browser = await chromium.launch({ executablePath: exe, args })
 
-for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
+for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
   await page.addInitScript(({ arena, rows, empty }) => {
-    localStorage.setItem('husk.settings', JSON.stringify({ arena, rows }))
+    localStorage.setItem('husk.settings', JSON.stringify({ arena: ['rooms', 'zone'].includes(arena) ? 'crypt' : arena, rows }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
     Math.random = () => {
@@ -51,11 +52,17 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
     // Replays the same crowded opening, so every measurement below sees the same frames.
     c.fight = async () => {
       c.seed = 7
-      husk.autoplay(1)
-      husk.run().wave = 9
-      husk.run().hero.hp = 1e6
-      husk.advance(120 * 3) // past the lull and into the crowd
-      if (empty) Object.assign(husk.run(), { foes: [], lull: 1e9 })
+      if (arena === 'rooms' || arena === 'zone') {
+        husk.dive(arena, 1)
+        // On to the first crowd, with every camp near it awake at once or asleep in view.
+        for (let i = 0; i < 400 && husk.run().foes.length < 34; i++) { husk.run().hero.hp = 1e6; husk.advance(60); await c.play(1) }
+      } else {
+        husk.autoplay(1)
+        husk.run().groups[0].wave = 9
+        husk.run().hero.hp = 1e6
+        husk.advance(120 * 3) // past the lull and into the crowd
+      }
+      if (empty) { husk.run().foes = []; husk.run().groups = husk.run().groups.map(() => ({ kind: 'lull', wave: 1, t: 1e9 })) }
       await c.play(20)
     }
     c.play = (n) => new Promise((done) => {

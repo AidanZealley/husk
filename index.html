@@ -11,6 +11,8 @@
 <body data-mode="title">
 <canvas></canvas>
 <div id="hurt"></div>
+<div id="signs"></div>
+<div id="fade"></div>
 
 <div id="hud">
   <div id="hp" role="progressbar" aria-label="Health"><b></b><i></i></div>
@@ -25,8 +27,12 @@
 
 <main id="title">
   <h1>Husk</h1>
-  <p>The gods were machines. They are dead, and their congregation is not.</p>
-  <div class="choice"><button id="begin" class="big">Descend</button><button class="armoury big quiet">Armoury</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed">Run speed test (25s)</button></div>
+  <p>The same ten minutes, laid out two ways. Play both.</p>
+  <div class="choice ways">
+    <button data-dive="rooms" class="big">Rooms<small>One fight at a time, joined by doors</small></button>
+    <button data-dive="zone" class="big">Open zone<small>One large place, in your own order</small></button>
+  </div>
+  <div class="choice"><button id="begin">Endless arena</button><button class="armoury">Armoury</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd>WASD</dd></div>
     <div><dt>Attack</dt><dd>Left click</dd></div>
@@ -40,7 +46,14 @@
 <section id="dead">
   <h1>You fell</h1>
   <p id="result"></p>
-  <button id="again" class="big">Rise again</button>
+  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="again big quiet">Start again</button><button class="home big quiet">Title</button></div>
+</section>
+
+<section id="done">
+  <h1>The way down</h1>
+  <p id="sum"></p>
+  <p>Your time and falls have been sent. What did you think of it?</p>
+  <div class="choice"><button class="home big">Back to the two ways</button><button class="again big quiet">Play it again</button></div>
 </section>
 
 <section id="armoury" class="panel" aria-label="Armoury">

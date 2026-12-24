@@ -1,6 +1,9 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { armsOf, BUILT, built, type BuiltId, entry, glowOf, outfit, PATHS, type Path, SET_IDS, type SetId, SLOTS, TIERS, wield } from '../render/gear'
 import { LEVELS, TEMPER } from '../render/temper'
+import { isEndless, isOpen } from '../sim/area'
+import { asleep } from '../sim/horde'
+import type { DiveId } from '../sim/places'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type ArmId, gunOf, isWeapon, OFFHANDS, WEAPONS } from '../sim/weapons'
@@ -10,8 +13,8 @@ import type { Settings } from './settings'
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'testing' | 'armoury'
-type Hooks = { change(): void; armoury(): void; leave(): void; begin(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'armoury'
+type Hooks = { change(): void; armoury(): void; leave(): void; begin(): void; descend(id: DiveId): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -36,7 +39,11 @@ export class UI {
     volume.value = String(settings.volume)
     volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
     this.sliders()
-    $('#begin').onclick = $('#again').onclick = () => hooks.begin()
+    $('#begin').onclick = () => hooks.begin()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId)
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.again')) b.onclick = () => hooks.again()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.home')) b.onclick = () => hooks.title()
+    $('#stand').onclick = () => hooks.stand()
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
     $('#reset').onclick = () => { Object.assign(settings.tune, defaultTune()); this.sliders(); hooks.change() }
@@ -150,12 +157,19 @@ export class UI {
       }))))
   }
 
-  mode(mode: Mode, run: Run) {
+  mode(mode: Mode, run: Run, sum: { time: number; kills: number; falls: number }) {
     document.body.dataset.mode = mode
-    if (mode === 'dead') $('#result').textContent = `Wave ${run.wave}, ${run.kills} ${run.kills === 1 ? 'husk' : 'husks'} broken`
-    if (mode === 'title') $('#begin').focus()
+    const arena = isEndless(run.area)
+    const [first] = run.groups
+    const broken = `${sum.kills} ${sum.kills === 1 ? 'husk' : 'husks'} broken`
+    const clock = `${Math.floor(sum.time / 60)}:${String(sum.time % 60).padStart(2, '0')}`
+    $('#stand').hidden = arena
+    if (mode === 'dead') $('#result').textContent = arena ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : `${run.area.name}, ${clock}, ${broken}`
+    if (mode === 'done') $('#sum').textContent = `${clock}, ${broken}, ${sum.falls ? `fell ${sum.falls === 1 ? 'once' : `${sum.falls} times`}` : 'never fell'}`
+    if (mode === 'title') $('[data-dive]').focus()
+    if (mode === 'done') $('#done button').focus()
     if (mode === 'armoury') $('#leave').focus()
-    if (mode === 'dead') $('#again').focus()
+    if (mode === 'dead') $(arena ? '#dead .again' : '#stand').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     $('#sent').textContent = ''
   }
@@ -168,7 +182,11 @@ export class UI {
   private shown = ''
   hud(run: Run, tune: Tune) {
     const hp = Math.max(0, run.hero.hp / tune.health)
-    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.offhand}|${tune.ammo}|${run.wave}|${run.foes.length}`
+    const [first] = run.groups
+    const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
+    const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
+    const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
+    const now = `${hp.toFixed(3)}|${run.hero.ammo}|${run.hero.loadout.offhand}|${tune.ammo}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     $('#hp i').style.width = $('#hp b').style.width = `${hp * 100}%`
@@ -178,8 +196,8 @@ export class UI {
     // Only what the gun in hand can spend is lit, so an empty launcher looks empty.
     const shots = gun ? Math.floor(run.hero.ammo / gun.cost) * gun.cost : 0
     $('#ammo').replaceChildren(...(gun ? Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })) : ['No spells yet']))
-    $('#wave').textContent = run.wave ? `Wave ${run.wave}` : ''
-    $('#left').textContent = run.foes.length ? `${run.foes.length} left` : ''
+    $('#wave').textContent = place
+    $('#left').textContent = left
   }
 
   banner(text: string) {
@@ -187,6 +205,10 @@ export class UI {
     b.textContent = text
     b.getAnimations().forEach((a) => a.cancel())
     b.animate([{ opacity: 0, letterSpacing: '.5em' }, { opacity: 1, letterSpacing: '.12em', offset: 0.2 }, { opacity: 1, letterSpacing: '.1em', offset: 0.7 }, { opacity: 0, letterSpacing: '.08em' }], { duration: 1700, easing: 'ease-out' })
+  }
+  /** Covers the change from one room to the next. */
+  fade() {
+    $('#fade').animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' })
   }
   busy(text: string) {
     $('#busy').textContent = text
