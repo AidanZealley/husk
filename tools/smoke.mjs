@@ -323,7 +323,7 @@ async function dives() {
       return seen
     }, id)
     await page.waitForTimeout(100)
-    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.run().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
+    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
