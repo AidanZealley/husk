@@ -39,10 +39,11 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 - **Weapons are drawn finer than armour.** Aidan found the first blocky ones too cartoonish. Long tapered blades with a real edge, slim guards drawn to a point, and guns with a barrel, a grip and a trigger. No thick cut-out shapes.
 - **Weapons are apart from armour.** They have their own collection and their own temper, and any of them goes with any armour. A set may have a weapon that suits it, but owes it nothing.
 - **An armour set has five pieces:** helm, chest, gloves, legs and boots. What hangs on the back, a cloak early on and wings later, is a slot of its own.
-- **A delve is one open zone with challenge dungeons inside it.** Aidan played the grey delve and chose this. You roam the zone freely. Here and there is a way down into a small dungeon made of rooms, which is hard, with a special reward at the end, so dropping in is a gamble. The entrance shows what class of prize waits and how hard it is, which go together, but not the prize. Dying inside ends the delve. Details in [docs/first-dive.md](docs/first-dive.md). What crafting items exist and cost is proposed in [docs/upgrades.md](docs/upgrades.md).
+- **A delve is one open zone with challenge dungeons inside it.** Aidan played the grey delve and chose this. You roam the zone freely. Here and there is a way down into a small dungeon made of rooms, which is hard, with a special reward at the end, so dropping in is a gamble. The entrance shows what class of prize waits and how hard it is, which go together, but not the prize. Dying inside ends the delve. Details in [docs/first-dive.md](docs/first-dive.md). What crafting items exist and cost is in [docs/upgrades.md](docs/upgrades.md).
 - **Gear is picked up by running over it.** There is no button for it.
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
 - **Inventory:** the bag, with a tab for each set. Built.
+- **Between delves you are in a camp beside the delve,** where you trade and temper. Each region has its own, from tents to a city. Trade is in materials and spare gear, with no gold unless that proves too limited. Details in [docs/camps.md](docs/camps.md).
 
 ## Gear
 
@@ -104,7 +105,7 @@ Must always hold:
 1. Same seed and same inputs give the same run.
 2. The simulation never imports rendering, sound or browser code.
 3. A pickup or room clear is one Profile event, saved as one write, so an item can never be half-owned or duplicated.
-4. Game state is one explicit value: `title`, `hub`, `diving`, `dead`. Not a set of flags.
+4. Game state is one explicit value: `title`, `camp`, `diving`, `dead`. Not a set of flags.
 5. The simulation never hears of a particular weapon, only of its class. The loadout is always worked out from the arms, never picked or saved.
 6. A look never names a weapon. A set may name arms that suit it, which is only a suggestion.
 7. Only one tab may play a save at a time, enforced with the browser's Web Locks.
@@ -141,7 +142,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
 2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). Challenge dungeons, ore and the doorkeeper are not.*
 3. **Abilities.** The first spells, which bring in staffs, then the first two skills of each school.
-4. **Generated floors** and the first biome, with one boss.
+4. **The Crypt as a region:** its camp, generated floors and one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.
 
 Step 1 has to feel good to Aidan before step 2 starts.

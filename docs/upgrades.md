@@ -1,6 +1,6 @@
 # Upgrades
 
-Status: proposed 2026-12-24, waiting for Aidan. Nothing here is built. Where it disagrees with [gear-ladder.md](gear-ladder.md), this is newer.
+Status: Aidan agreed the pace on 2026-12-24. Nothing here is built. Where it disagrees with [gear-ladder.md](gear-ladder.md), this is newer.
 
 The aim: a reason for one more dive, without a grind. Three materials, no recipes, and no failed upgrades.
 
@@ -24,7 +24,7 @@ Six cores can always be made into one heart, so bad luck has an end.
 | 5 | Exalted | 60 ore, 3 cores and a heart |
 
 - **Copies carry an item to 3.** That happens by itself when you keep one, as it does now. After that a copy melts into 10 ore. So the first two steps come from playing, and the glow has to be earned.
-- **An upgrade never fails**, and is done in the bag at any time. Luck belongs in dungeons and in making wings.
+- **An upgrade never fails.** It is done by the smith in camp ([camps.md](camps.md)), and in the bag until there is a camp. Luck belongs in dungeons and in making wings.
 - Costs are the same for every set at first. If higher sets come too quickly, raise their ore and nothing else.
 
 ## How long it takes
