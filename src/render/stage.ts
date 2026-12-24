@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { ArenaId } from '../sim/arenas'
 import type { Run, RunEvent } from '../sim/run'
 import { Crowd, type Moment } from './crowd'
+import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
@@ -20,7 +21,7 @@ export class Stage {
   private built
   private hero: HeroView
   private crowd: Crowd
-  private bolts: THREE.InstancedMesh
+  private bolts: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
   private sparks = new Sparks()
@@ -33,17 +34,18 @@ export class Stage {
   /** The camera is shoved along the blow and springs back. */
   private kick = { x: 0, z: 0 }
   private time = 0
+  private look = PLAIN
 
   constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void) {
     const w = (this.world = WORLDS[id])
     pipe.setLook(w.look)
     this.built = w.build(this.scene)
-    this.hero = new HeroView(this.scene, w.kit)
+    this.hero = new HeroView(this.scene)
     this.scene.add(this.flash)
     this.crowd = new Crowd(this.scene, w.foe, (m) => this.moment(m))
 
     const pool = (n: number, g: THREE.BufferGeometry, fragment: string, make: typeof decal = additive): Fx[] => Array.from({ length: n }, () => {
-      const m = new THREE.Mesh(g, make(fragment, { p: { value: 0 }, turn: { value: 0 }, c: { value: new THREE.Color(w.kit.glow) } }))
+      const m = new THREE.Mesh(g, make(fragment, { p: { value: 0 }, turn: { value: 0 }, c: { value: new THREE.Color() } }))
       m.frustumCulled = m.matrixAutoUpdate = false
       this.scene.add(m)
       return { m, life: 0 }
@@ -63,13 +65,13 @@ export class Stage {
         if(crack>w && r>.16) discard;
         gl_FragColor=vec4(mix(c*2.6,vec3(.012,.01,.02),smoothstep(0.,.45,p)), 1.-smoothstep(.65,1.,p)); }`, decal)
 
-    const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
+    const many = <M extends THREE.Material>(g: THREE.BufferGeometry, m: M, n: number) => {
       const im = new THREE.InstancedMesh(g, m, n)
       im.frustumCulled = false
       this.scene.add(im)
       return im
     }
-    this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon(w.kit.glow, 3), 40)
+    this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon('#ffffff', 3), 40)
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
     this.scene.add(this.sparks.mesh, motes(w.motes.color, w.motes.rise))
@@ -131,7 +133,8 @@ export class Stage {
   }
 
   show(events: RunEvent[]) {
-    const { kit, foe } = this.world
+    const { foe } = this.world
+    const [edge, bolt] = [glowOf(this.look.weapon), glowOf(this.look.gun)]
     for (const e of events) {
       if (e.type === 'hit' || e.type === 'kill') {
         const kill = e.type === 'kill'
@@ -139,11 +142,11 @@ export class Stage {
         if (e.blow === 'bolt') {
           // Small and sharp: a puncture that sprays out of the far side.
           this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 16 : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
-          this.light(e.x, e.z, kit.glow, kill ? 22 : 8)
+          this.light(e.x, e.z, bolt, kill ? 22 : 8)
           this.shove(e.dx, e.dz, kill ? 0.14 : 0.04)
         } else if (e.blow === 'slam') {
           this.burst(e.x, 0.6, e.z, kill ? 22 : 12, foe.glow, 8, e.dx * 0.5, e.dz * 0.5, 0.13)
-          this.slash(e.x, e.z, e.dx, e.dz, 1.1, kit.glow)
+          this.slash(e.x, e.z, e.dx, e.dz, 1.1, edge)
           this.jolt(0.2)
           this.shove(e.dx, e.dz, 0.3)
         } else {
@@ -151,17 +154,17 @@ export class Stage {
           const way = e.blow === 'cut' ? 1 : -1
           const [sx, sz] = [e.dx * 0.5 + e.dz * way, e.dz * 0.5 - e.dx * way]
           this.burst(e.x, 1.1, e.z, kill ? 24 : 11, foe.glow, kill ? 6.5 : 4.5, sx, sz)
-          this.slash(e.x, e.z, sx, sz, kill ? 1.35 : 0.75, kit.glow)
-          this.light(e.x, e.z, kill ? foe.glow : kit.glow, kill ? 32 : 14)
+          this.slash(e.x, e.z, sx, sz, kill ? 1.35 : 0.75, edge)
+          this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 32 : 14)
           this.jolt(kill ? 0.16 : 0.06)
           this.shove(e.dx, e.dz, kill ? 0.34 : 0.15)
         }
       } else if (e.type === 'slam') {
-        this.next(this.scars, e.x, 0.12, e.z, 2.9, kit.glow, Math.random() * 6)
-        this.ring(e.x, e.z, 3.6, kit.glow)
+        this.next(this.scars, e.x, 0.12, e.z, 2.9, edge, Math.random() * 6)
+        this.ring(e.x, e.z, 3.6, edge)
         this.burst(e.x, 0.15, e.z, 26, this.world.dust, 6.5, 0, 0, 0.2)
-        this.burst(e.x, 0.2, e.z, 16, kit.glow, 7)
-        this.light(e.x, e.z, kit.glow, 60)
+        this.burst(e.x, 0.2, e.z, 16, edge, 7)
+        this.light(e.x, e.z, edge, 60)
         this.jolt(0.34)
       } else if (e.type === 'strike' && e.foe === 'brute') {
         this.ring(e.x, e.z, 3.6, foe.glow)
@@ -175,11 +178,11 @@ export class Stage {
         if (e.type === 'hurt') this.shove(e.dx, e.dz, 0.45)
       } else if (e.type === 'dash') {
         this.burst(e.x, 0.12, e.z, 12, this.world.dust, 3, 0, 0, 0.17)
-        this.ring(e.x, e.z, 1.2, kit.glow)
+        this.ring(e.x, e.z, 1.2, glowOf(this.look.chest))
       }
       else if (e.type === 'shot') {
-        this.burst(e.x, 0.95, e.z, 2, kit.glow, 2)
-        this.light(e.x, e.z, kit.glow, 12)
+        this.burst(e.x, 0.95, e.z, 2, bolt, 2)
+        this.light(e.x, e.z, bolt, 12)
         this.jolt(0.03)
       } else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
@@ -195,11 +198,14 @@ export class Stage {
     this.shake = Math.max(this.shake, power)
   }
 
-  /** `look` is the cursor in -1..1, which the camera leans toward. */
-  draw(run: Run, dt: number, look: { x: number; y: number }, opts: { warning: number; shake: number; reach: number }) {
+  /** `cursor` is in -1..1, and the camera leans toward it. */
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     const { hero } = run
+    this.look = opts.look
+    this.hero.wear(opts.look, hero.loadout)
+    this.bolts.material.color.set(glowOf(opts.look.gun)).multiplyScalar(3)
     this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
@@ -233,7 +239,7 @@ export class Stage {
     this.built.tick(this.time)
 
     // Leaning toward the cursor shows more of what the player is aiming at.
-    const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(0.75).addScaledVector(R, look.x * 0.9).addScaledVector(DEPTH, look.y * 0.9 + 1)
+    const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
     this.focus.lerp(lead, 1 - Math.exp(-dt * 7))
     this.shake = Math.max(0, this.shake - dt * 1.1)
     const settle = Math.exp(-dt * 11)

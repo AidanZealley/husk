@@ -1,5 +1,6 @@
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
+import { type Loadout, STARTER } from './weapons.ts'
 
 export const STEP = 1 / 120
 
@@ -18,6 +19,8 @@ export type Input = {
   attack: boolean
   shoot: boolean
   dash: boolean
+  /** What the player wants to carry. Taken up as soon as the hero is free. */
+  equip?: Loadout
 }
 
 export type HeroAction =
@@ -33,6 +36,7 @@ export type Hero = Vec & {
   facing: number
   hp: number
   ammo: number
+  loadout: Loadout
   action: HeroAction
   /** Seconds of safety left after being hit. */
   safe: number
@@ -95,11 +99,11 @@ export type Run = {
   events: RunEvent[]
 }
 
-export function newRun(seed: number, tune: Tune): Run {
+export function newRun(seed: number, tune: Tune, loadout = STARTER): Run {
   return {
     seed, rng: seed, time: 0, freeze: 0, wave: 0, lull: 1.2, kills: 0, nextId: 1,
     hero: {
-      x: 3.1, z: 3.1, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo,
+      x: 3.1, z: 3.1, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout,
       action: { kind: 'free' }, safe: 0, dashWait: 0, shotWait: 0, buffer: null, combo: { next: 0, t: 0 },
     },
     foes: [], shots: [], orbs: [], events: [],

@@ -55,8 +55,7 @@ export function lift(root: THREE.Object3D): Piece[] {
 }
 
 /** Joins pieces into one geometry whose vertices each follow a single joint, so a whole model is one draw call. */
-export function skin(pieces: Piece[]) {
-  const joints = [...new Set(pieces.map((p) => p.joint))]
+export function skin(pieces: Piece[], joints = [...new Set(pieces.map((p) => p.joint))]) {
   const geometry = mergeGeometries(pieces.map((p) => p.geometry))
   const follow = pieces.flatMap((p) => Array.from({ length: p.geometry.attributes.position.count }, () => [joints.indexOf(p.joint), 0, 0, 0]).flat())
   geometry.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(follow, 4))

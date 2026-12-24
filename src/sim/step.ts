@@ -2,17 +2,8 @@ import { FOES, ORB_SPEED } from './foes.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type Arena, type Blow, type Foe, type FoeKind, type Input, type Run, type RunEvent, STEP } from './run.ts'
 import type { Tune } from './tune.ts'
+import { WEAPONS } from './weapons.ts'
 
-/**
- * The blade's three-hit chain: two wide cuts, then a leaping slam that hits all around.
- * `active` is the part of the swing that hurts, and `chain` is when the next press may cut it short.
- */
-export const SWINGS = [
-  { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, damage: 1, push: 1, stop: 1, lunge: 1 },
-  { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1 },
-  { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5 },
-] as const
-const BLOWS = ['cut', 'back', 'slam'] as const
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
 const HERO_SIZE = 0.4
@@ -62,6 +53,8 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
   if (!want.x && !want.z && input.goto && dist(h, input.goto) > 0.15) want = steer(h, input.goto, arena, HERO_SIZE)
   const moving = Math.hypot(want.x, want.z) > 0.1
 
+  if (input.equip && h.action.kind === 'free') h.loadout = input.equip
+  const { swings } = WEAPONS[h.loadout.weapon]
   const act = h.action
   const canAct = act.kind === 'free' || act.kind === 'swing'
   if (h.buffer?.want === 'dash' && canAct && h.dashWait <= 0) {
@@ -69,13 +62,13 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', x: h.x, z: h.z })
-  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || (act.kind === 'swing' && act.t >= SWINGS[act.n].chain))) {
+  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || (act.kind === 'swing' && act.t >= swings[act.n].chain))) {
     const n = act.kind === 'swing' ? after(act.n) : h.combo.t > 0 ? h.combo.next : 0
     h.action = { kind: 'swing', n, t: 0, hit: [] }
     h.buffer = null
     h.facing = Math.atan2(aim.x, aim.z)
-    h.vx = aim.x * tune.lunge * SWINGS[n].lunge
-    h.vz = aim.z * tune.lunge * SWINGS[n].lunge
+    h.vx = aim.x * tune.lunge * swings[n].lunge
+    h.vz = aim.z * tune.lunge * swings[n].lunge
     emit(run, { type: 'swing', x: h.x, z: h.z, n })
   } else if (input.shoot && act.kind === 'free' && h.shotWait <= 0) shoot(run, aim, tune)
 
@@ -92,11 +85,14 @@ function moveHero(run: Run, input: Input, arena: Arena, tune: Tune) {
         h.vz = want.z * tune.moveSpeed
       }
       break
-    case 'swing':
-      swing(run, h.action, tune)
-      // The slam keeps its leap; the cuts let the player drift.
-      if (h.action.n < 2 || h.action.t > SWINGS[2].active[0]) glide(h, want, tune.moveSpeed * 0.2)
+    case 'swing': {
+      const cut = h.action
+      const { blow, active } = swings[cut.n]
+      swing(run, cut, tune)
+      // A slam keeps its leap; the cuts let the player drift.
+      if (blow !== 'slam' || cut.t > active[0]) glide(h, want, tune.moveSpeed * 0.2)
       break
+    }
     case 'hurt':
       h.action.t += STEP
       glide(h, { x: 0, z: 0 }, 0, 0.35)
@@ -135,21 +131,22 @@ const after = (n: 0 | 1 | 2) => ((n + 1) % 3) as 0 | 1 | 2
 
 function swing(run: Run, s: { n: 0 | 1 | 2; t: number; hit: number[] }, tune: Tune) {
   const h = run.hero
-  const spec = SWINGS[s.n]
+  const weapon = WEAPONS[h.loadout.weapon]
+  const spec = weapon.swings[s.n]
   const before = s.t
   s.t += (STEP / spec.time) * tune.swingSpeed
   const [from, to] = spec.active
-  if (s.n === 2 && before < from && s.t >= from) emit(run, { type: 'slam', x: h.x + Math.sin(h.facing) * 1.3, z: h.z + Math.cos(h.facing) * 1.3 })
+  if (spec.blow === 'slam' && before < from && s.t >= from) emit(run, { type: 'slam', x: h.x + Math.sin(h.facing) * 1.3, z: h.z + Math.cos(h.facing) * 1.3 })
   if (s.t >= from && s.t <= to)
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || f.action.kind === 'rise') continue
       const d = dist(h, f)
-      if (d > tune.reach + FOES[f.kind].size) continue
+      if (d > tune.reach * weapon.reach + FOES[f.kind].size) continue
       const off = Math.abs(wrap(Math.atan2(f.x - h.x, f.z - h.z) - h.facing))
       if (off > spec.arc && d > 0.9) continue
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
-      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop, BLOWS[s.n])
+      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop, spec.blow)
     }
   if (s.t >= 1) {
     h.combo = { next: after(s.n), t: COMBO_WINDOW }
@@ -298,9 +295,10 @@ function moveShots(run: Run, arena: Arena, tune: Tune) {
   }
   // Swinging through an orb cuts it out of the air.
   const h = run.hero
-  if (h.action.kind === 'swing' && h.action.t < SWINGS[h.action.n].active[1])
+  const weapon = WEAPONS[h.loadout.weapon]
+  if (h.action.kind === 'swing' && h.action.t < weapon.swings[h.action.n].active[1])
     for (const s of run.shots)
-      if (s.from === 'foe' && s.life > 0 && dist(s, h) < tune.reach) {
+      if (s.from === 'foe' && s.life > 0 && dist(s, h) < tune.reach * weapon.reach) {
         s.life = 0
         emit(run, { type: 'spark', x: s.x, z: s.z })
       }

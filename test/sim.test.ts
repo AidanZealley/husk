@@ -69,6 +69,15 @@ test('blade hits refill the gun', () => {
   assert.equal(run.hero.ammo, tune.ammoPerHit)
 })
 
+test('a new weapon waits until the swing in progress is over', () => {
+  const run = duel('brute', 20)
+  const equip = { weapon: 'hammer', gun: 'rifle' } as const
+  play(run, 0.1, (i) => idle({ attack: i === 0, equip: i > 0 ? equip : undefined }))
+  assert.equal(run.hero.loadout.weapon, 'blade')
+  play(run, 1, () => idle({ equip }))
+  assert.equal(run.hero.loadout.weapon, 'hammer')
+})
+
 test('no more enemies attack at once than allowed', () => {
   const run = newRun(3, tune)
   run.foes = Array.from({ length: 12 }, (_, i) => ({ ...duel('husk').foes[0], id: i + 100, x: 3 + Math.sin(i) * 2, z: 3 + Math.cos(i) * 2 }))

@@ -33,7 +33,7 @@ function hear(...heard: Parameters<Sound['play']>[0]) {
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
-  run = newRun(seed, settings.tune)
+  run = newRun(seed, settings.tune, settings.loadout)
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
   controls.release()
   setMode(next)
@@ -64,7 +64,7 @@ const ui: UI = new UI(settings, {
     openArena(settings.arena)
     // Positions from one arena mean nothing in another.
     if (mode === 'title') start('title', 0.95)
-    else { run = newRun(freshSeed(), settings.tune); ui.mode(mode, run) }
+    else { run = newRun(freshSeed(), settings.tune, settings.loadout); ui.mode(mode, run) }
   },
   async speedTest() {
     const { arena, rows, tune } = settings
@@ -115,7 +115,7 @@ function frame(now: number) {
 }
 
 function draw(dt: number) {
-  stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { warning: settings.tune.warning, shake: settings.tune.shake, reach: settings.tune.reach })
+  stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { look: settings.look, warning: settings.tune.warning, shake: settings.tune.shake, reach: settings.tune.reach })
 }
 
 function advance(steps: number) {
@@ -123,7 +123,7 @@ function advance(steps: number) {
   const events: RunEvent[] = []
   const arena = ARENAS[settings.arena]
   for (let i = 0; i < steps; i++) {
-    step(run, bot ? bot(run, arena) : controls.read(run, stage.focus, settings.scheme), arena, settings.tune)
+    step(run, bot ? bot(run, arena) : { ...controls.read(run, stage.focus, settings.scheme), equip: settings.loadout }, arena, settings.tune)
     events.push(...run.events)
   }
   stage.show(events)

@@ -17,7 +17,8 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 - Combat should feel weighty: anticipation, a clear moment of impact, follow-through. Animation and effects together. Hades and Diablo are the references.
 - The gun starts weak on purpose. Better guns come from gear.
 - 13 waves without dying was too easy (build b6f0cad). Aim for relaxed to fair, with real danger by about wave 8.
-- Concept art for gear is approved by Aidan before gear is built.
+- Take colour and theme from the concept art, not exact shapes. The favourites are Cinder, Reliquary, Verdant and the first weapon sheets, plus Null's matte black and violet. Wisp, Prism and the chrome weapons went too far.
+- Weapons come in classes that move differently: blade, hammer and polearm, and sidearm, rifle and launcher. Each class's animation is refined over time.
 
 ## Gear
 
@@ -41,6 +42,8 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | --- | --- | --- |
 | Run (room, hero, enemies, projectiles, drops, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
 | Profile (owned items, equipped items, looks, codex, checkpoint) | `profile.apply(event)` | Sim at room start or on equip, interface |
+| Loadout (weapon and gun class in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, renderer |
+| Look (theme worn in each slot) | Armoury, later Profile | Renderer only |
 | Input for this step | Input module: keyboard and mouse, or controller | Sim |
 | Saved copy in browser storage | Save module, a snapshot of Profile | Loaded once at start |
 | Content (items, enemies, rooms) | Files in the repo | Everything |
@@ -68,7 +71,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 
 ## Order
 
-1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Now improving animation, impact and performance.*
+1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Now widening it: gear models, weapon classes and more enemies.*
 2. **Gear loop.** Drops, slots, looks, saving, codex.
 3. **Generated floors** and the first biome, with one boss.
 4. **Depth.** Modifiers, sets, legendaries, more biomes.

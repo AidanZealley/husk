@@ -25,12 +25,18 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
+## Gear
+
+- A **loadout** (weapon and gun class) changes how the hero fights and belongs to the run. A **look** (which theme each slot wears) is only drawn. Neither may depend on the other.
+- Models are in `src/render/gear.ts`, one theme per entry, built onto the hero's fixed joints. Changing gear swaps one geometry and some colours, so it never compiles a shader.
+- Take colour and theme from the concept art in `docs/gear-concepts/`, not exact shapes. The hero is about forty pixels tall, so silhouette and a few bright marks matter more than detail.
+
 ## Animation
 
 - The hero is solved from a small set of pose values that ease toward targets (`hero.ts`). The blade leads and the arms follow it by inverse kinematics.
 - Enemy models and joints are in `foes.ts`, their key poses in `moves.ts`. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
 - `crowd.ts` draws all enemies, living and dead. Each kind of part is one instanced mesh refilled every frame, so there is nothing to pool or recycle.
-- Sword timing comes from `SWINGS` in the simulation. Change it there and the animation follows.
+- How a weapon class fights, including its timing, is in `src/sim/weapons.ts`. Where its blade travels is in `swings.ts`. Change timing in the simulation and the animation follows.
 
 ## Checks
 
@@ -41,5 +47,5 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Finishing
 
 1. Work on a branch. Add a line to `src/app/news.ts` for anything the player will notice.
-2. Rebase on `main` once checks pass. Then, in the main checkout (`git worktree list` shows it, and it stays on `main` with no uncommitted work), run `git merge --ff-only <branch> && pnpm release`. Release re-runs every check and only then updates the live link. If it fails, fix it or revert straight away, because other threads build on `main`.
+2. Rebase on `main` once checks pass. Then, in the main checkout (`git worktree list` shows it, and it stays on `main` with no uncommitted work), run `git merge --ff-only <branch> && pnpm release && git push origin main`. The repo is public, so keep private addresses, secrets and personal details out. Release re-runs every check and only then updates the live link. If it fails, fix it or revert straight away, because other threads build on `main`.
 3. Tell Aidan what to try and which feel questions you need answered.

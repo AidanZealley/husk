@@ -1,53 +1,24 @@
 import * as THREE from 'three'
 import type { Hero } from '../sim/run'
-import { SWINGS } from '../sim/step'
-import { additive, neon, toon } from './materials'
-import { box, cyl, lift, painted, part, skeleton, skin } from './parts'
+import { type Loadout, STARTER, WEAPONS, type WeaponId } from '../sim/weapons'
+import { dress, FORE, JOINTS, type Look, PLAIN, SHIN, THIGH, UPPER } from './gear'
+import { additive, toon } from './materials'
+import { lift, painted, skeleton, skin } from './parts'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { bladeAt } from './swings'
 
-export type Kit = { body: string; trim: string; cloth: string; skin: string; glow: string; helm: 'visor' | 'crown' | 'hood' }
-export type WeaponKind = 'blade' | 'hammer' | 'glaive'
 type V = THREE.Vector3
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 const SCALE = 1.16
-const [THIGH, SHIN, UPPER, FORE] = [0.5, 0.52, 0.36, 0.36]
 const UP = v(0, 1, 0)
 const KNEE = v(0, 0.25, 1)
 const TRAIL = 26
 const GHOSTS = 4
 
-/** Weapons point along +Z from the hand. */
-function weapon(kind: WeaponKind, kit: Kit, glow: string) {
-  const g = new THREE.Group()
-  const steel = toon({ color: kit.trim })
-  const dark = toon({ color: kit.body })
-  const hot = neon(glow, 2.6)
-  if (kind === 'blade') {
-    part(g, box(0.07, 0.08, 0.5), dark, 0, 0, -0.06)
-    part(g, box(0.12, 0.12, 0.12), hot, 0, 0, -0.34)
-    part(g, box(0.09, 0.52, 0.1), steel, 0, 0, 0.22)
-    part(g, box(0.055, 0.24, 1.25), steel, 0, 0.03, 0.88)
-    part(g, new THREE.ConeGeometry(0.15, 0.42, 4).rotateX(Math.PI / 2).scale(0.3, 1, 1), steel, 0, 0.02, 1.7)
-    part(g, box(0.075, 0.07, 1.4), hot, 0, -0.09, 0.95)
-  } else if (kind === 'hammer') {
-    part(g, box(0.09, 0.09, 1.5), dark, 0, 0, 0.45)
-    part(g, box(0.48, 0.85, 0.48), steel, 0, 0, 1.25)
-    for (const s of [1, -1]) part(g, box(0.56, 0.16, 0.56), hot, 0, s * 0.24, 1.25)
-  } else {
-    part(g, box(0.075, 0.075, 2), dark, 0, 0, 0.1)
-    for (const s of [1, -1]) {
-      part(g, box(0.05, 0.34, 0.72), steel, 0, 0, s * 1.25 + 0.05)
-      part(g, box(0.08, 0.1, 0.95), hot, 0, s * 0.17, s * 1.33 + 0.05)
-    }
-  }
-  return g
-}
-
 /** Additive, and leaves the outline mask alone, like `additive`. */
-const ghostly = (color: string) => new THREE.MeshBasicMaterial({
-  color, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+const ghostly = () => new THREE.MeshBasicMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 })
 
@@ -62,20 +33,18 @@ type Pose = typeof REST
 
 export class HeroView {
   private root = new THREE.Group()
-  private hips = new THREE.Group()
-  private chest = new THREE.Group()
-  private head = new THREE.Group()
-  private limbs: Record<'thighL' | 'thighR' | 'shinL' | 'shinR' | 'upperL' | 'upperR' | 'foreL' | 'foreR' | 'footL' | 'footR', THREE.Group>
-  private hand = new THREE.Group()
-  private gun = new THREE.Group()
+  private joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
   private skirt: THREE.Group[] = []
+  /** Every joint a piece of gear can hang from. Fixed, so changing gear only swaps the geometry. */
+  private bones: THREE.Group[]
+  private worn = ''
   private cape: Cape
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private light: THREE.PointLight
   /** The whole hero in one mesh. The groups above are only its joints. */
   private figure: THREE.SkinnedMesh
   /** A flat copy that shows wherever scenery or a crowd covers the hero. */
-  private outline: THREE.SkinnedMesh
+  private outline: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private bounds = new THREE.Sphere(undefined, 2.6)
   private ghosts: { mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number }[]
   private pose_: Pose = { ...REST }
@@ -87,92 +56,23 @@ export class HeroView {
   private rush = 0
   private ghostWait = 0
 
-  constructor(scene: THREE.Scene, kit: Kit) {
-    const body = toon({ color: kit.body, grime: 0.15 })
-    const trim = toon({ color: kit.trim, grime: 0.1 })
-    const cloth = toon({ color: kit.cloth, double: true })
-    const hot = neon(kit.glow, 2.4)
+  constructor(scene: THREE.Scene) {
     this.root.scale.setScalar(SCALE)
     scene.add(this.root)
-
-    // Torso: a narrow waist under broad shoulders reads as a figure even at forty pixels tall.
-    part(this.hips, cyl(0.2, 0.23, 0.2, 7), body, 0, 0.02, 0)
-    part(this.hips, box(0.42, 0.08, 0.3), trim, 0, 0.1, 0)
-    part(this.hips, box(0.11, 0.11, 0.06), hot, 0, 0.1, 0.16)
     for (const [x, z, yaw] of [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const) {
       const flap = new THREE.Group()
       flap.position.set(x, 0.06, z)
       flap.rotation.y = yaw
-      const inner = new THREE.Group()
-      part(inner, box(0.27, 0.44, 0.045), cloth, 0, -0.22, 0)
-      part(inner, box(0.13, 0.3, 0.06), trim, 0, -0.16, 0.012)
-      flap.add(inner)
-      this.hips.add(flap)
-      this.skirt.push(inner)
+      flap.add(new THREE.Group())
+      this.joints.hips.add(flap)
+      this.skirt.push(flap.children[0] as THREE.Group)
     }
-    part(this.chest, cyl(0.31, 0.17, 0.5, 8).scale(1, 1, 0.68), body, 0, 0.26, 0)
-    part(this.chest, cyl(0.3, 0.2, 0.3, 6).scale(1, 1, 0.5), trim, 0, 0.35, 0.09, [-0.08, 0, 0])
-    part(this.chest, new THREE.OctahedronGeometry(0.075), hot, 0, 0.36, 0.25)
-    part(this.chest, box(0.05, 0.4, 0.05), hot, 0, 0.27, -0.22, [0.15, 0, 0])
-    part(this.chest, cyl(0.1, 0.13, 0.12, 6), body, 0, 0.55, 0)
-    // One heavy shoulder and one light one, so facing is readable from any side.
-    part(this.chest, new THREE.IcosahedronGeometry(0.22, 1).scale(1.05, 0.8, 1), trim, 0.38, 0.5, 0, [0, 0, -0.35])
-    part(this.chest, box(0.09, 0.26, 0.3), trim, 0.44, 0.66, 0, [0, 0, -0.5])
-    part(this.chest, box(0.3, 0.045, 0.06), hot, 0.39, 0.62, 0.15, [0, 0, -0.4])
-    part(this.chest, new THREE.IcosahedronGeometry(0.15, 1).scale(1.1, 0.8, 1), trim, -0.35, 0.5, 0, [0, 0, 0.35])
+    this.root.add(...Object.values(this.joints))
+    this.bones = [...Object.values(this.joints), ...this.skirt]
 
-    if (kit.helm === 'visor') {
-      part(this.head, new THREE.IcosahedronGeometry(0.17, 1).scale(0.92, 1.12, 1), body)
-      part(this.head, box(0.25, 0.055, 0.12), hot, 0, 0.02, 0.12)
-      part(this.head, box(0.035, 0.2, 0.32), trim, 0, 0.17, -0.06, [-0.45, 0, 0])
-      for (const s of [-1, 1]) part(this.head, box(0.03, 0.26, 0.06), trim, s * 0.17, 0.12, -0.05, [-0.6, 0, 0])
-    } else if (kit.helm === 'crown') {
-      part(this.head, cyl(0.16, 0.18, 0.32, 8), trim)
-      part(this.head, box(0.21, 0.045, 0.08), hot, 0, 0.02, 0.15)
-      part(this.head, box(0.035, 0.24, 0.05), body, 0, -0.03, 0.17)
-      for (const s of [-1, 1]) {
-        part(this.head, new THREE.ConeGeometry(0.05, 0.26, 5), trim, s * 0.21, 0.13, 0, [0, 0, -s * 0.95])
-        part(this.head, new THREE.ConeGeometry(0.042, 0.3, 5), trim, s * 0.31, 0.3, -0.02, [0, 0, s * 0.12])
-      }
-    } else {
-      part(this.head, new THREE.IcosahedronGeometry(0.14, 1), toon({ color: kit.skin }), 0, 0, 0.03)
-      part(this.head, new THREE.ConeGeometry(0.22, 0.46, 8), cloth, 0, 0.07, -0.05, [-0.4, 0, 0])
-      part(this.head, box(0.16, 0.035, 0.04), hot, 0, 0, 0.165)
-    }
-
-    const limb = (length: number, a: number, b: number, extra?: (g: THREE.Group) => void) => {
-      const g = new THREE.Group()
-      part(g, cyl(b, a, length, 6).rotateX(Math.PI / 2), body, 0, 0, length / 2)
-      extra?.(g)
-      return g
-    }
-    // Lower limbs carry the armour, which puts visual weight at the ends where motion shows.
-    const shin = () => limb(SHIN, 0.075, 0.055, (g) => {
-      part(g, cyl(0.075, 0.11, 0.36, 6).rotateX(Math.PI / 2), trim, 0, 0, 0.24)
-      part(g, box(0.1, 0.14, 0.1), trim, 0, 0.07, 0.02)
-    })
-    const fore = () => limb(FORE, 0.06, 0.05, (g) => {
-      part(g, cyl(0.065, 0.095, 0.24, 6).rotateX(Math.PI / 2), trim, 0, 0, 0.18)
-      part(g, box(0.1, 0.1, 0.1), body, 0, 0, FORE)
-    })
-    const foot = () => {
-      const g = new THREE.Group()
-      part(g, box(0.13, 0.1, 0.32), body, 0, 0.05, 0.07)
-      return g
-    }
-    this.limbs = {
-      thighL: limb(THIGH, 0.115, 0.08), thighR: limb(THIGH, 0.115, 0.08), shinL: shin(), shinR: shin(),
-      upperL: limb(UPPER, 0.08, 0.06), upperR: limb(UPPER, 0.08, 0.06), foreL: fore(), foreR: fore(), footL: foot(), footR: foot(),
-    }
-    part(this.gun, box(0.1, 0.17, 0.5), trim, 0, 0.02, 0.16)
-    part(this.gun, box(0.06, 0.06, 0.46), hot, 0, 0.09, 0.24)
-    part(this.gun, box(0.14, 0.12, 0.14), body, 0, 0, 0.42)
-    this.root.add(this.hips, this.chest, this.head, this.hand, this.gun, ...Object.values(this.limbs))
-    this.hand.add(weapon('blade', kit, kit.glow))
-    const { geometry, joints } = skin(lift(this.root))
-    const bones = skeleton(joints)
+    const bones = skeleton(this.bones)
     const add = <M extends THREE.Material>(material: M, s = bones) => {
-      const m = new THREE.SkinnedMesh(geometry, material)
+      const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), material)
       m.bind(s, new THREE.Matrix4())
       m.boundingSphere = this.bounds
       scene.add(m)
@@ -181,11 +81,11 @@ export class HeroView {
     this.figure = add(painted(0.12))
     this.figure.castShadow = this.figure.receiveShadow = true
     this.figure.renderOrder = 2
-    this.outline = add(new THREE.MeshBasicMaterial({ color: new THREE.Color(kit.glow).multiplyScalar(0.55), depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide }))
+    this.outline = add(new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide }))
     this.outline.renderOrder = 1
-    this.ghosts = Array.from({ length: GHOSTS }, () => ({ mesh: add(ghostly(kit.glow), skeleton(joints.map(() => new THREE.Bone()))), life: 0 }))
+    this.ghosts = Array.from({ length: GHOSTS }, () => ({ mesh: add(ghostly(), skeleton(this.bones.map(() => new THREE.Bone()))), life: 0 }))
 
-    this.cape = new Cape(scene, cloth)
+    this.cape = new Cape(scene)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3))
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: TRAIL }, (_, i) => [i / (TRAIL - 1), 0, i / (TRAIL - 1), 1]).flat()), 2))
@@ -195,13 +95,30 @@ export class HeroView {
         if(r<inner) discard;
         float edge=(r-inner)/(1.-inner);
         float hot=step(.8-.35*k,edge)*step(.25,k);
-        gl_FragColor=vec4(mix(c*(.5+edge*.9),vec3(1.9),hot), a*k*(.35+.65*edge)); }`, { c: { value: new THREE.Color(kit.glow) }, a: { value: 0 } }))
+        gl_FragColor=vec4(mix(c*(.5+edge*.9),vec3(1.9),hot), a*k*(.35+.65*edge)); }`, { c: { value: new THREE.Color() }, a: { value: 0 } }))
     this.trail.frustumCulled = false
     this.root.add(this.trail)
 
-    this.light = new THREE.PointLight(kit.glow, 1.8, 5, 1.5)
+    this.light = new THREE.PointLight('#ffffff', 1.8, 5, 1.5)
     this.light.position.set(0.4, 1.5, 1.2)
     this.root.add(this.light)
+    this.wear(PLAIN, STARTER)
+  }
+
+  /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
+  wear(look: Look, loadout: Loadout) {
+    const key = JSON.stringify([look, loadout])
+    if (key === this.worn) return
+    this.worn = key
+    const colors = dress({ ...this.joints, skirt: this.skirt }, look, loadout)
+    const { geometry } = skin(Object.values(this.joints).flatMap(lift), this.bones)
+    this.figure.geometry.dispose()
+    for (const m of [this.figure, this.outline, ...this.ghosts.map((g) => g.mesh)]) m.geometry = geometry
+    this.outline.material.color.set(colors.body).multiplyScalar(0.55)
+    for (const g of this.ghosts) g.mesh.material.color.set(colors.body)
+    this.trail.material.uniforms.c.value.set(colors.weapon)
+    this.light.color.set(colors.body)
+    this.cape.material.color.set(colors.cloak)
   }
 
   private leaveGhost() {
@@ -213,6 +130,8 @@ export class HeroView {
 
   pose(hero: Hero, t: number, dt: number, reachTo: number) {
     const act = hero.action
+    const { weapon } = hero.loadout
+    const { swings } = WEAPONS[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
     const run = act.kind === 'free' || act.kind === 'swing' ? clamp01(speed / 6) : 0
     // Velocity in the hero's own space, so feet step the way the body is really moving.
@@ -255,8 +174,8 @@ export class HeroView {
 
     let trail = 0
     if (act.kind === 'swing') {
-      const b = bladeAt(act.n, act.t)
-      const [from, to] = SWINGS[act.n].active
+      const b = bladeAt(weapon, act.n, act.t)
+      const [from, to] = swings[act.n].active
       const hit = span(act.t, from, to)
       ease = act.t < from ? 26 : 60
       want.az = b.az
@@ -286,7 +205,7 @@ export class HeroView {
         want.offZ = mix(0.35, -0.3, hit)
       }
       trail = act.t < from ? 0 : 1 - span(act.t, to, Math.min(1, to + 0.3))
-      this.drawTrail(act.n, act.t, reachTo)
+      this.drawTrail(weapon, act.n, act.t, reachTo * WEAPONS[weapon].reach)
     } else if (act.kind === 'dash') {
       ease = 45
       Object.assign(want, { hipY: 0.74, lean: 0.95, nod: -0.75, az: -2.7, el: 0.1, step: 0.5, twist: 0.35, offX: 0.4, offY: 0.8, offZ: -0.4 })
@@ -322,25 +241,25 @@ export class HeroView {
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = act.kind === 'dead' || hero.safe <= 0 || Math.sin(t * 45) > -0.4
     this.root.updateMatrix()
-    this.chest.updateMatrix()
-    const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.chest.matrix).applyMatrix4(this.root.matrix)
+    this.joints.chest.updateMatrix()
+    const anchor = (x: number) => v(x, 0.5, -0.2).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)
     this.cape.update(anchor(0.27), anchor(-0.27), v(-s, 0, -c), dt, t)
   }
 
   private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number, aiming: boolean) {
-    const L = this.limbs
+    const L = this.joints
     this.root.position.set(hero.x, 0, hero.z)
     this.bounds.center.set(hero.x, 1, hero.z)
     this.root.rotation.set(p.fall * 1.45, hero.facing, 0, 'YXZ')
-    this.hips.position.set(p.hipX, p.hipY, p.hipZ)
-    this.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5, 'YXZ')
-    this.hips.updateMatrix()
-    this.chest.position.set(0, 0.12, 0).applyMatrix4(this.hips.matrix)
-    this.chest.rotation.set(p.lean, p.hipYaw + p.twist, p.roll, 'YXZ')
-    this.chest.updateMatrix()
-    this.head.position.set(0, 0.74, 0.02).applyMatrix4(this.chest.matrix)
+    this.joints.hips.position.set(p.hipX, p.hipY, p.hipZ)
+    this.joints.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5, 'YXZ')
+    this.joints.hips.updateMatrix()
+    this.joints.chest.position.set(0, 0.12, 0).applyMatrix4(this.joints.hips.matrix)
+    this.joints.chest.rotation.set(p.lean, p.hipYaw + p.twist, p.roll, 'YXZ')
+    this.joints.chest.updateMatrix()
+    this.joints.head.position.set(0, 0.74, 0.02).applyMatrix4(this.joints.chest.matrix)
     // The head stays on the target while the body winds up around it.
-    this.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25 + p.look, p.roll * 0.3, 'YXZ')
+    this.joints.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25 + p.look, p.roll * 0.3, 'YXZ')
     this.skirt.forEach((f, i) => { f.rotation.x = -(0.12 + run * [0.25, 0.3, 0.3, 0.75][i] + Math.abs(p.step) * 0.5) })
 
     // Feet: planted for a third of the cycle, moving back exactly as fast as the ground, then swung through.
@@ -354,7 +273,7 @@ export class HeroView {
       const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.46 * run
       const air = Math.max(0, p.hipY - 0.96)
       const at = v(sign * p.spread + travel * side, 0.1 + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * (1 - run * 0.6))
-      const hip = v(sign * 0.12, -0.02, 0).applyMatrix4(this.hips.matrix)
+      const hip = v(sign * 0.12, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
       const end = reach(thigh, shin, hip, at, THIGH, SHIN, KNEE)
       foot.position.set(end.x, end.y - 0.1, end.z)
       foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, 0, 0)
@@ -363,27 +282,27 @@ export class HeroView {
     // The sword leads and the arm follows it, so every swing is a clean arc.
     const dir = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     const blade = dir(p.az, p.el)
-    const centre = v(-0.12 * (1 - p.both), 0.36, 0.04).applyMatrix4(this.chest.matrix)
+    const centre = v(-0.12 * (1 - p.both), 0.36, 0.04).applyMatrix4(this.joints.chest.matrix)
     const hold = centre.clone().addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
-    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(this.chest.matrix), hold, UPPER, FORE, v(-0.7, -0.6, -0.5))
-    aim(this.hand, right, right.clone().add(blade), Math.abs(blade.y) > 0.9 ? v(0, 0, -1) : UP)
+    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(this.joints.chest.matrix), hold, UPPER, FORE, v(-0.7, -0.6, -0.5))
+    aim(this.joints.hand, right, right.clone().add(blade), Math.abs(blade.y) > 0.9 ? v(0, 0, -1) : UP)
     const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ)
     free.lerp(right.clone().addScaledVector(blade, -0.2), p.both)
-    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(this.chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
-    this.gun.position.copy(left)
-    if (aiming) this.gun.rotation.set(0, 0, 0)
-    else this.gun.quaternion.copy(L.foreL.quaternion)
+    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(this.joints.chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
+    this.joints.gun.position.copy(left)
+    if (aiming) this.joints.gun.rotation.set(0, 0, 0)
+    else this.joints.gun.quaternion.copy(L.foreL.quaternion)
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */
-  private drawTrail(n: 0 | 1 | 2, t: number, reachTo: number) {
-    const [from, to] = SWINGS[n].active
+  private drawTrail(weapon: WeaponId, n: 0 | 1 | 2, t: number, reachTo: number) {
+    const [from, to] = WEAPONS[weapon].swings[n].active
     const head = Math.min(t, to + 0.02)
     const tail = Math.max(from, head - (to - from) * 1.1)
     const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute
     const outer = reachTo / SCALE
     for (let i = 0; i < TRAIL; i++) {
-      const b = bladeAt(n, mix(tail, head, i / (TRAIL - 1)))
+      const b = bladeAt(weapon, n, mix(tail, head, i / (TRAIL - 1)))
       const x = Math.sin(b.az) * Math.cos(b.el)
       const y = Math.sin(b.el)
       const z = Math.cos(b.az) * Math.cos(b.el)
@@ -399,13 +318,14 @@ const ROWS = 8
 const LINK = 0.185
 /** A cloak that hangs in world space, so it lags, swings through and settles by itself. */
 class Cape {
+  readonly material = toon({ double: true })
   private mesh: THREE.Mesh
   private now: V[][] = [0, 1, 2].map(() => Array.from({ length: ROWS }, () => v()))
   private old: V[][] = this.now.map((c) => c.map((p) => p.clone()))
   private ready = false
 
-  constructor(scene: THREE.Scene, material: THREE.Material) {
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 2, ROWS - 1), material)
+  constructor(scene: THREE.Scene) {
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 2, ROWS - 1), this.material)
     this.mesh.castShadow = this.mesh.receiveShadow = true
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 2
