@@ -4,6 +4,7 @@ import { isOpen, middle, type Plan } from '../src/sim/area.ts'
 import { beside, CAMP, PEOPLE } from '../src/sim/camp.ts'
 import { newRun, STEP } from '../src/sim/run.ts'
 import { stops } from '../src/sim/space.ts'
+import { lay } from '../src/render/kit/lay.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
@@ -63,4 +64,9 @@ test('nothing happens there: no foes, no finds, and the same steps give the same
   const run = play()
   assert.deepEqual([run.foes.length, run.finds.length, run.orbs.length, run.pit, run.heroes[0].hp], [0, 0, 0, play().pit, tune.health])
   assert.deepEqual(run, play())
+})
+
+test('there is a fire to come home to', () => {
+  const { x, z } = CAMP.start
+  assert.ok(lay(CAMP).fires.some((f) => f.size && Math.hypot(f.x - x, f.z - z) < 6))
 })
