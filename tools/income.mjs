@@ -20,7 +20,7 @@ const LIMIT = 20 * 60
 
 if (isMainThread) {
   const words = process.argv.slice(2)
-  const players = Number(words.find((w) => /^\d+$/.test(w)) ?? 12)
+  const players = Number(words.find((w) => /^\d+$/.test(w)) ?? 6)
   const bot = words.find((w) => w in BOTS) ?? 'middling'
   const all = []
   let next = 0

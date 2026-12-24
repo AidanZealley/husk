@@ -1,5 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Anything you own can go to temper 5 now. It takes a heart, from the Doorkeeper now and then or from a high dungeon, or made of six cores at the smith. There are two looks for it, A and B, under Temper 5 in the options. Say which you like.',
+  'Every camp leaves a little more ore, so even a dive that ends early pays for a first upgrade. Temper 2 is easier to see on leather and cloth.',
   'The Doorkeeper is real. It waits by the way out of the zone and of the rooms, carrying the door as a shield, and wakes once its crowd is beaten. Red shows where each of its three attacks lands. Get out of it, then strike while the door is up or stuck in the floor.',
   'A ram that charges into a wall or a pillar gets stuck there, and takes twice the harm until it comes loose. So stand in front of something hard, and step aside.',
   'There is a camp to come home to. A smith tempers what you own, a trader has three offers that change with every dive, and the gate leads to the next one. Walk up to either and press F, B on a controller, or the button. Go again still skips it. On a touch screen, press the floor and your hero walks there.',

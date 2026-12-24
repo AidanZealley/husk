@@ -156,7 +156,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 /* What was just tempered, over the feet of the hero. */
 :is(#hole, .hole) { position: relative; display: grid; align-items: end; justify-items: center; pointer-events: none }
 .forged { display: grid; justify-items: center; margin-bottom: 14px; padding: 2px 18px 6px; font-size: 26px; line-height: 1; background: #0b0814c8 }
-.forged strong { font-weight: 400; font-size: 76px; color: var(--gold) } .forged.top { padding: 4px 28px 8px; font-size: 30px } .forged.top strong { font-size: 118px; line-height: .9 }
+.forged strong { font-weight: 400; font-size: 76px; color: var(--gold) } .forged.last { padding: 4px 28px 8px; font-size: 30px } .forged.last strong { font-size: 118px; line-height: .9 }
 .raised { animation: lit .9s steps(6) }
 @keyframes lit { from { background: var(--ink) } }
 #bag .doll { grid-area: 2 / 1; align-self: center; display: grid; gap: 14px; pointer-events: none }
@@ -225,7 +225,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   .set .choice { grid-area: 1 / 2 / 3 / 3; flex-direction: column; margin: 0 } .set .choice button { padding: 4px 10px }
   .top { margin-bottom: 6px } .grid { grid-template-columns: repeat(6, 1fr) } #bag .grid .tile { --size: 48px; width: 100% } .grid .bare:nth-child(n + 7) { display: none }
   #side .details { bottom: calc(-10px - env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr auto; column-gap: 10px; min-height: 0; margin: auto -12px calc(-10px - env(safe-area-inset-bottom)); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) }
-  .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px } .forged.top strong { font-size: 60px }
+  .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px } .forged.last strong { font-size: 60px }
   #side .gains { grid-column: 1 / -1 }
   .details h2 { font-size: 28px } .kind { margin: 0 } .details > * { grid-column: 1 } .details .choice { grid-area: 1 / 2 / 4 / 3; align-self: center; margin: 0 }
 }

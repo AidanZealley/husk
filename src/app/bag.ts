@@ -112,11 +112,11 @@ export class Bag {
   private forged(item: Item, turned: boolean) {
     const level = this.profile.owned[item]
     const top = level === TOP
-    const words = el('p', { className: `forged ${top ? 'top' : ''}` }, el('strong', { textContent: turned || top ? TEMPER[top ? level : equipped(this.profile).look.level].name : `Temper ${level}` }), el('span', { textContent: turned || top ? `${plainly(item)}, temper ${level}` : plainly(item) }))
+    const words = el('p', { className: `forged ${top ? 'last' : ''}` }, el('strong', { textContent: turned || top ? TEMPER[top ? level : equipped(this.profile).look.level].name : `Temper ${level}` }), el('span', { textContent: turned || top ? `${plainly(item)}, temper ${level}` : plainly(item) }))
     $('#hole').replaceChildren(words)
     // The words for the last step come with the light. Nothing waits for them: every button works all the while.
     words.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: top ? 3600 : 2600, delay: top ? GATHER * 1000 : 0, fill: 'backwards', easing: 'ease-out' }).onfinish = () => words.remove()
-    if (top) for (const e of $('#bag').querySelectorAll('header, #tabs, .doll, #side')) e.animate([{ opacity: 1 }, { opacity: 0.25, offset: 0.2 }, { opacity: 0.25, offset: 0.55 }, { opacity: 1 }], { duration: 2000, easing: 'ease-in-out' })
+    if (top) for (const e of $('#bag').querySelectorAll('header, #tabs, .doll, #side')) e.animate([{ filter: 'none' }, { filter: 'brightness(.3)', offset: 0.2 }, { filter: 'brightness(.3)', offset: 0.55 }, { filter: 'none' }], { duration: 2000, easing: 'ease-in-out' })
     this.cheer(top)
   }
 
@@ -137,7 +137,7 @@ export class Bag {
     this.raised = []
     // The button pressed is gone, or may now say something else, so focus goes to what stands in its place.
     if (on === undefined) return
-    this.focus(`[data-key="${on}"]`, MAIN, CHOSEN)
+    this.focus(`[data-key="${on}"]`, ...(on === 'heart' ? ['[data-key="temper"]'] : []), MAIN, CHOSEN)
   }
 
   private button(key: string, props: Parameters<typeof el<'button'>>[1], ...kids: (Node | string)[]) {
