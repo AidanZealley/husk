@@ -1,28 +1,18 @@
-import { type Area, draw, type Kind, type Marks, type Wave } from './area.ts'
+import { type Area, draw, type Kind, type Marks, type Part, type Wave } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
+import { type Deal, deal, LINEUPS, people } from './lineups.ts'
 import { CHARTS, drawRoom, drawZone, flaws, pick, type Rng, shuffled } from './layout.ts'
 
 /**
  * Every place there is. The first dive is drawn by hand twice, as rooms joined by doors and as one open zone, and `layout.ts` draws a zone for
- * every seed. All of them hold the same encounters, so what differs is only how they are reached. In a room the waves of an encounter follow each other in one place, and in the zone they are spread over camps, a few
- * of which have a second wave that rises once the first is dead.
+ * every seed. The fights come in the same order in all of them, and `lineups.ts` says who is in them. In a room the waves of an encounter follow
+ * each other in one place, and in the zone they are spread over camps, a few of which have a second wave that rises once the first is dead.
  */
 
-const WAY_IN: Wave[] = [{ husk: 6 }, { husk: 10 }, { husk: 10, acolyte: 2 }, { husk: 8, brute: 1 }]
-const FIRST_CROWD: Wave[] = [
-  { husk: 16, mite: 10 }, { husk: 14, acolyte: 4 }, { husk: 10, mite: 30 }, { husk: 14, bloat: 4 }, { husk: 12, brute: 2, mite: 10 }, { husk: 16, brute: 2, acolyte: 2 },
-]
-const TWO_WAYS: Wave[] = [
-  { husk: 10, acolyte: 2, bulwark: 3 }, { husk: 10, ram: 4 }, { husk: 8, acolyte: 3, mite: 15, bulwark: 2 }, { husk: 10, brute: 3 }, { husk: 10, brute: 2, bulwark: 2, acolyte: 2 },
-]
-/** One of these two is chosen. */
-const SAFER: Wave[] = [{ husk: 14 }, { husk: 10, mite: 15 }, { husk: 14, acolyte: 3, brute: 1 }, { husk: 14, ram: 2 }]
-const HARDER: Wave[] = [
-  { husk: 10, ram: 4, brute: 1 }, { husk: 12, choir: 2, bulwark: 3 }, { husk: 10, brute: 3, acolyte: 3 }, { elite: 'ram', husk: 12, acolyte: 2, bulwark: 1 }, { elite: 'bulwark', husk: 12, bloat: 3, brute: 2 },
-]
+/** Everyone in a part of the places drawn by hand, one wave after another. In a zone they are spread over its camps instead. */
+const all = (part: Part): Wave[] => LINEUPS[part][0].camps.flatMap((c) => c.waves)
 /** The keeper stands by the way out and lets its crowd do the fighting. It wakes once they are beaten. */
 const KEEPER: Wave[] = [{ doorkeeper: 1 }]
-const KEEPERS_CROWD: Wave[] = [{ husk: 12, mite: 10 }, { husk: 12, acolyte: 3, bulwark: 2 }, { husk: 10, mite: 20, ram: 2 }, { husk: 12, brute: 2, acolyte: 2 }]
 
 export const ROOMS: Area[] = [
   draw('way-in', 'The way in', `
@@ -39,7 +29,7 @@ export const ROOMS: Area[] = [
 #............#
 #...........S#
 ##############`, {
-    groups: { 1: { waves: WAY_IN } },
+    groups: { 1: { waves: all('way in') } },
     exits: { A: { to: 'first-crowd', sign: 'Onward' } },
     finds: { F: { holds: ['hound'], after: '1' } },
   }),
@@ -63,7 +53,7 @@ export const ROOMS: Area[] = [
 ##+.............S##
 ###.............###
 ###################`, {
-    groups: { 1: { waves: FIRST_CROWD, room: 8 } },
+    groups: { 1: { waves: all('first crowd'), room: 8 } },
     exits: { A: { to: 'two-doors', sign: 'Onward' } },
     finds: { F: { holds: ['houndArms'], after: '1' } },
   }),
@@ -83,7 +73,7 @@ export const ROOMS: Area[] = [
 #..............#
 #++...........S#
 ################`, {
-    groups: { 1: { waves: TWO_WAYS, room: 6 } },
+    groups: { 1: { waves: all('two ways'), room: 6 } },
     exits: {
       A: { to: 'quiet-room', sign: 'Safer. A copy of your first gear' },
       B: { to: 'hard-room', sign: 'Harder: an elite and its crowd. Two pieces of Hound' },
@@ -102,7 +92,7 @@ export const ROOMS: Area[] = [
 #.............#
 #+...........S#
 ###############`, {
-    groups: { 1: { waves: SAFER } },
+    groups: { 1: { waves: all('safer') } },
     exits: { A: { to: 'doorkeeper', sign: 'The doorkeeper' } },
     finds: { F: { holds: ['first'], after: '1' } },
   }),
@@ -123,7 +113,7 @@ export const ROOMS: Area[] = [
 #+...............#
 ##+............S##
 ##################`, {
-    groups: { 1: { waves: HARDER, room: 7 } },
+    groups: { 1: { waves: all('harder'), room: 7 } },
     exits: { A: { to: 'doorkeeper', sign: 'The doorkeeper' } },
     finds: { F: { holds: ['hound', 'hound'], after: '1' } },
   }),
@@ -145,21 +135,19 @@ export const ROOMS: Area[] = [
 #++..............#
 ##+............S##
 ##################`, {
-    groups: { K: { waves: KEEPER, room: 1, after: 'C' }, C: { waves: KEEPERS_CROWD, room: 7 } },
+    groups: { K: { waves: KEEPER, room: 1, after: 'C' }, C: { waves: all('doorkeeper'), room: 7 } },
     exits: { X: { to: null, sign: 'The way down' } },
     finds: { F: { holds: ['drake'], after: 'K' } },
   }),
 ]
 
-/** What the letters stand for in every zone, however it was drawn. */
+/** The letters of the camps of each part. The last is its hardest. */
+const CAMPS: [Part, string][] = [['way in', 'abc'], ['first crowd', 'defgh'], ['two ways', 'ijkl'], ['harder', 'mnop'], ['safer', 'qrs']]
+/** What the letters stand for in every zone, however it was drawn. A zone from a seed has other line-ups put in afterwards. */
 export const IN_ZONES: Marks = {
   groups: {
-    a: { part: 'way in', waves: [WAY_IN[0]] }, b: { part: 'way in', waves: [WAY_IN[1]] }, c: { part: 'way in', waves: WAY_IN.slice(2) },
-    d: { part: 'first crowd', waves: [FIRST_CROWD[0]] }, e: { part: 'first crowd', waves: [FIRST_CROWD[1]] }, f: { part: 'first crowd', waves: [FIRST_CROWD[2]] }, g: { part: 'first crowd', waves: [FIRST_CROWD[3]] }, h: { part: 'first crowd', waves: FIRST_CROWD.slice(4) },
-    i: { part: 'two ways', waves: [TWO_WAYS[0]] }, j: { part: 'two ways', waves: [TWO_WAYS[1]] }, k: { part: 'two ways', waves: [TWO_WAYS[2]] }, l: { part: 'two ways', waves: TWO_WAYS.slice(3) },
-    m: { part: 'harder', waves: [HARDER[0]] }, n: { part: 'harder', waves: [HARDER[1]] }, o: { part: 'harder', waves: [HARDER[2]] }, p: { part: 'harder', waves: HARDER.slice(3) },
-    q: { part: 'safer', waves: [SAFER[0]] }, r: { part: 'safer', waves: [SAFER[1]] }, s: { part: 'safer', waves: SAFER.slice(2) },
-    J: { part: 'doorkeeper', waves: KEEPER, room: 1, after: 't' }, t: { part: 'doorkeeper', waves: KEEPERS_CROWD },
+    ...Object.fromEntries(CAMPS.flatMap(([part, letters]) => [...letters].map((c, i) => [c, { part, waves: LINEUPS[part][0].camps[i].waves }]))),
+    J: { part: 'doorkeeper', waves: KEEPER, room: 1, after: 't' }, t: { part: 'doorkeeper', waves: all('doorkeeper') },
   },
   exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
   finds: {
@@ -263,8 +251,13 @@ const DELVE = `delve-${EDITION}`
 /** How often a zone is drawn again before the hand-drawn one has to do. None of the first 2,000 seeds needs more than 76. */
 export const TRIES = 300
 
-/** The zone of one seed, and how many tries it took. */
-export function zoneFrom(seed: number): { zone: Area; tries: number } {
+/** Who is in each part of the zone of one seed. From chance of its own, so that a new line-up never moves a wall. */
+export function dealOf(seed: number): Deal {
+  const s: Rng = { rng: seed ^ 0xca3b }
+  return deal((all) => pick(s, all))
+}
+/** The zone of one seed, and how many tries it took. Tools may ask for other line-ups in the same place. */
+export function zoneFrom(seed: number, dealt = dealOf(seed)): { zone: Area; tries: number } {
   const s: Rng = { rng: seed ^ 0x1a7e }
   let chart = pick(s, CHARTS)
   for (let tries = 1; tries <= TRIES; tries++) {
@@ -272,9 +265,9 @@ export function zoneFrom(seed: number): { zone: Area; tries: number } {
     if (tries % 60 === 0) chart = pick(s, CHARTS)
     const sketch = drawZone(s, chart)
     const drawn = sketch && zone(DELVE, sketch.name, sketch.drawing)
-    if (drawn && flaws(drawn).next().done) return { zone: drawn, tries }
+    if (drawn && flaws(drawn).next().done) return { zone: people(drawn, dealt), tries }
   }
-  return { zone: { ...ZONE, id: DELVE }, tries: TRIES + 1 }
+  return { zone: people({ ...ZONE, id: DELVE }, dealt), tries: TRIES + 1 }
 }
 
 /** The dungeon of one seed: a shape for each room, larger toward the prize, and one of the fights that can be this far in. */

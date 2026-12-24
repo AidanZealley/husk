@@ -582,7 +582,7 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Ve
     const [p] = path
     const near = (f: Vec) => {
       // Its light shows before it does.
-      if (!shows(p, f, 0.7)) return false
+      if (!shows(p, f, 1.4)) return false
       const least = Math.min(...path.map((q) => dist(q, f)))
       return least < 11 && dist(p, f) - least > 0.6
     }

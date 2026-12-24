@@ -1,5 +1,5 @@
-// Draws the zones and dungeons of thousands of seeds and checks each. Usage: pnpm layouts [how many] [from]
-// `test/layout-rules.ts` says what must hold for every seed, and `test/kit-rules.ts` what the dressing needs, which is asked of the first tenth.
+// Draws the zones and dungeons of thousands of seeds and checks each. Usage: pnpm layouts [how many] [from] [dressed]
+// `test/layout-rules.ts` says what must hold for every seed, and `test/kit-rules.ts` what the dressing needs, which is asked of the first tenth, or of all with `dressed`.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { GRADES } from '../src/sim/dungeon.ts'
@@ -9,8 +9,10 @@ import { checkDungeon, checkZone } from '../test/layout-rules.ts'
 
 const BATCH = 50
 if (isMainThread) {
-  const [many = 5000, from = 1] = process.argv.slice(2).map(Number)
-  const batches = Array.from({ length: Math.ceil(many / BATCH) }, (_, i) => ({ from: from + i * BATCH, to: Math.min(from + many, from + (i + 1) * BATCH), dress: i * BATCH < many / 10 }))
+  const words = process.argv.slice(2)
+  const [many = 5000, from = 1] = words.filter((w) => /^\d+$/.test(w)).map(Number)
+  const whole = words.includes('dressed')
+  const batches = Array.from({ length: Math.ceil(many / BATCH) }, (_, i) => ({ from: from + i * BATCH, to: Math.min(from + many, from + (i + 1) * BATCH), dress: whole || i * BATCH < many / 10 }))
   const all = []
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, () => new Promise((ok, no) => {
     const worker = new Worker(new URL(import.meta.url))

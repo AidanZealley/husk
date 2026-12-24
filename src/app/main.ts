@@ -322,8 +322,11 @@ const showroom = LEVELS.find((level) => query.get('everything') === String(level
 const bossFirst = query.has('boss')
 const apart = showroom ?? (bossFirst ? 1 : null)
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
+/** The dive in the save, before it is known whether it can go on. */
+let left: Places | null = null
 /** The save is this tab's. Reading it asks about the place its dive is in, so that is drawn first. */
-function comeBack(left: Places | null) {
+function comeBack(dive: Places | null) {
+  left = dive
   clearTimeout(locked)
   ui.busy(left ? 'Finding the way back to your dive' : '')
   return left && ready(left)
@@ -334,7 +337,7 @@ const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : ope
   offer()
   // The first button could not take focus while it was off.
   if (mode === 'title') ui.mode(mode, run, canStand(), !!partner)
-  ui.busy('')
+  ui.busy(left && !profile().dive ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
 })
 offer()
 start('title', 0.95)

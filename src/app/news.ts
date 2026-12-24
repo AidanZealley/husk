@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Who you meet changes from dive to dive now, and not only where. One dive has a swarm where another has a line of shields with casters behind it, or rams among pillars. The Doorkeeper\'s hall is always the end of the way.',
   'Diving no longer freezes the game while the way down is laid out. If it is not ready, the screen stays dark for a moment.',
   'Every dive is somewhere else now. The fights still build up in the same order, but the halls, the ways round, the finds and the way down lie differently each time, and so do the rooms of the dungeon. Pause to see the seed of the place you are in, and to come back to it.',
   'Places have a sound of their own: wind over the zone, a fire in the camp, and deep air and dripping water in the dungeons. It is a trial, with a slider of its own beside Volume. Say whether you want more of it, less, or none.',

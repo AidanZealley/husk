@@ -24,9 +24,10 @@ A pure pipeline. Each step reads only the ones before it, and all chance comes f
 3. **Passages** are cut through the rock between them, never touching a third place.
 4. **Marks.** Start, camps, finds, health, the way down and the way out. Within a place, camps are handed out in the order they are come to.
 5. **Drawing.** The same text that `draw()` reads for places drawn by hand, with the same table of marks. Everything after that is the same code for both.
-6. **Check.** `flaws()` reads the finished area and finds what is wrong. If anything is, the next try goes on with the same stream. If all 300 fail, the hand-drawn zone is used. In 2,000 seeds none needed more than 76. Half need five or fewer, and one in a hundred more than 46.
+6. **Check.** `flaws()` reads the finished area and finds what is wrong. If anything is, the next try goes on with the same stream. If all 300 fail, the hand-drawn zone is used. In 1,200 seeds none needed more than 61. Half need three or fewer, and one in a hundred more than 28.
+7. **People.** One line-up for each part is dealt from the seed, with dice of its own, so who is there never changes where anything is.
 
-About a third of the tries stop in steps 2 to 4 because something does not fit. The rule that most often throws away a drawing with nothing else wrong is the one about fires (8 below), which turns down about half of those. It is stricter than the dressing, on purpose: looser, one zone in 200 had a dark spot.
+About a third of the tries stop in steps 2 to 4 because something does not fit. The rule that most often throws away a drawing with nothing else wrong is the one about fires (8 below). It wants to see a fire's light 1.4 m past a corner, a little less than the dressing gives. Allowed 2.2 m, one zone in 600 had a dark spot.
 
 ## Who draws, and when
 
@@ -53,7 +54,9 @@ Nothing here is state. A layout is worked out when asked and never stored.
 
 | What | Only owner | Readers |
 | --- | --- | --- |
-| Who is in each camp, what each find can be, and what opens the way out | The table of marks in `places.ts`, shared by the hand-drawn zone and all others | `draw()` |
+| Who can be in each camp | `LINEUPS` in `lineups.ts` | `places.ts`, and `pnpm pace lineups` |
+| Which line-ups a dive has | `dealOf(seed)` in `places.ts`, worked out when asked | `zoneFrom` |
+| What each find can be, and what opens the way out | The table of marks in `places.ts`, shared by the hand-drawn zone and all others | `draw()` |
 | Order and shape: which place follows which | The charts in `layout.ts` | The steps above |
 | The rooms themselves | The pieces in `pieces.ts` | The same |
 | What a good zone is | `flaws()` in `layout.ts` | The generator, and the tests |
@@ -62,7 +65,7 @@ Nothing here is state. A layout is worked out when asked and never stored.
 
 A dive is either drawn by hand (`zone`, `rooms`) or made from its seed (`delve`). A hand-drawn one has the hand-drawn dungeon too, so dives saved before this carry on, and tests have places that never change.
 
-**A saved dive holds places on the floor, so it must come back to the same floor.** The ids of generated areas carry an edition. When a change to the generator changes what it makes, the edition goes up, and a dive saved under the old one is dropped the way any dive through a place that is gone is. A test compares a few seeds with a stored sum and fails if the edition was forgotten.
+**A saved dive holds places on the floor, so it must come back to the same floor.** The ids of generated areas carry an edition. When a change to the generator changes what it makes, the edition goes up. A dive saved under the old one is then over, just as if the player had gone home: everything found is kept, the trader has new offers, and the title says why. That is `read` in `save.ts`. A test compares a few seeds with a stored sum and fails if the edition was forgotten.
 
 ## What must always hold
 
@@ -77,6 +80,15 @@ A dive is either drawn by hand (`zone`, `rooms`) or made from its seed (`delve`)
 9. Nothing is narrower than two cells, so a brute never sticks. That goes for drawings made by hand too.
 
 `test/layout-rules.ts` asks all of this again, where it can in another way than the generator does. `pnpm test` asks it of 200 seeds and `pnpm layouts` of thousands.
+
+## Who fights where
+
+The order of fights is designed, and so is everyone in them. What a seed chooses is one of three or four **line-ups** for each part, made by hand in `lineups.ts`. Each asks for something: reach the casters past their shields, cut wide, stand in front of something hard and step aside.
+
+- **Line-ups of a part are equals.** They have as many camps with as many waves and the same elites, so they pay the same, and a test holds that. `pnpm pace lineups` has bots play the same zones with each of them, and says what each costs the hero.
+- **The first of each part is the original one.** The places drawn by hand have those, so they never change.
+- **The last camp of a part is the hardest and is come to last.** The easiest camp of the way in is always the first of a dive.
+- **Rams get the camps with most to run into** (`among: 'pillars'`), counted in the drawing by `coverOf`. That is why several pieces have small blocks of stone in them. About four in five have one within 8 m.
 
 ## The dungeon
 

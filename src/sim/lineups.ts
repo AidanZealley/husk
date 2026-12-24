@@ -1,0 +1,115 @@
+import { type Area, middle, type Part, type Plan, type Wave } from './area.ts'
+import { dist } from './math.ts'
+
+/**
+ * Who is in the camps. Every part of a dive has a few line-ups made by hand, and a seed deals one to each part, so that two dives are fought
+ * differently and not only walked differently. All line-ups of a part are about as hard as each other, pay the same, and keep to its place
+ * in the order of fights: `pnpm pace lineups` measures the first, and a test holds the other two.
+ */
+export type Lineup = {
+  /** For tools and for whoever changes this table. No player sees it. */
+  name: string
+  /** One for each camp of the part. The last is the hardest, and is the last one come to. */
+  camps: Camp[]
+}
+type Camp = {
+  /** Each follows the one before. */
+  waves: Wave[]
+  /** Stands where there is most to run into, because a charge that ends in stone is what makes it fair. */
+  among?: 'pillars'
+}
+const camp = (...waves: Wave[]): Camp => ({ waves })
+const amongPillars = (...waves: Wave[]): Camp => ({ waves, among: 'pillars' })
+
+/** The first of each is who has always been there, and is what the places drawn by hand have. */
+export const LINEUPS: Record<Part, readonly Lineup[]> = {
+  'way in': [
+    { name: 'husks', camps: [camp({ husk: 6 }), camp({ husk: 10 }), camp({ husk: 10, acolyte: 2 }, { husk: 8, brute: 1 })] },
+    // Quick and weak, so the first thing asked for is a wide swing.
+    { name: 'vermin', camps: [camp({ husk: 4, mite: 5 }), camp({ husk: 8, mite: 10 }), camp({ husk: 8, mite: 10, acolyte: 2 }, { husk: 8, mite: 10, brute: 1 })] },
+    // Somebody to reach past the others.
+    { name: 'casters', camps: [camp({ husk: 6 }), camp({ husk: 6, acolyte: 2 }), camp({ husk: 8, acolyte: 3 }, { husk: 8, ram: 2 })] },
+  ],
+  'first crowd': [
+    { name: 'a bit of all', camps: [camp({ husk: 16, mite: 10 }), camp({ husk: 14, acolyte: 4 }), camp({ husk: 10, mite: 30 }), camp({ husk: 14, bloat: 4 }), camp({ husk: 12, brute: 2, mite: 10 }, { husk: 16, brute: 2, acolyte: 2 })] },
+    // Never stand still, and cut wide.
+    { name: 'the swarm', camps: [camp({ husk: 12, mite: 20 }), camp({ husk: 10, mite: 15, brute: 1 }), camp({ husk: 8, mite: 25, acolyte: 2 }), camp({ husk: 10, mite: 20, bloat: 2 }), camp({ husk: 10, mite: 15, brute: 2 }, { husk: 14, mite: 15, brute: 2, acolyte: 1 })] },
+    // Everything here can be made to blow up everything else.
+    { name: 'the powder store', camps: [camp({ husk: 14, bloat: 3, acolyte: 2 }), camp({ husk: 12, bloat: 3, acolyte: 3 }), camp({ husk: 12, mite: 15, bloat: 4 }), camp({ husk: 12, bloat: 5, brute: 1 }), camp({ husk: 14, bloat: 4, acolyte: 4 }, { husk: 14, bloat: 3, brute: 3, acolyte: 1 })] },
+    // Casters stand behind shields that have to be got round.
+    { name: 'the firing line', camps: [camp({ husk: 12, acolyte: 3 }), camp({ husk: 8, acolyte: 3, bulwark: 1 }), camp({ husk: 10, mite: 20 }), camp({ husk: 10, acolyte: 2, bulwark: 2 }), camp({ husk: 10, acolyte: 3, bulwark: 2 }, { husk: 14, acolyte: 3, bulwark: 2 })] },
+  ],
+  'two ways': [
+    { name: 'a bit of all', camps: [camp({ husk: 10, acolyte: 2, bulwark: 3 }), amongPillars({ husk: 10, ram: 4 }), camp({ husk: 8, acolyte: 3, mite: 15, bulwark: 2 }), camp({ husk: 10, brute: 3 }, { husk: 10, brute: 2, bulwark: 2, acolyte: 2 })] },
+    // Stand in front of something hard and step aside.
+    { name: 'the stampede', camps: [amongPillars({ husk: 10, ram: 4 }), amongPillars({ husk: 8, ram: 5 }), camp({ husk: 12, ram: 3, acolyte: 2 }), camp({ husk: 12, ram: 4 }, { husk: 12, ram: 3, brute: 2 })] },
+    // Whoever is behind the shields has to go first.
+    { name: 'the shield wall', camps: [camp({ husk: 8, bulwark: 4, choir: 1 }), camp({ husk: 10, bulwark: 4 }), camp({ husk: 10, bulwark: 3, choir: 2 }), camp({ husk: 12, bulwark: 3, acolyte: 2 }, { husk: 10, bulwark: 4, choir: 2, acolyte: 1 })] },
+  ],
+  safer: [
+    { name: 'husks', camps: [camp({ husk: 14 }), camp({ husk: 10, mite: 15 }), camp({ husk: 14, acolyte: 3, brute: 1 }, { husk: 14, ram: 2 })] },
+    { name: 'vermin', camps: [camp({ husk: 12, mite: 10 }), camp({ husk: 10, mite: 20, acolyte: 1 }), camp({ husk: 12, mite: 15, brute: 1 }, { husk: 14, mite: 15, acolyte: 2 })] },
+    { name: 'powder', camps: [camp({ husk: 12, bloat: 2 }), camp({ husk: 12, bloat: 3 }), camp({ husk: 14, bloat: 3, acolyte: 3 }, { husk: 14, bloat: 2, brute: 1 })] },
+  ],
+  harder: [
+    { name: 'a bit of all', camps: [amongPillars({ husk: 10, ram: 4, brute: 1 }), camp({ husk: 12, choir: 2, bulwark: 3 }), camp({ husk: 10, brute: 3, acolyte: 3 }), camp({ elite: 'ram', husk: 12, acolyte: 2, bulwark: 1 }, { elite: 'bulwark', husk: 12, bloat: 3, brute: 2 })] },
+    { name: 'the stampede', camps: [amongPillars({ husk: 10, ram: 4 }), amongPillars({ husk: 12, ram: 3 }), camp({ husk: 10, ram: 2, brute: 2 }), camp({ elite: 'ram', husk: 10, ram: 2 }, { elite: 'brute', husk: 10, ram: 2 })] },
+    { name: 'the choir', camps: [camp({ husk: 12, choir: 2, bulwark: 3 }), camp({ husk: 14, choir: 2, acolyte: 3 }), camp({ husk: 10, choir: 2, brute: 3 }), camp({ elite: 'bulwark', husk: 12, choir: 2 }, { elite: 'brute', husk: 12, choir: 2, bulwark: 2 })] },
+  ],
+  // The boss sleeps beside them, so nobody in here goes off with a bang.
+  doorkeeper: [
+    { name: 'a bit of all', camps: [camp({ husk: 12, mite: 10 }, { husk: 12, acolyte: 3, bulwark: 2 }, { husk: 10, mite: 20, ram: 2 }, { husk: 12, brute: 2, acolyte: 2 })] },
+    { name: 'the guard', camps: [camp({ husk: 12, bulwark: 1 }, { husk: 10, bulwark: 2, choir: 1 }, { husk: 12, bulwark: 2, acolyte: 2 }, { husk: 10, bulwark: 2, brute: 1 })] },
+    { name: 'the brutes', camps: [camp({ husk: 12, brute: 1 }, { husk: 12, mite: 10 }, { husk: 12, brute: 1 }, { husk: 10, brute: 2 })] },
+  ],
+}
+/** Which line-up each part of a dive has. */
+export type Deal = Record<Part, Lineup>
+export const PARTS = Object.keys(LINEUPS) as Part[]
+/** The one for each part that `pick` chooses. */
+export const deal = (pick: (all: readonly Lineup[]) => Lineup) => Object.fromEntries(PARTS.map((part) => [part, pick(LINEUPS[part])])) as Deal
+
+/** Wall in one piece of at most so many cells stands by itself in a room. Anything larger is the rock around it. */
+const BLOCK = 40
+/** Within this many metres of a camp is where it is fought. */
+const AROUND = 8
+/** Every cell of wall that stands by itself in the open. */
+function blocks({ cols, rows, solid }: Plan) {
+  const seen = new Set<number>()
+  return solid.flatMap((s, from) => {
+    if (!s || seen.has(from)) return []
+    const block = [from]
+    seen.add(from)
+    for (const c of block) for (const n of [1, -1, cols, -cols]) {
+      const next = c + n
+      if (next < 0 || next >= cols * rows || !solid[next] || seen.has(next)) continue
+      seen.add(next)
+      block.push(next)
+    }
+    return block.length <= BLOCK ? block : []
+  })
+}
+
+/** How many cells of such stone there are around each camp. */
+export function coverOf({ shape, groups }: Area) {
+  const plan = shape as Plan
+  const stone = blocks(plan).map((c) => middle(plan, c))
+  return groups.map(({ at }) => stone.filter((p) => dist(p, at) < AROUND).length)
+}
+
+/** Puts everyone in their camps. Where the camps are does not depend on who is in them, so this comes after an area is drawn. */
+export function people(area: Area, dealt: Deal): Area {
+  const cover = coverOf(area)
+  const waves = new Map<number, Wave[]>()
+  for (const part of PARTS) {
+    const { camps } = dealt[part]
+    // A boss is nobody's line-up.
+    const own = area.groups.flatMap((g, i) => (g.part === part && g.after === undefined ? [i] : []))
+    waves.set(own.pop()!, camps.at(-1)!.waves)
+    const rest = camps.slice(0, -1)
+    // Those who want pillars choose first, and everyone else stays in order.
+    for (const c of rest.filter((c) => c.among)) waves.set(own.splice(own.indexOf(own.reduce((a, b) => (cover[b] > cover[a] ? b : a))), 1)[0], c.waves)
+    for (const c of rest.filter((c) => !c.among)) waves.set(own.shift()!, c.waves)
+  }
+  return { ...area, groups: area.groups.map((g, i) => ({ ...g, waves: waves.get(i) ?? g.waves })) }
+}

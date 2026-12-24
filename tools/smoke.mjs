@@ -621,6 +621,16 @@ async function dungeon() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('and no reload brings it back', !(await page.isVisible('#carry')) && (await get(() => husk.save().profile.bag.length)) === 1)
+
+  await get(() => {
+    const s = JSON.parse(localStorage.getItem('husk.profile'))
+    s.profile.dive = { at: { id: 'delve', seed: 5, grade: 'low', where: { kind: 'delve', path: ['delve-1'], kept: null }, hp: 50, ammo: 8, time: 60, kills: 9 }, found: [] }
+    localStorage.setItem('husk.profile', JSON.stringify(s))
+  })
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  await shot('gone')
+  ok('a dive from before the zones changed is over, says so, and costs nothing', !(await page.isVisible('#carry')) && /that dive is over/.test(await page.textContent('#busy')) && (await get(() => husk.save().profile.bag.length)) === 1)
 }
 
 /** Between dives: to the smith by keyboard, the trader by controller, and out by touch, with a fall and an old dive leading there. */

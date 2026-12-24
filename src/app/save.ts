@@ -109,8 +109,12 @@ export function read(text: string): Profile | null {
     if (!Number.isInteger(version) || version < 1 || version > VERSION) return null
     const profile = SINCE.slice(version - 1).reduce((p, next) => next(p), written)
     if (!sound(profile)) return null
-    // A dive through a place that is gone cannot be carried on, but what was found on it is in the bag.
-    return { ...profile, dive: profile.dive && isDive(profile.dive.at) && areFinds(profile.dive.found) ? profile.dive : null }
+    const { dive } = profile
+    if (!dive) return profile
+    // Nobody can tell what was found on it, or which dive it was.
+    if (!areFinds(dive.found) || !Number.isSafeInteger(dive.at.seed)) return { ...profile, dive: null }
+    // A dive through a place that is gone, or that this build draws otherwise, cannot be carried on. It ends as if it was given up, with what was found in the bag.
+    return isDive(dive.at) ? profile : apply(profile, { type: 'end' })
   } catch {
     return null
   }
