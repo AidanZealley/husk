@@ -11,7 +11,7 @@ const lamp = (parent: THREE.Object3D, ringInk: THREE.Material, glow: THREE.Mater
 /** A guardian that the forest has grown through: broad, stooped with moss, and crowned with antlers. */
 export const verdant: GearSet = {
   name: 'Verdant',
-  colors: { body: '#1c1b1a', trim: '#45423f', edge: '#857f76', cloth: '#4a6322', bone: '#c4a77e', glow: '#a8f51c' },
+  colors: { body: '#1c1b1a', trim: '#3a3735', edge: '#8f887d', cloth: '#2f3d1b', bone: '#dcc49a', glow: '#a8f51c' },
 
   helm({ head }, p) {
     part(head, ico(0.185, 0.95, 1.05, 1.05), p.trim, 0, 0.03, -0.01)
@@ -132,8 +132,8 @@ export const verdant: GearSet = {
       part(gun, box(0.08, 0.2, 0.09), p.bone, 0, -0.08, -0.02, [0.3, 0, 0])
       part(gun, barrel(0.075, 0.1, 0.46), p.trim, 0, 0.06, 0.18)
       for (const z of [0, 0.25, 0.4]) part(gun, barrel(0.095, 0.095, 0.045), p.edge, 0, 0.06, z)
-      part(gun, ico(0.105 + rank * 0.012, 1, 1, 1.15), p.glow, 0, 0.1, 0.12)
-      if (rank > 1) for (const s of SIDES) part(gun, horn([[s * 0.06, 0.1, 0.24], [s * 0.2, 0.2, 0.2], [s * 0.26, 0.34, 0.04]], 0.035, 0.01), p.bone)
+      part(gun, ico(0.105 + rank * 0.025, 1, 1, 1.15), p.glow, 0, 0.1, 0.12)
+      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.06, 0.1, 0.26], [s * 0.26, 0.24, 0.22], [s * 0.3, 0.44 + rank * 0.05, 0.02]], 0.055, 0.014), p.bone)
       part(gun, horn([[0, 0.1, 0.2], [0, 0.2, 0.12], [0, 0.26 + rank * 0.05, -0.08]], 0.04, 0.01), p.bone)
       part(gun, horn([[0, 0.02, 0.26], [0, -0.06, 0.36], [0, -0.02, 0.5 + rank * 0.03]], 0.035, 0.01), p.bone)
     },
@@ -142,12 +142,12 @@ export const verdant: GearSet = {
       part(gun, box(0.07, 0.18, 0.08), p.bone, 0, -0.08, 0, [0.3, 0, 0])
       part(gun, barrel(0.075, 0.09, 0.5), p.trim, 0, 0.05, 0.18)
       for (const z of [-0.04, 0.28, 0.92]) part(gun, barrel(0.095, 0.095, 0.05), p.edge, 0, 0.05, z)
-      part(gun, ico(0.1 + rank * 0.012, 0.9, 1, 1.4), p.glow, 0, 0.11, 0.12)
+      part(gun, ico(0.1 + rank * 0.025, 0.9, 1, 1.4), p.glow, 0, 0.11, 0.12)
       part(gun, horn([[0, 0.04, 0.38], [0.02, 0.07, 0.6], [0, 0.04, 0.82], [0, 0.05, 1.05]], 0.05, 0.035), p.bone)
       part(gun, ico(0.07, 1, 0.8, 1.6), p.cloth, 0, 0.09, 0.6)
       part(gun, barrel(0.06, 0.05, 0.1), p.trim, 0, 0.05, 1.0)
-      if (rank) part(gun, horn([[0, 0.1, 0.32], [0, 0.24, 0.36], [0, 0.32, 0.56]], 0.04, 0.01), p.bone)
-      if (rank > 1) part(gun, horn([[0, 0.08, 0.7], [0, 0.2, 0.76], [0, 0.24, 0.94]], 0.035, 0.01), p.bone)
+      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.04, 0.07, 0.68], [s * 0.2, 0.28, 0.62], [s * 0.2, 0.5, 0.84]], 0.06, 0.014), p.bone)
+      if (rank > 1) part(gun, horn([[0, 0.1, 0.36], [0, 0.34, 0.36], [0, 0.46, 0.58]], 0.045, 0.01), p.bone)
     },
     launcher(gun, p, rank) {
       part(gun, box(0.08, 0.18, 0.09), p.bone, 0, -0.16, 0, [0.3, 0, 0])
@@ -159,7 +159,7 @@ export const verdant: GearSet = {
       part(gun, barrel(0.17, 0.17, 0.05, 7), p.glow, 0, 0.05, 0.77)
       part(gun, ico(0.16, 1.1, 0.7, 1.3), p.cloth, 0, 0.17, -0.22)
       for (const s of SIDES) part(gun, horn([[s * 0.1, 0.12, 0.4], [s * 0.22, 0.26, 0.2], [s * 0.12, 0.34 + rank * 0.05, -0.06]], 0.045, 0.012), p.bone)
-      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.16, 0.05, 0.6], [s * 0.34, 0.12, 0.66], [s * 0.36, 0.26, 0.84]], 0.045, 0.01), p.bone)
+      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.16, 0.08, 0.56], [s * 0.44, 0.2, 0.62], [s * 0.46, 0.44 + rank * 0.05, 0.86]], 0.065, 0.014), p.bone)
     },
   },
 }

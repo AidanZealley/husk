@@ -154,12 +154,14 @@ function advance(steps: number) {
 }
 /** Where a point on the floor is in the window, for tools/poses.mjs. */
 const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
-/** Steps the game by hand and draws the result, for tools/poses.mjs. */
-function film(input: Input, seconds: number, fresh = false) {
+/** Steps the game by hand and draws the result, for tools/poses.mjs. Without an input, the bot plays. No seconds at all redraws the same moment. */
+function film(input: Input | null, seconds: number, fresh = false) {
   if (fresh) start('testing')
+  if (!seconds) return draw(STEP)
   const n = Math.max(1, Math.round(seconds / STEP))
   for (let i = 0; i < n; i++) {
-    step(run, input, ARENAS[settings.arena], settings.tune)
+    const arena = ARENAS[settings.arena]
+    step(run, input ?? bot!(run, arena), arena, settings.tune)
     stage.show(run.events)
     if (i % 2 || i === n - 1) draw(n === 1 ? STEP : STEP * 2)
   }

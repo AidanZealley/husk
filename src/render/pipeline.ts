@@ -17,14 +17,14 @@ export type Look = {
 /** World units visible from top to bottom during play. */
 export const PLAY_HEIGHT = 13
 const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
-const MAX_PALETTE = 72
+const MAX_PALETTE = 80
 const hex = (s: string) => s.trim().split(/\s+/)
 /** Accents that gear needs in every world, given to the scenery too so that their glow keeps its colour. */
-const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff')
+const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff ff6fa3 ffb8d2')
 /** Colours only the hero is drawn with, so they can be as neutral as armour needs without greying the scenery. */
 const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea 3a2a26 5f473c 8c6f58 c2a684 ecdcba
   242c17 3f5122 667d30 5c181c 98292b ff5a1e ff8f2e ffc04a 25c8ee 98f0ff
-  ff6fa3 ffb8d2 0c4f48 128070 3fb59c 8a4a2c c0713f ffd873 fff1c0`)
+  0c4f48 128070 3fb59c 8a4a2c c0713f ffd873 fff1c0`)
 
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
 quad.frustumCulled = false
@@ -101,11 +101,11 @@ export class Pipeline {
        bool hero=s.a>1.5;
        if(hero){
          vec4 bare=(1.-own)*step(d,near);
-         float lit=max(bare.z,max(bare.x,bare.y)*.6)*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
+         float lit=max(max(bare.z,bare.w*.6),max(bare.x,bare.y))*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
          vec4 fold=own*step(d+.14,near);
          c*=1.-.5*max(max(fold.x,fold.y),max(fold.z,fold.w));
-         c=mix(c,rim+c,lit);
-       } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.22;
+         c=mix(c,rim*1.6+c,lit);
+       } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.1;
        else
        if(s.a>.5){
          if(drop>.45) c*=.42;

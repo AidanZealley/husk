@@ -1,9 +1,10 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena. Weapons get a sheet for each theme too.
-// Usage: pnpm gear <folder> [arena|all] [sets,weapons,mixed,cloaks] [themes]. Build first.
+// Usage: pnpm gear <folder> [arena|all] [sets,weapons,mixed,cloaks,fights] [themes]. Build first.
 // sets: every theme worn whole, from three sides up close, then small, running, swinging and shooting.
 // weapons: every theme's three melee weapons and three guns in each rarity, up close and then small.
 // mixed: outfits with every slot from a different theme.
 // cloaks: every theme's cloak setting off, running, stopping, thrusting, sweeping, aiming on the move and dashing.
+// fights: four crowded moments from wave 7 on, each drawn again in every theme.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -100,6 +101,25 @@ function sheet({ which, ids }) {
       const moves = [[[run, 0.08]], [[run, 0.45]], [[run, 0.4], [{}, 0.05]], [[run, 0.4], [{}, 0.2]], [[{ attack: true }, 0.12]], [[{ attack: true }, 0.75]], [[{ shoot: true, move: { x: K, z: K } }, 0.3]], [[{ ...run, dash: true }, 0.12]]]
       moves.forEach((m, i) => act(row, i * 240, 240, [K, -K], ...m))
       label(row, id)
+    })
+  } else if (which === 'fights') {
+    size(ids.length)
+    const gear = [['blade', 'sidearm'], ['hammer', 'rifle'], ['polearm', 'sidearm'], ['blade', 'launcher']]
+    gear.forEach(([weapon, gun], col) => {
+      Object.assign(husk.settings, { look: whole(ids[0]), loadout: { weapon, gun } })
+      husk.autoplay(0.6)
+      const r = husk.run()
+      r.wave = 7 + col
+      const close = () => r.foes.filter((f) => Math.hypot(f.x - r.hero.x, f.z - r.hero.z) < 4).length
+      // Waits for the hero to be in the thick of it, and out of the blinking that follows a hit.
+      for (let i = 0; i < 400 && (i < 40 || close() < 4 || r.hero.safe > 0 || r.hero.action.kind === 'dash'); i++) { r.hero.hp = 1e6; husk.film(null, 0.1) }
+      ids.forEach((id, row) => {
+        husk.settings.look = whole(id)
+        husk.film(null, 0)
+        const [px, py] = husk.spot(r.hero.x, r.hero.z)
+        copy(row, col * 480, 480, 2, [Math.min(game.width - 122, Math.max(122, px)), py - 14])
+        if (!col) label(row, id)
+      })
     })
   } else if (which === 'mixed') {
     size(6)

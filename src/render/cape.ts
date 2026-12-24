@@ -27,7 +27,6 @@ export class Cape {
 
   wear(cut: Cut) {
     this.cut = cut
-    this.ready = false
   }
 
   /** `a` and `b` are the left and right shoulder, and `back` points away from the hero's back. */
@@ -75,7 +74,10 @@ export class Cape {
             if (p.y < 0.07) p.y = 0.07
           }
       }
-    this.shown.forEach((p, k) => p.copy(now[k]).addScaledVector(out, (1 - (k % COLS)) * (Math.floor(k / COLS) / (ROWS - 1)) * cut.flare))
+    this.shown.forEach((p, k) => {
+      const [side, down] = [1 - (k % COLS), Math.floor(k / COLS) / (ROWS - 1)]
+      p.copy(now[k]).addScaledVector(out, side * down * cut.flare).addScaledVector(back, Math.abs(side) * down * (cut.sweep ?? 0))
+    })
     for (let k = 0; k < this.bones.length; k++) {
       const r = Math.floor(k / COLS)
       const i = k % COLS

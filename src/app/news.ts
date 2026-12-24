@@ -1,6 +1,9 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'Every world has left its mark on its enemies: candles and shrouds in the Crypt, aerials and cables in the Reliquary, branches and glowing caps in the Wilds.',
+  'Courier and Pilgrim are their own people now: a light messenger with a satchel and a long scarf, and a robed wanderer with a lantern.',
+  'You stand out in a crowd. The hero has a brighter edge and a darker outline, tuned to the enemies of each world.',
+  'Rare guns show it: horns, halos, wings and lamps you can see in play.',
   'Two new looks in the armoury: Vesper, a moth knight, and Fathom, a deep-sea diver with an anchor for a hammer.',
   'Cloaks stream out behind you instead of standing up over your head.',
   'Elites: from wave 5 a larger, tougher version of any enemy may turn up, wearing a burning crown. They always drop health.',

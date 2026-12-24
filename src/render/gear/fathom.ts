@@ -133,9 +133,9 @@ export const fathom: GearSet = {
       part(gun, box(0.08, 0.2, 0.09), p.bone, 0, -0.08, -0.02, [0.3, 0, 0])
       part(gun, box(0.11, 0.13, 0.2), p.trim, 0, 0.06, 0.04)
       part(gun, barrel(0.1, 0.08, 0.3, 8), p.trim, 0, 0.08, 0.26)
-      part(gun, barrel(0.125 + rank * 0.012, 0.11, 0.08, 8), p.edge, 0, 0.08, 0.43)
-      part(gun, barrel(0.085, 0.085, 0.04, 8), p.glow, 0, 0.08, 0.47)
-      if (rank) part(gun, barrel(0.115, 0.115, 0.05, 8), p.glow, 0, 0.08, 0.24)
+      part(gun, barrel(0.125 + rank * 0.045, 0.11, 0.1 + rank * 0.02, 8), p.edge, 0, 0.08, 0.43)
+      part(gun, barrel(0.085 + rank * 0.035, 0.085 + rank * 0.035, 0.05, 8), p.glow, 0, 0.08, 0.48 + rank * 0.01)
+      if (rank) part(gun, ico(0.095), p.glow, 0, 0.26, 0.12)
       if (rank > 1) part(gun, plate([[-0.1, 0.12], [-0.12, 0.3], [0.1, 0.24], [0.26, 0.15]], 0.05), p.edge)
     },
     rifle(gun, p, rank) {
@@ -147,9 +147,9 @@ export const fathom: GearSet = {
       part(gun, box(0.14, 0.05, 0.16), p.glow, 0, 0.1, 0.12)
       for (const z of [0.3, 0.58]) part(gun, barrel(0.085, 0.085, 0.05, 8), p.edge, 0, 0.05, z)
       part(gun, shaft(0.6, 0.86, 0.026), p.edge, 0, 0.05, 0)
-      part(gun, plate([[0.86, -0.02], [0.8, -0.1 - rank * 0.02], [1.08, 0.05], [0.8, 0.2 + rank * 0.02], [0.86, 0.12]], 0.05), p.edge)
-      if (rank) for (const s of SIDES) part(gun, plate([[0.72, 0.03], [0.6, 0.16 + rank * 0.03], [0.68, 0.16 + rank * 0.03], [0.86, 0.03]], 0.04).rotateZ(s * 1.2), p.edge, 0, 0.05, 0)
-      if (rank > 1) part(gun, ico(0.075), p.glow, 0, 0.18, 0.32)
+      part(gun, plate([[0.86, -0.02], [0.78 - rank * 0.04, -0.1 - rank * 0.05], [1.08 + rank * 0.03, 0.05], [0.78 - rank * 0.04, 0.2 + rank * 0.05], [0.86, 0.12]], 0.05), p.edge)
+      if (rank) for (const s of SIDES) part(gun, plate([[0.72, 0.03], [0.5, 0.26 + rank * 0.03], [0.62, 0.28 + rank * 0.03], [0.88, 0.03]], 0.05).rotateZ(s * 1.2), p.edge, 0, 0.05, 0)
+      if (rank) part(gun, ico(0.1 + rank * 0.01), p.glow, 0, 0.24, 0.2)
     },
     launcher(gun, p, rank) {
       // A deck cannon with a window in its side, to see whether anything in there is still moving.
@@ -157,11 +157,11 @@ export const fathom: GearSet = {
       part(gun, ico(0.2, 1, 1, 1.15), p.trim, 0, 0.05, -0.18)
       part(gun, barrel(0.17, 0.19, 0.72, 8), p.trim, 0, 0.05, 0.2)
       for (const z of [-0.02, 0.44]) part(gun, barrel(0.21, 0.21, 0.06, 8), p.edge, 0, 0.05, z)
-      part(gun, barrel(0.25 + rank * 0.02, 0.18, 0.2, 8), p.edge, 0, 0.05, 0.66)
-      part(gun, barrel(0.18, 0.18, 0.04, 8), p.glow, 0, 0.05, 0.76)
+      part(gun, barrel(0.25 + rank * 0.05, 0.18, 0.2, 8), p.edge, 0, 0.05, 0.66)
+      part(gun, barrel(0.18 + rank * 0.05, 0.18 + rank * 0.05, 0.05, 8), p.glow, 0, 0.05, 0.76)
       for (const s of SIDES) port(gun, p.edge, p.glow, 0.09, s * 0.17, 0.07, 0.2, Math.PI / 2)
       if (rank) part(gun, drum(0.07, 0.09, 0.14, 7), p.edge, 0, 0.28, -0.14)
-      if (rank) part(gun, box(0.06, 0.05, 0.36), p.glow, 0, 0.23, 0.2)
+      if (rank) part(gun, ico(0.11), p.glow, 0, 0.32, 0.22)
       if (rank > 1) for (const s of SIDES) part(gun, horn([[s * 0.16, 0.12, 0.62], [s * 0.36, 0.26, 0.56], [s * 0.4, 0.34, 0.8]], 0.05, 0.014), p.edge)
     },
   },

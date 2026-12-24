@@ -33,6 +33,8 @@ export type Cut = {
   stiff: number
   /** How far a stiff cloak leans away from the back. */
   lean: number
+  /** How far the side edges fold back behind the middle at the hem, which gives a stiff cloak some shape from the side. */
+  sweep?: number
   /** What is at a point of the cloth, or nothing: `u` runs from -1 to 1 across it and `v` from 0 at the top to 1 at the hem. */
   weave(u: number, v: number): Ink | null
 }

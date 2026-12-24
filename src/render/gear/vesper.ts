@@ -18,7 +18,7 @@ export const vesper: GearSet = {
       // Combs that arch out and droop at the tips, toothed along the underside. Upright ones look like a rabbit.
       const comb: [number, number][] = [[0.05, 0.14], [0.18, 0.4], [0.36, 0.52], [0.56, 0.5], [0.72, 0.36], [0.8, 0.14],
         [0.7, 0.28], [0.64, 0.14], [0.6, 0.38], [0.5, 0.2], [0.47, 0.43], [0.36, 0.24], [0.33, 0.42], [0.22, 0.22], [0.2, 0.32], [0.1, 0.13]]
-      part(head, leaf(s, comb), p.bone, 0, 0.04, 0.06, [-0.5, 0, 0])
+      part(head, leaf(s, comb), p.bone, 0, 0.04, 0.06, [-0.5, s * 0.55, 0])
     }
   },
 
@@ -65,7 +65,7 @@ export const vesper: GearSet = {
 
   /** Two pairs of wings, half open: a broad pair above, a rounder one below, and an eye on each. */
   cloak: {
-    width: 0.32, flare: 0.8, length: 1.2, stiff: 0.9, lean: 0.42,
+    width: 0.32, flare: 0.8, length: 1.2, stiff: 0.9, lean: 0.34, sweep: 0.5,
     weave(u, v) {
       const x = Math.abs(u)
       // The upper wing runs out to a point at the side, and the lower one hangs round beneath it.
@@ -129,7 +129,7 @@ export const vesper: GearSet = {
       part(gun, ico(0.11, 0.7, 0.8, 1.5), p.bone, 0, 0.06, 0.06)
       part(gun, barrel(0.03, 0.055, 0.36), p.edge, 0, 0.06, 0.34)
       part(gun, gem(0.05, 0.8, 0.8, 1.4), p.glow, 0, 0.06, 0.52)
-      for (const s of SIDES) part(gun, plate([[0.16, 0.06], [0.0, 0.24 + rank * 0.05], [-0.18 - rank * 0.04, 0.2 + rank * 0.03], [-0.04, 0.06]], 0.035), rank > 1 ? p.glow : p.edge, s * 0.05, 0.02, 0, [0, 0, -s * 0.5])
+      for (const s of SIDES) part(gun, plate([[0.16, 0.06], [0.0, 0.24 + rank * 0.12], [-0.18 - rank * 0.1, 0.2 + rank * 0.1], [-0.04, 0.06]], 0.035), rank ? p.glow : p.edge, s * 0.05, 0.02, 0, [0, 0, -s * 0.5])
     },
     rifle(gun, p, rank) {
       part(gun, plate([[-0.4, -0.1], [-0.4, 0.06], [-0.05, 0.08], [-0.05, 0]], 0.07), p.trim)
@@ -139,7 +139,7 @@ export const vesper: GearSet = {
       part(gun, barrel(0.02, 0.045, 0.8), p.edge, 0, 0.05, 0.65)
       part(gun, ring(0.1 + rank * 0.015, 0.026, 12).rotateY(Math.PI / 2), p.glow, 0, 0.15, 0.4)
       part(gun, gem(0.045, 0.8, 0.8, 1.8), p.glow, 0, 0.05, 1.02)
-      if (rank) for (const s of SIDES) part(gun, plate([[0.24, 0.06], [0.06, 0.26 + rank * 0.05], [-0.2 - rank * 0.05, 0.22 + rank * 0.03], [-0.02, 0.06]], 0.035), p.edge, s * 0.04, 0.02, 0, [0, 0, -s * 0.6])
+      if (rank) for (const s of SIDES) part(gun, plate([[0.34, 0.06], [0.16, 0.44 + rank * 0.05], [-0.16 - rank * 0.05, 0.38 + rank * 0.05], [0.04, 0.06]], 0.035), rank > 1 ? p.edge : p.glow, s * 0.04, 0.02, 0, [0, 0, -s * 0.6])
       if (rank > 1) part(gun, ring(0.07, 0.022, 10).rotateY(Math.PI / 2), p.glow, 0, 0.12, 0.66)
     },
     launcher(gun, p, rank) {
@@ -151,7 +151,7 @@ export const vesper: GearSet = {
       // A flower opens at the mouth, wider when rarer.
       const petals = 5 + rank
       for (let i = 0; i < petals; i++) part(gun, wedge([0.16, 0.035], [0.06, 0.02], 0.36).translate(0, 0.12, 0).rotateX(0.95 - rank * 0.12).translate(0, 0.12, 0).rotateZ((i / petals) * Math.PI * 2), p.edge, 0, 0.05, 0.55)
-      if (rank > 1) for (const s of SIDES) part(gun, plate([[0.1, 0.16], [-0.1, 0.42], [-0.42, 0.4], [-0.2, 0.14]], 0.04), p.edge, s * 0.04, 0.02, 0, [0, 0, -s * 0.6])
+      if (rank) for (const s of SIDES) part(gun, plate([[0.14, 0.16], [-0.04, 0.5 + rank * 0.03], [-0.42, 0.46 + rank * 0.03], [-0.2, 0.14]], 0.04), rank > 1 ? p.edge : p.glow, s * 0.04, 0.02, 0, [0, 0, -s * 0.6])
     },
   },
 }

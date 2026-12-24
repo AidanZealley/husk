@@ -85,12 +85,12 @@ export const reliquary: GearSet = {
     blade(hand, p, rank) {
       part(hand, shaft(-0.32, 0.18, 0.04), p.cloth)
       part(hand, gem(0.07, 0.8, 0.8, 1.6), p.edge, 0, 0, -0.38)
-      const span = 0.27 + rank * 0.06
+      const span = 0.27 + rank * 0.09
       part(hand, plate([[0.16, -span], [0.3, -span * 0.4], [0.32, 0], [0.3, span * 0.4], [0.16, span], [0.2, 0]], 0.09), p.edge)
       part(hand, plate([[0.28, -0.085], [1.45, -0.06], [1.9, 0], [1.45, 0.06], [0.28, 0.085]], 0.06), rank > 1 ? p.glow : p.edge)
       part(hand, plate([[0.3, -0.11], [0.75, -0.09], [0.9, 0], [0.75, 0.09], [0.3, 0.11]], 0.09), p.trim)
-      part(hand, box(0.1, 0.04, 0.72 + rank * 0.3), p.glow, 0, 0, 0.68 + rank * 0.15)
-      if (rank) part(hand, ring(0.17, 0.022, 14).rotateY(Math.PI / 2), p.glow, 0, 0, 0.26)
+      part(hand, box(0.1, 0.04 + rank * 0.03, 0.72 + rank * 0.34), p.glow, 0, 0, 0.68 + rank * 0.17)
+      if (rank) part(hand, ring(0.25, 0.032, 14).rotateY(Math.PI / 2), p.glow, 0, 0, 0.34)
       if (rank > 1) for (const s of SIDES) part(hand, plate([[0.42, s * 0.12], [0.5, s * 0.3], [0.95, s * 0.14], [0.6, s * 0.1]], 0.05), p.edge)
     },
     hammer(hand, p, rank) {
@@ -129,7 +129,8 @@ export const reliquary: GearSet = {
       part(gun, box(0.1, 0.13, 0.42), p.trim, 0, 0.06, 0.16)
       part(gun, shaft(0.1, 0.52, 0.035), p.glow, 0, 0.12, 0)
       part(gun, box(0.12, 0.15, 0.05), p.edge, 0, 0.07, 0.4)
-      for (const z of [0.0, 0.12, 0.24].slice(0, 1 + rank)) part(gun, spike(0.04, 0.16 + rank * 0.03), p.edge, 0, 0.22, z, [-0.5, 0, 0])
+      for (const z of [0.0, 0.12, 0.24].slice(0, 1 + rank)) part(gun, spike(0.045, 0.16 + rank * 0.07), p.edge, 0, 0.22 + rank * 0.03, z, [-0.5, 0, 0])
+      if (rank) part(gun, ring(0.19 + rank * 0.03, 0.03, 12), p.glow, 0, 0.08, 0.34)
     },
     rifle(gun, p, rank) {
       part(gun, plate([[-0.4, -0.12], [-0.4, 0.06], [-0.05, 0.08], [-0.05, 0]], 0.07), p.trim)
@@ -141,8 +142,9 @@ export const reliquary: GearSet = {
       part(gun, shaft(0.3, 0.92, 0.03), p.glow, 0, 0.1, 0)
       part(gun, shaft(0.3, 0.78, 0.026), p.edge, 0, 0.16, 0)
       part(gun, box(0.1, 0.18, 0.04), p.edge, 0, 0.09, 0.72)
-      if (rank) part(gun, spike(0.05, 0.24), p.edge, 0, 0.26, 0.34, [-0.4, 0, 0])
-      if (rank > 1) part(gun, ring(0.13, 0.02, 12), p.glow, 0, 0.08, 0.9)
+      if (rank) for (const z of [0.1, 0.34]) part(gun, spike(0.055, 0.36), p.edge, 0, 0.3, z, [-0.5, 0, 0])
+      if (rank) part(gun, ring(0.19, 0.03, 12), p.glow, 0, 0.08, 0.88)
+      if (rank > 1) part(gun, ring(0.25, 0.03, 14), p.glow, 0, 0.08, 0.62)
     },
     launcher(gun, p, rank) {
       part(gun, box(0.07, 0.18, 0.08), p.cloth, 0, -0.16, 0, [0.3, 0, 0])
@@ -151,8 +153,8 @@ export const reliquary: GearSet = {
       for (const z of [-0.06, 0.12, 0.3]) part(gun, barrel(0.185, 0.185, 0.05, 6), p.edge, 0, 0.05, z)
       part(gun, barrel(0.24, 0.13, 0.22, 6), p.edge, 0, 0.05, 0.69)
       part(gun, barrel(0.18, 0.18, 0.04, 6), p.glow, 0, 0.05, 0.79)
-      for (const a of rank > 1 ? [-1, 0, 1] : [0]) part(gun, spike(0.05, 0.34).translate(0, 0.3, 0).rotateZ(a * 0.8), p.edge, 0, 0.05, -0.2, [-0.5, 0, 0])
-      if (rank) part(gun, ring(0.27, 0.022, 14), p.glow, 0, 0.05, 0.5)
+      for (const a of rank ? [-1, 0, 1] : [0]) part(gun, spike(0.05 + rank * 0.01, 0.34 + rank * 0.06).translate(0, 0.3, 0).rotateZ(a * 0.8), p.edge, 0, 0.05, -0.2, [-0.5, 0, 0])
+      if (rank) part(gun, ring(0.32 + rank * 0.03, 0.032, 14), p.glow, 0, 0.05, 0.5)
     },
   },
 }

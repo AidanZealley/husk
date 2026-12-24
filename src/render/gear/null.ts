@@ -116,8 +116,8 @@ export const nul: GearSet = {
       part(gun, box(0.07, 0.2, 0.1), p.body, 0, -0.08, -0.02, [0.3, 0, 0])
       part(gun, plate([[-0.08, 0.02], [-0.02, 0.14], [0.5, 0.14], [0.5, 0.0], [0.08, -0.03]], 0.11), p.trim)
       part(gun, box(0.125, 0.035 + rank * 0.012, 0.36), p.glow, 0, 0.055, 0.32)
-      if (rank) part(gun, plate([[-0.14, 0.12], [0.1, 0.18], [0.34, 0.18 + rank * 0.03], [0.1, 0.13]], 0.05), p.edge)
-      if (rank > 1) part(gun, gem(0.05, 0.7, 0.7, 1.8), p.glow, 0, 0.27, 0.12)
+      if (rank) part(gun, plate([[-0.2, 0.2], [0.02, 0.36 + rank * 0.03], [0.5, 0.26], [0.1, 0.2]], 0.06), p.glow)
+      if (rank > 1) part(gun, plate([[-0.3, 0.38], [-0.12, 0.52], [0.26, 0.46], [-0.04, 0.4]], 0.06), p.edge)
     },
     rifle(gun, p, rank) {
       part(gun, plate([[-0.4, -0.1], [-0.38, 0.07], [0.0, 0.1], [0.0, 0.0]], 0.07), p.trim)
@@ -126,8 +126,8 @@ export const nul: GearSet = {
       part(gun, plate([[-0.05, 0.08], [0.05, 0.15], [1.05, 0.11], [1.05, 0.08]], 0.09), p.trim)
       part(gun, plate([[-0.02, -0.02], [1.05, 0.02], [1.05, 0.05], [-0.02, 0.05]], 0.09), p.edge)
       part(gun, box(0.105, 0.03, 0.95), p.glow, 0, 0.065, 0.55)
-      if (rank) part(gun, plate([[0.1, 0.17], [0.3, 0.27], [0.7, 0.2], [0.4, 0.15]], 0.05), p.edge)
-      if (rank > 1) for (const z of [0.55, 0.78]) part(gun, gem(0.05, 0.6, 0.9, 1.4), p.glow, 0, 0.25, z)
+      if (rank) for (const z of [0.02, 0.44]) part(gun, plate([[z, 0.2], [z + 0.12, 0.38], [z + 0.44, 0.27], [z + 0.2, 0.2]], 0.06), p.glow)
+      if (rank > 1) part(gun, plate([[-0.16, 0.4], [0.06, 0.56], [0.5, 0.48], [0.1, 0.42]], 0.06), p.edge)
     },
     launcher(gun, p, rank) {
       part(gun, box(0.07, 0.18, 0.09), p.body, 0, -0.16, 0, [0.3, 0, 0])
@@ -136,7 +136,7 @@ export const nul: GearSet = {
       part(gun, barrel(0.185, 0.185, 0.06, 4).rotateZ(Math.PI / 4), p.glow, 0, 0.05, 0.27)
       part(gun, barrel(0.15, 0.15, 0.04, 4).rotateZ(Math.PI / 4), p.glow, 0, 0.05, 0.79)
       part(gun, plate([[-0.4, 0.14], [0.1, 0.24], [0.3, 0.2], [0.0, 0.14]], 0.06), p.edge)
-      if (rank) for (const s of SIDES) part(gun, plate([[0.4, 0.0], [0.6, 0.3 + rank * 0.04], [0.95, 0.36 + rank * 0.05], [0.8, 0.1]], 0.05).rotateZ(s * 0.9), p.edge, 0, 0.05, 0)
+      if (rank) for (const s of SIDES) part(gun, plate([[0.36, 0.22], [0.5, 0.42 + rank * 0.04], [1.0, 0.5 + rank * 0.05], [0.8, 0.26]], 0.06).rotateZ(s * 0.8), rank > 1 ? p.edge : p.glow, 0, 0.05, 0)
       if (rank > 1) part(gun, gem(0.09, 0.8, 0.8, 1.5), p.glow, 0, 0.05, 0.92)
     },
   },
