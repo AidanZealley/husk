@@ -34,6 +34,17 @@ test('from where the hero wakes, everyone and the gate are a few steps away', ()
   assert.equal(run.left !== 'down' && run.left!.to, null)
 })
 
+test('going from one to the other along the wall never slips out by the gate', () => {
+  const run = newRun(CAMP, 1, tune)
+  const [smith, trader] = PEOPLE.map(({ at }) => ({ x: at.x, z: at.z + 3 }))
+  for (const [to, id, x] of [[smith, 'smith', 0], [trader, 'trader', 1], [smith, 'smith', -1]] as const) {
+    assert.ok(walk(run, to, () => beside(CAMP, run.heroes[0])?.id === id) !== null)
+    // Pushed against the wall all the way, as a stick or two keys do.
+    for (let t = 0; x && t < 2; t += STEP) step(run, [{ ...IDLE, move: { x: -x, z: 0 } }], tune)
+    assert.equal(run.left, null)
+  }
+})
+
 test('whoever deals can be reached over a counter, but never walked into', () => {
   const plan = CAMP.shape as Plan
   const run = newRun(CAMP, 1, tune)

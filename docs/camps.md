@@ -1,6 +1,6 @@
 # Camps: where you are between delves
 
-Status: agreed in outline 2026-12-24. Nothing here is built. The prices, the people and the state model are proposals until Aidan has seen a grey camp.
+Status: agreed in outline 2026-12-24. The Crypt's camp is built as steps 1 and 2 below, with its gate, smith and trader. It is dressed by the Crypt's own rules, so it came out finished rather than grey, but the people are plain blocks. The prices and the people are proposals until Aidan has played it.
 
 Every region has a meeting place of its own, right beside its delve. You wake there after a delve, whether you finished it or died, and walk out of its gate into the next one. It takes the place of the menu.
 
@@ -35,6 +35,7 @@ Later, people rescued on delves can join the camp.
 
 - The trader takes ore and cores. A spare copy, one past temper 3, is worth 10 ore, the same as melting it, so there is one rule for spares and not two.
 - The last copy of anything can't be given away. The trader never sees it.
+- The third offer turns one material into the other: 40 ore for a core, or a core for 25 ore, so going round always loses. A sealed find comes at temper 2.
 - First guesses: a set piece for 60 ore and a core, a sealed find for 40 ore. Buying competes with tempering, so check the pace again once both exist.
 
 ## Never a chore
@@ -72,6 +73,6 @@ Must always hold:
 ## In what order
 
 1. Ore and cores, with tempering behind a button in the bag for now.
-2. A grey Crypt camp: gate, smith, trader. The smith takes over that button.
+2. A Crypt camp: gate, smith, trader. The smith opens the bag on something that can be tempered. The button there works from the title and the end screens too, whenever no dive is in progress.
 3. Its scenery and people, if it is a nice place to come back to.
 4. The second region and its larger meeting place.

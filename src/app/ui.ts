@@ -26,7 +26,7 @@ export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' 
 export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
 /** So much of a material. */
 export type Stuff = { item: Material; n: number }
-const MATERIAL_NAMES: Record<Material, string> = { ore: 'Ore', cores: 'Core' }
+const stuffOf = ({ item, n }: Stuff) => (item === 'ore' ? 'Ore' : n === 1 ? 'Core' : 'Cores')
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
@@ -129,7 +129,7 @@ export class UI {
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
     $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
     const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
-    $(`${where} .found`).replaceChildren(...stuff.map(({ item, n }) => row(item, MATERIAL_NAMES[item], `+${n}`)), ...found.map(({ find, gain }) => row(find.item, plainly(find.item), newsOf(gain))))
+    $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map(({ find, gain }) => row(find.item, plainly(find.item), newsOf(gain))))
     $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
@@ -146,7 +146,7 @@ export class UI {
 
   /** One line for something just picked up. It goes by itself, and only the last few stay. */
   found(got: Loot | Stuff) {
-    const [item, name, news] = 'n' in got ? [got.item, MATERIAL_NAMES[got.item], `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
+    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
     const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     const list = $('#pickups')
     list.append(line)

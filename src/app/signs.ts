@@ -36,7 +36,9 @@ export class Signs {
       const [x, y] = this.pipe.locate(at.x, at.z, stage.focus)
       p.hidden = x < -100 || y < -100 || x > innerWidth + 100 || y > innerHeight + 200
       // Above a door, which is taller than a find.
-      p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - innerHeight * (kind === 'find' ? 0.13 : 0.18))}px) translate(-50%, -100%)`
+      const up = Math.round(y - innerHeight * (kind === 'find' ? 0.13 : 0.18))
+      // The camp is small enough that nobody in it should go without a name.
+      p.style.transform = `translate(${Math.round(x)}px, ${isCamp(run.area) ? Math.max(p.offsetHeight + 8, up) : up}px) translate(-50%, -100%)`
     })
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
