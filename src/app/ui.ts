@@ -1,6 +1,7 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
+import { isBoss } from '../sim/foes'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
@@ -152,15 +153,16 @@ export class UI {
   }
 
   private bars = new Map<Foe['id'], HTMLElement>()
-  /** The health of every elite that is after the hero, across the top. Its bar goes when it does. */
+  /** The health of a boss, and of every elite that is after the hero, across the top. Its bar goes when it does. A boss is announced as it wakes. */
   private elites(run: Run) {
-    const now = run.foes.filter((f) => f.elite && !asleep(run, f)).slice(0, MOST_BARS)
+    const now = run.foes.filter((f) => (f.elite || isBoss(f)) && !asleep(run, f)).sort((a, b) => Number(isBoss(b)) - Number(isBoss(a))).slice(0, MOST_BARS)
     for (const [id, bar] of this.bars) if (!now.some((f) => f.id === id)) { bar.remove(); this.bars.delete(id) }
     for (const f of now) {
       let bar = this.bars.get(f.id)
       if (!bar) {
-        const name = `Crowned ${FOE_NAMES[f.kind]}`
-        bar = el('li', {}, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
+        const name = isBoss(f) ? FOE_NAMES[f.kind] : `Crowned ${FOE_NAMES[f.kind]}`
+        if (isBoss(f)) this.banner(name)
+        bar = el('li', { className: isBoss(f) ? 'boss' : '' }, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
         bar.role = 'progressbar'
         bar.ariaLabel = name
         $('#elites').append(bar)

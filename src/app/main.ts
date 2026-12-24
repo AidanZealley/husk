@@ -9,7 +9,7 @@ import { type Kit, Stage } from '../render/stage'
 import type { Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
+import { atBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { makePartner } from '../sim/partner'
 import type { DiveId } from '../sim/places'
@@ -88,7 +88,7 @@ function record(e: ProfileEvent) {
 function offer() {
   const { dive, bag: loose } = profile()
   const carry = dive && `${placeOf(dive.at).name}, ${dive.found.length} found`
-  const keeping = !save ? '' : showroom ? `Everything is owned at temper ${showroom}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
+  const keeping = !save ? '' : apart ? `${bossFirst ? 'Every dive starts before its boss. ' : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping)
 }
 
@@ -109,7 +109,7 @@ function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
   partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
   falls = []
-  const next = begin(id, seed, rules(), settings.grade)
+  const next = bossFirst ? atBoss(id, seed, rules()) : begin(id, seed, rules(), settings.grade)
   record({ type: 'begin', dive: next })
   delve(next)
 }
@@ -241,8 +241,12 @@ const bag = new Bag(record)
 controls.holds($('#pit button'))
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
-const showroom = LEVELS.find((level) => new URLSearchParams(location.search).get('everything') === String(level))
-const opened = (showroom ? Promise.resolve(new Save(null, everything(showroom))) : openSave()).then((s) => {
+const query = new URLSearchParams(location.search)
+const showroom = LEVELS.find((level) => query.get('everything') === String(level))
+/** Straight to the boss, from `?boss`. It is no way to earn anything, so it plays apart from the real save too. */
+const bossFirst = query.has('boss')
+const apart = showroom ?? (bossFirst ? 1 : null)
+const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave()).then((s) => {
   save = s
   offer()
   // The first button could not take focus while it was off.

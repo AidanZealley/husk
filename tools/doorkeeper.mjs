@@ -1,11 +1,17 @@
-// Draws the three looks for the Doorkeeper, and films its attacks. Usage: pnpm doorkeeper <folder> <sheet|strip-knock|strip-charge|strip-wedge|knock|charge|wedge> [looks]. Needs no build.
+// Has a bot fight the Doorkeeper in the game's own picture. Draws from the source, so nothing needs building first.
+// Usage: pnpm doorkeeper <folder> [seed=4] [skill=0.85] [pair]   boss.mp4, the whole fight, and boss.png, each attack from its warning to its opening
+//        pnpm doorkeeper <folder> sheet [seed=4] ...             only the sheet
+//        pnpm doorkeeper <folder> pick                           how long a few fights take and how often they hurt, to choose a seed by
+//        pnpm doorkeeper <folder> looks                          the three looks beside each other, close up
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
-const [out, what = 'sheet', which = 'ABC'] = process.argv.slice(2)
+const [out, ...words] = process.argv.slice(2)
+const word = (name, or) => Number(words.find((w) => w.startsWith(`${name}=`))?.split('=')[1] ?? or)
+const how = { seed: word('seed', 4), skill: word('skill', 0.85), pair: words.includes('pair') }
 const cache = join(homedir(), '.cache/ms-playwright')
 const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
@@ -18,25 +24,14 @@ await page.route('http://localhost/', (r) => r.fulfill({ contentType: 'text/html
 await page.goto('http://localhost/')
 await page.addScriptTag({ content: output[0].code })
 const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
-const ids = [...which]
-if (what === 'sheet') {
-  const [W, CLOSE, PLAY] = [664, 640, 630]
-  const views = [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }]
-  const shots = [{ facing: Math.PI / 4 }, { facing: Math.PI * 0.82, does: 'walk', t: 0.1 }, { facing: -0.15, does: 'knock', t: 1.02, at: [0, -2] }]
-  const big = await page.evaluate(([ids, W, H, views]) => close(ids, W, H, views), [ids, W, CLOSE, views])
-  await page.evaluate(() => open_())
-  const play = []
-  for (const id of ids) play.push(await page.evaluate(([id, W, H, shots]) => inPlay(id, W, H, shots), [id, W, PLAY, shots]))
-  await save('doorkeeper.png', await page.evaluate(([big, play, W, CLOSE, PLAY]) => page_(big, play, W, CLOSE, PLAY), [big, play, W, CLOSE, PLAY]))
-}
-if (what.startsWith('strip')) {
-  const id = what.split('-')[1]
-  await page.evaluate(() => open_())
-  const [from, gap] = { knock: [0.3, 0.17], charge: [0.7, 0.17], wedge: [0.5, 0.22] }[id]
-  await save(`strip-${id}.png`, await page.evaluate(([id, times]) => strip(id, times, 5, 700, 560), [id, Array.from({ length: 20 }, (_, i) => from + i * gap)]))
-}
-if (['knock', 'charge', 'wedge'].includes(what)) {
-  await page.evaluate(() => open_())
-  await save(`doorkeeper-${what}.mp4`, await page.evaluate((id) => clip(id), what))
+if (words[0] === 'looks') {
+  await save('doorkeeper-looks.png', await page.evaluate(() => looks(['A', 'B', 'C'], 664, 640, [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }])))
+} else if (words[0] === 'pick') {
+  for (let seed = 1; seed <= 8; seed++) console.log(seed, await page.evaluate((how) => score(how), { ...how, seed }))
+} else {
+  const { sheet, film, ...result } = await page.evaluate((how) => fight(how), { ...how, film: words[0] !== 'sheet' })
+  console.log(result)
+  await save('boss.png', sheet)
+  if (film) await save('boss.mp4', film)
 }
 await browser.close()
