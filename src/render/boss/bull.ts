@@ -15,26 +15,26 @@ const HOLD = { l: [v(0.1, 0.25, -0.3), v(0.12, -1, -0.24)], r: [v(-0.78, 0.35, -
 const JOINTS = ['hips', 'chest', 'head', 'thighR', 'thighL', 'shinR', 'shinL', 'upperR', 'upperL', 'foreR', 'foreL', 'footR', 'footL', 'door'] as const
 
 const REST = pose(STILL, {
-  hipY: 1.44, hipZ: -0.1, lean: 0.38, nod: 0.12, twist: -0.16, ...hands(1.5, 1.02, 0.62), ...feet(0.66, 0.16, -0.34, 0.3),
+  hipY: 1.44, hipZ: -0.1, lean: 0.38, nod: -0.12, twist: -0.16, ...hands(1.5, 1.02, 0.62), ...feet(0.66, 0.16, -0.34, 0.3),
   dx: 1.2, dy: 1.78, dz: 1.06, dyaw: 0.5, dpitch: -0.1, heat: 0.8,
 })
 
 const RAISED = pose(REST, {
   hipY: 1.62, hipZ: -0.16, lean: -0.24, nod: 0.1, twist: 0, ...feet(0.8, 0.16, -0.36, 0.3),
-  dx: 0, dy: 3.3, dz: 0.78, dyaw: 0, dpitch: -0.2, grip: 1, heat: 1.2,
+  dx: 0, dy: 3.35, dz: 0.8, dyaw: 0, dpitch: -0.22, haft: 0.62, grip: 1, heat: 1.2,
 })
 const KNOCKED = pose(REST, {
   hipY: 1, hipZ: 0.12, lean: 0.74, nod: 0.3, twist: 0, ...feet(0.9, 0.16, -0.5, 0.24),
-  dx: 0, dy: 1.5, dz: 1.62, dyaw: 0, dpitch: 0.04, grip: 1, heat: 1,
+  dx: 0, dy: 1.2, dz: 1.62, dyaw: 0, dpitch: 0.04, haft: 0.3, grip: 1, heat: 1,
 })
 const KNOCK: Beat[] = [
   [0, REST],
   // Gathers the door in and sinks under its weight, so the lift reads as effort.
-  [0.34, pose(KNOCKED, { hipY: 1.14, hipZ: -0.05, lean: 0.62, nod: 0, dy: 1.72, dz: 1.36, dpitch: -0.08 })],
+  [0.34, pose(KNOCKED, { hipY: 1.14, hipZ: -0.05, lean: 0.62, nod: 0, dy: 1.42, dz: 1.36, dpitch: -0.08 })],
   [0.86, RAISED, slowOut],
-  [1.06, pose(RAISED, { hipY: 1.67, hipZ: -0.24, lean: -0.34, dy: 3.42, dz: 0.68, dpitch: -0.27 })],
+  [1.06, pose(RAISED, { hipY: 1.67, hipZ: -0.24, lean: -0.34, dy: 3.5, dz: 0.66, dpitch: -0.34 })],
   [1.2, KNOCKED, slowIn],
-  [1.28, pose(KNOCKED, { hipY: 1.08, dy: 1.62, lean: 0.68 }), slowOut],
+  [1.28, pose(KNOCKED, { hipY: 1.08, dy: 1.32, lean: 0.68 }), slowOut],
   [1.44, pose(KNOCKED, { hipY: 0.94, lean: 0.8, nod: 0.42 })],
   [1.9, pose(KNOCKED, { hipY: 1.02, lean: 0.72, nod: 0.34 })],
   [2.5, REST],
@@ -96,10 +96,11 @@ const TO = v()
 
 export const bull: Look<(typeof JOINTS)[number]> = {
   name: 'The Gatebull',
+  size: 1.16,
   joints: JOINTS,
   limbs: ['thighR', 'thighL', 'shinR', 'shinL', 'upperR', 'upperL', 'foreR', 'foreL'],
   // `body` is the hide, `cloth` the mane, `trim` iron, `alloy` the door's bronze, `glass` its old wood, `bone` horn and hoof.
-  colors: { body: '#2b211f', cloth: '#120d10', trim: '#3f3d45', edge: '#6a6670', alloy: '#3f8f7c', glass: '#17302e', bone: '#c9b48c', glow: '#c9f27a', aura: '#c9f27a' },
+  colors: { body: '#3a2a25', cloth: '#140f12', trim: '#3f3d45', edge: '#6a6670', alloy: '#2b2a30', glass: '#2f7565', bone: '#c9b48c', glow: '#c9f27a', aura: '#c9f27a' },
   finish: { glass: 'matte', bone: 'matte', cloth: 'matte', body: 'matte' },
   rest: REST,
   stride: 3.6,

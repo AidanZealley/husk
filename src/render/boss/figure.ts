@@ -46,6 +46,7 @@ export type Joints<N extends string> = Record<N, THREE.Group>
 export type Walk = { time: number; cycle: number; amount: number }
 export type Look<N extends string = string> = {
   name: string
+  size: number
   /** Every joint. Limbs run along +Z, as the hero's do, so `forge` builds them hanging down. */
   joints: readonly N[]
   limbs: readonly N[]
@@ -113,6 +114,7 @@ export class Figure {
   place(x: number, z: number, facing: number) {
     this.root.position.set(x, 0, z)
     this.root.rotation.y = facing
+    this.root.scale.setScalar(this.look.size)
     this.look.solve(this.now, this.joints)
     this.lights.uGlow.value = this.now.heat
   }

@@ -39,6 +39,7 @@ class Hall {
           o.getMatrixAt(i, M)
           const [x, y, z] = M.elements.slice(12)
           if (Math.hypot(x, z) < 3.3 && y > 0.12) o.setMatrixAt(i, none)
+          o.instanceMatrix.needsUpdate = true
         }
       if (near && (o instanceof THREE.PointLight || o.geometry?.type === 'PlaneGeometry') && o.position.y > 1) o.position.set(bx, o.position.y + (o.isLight ? 0.6 : -1.7), bz)
     }

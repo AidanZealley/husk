@@ -1,10 +1,12 @@
 import { bull } from './bull'
+import { ferryman } from './ferryman'
 import type { AttackId, Look } from './figure'
+import { knocker } from './knocker'
 
 export { Figure, outline } from './figure'
 
 /** The three looks for the Doorkeeper, to choose from. */
-export const LOOKS = { A: bull } as Record<'A' | 'B' | 'C', Look>
+export const LOOKS: Record<'A' | 'B' | 'C', Look> = { A: bull, B: knocker, C: ferryman }
 
 /**
  * The same three attacks for every look. Times are in seconds from the start of the attack, distances in metres.
