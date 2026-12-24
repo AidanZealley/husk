@@ -25,24 +25,30 @@ Times are in seconds from the start of the warning, before the `warning` slider 
 
 ## State model
 
-Problem class: one enemy with several attacks. Pattern: the **state machine every enemy already has**, with the attack as part of the state. The boss is a `Foe` in `run.foes`, so blows, shots, pauses, finds, groups and doors treat it as they treat anyone. No second list, no boss object beside the run, and no flags.
+Problem class: one enemy with several attacks, in two stages. Pattern: the **state machine every enemy already has**, with the attack as part of the state, and tables of data for what each attack is and what can follow it. The boss is a `Foe` in `run.foes`, so blows, shots, pauses, finds, groups and doors treat it as they treat anyone. No boss object beside the run, and no flags.
 
 `foe.action` is one value:
 
 | State | What it is | Ends when |
 | --- | --- | --- |
-| `move` | **Choosing.** Walks at its hero and rests. Holds `last`, the attack it follows | It has rested, sees its hero and an attack fits |
-| `windup` + `attack` | **Warning.** Follows its hero, then holds still for the last stretch | The time is up |
-| `strike` + `attack` | **Landing.** The only state that hurts anyone | The time is up, or a charge hits a wall |
+| `move` | **Choosing.** Walks at its hero and rests. Holds `last`, the attack it did last | It has rested, sees its hero and a move fits. Or at once, when it is time to break the door |
+| `windup` + `attack` + `then` | **Warning.** Follows its hero, then holds still for the last stretch. `then` is what is still to come of this move | The time is up |
+| `strike` + `attack` + `then` | **Landing** | The time is up, or a charge hits a wall. Goes straight on to the warning of the next in `then`, if there is one |
 | `stuck` + `attack` | **Stuck.** Cannot move, turn or guard, and takes double harm | `time` is up |
-| `recover` + `attack` | Gets the door back in hand | The time is up |
+| `recover` + `attack` | Gets itself back in hand, and is open | The time is up |
 | `dying` | No health left. Can neither hurt nor be hurt, and still blocks | 1.9 s, and then it is gone from the run |
+
+`foe.stage` is 1 or 2, and only a boss has one. It is stored and not worked out from its health, because the two part ways for a while: health passes half in the middle of an opening, and the door breaks when that opening is over.
+
+`run.shocks` are the shockwaves on the floor. They are in the run and not in the boss's action, because one is still rolling when the boss has gone on to something else.
 
 | State | Only writer | Readers |
 | --- | --- | --- |
 | `foe.action` | `moveFoes` in `horde.ts` moves it on, and `hurtFoe` in `harm.ts` starts `dying`. The same two as for every enemy | Harm, renderer, sound, bots |
+| `foe.stage` | `moveFoes`, at the instant `shatter` lands | `specOf` (guard, pace, numbers), `nextMove` (what it can do), `BossView` (door or post) |
+| `run.shocks` | `src/sim/shocks.ts`: `loose` starts them as an attack lands, `moveShocks` rolls them on and ends them | The renderer, bots |
 | `foe.quarry`: whom it is after | `moveFoes` | Its own turn |
-| `foe.hp` | `wound` in `harm.ts` | Health bar |
+| `foe.hp` | `wound` in `harm.ts` | Health bar, and when the door breaks |
 | Its group: asleep, awake or clear | `moveGroups`, and `startBossAgain` when everyone fell | Doors, finds, the fight |
 | Heroes being pushed out of its body | `keepOut` in `step.ts`, once a step, after everything has moved | None |
 | How far the view has gone over to it, and its lean | `Framing` in `src/render/framing.ts`, one for each stage and a new one for each run | `Stage.draw` |
@@ -50,20 +56,26 @@ Problem class: one enemy with several attacks. Pattern: the **state machine ever
 
 Worked out when asked, never stored:
 
-- The numbers of the attack in hand: `specOf(foe)`. Everything that reads an enemy's numbers (the warning on the floor, the blow, dodging bots) is right for the boss without asking which attack it is.
-- Where a blow falls: `middleOf(foe)`. It is ahead of the body for the wedge, and the body itself for everything else.
-- Whether its front is up (`guarding`), what blocks heroes (`bodyOf`: its body, and the door while it is wedged in the floor), and whether the way out is open.
+- The numbers of the attack in hand: `specOf(foe)`. Everything that reads an enemy's numbers (the warning on the floor, the blow, dodging bots) is right for the boss without asking which attack or stage it is.
+- Where a blow falls: `middleOf(foe)`. It is ahead of the body for the wedge and the quake, and the body itself for everything else.
+- Whether its front is up (`guarding`), what blocks heroes (`bodyOf`: its body, and whatever is wedged in the floor), and whether the way out is open.
+- Where the gaps in a shockwave are, and whether it is over somebody (`covers`).
 
 What must always hold:
 
-1. What is red is what hurts. The warning, the blow and the bots' idea of it come from the same numbers, and nothing hurts outside `strike`.
-2. A warning stops moving before it lands, for at least the last 0.27 s.
-3. It is stuck, or open, after every attack. Being stuck always ends by itself.
-4. Nobody is hurt by it once its health is gone, and it takes no more harm.
-5. No hero who stands is left inside its body or the wedged door, and none is ever pushed into a wall.
+1. What is red is what hurts. The warning, the blow and the bots' idea of it come from the same numbers. The only two things that hurt are a `strike` and a shockwave, and a shockwave is red for as long as it does.
+2. A warning stops moving before it lands, for at least the last 0.25 s. That goes for each attack of a chain.
+3. It is stuck, or open, after every move, however many attacks the move had. Being stuck always ends by itself.
+4. Nobody is hurt by it once its health is gone, not even by a shockwave that was already rolling, and it takes no more harm.
+5. No hero who stands is left inside its body or whatever is wedged in the floor, and none is ever pushed into a wall.
 6. The way out opens when it is gone, because its group is then clear. There is no other rule for it.
 7. Nothing asks how many heroes there are.
 8. A crowd never makes two of it: a partner doubles its health (as for elites) and not its number.
+9. **It goes from stage 1 to 2 once, and never back.** The only way is `shatter`, which it can only begin from `move`, in stage 1, at half health or less. So it never happens while it is stuck, or in the middle of a chain: whoever earned an opening gets all of it. Nothing else can be begun while it is due.
+10. A lost fight is a new boss, so it starts whole and in stage 1, with no shockwaves.
+11. Each attack belongs to one stage, so nothing is ever drawn with a door that is gone.
+
+Decided: harm is never held back. Someone who could take the second half of its health in one opening would beat it in stage 1. Nobody can yet.
 
 ## Around the fight
 
