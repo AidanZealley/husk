@@ -3,7 +3,7 @@ import { ATTACKS, BOSS, isBoss, specOf } from '../../sim/foes'
 import { asleep } from '../../sim/horde'
 import { wrap } from '../../sim/math'
 import type { AttackId, Foe, Run } from '../../sim/run'
-import type { Moment } from '../crowd'
+import type { CrowdMoment } from '../crowd'
 import { clamp01, mix, smooth } from '../rig'
 import { type Beat, Figure, playTrack, type Stance, STILL } from './figure'
 import { SHOWN } from './index'
@@ -34,7 +34,7 @@ export class BossView {
   private burnt = 0
   private want: Stance = { ...STILL }
 
-  constructor(scene: THREE.Scene, private tell: (m: Moment) => void) {
+  constructor(scene: THREE.Scene, private tell: (m: CrowdMoment) => void) {
     this.figure = new Figure(SHOWN).addTo(scene)
     // In view for the first frame, which compiles every shader.
     this.figure.place(0, 0, 0)
@@ -97,6 +97,9 @@ export class BossView {
       for (const n of KEYS) this.carry[n] = figure.now[n] - want[n]
       this.fade = FADE
     }
+    const say = (type: CrowdMoment['type']) => this.tell({ type, x: f.x, z: f.z, dx: 0, dz: 0 })
+    if (doing !== this.doing && kind === 'dying') say('felled')
+    else if (this.doing.startsWith('stuck') && kind !== 'stuck') say('loosed')
     this.doing = doing
     this.fade = Math.max(0, this.fade - dt)
     const left = smooth(this.fade / FADE)

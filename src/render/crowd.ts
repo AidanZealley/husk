@@ -23,8 +23,10 @@ const KINDS = Object.keys(FOES) as CommonKind[]
 const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
 
-/** Something the crowd did that deserves an effect. The stage decides what each looks like. */
-export type Moment = { type: 'step' | 'land' | 'erupt'; x: number; z: number; dx: number; dz: number }
+/** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
+export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed'; x: number; z: number; dx: number; dz: number }
+/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, `smith` is the hammer on the anvil, and gear is `forged` when it is made better. */
+export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {
@@ -70,7 +72,7 @@ export class Crowd {
   private crowns: THREE.InstancedMesh
   private bars: THREE.InstancedMesh
 
-  constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: Moment) => void, heroes = 1) {
+  constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: CrowdMoment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
     const own = new THREE.Color(look.color)
     const hue = glsl(own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)))

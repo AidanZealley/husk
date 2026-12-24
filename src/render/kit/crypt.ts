@@ -5,7 +5,7 @@ import { candles } from '../foes/dress'
 import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
-import { PLAY_HEIGHT, UNREFLECTED } from '../pipeline'
+import { UNREFLECTED } from '../pipeline'
 import { lightOf, PitMark } from '../pit'
 import { Fog } from '../fog'
 import type { World } from '../worlds'
@@ -145,13 +145,13 @@ export const crypt: World = {
     let near: Patch[] = []
     let all: Patch[] = []
     let shafts: Beam[] = []
-    /** Where the view was when pieces were last copied. */
+    /** Where the view was when pieces were last copied, and in `y` how much it showed. */
     const filled = new THREE.Vector3(Infinity, 0, 0)
-    function fill(focus: THREE.Vector3) {
-      if (Math.abs(focus.x - filled.x) + Math.abs(focus.z - filled.z) < 1.5) return
-      filled.copy(focus)
+    function fill(focus: THREE.Vector3, height: number) {
+      if (Math.abs(focus.x - filled.x) + Math.abs(focus.z - filled.z) + Math.abs(height - filled.y) * 2 < 1.5) return
+      filled.set(focus.x, height, focus.z)
       // Half the width of the view, and room for shadows that fall into it.
-      const side = Math.min(WIDEST, (PLAY_HEIGHT / 2) * (innerWidth / innerHeight) + 3)
+      const side = Math.min(WIDEST, (height / 2) * (innerWidth / innerHeight) + 3)
       const now = all.filter((p) => isNear(p, focus, side))
       if (now.length === near.length && now.every((p, i) => p === near[i])) return
       near = now
@@ -207,9 +207,9 @@ export const crypt: World = {
           }
           for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
         },
-        follow(run, focus, dt) {
+        follow(run, focus, dt, height) {
           fog.follow(run.heroes, dt)
-          fill(focus)
+          fill(focus, height)
           const way = run.area.pit
           pit.draw(run, !!way && fog.shows(way))
           const light = way && lightOf(run)

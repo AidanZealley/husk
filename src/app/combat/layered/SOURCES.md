@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3` is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 December 2026. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 December 2026. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -13,6 +13,16 @@ Every recording on `tape.mp3` is CC0: free for any use, no credit required. The 
 | `clips/bones-rattle` | [Bones rattle](https://opengameart.org/content/bones-rattle) | congusbongus |
 | `clips/medieval` | [Medieval sound effects, Weapon impacts](https://opengameart.org/content/medieval-sound-effects-weapon-impacts) | Still North Media, sent in by MedicineStorm |
 | `clips/firearms` | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Still North Media, sent in by bart |
+| `clips/mud` | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck |
+| `clips2/fantozzi` | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi, sent in by qubodup |
+| `clips2/stonedoor` | [Stone Door](https://opengameart.org/content/stone-door) | bonebrah |
+| `clips2/anvil` | [Hammer on Anvil](https://opengameart.org/content/hammer-on-anvil) | themightyglider, from a recording by Duasun |
+| `clips2/smith` | [Blacksmith's Hammer](https://opengameart.org/content/blacksmiths-hammer) | vishwajai |
+| `clips2/cc0sfx2` | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck |
+| `clips2/wind1` | [wind1](https://opengameart.org/content/wind1) | Luke.RUSTLTD, made in Pure Data after a tutorial by Andy Farnell |
+| `clips2/mildwind` | [Mild Wind Background Noise](https://opengameart.org/content/mild-wind-background-noise) | Bashar3A |
+| `clips2/fire` | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev |
+| `clips2/dungeon` | [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |
@@ -20,6 +30,7 @@ Every recording on `tape.mp3` is CC0: free for any use, no credit required. The 
 | `cc0/sfx100` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck |
 | `cc0/rpg80` | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck |
 | `cc0/creatures` | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck |
+| `cc0/cannon` | [Cannon Fire](https://opengameart.org/content/cannon-fire) | Thimras |
 | `cc0/bangs` | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck |
 
 The two echoes, `open` and `deep`, are not recordings. `tools/tape.mjs` makes them.

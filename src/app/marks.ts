@@ -22,7 +22,7 @@ export class Marks {
       mark.hidden = !on || isOver(run) || h.action.kind === 'dead' || (i === this.me && !down)
       if (mark.hidden) return
       const [x, y] = this.pipe.locate(h.x, h.z, stage.focus)
-      const top = y - innerHeight * (down ? LYING : STANDING)
+      const top = y - this.pipe.rise(down ? LYING : STANDING)
       const at = { x: Math.max(EDGE.x, Math.min(innerWidth - EDGE.x, x)), y: Math.max(EDGE.top, Math.min(innerHeight - EDGE.bottom, top)) }
       const away = x < 0 || x > innerWidth || y < 0 || top > innerHeight
       const [words, time, bar] = [mark.querySelector('p')!, mark.querySelector('strong')!, mark.querySelector('i')!]

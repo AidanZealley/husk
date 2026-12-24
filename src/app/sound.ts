@@ -1,29 +1,32 @@
 import type { Moment } from '../render/crowd'
 import type { RunEvent } from '../sim/run'
+import { Ambience } from './ambience'
 import { Combat, roof, sideOf, type StyleId, STYLES } from './combat'
 import { voiceOf } from './combat/cues'
-import type { Fighter, Place } from './combat/style'
+import { isHeard } from './combat/gather'
+import type { Place, Scene } from './combat/style'
 
 /** How combat sounds: as it did, or one of the directions to choose between. */
 export type CombatSound = 'now' | StyleId
 
-/** Everything here is made by code. Only layered combat has a file to load. */
+/** Everything here is made by code. Only layered combat and the ambience have files to load. */
 export class Sound {
   private ctx?: AudioContext
   private out!: GainNode
   /** The drone goes through this, so that heavy blows can push it down. */
   private bed!: GainNode
+  private ambience?: Ambience
   /** Where the new combat comes out. It does not share the squash below with the drone. */
   private front!: GainNode
   /** The styles asked for so far. Until the chosen one is ready, combat sounds as it did. */
   private styles = new Map<StyleId, { ready?: Combat }>()
-  /** Where the hero is, which decides the echo. */
-  private place: Place = 'deep'
+  /** Where the hero is, which decides the echo and the footsteps. */
+  private place: Place = { hall: 'deep', floor: 'stone', bed: 'deep' }
   /** Where the sounds below go: `out`, or a place to the left or right on the way there. */
   private to!: AudioNode
   private noise!: AudioBuffer
   private last = new Map<string, number>()
-  constructor(private volume: number, private combat: CombatSound = 'now') {}
+  constructor(private volume: number, private combat: CombatSound = 'now', private air = 0) {}
 
   /** Browsers only allow audio after a click or key press. */
   start() {
@@ -52,7 +55,8 @@ export class Sound {
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     this.drone()
-    return this.setCombat(this.combat)
+    this.ambience = new Ambience(c, this.bed, this.air)
+    return Promise.all([this.setCombat(this.combat), this.ambience.enter(this.place.bed)])
   }
 
   /** Makes a style ready the first time it is chosen, which takes about a second, away from the page's own thread. */
@@ -74,16 +78,24 @@ export class Sound {
   enter(place: Place) {
     this.place = place
     for (const { ready } of this.styles.values()) ready?.enter(place)
+    void this.ambience?.enter(place.bed)
   }
 
-  /** Carries on once the browser allows it, if it did not at the start. */
+  /** Carries on once the browser allows it, if it did not at the start. An iPhone also interrupts sound for a call or another app, which is a state of its own. */
   wake() {
-    if (this.ctx?.state === 'suspended') void this.ctx.resume()
+    // Refused while a call goes on. The next press asks again.
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
   }
 
   setVolume(v: number) {
     this.volume = v
     if (this.ctx) for (const g of [this.out, this.front]) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
+  }
+
+  /** The bed of the place alone. The drone stays as it is. */
+  setAmbience(v: number) {
+    this.air = v
+    this.ambience?.setLevel(v)
   }
 
   private drone() {
@@ -157,11 +169,13 @@ export class Sound {
   }
 
   /** Moments come from the enemies' bodies, so a footstep or a blast is heard when it is seen. */
-  play(events: (RunEvent | Moment)[], hero: Fighter) {
+  play(events: (RunEvent | Moment)[], scene: Scene) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const style = this.combat === 'now' ? undefined : this.styles.get(this.combat)?.ready
-    for (const e of style ? style.play(events, hero) : events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${voiceOf(e)}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
+    const heard = events.filter((e) => isHeard(e, scene.ears))
+    for (const e of style ? style.play(heard, scene) : heard) {
+      // Back on their feet is as good as healed, and a fall sounds the same however it ends.
+      const name = e.type === 'forged' ? 'prize-drop' : e.type === 'up' ? 'heal' : e.type === 'down' || e.type === 'lost' ? 'dead' : e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
@@ -174,7 +188,7 @@ export class Sound {
         const side = this.ctx.createStereoPanner()
         // In stereo already, or the middle would come out quieter than it went in.
         side.channelCountMode = 'explicit'
-        side.pan.value = sideOf(e, hero) * 0.75
+        side.pan.value = sideOf(e, scene.heroes[scene.ears]) * 0.75
         lift.connect(side).connect(this.front)
         this.to = lift
       }

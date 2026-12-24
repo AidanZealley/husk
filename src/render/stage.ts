@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
+import { isCamp, PEOPLE } from '../sim/camp'
 import { ATTACKS, isBoss, specOf } from '../sim/foes'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
@@ -8,14 +9,16 @@ import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { SHOWN } from './boss'
 import { BossView } from './boss/view'
-import { Crowd, type Moment } from './crowd'
+import { rang } from './camp'
+import { Crowd, type CrowdMoment, type Moment } from './crowd'
 import { Finds, FOUND } from './finds'
 import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Fired, Flights } from './flights'
-import { type Pipeline, PLAY_HEIGHT } from './pipeline'
+import type { Pipeline } from './pipeline'
+import { Framing } from './framing'
 import { mix } from './rig'
 import { lit, newLit } from './temper'
 import { Sight } from './sight'
@@ -71,6 +74,7 @@ export class Stage {
   private players: Player[]
   private crowd: Crowd
   private boss: BossView
+  private framing = new Framing()
   private bolts: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
@@ -187,6 +191,7 @@ export class Stage {
     if (!this.built.shift) return
     this.built.shift.enter(area)
     this.focus.set(hero.x, 0, hero.z)
+    this.framing = new Framing()
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
     this.flights.clear()
   }
@@ -216,7 +221,7 @@ export class Stage {
   }
 
   /** Effects for what enemies' bodies do on their own, between the simulation's events. */
-  private moment(m: Moment) {
+  private moment(m: CrowdMoment) {
     this.tell(m)
     this.loud = this.nearby(m) ? 1 : 0
     const { foe, dust } = this.world
@@ -457,6 +462,7 @@ export class Stage {
       }
       p.view.wear(look, arms, opts.build)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
+      if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z })
     })
     this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
 
@@ -474,7 +480,7 @@ export class Stage {
     this.flash.intensity *= Math.exp(-dt * 16)
 
     const { shift } = this.built
-    shift?.follow(run, this.focus, dt)
+    shift?.follow(run, this.focus, dt, this.pipe.view)
     const [w, h] = this.pipe.extent
     this.crowd.draw(run, this.time, dt, opts.tune.warning, this.shows, (f) => {
       const [x, z] = [f.x - this.focus.x, f.z - this.focus.z]
@@ -515,14 +521,17 @@ export class Stage {
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     this.built.tick(this.time)
+    if (isCamp(run.area) && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...PEOPLE.find(({ id }) => id === 'smith')!.at })
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
     const seen = this.seen(run)
     const lead = new THREE.Vector3(seen.x, 0, seen.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
+    const [wide, high] = this.pipe.extent
+    const tall = opts.view?.height ?? this.framing.frame(run, hero, lead, wide / high, opts.tune.bossView, dt)
     const ease = 1 - Math.exp(-dt * 7)
     this.focus.lerp(opts.view?.at ?? lead, ease)
-    const height = mix(this.pipe.view, opts.view?.height ?? PLAY_HEIGHT, ease)
-    if (height !== this.pipe.view) this.pipe.zoom(Math.abs(height - (opts.view?.height ?? PLAY_HEIGHT)) < 0.01 ? (opts.view?.height ?? PLAY_HEIGHT) : height)
+    const height = mix(this.pipe.view, tall, ease)
+    if (height !== this.pipe.view) this.pipe.zoom(Math.abs(height - tall) < 0.01 ? tall : height)
     this.shake = Math.max(0, this.shake - dt * 1.1)
     const settle = Math.exp(-dt * 11)
     this.kick.x *= settle
