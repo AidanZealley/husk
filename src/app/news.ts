@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The heavy sword has a new way of its own. It rests on your shoulder, every blow is thrown with the whole body, and it drags you along after it.',
   'Your hero stands upright now, at ease with the sword low. How far down it points is Sword at rest, in the options. Your gun is the right way up in your hand now, and shots leave from the end of its barrel.',
   'The Doorkeeper is real. It waits by the way out of the zone and of the rooms, carrying the door as a shield, and wakes once its crowd is beaten. Red shows where each of its three attacks lands. Get out of it, then strike while the door is up or stuck in the floor.',
   'A ram that charges into a wall or a pillar gets stuck there, and takes twice the harm until it comes loose. So stand in front of something hard, and step aside.',

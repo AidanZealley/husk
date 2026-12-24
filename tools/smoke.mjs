@@ -251,7 +251,7 @@ async function finds() {
   await get(() => {
     const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
-    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
   })
   await get(() => tap(8))
   await get(() => tap(0))
@@ -503,8 +503,12 @@ async function boss() {
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
     const [h] = husk.run().heroes, f = husk.run().foes[0]
     Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    // It wakes in the simulation, however few pictures there are.
+    husk.advance(24)
   })
-  await page.waitForSelector('#elites .boss')
+  ok('it wakes when a hero comes near', await get(() => husk.run().groups[husk.run().foes[0].group].kind === 'awake'))
+  // Its bar comes with the next picture. Every page here is making its shaders at once, so on a busy machine that can take a while.
+  await page.waitForSelector('#elites .boss', { timeout: 60_000 })
   await page.waitForTimeout(500)
   await shot('awake')
   ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === 'The Doorkeeper' && (await page.textContent('#banner')) === 'The Doorkeeper')
@@ -662,7 +666,7 @@ async function camp() {
   await get(() => {
     window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
-    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
     pad.axes = [0.64, 0.7, 0, 0]
   })
   await page.waitForFunction(() => /wares/.test(document.querySelector('#talk').textContent) && !document.querySelector('#talk').hidden)
