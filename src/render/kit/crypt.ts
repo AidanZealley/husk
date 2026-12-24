@@ -3,49 +3,22 @@ import { isOpen, type Plan } from '../../sim/area'
 import { candles } from '../foes/dress'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
-import { UNREFLECTED } from '../pipeline'
+import { PLAY_HEIGHT, UNREFLECTED } from '../pipeline'
 import { Sight } from '../sight'
 import type { World } from '../worlds'
 import { type Beam, type Layer, LAYERS } from './kit'
 import { Lamps } from './lamps'
 import { lay } from './lay'
+import { isNear, MOST, type Patch, patches, WIDEST } from './patches'
 
 /**
  * The Crypt, in the shape of any drawn area. `lay` says where every piece is, and this draws the ones near the view. All meshes and
  * materials are made once. Moving about and entering an area only refill them, so neither ever compiles a shader.
  */
 
-/** Pieces are kept in square patches of this many metres, and whole patches come and go. */
-const PATCH = 6
-/** How far from the middle of the view pieces are drawn: to either side, away from the camera, and toward it, where tall things reach up into view. */
-const [SIDE, BACK, FRONT] = [17, 17, 21]
-/** Most pieces of each layer near the view at once. `test/kit.test.ts` walks every area to check. */
-export const MOST: Record<Layer, number> = { wall: 1100, stone: 420, slab: 1500, glow: 240 }
 const [MOST_FIRES, MOST_BEAMS] = [48, 16]
 const MOONSHINE = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
-
-type Patch = { x: number; z: number; at: Record<Layer, Float32Array>; color: Record<Layer, Float32Array> }
-
-/** Sorts pieces into patches, ready to be copied. */
-export function patches(pieces: ReturnType<typeof lay>['pieces']): Patch[] {
-  const sorted = new Map<string, typeof pieces>()
-  for (const p of pieces) {
-    const key = [p.at.elements[12], p.at.elements[14]].map((v) => Math.floor(v / PATCH)).join()
-    if (!sorted.has(key)) sorted.set(key, [])
-    sorted.get(key)!.push(p)
-  }
-  return [...sorted].map(([key, all]) => {
-    const [x, z] = key.split(',').map((v) => (Number(v) + 0.5) * PATCH)
-    const each = (f: (own: typeof pieces) => number[]) => Object.fromEntries(LAYERS.map((l) => [l, new Float32Array(f(all.filter((p) => p.layer === l)))])) as Record<Layer, Float32Array>
-    return { x, z, at: each((own) => own.flatMap((p) => p.at.elements)), color: each((own) => own.flatMap((p) => p.color.toArray())) }
-  })
-}
-export function isNear(p: { x: number; z: number }, focus: { x: number; z: number }) {
-  const [x, z] = [p.x - focus.x, p.z - focus.z]
-  const [r, d] = [(x - z) * Math.SQRT1_2, -(x + z) * Math.SQRT1_2]
-  return Math.abs(r) < SIDE + PATCH / 2 && d < BACK + PATCH / 2 && d > -FRONT - PATCH / 2
-}
 
 /** A box without the three sides the camera never sees, which halves what every pass has to draw. */
 function openBox() {
@@ -101,7 +74,7 @@ export const crypt: World = {
     const meshes: Record<Layer, THREE.InstancedMesh> = {
       wall: pool(box, toon({ grime: 0.45, ...unseen }, sight.uniforms), MOST.wall),
       stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen }, sight.uniforms), MOST.stone),
-      slab: pool(box, toon({ grime: 0.5, ...unseen, albedo: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.018) c*=.5;' }, sight.uniforms), MOST.slab),
+      slab: pool(box, toon({ grime: 0.5, ...unseen, albedo: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6;' }, sight.uniforms), MOST.slab),
       // Lights show faintly before the place they are in has been seen, which is what draws the player on.
       glow: pool(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
         uniforms: { ...sight.uniforms, uTime: shared.uTime },
@@ -121,7 +94,7 @@ export const crypt: World = {
       fragmentShader: `varying vec2 vUv; varying vec3 vC; varying float vS; uniform float uTime; ${NOISE} void main(){
         float t=uTime+vS; vec2 p=vec2(vUv.x*2.-1.,vUv.y); p.x+=(vn(vec2(p.y*3.-t*3.2,t*.7))-.5)*p.y*1.5;
         float f=(1.-p.y)*sqrt(max(p.y,0.))*1.9*(.75+.5*vn(vec2(t*2.,p.y*4.-t*4.)))-abs(p.x); if(f<0.) discard;
-        gl_FragColor=vec4(f>.42?vec3(2.6,2.3,1.5):f>.2?vC*2.4:vC*vC*1.7,1.); }`,
+        gl_FragColor=vec4(f>.42?vec3(2.6,1.75,.9):f>.2?vC*2.4:vC*vC*1.7,1.); }`,
     }), MOST_FIRES)
     const pools = pool(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), additive(
       'void main(){ float r=length(vP.xz); gl_FragColor=vec4(vI,(1.-r)*(1.-r)*(.9+.1*sin(uTime*9.+vI.x*40.))); }'), MOST_FIRES)
@@ -137,7 +110,9 @@ export const crypt: World = {
     function fill(focus: THREE.Vector3) {
       if (Math.abs(focus.x - filled.x) + Math.abs(focus.z - filled.z) < 1.5) return
       filled.copy(focus)
-      const now = all.filter((p) => isNear(p, focus))
+      // Half the width of the view, and room for shadows that fall into it.
+      const side = Math.min(WIDEST, (PLAY_HEIGHT / 2) * (innerWidth / innerHeight) + 3)
+      const now = all.filter((p) => isNear(p, focus, side))
       if (now.length === near.length && now.every((p, i) => p === near[i])) return
       near = now
       for (const l of LAYERS) {
@@ -181,7 +156,7 @@ export const crypt: World = {
             }
             const r = f.great ? 6.5 : 3.6
             pools.setMatrixAt(pools.count, M.makeScale(r, 1, r).setPosition(f.x + 0.6, 0.1, f.z + 0.6))
-            pools.setColorAt(pools.count++, C.set(f.color).multiplyScalar(f.great ? 0.3 : 0.22))
+            pools.setColorAt(pools.count++, C.set(f.color).multiplyScalar(f.great ? 0.16 : 0.13))
           }
           for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
         },

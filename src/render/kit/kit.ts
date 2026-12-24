@@ -37,7 +37,7 @@ export class Kit {
   }
 
   /** A box around its middle. Upright ones are cut down to the room there is. Returns whether anything was placed. */
-  put(layer: Layer, x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], vary = 0.2): boolean {
+  put(layer: Layer, x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], vary = 0.28): boolean {
     Q.setFromEuler(E.set(turn[0], turn[1], turn[2], 'YXZ'))
     const upright = !turn[0] && !turn[2]
     let least = Infinity
@@ -68,9 +68,9 @@ export class Kit {
 
   /** Whether a point is further out over floor than stone may lean. */
   overFloor(x: number, z: number) {
-    const { isFloor } = this.land
     const s = SKIRT + 0.01
-    return isFloor(x, z) && isFloor(x - s, z) && isFloor(x + s, z) && isFloor(x, z - s) && isFloor(x, z + s)
+    for (const a of [0, -s, s]) for (const b of [0, -s, s]) if (!this.land.isFloor(x + a, z + b)) return false
+    return true
   }
 
   /** A light. Its colour goes above 1, which is what makes it glow. */

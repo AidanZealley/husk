@@ -42,7 +42,7 @@ export class Lamps {
     this.share(this.great, this.fires.great, focus, FAR + 8, time)
     this.share(this.small, this.fires.small, focus, FAR, time)
     this.carried.position.set(hero.x + 0.5, 2.6, hero.z + 0.5)
-    this.carried.intensity = 13
+    this.carried.intensity = 8
   }
 
   private share(lamps: THREE.PointLight[], fires: Fire[], focus: Vec, far: number, time: number) {
@@ -53,7 +53,8 @@ export class Lamps {
       l.intensity = 0
       if (!at || at.d >= next) return
       const { f, i, d } = at
-      l.position.set(f.x + 0.25, f.y + f.size * 0.9, f.z + 0.25)
+      // Out in front of the flame, so the stone it stands on is not burnt white.
+      l.position.set(f.x + f.size * 0.7, f.y + f.size * 1.3, f.z + f.size * 0.7)
       l.color.set(f.color)
       l.intensity = f.power * THREE.MathUtils.smoothstep(next - d, 0, 3) * (0.88 + 0.1 * Math.sin(time * 9 + i * 3) + 0.08 * Math.sin(time * 23 + i))
     })

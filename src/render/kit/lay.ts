@@ -9,19 +9,18 @@ type Places = {
   finished: [number, number, number, number][]
   /** Where the way on runs, from the start. Each place is one of the area's groups, by its place in the list. */
   road: number[]
-  colossus?: [number, number]
-  /** Wall cells to stand something against, and the way it faces. */
-  obelisks: { cell: [number, number]; out: 'x' | 'z' }[]
+  /** Wall cells to build something into, and the way it faces. Each stands between that cell and the next along the wall. */
+  gods: { cell: [number, number]; out: 'x' | 'z' }[]
   descents: { cell: [number, number]; out: 'x' | 'z'; grade: part.Grade }[]
 }
 
 export const PLACES: Record<string, Places> = {
   zone: {
     finished: [[37, 15, 57, 55], [15, 21, 37, 42]],
-    road: [2, 4, 6, 8, 10, 12, 19],
-    colossus: [43, 26],
-    obelisks: [{ cell: [46, 43], out: 'z' }],
-    descents: [{ cell: [40, 28], out: 'x', grade: 1 }],
+    road: [2, 4, 8, 10, 12, 19],
+    gods: [{ cell: [44, 25], out: 'z' }],
+    // The second and third stand in plain parts of the map, one on the safer way and one on the harder.
+    descents: [{ cell: [40, 28], out: 'x', grade: 1 }, { cell: [10, 28], out: 'z', grade: 2 }, { cell: [39, 6], out: 'x', grade: 3 }],
   },
 }
 
@@ -43,28 +42,23 @@ export function lay(area: Area): Kit {
   const take = (i: number, j: number) => taken.add(j * cols + i)
 
   // ---------------------------------------------------------------- landmarks
-  if (places.colossus) {
-    const [i, j] = places.colossus
-    const { x, z } = at(i, j)
-    part.colossus(kit, x - CELL / 2, z - CELL / 2)
-    for (let b = 1; b <= 4; b++) for (let a = 1; a <= 4; a++) take(i - a, j - b)
-    take(i, j - 1)
-    take(i - 1, j)
-  }
-  for (const { cell: [i, j], out } of places.obelisks) { part.obelisk(kit, face(i, j, out), 5.2); take(i, j) }
-  for (const { cell: [i, j], out, grade } of places.descents) {
+  /** The middle of `n` cells of wall, half before the seam after (i, j) and half behind it, now taken. */
+  const seam = ({ cell: [i, j], out }: Places['gods'][number], n: number) => {
+    for (let k = 1 - n / 2; k <= n / 2; k++) for (const back of [0, 1]) out === 'z' ? take(i + k, j - back) : take(i - back, j + k)
     const f = face(i, j, out)
-    // It stands between this cell and the next along the wall.
-    part.descent(kit, out === 'z' ? { ...f, x: f.x + CELL / 2 } : { ...f, z: f.z + CELL / 2 }, grade)
-    take(i, j)
-    if (out === 'z') take(i + 1, j); else take(i, j + 1)
+    return out === 'z' ? { ...f, x: f.x + CELL / 2 } : { ...f, z: f.z + CELL / 2 }
   }
+  for (const g of places.gods) part.colossus(kit, seam(g, 4))
+  for (const d of places.descents) part.descent(kit, seam(d, 2), d.grade)
   area.exits.forEach((exit, n) => {
     const i = Math.round(exit.at.x / CELL + cols / 2 - 0.5)
     const j = Math.round(exit.at.z / CELL + rows / 2 - 0.5)
-    if (floor(i, j - 1)) return
-    part.gate(kit, face(i, j - 1, 'z'), n)
-    for (const a of [-1, 0, 1]) for (const b of [1, 2]) take(i + a, j - b)
+    // Against the far wall behind it, which may be a few steps away.
+    for (let r = 1; r < 5; r++) if (!floor(i, j - r)) {
+      part.gate(kit, face(i, j - r, 'z'), n)
+      for (const a of [-1, 0, 1]) for (const b of [0, 1]) take(i + a, j - r - b)
+      break
+    }
   })
   for (const { at: f, i: n } of open) {
     const i = Math.floor(f.x / CELL + cols / 2)
@@ -79,7 +73,7 @@ export function lay(area: Area): Kit {
   const pierOf = new Map(land.piers.flatMap((p) => p.map((c) => [c, p] as const)))
   const hearths = new Set<number>()
   const beacons = new Set<number[]>()
-  const lit = kit.fires.filter((f) => f.power > 60).map(({ x, z }) => ({ x, z, great: true }))
+  const lit = kit.fires.map(({ x, z, great }) => ({ x, z, great: !!great }))
   const dark = (p: { x: number; z: number }, great: boolean) => lit.every((l) => Math.hypot(l.x - p.x, l.z - p.z) > (great && l.great ? 13 : 7))
   for (const c of land.spine) {
     const [i, j] = [c % cols, Math.floor(c / cols)]
@@ -136,9 +130,15 @@ export function lay(area: Area): Kit {
       if (hearths.has(cell)) { part.hearth(kit, f, height, odd); continue }
       part.wall(kit, f, height, odd)
       const lively = near(cell, paved, 4)
-      part.vein(kit, f, lively)
+      // Its amber beside a dungeon's own light would only muddy both.
+      if (![-1, 1].some((s) => taken.has(cell + s * (out === 'x' ? cols : 1)))) part.vein(kit, f, lively)
       if (along % 4 === 0) part.buttress(kit, f, height + 0.3)
-      else if (along % 8 === 2 && lively) part.banner(kit, f, 2.95)
+      else if (along % 4 === 2) {
+        const [di, dj] = out === 'x' ? [0, 1] : [1, 0]
+        const whole = [-1, 1].every((s) => { const n = cell + s * (di + dj * cols); return solid[n] && !taken.has(n) && !hearths.has(n) && (out === 'x' ? floor(i + 1, j + s) : floor(i + s, j + 1)) })
+        if (whole) part.bay(kit, f, height)
+        if (whole && along % 8 === 2 && lively) part.banner(kit, f, 2.3)
+      }
       else if (kit.random() < 0.4) part.rubble(kit, f)
       if (near(cell, trail, 3) && kit.random() < 0.6) part.candles(kit, f.x + (out === 'x' ? 0.12 : 0), f.z + (out === 'z' ? 0.12 : 0), 3, 0, out === 'x' ? 0.2 : 0.2)
     }

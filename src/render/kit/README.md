@@ -11,7 +11,8 @@ where each stage only reads the one before it: the simulation's `Plan` → facts
 | What the parts look like (wall, ledge, pier, hearth, statue, gate...) | `parts.ts` | `lay.ts` |
 | Which part goes in which cell, and what is chosen by hand for one area (`PLACES`) | `lay.ts` | `crypt.ts` |
 | What has been seen, and the dark over the rest | `../sight.ts`, shared with the grey world | Materials, crowd |
-| Meshes, materials, colours, and which pieces are near enough to draw | `crypt.ts` | The stage |
+| Which pieces are near enough to draw | `patches.ts` | `crypt.ts` |
+| Meshes, materials and colours | `crypt.ts` | The stage |
 | The moving lights | `lamps.ts` | The renderer |
 
 Must always hold, and `test/kit.test.ts` checks the first two on the finished pieces:

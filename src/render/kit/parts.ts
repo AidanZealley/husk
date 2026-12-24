@@ -3,7 +3,7 @@ import type { Kit, Layer, Turn } from './kit.ts'
 
 /** The parts themselves. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
 
-const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#9b8a9c', road: '#a4949f', slab: '#5b4f6e', earth: '#4a3f5c' }
+const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#8a8180', road: '#7d776c', slab: '#554a68', earth: '#453b58' }
 const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
 const WAX = '#e6d2ac'
 export const AMBER = '#ffa23a'
@@ -33,11 +33,11 @@ export function wall(kit: Kit, f: Face, height: number, odd: boolean, from = 0) 
   if (!from) on(kit, 'wall', f, 0, 0.24, -0.68, CELL, 0.48, CELL * 0.98 + 0.14, STONE.trim)
   let [y, row] = [from || 0.48, 0]
   while (y < height - 0.2) {
-    const h = Math.min(0.95, height - y)
+    const h = Math.min(0.8, height - y)
     const top = y + h > height - 0.25
     // A worn top loses stones.
-    if ((row++ % 2 === 0) !== odd) { if (!top || kit.random() < 0.75) on(kit, 'wall', f, 0, y + h / 2, -0.74 + (kit.random() - 0.5) * 0.07, CELL, h, CELL, STONE.wall) }
-    else for (const s of [-1, 1]) if (!top || kit.random() < 0.65) on(kit, 'wall', f, s * CELL * 0.25, y + h / 2, -0.74 + (kit.random() - 0.5) * 0.09, CELL / 2, h, CELL, STONE.wall)
+    if ((row++ % 2 === 0) !== odd) { if (!top || kit.random() < 0.75) on(kit, 'wall', f, 0, y + h / 2, -0.76 + (kit.random() - 0.5) * 0.12, CELL - 0.04, h - 0.04, CELL, STONE.wall) }
+    else for (const s of [-1, 1]) if (!top || kit.random() < 0.65) on(kit, 'wall', f, s * CELL * 0.25, y + h / 2, -0.76 + (kit.random() - 0.5) * 0.12, CELL / 2 - 0.04, h - 0.04, CELL, STONE.wall)
     y += h
   }
 }
@@ -58,6 +58,15 @@ export function vein(kit: Kit, f: Face, live: boolean) {
   if (live) lit(kit, f, 0, 1.12, 0.1, CELL * 0.86, 0.07, 0.06, AMBER, 1.7)
 }
 
+/** A blind arch filling the wall between two buttresses. */
+export function bay(kit: Kit, f: Face, height: number) {
+  kit.part = 'bay'
+  const h = Math.min(3, height - 0.3)
+  if (h < 2.2) return
+  on(kit, 'wall', f, 0, 0.48 + (h - 1.4) / 2, 0.02, 1.9, h - 1.4, 0.04, STONE.dark)
+  arch(kit, f, 2.3, h, 0.26, 0.08, STONE.trim)
+}
+
 /** A cloth hung on the wall. */
 export function banner(kit: Kit, f: Face, top: number) {
   kit.part = 'banner'
@@ -76,9 +85,9 @@ export function hearth(kit: Kit, f: Face, height: number, odd: boolean) {
   on(kit, 'wall', f, 0, 2.3, -0.45, CELL + 0.1, 0.36, 1.15, STONE.trim)
   wall(kit, f, height, odd, 2.48)
   kit.part = 'hearth'
-  on(kit, 'wall', f, 0, 0.7, -0.4, 0.72, 0.2, 0.6, METAL.brass)
-  const [x, z] = spot(f, 0, -0.3)
-  kit.fire({ x, y: 0.75, z, size: 0.62, color: AMBER, power: 30 })
+  on(kit, 'wall', f, 0, 0.7, -0.22, 0.72, 0.2, 0.6, METAL.brass)
+  const [x, z] = spot(f, 0, -0.08)
+  kit.fire({ x, y: 0.75, z, size: 0.62, color: AMBER, power: 13 })
 }
 
 /** The low wall between a floor and the dark in front of it, seen from behind. */
@@ -147,17 +156,15 @@ export function pier(kit: Kit, cells: { x: number; z: number }[], fire: boolean)
   kit.part = 'pier'
   for (const c of cells) kit.put('wall', c.x, 0.19, c.z, CELL, 0.38, CELL, STONE.trim)
   const { x, z } = cells.reduce((a, b) => (b.x + b.z > a.x + a.z ? b : a))
-  let y = 0.38
-  const size = 0.98
-  while (y < 2.3) {
-    const h = 0.36 + kit.random() * 0.26
-    if (!kit.put('wall', x + 0.08, y + h / 2, z + 0.08, size, h, size, STONE.worn)) break
-    y += h
-  }
+  const c = (y: number, size: number, h: number, color: string) => kit.put('wall', x + 0.1, y + h / 2, z + 0.1, size, h, size, color)
+  c(0.38, 1.12, 0.24, STONE.worn)
+  if (fire) c(0.62, 0.8, 0.95, STONE.wall)
+  else for (const [y, h, off] of [[0.62, 0.5, 0], [1.12, 0.42, 0.05], [1.54, 0.4, -0.04]]) kit.put('wall', x + 0.1 + off, y + h / 2, z + 0.1 - off, 0.82, h, 0.82, STONE.worn)
   if (fire) {
     kit.part = 'brazier'
-    kit.put('wall', x + 0.16, 1.62, z + 0.16, 1.12, 0.3, 1.12, METAL.brass)
-    kit.fire({ x: x + 0.16, y: 1.75, z: z + 0.16, size: 1, color: AMBER, power: 105, great: true })
+    c(1.5, 1.2, 0.16, METAL.dull)
+    c(1.66, 0.96, 0.18, METAL.brass)
+    kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, size: 1.05, color: AMBER, power: 66, great: true })
   }
   const back = cells.reduce((a, b) => (b.x - b.z > a.x - a.z ? b : a))
   kit.part = 'fallen'
@@ -197,7 +204,7 @@ export function descent(kit: Kit, f: Face, grade: Grade) {
   const [x, z] = spot(f, 0, -0.55)
   kit.beam({ x, y: 0, z, w: 1.7, h: h * 0.86, yaw: yawOf(f), color, power: 0.9 })
   const [lx, lz] = spot(f, 0, 0.7)
-  kit.fire({ x: lx, y: 1.3, z: lz, size: 0, color, power: 22 + grade * 6 })
+  kit.fire({ x: lx, y: 1.3, z: lz, size: 0, color, power: 13 + grade * 4 })
 }
 
 /** The gate the doorkeeper guards, at the way out of an area. Three cells wide. */
@@ -225,81 +232,57 @@ export function gate(kit: Kit, f: Face, exit: number) {
 export function shrine(kit: Kit, f: Face) {
   kit.part = 'shrine'
   const b = (u: number, y: number, n: number, w: number, h: number, d: number, color = STONE.trim, turn?: Turn) => on(kit, turn ? 'stone' : 'wall', f, u, y, n, w, h, d, color, turn)
-  b(0, 0.35, -0.7, 2.6, 0.7, 1.9, STONE.worn)
-  b(0, 0.85, -0.75, 1.9, 0.3, 1.5)
+  b(0, 0.3, -0.7, 2.6, 0.6, 1.9, STONE.worn)
+  for (const s of [-1, 1]) b(s * 1.62, 0.42, -0.72, 1.24, 0.84, 1.6, STONE.wall)
+  // On one knee, both hands on a sword.
+  b(0, 1.05, -0.95, 1.2, 0.9, 0.9)
+  b(0.42, 1.2, -0.45, 0.46, 1.2, 0.5)
+  b(0, 1.95, -0.9, 1.05, 1, 0.66)
   for (const s of [-1, 1]) {
-    b(s * 0.34, 1.65, -0.8, 0.5, 1.3, 0.6)
-    b(s * 0.78, 3.25, -0.8, 0.62, 0.5, 0.8, STONE.trim, [0, 0, -s * 0.3])
-    b(s * 0.62, 2.65, -0.45, 0.32, 0.95, 0.36, STONE.trim, [0.35, 0, s * 0.45])
+    b(s * 0.72, 2.4, -0.85, 0.6, 0.46, 0.76, STONE.trim, [0, 0, -s * 0.3])
+    b(s * 0.5, 1.95, -0.42, 0.28, 0.85, 0.32, STONE.trim, [0.4, 0, s * 0.45])
   }
-  b(0, 2.75, -0.85, 1.15, 1.1, 0.7)
-  b(0, 3.7, -0.8, 0.56, 0.66, 0.6)
-  b(0, 4.1, -0.8, 0.14, 0.5, 0.7, METAL.brass)
-  lit(kit, f, 0, 3.7, -0.48, 0.36, 0.08, 0.08, MOON, 2.2)
-  // Both hands rest on a sword.
-  b(0, 1.75, -0.25, 0.2, 1.9, 0.12, METAL.dull)
-  b(0, 2.55, -0.25, 0.8, 0.14, 0.18, METAL.brass)
+  b(0, 2.75, -0.78, 0.5, 0.58, 0.56)
+  b(0, 3.1, -0.8, 0.12, 0.42, 0.66, METAL.brass)
+  lit(kit, f, 0, 2.74, -0.48, 0.32, 0.08, 0.08, MOON, 2.2)
+  b(0, 1.25, -0.2, 0.18, 1.3, 0.12, METAL.iron)
+  b(0, 1.88, -0.2, 0.66, 0.13, 0.16, METAL.brass)
 }
 export function moonlight(kit: Kit, x: number, z: number, find: number) {
   kit.beam({ x, y: 0.1, z, w: 2.3, h: 8, yaw: Math.PI / 4, color: MOON, power: 0.5, when: { find } })
-  kit.fire({ x, y: 3, z, size: 0, color: MOON, power: 46 })
+  kit.fire({ x, y: 3, z, size: 0, color: MOON, power: 34 })
 }
 
 /**
- * A dead machine-god, sunk to the chest in the corner where two walls meet, looking at whoever comes in. Its heart still burns.
- * (x, z) is the corner itself.
+ * A dead machine-god, sunk to the eyes in a wall. One eye still burns like a furnace, and the other is out. It is broad and low, because the
+ * view only reaches a few metres above the hero, and a tall one would never be seen whole. Four cells wide.
  */
-export function colossus(kit: Kit, x: number, z: number) {
+export function colossus(kit: Kit, f: Face) {
   kit.part = 'colossus'
-  const [turn, K] = [Math.PI / 4, Math.SQRT1_2]
-  const b = (r: number, y: number, back: number, w: number, h: number, d: number, color = METAL.dull, lean = 0, nod = 0) =>
-    kit.put('stone', x + (r - back) * K, y, z + (-r - back) * K, w, h, d, color, [nod, turn, lean])
-  const l = (r: number, y: number, back: number, w: number, h: number, color: string, power: number) =>
-    kit.glow(x + (r - back) * K, y, z + (-r - back) * K, w, h, 0.12, color, power, [0, turn, 0])
-  const steel = '#6b6484'
-  // Chest, with the furnace door hanging open.
-  b(0, 1.6, 2.9, 3.6, 3.2, 1.6, steel)
-  b(0, 3.5, 2.8, 4.6, 0.8, 1.9, '#7d7596')
-  b(0, 0.35, 1.3, 1.6, 0.7, 1.4, STONE.trim)
-  l(0, 1.7, 2.04, 1.3, 1.5, '#ff8a24', 2.4)
-  for (const r of [-0.45, 0, 0.45]) b(r, 1.7, 1.98, 0.13, 1.6, 0.13, METAL.iron)
-  for (const s of [-1, 1]) b(s * 0.85, 1.7, 2, 0.3, 1.9, 0.3, METAL.brass)
-  b(0, 2.65, 2, 2, 0.3, 0.36, METAL.brass)
+  const b = (u: number, y: number, back: number, w: number, h: number, d: number, color: string, lean = 0) => on(kit, 'stone', f, u, y, -back, w, h, d, color, [0, 0, lean])
+  const [steel, pale] = ['#57516f', '#7a7390']
+  b(0, 1.3, 1.5, 4.8, 2.6, 1.8, METAL.iron)
+  b(1.05, 1.32, 0.3, 1.5, 0.9, 0.5, METAL.iron)
   for (const s of [-1, 1]) {
-    // Shoulders and the arms that broke through the walls on either side.
-    b(s * 2.75, 3.9, 3.4, 1.7, 1.7, 1.9, steel, -s * 0.2)
-    b(s * 2.85, 4.75, 3.4, 1.9, 0.35, 2.1, METAL.brass, -s * 0.2)
-    b(s * 3.4, 2.4, 3.9, 1, 2.4, 1.1, METAL.dull, s * 0.12)
+    b(s * 1.28, 0.42, 0.55, 1.8, 0.84, 1.5, steel)
+    b(s * 1.95, 1.2, 0.5, 0.5, 1.1, 1.3, pale)
+    b(s * 2.5, 1.35, 0.9, 0.5, 2.7, 1.7, METAL.brass)
+    b(s * 1.2, 2.12, 0.4, 2, 0.46, 1.3, pale, s * 0.17)
   }
-  // The head hangs a little to one side.
-  b(0.12, 4.3, 2.9, 1, 0.7, 1, METAL.iron)
-  b(0.2, 5.4, 2.75, 1.9, 1.7, 1.8, '#8a82a4', -0.09)
-  b(0.27, 6.35, 2.8, 1.5, 0.4, 1.5, steel, -0.09)
-  b(0.2, 5.5, 1.8, 2, 0.34, 0.24, METAL.brass, -0.09)
-  b(0.15, 4.75, 1.86, 1.2, 0.5, 0.24, METAL.iron, -0.09)
-  for (const s of [-1, 1]) b(0.2 + s * 0.34, 5.02, 1.8, 0.16, 1, 0.24, METAL.brass, -0.09)
-  l(-0.3, 5.26, 1.74, 0.42, 0.17, AMBER, 2.6)
-  b(0.72, 5.2, 1.78, 0.42, 0.17, 0.12, METAL.iron)
+  b(0, 1.15, 0.35, 0.62, 2.3, 1.1, steel)
+  lit(kit, f, -1.05, 1.32, 0.02, 1.35, 0.74, 0.1, '#ff7a14', 1.7)
+  lit(kit, f, -1.05, 1.32, 0.08, 0.44, 0.44, 0.1, '#ffd890', 3, Math.PI / 4)
+  for (const u of [0.65, 1.05, 1.45]) b(u, 1.32, 0, 0.16, 0.8, 0.16, METAL.dull)
+  b(0, 2.95, 1.1, 4.3, 1, 2, steel)
+  b(0, 3.6, 1.3, 3, 0.4, 1.5, pale)
+  b(0, 3.15, 0.3, 0.5, 1.7, 0.8, METAL.brass)
   // What is left of a halo of blades.
   for (let i = 0; i < 11; i++) {
-    if (i === 3 || i === 8) continue
-    const a = ((i - 5) / 5) * 1.75
-    b(0.2 + Math.sin(a) * 2.35, 5.6 + Math.cos(a) * 2.35, 4, 0.3, 1.5, 0.2, i % 2 ? METAL.dull : METAL.brass, -a)
+    if (i === 3 || i === 9) continue
+    const a = ((i - 5) / 5) * 1.5
+    b(Math.sin(a) * 3.2, 1.9 + Math.cos(a) * 2.5, 2.4, 0.4, i % 2 ? 1 : 1.5, 0.24, i % 2 ? STONE.trim : METAL.brass, -a)
+    if (i % 2 === 0) lit(kit, f, Math.sin(a) * 3.2, 1.9 + Math.cos(a) * 2.5, -2.24, 0.1, 1.1, 0.06, AMBER, 1.8, -a)
   }
-  kit.fire({ x: x + 0.5, y: 1.9, z: z + 0.5, size: 0, color: '#ff9a34', power: 120, great: true })
-}
-
-/** A tall marker beside a way out of a room, with a fire at its foot. */
-export function obelisk(kit: Kit, f: Face, height: number) {
-  kit.part = 'obelisk'
-  on(kit, 'wall', f, 0, 0.45, -0.55, 1.5, 0.9, 1.65, STONE.trim)
-  let [y, size] = [0.9, 1.1]
-  while (y < height) {
-    const h = 1 + kit.random() * 0.3
-    on(kit, 'wall', f, 0, y + h / 2, -0.62, size, h, size, STONE.worn)
-    y += h
-    size *= 0.9
-  }
-  on(kit, 'stone', f, 0, y + 0.3, -0.62, 0.62, 0.62, 0.62, METAL.brass, [0, Math.PI / 4, 0])
-  lit(kit, f, 0, y * 0.56, -0.62 + size * 0.62, 0.12, y * 0.55, 0.06, AMBER, 2)
+  const [x, z] = spot(f, -0.8, 2.6)
+  kit.fire({ x, y: 1.3, z, size: 0, color: '#ff9a34', power: 40, great: true })
 }
