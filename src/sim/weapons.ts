@@ -62,6 +62,11 @@ export type Gun = {
 export type WeaponId = 'sword' | 'heavy' | 'staff'
 export type GunId = 'pistol' | 'piercer' | 'mortar'
 
+/** A trial, until Aidan picks one: which quick swing and which way of standing the hero has. `render/trial.ts` has the poses. */
+export type Feel = 'now' | 'a' | 'b'
+/** The one place that says which is being tried. The page sets it from its settings. */
+export const trial: { feel: Feel } = { feel: 'now' }
+
 /** Quick and close. Two wide cuts, then a leaping slam that hits all around. */
 const SWORD: Weapon = {
   name: 'Sword',
@@ -73,9 +78,20 @@ const SWORD: Weapon = {
   ],
 }
 
+/** The same chain at the same pace. The cuts land about 0.02 s later, for a wind-up that shows, step in further and hold a little longer. */
+const [CUT, BACK, SLAM] = SWORD.swings
+const FORCEFUL: Weapon = {
+  ...SWORD,
+  swings: [
+    { ...CUT, time: 0.38, active: [0.25, 0.46], chain: 0.625, stop: 1.3, lunge: 1.25 },
+    { ...BACK, time: 0.38, active: [0.24, 0.45], chain: 0.625, stop: 1.4, lunge: 1.25 },
+    SLAM,
+  ],
+}
+
 /** How each class of weapon fights. How it moves is in `render/swings.ts` and how it looks is in `render/gear/`. */
 export const WEAPONS: Record<WeaponId, Weapon> = {
-  sword: SWORD,
+  get sword() { return trial.feel === 'now' ? SWORD : FORCEFUL },
   /** Slow and huge, in both hands. A haul across, a rising cut that throws them, then the floor gives way. */
   heavy: {
     name: 'Heavy sword',

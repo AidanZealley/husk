@@ -1,4 +1,4 @@
-import { type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
+import type { GunId, WeaponId } from '../sim/weapons'
 import { clamp01, mix, smooth, span } from './rig'
 
 /** How the hero stands, runs and strikes with each class of weapon. Timing comes from the simulation, never from here. */
@@ -19,6 +19,8 @@ export const REST = {
   /** How much the gun is drawn, and how far it then points up. */
   draw: 0, pitch: 0,
   step: 0, spread: 0.13, fall: 0,
+  /** Tips the hips alone, up on the left, and lifts the heel of the left foot, or of the right one below 0. */
+  tilt: 0, heel: 0,
 }
 export type Pose = typeof REST
 export type Channel = keyof Pose
@@ -27,11 +29,11 @@ const ARMS = new Set<Channel>(['az', 'el', 'edge', 'grip', 'px', 'py', 'pz', 'ho
 export const isArms = (c: Channel) => ARMS.has(c)
 
 /** How a key pose is reached. The weapon, the hips, the drop of the body and everything else can each run ahead or behind. */
-type Ease = { arms(k: number): number; hips(k: number): number; sink(k: number): number; body(k: number): number }
-const all = (f: (k: number) => number): Ease => ({ arms: f, hips: f, sink: f, body: f })
-const lead = (n: number) => (k: number) => Math.min(1, k * n)
+export type Ease = { arms(k: number): number; hips(k: number): number; sink(k: number): number; body(k: number): number }
+export const all = (f: (k: number) => number): Ease => ({ arms: f, hips: f, sink: f, body: f })
+export const lead = (n: number) => (k: number) => Math.min(1, k * n)
 const settle = all(smooth)
-const slowOut = all((k) => 1 - (1 - k) ** 2.4)
+export const slowOut = all((k) => 1 - (1 - k) ** 2.4)
 /** The hips go first, the shoulders follow, and the edge is fastest as it sets off. */
 const whip: Ease = { arms: slowOut.arms, hips: lead(1.5), sink: lead(4), body: lead(1) }
 /** The whole body drops at once. */
@@ -46,9 +48,33 @@ const haul: Ease = { arms: (k) => k ** 2, hips: lead(1.7), sink: lead(1.5), body
 type Key = [at: number, pose: Partial<Pose>, ease?: Ease]
 /** The streak of light: which beats it covers, how far out it starts, and how much a steep swing is flattened. */
 type Trail = { from: number; to: number; inner: number; rise: number; /** A straight streak along the shaft, for a thrust. `inner` is then a place on the weapon. */ lance?: boolean }
-type Move = { keys: Key[]; /** How high the hero leaves the floor, and the beat they are back on it. */ leap?: { height: number; land: number }; trail: Trail }
-type Stance = {
+type Active = readonly [number, number]
+export type Move = {
+  keys: Key[]
+  /**
+   * The body is exactly where the keys say from this beat on, instead of easing after them. The hit-stop then holds the very frame
+   * of contact, whatever the frame rate. Until then the hero comes out of whatever they were doing.
+   */
+  exact?: number
+  /** How high the hero leaves the floor, and the beat they are back on it. */ leap?: { height: number; land: number }
+  trail: Trail
+}
+/** Standing ready: a pose at ease, one with enemies near, and what passing the weight from leg to leg does to both. */
+export type Ready = {
+  calm: Partial<Pose>
+  tense: Partial<Pose>
+  /** Added with the weight on the left leg, and taken away with it on the right. */
+  shift: Partial<Pose>
+  /** Seconds from one leg to the other and back, and how far the weight goes, at ease and with enemies near. */
+  beat: [number, number]
+  reach: [number, number]
+  /** Where the weapon goes while the left hand is busy with the gun, for one that is stood with in both. */
+  spare?: Partial<Pose>
+}
+export type Stance = {
+  /** What moves are built on, and how the hero stands without `ready`. */
   idle: Partial<Pose>
+  ready?: Ready
   run: Partial<Pose>
   dash: Partial<Pose>
   hurt: Partial<Pose>
@@ -61,7 +87,7 @@ type Stance = {
   moves: Move[]
 }
 
-const IDLE: Partial<Pose> = {
+export const IDLE: Partial<Pose> = {
   hipY: 1.041, hipYaw: -.04, twist: -.04, look: .02, step: .071, spread: .19,
   offX: .278, offY: .811, offZ: .092,
 }
@@ -113,11 +139,11 @@ const SWORD: Stance = {
 // -------------------------------------------------------------------- heavy sword
 
 /** Rolls it so that it lies flat on the shoulder, and so that its edge leads a level swing. */
-const FLAT = Math.PI / 2
+export const FLAT = Math.PI / 2
 /** Laid back over the right shoulder in one hand, which leaves the left free for the gun. */
-const SHOULDERED: Partial<Pose> = { az: .3, el: 2.42, edge: FLAT, grip: .34, px: -.14, py: -.25, pz: .3 }
+export const SHOULDERED: Partial<Pose> = { az: .3, el: 2.42, edge: FLAT, grip: .34, px: -.14, py: -.25, pz: .3 }
 /** Where both hands are for every blow. */
-const HILT: Partial<Pose> = { both: 1, right: .04, left: -.3 }
+export const HILT: Partial<Pose> = { both: 1, right: .04, left: -.3 }
 const HEAVY: Stance = {
   idle: { ...IDLE, ...SHOULDERED, hipYaw: -.2, lean: -.03, roll: .04, spread: .2 },
   run: { ...RUN, ...SHOULDERED, lean: .3, offX: .318, offY: 1.1, offZ: .112 },
@@ -251,23 +277,23 @@ export const RECOIL: Record<GunId, { pitch: number; kick: Partial<Pose>; fade: n
 // -------------------------------------------------------------------- reading them
 
 type Track = { at: number; pose: Partial<Pose>; ease: Ease }[]
-/** Fills in what each key left out, so reading one never has to look further back. */
-const track = ({ keys }: Move): Track => {
-  const first = Object.assign({}, ...[...keys].reverse().map((k) => k[1])) as Partial<Pose>
-  let pose = first
-  return keys.map(([at, over, ease = settle]) => ({ at, pose: (pose = { ...pose, ...over }), ease }))
+/** Each move with what every key left out filled in, so reading one never has to look further back. */
+const TRACKS = new Map<Move, Track>()
+function trackOf(move: Move) {
+  let track = TRACKS.get(move)
+  if (track) return track
+  let pose = Object.assign({}, ...[...move.keys].reverse().map((k) => k[1])) as Partial<Pose>
+  track = move.keys.map(([at, over, ease = settle]) => ({ at, pose: (pose = { ...pose, ...over }), ease }))
+  TRACKS.set(move, track)
+  return track
 }
-const TRACKS = Object.fromEntries(Object.entries(STANCES).map(([id, s]) => [id, s.moves.map(track)])) as Record<WeaponId, Track[]>
-/** Channels each move has a say in. */
-const DRIVEN = Object.fromEntries(Object.entries(TRACKS).map(([id, list]) => [id, list.map((k) => Object.keys(k[0].pose) as Channel[])])) as Record<WeaponId, Channel[][]>
 
-const beatAt = (t: number, [from, to]: readonly [number, number]) => (t < from ? t / from : t < to ? 1 + (t - from) / (to - from) : 2 + clamp01((t - to) / (1 - to)))
-export const timeAt = (beat: number, [from, to]: readonly [number, number]) => (beat < 1 ? beat * from : beat < 2 ? from + (beat - 1) * (to - from) : to + (beat - 2) * (1 - to))
+export const beatAt = (t: number, [from, to]: Active) => (t < from ? t / from : t < to ? 1 + (t - from) / (to - from) : 2 + clamp01((t - to) / (1 - to)))
+export const timeAt = (beat: number, [from, to]: Active) => (beat < 1 ? beat * from : beat < 2 ? from + (beat - 1) * (to - from) : to + (beat - 2) * (1 - to))
 
 /** Writes the pose at one moment of a swing over `out`, touching only what the move has a say in. */
-export function strike(weapon: WeaponId, n: number, t: number, out: Pose, only = DRIVEN[weapon][n]) {
-  const keys = TRACKS[weapon][n]
-  const { active } = WEAPONS[weapon].swings[n]
+export function strike(move: Move, active: Active, t: number, out: Pose, only = CHANNELS) {
+  const keys = trackOf(move)
   const beat = beatAt(t, active)
   let i = 1
   while (i < keys.length - 1 && beat > keys[i].at) i++
@@ -281,7 +307,5 @@ export function strike(weapon: WeaponId, n: number, t: number, out: Pose, only =
   }
 }
 /** How high a leap has lifted the hero. */
-export function liftAt(weapon: WeaponId, n: number, t: number) {
-  const { leap } = STANCES[weapon].moves[n]
-  return leap ? Math.sin(Math.PI * clamp01(t / timeAt(leap.land, WEAPONS[weapon].swings[n].active))) * leap.height : 0
-}
+export const liftAt = ({ leap }: Move, active: Active, t: number) =>
+  leap ? Math.sin(Math.PI * clamp01(t / timeAt(leap.land, active))) * leap.height : 0
