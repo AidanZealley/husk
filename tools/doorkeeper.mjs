@@ -2,6 +2,8 @@
 // Usage: pnpm doorkeeper <folder> [seed=4] [skill=0.85] [pair]   boss.mp4, the whole fight, and boss.png, each attack from its warning to its opening
 //        pnpm doorkeeper <folder> sheet [seed=4] ...             only the sheet
 //        pnpm doorkeeper <folder> pick                           how long a few fights take and how often they hurt, to choose a seed by
+//        pnpm doorkeeper <folder> framing [pair] [was]           how well the view holds the boss and the hero through four fights. `was` is without framing
+//        pnpm doorkeeper <folder> compare [seed=4]                boss-framing.png, the same moments without framing and with it
 //        pnpm doorkeeper <folder> looks                          the three looks beside each other, close up
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -11,7 +13,7 @@ import { build } from 'vite'
 
 const [out, ...words] = process.argv.slice(2)
 const word = (name, or) => Number(words.find((w) => w.startsWith(`${name}=`))?.split('=')[1] ?? or)
-const how = { seed: word('seed', 4), skill: word('skill', 0.85), pair: words.includes('pair') }
+const how = { seed: word('seed', 4), skill: word('skill', 0.85), pair: words.includes('pair'), was: words.includes('was') }
 const cache = join(homedir(), '.cache/ms-playwright')
 const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
@@ -26,6 +28,14 @@ await page.addScriptTag({ content: output[0].code })
 const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
 if (words[0] === 'looks') {
   await save('doorkeeper-looks.png', await page.evaluate(() => looks(['A', 'B', 'C'], 664, 640, [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }])))
+} else if (words[0] === 'framing') {
+  for (const seed of [1, 2, 3, 4]) {
+    const { reach, ...r } = await page.evaluate((how) => framing(how), { ...how, seed })
+    console.log(seed, r)
+    if (seed === 1) for (const k in reach) console.log(k.padEnd(18), Object.entries(reach[k]).map(([side, m]) => `${side} ${m.toFixed(2)}`).join('  '))
+  }
+} else if (words[0] === 'compare') {
+  await save('boss-framing.png', await page.evaluate((seed) => compare(seed), how.seed))
 } else if (words[0] === 'pick') {
   for (let seed = 1; seed <= 8; seed++) console.log(seed, await page.evaluate((how) => score(how), { ...how, seed }))
 } else {
