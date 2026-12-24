@@ -83,15 +83,28 @@ Nothing here is fixed. It is a list for whoever adds the network.
 
 ## What bots measured
 
-Ten dives each, December 2026. Bots do not measure fun.
+December 2026, `pnpm pace partner` and `pnpm pace alone`. Bots do not measure fun.
 
-| Monsters | Player | Home | Time | Partner's kills | Falls, player and partner |
+**Falls in a big crowd.** The player is felled with at least 25 enemies near, and the partner starts with all, half or a quarter of its health. 36 falls for each row, played on until the player stands or the delve is over.
+
+| Partner's skill | What it does | Saved | Seconds until saved, half / nine in ten | Dies and comes back | Delve over |
 | --- | --- | --- | --- | --- | --- |
-| normal | middling | 100% | 3:36 | 40% | 0.0 and 0.0 |
-| double | careless | 90% | 4:18 | 39% | 0.5 and 0.3 |
-| double | middling | 100% | 4:22 | 40% | 0.1 and 0.4 |
-| double | careful | 100% | 4:29 | 42% | 0.2 and 0.3 |
+| 0.25 | fights | 92% | 6.7 / 10.9 | 6% | 3% |
+| 0.55 | fights | 92% | 5.9 / 7.9 | 6% | 3% |
+| 0.9 | fights | 92% | 7.1 / 10.2 | 8% | 0% |
+| 0.55 | circles, and shoots when there is room | 6% | 20.2 | 56% | 39% |
+| 0.55 | only circles | 0% | | 39% | 61% |
 
-With 25 or more enemies near, the partner lasts the eight seconds nearly always, whatever its skill: 100% with full health, 98 to 100% with half, 90 to 100% with a quarter (42 falls for each). A hero runs at 6.4 and most enemies at 2 to 3.5, so whoever only wants to stay alive can. The clock is a threat to someone who goes on fighting.
+Beside one lone elite with double health the player is always saved: half the time within 6 to 10 seconds, and nine times in ten within 13.
+
+**Whole dives in the zone,** with double the monsters. 48 for each skill, shared between careless, middling and careful players.
+
+| Partner's skill | Ended early | Player's falls that were saved |
+| --- | --- | --- |
+| 0.25 | 17% | about half |
+| 0.55 | 4% | all, of about eight |
+| 0.9 | 4% | about seven in ten |
+
+A dive takes about 4:20, the partner has about 40% of the kills, and nobody ever waits longer than 50 seconds, which is 20 down and 30 dead. In whole dives saving someone takes longer, 8 to 14 seconds for half of them. A doubled camp melts within seconds, so most falls come late, when only a few tough enemies are left to hit.
 
 Alone, the hit pauses made the zone harder: before, everyone stood still for 18% of every fight. A careless bot now falls 0.6 times a dive instead of 0.2, a middling one 0.2 instead of 0.1, and a careful one no more than before.
