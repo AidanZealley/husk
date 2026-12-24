@@ -17,6 +17,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `space.ts` answers what walls block: moving, seeing and finding a way round. Low walls block feet and shots exactly as tall ones do.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
 - `src/render/grey.ts` draws any drawn area in plain grey. It refills fixed meshes when the area changes, so walking through a door compiles nothing. A wall is drawn low wherever a tall one would hide floor from the camera. `src/app/signs.ts` labels doors and finds.
+- `src/render/kit/` dresses any drawn area as the Crypt, by rules from the drawing. Its README says what owns what. The zone and the dungeon's rooms share it, so going between them compiles nothing. Nothing is placed by coordinates: change a drawing and it comes out dressed. `kinds.ts` says what makes an ossuary or a chapel, and an `Area` may ask for one with `kind`. Every piece goes through `put`, which stops it hiding floor.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - `src/profile/` is what the player owns. `apply()` in `profile.ts` is its only writer, `items.ts` has every item and the one table of what gear is worth, and neither imports browser or Three.js code, so tests run them in Node. `src/app/save.ts` stores it. The rules are in PLAN.md under "Profile and saving". A change to what is stored needs a new `VERSION` there and a way to read the old one.
 - Finds: `src/sim/loot.ts` says what each kind of place can hold, `places.ts` where and after which fight, and `findsOf` in `dive.ts` deals them from the seed. `src/sim/finds.ts` alone moves them, and `src/render/finds.ts` draws them in every world. In the page every profile event goes through `record` in `main.ts`.
@@ -91,9 +92,11 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
 - `pnpm pace partner` plays dives for two, and `pnpm pace alone` fells the player in big crowds and beside lone elites, and compares a partner who fights to save them with one who only stays alive.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
+- `pnpm tour <folder> [column,row ...]` stands the hero in cells of the zone and takes a picture of each, or of a dungeon room with `area=low-2`. `above [plan]` draws a whole plan at once, also one nobody drew, such as `mirrored` or `invented2`. `sheet` and `film` make the overview and the video.
+- A way one cell wide is too narrow for a brute, and it will stick there. Leave two.
 - `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
 - `pnpm sounds table`, `crowd`, `layers` or `fight <folder> [ffmpeg]` renders the game's own sound code to files and measures it, because nobody can listen here. The numbers show clipping, buried warnings and where the weight is. They do not show whether it sounds good. `layers` has every weapon on every material: look for energy bunched in 250 to 1200 Hz, which sounds like wood, and for weight that a small speaker loses.
-- `smoke`, `sounds`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `smoke`, `sounds`, `saves`, `profile`, `icons`, `poses`, `motion`, `tour`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 
