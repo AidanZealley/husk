@@ -16,7 +16,11 @@ There are no classes. Any piece can be worn by anyone, and mixing is allowed.
 
 ## Seven tiers
 
-A tier belongs to a stretch of the dive. Its sets drop there, and wearing them is what makes the next stretch survivable. There are no character levels or stat requirements.
+A tier belongs to a stretch of the dive. Its sets drop there, and wearing them is what makes the next stretch survivable. There are no character levels.
+
+**You find a set before you can wear it.** Each tier asks for a certain **might**, and pieces often drop a tier early, so the next set sits in your armoury where you can look at it and want it. Might comes from the gear you own and how far you have tempered it. It only ever goes up, so nothing you earn is lost, and putting on a set you have been carrying is a moment the game should celebrate.
+
+**You see the high sets long before you own them.** Husk is played alone, so the world has to do what other players did: rival delvers in top-tier gear who appear briefly in the depths, statues and murals of finished sets in the hub, and the armoury's empty places.
 
 Read from tier 1 to 7, a player should be able to rank any two sets on sight:
 
@@ -30,7 +34,7 @@ Read from tier 1 to 7, a player should be able to rank any two sets on sight:
 | 6 | The Throne | The outline leaves the body: fins, floating parts, tall crests |
 | 7 | The Core | Unmistakable from across the room: a structure behind the back, light from inside |
 
-Each step must change the outline, not only the colour.
+Each step must change the outline, not only the colour, and **bulk grows with it**: a tier 7 hero should take up clearly more of the screen than a tier 1 hero, on every path. Arcane grows through cloth and floating parts rather than plate.
 
 ## The sets
 
@@ -58,7 +62,7 @@ Gun families are ours too, and each needs a look you can name from across the ro
 
 ## Temper replaces rarity colours
 
-The common, rare and legendary versions were too subtle. An item now has a **temper** from 0 to 9, raised by feeding it duplicates. Everything worn shares one look at each step, so a tempered low set still feels earned:
+The common, rare and legendary versions were too subtle. An item now has a **temper** from 0 to 9. Low steps use duplicates and common ore. High steps need rare **cores**, which drop from elites, bosses and deep rooms, so there is always something worth looking for. A failed attempt uses up materials but never damages or lowers the item. Everything worn shares one look at each step, so a tempered low set still feels earned:
 
 | Temper | Look |
 | --- | --- |
@@ -68,4 +72,10 @@ The common, rare and legendary versions were too subtle. An item now has a **tem
 | 7 to 8 | The whole surface shimmers, and the weapon leaves light behind it even at rest |
 | 9 | A slow aura, rising motes and a coloured pool of light under the hero |
 
+Getting shinier is the heart of it. Every single step should be a visible improvement someone would notice, with bigger jumps at 3, 5, 7 and 9.
+
 Temper must be obvious at play size, and must never hide an attack warning.
+
+## Wings
+
+A slot of their own, empty for most of the game. Wings are the rarest things in Husk: a few pairs in all, each found through a long search of several steps rather than a lucky drop. They change how the dash works, and they are the largest shape a hero can wear. Ideas, all ours: a fan of broken organ pipes, a pair of slow searchlights, torn banners that never touch the floor. They come after the ladder's sets are good.

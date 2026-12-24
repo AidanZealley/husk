@@ -18,16 +18,17 @@ You dive through ruins built around dead machine-gods, killing what still worshi
 - The gun starts weak on purpose. Better guns come from gear.
 - 13 waves without dying was too easy (build b6f0cad). Aim for relaxed to fair, with real danger by about wave 8.
 - Take colour and theme from the concept art, not exact shapes. The favourites are Cinder, Reliquary, Verdant and the first weapon sheets, plus Null's matte black and violet. Wisp, Prism and the chrome weapons went too far.
+- What makes gear worth chasing, in Aidan's words: styling, increasing bulk, upgrades that get shinier, seeing the higher sets before you can have them, and finally being strong enough to wear them.
 - The first nine gear themes and their rarity steps were not impressive enough (2026-12-24). The gear ladder below replaces them as the main line.
 - Weapons come in classes that move differently: blade, hammer and polearm, and sidearm, rifle and launcher. Each class's animation is refined over time.
 
 ## Gear
 
-- Slots: weapon, gun, helm, chest, cloak, relic. All are visible on the hero.
-- The slot called gun becomes the **off-hand**, which holds a gun or a catalyst.
-- **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
+- Slots: weapon, off-hand, helm, chest, cloak, relic, and late in the game **wings**, which are very rare. All are visible on the hero.
+- The off-hand, called gun in the code so far, holds a gun or a catalyst.
+- **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels: a set asks for **might**, which comes from the gear you own and its temper, and never goes down. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
 - Items roll random properties. Sets give bonuses at 2 and 4 pieces. The top tier's bonus changes how a move works.
-- **Temper**, from 0 to 9, replaces common, rare and legendary. Duplicates raise it, and it changes how an item looks.
+- **Temper**, from 0 to 9, replaces common, rare and legendary. Duplicates, ore and rare cores raise it, and every step makes the item shinier. Hunting for cores is what keeps the late game worth playing. Failing never damages an item.
 - **Looks are separate from stats.** Once you own an item you can wear its look over anything, so the best build never has to be ugly.
 - A codex shows silhouettes of rare items and what drops them. Duplicates raise temper or reroll properties, which keeps the grind bounded.
 
