@@ -66,7 +66,10 @@ export type Group = {
   room: number
   /** Each wave comes once the one before is dead. An endless group makes up its own. */
   waves: Wave[] | { endless: Roster }
+  /** Which part of a dive it belongs to, for tools and checks. No fight asks. */
+  part?: Part
 }
+export type Part = 'way in' | 'first crowd' | 'two ways' | 'harder' | 'safer' | 'doorkeeper'
 
 export type Exit = {
   at: Vec
@@ -87,9 +90,9 @@ export const arena = (id: string, world: Area['world'], name: string, shape: Omi
   groups: [{ at: { x: 0, z: 0 }, room: shape.radius, waves: { endless } }], exits: [], finds: [], orbs: [],
 })
 
-type Marks = {
+export type Marks = {
   /** What stands at each letter or digit in the drawing. */
-  groups: Record<string, { waves: Wave[]; room?: number }>
+  groups: Record<string, { waves: Wave[]; room?: number; part?: Part }>
   exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
   finds?: Record<string, { holds: Trove[]; after?: string }>
 }
