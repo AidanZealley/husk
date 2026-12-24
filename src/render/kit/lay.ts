@@ -131,7 +131,7 @@ export function lay(area: Area): Kit {
       part.wall(kit, f, height, odd)
       const lively = near(cell, paved, 4)
       // Its amber beside a dungeon's own light would only muddy both.
-      if (![-1, 1].some((s) => taken.has(cell + s * (out === 'x' ? cols : 1)))) part.vein(kit, f, lively)
+      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * (out === 'x' ? cols : 1)))) part.vein(kit, f, lively)
       if (along % 4 === 0) part.buttress(kit, f, height + 0.3)
       else if (along % 4 === 2) {
         const [di, dj] = out === 'x' ? [0, 1] : [1, 0]

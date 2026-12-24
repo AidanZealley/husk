@@ -3,13 +3,13 @@ import type { Kit, Layer, Turn } from './kit.ts'
 
 /** The parts themselves. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
 
-const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#8a8180', road: '#7d776c', slab: '#554a68', earth: '#453b58' }
+const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#8a8180', road: '#7d776c', slab: '#48495c', earth: '#3b3b4e' }
 const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
 const WAX = '#e6d2ac'
 export const AMBER = '#ffa23a'
 export const MOON = '#9fd0ff'
 /** One for each grade of dungeon. Never red, never the green of finds. */
-export const GRADES = ['#4fc9ea', '#a45cf0', '#ffdb7c'] as const
+export const GRADES = ['#4fc9ea', '#a45cf0', '#ffe9a8'] as const
 export type Grade = 1 | 2 | 3
 
 /** The side of a wall that faces the camera. `u` runs along it, `n` out of it, and both are 0 in the middle of its cell's edge. */
@@ -164,7 +164,7 @@ export function pier(kit: Kit, cells: { x: number; z: number }[], fire: boolean)
     kit.part = 'brazier'
     c(1.5, 1.2, 0.16, METAL.dull)
     c(1.66, 0.96, 0.18, METAL.brass)
-    kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, size: 1.05, color: AMBER, power: 66, great: true })
+    kit.fire({ x: x + 0.1, y: 1.8, z: z + 0.1, size: 1.05, color: AMBER, power: 84, great: true })
   }
   const back = cells.reduce((a, b) => (b.x - b.z > a.x - a.z ? b : a))
   kit.part = 'fallen'

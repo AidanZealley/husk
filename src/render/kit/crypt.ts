@@ -18,6 +18,8 @@ import { isNear, MOST, type Patch, patches, WIDEST } from './patches'
 
 const [MOST_FIRES, MOST_BEAMS] = [48, 16]
 const MOONSHINE = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
+/** How far from the middle of the view the moon casts shadows. */
+const REACH = 22
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
 /** A box without the three sides the camera never sees, which halves what every pass has to draw. */
@@ -39,11 +41,11 @@ export const crypt: World = {
   dust: '#7a6a72',
   mirrorY: 0,
   build(scene) {
-    scene.add(new THREE.HemisphereLight('#5a66c0', '#2a1a3c', 1))
-    const moon = new THREE.DirectionalLight('#8093ee', 1.35)
+    scene.add(new THREE.HemisphereLight('#4c6cb4', '#241c3a', 1))
+    const moon = new THREE.DirectionalLight('#7296e6', 1.25)
     moon.castShadow = true
     moon.shadow.mapSize.set(2048, 2048)
-    Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 })
+    Object.assign(moon.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 1, far: 100 })
     moon.shadow.bias = -0.0008
     moon.shadow.normalBias = 0.03
     scene.add(moon, moon.target)
@@ -52,7 +54,7 @@ export const crypt: World = {
     const sight = new Sight()
     const unseen = { fragmentHead: Sight.HEAD, after: `o = mix(${DARK}, o, seen(vW));` }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: '#3b3350', grime: 0.5, fragmentHead: Sight.HEAD,
+      color: '#2f3146', grime: 0.5, fragmentHead: Sight.HEAD,
       // Standing water, and slow mist over whatever has not been seen.
       after: `{ float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)); vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
         o=mix(o,o*.35+mirror(wob)*.85,w);
@@ -154,7 +156,7 @@ export const crypt: World = {
               flames.setMatrixAt(flames.count, M.makeScale(f.size, f.size, f.size).setPosition(f.x, f.y, f.z))
               flames.setColorAt(flames.count++, C.set(f.color))
             }
-            const r = f.great ? 6.5 : 3.6
+            const r = f.great ? 7 : f.size ? 3.6 : 2.4
             pools.setMatrixAt(pools.count, M.makeScale(r, 1, r).setPosition(f.x + 0.6, 0.1, f.z + 0.6))
             pools.setColorAt(pools.count++, C.set(f.color).multiplyScalar(f.great ? 0.16 : 0.13))
           }

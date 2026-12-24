@@ -1,42 +1,107 @@
-// Stands the hero in places around the open zone and takes a picture of each, to judge scenery.
-// Usage: pnpm tour <folder> [column,row ...] [foes] [grey] [set=id]. Build first. Cells are counted from 0 at the drawing's top left.
-import { mkdir, readdir } from 'node:fs/promises'
+// Pictures and film of the open zone, to judge its scenery. Draws from the source, so nothing needs building first.
+// Usage: pnpm tour <folder> [column,row ...] [set=id]   the hero standing in each cell, counted from 0 at the drawing's top left
+//        pnpm tour <folder> sheet                       moments of play, grey beside finished, and the corner from above, on one sheet
+//        pnpm tour <folder> film [ffmpeg]               a walk and a fight, as frames, or as an mp4 if given an ffmpeg that has x264
+import { spawn } from 'node:child_process'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { serve } from './server.mjs'
+import { createServer } from 'vite'
 const [out, ...words] = process.argv.slice(2)
-const cells = words.filter((w) => /^\d+,\d+$/.test(w)).map((w) => w.split(',').map(Number))
-const set = words.find((w) => w.startsWith('set='))?.slice(4) ?? 'leather'
 await mkdir(out, { recursive: true })
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
-const server = await serve('dist', 0)
+const server = await createServer({ configFile: false, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } })
+await server.listen()
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
-const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
-page.on('pageerror', (e) => console.log('ERROR', e.message))
-page.on('console', (m) => m.type() === 'error' && console.log('ERROR', m.text().slice(0, 600)))
-await page.addInitScript(() => localStorage.setItem('husk.settings', JSON.stringify({ arena: 'crypt', rows: 540 })))
-await page.goto(`http://localhost:${server.address().port}/?film`)
-await page.waitForFunction('window.husk?.save()')
-await page.addStyleTag({ content: 'body > *:not(canvas) { display: none !important }' })
-await page.evaluate(async ({ set, grey }) => {
-  await husk.dive('zone', 1)
-  if (grey) { husk.run().area.world = 'grey'; await husk.dive('zone', 1) }
-  husk.wear(husk.outfit(set))
-}, { set, grey: words.includes('grey') })
-for (const [i, j] of cells) {
-  await page.evaluate(({ i, j, foes }) => {
-    const r = husk.run()
-    const { cols, rows } = r.area.shape
-    Object.assign(r.hero, { x: (i + 0.5 - cols / 2) * 1.5, z: (j + 0.5 - rows / 2) * 1.5, vx: 0, vz: 0, hp: 1e6, facing: Math.PI / 4 })
-    const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
-    if (!foes) { r.foes = []; r.groups = r.groups.map(() => ({ kind: 'clear' })) }
-    husk.film(idle, 1.6)
-  }, { i, j, foes: words.includes('foes') })
-  await page.screenshot({ path: join(out, `${words.includes('grey') ? 'grey-' : ''}${i}-${j}.png`) })
+
+async function open({ whole = false, width = 960, height = 540 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height } })
+  page.setDefaultTimeout(60_000)
+  page.on('pageerror', (e) => console.log('ERROR', e.message))
+  page.on('console', (m) => m.type() === 'error' && console.log('ERROR', m.text().slice(0, 600)))
+  // Play only draws what is near and moves a few lamps about. A view of the whole corner needs all of it at once.
+  const change = (file, ...pairs) => page.route(`**/kit/${file}`, async (route) => {
+    const response = await route.fetch()
+    let body = await response.text()
+    for (const [a, b] of pairs) { if (!body.includes(a)) throw new Error(`${file} no longer has ${a}`); body = body.replace(a, b) }
+    await route.fulfill({ response, body })
+  })
+  if (whole) {
+    await change('patches.ts', ['[14, 17]', '[99, 99]'], ['WIDEST = 19', 'WIDEST = 99'], ['wall: 1100', 'wall: 4000'], ['stone: 420', 'stone: 1000'], ['slab: 1500', 'slab: 4000'], ['glow: 240', 'glow: 1000'])
+    await change('lamps.ts', ['FAR = 15', 'FAR = 99'], ['[GREAT, SMALL] = [1, 3]', '[GREAT, SMALL] = [4, 9]'])
+    await change('crypt.ts', ['REACH = 22', 'REACH = 50'], ['Math.min(WIDEST', 'Math.max(WIDEST'], ['multiplyScalar(30)', 'multiplyScalar(45)'])
+  }
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/tour.html`)
+  await page.waitForFunction('window.tour')
+  return page
+}
+const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame())).split(',')[1], 'base64')
+
+if (words[0] === 'film') {
+  const page = await open()
+  await page.evaluate(() => tour.begin({ at: [49, 45], set: 'hound', clear: [0] }))
+  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'fast', '-movflags', '+faststart', join(out, 'crypt-zone.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
+  for (let f = 0; f < 14 * 30; f++) {
+    await page.evaluate(() => tour.play(1 / 30, undefined, 30))
+    const jpg = await take(page)
+    if (!ff) await writeFile(join(out, `${String(f).padStart(4, '0')}.jpg`), jpg)
+    else if (!ff.stdin.write(jpg)) await new Promise((go) => ff.stdin.once('drain', go))
+  }
+  if (ff) { ff.stdin.end(); await new Promise((done) => ff.once('close', done)) }
+} else if (words[0] === 'sheet') {
+  const jpg = async (page) => `data:image/jpeg;base64,${(await take(page)).toString('base64')}`
+  /** Each moment: its words, how it begins, and what happens then. Moments on one line share a run. */
+  const moments = [
+    [['The way in. The pale road, the lit walls and the next fire lead on', { at: [51, 51], set: 'leather', clear: [0] }, () => tour.play(1.1, [49, 46])]],
+    [['Hound at the second camp, under the dead god', { at: [48, 36], set: 'hound', clear: [0] }, () => tour.thick(9)]],
+    [['The dead end. Candles lead to moonlight, a stone knight and a find', { at: [50, 24], set: 'leather', clear: 'all' }, () => tour.play(0.4, [51, 21])]],
+    [['Drake in the first big crowd', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)]],
+    [['One moment, finished', { at: [44, 32], set: 'leather', clear: [0, 2], seed: 9 }, () => tour.thick(7)], ['The same moment in grey', null, () => tour.again('grey')]],
+    ...[[[43, 30], 'Dungeon, first grade'], [[12, 31], 'Second grade'], [[42, 8], 'Third grade'], [[5, 5], 'The gate the boss guards']].map(([at, text]) => [[text, { at, set: 'leather', clear: 'all' }, () => 0]]),
+  ]
+  const above = async () => {
+    const page = await open({ whole: true, width: 1940, height: 1090 })
+    await page.evaluate(() => { tour.begin({ at: [49, 45], set: 'leather', clear: 'all' }); tour.above([19, 17], [56, 52], 48) })
+    return jpg(page).finally(() => page.close())
+  }
+  const film = async (moments) => {
+    const page = await open()
+    const shots = []
+    for (const [text, begin, then] of moments) {
+      if (begin) await page.evaluate((o) => tour.begin(o), begin)
+      const close = await page.evaluate(then)
+      if (close) console.log(`${text}: ${close} foes close${close < 0 ? ', and never the moment asked for' : ''}`)
+      shots.push({ text, src: await jpg(page) })
+    }
+    await page.close()
+    return shots
+  }
+  // A few pages at once: quicker, without filling the machine.
+  const jobs = [above, ...moments.map((m) => () => film(m))]
+  const done = []
+  let next = 0
+  await Promise.all([0, 1, 2].map(async () => { while (next < jobs.length) { const n = next++; done[n] = await jobs[n]() } }))
+  const [whole, ...rest] = done
+  const shots = rest.flat()
+  const sheet = await browser.newPage({ viewport: { width: 1980, height: 1000 } })
+  await sheet.setContent(`<style>body{margin:0;padding:20px;background:#0c0a16;color:#f7ecd2;font:22px sans-serif;display:grid;grid-template-columns:repeat(4,1fr);gap:18px 20px}
+    figure{margin:0;grid-column:span 2} figure.small{grid-column:span 1} figure.wide{grid-column:span 4} img{width:100%;display:block;image-rendering:pixelated} figure.small img,figure.wide img{image-rendering:auto} figcaption{padding:0 0 7px}</style>
+    ${shots.slice(0, 6).map((s) => `<figure><figcaption>${s.text}</figcaption><img src="${s.src}"></figure>`).join('')}
+    ${shots.slice(6).map((s) => `<figure class="small"><figcaption>${s.text}</figcaption><img src="${s.src}"></figure>`).join('')}
+    <figure class="wide"><figcaption>The finished corner from above, with every fire lit at once. You start at the bottom. The hall at the upper left is the first big crowd. The flat blue parts are not finished</figcaption><img src="${whole}"></figure>`)
+  await sheet.waitForTimeout(300)
+  await sheet.screenshot({ path: join(out, 'crypt-zone.png'), fullPage: true })
+} else {
+  const page = await open()
+  const set = words.find((w) => w.startsWith('set='))?.slice(4) ?? 'leather'
+  for (const w of words.filter((w) => /^\d+,\d+$/.test(w))) {
+    await page.evaluate((o) => tour.begin(o), { at: w.split(',').map(Number), set, clear: 'all' })
+    await writeFile(join(out, `${w.replace(',', '-')}.jpg`), await take(page))
+  }
 }
 await browser.close()
-server.close()
+await server.close()

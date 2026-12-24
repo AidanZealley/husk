@@ -27,7 +27,7 @@ export class Lamps {
       scene.add(l)
       return l
     }
-    this.great = Array.from({ length: GREAT }, () => lamp(19, true))
+    this.great = Array.from({ length: GREAT }, () => lamp(22, true))
     this.small = Array.from({ length: SMALL }, () => lamp(10))
     // A little light the hero brings along, so that nobody ever fights in the dark.
     this.carried = lamp(8)
