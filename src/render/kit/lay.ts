@@ -24,9 +24,15 @@ export function lay(area: Area): Kit {
   const taken = new Set<number>()
   /** Whether `n` cells of wall from here all face open floor and nothing has them yet. */
   const clear = (from: number, n: number, out: Out) => Array.from({ length: n }, (_, k) => from + k * along(out)).every((c) => solid[c] && !block.has(c) && !taken.has(c) && solid[c + front(out)] === false && solid[c - front(out)] !== false)
-  /** Takes `n` cells of wall and what is behind them, and gives the middle of their face. */
+  const borders = (cell: number) => [1, -1, cols, -cols].some((d) => solid[cell + d] === false)
+  /** Takes `n` cells of wall and the rock behind them, and gives the middle of their face. */
   const take = (from: number, n: number, out: Out) => {
-    for (let k = 0; k < n; k++) for (const back of [0, 1]) taken.add(from + k * along(out) - back * front(out))
+    for (let k = 0; k < n; k++) {
+      const cell = from + k * along(out)
+      taken.add(cell)
+      // A thin wall has a room behind it, and that side still wants stone of its own.
+      if (!borders(cell - front(out))) taken.add(cell - front(out))
+    }
     const f = face(from, out)
     const by = ((n - 1) * CELL) / 2
     return out === 'z' ? { ...f, x: f.x + by } : { ...f, z: f.z + by }

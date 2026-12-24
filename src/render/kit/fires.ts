@@ -16,7 +16,7 @@ type Point = { x: number; z: number }
 type Spot = Point & { y: number; great: boolean }
 
 export function light(land: Survey, taken: ReadonlySet<number>, already: readonly Fire[], options: { deep: boolean; bright: (block: number[]) => boolean }) {
-  const { plan, piers, middle, trunk, sides, ahead } = land
+  const { plan, piers, middle, trunk, sides, trail, ahead } = land
   const { cols, solid } = plan
   /** Wall cells with an alcove for one, low walls with a lamp on them, and blocks with a brazier. */
   const hearths = new Set<number>()
@@ -43,8 +43,13 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
     return []
   })
   const backs = (cell: number) => across(cell, [-1, -cols])
-  // Only a wall with no floor behind it is low enough.
-  const ledges = (cell: number) => across(cell, [1, cols]).filter((c) => solid[c + 1] !== false && solid[c + cols] !== false)
+  /** Every wall that can hold an alcove, and every one low enough for a lamp, which has no floor behind it. */
+  const [faces, ledges]: [number[], number[]] = [[], []]
+  solid.forEach((s, c) => {
+    if (!s || block.has(c) || taken.has(c)) return
+    if (solid[c + 1] === false || solid[c + cols] === false) faces.push(c)
+    else if (solid[c - 1] === false || solid[c - cols] === false) ledges.push(c)
+  })
 
   for (const p of usable) if (options.bright(p)) beacon(p)
   for (const c of trunk) {
@@ -61,21 +66,23 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
   const before = (path: Point[], f: Point) => {
     const away = path.map((p) => Math.hypot(p.x - f.x, p.z - f.z))
     const near = Math.min(...away)
-    return near < 8 && away.indexOf(near) > 0
+    return near < 11 && away.indexOf(near) > 0
   }
-  for (const way of [trunk, ...sides]) for (const cell of way) {
+  for (const way of [trunk, ...sides, trail]) for (const cell of way) {
     const cells = ahead(cell).slice(0, LEADS)
     if (cells.length < 3) continue
     const path = cells.map(middle)
     if (leading.some((f) => shows(path[0], f, f.great ? 6 : 3) && before(path, f))) continue
     const good = (f: Spot) => shows(path[0], f, 0) && before(path, f)
-    // As far on as it can be and still show. A lamp on a low wall is the last resort.
-    const found = [
-      (c: number) => beside(c).filter((p) => good({ ...top(p), y: 1.8, great: false })).map((p) => () => beacon(p)),
-      (c: number) => backs(c).filter((w) => good({ ...middle(w), y: 0.75, great: false })).map((w) => () => hearth(w)),
-      (c: number) => ledges(c).filter((w) => good({ ...middle(w), y: 1, great: false })).map((w) => () => lamp(w)),
-    ].flatMap((look) => { for (let n = cells.length - 1; n > 1; n--) { const [first] = look(cells[n]); if (first) return [first] } return [] })
-    found[0]?.()
+    // As far on as it can be and still show, right beside the way if possible. A lamp on a low wall is the last resort.
+    const last = <T>(look: (c: number) => T[]) => { for (let n = cells.length - 1; n > 1; n--) { const [first] = look(cells[n]); if (first !== undefined) return first } }
+    const alcove = (w: number) => !hearths.has(w) && good({ ...middle(w), y: 0.75, great: false })
+    const pier = last((c) => beside(c).filter((p) => good({ ...top(p), y: 1.8, great: false })))
+    if (pier) { beacon(pier); continue }
+    const wall = last((c) => backs(c).filter(alcove)) ?? faces.find(alcove)
+    if (wall !== undefined) { hearth(wall); continue }
+    const low = ledges.find((w) => !lamps.has(w) && good({ ...middle(w), y: 1, great: false }))
+    if (low !== undefined) lamp(low)
   }
   return { hearths, lamps, beacons }
 }

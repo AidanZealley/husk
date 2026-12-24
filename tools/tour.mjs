@@ -32,17 +32,17 @@ async function open({ whole = false, width = 960, height = 540 } = {}) {
     await route.fulfill({ response, body })
   })
   if (whole) {
-    await change('patches.ts', ['[14, 17]', '[99, 99]'], ['WIDEST = 19', 'WIDEST = 99'], ['wall: 1100', 'wall: 4000'], ['stone: 420', 'stone: 1000'], ['slab: 1500', 'slab: 4000'], ['glow: 240', 'glow: 1000'])
-    await change('lamps.ts', ['FAR = 15', 'FAR = 99'], ['[GREAT, SMALL] = [1, 3]', '[GREAT, SMALL] = [4, 9]'])
-    await change('crypt.ts', ['REACH = 22', 'REACH = 50'], ['Math.min(WIDEST', 'Math.max(WIDEST'], ['multiplyScalar(30)', 'multiplyScalar(45)'])
+    await change('patches.ts', ['[14, 17]', '[200, 200]'], ['WIDEST = 19', 'WIDEST = 200'], ['wall: 1100', 'wall: 9000'], ['stone: 420', 'stone: 3000'], ['slab: 1500', 'slab: 12000'], ['glow: 240', 'glow: 2000'])
+    await change('lamps.ts', ['FAR = 15', 'FAR = 200'], ['[GREAT, SMALL] = [1, 3]', '[GREAT, SMALL] = [12, 34]'], ['lamp(22, true)', 'lamp(22)'])
+    await change('crypt.ts', ['REACH = 22', 'REACH = 66'], ['set(2048, 2048)', 'set(4096, 4096)'], ['Math.min(WIDEST', 'Math.max(WIDEST'], ['multiplyScalar(30)', 'multiplyScalar(60)'], ['far: 100', 'far: 160'])
   }
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/tour.html`)
   await page.waitForFunction('window.tour')
   return page
 }
-async function above() {
+async function above(area) {
   const page = await open({ whole: true, width: 1940, height: 1090 })
-  await page.evaluate(() => { tour.begin({ at: [49, 45], set: 'leather', clear: 'all' }); tour.above([19, 17], [56, 52], 48) })
+  await page.evaluate((area) => { tour.begin({ area, set: 'leather', clear: 'all' }); tour.above(74) }, area)
   return take(page).finally(() => page.close())
 }
 const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame())).split(',')[1], 'base64')
@@ -59,7 +59,7 @@ if (words[0] === 'film') {
     else if (!ff.stdin.write(jpg)) await new Promise((go) => ff.stdin.once('drain', go))
   }
   if (ff) { ff.stdin.end(); await new Promise((done) => ff.once('close', done)) }
-} else if (words[0] === 'above') await writeFile(join(out, 'above.jpg'), await above())
+} else if (words[0] === 'above') await writeFile(join(out, `above${words[1] ?? ''}.jpg`), await above(words[1]))
 else if (words[0] === 'sheet') {
   const jpg = async (page) => `data:image/jpeg;base64,${(await take(page)).toString('base64')}`
   /** Each moment: its words, how it begins, and what happens then. Moments on one line share a run. */
@@ -99,13 +99,16 @@ else if (words[0] === 'sheet') {
   await sheet.waitForTimeout(300)
   await sheet.screenshot({ path: join(out, 'crypt-zone.png'), fullPage: true })
 } else {
-  const page = await open()
   const word = (name) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1)
-  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), clear: 'all' }
-  for (const w of words.filter((w) => /^\d+,\d+$/.test(w))) {
-    await page.evaluate((o) => tour.begin(o), { ...how, at: w.split(',').map(Number) })
-    await writeFile(join(out, `${w.replace(',', '-')}.jpg`), await take(page))
-  }
+  const how = { set: word('set') ?? 'leather', grade: word('grade'), spent: words.includes('spent'), area: word('area'), clear: 'all' }
+  const cells = words.filter((w) => /^\d+,\d+$/.test(w))
+  await Promise.all([0, 1, 2].slice(0, cells.length).map(async () => {
+    const page = await open()
+    for (let w; (w = cells.shift());) {
+      await page.evaluate((o) => tour.begin(o), { ...how, at: w.split(',').map(Number) })
+      await writeFile(join(out, `${how.area ?? ''}${w.replace(',', '-')}.jpg`), await take(page))
+    }
+  }))
 }
 await browser.close()
 await server.close()

@@ -54,7 +54,11 @@ for (const [name, area] of Object.entries(AREAS)) {
   })
 
   test(`${name}: every cell of wall that borders floor has stone on it`, () => {
-    const built = new Set(stone.map((p) => { const { 12: x, 14: z } = p.at.elements; return Math.floor(z / CELL + rows / 2) * cols + Math.floor(x / CELL + cols / 2) }))
+    const built = new Set(stone.flatMap((p) => points(p).map(({ x, z }) => {
+      // The very edge of a piece belongs to neither cell.
+      const { 12: mx, 14: mz } = p.at.elements
+      return Math.floor((z + (mz - z) * 0.1) / CELL + rows / 2) * cols + Math.floor((x + (mx - x) * 0.1) / CELL + cols / 2)
+    })))
     const bare: string[] = []
     solid.forEach((s, c) => { if (s && [1, -1, cols, -cols].some((d) => solid[c + d] === false) && !built.has(c)) bare.push(`${c % cols},${Math.floor(c / cols)}`) })
     assert.deepEqual(bare, [])
@@ -86,7 +90,7 @@ for (const [name, area] of Object.entries(AREAS)) {
         const [near, light] = [Math.min(...far), f.great ? 7 : 3.6]
         const [x, z] = [f.x - path[0].x, f.z - path[0].z]
         const [right, up] = [(x - z) * Math.SQRT1_2, -(x + z) * Math.SQRT1_2 * Math.sin((35 * Math.PI) / 180) + f.y * Math.cos((35 * Math.PI) / 180)]
-        return near < 9 && far.indexOf(near) > 0 && Math.abs(right) < HALF_WIDE + light + JUST_OFF && Math.abs(up) < HALF_HIGH + light * 0.57 + JUST_OFF
+        return near < 12 && far.indexOf(near) > 0 && Math.abs(right) < HALF_WIDE + light + JUST_OFF && Math.abs(up) < HALF_HIGH + light * 0.57 + JUST_OFF
       })
       if (!seen) lost.push(`${cell % cols},${Math.floor(cell / cols)}`)
     }

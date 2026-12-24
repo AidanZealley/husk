@@ -4,15 +4,19 @@ import { outfit } from '../src/render/gear'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
-import { begin, enter } from '../src/sim/dive'
-import { STEP } from '../src/sim/run'
+import { begin, enter, findsOf } from '../src/sim/dive'
+import { ZONE } from '../src/sim/places'
+import { newRun, STEP } from '../src/sim/run'
 import { stops } from '../src/sim/space'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
+import { invent, mirror, turn } from './replan'
 
 const tune = defaultTune()
 const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
 let run, bot, gear, stage, pipe, world
+/** Plans nobody dressed by hand, to show that scenery follows from any drawing. */
+const REPLANS = { mirrored: mirror(ZONE), turned: turn(ZONE), ...Object.fromEntries([1, 2, 3, 4].map((n) => [`invented${n}`, invent(n)])) }
 /** Everywhere the hero has been, so that another world can be shown the same. */
 let been = []
 
@@ -30,17 +34,24 @@ const place = ([i, j]) => { const { cols, rows } = run.area.shape; return { x: (
 window.tour = {
   /**
    * A new run with the hero in a cell. Camps named in `clear`, by their place in the list, are dead and robbed already.
-   * `all` leaves those that keep the way out shut, because once it opens every find comes flying. `spent` has the dungeon beaten too. */
-  begin({ at, set, seed = 5, clear = [], grade, spent }) {
+   * `all` leaves those that keep the way out shut, because once it opens every find comes flying. `spent` has the dungeon beaten too.
+   * `area` is one of the rooms under the zone, such as `low-2`, or one of the plans above.
+   */
+  begin({ at, set, seed = 5, clear = [], grade, spent, area }) {
     gear = outfit(set)
-    run = enter(begin('zone', seed, tune, grade), tune, classesOf(gear.arms))
+    const [dive, arms] = [begin('zone', seed, tune, area?.match(/^(low|middle|high)-/)?.[1] ?? grade), classesOf(gear.arms)]
+    if (REPLANS[area]) run = newRun(REPLANS[area], seed, tune, arms, REPLANS[area].finds.length ? findsOf(dive).zone : [])
+    else {
+      if (area) dive.where = { kind: 'dungeon', path: [area], kept: null, above: { path: ['zone'], kept: null } }
+      run = enter(dive, tune, arms)
+    }
     if (spent) run.pit.now = { kind: 'spent' }
     const { exits, finds } = run.area
     const dead = (i) => (clear === 'all' ? !exits.some((e) => e.needs.includes(i)) : clear.includes(i))
     run.groups = run.groups.map((g, i) => (dead(i) ? { kind: 'clear' } : g))
     run.finds.forEach((f, i) => { if (finds[i].after !== undefined && dead(finds[i].after)) f.now = { kind: 'taken' } })
     if (at) Object.assign(run.hero, place(at))
-    if (stops(run.area, run.hero)) throw new Error(`Cell ${at} is wall, so the hero would see nothing from it`)
+    if (at && stops(run.area, run.hero)) throw new Error(`Cell ${at} is wall, so the hero would see nothing from it`)
     bot = makeBot(seed, 0.95)
     been = []
     open(run.area.world)
@@ -84,8 +95,8 @@ window.tour = {
     draw(0)
   },
   /** Everything between two cells at once, all of it seen. */
-  above(from, to, height) {
-    const [a, b] = [place(from), place(to)]
+  above(height) {
+    const [a, b] = [place([1, 1]), place([run.area.shape.cols - 2, run.area.shape.rows - 2])]
     for (let x = a.x; x <= b.x; x += 6) for (let z = a.z; z <= b.z; z += 6) draw(0.2, undefined, { ...run, foes: [], hero: { ...run.hero, x, z } })
     const { cols, rows } = run.area.shape
     const view = { at: stage.focus.clone().set((a.x + b.x) / 2, 0, (a.z + b.z) / 2), height }
