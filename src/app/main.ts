@@ -164,13 +164,18 @@ function film(input: Input, seconds: number, fresh = false) {
     if (i % 2 || i === n - 1) draw(n === 1 ? STEP : STEP * 2)
   }
 }
+let posed = ''
 /** Draws the hero on show for a few frames, long enough for the cloak to settle, for tools/gear.mjs. */
 function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facing: number, close: boolean, doing: Partial<Run['hero']> = {}) {
   Object.assign(settings, gear)
+  // The same pose seen from another distance is already settled.
+  const pose = JSON.stringify([gear, facing, doing])
+  const settled = pose === posed
+  posed = pose
   const view = armoury.view(0, close)
   pipe.zoom(view.height)
   stage.focus.copy(view.at)
-  for (let i = 0; i < 8; i++) {
+  for (let i = settled ? 7 : 0; i < 8; i++) {
     armoury.facing = facing
     const still = armoury.run(settings.loadout, 0)
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.

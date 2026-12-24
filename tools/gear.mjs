@@ -1,7 +1,7 @@
-// Shows gear on the hero, close up and at play size, on one sheet per arena.
+// Shows gear on the hero, close up and at play size, on one sheet per arena. Weapons get a sheet for each theme too.
 // Usage: pnpm gear <folder> [arena|all] [sets,weapons,mixed] [themes]. Build first.
 // sets: every theme worn whole, from three sides up close, then small, running, swinging and shooting.
-// weapons: every theme's three melee weapons and three guns, up close and then small.
+// weapons: every theme's three melee weapons and three guns in each rarity, up close and then small.
 // mixed: outfits with every slot from a different theme.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -15,33 +15,40 @@ const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
 const server = await serve('dist', 0)
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
-const jobs = (where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).flatMap((arena) => which.split(',').map((kind) => [arena, kind]))
+const first = await open('crypt')
+const ids = themes ? themes.split(',') : await first.evaluate(() => husk.themes)
+await first.close()
+const jobs = (where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).flatMap((arena) => which.split(',').flatMap((kind) => (kind === 'weapons' ? ids : ['']).map((only) => [arena, kind, only])))
 // A few pages at once: quicker, without filling the machine.
-await Promise.all([0, 1, 2].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
-async function film(arena, kind) {
-  const page = await browser.newPage({ viewport: { width: 480, height: 360 } }) // one screen pixel per game pixel
+await Promise.all([0, 1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
+await browser.close()
+server.close()
+
+async function open(arena) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } }) // one screen pixel per game pixel
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exit(1) }) // or it would wait for a page that never starts
   await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 360 })), arena)
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
-  const height = await page.evaluate(sheet, { which: kind, themes: themes.split(',').filter(Boolean) })
+  return page
+}
+
+async function film(arena, kind, only) {
+  const page = await open(arena)
+  const height = await page.evaluate(sheet, { which: kind, ids: only ? [only] : ids })
   await page.setViewportSize({ width: 1920, height })
-  await page.locator('#sheet').screenshot({ path: join(out, `gear-${kind}-${arena}.png`) })
+  await page.locator('#sheet').screenshot({ path: join(out, `gear-${kind}-${arena}${only && `-${only}`}.png`) })
   await page.close()
 }
-await browser.close()
-server.close()
 
 /** Runs in the page. Returns the sheet's height. */
-function sheet({ which, themes }) {
+function sheet({ which, ids }) {
   const game = document.querySelector('canvas')
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')
-  const all = husk.themes
-  const ids = themes.length ? themes : all
   const SLOTS = ['helm', 'chest', 'cloak', 'weapon', 'gun']
-  const whole = (id) => Object.fromEntries(SLOTS.map((s) => [s, id]))
+  const whole = (id, rank = 0) => ({ ...Object.fromEntries(SLOTS.map((s) => [s, id])), weaponRank: rank, gunRank: rank })
   const H = 240
   /** Copies the middle of the game, where the hero is, scaled up by a whole number. */
   const copy = (row, x, w, scale, [cx, cy] = [game.width / 2, game.height / 2]) => {
@@ -87,26 +94,28 @@ function sheet({ which, themes }) {
   } else if (which === 'mixed') {
     size(6)
     for (let row = 0; row < 6; row++) {
-      const look = Object.fromEntries(SLOTS.map((s, i) => [s, ids[(row + i * (1 + (row % 3)) + (i > 2 ? 1 : 0)) % ids.length]]))
+      const look = { ...whole(ids[0], row % 3), ...Object.fromEntries(SLOTS.map((s, i) => [s, ids[(row + i * (1 + (row % 3)) + (i > 2 ? 1 : 0)) % ids.length]])) }
       outfit(row, SLOTS.map((s) => look[s]).join(' '), look, { weapon: ['blade', 'hammer', 'polearm'][row % 3], gun: ['launcher', 'sidearm', 'rifle'][row % 3] })
     }
   } else {
-    // Two lines each: up close, then at play size. The melee weapon is held out at the end of a cut.
-    size(ids.length * 2)
-    const out = { action: { kind: 'swing', n: 0, t: 0.85, hit: [] } }
-    const aiming = { shotWait: 0.01 }
+    // Six lines for each theme: common, rare and legendary up close, then the same at play size.
+    size(ids.length * 6)
+    // The melee weapons are held out as a blow ends, turned so they lie across the picture.
+    const out = { blade: [0.4, 0.85, 70], hammer: [0.4, 0.85, 70], polearm: [right, 0.48, 125] }
     ids.forEach((id, i) => {
-      const show = (col, loadout, facing, doing) => {
-        const gear = { look: whole(id), loadout }
-        const [w, h] = [game.width / 2, game.height / 2]
-        husk.exhibit(gear, facing, true, doing)
-        copy(i * 2, col * 320, 320, 1, [w + 70, h])
-        husk.exhibit(gear, facing, false, doing)
-        copy(i * 2 + 1, col * 320, 320, 2, [w + 15, h])
+      for (const rank of [0, 1, 2]) {
+        const show = (col, loadout, facing, aside, doing) => {
+          const gear = { look: whole(id, rank), loadout }
+          const [w, h] = [game.width / 2, game.height / 2]
+          husk.exhibit(gear, facing, true, doing)
+          copy(i * 6 + rank, col * 320, 320, 1, [w + aside, h])
+          husk.exhibit(gear, facing, false, doing)
+          copy(i * 6 + 3 + rank, col * 320, 320, 2, [w + aside / 3, h])
+        }
+        Object.entries(out).forEach(([weapon, [facing, t, aside]], k) => show(k, { weapon, gun: 'sidearm' }, facing, aside, { action: { kind: 'swing', n: 0, t, hit: [] } }))
+        ;['sidearm', 'rifle', 'launcher'].forEach((gun, k) => show(k + 3, { weapon: 'blade', gun }, right, 70, { shotWait: 0.01 }))
+        label(i * 6 + rank, `${id} ${['common', 'rare', 'legendary'][rank]}`)
       }
-      ;['blade', 'hammer', 'polearm'].forEach((weapon, k) => show(k, { weapon, gun: 'sidearm' }, 0.4, out))
-      ;['sidearm', 'rifle', 'launcher'].forEach((gun, k) => show(k + 3, { weapon: 'blade', gun }, right, aiming))
-      label(i * 2, id)
     })
   }
   canvas.id = 'sheet'

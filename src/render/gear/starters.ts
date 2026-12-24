@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { box, cyl, part } from '../parts'
-import { FORE, type GearSet, type Joints, type Paint, SHIN, THIGH, UPPER } from './kit'
+import { barrel, FORE, type GearSet, type Joints, type Paint, plate, type Rank, shaft, SHIN, SIDES, THIGH, UPPER, wedge } from './kit'
 
 const chest = (j: Joints, p: Paint) => {
   // A narrow waist under broad shoulders reads as a figure even at forty pixels tall.
@@ -37,35 +37,71 @@ const chest = (j: Joints, p: Paint) => {
   }
 }
 
+/** Rank shows on these plain weapons as gold metal, a winged guard and more light. */
+const metal = (p: Paint, rank: Rank) => (rank > 1 ? p.edge : p.trim)
+const wings = (hand: THREE.Group, p: Paint, rank: Rank, z: number, size: number) => {
+  if (rank) for (const s of SIDES) part(hand, plate([[z, s * 0.05], [z + 0.04, s * size], [z - 0.16 - rank * 0.06, s * size * 1.45], [z - 0.08, s * size * 0.6]], 0.06), p.edge)
+}
+
 const weapon: GearSet['weapon'] = {
-  blade(hand, p) {
+  blade(hand, p, rank) {
+    const m = metal(p, rank)
     part(hand, box(0.07, 0.08, 0.5), p.body, 0, 0, -0.06)
     part(hand, box(0.12, 0.12, 0.12), p.glow, 0, 0, -0.34)
-    part(hand, box(0.09, 0.52, 0.1), p.trim, 0, 0, 0.22)
+    part(hand, box(0.09, 0.52, 0.1), m, 0, 0, 0.22)
     part(hand, box(0.055, 0.24, 1.25), p.trim, 0, 0.03, 0.88)
     part(hand, new THREE.ConeGeometry(0.15, 0.42, 4).rotateX(Math.PI / 2).scale(0.3, 1, 1), p.trim, 0, 0.02, 1.7)
-    part(hand, box(0.075, 0.07, 1.4), p.glow, 0, -0.09, 0.95)
+    part(hand, box(0.075, 0.07 + rank * 0.03, 1.4), p.glow, 0, -0.09, 0.95)
+    wings(hand, p, rank, 0.3, 0.3)
   },
-  hammer(hand, p) {
-    part(hand, box(0.09, 0.09, 1.5), p.body, 0, 0, 0.45)
-    part(hand, box(0.48, 0.85, 0.48), p.trim, 0, 0, 1.25)
-    for (const s of [1, -1]) part(hand, box(0.56, 0.16, 0.56), p.glow, 0, s * 0.24, 1.25)
-  },
-  polearm(hand, p) {
-    part(hand, box(0.075, 0.075, 2), p.body, 0, 0, 0.1)
-    for (const s of [1, -1]) {
-      part(hand, box(0.05, 0.34, 0.72), p.trim, 0, 0, s * 1.25 + 0.05)
-      part(hand, box(0.08, 0.1, 0.95), p.glow, 0, s * 0.17, s * 1.33 + 0.05)
+  hammer(hand, p, rank) {
+    part(hand, shaft(-0.48, 1.0, 0.05), p.body)
+    part(hand, box(0.12, 0.12, 0.1), p.trim, 0, 0, -0.48)
+    part(hand, box(0.4, 0.62, 0.44), p.trim, 0, 0, 1.25)
+    for (const s of SIDES) {
+      part(hand, box(0.46, 0.09, 0.5), p.glow, 0, s * 0.2, 1.25)
+      part(hand, wedge([0.44, 0.5], [0.5, 0.58], 0.16), metal(p, rank), 0, s * 0.36, 1.25, [s > 0 ? 0 : Math.PI, 0, 0])
     }
+    wings(hand, p, rank, 1.0, 0.36)
+  },
+  polearm(hand, p, rank) {
+    part(hand, shaft(-1.05, 1.05, 0.04), p.body)
+    part(hand, box(0.1, 0.1, 0.12), p.trim, 0, 0, -1.08)
+    part(hand, box(0.1, 0.24, 0.1), metal(p, rank), 0, 0, 1.0)
+    part(hand, plate([[1.05, -0.06], [1.3, -0.17], [1.9, 0], [1.3, 0.17], [1.05, 0.06]], 0.07), p.trim)
+    part(hand, box(0.09, 0.055 + rank * 0.02, 0.6), p.glow, 0, 0, 1.36)
+    wings(hand, p, rank, 1.06, 0.26)
   },
 }
 
-const sidearm = (gun: THREE.Group, p: Paint) => {
-  part(gun, box(0.1, 0.17, 0.5), p.trim, 0, 0.02, 0.16)
-  part(gun, box(0.06, 0.06, 0.46), p.glow, 0, 0.09, 0.24)
-  part(gun, box(0.14, 0.12, 0.14), p.body, 0, 0, 0.42)
+const gun: GearSet['gun'] = {
+  sidearm(gun, p, rank) {
+    part(gun, box(0.1, 0.17, 0.5), metal(p, rank), 0, 0.02, 0.16)
+    part(gun, box(0.06, 0.06, 0.46), p.glow, 0, 0.09, 0.24)
+    part(gun, box(0.14, 0.12, 0.14), p.body, 0, 0, 0.42)
+    if (rank) part(gun, plate([[0, 0.12], [0.2, 0.24], [0.42, 0.12]], 0.05), p.edge)
+  },
+  rifle(gun, p, rank) {
+    part(gun, wedge([0.07, 0.12], [0.07, 0.16], 0.18), p.trim, 0, -0.02, -0.33)
+    part(gun, box(0.06, 0.07, 0.3), p.body, 0, 0.03, -0.14)
+    part(gun, box(0.06, 0.16, 0.08), p.body, 0, -0.08, 0, [0.3, 0, 0])
+    part(gun, box(0.11, 0.16, 0.36), metal(p, rank), 0, 0.05, 0.12)
+    part(gun, box(0.09, 0.09, 0.4), p.body, 0, 0.03, 0.46)
+    part(gun, shaft(0.6, 1.0, 0.04), p.trim, 0, 0.04, 0)
+    part(gun, box(0.1, 0.11, 0.09), metal(p, rank), 0, 0.04, 1.0)
+    part(gun, box(0.05, 0.05, 0.62), p.glow, 0, 0.12, 0.36)
+    if (rank) part(gun, plate([[0.06, 0.14], [0.22, 0.28], [0.5, 0.14]], 0.05), p.edge)
+  },
+  launcher(gun, p, rank) {
+    part(gun, box(0.07, 0.18, 0.09), p.body, 0, -0.16, 0, [0.3, 0, 0])
+    part(gun, barrel(0.16, 0.16, 1.1, 8), p.trim, 0, 0.05, 0.1)
+    for (const z of [-0.38, 0.3]) part(gun, barrel(0.185, 0.185, 0.1, 8), p.body, 0, 0.05, z)
+    part(gun, barrel(0.21, 0.18, 0.2, 8), metal(p, rank), 0, 0.05, 0.69)
+    part(gun, barrel(0.15, 0.15, 0.04, 8), p.glow, 0, 0.05, 0.79)
+    part(gun, box(0.07, 0.05, 0.4), p.glow, 0, 0.21, 0.0)
+    if (rank) for (const s of SIDES) part(gun, plate([[0.36, 0.14], [0.5, 0.36], [0.74, 0.18]], 0.05).rotateZ(s * 0.9), p.edge, 0, 0.05, 0)
+  },
 }
-const gun = { sidearm, rifle: sidearm, launcher: sidearm }
 
 /** A plain full cloak to the calves. */
 const cloak: GearSet['cloak'] = { width: 0.27, flare: 0.15, length: 1.3, stiff: 0, lean: 0, weave: () => 'cloth' }

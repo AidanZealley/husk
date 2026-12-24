@@ -1,4 +1,4 @@
-import { type Look, PLAIN, SETS } from '../render/gear'
+import { type Look, PLAIN, RANKS, SETS } from '../render/gear'
 import type { ArenaId } from '../sim/arenas'
 import { defaultTune, type Tune } from '../sim/tune'
 import { GUNS, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
@@ -17,7 +17,7 @@ export function loadSettings(): Settings {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     return {
       ...d, ...s, tune: { ...d.tune, ...s.tune },
-      look: known(d.look, s.look, (id) => id in SETS),
+      look: known(d.look, s.look, (id, slot) => id in (slot.endsWith('Rank') ? RANKS : SETS)),
       loadout: known(d.loadout, s.loadout, (id, slot) => id in (slot === 'gun' ? GUNS : WEAPONS)),
     }
   } catch {

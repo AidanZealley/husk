@@ -1,5 +1,5 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
-import { type Look, PLAIN, SETS, type SetId } from '../render/gear'
+import { RANKS, type Rank, SETS, type SetId, type Slot, SLOTS } from '../render/gear'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { GUNS, type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
@@ -17,7 +17,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ..
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
 const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds' }
-const SLOTS = Object.keys(PLAIN) as (keyof Look)[]
 export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'testing' | 'armoury'
 type Hooks = { change(): void; armoury(): void; leave(): void; begin(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
@@ -37,6 +36,9 @@ export class UI {
     const named = <K extends string>(all: Record<K, { name: string }>) => (Object.keys(all) as K[]).map((id) => [id, all[id].name] as const)
     this.choice('#weapons', named<WeaponId>(WEAPONS), () => settings.loadout.weapon, (weapon) => { settings.loadout = { ...settings.loadout, weapon } })
     this.choice('#guns', named<GunId>(GUNS), () => settings.loadout.gun, (gun) => { settings.loadout = { ...settings.loadout, gun } })
+    const ranks = ([0, 1, 2] as Rank[]).map((r) => [r, RANKS[r].name] as const)
+    this.choice('#weapon-ranks', ranks, () => settings.look.weaponRank, (weaponRank) => { settings.look = { ...settings.look, weaponRank } })
+    this.choice('#gun-ranks', ranks, () => settings.look.gunRank, (gunRank) => { settings.look = { ...settings.look, gunRank } })
     this.choice('#view', [[true, 'Close up'], [false, 'As in play']], () => this.close, (v) => { this.close = v })
     this.wardrobe()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.armoury')) b.onclick = () => hooks.armoury()
@@ -75,13 +77,13 @@ export class UI {
   /** One row per theme and one column per slot. A theme's name wears all of it. */
   private wardrobe() {
     const { settings } = this
-    const wear = (id: SetId, slots: (keyof Look)[]) => {
+    const wear = (id: SetId, slots: readonly Slot[]) => {
       settings.look = { ...settings.look, ...Object.fromEntries(slots.map((s) => [s, id])) }
       this.paint()
     }
     const rows = (Object.keys(SETS) as SetId[]).map((id) => {
       const { name, colors } = SETS[id]
-      const button = (label: string, slots: (keyof Look)[], ...kids: Node[]) => {
+      const button = (label: string, slots: readonly Slot[], ...kids: Node[]) => {
         const b = el('button', { type: 'button', onclick: () => wear(id, slots) }, ...kids)
         b.setAttribute('aria-label', label)
         const mark = () => b.setAttribute('aria-pressed', String(slots.every((s) => settings.look[s] === id)))

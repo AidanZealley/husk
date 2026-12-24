@@ -141,7 +141,9 @@ export const cinder: GearSet = {
       part(gun, box(0.13, 0.15, 0.46), p.trim, 0, 0.06, 0.18)
       part(gun, box(0.15, 0.06, 0.3), p.glow, 0, 0.07, 0.22)
       part(gun, box(0.16, 0.17, 0.07), p.edge, 0, 0.05, 0.42)
-      part(gun, horn([[0, 0.12, 0.05], [0, 0.22, -0.06], [0, 0.2 + rank * 0.06, -0.24 - rank * 0.06]], 0.05, 0.01), p.bone)
+      part(gun, horn([[0, 0.12, 0.08], [0, 0.22 + rank * 0.03, -0.04], [0, 0.2 + rank * 0.08, -0.24 - rank * 0.06]], 0.05 + rank * 0.01, 0.01), p.bone)
+      if (rank) part(gun, horn([[0, 0.0, 0.3], [0, -0.1, 0.36], [0, -0.12, 0.52]], 0.045, 0.01), p.bone)
+      if (rank > 1) part(gun, horn([[0, 0.12, 0.28], [0, 0.26, 0.24], [0, 0.34, 0.06]], 0.05, 0.01), p.bone)
     },
     rifle(gun, p, rank) {
       part(gun, wedge([0.08, 0.1], [0.08, 0.14], 0.2), p.bone, 0, -0.02, -0.34)
@@ -153,7 +155,12 @@ export const cinder: GearSet = {
       part(gun, shaft(0.6, 1.05, 0.045), p.edge, 0, 0.05, 0)
       part(gun, box(0.12, 0.12, 0.12), p.trim, 0, 0.05, 0.98)
       part(gun, box(0.06, 0.05, 0.22), p.edge, 0, 0.18, 0.12)
-      if (rank) part(gun, horn([[0, 0.12, 0.3], [0, 0.26, 0.24], [0, 0.32, 0.04]], 0.05, 0.01), p.bone)
+      if (rank) part(gun, horn([[0, 0.12, 0.34], [0, 0.28, 0.26], [0, 0.36, 0.02]], 0.06, 0.01), p.bone)
+      if (rank > 1) {
+        part(gun, horn([[0, 0.08, 0.66], [0, 0.22, 0.6], [0, 0.3, 0.4]], 0.05, 0.01), p.bone)
+        part(gun, horn([[0, 0.02, 0.78], [0, -0.12, 0.84], [0, -0.13, 1.02]], 0.045, 0.01), p.bone)
+        part(gun, box(0.11, 0.04, 0.4), p.glow, 0, 0.05, 0.74)
+      }
     },
     launcher(gun, p, rank) {
       part(gun, box(0.08, 0.18, 0.09), p.cloth, 0, -0.16, 0, [0.3, 0, 0])
@@ -163,6 +170,12 @@ export const cinder: GearSet = {
       part(gun, barrel(0.17, 0.17, 0.05, 8), p.glow, 0, 0.06, 0.78)
       for (const a of [-1, 0, 1]) part(gun, box(0.06, 0.05, 0.36).translate(0, 0.17, 0).rotateZ(a * 0.8), p.glow, 0, 0.06, 0.2)
       part(gun, horn([[0, 0.2, 0.44], [0, 0.38, 0.34], [0, 0.42 + rank * 0.06, 0.08 - rank * 0.08]], 0.07, 0.012), p.bone)
+      // The muzzle grows a jaw.
+      if (rank) for (const s of SIDES) part(gun, horn([[s * 0.16, 0.06, 0.6], [s * 0.36, 0.08, 0.72], [s * 0.3, 0.08, 0.98]], 0.06, 0.012), p.bone)
+      if (rank > 1) {
+        part(gun, horn([[0, -0.1, 0.56], [0, -0.26, 0.7], [0, -0.2, 0.98]], 0.06, 0.012), p.bone)
+        part(gun, horn([[0, 0.22, -0.1], [0, 0.36, -0.2], [0, 0.4, -0.42]], 0.055, 0.012), p.bone)
+      }
     },
   },
 }
