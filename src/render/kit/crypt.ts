@@ -4,11 +4,13 @@ import { candles } from '../foes/dress'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
 import { PLAY_HEIGHT, UNREFLECTED } from '../pipeline'
+import { lightOf, PitMark } from '../pit'
 import { Fog } from '../fog'
 import type { World } from '../worlds'
 import { type Beam, type Layer, LAYERS } from './kit'
 import { Lamps } from './lamps'
 import { lay } from './lay'
+import { LANTERN, POST } from './parts'
 import { isNear, MOST, type Patch, patches, WIDEST } from './patches'
 
 /**
@@ -52,14 +54,20 @@ export const crypt: World = {
     const lamps = new Lamps(scene)
 
     const fog = new Fog()
+    /** Where feet have worn the floor. The stones know it already, and this carries it across them and into the joints. */
+    const uWorn = { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) as THREE.DataTexture }
+    // Dust lies in drifts, thickest where the wear is, and never has an edge that could be followed.
+    const WORN = `uniform sampler2D uWorn; float worn(vec3 p){ return texture2D(uWorn,p.xz/uSize+.5).r; }
+      float dust(vec3 p){ return smoothstep(.3,1.,worn(p)*(.45+.9*fbm(p.xz*.9+5.))); }`
     const unseen = { fragmentHead: Fog.HEAD, after: `o = mix(${DARK}, o, seen(vW));` }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: '#2f3146', grime: 0.5, fragmentHead: Fog.HEAD,
+      color: '#2f3146', grime: 0.5, fragmentHead: Fog.HEAD + WORN,
+      albedo: 'c=mix(c,vec3(.13,.11,.1),dust(vW));',
       // Standing water, and slow mist over whatever has not been seen.
-      after: `{ float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)); vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
+      after: `{ float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7))*(1.-worn(vW)); vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
         o=mix(o,o*.35+mirror(wob)*.85,w);
         float mist=fbm(vW.xz*.16+vec2(uTime*.02,0.)); o=mix(${DARK}+vec3(.008,.009,.03)*smoothstep(.45,.75,mist),o,seen(vW)); }`,
-    }, fog.uniforms))
+    }, { ...fog.uniforms, uWorn }))
     floor.receiveShadow = true
     floor.matrixAutoUpdate = false
     scene.add(floor)
@@ -76,7 +84,10 @@ export const crypt: World = {
     const meshes: Record<Layer, THREE.InstancedMesh> = {
       wall: pool(box, toon({ grime: 0.45, ...unseen }, fog.uniforms), MOST.wall),
       stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen }, fog.uniforms), MOST.stone),
-      slab: pool(box, toon({ grime: 0.5, ...unseen, albedo: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6;' }, fog.uniforms), MOST.slab),
+      slab: pool(box, toon({
+        grime: 0.5, ...unseen, fragmentHead: Fog.HEAD + WORN,
+        albedo: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6; c=mix(c,vec3(.2,.17,.15),dust(vW)*.4);',
+      }, { ...fog.uniforms, uWorn }), MOST.slab),
       // Lights show faintly before the place they are in has been seen, which is what draws the player on.
       glow: pool(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
         uniforms: { ...fog.uniforms, uTime: shared.uTime },
@@ -103,6 +114,8 @@ export const crypt: World = {
     const beams = pool(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), additive(
       `void main(){ float x=1.-abs(vUv.x*2.-1.); float dust=.75+.5*vn(vec2(vUv.x*7.,vUv.y*9.-uTime*.35)); gl_FragColor=vec4(vI*dust,smoothstep(0.,.55,x)*(1.-vUv.y)*(1.-vUv.y*.5)); }`), MOST_BEAMS)
     for (const m of [pools, beams]) m.layers.set(UNREFLECTED)
+
+    const pit = new PitMark(scene, { x: POST, y: LANTERN, z: POST, size: 0.3 })
 
     let near: Patch[] = []
     let all: Patch[] = []
@@ -136,7 +149,7 @@ export const crypt: World = {
 
     let time = 0
     return {
-      unmirrored: [floor, meshes.slab],
+      unmirrored: [floor, meshes.slab, pit.group],
       tick(t) { time = t },
       shift: {
         enter(area) {
@@ -146,6 +159,12 @@ export const crypt: World = {
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const kit = lay(area)
           all = patches(kit.pieces)
+          const { worn } = kit.land
+          uWorn.value.dispose()
+          uWorn.value = new THREE.DataTexture(worn.data, worn.cols, worn.rows, THREE.RedFormat)
+          uWorn.value.minFilter = uWorn.value.magFilter = THREE.LinearFilter
+          uWorn.value.unpackAlignment = 1
+          uWorn.value.needsUpdate = true
           near = []
           filled.x = Infinity
           shafts = kit.beams
@@ -165,7 +184,10 @@ export const crypt: World = {
         follow(run, focus, dt) {
           fog.follow(run.hero, dt)
           fill(focus)
-          lamps.follow(focus, run.hero, time)
+          const way = run.area.pit
+          pit.draw(run, !!way && fog.shows(way))
+          const light = way && lightOf(run)
+          lamps.follow(focus, run.hero, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [])
           // Whole steps, so the edges of shadows do not crawl.
           moon.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           moon.position.copy(MOONSHINE).add(moon.target.position)

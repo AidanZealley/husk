@@ -38,9 +38,10 @@ export class Lamps {
     this.fires = { great: fires.filter((f) => f.great), small: fires.filter((f) => !f.great) }
   }
 
-  follow(focus: Vec, hero: Vec, time: number) {
+  /** `also` is a small fire that comes and goes with the run. */
+  follow(focus: Vec, hero: Vec, time: number, also: Fire[]) {
     this.share(this.great, this.fires.great, focus, FAR + 8, time)
-    this.share(this.small, this.fires.small, focus, FAR, time)
+    this.share(this.small, [...this.fires.small, ...also], focus, FAR, time)
     this.carried.position.set(hero.x + 0.5, 2.6, hero.z + 0.5)
     this.carried.intensity = 8
   }

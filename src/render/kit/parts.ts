@@ -1,17 +1,14 @@
+import * as THREE from 'three'
 import { CELL } from '../../sim/area.ts'
 import type { Kit, Layer, Turn } from './kit.ts'
 
 /** The parts themselves. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
 
-const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#8a8180', road: '#7d776c', slab: '#48495c', earth: '#3b3b4e' }
+const STONE = { dark: '#3a3050', wall: '#665a80', worn: '#7c6d8c', trim: '#8a8180', slab: '#48495c', earth: '#3b3b4e', smooth: '#8d8478', bone: '#a89c84' }
 const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
 const WAX = '#e6d2ac'
 export const AMBER = '#ffa23a'
 export const MOON = '#9fd0ff'
-/** One for each grade of dungeon. Never red, never the green of finds. */
-export const GRADES = ['#4fc9ea', '#a45cf0', '#ffe9a8'] as const
-export type Grade = 1 | 2 | 3
-
 /** The side of a wall that faces the camera. `u` runs along it, `n` out of it, and both are 0 in the middle of its cell's edge. */
 export type Face = { x: number; z: number; out: 'x' | 'z' }
 const spot = (f: Face, u: number, n: number) => (f.out === 'z' ? [f.x + u, f.z + n] : [f.x + n, f.z - u])
@@ -110,26 +107,49 @@ export function plain(kit: Kit, x: number, z: number, floor: boolean) {
   else kit.put('wall', x, 1.3, z, CELL, 2.6, CELL, '#74747e', undefined, 0.05)
 }
 
-/** One cell of road: big pale stones, all in place, with a kerb where it ends. */
-export function road(kit: Kit, x: number, z: number, i: number, j: number, ends: { x: number; z: number }[]) {
-  kit.part = 'road'
-  const halves = (i + j) % 2
-  for (const s of [-1, 1]) {
-    const [w, d] = halves ? [CELL * 0.97, CELL * 0.47] : [CELL * 0.47, CELL * 0.97]
-    kit.put('slab', x + (halves ? 0 : s * CELL * 0.25), 0.01, z + (halves ? s * CELL * 0.25 : 0), w, 0.12, d, STONE.road, [0, (kit.random() - 0.5) * 0.02, 0])
-  }
-  for (const e of ends) kit.put('slab', x + e.x * CELL * 0.5, 0.025, z + e.z * CELL * 0.5, e.x ? 0.16 : CELL * 0.98, 0.13, e.x ? CELL * 0.98 : 0.16, METAL.brass)
-}
+/** How far wear takes a stone's colour toward `smooth`. */
+const PALER = 0.42
+const [FROM, TO] = [new THREE.Color(), new THREE.Color(STONE.smooth)]
 
-/** Floor nobody looked after: broken slabs over earth and standing water. `kept` is how much of it is left. */
+/**
+ * Floor nobody looked after: broken slabs over earth and standing water. `kept` is how much of it is left. Where feet have worn it,
+ * its stones are paler and lie flatter, a few have cracked or sunk, and there is grit and now and then a bone.
+ */
 export function ground(kit: Kit, x: number, z: number, kept: number) {
   kit.part = 'ground'
   const r = kit.random
-  if (r() > kept) return
+  const worn = kit.land.worn.at
   const tilt = () => (r() - 0.5) * 0.05
-  if (r() < 0.55) return void kit.put('slab', x + tilt(), -0.03, z + tilt(), CELL * 0.95, 0.12, CELL * 0.95, STONE.slab, [0, tilt(), 0])
-  for (const a of [-1, 1]) for (const b of [-1, 1])
-    if (r() < 0.72) kit.put('slab', x + a * CELL * 0.25 + tilt(), -0.04 + r() * 0.03, z + b * CELL * 0.25 + tilt(), CELL * 0.46, 0.12, CELL * 0.46, r() < 0.5 ? STONE.slab : STONE.earth, [0, tilt() * 3, 0])
+  const stone = (sx: number, sz: number, w: number, d: number, y: number, color: string) => {
+    const by = worn(sx, sz)
+    const paler = `#${FROM.set(color).lerp(TO, by * PALER * (0.5 + r())).getHexString()}`
+    // Weight, and years of it.
+    if (r() < by * 0.18) y -= 0.035
+    if (r() > by * 0.3) return void kit.put('slab', sx, y, sz, w, 0.12, d, paler, [0, tilt() * (w > 1 ? 1 : 3) * (1 - by), 0])
+    const cut = (r() - 0.5) * w * 0.4
+    for (const s of [-1, 1]) kit.put('slab', sx + cut / 2 + (s * w) / 4, y - r() * 0.02, sz, w / 2 + s * -cut / 1 * 0.5 - 0.04, 0.12, d, paler, [0, tilt() * 2, 0])
+  }
+  const here = worn(x, z)
+  if (r() <= Math.max(kept, here * 1.2)) {
+    if (r() < 0.55) stone(x + tilt(), z + tilt(), CELL * 0.95, CELL * 0.95, -0.03, STONE.slab)
+    else for (const a of [-1, 1]) for (const b of [-1, 1])
+      if (r() < 0.72 + here * 0.2) stone(x + a * CELL * 0.25 + tilt(), z + b * CELL * 0.25 + tilt(), CELL * 0.46, CELL * 0.46, -0.04 + r() * 0.03, r() < 0.5 ? STONE.slab : STONE.earth)
+  }
+  // Kicked aside, so it lies along the edges of the wear.
+  const edge = here * (1 - here) * 4
+  const about = () => (r() - 0.5) * CELL
+  if (r() < edge * 0.5) for (let n = 1 + r() * 3; n > 0; n--) {
+    const s = 0.06 + r() * 0.1
+    kit.put('slab', x + about(), 0.04, z + about(), s, 0.08, s * (0.6 + r() * 0.6), STONE.worn, [0, r() * 3, 0])
+  }
+  if (r() < edge * 0.07) bone(kit, x + about() * 0.6, z + about() * 0.6, r() * 3)
+}
+
+/** Trodden into the floor. */
+function bone(kit: Kit, x: number, z: number, yaw: number) {
+  kit.part = 'bone'
+  kit.put('slab', x, 0.055, z, 0.36, 0.06, 0.06, STONE.bone, [0, yaw, 0])
+  for (const s of [-1, 1]) kit.put('slab', x + Math.cos(yaw) * 0.18 * s, 0.055, z - Math.sin(yaw) * 0.18 * s, 0.09, 0.065, 0.13, STONE.bone, [0, yaw, 0])
 }
 
 /** Fallen bits along the foot of a wall. */
@@ -187,25 +207,30 @@ function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: number,
   }
 }
 
-/** The way into a dungeon. Its colour, its size and the lanterns over it all say how hard it is. Two cells wide. */
-export function descent(kit: Kit, f: Face, grade: Grade) {
-  kit.part = 'descent'
-  const color = GRADES[grade - 1]
-  const h = 2.5 + grade * 0.45
-  on(kit, 'wall', f, 0, h / 2, -1.2, 3, h, 0.6, METAL.iron)
-  arch(kit, f, 1.9, h, 0.36, -0.12, STONE.trim)
-  arch(kit, f, 1.42, h - 0.32, 0.09, 0.02, color, 2.2)
-  for (const s of [-1, 1]) {
-    on(kit, 'wall', f, s * 1.28, (h * 0.86) / 2, -0.35, 0.42, h * 0.86, 0.9, STONE.worn)
-    if (grade > 1) on(kit, 'stone', f, s * 1.28, h * 0.86 + 0.5, -0.35, 0.3, 1.1, 0.3, METAL.iron, [0, 0, -s * 0.18])
-    if (grade > 2) on(kit, 'stone', f, s * 0.72, h + 0.75, -0.4, 0.26, 1.3, 0.26, METAL.iron, [0, 0, -s * 0.3])
+/**
+ * The way down into a dungeon: an iron lid sunk in a stone surround, and broken posts on the blocks around it. Every grade is built the
+ * same. Its light, its colour and which posts carry a lantern depend on the run, and are drawn by `PitMark`.
+ */
+export function pit(kit: Kit, x: number, z: number, posts: readonly { x: number; z: number }[]) {
+  kit.part = 'pit'
+  const r = kit.random
+  // The surround, a stone at a time.
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    if (Math.max(Math.abs(a), Math.abs(b)) < 2) continue
+    kit.put('slab', x + a * 0.86, 0.01 + r() * 0.015, z + b * 0.86, 0.82, 0.12, 0.82, STONE.trim, [0, (r() - 0.5) * 0.04, 0])
   }
-  for (let i = 0; i < grade; i++) lit(kit, f, (i - (grade - 1) / 2) * 0.66, h + 0.42 + (i === 1 ? 0.22 : 0), -0.05, 0.3, 0.3, 0.3, color, 2.6, Math.PI / 4)
-  const [x, z] = spot(f, 0, -0.55)
-  kit.beam({ x, y: 0, z, w: 1.7, h: h * 0.86, yaw: yawOf(f), color, power: 0.9 })
-  const [lx, lz] = spot(f, 0, 0.7)
-  kit.fire({ x: lx, y: 1.3, z: lz, size: 0, color, power: 13 + grade * 4 })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) kit.put('slab', x + a * 0.63, 0.02, z + b * 0.63, 1.2, 0.12, 1.2, METAL.iron)
+  for (const a of [-1, 0, 1]) kit.put('slab', x + a * 0.63 * 1.9, 0.026, z, 0.1, 0.125, 2.6, METAL.dull)
+  for (const p of posts) {
+    kit.put('wall', p.x, 0.19, p.z, CELL, 0.38, CELL, STONE.trim)
+    kit.put('wall', p.x + POST, 0.62, p.z + POST, 0.46, 0.48, 0.46, STONE.worn)
+    kit.put('wall', p.x + POST, 0.9, p.z + POST, 0.56, 0.1, 0.56, METAL.brass)
+  }
 }
+/** Posts stand on the corner of their block nearest the camera, where they hide nothing. */
+export const POST = 0.36
+/** How high on a post its lantern sits. */
+export const LANTERN = 0.95
 
 /** The gate the doorkeeper guards, at the way out of an area. Three cells wide. */
 export function gate(kit: Kit, f: Face, exit: number) {

@@ -1,4 +1,4 @@
-import { type Area, CELL, type Plan } from '../../sim/area.ts'
+import { type Area, CELL, cellAt, type Plan } from '../../sim/area.ts'
 import { Kit } from './kit.ts'
 import * as part from './parts.ts'
 import { survey } from './survey.ts'
@@ -9,9 +9,8 @@ type Places = {
   finished: [number, number, number, number][]
   /** Where the way on runs, from the start. Each place is one of the area's groups, by its place in the list. */
   road: number[]
-  /** Wall cells to build something into, and the way it faces. Each stands between that cell and the next along the wall. */
+  /** Wall cells to build a dead god into, and the way it faces. Each stands between that cell and the next along the wall. */
   gods: { cell: [number, number]; out: 'x' | 'z' }[]
-  descents: { cell: [number, number]; out: 'x' | 'z'; grade: part.Grade }[]
 }
 
 export const PLACES: Record<string, Places> = {
@@ -19,8 +18,6 @@ export const PLACES: Record<string, Places> = {
     finished: [[37, 15, 57, 55], [15, 21, 37, 42]],
     road: [2, 4, 8, 10, 12, 19],
     gods: [{ cell: [44, 25], out: 'z' }],
-    // The second and third stand in plain parts of the map, one on the safer way and one on the harder.
-    descents: [{ cell: [40, 28], out: 'x', grade: 1 }, { cell: [10, 28], out: 'z', grade: 2 }, { cell: [39, 6], out: 'x', grade: 3 }],
   },
 }
 
@@ -33,7 +30,7 @@ export function lay(area: Area): Kit {
   const open = area.finds.flatMap(({ at, after }, i) => (after === undefined ? [{ at, i }] : []))
   const land = survey(plan, [area.start, ...places.road.map((g) => area.groups[g].at)], open.map((f) => f.at))
   const kit = new Kit(land, 7)
-  const { floor, middle, near, paved, trail } = land
+  const { floor, middle, near, onRoad, trail } = land
   const done = (i: number, j: number) => places.finished.some(([l, t, r, b]) => i >= l && i <= r && j >= t && j <= b)
   const at = (i: number, j: number) => middle(j * cols + i)
   const face = (i: number, j: number, out: 'x' | 'z'): part.Face => { const { x, z } = at(i, j); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
@@ -49,7 +46,11 @@ export function lay(area: Area): Kit {
     return out === 'z' ? { ...f, x: f.x + CELL / 2 } : { ...f, z: f.z + CELL / 2 }
   }
   for (const g of places.gods) part.colossus(kit, seam(g, 4))
-  for (const d of places.descents) part.descent(kit, seam(d, 2), d.grade)
+  if (area.pit) {
+    const c = cellAt(plan, area.pit)
+    part.pit(kit, area.pit.x, area.pit.z, land.piers.flat().filter((p) => near(p, new Set([c]), 1)).map(middle))
+    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) taken.add(c + a + b * cols)
+  }
   area.exits.forEach((exit, n) => {
     const i = Math.round(exit.at.x / CELL + cols / 2 - 0.5)
     const j = Math.round(exit.at.z / CELL + rows / 2 - 0.5)
@@ -81,7 +82,7 @@ export function lay(area: Area): Kit {
     for (const [cell, p] of pierOf) {
       const m = middle(p.at(-1)!)
       const here = middle(c)
-      if (cell !== p[0] || Math.hypot(m.x - here.x, m.z - here.z) > 5.5 || !dark(m, true)) continue
+      if (cell !== p[0] || taken.has(cell) || Math.hypot(m.x - here.x, m.z - here.z) > 5.5 || !dark(m, true)) continue
       beacons.add(p)
       lit.push({ ...m, great: true })
     }
@@ -95,16 +96,13 @@ export function lay(area: Area): Kit {
   }
 
   // ---------------------------------------------------------------- everything else, cell by cell
-  for (const p of land.piers) if (done(p[0] % cols, Math.floor(p[0] / cols))) part.pier(kit, p.map(middle), beacons.has(p))
+  for (const p of land.piers) if (done(p[0] % cols, Math.floor(p[0] / cols)) && !taken.has(p[0])) part.pier(kit, p.map(middle), beacons.has(p))
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const cell = j * cols + i
     const { x, z } = middle(cell)
     if (!solid[cell]) {
       if (!done(i, j)) part.plain(kit, x, z, true)
-      else if (paved.has(cell)) {
-        const ends = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => floor(i + a, j + b) && !paved.has(cell + a + b * cols) && done(i + a, j + b)).map(([a, b]) => ({ x: a, z: b }))
-        part.road(kit, x, z, i, j, ends)
-      } else part.ground(kit, x, z, near(cell, trail, 1) ? 1 : near(cell, paved, 2) ? 0.85 : 0.6)
+      else if (!taken.has(cell)) part.ground(kit, x, z, near(cell, trail, 1) ? 1 : near(cell, onRoad, 2) ? 0.85 : 0.6)
       continue
     }
     if (taken.has(cell) || (pierOf.has(cell) && done(i, j))) continue
@@ -129,8 +127,8 @@ export function lay(area: Area): Kit {
       const odd = along % 2 > 0
       if (hearths.has(cell)) { part.hearth(kit, f, height, odd); continue }
       part.wall(kit, f, height, odd)
-      const lively = near(cell, paved, 4)
-      // Its amber beside a dungeon's own light would only muddy both.
+      const lively = near(cell, onRoad, 4)
+      // Its amber beside something with a light of its own would only muddy both.
       if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * (out === 'x' ? cols : 1)))) part.vein(kit, f, lively)
       if (along % 4 === 0) part.buttress(kit, f, height + 0.3)
       else if (along % 4 === 2) {
