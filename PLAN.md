@@ -42,26 +42,7 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 - **A delve is one open zone with challenge dungeons inside it.** Aidan played the grey delve and chose this. You roam the zone freely. Here and there is a way down into a small dungeon made of rooms, which is hard, with a special reward at the end, so dropping in is a gamble. *Aidan has settled that much. The proposed rules are in [docs/first-dive.md](docs/first-dive.md).*
 - **Gear is picked up by running over it.** There is no button for it.
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
-- **Inventory:** the bag, with a tab for each set. The prototype on `proto/inventory` is approved.
-
-## Decided 2026-12-24, after the first knight sets
-
-These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md), that disagrees.
-
-- **House style: blocky.** Plates have a few flat sides, between the first sets, which were too blocky, and the detailed ones. One big feature and one accent colour for each set, plain plates everywhere else, and no fine lines. The spirit of the classic online RPG sets should show in outline, colour and that one feature, in shapes of our own.
-- **Three families of weapon: swords, guns and staffs.** Right click either shoots or casts, never both:
-
-| Style | Left click | Right click |
-| --- | --- | --- |
-| Sword and gun | Sword chain | Shoot |
-| Staff | Staff strikes | Cast |
-| Magic sword | Sword chain | Cast |
-
-- Swords come quick or heavy. The heavy ones take over the hammer's weight, and the staff takes over the polearm's moves. Every gun is one-handed, and passing through enemies or exploding belongs to a particular gun. There is no catalyst. Swords and guns come first, and staffs wait for the first spells.
-- **Weapons are apart from armour.** They have their own collection and their own temper, and any of them goes with any armour. A set may have a weapon that suits it, but owes it nothing.
-- **An armour set has five pieces:** helm, chest, gloves, legs and boots. What hangs on the back, a cloak early on and wings later, is a slot of its own.
-- **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
-- **Inventory:** the bag, with a tab for each set. *Being prototyped.*
+- **Inventory:** the bag, with a tab for each set. Built.
 
 ## Gear
 
@@ -94,8 +75,8 @@ One hero can draw on every kind of fighting. What you carry decides which kinds 
 
 ## Death and saving
 
-- Loot is yours the moment you pick it up. Death ends the dive and never takes gear.
-- One automatic save, no manual saves. Closing the tab resumes at the start of the current room.
+- Loot is yours the moment you pick it up. Neither dying, finishing nor closing the tab takes gear.
+- One automatic save, no manual saves. Closing the tab resumes at the start of the current area, without the finds already taken from it. *In the open zone that means its enemies stand again.*
 - Each room's layout, enemies and drops come from a stored seed, so reloading gives the same rolls. Save scumming gains nothing and needs no policing.
 - Danger comes from the dive itself: a streak improves loot the deeper you go, and dying ends the streak.
 
@@ -105,15 +86,16 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 
 | State | Only writer | Readers |
 | --- | --- | --- |
-| Run (room, hero, enemies, projectiles, drops, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
-| Profile (owned items, equipped items, looks, codex, checkpoint) | `profile.apply(event)` | Sim at room start or on equip, interface |
+| Run (area, hero, enemies, projectiles, what lies on the floor, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
+| Profile (temper of everything kept, the bag, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
 | Classes (how each kind of weapon and gun fights) | Files in the repo: `src/sim/weapons.ts` | Sim, animation, sound |
 | Weapons and guns (name, class, paints, glow, shape) | Files in the repo: `src/render/arms/` | Renderer, interface |
-| Arms (which weapon and which gun the hero carries) | Armoury, later Profile | Renderer, and `classesOf`, which gives the sim its loadout |
+| Arms (which weapon and which gun the hero carries) | Nobody: `equipped` works it out from the Profile | Renderer, and `classesOf`, which gives the sim its loadout |
 | Loadout (the class of each, and skills in use) | `step`, taken from the input when the hero is free | Hero's swings and shots, animation |
-| Look (set worn in each armour slot, and temper) | Armoury, later Profile | Renderer only |
+| Look (set worn in each armour slot, and temper) | Nobody: `equipped` works it out | Renderer only |
+| Strength (what gear does in a fight, as plain multipliers) | Nobody: `equipped` works it out | Sim, through its input |
 | Input for this step | Input module: keyboard and mouse, or controller | Sim |
-| Saved copy in browser storage | Save module, a snapshot of Profile | Loaded once at start |
+| Saved copy in browser storage (`husk.profile`) | `Save` in `src/app/save.ts`, a whole snapshot after each event | Loaded once, when the tab gets the lock |
 | Content (items, enemies, rooms) | Files in the repo | Everything |
 | Settings (controls, pixels, volume, tuning) | Options panel | Sim, renderer, sound |
 
@@ -126,6 +108,19 @@ Must always hold:
 5. The simulation never hears of a particular weapon, only of its class. The loadout is always worked out from the arms, never picked or saved.
 6. A look never names a weapon. A set may name arms that suit it, which is only a suggestion.
 7. Only one tab may play a save at a time, enforced with the browser's Web Locks.
+
+### Profile and saving
+
+Problem class: durable state with one writer. Pattern: a pure reducer, with a snapshot written after each event.
+
+- **A find is on the floor or in the profile, never both and never neither.** Its id comes from the dive's seed, so taking it twice changes nothing, and a dive opened again leaves out what was already taken.
+- **Everything kept counts at once.** Keeping a copy raises temper by one, up to 5. Showing a set is only looks. One whole set lends its gift.
+- **Worked out when asked, never stored:** might, armour, which sets are whole, and the hero's look, arms and strength. The numbers are one table in `src/profile/items.ts`.
+- **Might** will open deeper dives. It never limits what can be shown or held. Nothing asks for it yet.
+- **A tab without the lock has no profile at all**, so it cannot hold a stale one. It waits, and loads the save when the first tab closes.
+- **Storage full:** play goes on, the last good save stays, and the next change writes everything again. The page says so.
+- **Storage or locks blocked:** the game plays with a new profile that lasts for the visit, and says so. Browsers offer locks only on https and localhost.
+- **A save that cannot be read** moves to `husk.profile.aside.1`, or the next free number. If there is no room for that it stays where it is, and nothing is written during that visit. A dive through a place that is gone is dropped alone, and the rest is kept.
 
 Stack: TypeScript, Three.js, Vite. No game engine and no physics library, since circles and room edges are enough.
 
@@ -144,7 +139,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 ## Order
 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
-2. **Gear loop.** Drops, slots, looks, saving, codex. *Proposed as one short first dive with the first three knight sets: [docs/first-dive.md](docs/first-dive.md).*
+2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). Challenge dungeons, ore and the doorkeeper are not.*
 3. **Abilities.** The first spells, which bring in staffs, then the first two skills of each school.
 4. **Generated floors** and the first biome, with one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.

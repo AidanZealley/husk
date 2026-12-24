@@ -40,7 +40,7 @@ export class Finds {
     const shaft = new THREE.PlaneGeometry(WIDE, TALL).translate(0, TALL / 2 + 0.01, 0).applyMatrix4(new THREE.Matrix4().makeBasis(R, new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 1).normalize()))
     const glow = additive(`void main(){ vec3 c=vec3(${new THREE.Color(FOUND).toArray().map((v) => v.toFixed(3)).join()});
       if(vP.y>.005){ float x=1.-abs(vUv.x*2.-1.), y=vP.y/${TALL.toFixed(1)}; gl_FragColor=vec4(mix(c*2.4,vec3(2.6,2.8,2.),smoothstep(.55,.9,x)), vI.x*x*(1.-y)*(1.-y)); return; }
-      float r=length(vP.xz); float ring=step(abs(r-.74-.05*sin(uTime*4.)),.055); gl_FragColor=vec4(mix(c*2.6,vec3(2.6,2.8,2.),ring*.6), vI.x*(ring*.95+.3*smoothstep(.75,0.,r))); }`)
+      float r=length(vP.xz); float ring=step(abs(r-.74-.05*sin(uTime*4.)),.055); gl_FragColor=vec4(mix(c*2.6,vec3(2.6,2.8,2.),ring*.2), vI.x*(ring*.95+.3*smoothstep(.75,0.,r))); }`)
     const pool = (g: THREE.BufferGeometry, m: THREE.Material) => {
       const mesh = new THREE.InstancedMesh(g, m, MOST)
       mesh.setColorAt(0, C.setRGB(0, 0, 0))

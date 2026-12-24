@@ -23,8 +23,8 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 /* Grows with every build, so it scrolls rather than pushing the buttons off the screen. */
 #title ul { max-height: 18vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
 
-#dead, #done { position: fixed; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
-#dead h1, #done h1 { font-size: 110px; text-shadow: 0 6px 0 #5c1218 }
+#dead, #done { position: fixed; inset: 0; overflow-y: auto; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
+#dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
 [hidden], .diving .place { display: none !important }
@@ -45,10 +45,11 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 /* The last things picked up, one line each. */
 #pickups { position: fixed; right: 24px; bottom: 24px; display: grid; gap: 6px; justify-items: end }
 #pickups li { --size: 48px; display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 8px; font-size: 28px; background: #0b0814d8; box-shadow: inset 5px 0 var(--found) }
-#pickups small, .found small { font-size: 24px; color: var(--found) }
+#pickups small { font-size: 24px; color: var(--found) }
+.found small { font-size: 20px; color: var(--found) }
 #pickups, .found { list-style: none; padding: 0 }
-.found { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: min(900px, 92vw) }
-.found li { --size: 64px; display: grid; justify-items: center; width: 140px; padding: 8px 6px; line-height: 1.1; text-align: center; background: #120e1fd0 }
+.found { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(920px, 94vw) }
+.found li { --size: 64px; display: grid; justify-items: center; width: 108px; padding: 6px 4px; font-size: 20px; line-height: 1; text-align: center; background: #120e1fd0 }
 #dead p.safe, #done p.safe { font-size: 24px; color: var(--dim) }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }

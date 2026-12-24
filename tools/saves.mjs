@@ -27,7 +27,7 @@ try {
     return page
   }
   const holds = (page) => page.waitForFunction(() => husk.save())
-  const pick = (page, id) => page.evaluate((id) => { husk.save().apply({ type: 'begin', dive: { id: 'rooms', seed: 1, path: ['way-in'], hp: 100, ammo: 8, time: 0, kills: 0 } }); husk.save().apply({ type: 'find', find: { id: `1:way-in:${id}`, item: 'helm/hound' } }) }, id)
+  const pick = (page, id) => page.evaluate((id) => { if (!husk.save().profile.dive) husk.save().apply({ type: 'begin', dive: { id: 'rooms', seed: 1, path: ['way-in'], hp: 100, ammo: 8, time: 0, kills: 0 } }); husk.save().apply({ type: 'find', find: { id: `1:way-in:${id}`, item: 'helm/hound' } }) }, id)
   const owns = (page) => page.evaluate(() => husk.save().profile.bag.map((f) => f.id.split(':')[2]).join())
   const stored = (page, key = 'husk.profile') => page.evaluate((key) => localStorage.getItem(key), key)
 

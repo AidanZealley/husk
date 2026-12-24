@@ -16,7 +16,10 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
 - `src/render/grey.ts` draws any drawn area in plain grey. It refills fixed meshes when the area changes, so walking through a door compiles nothing. A wall is drawn low wherever a tall one would hide floor from the camera. `src/app/signs.ts` labels doors and finds.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
-- The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
+- `src/profile/` is what the player owns. `apply()` in `profile.ts` is its only writer, `items.ts` has every item and the one table of what gear is worth, and neither imports browser or Three.js code, so tests run them in Node. `src/app/save.ts` stores it. The rules are in PLAN.md under "Profile and saving". A change to what is stored needs a new `VERSION` there and a way to read the old one.
+- Finds: `src/sim/loot.ts` says what each kind of place can hold, `places.ts` where and after which fight, and `findsOf` in `dive.ts` deals them from the seed. `src/sim/finds.ts` alone moves them, and `src/render/finds.ts` draws them in every world. In the page every profile event goes through `record` in `main.ts`.
+- The bag (`src/app/bag.ts`) holds only what is being looked at. `portrait.ts` shows the hero behind it through the game's own `Stage` and `Pipeline`, so gear there looks exactly as it does in play. `/?everything=1` to `5` owns everything at that temper and saves nothing, for judging sets.
+- Icons are pictures of the models. Run `pnpm icons` after adding an item or changing its model. A test fails if one is missing.
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
 - `src/app/pad.ts` reads the controller and turns it into the same `Input` as the keys. `Controls.device` is whatever was touched last, and only that is listened to. `menu.ts` works any panel by moving the browser's focus, so new buttons, sliders and lists need nothing extra.
 - Sound plays the simulation's events plus the `Moment`s `crowd.ts` reports (footsteps, debris landing, a brute erupting), so what enemies' bodies do is heard when it is seen.
@@ -35,7 +38,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 ## Gear
 
-- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the weapon and gun that suit it, if any. The armoury and the gallery read it. `MODELS` in `index.ts` lists what is built.
+- `catalogue.ts` lists every set, built or not: name, path, tier, idea, and the weapon and gun that suit it, if any. The bag and the gallery read it. Neither it nor `look.ts` may import Three.js, because the profile reads both. `MODELS` in `index.ts` lists what is built.
 - **Weapons and guns are apart from armour**, in `src/render/arms/`. `catalogue.ts` there is plain data: each one's name and class. `swords.ts` and `guns.ts` hold the models, and `earlier.ts` those from before the house style. Any goes with any set.
 - **Arms** say which weapon and which gun the hero carries. The simulation only ever hears their classes, the **loadout**, which `classesOf(arms)` works out. A **look** is the set worn in each slot, and is only drawn. `outfit(id)` gives a set's look and the arms that suit it.
 - Weapons are built along +Z from the hand, with the edge facing down (-Y) and the point at about 1.9, or 2.15 for a heavy sword. A gun starts at the fist. Each must be told apart by outline alone at play size. `pnpm gear <folder> crypt arms` draws them alone, in hand and in play.
@@ -73,7 +76,8 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
-- `smoke`, `profile`, `poses`, `gear`, `plans` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
+- `smoke`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

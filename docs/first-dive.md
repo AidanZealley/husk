@@ -1,6 +1,19 @@
 # The first dive
 
-Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version.
+Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version. Step 2, finds, is built in both.
+
+## What the zone gives
+
+| Where | Find |
+| --- | --- |
+| The first fight | A Hound piece, always |
+| In plain sight up the side passage | A copy of something from Leather, or of the first sword or pistol |
+| The big crowd | Hound's heavy sword or piercing gun |
+| The hard side | Two Hound pieces |
+| The safer side | Another copy |
+| The doorkeeper | A Drake piece |
+
+So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore is left out for now. A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
 
 ## Challenge dungeons
 
@@ -63,11 +76,11 @@ You start at the surface in **Leather**, with a plain sword and an old pistol.
 | 2. First crowd | The first big swarm to carve through | Ore |
 | 3. Two doors | Each door shows what waits behind it: one is safer, the other harder with a better find | Another Hound piece, or ore |
 | 4. The hard room | An elite with a crowd | A better chance of gear |
-| 5. The doorkeeper | A small boss with three readable attacks | A piece of **Drake**, which you are not strong enough to wear yet |
+| 5. The doorkeeper | A small boss with three readable attacks | A piece of **Drake** |
 
 Then you go home with everything. Death ends the dive early and takes nothing you picked up.
 
-The Drake piece is the hook. It sits in the armoury where you can look at it, and finishing the Hound set is what gives you the might to put it on.
+The Drake piece is the hook. It can be shown at once, because nothing kept is ever out of use. What it promises is the rest of its set.
 
 ## What it leaves out
 
@@ -80,8 +93,8 @@ Problem class: a sequence of short simulations with saved progress. Pattern: eac
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Room (hero, enemies, drops on the floor, whether the doors are open) | `sim.step` | Renderer, sound, interface, bots |
-| Profile (items owned, what is worn, ore, and the dive in progress or none) | `profile.apply(event)` | Building the next room, armoury, interface |
-| Dive, held inside the profile (seed, rooms passed, doors chosen, health carried over) | `profile.apply(event)` | Building the next room |
+| Profile (temper of everything kept, the bag, what shows, the gift in use, and the dive in progress or none) | `apply(profile, event)` | The next area, bag, interface |
+| Dive, held inside the profile (seed, areas entered, health carried over, everything found on it) | `apply(profile, event)` | The next area, the end screen |
 | Saved copy | Save module, one write after each event | Loaded once at start |
 
 - **A room has one phase:** `fighting`, `cleared` or `left` through a chosen door. Waves become the contents of a room.
@@ -92,7 +105,7 @@ Must always hold:
 
 1. The same profile and the same inputs give the same dive.
 2. An item is on the floor or owned, never both.
-3. Dying, closing the tab and finishing all go through the same event, so none of them can lose gear.
+3. A find is saved the moment it is picked up, so dying, closing the tab and finishing have nothing left to lose.
 4. A second tab cannot write the save.
 
 The endless arena stays as a separate mode for testing and quick fights.
@@ -100,6 +113,6 @@ The endless arena stays as a separate mode for testing and quick fights.
 ## Built in steps, each one shown before the next
 
 1. **Grey rooms:** five plain rooms joined by doors, playable on a preview link. Judge pace and length.
-2. **Finds:** drops, wearing them on the spot, saving.
+2. **Finds:** drops, the bag, saving. *Built.*
 3. **The doorkeeper.**
 4. **Dressing:** scenery, sound and the way in.

@@ -1,6 +1,6 @@
 import type { Arms } from '../arms/catalogue'
 
-/** Every set of gear, built or not. The armoury and the gallery both read this, and `docs/gear-ladder.md` has the reasoning. */
+/** Every set of gear, built or not. The bag and the gallery both read this, and `docs/gear-ladder.md` has the reasoning. */
 
 export type Path = 'iron' | 'arcane' | 'edge'
 export type Tier = 1 | 2 | 3 | 4 | 5 | 6 | 7
