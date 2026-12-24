@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { arena as hall, type Hall, type Roster } from '../src/sim/area.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES, specOf } from '../src/sim/foes.ts'
-import { hurtFoe } from '../src/sim/harm.ts'
+import { hurtFoe, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
-import { type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { type Blow, type CommonKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type GunId, GUNS, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
@@ -16,7 +16,7 @@ const place = (blockers: Hall['blockers'] = [], roster: Roster = { husk: 1 }) =>
 const arena = place()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 9, z: 3.1 }, attack: false, shoot: false, dash: false, ...o })
 
-function duel(kind: FoeKind, x = 5): Run {
+function duel(kind: CommonKind, x = 5): Run {
   const run = newRun(arena, 1, tune)
   run.foes = [{ id: 99, group: 0, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
   return run
@@ -34,7 +34,7 @@ test('the same seed and inputs give the same run', () => {
 })
 
 test('every enemy hurts a hero who stands still', () => {
-  for (const kind of Object.keys(FOES) as FoeKind[]) {
+  for (const kind of Object.keys(FOES) as CommonKind[]) {
     const run = duel(kind)
     play(run, 6)
     assert.ok(run.heroes[0].hp < tune.health, kind)
@@ -172,13 +172,26 @@ test('a ram charges past where the hero stood, then stands open', () => {
   assert.equal(run.foes[0].action.kind, 'recover')
 })
 
-test('a ram that charges into a pillar is dazed', () => {
-  const run = duel('ram', 9)
-  run.area = place([{ x: 5.6, z: 3.1, r: 0.6 }])
-  const events = []
-  for (let i = 0; i < 2 / STEP; i++) { step(run, [idle()], tune); events.push(...run.events) }
-  assert.ok(events.some((e) => e.type === 'crash'))
-  assert.equal(run.foes[0].action.kind, 'daze')
+test('a ram that charges into a pillar is stuck there, and takes twice the harm until it comes loose', () => {
+  for (const elite of [undefined, true] as const) {
+    const run = duel('ram', 9)
+    const [f] = run.foes
+    Object.assign(f, { elite, hp: 1e3, full: 1e3 })
+    run.area = place([{ x: 5.6, z: 3.1, r: 0.6 }])
+    const events: string[] = []
+    for (let i = 0; i < 4 / STEP && f.action.kind !== 'stuck'; i++) { step(run, [idle()], tune); events.push(...run.events.map((e) => e.type)) }
+    assert.ok(events.includes('crash'))
+    // A blow does not shake it loose.
+    hurtFoe(run, f, { x: 1, z: 0 }, 1, 0, 0, 'cut')
+    assert.equal(f.hp, 1e3 - STUCK_HARM)
+    assert.equal(f.action.kind, 'stuck')
+    play(run, 2)
+    assert.notEqual(f.action.kind, 'stuck')
+    const was = f.hp
+    f.action = { kind: 'recover', t: 0 }
+    hurtFoe(run, f, { x: 1, z: 0 }, 1, 0, 0, 'cut')
+    assert.equal(f.hp, was - 1)
+  }
 })
 
 test('mites arrive as a pack', () => {

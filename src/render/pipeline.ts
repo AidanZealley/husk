@@ -111,8 +111,9 @@ export class Pipeline {
        float drop=max(max(r,l),max(u,b))-d;
        float crease=max(r+l-2.*d,u+b-2.*d)*zoom;
        // The hero is lit along the edge and has a dark line around them, whatever is behind.
-       vec4 near=vec4(r,l,u,b), own=step(1.5,vec4(texture2D(tC,vUv+vec2(px.x,0)).a,texture2D(tC,vUv-vec2(px.x,0)).a,texture2D(tC,vUv+vec2(0,px.y)).a,texture2D(tC,vUv-vec2(0,px.y)).a));
-       bool hero=s.a>1.5;
+       vec4 near=vec4(r,l,u,b), mark=vec4(texture2D(tC,vUv+vec2(px.x,0)).a,texture2D(tC,vUv-vec2(px.x,0)).a,texture2D(tC,vUv+vec2(0,px.y)).a,texture2D(tC,vUv-vec2(0,px.y)).a);
+       vec4 big=step(3.5,mark), own=step(1.5,mark)-big;
+       bool boss=s.a>3.5, hero=s.a>1.5&&!boss;
        if(hero){
          vec4 bare=(1.-own)*step(d,near);
          // Light falls from the upper left, so the edge says which way is up instead of drawing one even line round everything.
@@ -121,20 +122,28 @@ export class Pipeline {
          c*=1.-.22*max(max(fold.x,fold.y),max(fold.z,fold.w));
          c=mix(c,rim*.55+c*2.4,lit);
        } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.1;
+       // A boss gets the same, but dimmer, so that the hero in front of it still reads first.
+       else if(boss){
+         vec4 bare=(1.-big)*step(d,near);
+         float lit=max(bare.z,max(bare.y*.5,bare.x*.25))*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
+         vec4 fold=big*step(near+.16,vec4(d));
+         c*=1.-.55*max(max(fold.x,fold.y),max(fold.z,fold.w));
+         c=mix(c,rim*.3+c*1.9,lit*.85);
+       } else if(dot(big,step(near+.03,vec4(d)))>0.) c*=.1;
        else
        if(s.a>.5){
          if(drop>.45) c*=.42;
          else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d)*zoom);
        }
-       c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom*(hero?.3/(1.+uSpill*9.):1.); // their own glow would wash out dark armour
+       c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom*(boss?.45:hero?.3/(1.+uSpill*9.):1.); // their own glow would wash out dark armour
        vec2 wp=(gl_FragCoord.xy+cam);
        float a=dot(wp,normalize(vec2(1.,-.62)));
        float ray=smoothstep(.45,.95,vn(vec2(a*.035,uTime*.05)))*.7+smoothstep(.5,.9,vn(vec2(a*.11,uTime*.08+9.)))*.4;
        c+=rayC*ray*rayS*smoothstep(.15,1.15,vUv.y*.8+vUv.x*.4);
        c*=1.-vig*smoothstep(.35,.95,length((vUv-.5)*vec2(1.25,1.)));
        c=1.-exp(-c*exposure);
-       vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither*(hero?.4:1.);
-       int n=hero?palAll:palN;
+       vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither*(hero||boss?.4:1.);
+       int n=hero||boss?palAll:palN;
        float best=1e9; int pick=0;
        for(int i=0;i<n;i++){ vec3 q=L-texelFetch(pal,ivec2(i,0),0).rgb; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=i;} }
        gl_FragColor=vec4(texelFetch(pal,ivec2(pick,1),0).rgb,1); }`,

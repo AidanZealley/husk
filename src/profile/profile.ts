@@ -4,6 +4,7 @@ import type { Level, Look } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
 import { armourOf, BARE, COPIED, type Cost, damageOf, GIFTS, isArm, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, mightOf, type Place, PLACES, piecesOf, placeOf, takenWith, TEMPERS } from './items.ts'
+import { offersOf } from './trade.ts'
 
 /** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. */
 
@@ -27,6 +28,8 @@ export type Profile = {
   gift: string | null
   /** The dive in progress, as far as it has got, and everything picked up on it. */
   dive: { at: Dive; found: readonly (Find | Haul)[] } | null
+  /** What the trader deals from: a seed, and the places on the counter that are empty since. One value, so new wares can never come with old gaps. */
+  stall: { seed: number; taken: readonly number[] }
 }
 
 export type ProfileEvent =
@@ -40,12 +43,14 @@ export type ProfileEvent =
   | { type: 'gift'; set: KnightId }
   /** Raises something owned by one, for materials. It never fails, and is only done at home. */
   | { type: 'temper'; item: Item }
+  /** Takes one of the trader's offers, by its id. What it gives is owned at once, and also only at home. */
+  | { type: 'buy'; id: string }
 
 const FIRST: readonly Item[] = [...piecesOf('leather'), `weapon/${FIRST_ARMS.weapon}`, `gun/${FIRST_ARMS.gun}`]
 const showing = (items: readonly Item[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
 /** A new player: all of Leather, and the first sword and pistol. */
 export const newProfile = (): Profile => ({
-  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null,
+  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null, stall: { seed: 0, taken: [] },
 })
 /** Everything there is, for judging sets, and plenty to temper it with. */
 export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 999, cores: 99, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
@@ -53,9 +58,9 @@ export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 99
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
   switch (e.type) {
-    case 'begin': return { ...p, dive: { at: e.dive, found: [] } }
+    case 'begin': return { ...home(p), dive: { at: e.dive, found: [] } }
     case 'enter': return p.dive?.at.seed === e.dive.seed ? { ...p, dive: { ...p.dive, at: e.dive } } : p
-    case 'end': return p.dive ? { ...p, dive: null } : p
+    case 'end': return home(p)
     case 'find':
       // Ids start with the seed of their dive, so nothing from an earlier one can be handed in again.
       if (!p.dive || !e.find.id.startsWith(`${p.dive.at.seed}:`) || p.dive.found.some((f) => f.id === e.find.id)) return p
@@ -81,9 +86,23 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const next = nextTemper(p, e.item)
       return next && isHome(p) && canPay(p, next.cost) ? { ...tempered(p, e.item), ...paid(p, next.cost) } : p
     }
+    case 'buy': {
+      const offer = isHome(p) && offersOf(p).find(({ id }) => id === e.id)
+      if (!offer || !canPay(p, offer.cost)) return p
+      const { gives } = offer
+      const less = { ...p, ...paid(p, offer.cost), stall: { ...p.stall, taken: [...p.stall.taken, offer.n] } }
+      if (gives.kind === 'swap') return { ...less, ...gained(less, gives.stuff) }
+      const { to, ore } = merged(p.owned[gives.item] ?? 0, gives.kind === 'sealed' ? gives.temper : 1)
+      return { ...less, ...gained(less, { ore }), owned: { ...p.owned, [gives.item]: to } }
+    }
   }
 }
 
+/** Back from a dive, if there was one. The trader has new wares if it brought any materials, which is to say if any camp was beaten. */
+function home(p: Profile): Profile {
+  if (!p.dive) return p
+  return { ...p, dive: null, stall: p.dive.found.some(isHaul) ? { seed: p.dive.at.seed, taken: [] } : p.stall }
+}
 const change = (p: Profile, cost: Cost, by: 1 | -1) => Object.fromEntries(MATERIALS.map((m) => [m, p[m] + by * (cost[m] ?? 0)])) as Record<Material, number>
 const gained = (p: Profile, more: Cost) => change(p, more, 1)
 const paid = (p: Profile, cost: Cost) => change(p, cost, -1)
@@ -119,6 +138,8 @@ export function gainOf(p: Profile, { id, item, temper = 1 }: Find) {
   return merged(copies.reduce<number>((n, f) => merged(n, f.temper ?? 1).to, p.owned[item] ?? 0), temper)
 }
 export type Gain = ReturnType<typeof gainOf>
+/** Loose copies that are good for nothing but ore: what is owned of their kind is as far as copies can take it. Nothing worn is ever among them, because only what is kept can be worn. */
+export const sparesOf = (p: Profile) => p.bag.filter((f) => { const { from, to } = gainOf({ ...p, bag: [] }, f); return from === to })
 /** What is shown in a place. Something that is gone, or was never owned, is replaced by what a new player has until it returns. */
 export function shownIn(p: Profile, place: Place): Item {
   const item = `${place}/${p.shown[place]}`

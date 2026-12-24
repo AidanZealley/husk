@@ -1,5 +1,5 @@
 import type { Moment } from '../../../render/crowd'
-import { FOES } from '../../../sim/foes.ts'
+import { specOf } from '../../../sim/foes.ts'
 import type { Blow, FoeKind, RunEvent } from '../../../sim/run'
 import { type GunId, type Loadout, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Mix, Note } from '../style'
@@ -49,7 +49,7 @@ type Body = Exclude<keyof typeof MATERIALS, 'stone'>
 
 /** What each enemy is made of, and the only place that says so. */
 export const MADE_OF: Record<FoeKind, Body> = {
-  husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron',
+  husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron',
 }
 
 /** What belongs to no weapon and no body: a raised shield, and what a sweep through a whole group leaves behind. */
@@ -68,7 +68,7 @@ export const MIXES: Record<string, Mix> = {
 /** What a blow was struck with. The blast of another enemy was not struck with anything. */
 const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
 /** Anything big sounds lower than something small made of the same. */
-const sizeOf = (foe: FoeKind) => (FOES.husk.size / FOES[foe].size) ** 0.4
+const sizeOf = (foe: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind: foe }).size) ** 0.4
 
 /** The layers an event sets off, or null if it is not for these to play. */
 export function notesOf(e: RunEvent | Moment, { loadout }: Fighter): Note[] | null {
@@ -86,7 +86,7 @@ export function notesOf(e: RunEvent | Moment, { loadout }: Fighter): Note[] | nu
     case 'hit':
     case 'kill': {
       // This one's death is a blast.
-      if (e.type === 'kill' && FOES[e.foe].blast) return null
+      if (e.type === 'kill' && specOf({ kind: e.foe }).blast) return null
       const arm = armOf(e.blow, loadout)
       const force = (arm && ARMS[arm]?.force) ?? 0.8
       const pitch = sizeOf(e.foe)

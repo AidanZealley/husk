@@ -1,6 +1,8 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
+import { isBoss } from '../sim/foes'
+import { isCamp } from '../sim/camp'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
@@ -14,22 +16,22 @@ import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
 
-const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir' }
+const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir', doorkeeper: 'The Doorkeeper' }
 /** More than this at once would bury the fight. */
 const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag'
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag' | 'trade'
 /** How a dive went, as the screens after a fall and at the end tell it. */
 export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
 /** So much of a material. */
 export type Stuff = { item: Material; n: number }
-const MATERIAL_NAMES: Record<Material, string> = { ore: 'Ore', cores: 'Core' }
+const stuffOf = ({ item, n }: Stuff) => (item === 'ore' ? 'Ore' : n === 1 ? 'Core' : 'Cores')
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
-type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -49,7 +51,9 @@ export class UI {
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
-    $('#leave').onclick = () => hooks.leave()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
+    $('#talk').onclick = () => hooks.talk()
     const volume = $<HTMLInputElement>('#volume')
     volume.value = String(settings.volume)
     volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
@@ -106,13 +110,14 @@ export class UI {
     document.body.dataset.mode = mode
     const arena = isEndless(run.area)
     document.body.classList.toggle('diving', !arena)
+    document.body.classList.toggle('camping', isCamp(run.area))
     $('#stand').hidden = !canStand
-    $('#dead .over').hidden = arena || canStand
+    $('#dead .over').hidden = $('#dead .to-camp').hidden = arena || canStand
     $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
     $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
-    if (mode === 'done') $('#done .open-bag').focus()
-    if (mode === 'dead') $(canStand ? '#stand' : '#dead .again').focus()
+    if (mode === 'done') $('#done .to-camp').focus()
+    if (mode === 'dead') $(canStand ? '#stand' : arena ? '#dead .again' : '#dead .to-camp').focus()
     if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
@@ -126,12 +131,14 @@ export class UI {
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
     $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
     const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
-    $(`${where} .found`).replaceChildren(...stuff.map(({ item, n }) => row(item, MATERIAL_NAMES[item], `+${n}`)), ...found.map(({ find, gain }) => row(find.item, plainly(find.item), newsOf(gain))))
+    $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map(({ find, gain }) => row(find.item, plainly(find.item), newsOf(gain))))
     $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
   /** What the title and the bag buttons offer, which depends on the profile. Nothing can be played before there is one. */
-  offer(ready: boolean, carry: string | null, bag: number, keeping: string) {
+  offer(ready: boolean, carry: string | null, bag: number, keeping: string, stuff: Node[]) {
+    $('#hud .purse').replaceChildren(...stuff)
+    $('#title .to-camp small').textContent = carry === null ? 'Temper, trade, then out by the gate' : 'Gives up the dive you left. What you found is yours'
     for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
     $('#carry').hidden = carry === null
     $('#carry small').textContent = carry
@@ -141,7 +148,7 @@ export class UI {
 
   /** One line for something just picked up. It goes by itself, and only the last few stay. */
   found(got: Loot | Stuff) {
-    const [item, name, news] = 'n' in got ? [got.item, MATERIAL_NAMES[got.item], `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
+    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
     const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     const list = $('#pickups')
     list.append(line)
@@ -159,15 +166,16 @@ export class UI {
   }
 
   private bars = new Map<Foe['id'], HTMLElement>()
-  /** The health of every elite that is after the hero, across the top. Its bar goes when it does. */
+  /** The health of a boss, and of every elite that is after the hero, across the top. Its bar goes when it does. A boss is announced as it wakes. */
   private elites(run: Run) {
-    const now = run.foes.filter((f) => f.elite && !asleep(run, f)).slice(0, MOST_BARS)
+    const now = run.foes.filter((f) => (f.elite || isBoss(f)) && !asleep(run, f)).sort((a, b) => Number(isBoss(b)) - Number(isBoss(a))).slice(0, MOST_BARS)
     for (const [id, bar] of this.bars) if (!now.some((f) => f.id === id)) { bar.remove(); this.bars.delete(id) }
     for (const f of now) {
       let bar = this.bars.get(f.id)
       if (!bar) {
-        const name = `Crowned ${FOE_NAMES[f.kind]}`
-        bar = el('li', {}, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
+        const name = isBoss(f) ? FOE_NAMES[f.kind] : `Crowned ${FOE_NAMES[f.kind]}`
+        if (isBoss(f)) this.banner(name)
+        bar = el('li', { className: isBoss(f) ? 'boss' : '' }, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
         bar.role = 'progressbar'
         bar.ariaLabel = name
         $('#elites').append(bar)
@@ -187,7 +195,7 @@ export class UI {
     const [first] = run.groups
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
-    const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
+    const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) && !isCamp(run.area) ? 'The way is open' : ''
     const { action } = hero
     // While down the bar is what has been done to save them. The seconds are always a number.
     const saved = action.kind === 'down' ? Math.min(1, action.done / action.need) : null

@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
-import { FOES } from '../sim/foes'
+import { ATTACKS, isBoss, specOf } from '../sim/foes'
 import { dist, type Vec } from '../sim/math'
-import { type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
+import { type AttackId, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
+import { SHOWN } from './boss'
+import { BossView } from './boss/view'
 import { Crowd, type Moment } from './crowd'
 import { Finds, FOUND } from './finds'
 import { glowOf, type Look, PLAIN } from './gear'
@@ -32,6 +34,11 @@ const NEARBY = 14
 /** How far past the edge of the screen bodies are still drawn, for their height, their shadows and the way a camera leans. */
 const MARGIN = 4.5
 const C = new THREE.Color()
+
+/** From the middle of a boss to where a blow meets it. */
+const SKIN = 1.1
+/** Bright dust, for the marks a boss leaves. It must never be near the red of a warning. */
+const BONE = '#ffe3ad'
 
 /** How long ago a hero fell. */
 const fell = ({ action }: Hero) => (action.kind === 'down' || action.kind === 'dead' ? action.t : 0)
@@ -63,6 +70,7 @@ export class Stage {
   /** One for each hero, in the run's order. */
   private players: Player[]
   private crowd: Crowd
+  private boss: BossView
   private bolts: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
@@ -98,6 +106,7 @@ export class Stage {
     this.built = w.build(this.scene)
     this.scene.add(this.flash)
     this.crowd = new Crowd(this.scene, w.foe, (m) => this.moment(m), heroes)
+    this.boss = new BossView(this.scene, (m) => this.moment(m))
 
     const pool = (n: number, g: THREE.BufferGeometry, fragment: string, make: typeof decal = additive): Fx[] => Array.from({ length: n }, () => {
       const m = new THREE.Mesh(g, make(fragment, { p: { value: 0 }, turn: { value: 0 }, c: { value: new THREE.Color() } }))
@@ -251,7 +260,9 @@ export class Stage {
   show(events: RunEvent[]) {
     this.flights.hear(events)
     const { foe } = this.world
-    for (const e of events) {
+    for (const now of events) {
+      // A boss is so big that whatever happens to its middle is out of sight, so blows show where they meet it.
+      const e = 'blow' in now && now.type !== 'kill' && isBoss({ kind: now.foe }) ? { ...now, x: now.x - now.dx * SKIN, z: now.z - now.dz * SKIN } : now
       const who = 'hero' in e ? e.hero : undefined
       this.loud = who === undefined ? (this.nearby(e) ? 1 : 0) : who === this.me ? 1 : 0
       const kit = this.players[who ?? this.me].kit
@@ -271,7 +282,8 @@ export class Stage {
         const k = kill ? this.room() : 1
         if (kill) this.crowd.kill(e.id, e.blow, e.dx, e.dz, e.held)
         else this.crowd.hit(e.id, e.blow, e.dx, e.dz)
-        if (kill && e.blow === 'burst' && FOES[e.foe].blast) this.blast(e.x, e.z, FOES[e.foe].reach, 0, 0)
+        if (kill && isBoss({ kind: e.foe })) { this.moment({ type: 'erupt', x: e.x, z: e.z, dx: 0, dz: 0 }); continue }
+        if (kill && e.blow === 'burst' && specOf({ kind: e.foe }).blast) this.blast(e.x, e.z, specOf({ kind: e.foe }).reach, 0, 0)
         else if (e.blow === 'bolt') {
           // Small and sharp: a puncture that sprays out of the far side.
           this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 14 * k : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
@@ -330,7 +342,8 @@ export class Stage {
         this.burst(e.x, 0.2, e.z, 26, this.world.dust, 6, 0, 0, 0.24)
         this.next(this.scars, e.x, 0.12, e.z, 3, foe.glow, Math.random() * 6)
         this.jolt(0.32)
-      } else if (e.type === 'strike' && e.foe === 'choir') {
+      } else if (e.type === 'strike' && e.attack) this.pound(e, e.attack)
+      else if (e.type === 'strike' && e.foe === 'choir') {
         this.ring(e.x, e.z, 3.2, foe.glow)
         this.burst(e.x, 1.4, e.z, 18, foe.glow, 6)
         this.jolt(0.12)
@@ -387,6 +400,25 @@ export class Stage {
     this.light(at.x, at.z, bolt, 12 + size * 7)
     this.jolt(0.03 + size * 0.05)
     this.shove(-dx, -dz, size * 0.12)
+  }
+
+  /** A boss's blow meets the floor. */
+  private pound({ x, z, facing = 0 }: Vec & { facing?: number }, attack: AttackId) {
+    if (attack === 'charge') return
+    const { dust } = this.world
+    const [s, c] = [Math.sin(facing), Math.cos(facing)]
+    const { glow } = SHOWN.colors
+    const [ahead, size] = attack === 'knock' ? [1.9, 1] : [4.4, 0.8]
+    const [px, pz] = [x + s * ahead, z + c * ahead]
+    this.next(this.scars, px, 0.12, pz, 3.6 * size, glow, 1)
+    this.burst(px, 0.2, pz, 40 * size, dust, 7, 0, 0, 0.26)
+    this.burst(px, 0.2, pz, 16 * size, BONE, 6, 0, 0, 0.12)
+    this.light(px, pz, BONE, 50 * size)
+    this.jolt(0.62 * size)
+    if (attack === 'wedge') { this.ring(px, pz, 2.4, BONE); return }
+    // As far as it hurts, and no further.
+    this.ring(x, z, ATTACKS.knock.reach * 1.1, BONE)
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; this.burst(x + Math.sin(a) * 4, 0.15, z + Math.cos(a) * 4, 4, dust, 3.4, Math.sin(a), Math.cos(a), 0.22) }
   }
 
   private shove(dx: number, dz: number, power: number) {
@@ -481,6 +513,7 @@ export class Stage {
 
     this.finds.draw(run, this.time, this.shows)
 
+    this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     this.built.tick(this.time)
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.

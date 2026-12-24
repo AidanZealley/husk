@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isItem, isMaterial } from '../src/profile/items.ts'
 import { apply, equipped, isHaul, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import type { Wave } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, enter, findsOf, onward } from '../src/sim/dive.ts'
 import { FOES } from '../src/sim/foes.ts'
@@ -59,11 +60,11 @@ test('the same seed always gives the same finds, and one dive never gives the sa
   assert.ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => items('rooms', seed)[0].item)).size > 2, 'seeds differ')
 })
 
-test('every camp leaves ore, one with an elite leaves a core too, and a dungeon only its prize', () => {
+test('every camp leaves ore, one with an elite or a boss leaves a core too, and a dungeon only its prize', () => {
   for (const id of LAYOUTS) for (const area of DIVES[id]) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
-    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as { elite?: string }[]).some((w) => w.elite) ? ['ore', 'cores'] : ['ore']))
+    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.elite || w.doorkeeper) ? ['ore', 'cores'] : ['ore']))
   }
   const sum = (item: string) => spoilsOf(DIVES.zone[0]).reduce((n, f) => n + (f.item === item ? f.n! : 0), 0)
   assert.ok(sum('ore') > 45 && sum('ore') < 70 && sum('cores') === 2)
@@ -162,7 +163,7 @@ test('gear softens blows and adds to damage, but never changes what a shield sto
   const strong = { ...NO_GEAR, taken: 0.8, weapon: 1.4, gun: 1.4, gunOnHurt: 1.35 }
   const lost = (strength: typeof NO_GEAR) => { const run = enter(begin('rooms', 1, tune), tune); run.heroes[0].strength = strength; hurtHero(run, run.heroes[0], { x: 0, z: 0 }, 20, tune); return tune.health - run.heroes[0].hp }
   assert.equal(lost(strong), lost(NO_GEAR) * 0.8)
-  const dealt = (kind: Foe['kind'], strength: typeof NO_GEAR) => {
+  const dealt = (kind: 'brute' | 'bulwark', strength: typeof NO_GEAR) => {
     const run = enter(begin('rooms', 1, tune), tune)
     run.foes = [foe({ kind, hp: FOES[kind].hp, facing: Math.PI })]
     hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 1.2, 0, 0, 'back', strength.weapon)

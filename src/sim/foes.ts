@@ -1,5 +1,5 @@
 import { dist, type Vec, wrap } from './math.ts'
-import type { Foe, FoeKind, Run } from './run.ts'
+import type { AttackId, CommonKind, Foe, FoeAction, FoeKind, Run } from './run.ts'
 import type { Tune } from './tune.ts'
 
 export type FoeSpec = {
@@ -22,8 +22,15 @@ export type FoeSpec = {
   /** Danger area in front of the foe: a cone half-angle, or Math.PI for a full circle. */
   reach: number
   arc: number
+  /** How far ahead of it the middle of that area is. */
+  ahead: number
   /** Speed of the lunge during the strike. */
   lunge: number
+  /** The share of the warning in which it still follows the hero, and how fast it turns to do so. The rest is the time to dodge. */
+  locks: number
+  aims: number
+  /** Seconds it is stuck once its blow has landed. */
+  sticks: number
   /** Multiplies knockback. Below 0.3 a foe also shrugs off light hits. */
   give: number
   /** Half the angle its shield covers while raised. Zero for none. */
@@ -39,11 +46,11 @@ export type FoeSpec = {
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
-  warn: 'zone', reach: 2.1, arc: 0.75, lunge: 6, give: 1, guard: 0, blast: 0, tether: 0, cost: 1, pack: 1,
+  warn: 'zone', reach: 2.1, arc: 0.75, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
-export const FOES: Record<FoeKind, FoeSpec> = {
+export const FOES: Record<CommonKind, FoeSpec> = {
   husk: HUSK,
   acolyte: {
     ...HUSK, speed: 2.6, damage: 12, range: 8.5, hold: 5.8, windup: 0.8, strike: 0.1, recover: 0.8, rest: 1.6,
@@ -85,16 +92,38 @@ const crowned = (s: FoeSpec): FoeSpec => ({
   ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, lunge: s.lunge * 1.1,
   give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
 })
-export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<FoeKind, FoeSpec>
+export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
 
-/** The numbers for one particular enemy. Ask this rather than `FOES`, which only knows the ordinary kind. */
-export const specOf = (f: Pick<Foe, 'kind' | 'elite'>): FoeSpec => (f.elite ? ELITES : FOES)[f.kind]
+/** The Doorkeeper between attacks. Nothing pushes it, so nothing knocks its door aside either. */
+export const BOSS: FoeSpec = {
+  ...HUSK, hp: 250, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5,
+}
+/** What changes with the attack it has in hand. While the door is overhead it guards nothing. The poses in `render/boss/` last exactly this long. */
+export const ATTACKS: Record<AttackId, FoeSpec> = {
+  /** Drives the door's foot into the floor. Dash out of the ring. */
+  knock: { ...BOSS, damage: 18, windup: 1.2, strike: 0.12, recover: 1.18, reach: 4.6, arc: Math.PI, locks: 0.58, aims: 2, guard: 0 },
+  /** Runs behind the door. Step out of its path. */
+  charge: { ...BOSS, damage: 22, windup: 1.14, strike: 0.76, recover: 1.2, warn: 'lane', reach: 2.2, lunge: 10.3, locks: 0.74, aims: 3 },
+  /** Follows the hero, stops, then falls there and sticks. Step out, then strike. */
+  wedge: { ...BOSS, damage: 22, windup: 1.36, strike: 0.12, sticks: 2.05, recover: 0.87, reach: 2.1, arc: Math.PI, ahead: 4.1, locks: 0.59, aims: 3.4, guard: 0 },
+}
+export const isBoss = (f: { kind: FoeKind }) => f.kind === 'doorkeeper'
 
-/** What it starts with. Elites are given more in a dive with a partner. */
-export const healthOf = (f: Pick<Foe, 'kind' | 'elite'>, tune: Tune) => specOf(f).hp * (f.elite ? tune.eliteHealth : 1)
+type Kind = Pick<Foe, 'kind' | 'elite'> & { action?: FoeAction }
+/** The numbers for one particular enemy and the attack it has in hand. Ask this rather than `FOES`, which only knows the ordinary kinds. */
+export function specOf({ kind, elite, action }: Kind): FoeSpec {
+  if (kind !== 'doorkeeper') return (elite ? ELITES : FOES)[kind]
+  return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : BOSS
+}
 
-/** Whether its shield is up. */
-export const guarding = (f: Foe) => specOf(f).guard > 0 && (f.action.kind === 'move' || f.action.kind === 'windup')
+/** What it starts with. Elites and bosses are given more in a dive with a partner. */
+export const healthOf = (f: Kind, tune: Tune) => specOf(f).hp * (f.elite || isBoss(f) ? tune.eliteHealth : 1)
+
+/** Whether its shield is up. A door is too big to get past until it is stuck. */
+export const guarding = (f: Foe) => specOf(f).guard > 0 && (isBoss(f) ? f.action.kind !== 'stuck' : f.action.kind === 'move' || f.action.kind === 'windup')
+
+/** Whether blows and shots find anything to hit. */
+export const canHit = ({ action }: Foe) => action.kind !== 'rise' && action.kind !== 'dying'
 
 /** Whether a choir is singing to this enemy. */
 export const heldBy = (run: Run, f: Foe) => run.foes.some((o) => o.holds?.includes(f.id))
@@ -102,14 +131,38 @@ export const heldBy = (run: Run, f: Foe) => run.foes.some((o) => o.holds?.includ
 /** The strip of floor a charge covers. */
 export const laneOf = (s: FoeSpec) => ({ length: s.lunge * s.strike + s.reach, width: s.size * 2 + 0.5 })
 
+/** Where the middle of its blow falls. */
+export const middleOf = (f: Foe, { ahead } = specOf(f)): Vec => ({ x: f.x + Math.sin(f.facing) * ahead, z: f.z + Math.cos(f.facing) * ahead })
+
+/** Whether a point is in a strip as wide as its lane, up to this far ahead of it. */
+function inLane(f: Foe, p: Vec, spec: FoeSpec, length: number, margin: number) {
+  const [x, z, s, c] = [p.x - f.x, p.z - f.z, Math.sin(f.facing), Math.cos(f.facing)]
+  const along = x * s + z * c
+  return along > 0 && along < length + margin && Math.abs(x * c - z * s) < laneOf(spec).width / 2 + margin
+}
+
+/** Whether a point is in the round area it hits, or the slice of one. */
+function inZone(f: Foe, p: Vec, spec: FoeSpec, margin: number, wider = 0) {
+  const m = middleOf(f, spec)
+  return spec.reach > 0 && dist(m, p) < spec.reach + margin && (spec.arc >= Math.PI || Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - f.facing)) < spec.arc + wider)
+}
+
 /** Whether the attack an enemy is winding up would touch a point, give or take a margin. */
 export function threatens(f: Foe, p: Vec, margin: number) {
   const spec = specOf(f)
-  const d = dist(f, p)
-  const off = Math.abs(wrap(Math.atan2(p.x - f.x, p.z - f.z) - f.facing))
-  if (spec.warn === 'lane') {
-    const lane = laneOf(spec)
-    return off < Math.PI / 2 && d * Math.cos(off) < lane.length + margin && d * Math.sin(off) < lane.width / 2 + margin
-  }
-  return spec.reach > 0 && d < spec.reach + margin && off < spec.arc + margin / 2
+  return spec.warn === 'lane' ? inLane(f, p, spec, laneOf(spec).length, margin) : inZone(f, p, spec, margin, margin / 2)
+}
+
+/** Whether the blow an enemy is landing right now touches a hero. A charge only hurts whoever it has reached. */
+export function touches(f: Foe, p: Vec) {
+  const spec = specOf(f)
+  return spec.warn === 'lane' ? inLane(f, p, spec, spec.reach, 0.2) && Math.hypot(p.x - f.x, p.z - f.z) < spec.reach + 0.2 : inZone(f, p, spec, 0.2)
+}
+
+/** The circles of floor a boss keeps heroes off: its body, and the door while it is wedged in the floor. Everyone else can be walked through. */
+export function bodyOf(f: Foe): (Vec & { r: number })[] {
+  if (!isBoss(f)) return []
+  const { action, facing } = f
+  const door = action.kind === 'stuck' && action.attack === 'wedge' ? [2.8, 3.9] : []
+  return [{ x: f.x, z: f.z, r: BOSS.size }, ...door.map((d) => ({ x: f.x + Math.sin(facing) * d, z: f.z + Math.cos(facing) * d, r: 0.5 }))]
 }

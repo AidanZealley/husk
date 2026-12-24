@@ -44,6 +44,22 @@ export type Kept = {
 export const begin = (id: DiveId, seed: number, tune: Tune, grade: Grade = 'low'): Dive =>
   ({ id, seed, grade, where: { kind: 'delve', path: [DIVES[id][0].id], kept: null }, hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 })
 
+/** A dive that has come as far as its boss, with everyone else beaten, for trying that fight by itself. */
+export function atBoss(id: DiveId, seed: number, tune: Tune): Dive {
+  const area = DIVES[id].find((a) => a.groups.some((g) => g.after !== undefined))!
+  const boss = area.groups.findIndex((g) => g.after !== undefined)
+  // From the door in a room, and from among the crowd it had in the zone, where the start is minutes away.
+  const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after!].at
+  const kept: Kept = { at, clear: area.groups.flatMap((_, i) => (i === boss ? [] : [i])), orbs: area.orbs.map((o) => ({ ...o, rests: true })), lying: [] }
+  return { ...begin(id, seed, tune), where: { kind: 'delve', path: [area.id], kept } }
+}
+
+/** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */
+export const beforeBoss = (dive: Dive) => {
+  const area = placeOf(dive)
+  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && area.groups[after].after === undefined)
+}
+
 export const placeOf = ({ where }: Dive): Area => areaOf(where.path.at(-1)!)!
 
 /**
