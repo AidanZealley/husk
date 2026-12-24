@@ -289,26 +289,39 @@ export function deepFrom(seed: number, grade: Grade): Area[] {
   }), shuffled(s, DEPTHS))
 }
 
-/** Remembers the latest few, so that an area stays one object for as long as anyone plays in it. */
-function latest<K extends string | number, T>(make: (...of: K[]) => T) {
-  const known = new Map<string, T>()
-  return (...of: K[]): T => {
-    const key = of.join()
+/** Remembers the latest few, so that an area stays one object for as long as anyone plays in it. The only place areas from a seed are kept. */
+function latest(make: (seed: number, grade: Grade) => readonly Area[], keyOf: (seed: number, grade: Grade) => string) {
+  const known = new Map<string, readonly Area[]>()
+  /** Takes in what was drawn elsewhere, unless there is one already, which somebody may be playing in. Gives whichever it keeps. */
+  const learn = (seed: number, grade: Grade, made: readonly Area[]) => {
+    const key = keyOf(seed, grade)
     const old = known.get(key)
     if (old) return old
     if (known.size >= 4) known.delete(known.keys().next().value!)
-    const made = make(...of)
     known.set(key, made)
     return made
   }
+  const look = (seed: number, grade: Grade) => known.get(keyOf(seed, grade))
+  return { learn, look, ask: (seed: number, grade: Grade) => look(seed, grade) ?? learn(seed, grade, make(seed, grade)) }
 }
-const above = latest((seed: number) => [zoneFrom(seed).zone])
-const below = latest((seed: number | Grade, grade: number | Grade) => deepFrom(seed as number, grade as Grade))
+const SEEDED = { above: latest((seed) => [zoneFrom(seed).zone], String), deep: latest(deepFrom, (seed, grade) => `${seed} ${grade}`) }
 
 /** The ways to dive: a zone and a dungeon from the seed, or either of the two drawn by hand, which have the hand-drawn dungeons under them. */
 export const DIVES = ['delve', 'zone', 'rooms'] as const
 export type DiveId = (typeof DIVES)[number]
 
-/** Every area of a dive, first to last: those of the way down, and those of the dungeon on it. */
-export const placesOf = ({ id, seed, grade }: { id: DiveId; seed: number; grade: Grade }): { above: readonly Area[]; deep: readonly Area[] } =>
-  id === 'delve' ? { above: above(seed), deep: below(seed, grade) } : { above: id === 'zone' ? [ZONE] : ROOMS, deep: DEEP[grade] }
+/** What says which areas a dive goes through. */
+export type Places = { id: DiveId; seed: number; grade: Grade }
+/** A dive has two levels: the way down, and the dungeon on it. */
+export const LEVELS = ['above', 'deep'] as const
+export type Level = (typeof LEVELS)[number]
+
+const byHand = (level: Level, { id, grade }: Places): readonly Area[] => (level === 'deep' ? DEEP[grade] : id === 'zone' ? [ZONE] : ROOMS)
+/** The areas of one level, first to last. Those from a seed are drawn here and now unless they are known already. */
+export const areasOf = (level: Level, of: Places) => (of.id === 'delve' ? SEEDED[level].ask(of.seed, of.grade) : byHand(level, of))
+/** The same, but nothing at all where they would have to be drawn. */
+export const knownOf = (level: Level, of: Places) => (of.id === 'delve' ? SEEDED[level].look(of.seed, of.grade) : byHand(level, of))
+/** Takes in the areas of a level that a worker drew. Gives the ones to use from now on, which are older if there were any. */
+export const learnAreas = (level: Level, of: Places, drawn: readonly Area[]) => (of.id === 'delve' ? SEEDED[level].learn(of.seed, of.grade, drawn) : byHand(level, of))
+/** Every area of a dive. */
+export const placesOf = (of: Places) => ({ above: areasOf('above', of), deep: areasOf('deep', of) })

@@ -112,10 +112,24 @@ test('when storage fills up the last save stays, and the next change writes ever
   assert.deepEqual([save.keeping, open(s).profile], ['saved', save.profile])
 })
 
+test('where a dive was left is told before the save is read, and nothing is read until that is dealt with', async () => {
+  const locks = { request: (_: string, f: () => Promise<never>) => { void f(); return new Promise(() => {}) } } as unknown as LockManager
+  const told = async (s: Shelf) => {
+    const seen: unknown[] = []
+    const save = await openSave(async (left) => { seen.push(left); await null; seen.push('ready') }, s as unknown as Storage, locks)
+    return [...seen, save.profile.dive?.at.seed]
+  }
+  const s = shelf()
+  assert.deepEqual(await told(s), [null, 'ready', undefined])
+  open(s).apply(events[0])
+  assert.deepEqual(await told(s), [dive, 'ready', 7])
+  assert.deepEqual(await told(shelf('{"version":2,"prof')), [null, 'ready', undefined])
+})
+
 test('without storage or locks the game still has a profile, and nothing is written', async () => {
   const s = shelf()
   const refused = { request: () => Promise.reject(new DOMException('no', 'SecurityError')) } as unknown as LockManager
-  for (const save of [new Save(null), await openSave(s as unknown as Storage, refused)]) {
+  for (const save of [new Save(null), await openSave(undefined, s as unknown as Storage, refused)]) {
     save.apply(events[0])
     assert.deepEqual([save.keeping, save.profile.dive?.at, s.getItem(KEY)], ['never', dive, null])
   }

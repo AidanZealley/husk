@@ -1,7 +1,8 @@
 import { isMaterial, MATERIALS, PLACES } from '../profile/items.ts'
 import { apply, type Find, type Haul, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
 import { type Level, LEVELS } from '../render/gear/look.ts'
-import { type Dive, isDive } from '../sim/dive.ts'
+import { type Dive, isDive, isNamed } from '../sim/dive.ts'
+import type { Places } from '../sim/places.ts'
 
 /**
  * Keeps the profile in browser storage, and is the only thing that writes it there. A `Save` exists only in the tab that holds the
@@ -53,12 +54,14 @@ export class Save {
 /**
  * Waits until no other tab holds the save, then loads it and holds it until this page is gone. In a second tab that means waiting
  * for the first to close. Without locks, which browsers only offer on https and localhost, nothing can be saved safely.
+ * Reading a save means knowing the place its dive is in, so `before` hears of that first, and may take its time to have it drawn.
  */
-export const openSave = (store = storage(), locks: Pick<LockManager, 'request'> | undefined = navigator.locks) =>
+export const openSave = (before: (left: Places | null) => unknown = () => {}, store = storage(), locks: Pick<LockManager, 'request'> | undefined = navigator.locks) =>
   new Promise<Save>((ready) => {
     const unsaved = () => ready(new Save(null))
     if (!locks) return unsaved()
-    locks.request(KEY, () => {
+    locks.request(KEY, async () => {
+      await before(store && leftIn(store))
       ready(new Save(store))
       return new Promise<never>(() => {})
     }).catch(unsaved)
@@ -68,6 +71,16 @@ export const openSave = (store = storage(), locks: Pick<LockManager, 'request'> 
 function storage() {
   try {
     return localStorage
+  } catch {
+    return null
+  }
+}
+
+/** Where the dive in a save was left, as far as that can be told without reading all of it. */
+function leftIn(store: Storage): Places | null {
+  try {
+    const at = JSON.parse(store.getItem(KEY)!).profile.dive.at
+    return isNamed(at) ? at : null
   } catch {
     return null
   }

@@ -292,10 +292,12 @@ class Ground {
       if (foreign[own[(top + j) * W + left + i]]) line++
       sum[(j + 1) * (cols + 1) + i + 1] = sum[j * (cols + 1) + i + 1] + line
     }
-    const clear = (i: number, j: number) => {
-      const [i0, j0, i1, j1] = [i - lo - THICK, j - lo - THICK, i + hi + THICK + 1, j + hi + THICK + 1]
-      if (i0 < 0 || j0 < 0 || i1 > cols || j1 > rows) return false
-      return sum[j1 * (cols + 1) + i1] - sum[j0 * (cols + 1) + i1] - sum[j1 * (cols + 1) + i0] + sum[j0 * (cols + 1) + i0] === 0
+    /** Where the middle of a passage can be. Never at the edge, so a step from here is always inside. */
+    const clear = new Uint8Array(cols * rows)
+    const [before, after] = [lo + THICK, hi + THICK + 1]
+    for (let j = before; j + after <= rows; j++) for (let i = before; i + after <= cols; i++) {
+      const [above, below] = [(j - before) * (cols + 1) + i, (j + after) * (cols + 1) + i]
+      if (sum[below + after] - sum[above + after] - sum[below - before] + sum[above - before] === 0) clear[j * cols + i] = 1
     }
     // Where on each place it would like its door. Costs are small whole numbers, so cells wait in one list for each.
     // The door out of the first place is by its camp, and so are those to the find in plain sight and to the way down, so that both are noticed.
@@ -309,20 +311,24 @@ class Ground {
     const waiting: number[][] = []
     const add = (cost: number, state: number, by: number) => { if (cost >= best[state]) return; best[state] = cost; back[state] = by; (waiting[cost] ??= []).push(state) }
     for (const c of this.cells(a)) {
-      const [i, j] = [(c % W) - left, Math.floor(c / W) - top]
-      if (NEXT.some((n) => !own[c + n]) && clear(i, j)) for (let d = 0; d < 4; d++) add(liking(c, doorA), (j * cols + i) * 4 + d, -1)
+      const at = (Math.floor(c / W) - top) * cols + (c % W) - left
+      if (clear[at] && NEXT.some((n) => !own[c + n])) for (let d = 0; d < 4; d++) add(liking(c, doorA), at * 4 + d, -1)
     }
+    // One step to the side in here, in the order of `NEXT`.
+    const beside = [1, cols, -1, -cols]
     let end = -1
     for (let cost = 0; cost < waiting.length && end < 0; cost++) for (const state of waiting[cost] ?? []) {
       if (best[state] !== cost) continue
-      const [i, j, d] = [(state >> 2) % cols, Math.floor((state >> 2) / cols), state & 3]
-      const here = (top + j) * W + left + i
+      const at = state >> 2
+      const here = (top + Math.floor(at / cols)) * W + left + (at % cols)
       if (own[here] === b.id) { end = state; break }
       for (let n = 0; n < 4; n++) {
-        const [x, z] = [i + [1, 0, -1, 0][n], j + [0, 1, 0, -1][n]]
-        const c = (top + z) * W + left + x
-        if (own[c] === a.id || !clear(x, z)) continue
-        add(cost + 3 + (n === d ? 0 : 6) + (own[c] === b.id ? liking(c, doorB) : 0), (z * cols + x) * 4 + n, state)
+        const to = at + beside[n]
+        if (!clear[to]) continue
+        const whose = own[here + NEXT[n]]
+        if (whose === a.id) continue
+        const by = cost + 3 + (n === (state & 3) ? 0 : 6) + (whose === b.id ? liking(here + NEXT[n], doorB) : 0)
+        if (by < best[to * 4 + n]) add(by, to * 4 + n, state)
       }
     }
     if (end < 0) return false
@@ -358,7 +364,8 @@ class Ground {
         if (!own[c] && ((own[c - 1] && own[c + 1]) || (own[c - W] && own[c + W]))) dig(c)
         if (own[c] && own[c + 1 + W] && !own[c + 1] && !own[c + W]) dig(c + 1)
         if (own[c + 1] && own[c + W] && !own[c] && !own[c + 1 + W]) dig(c)
-        if (!own[c]) for (const [to] of gaps(c, W, (q) => !own[q])) { dig(NEXT.filter((n) => own[c + n]).length > NEXT.filter((n) => own[to + n]).length ? c : to); break }
+        // Only wall with floor to its right or below it can be one side of a gap.
+        if (!own[c] && (own[c + 1] || own[c + W])) for (const [to] of gaps(c, W, (q) => !own[q])) { dig(NEXT.filter((n) => own[c + n]).length > NEXT.filter((n) => own[to + n]).length ? c : to); break }
       }
     }
   }
@@ -366,7 +373,13 @@ class Ground {
   /** The first and last column and row with floor in them. */
   edges() {
     let [left, top, right, bottom] = [W, W, 0, 0]
-    this.own.forEach((o, c) => { if (!o) return; const [i, j] = [c % W, Math.floor(c / W)]; left = Math.min(left, i); right = Math.max(right, i); top = Math.min(top, j); bottom = Math.max(bottom, j) })
+    for (let j = 0, c = 0; j < W; j++) for (let i = 0; i < W; i++, c++) {
+      if (!this.own[c]) continue
+      if (i < left) left = i
+      if (i > right) right = i
+      if (j < top) top = j
+      bottom = j
+    }
     return [left, top, right, bottom]
   }
 
@@ -476,7 +489,7 @@ const [NOTICED, STRAYS] = [9, 4.75]
 /** Within this far of a camp there has to be this much floor, in cells, to dodge on. */
 const [DODGE, LEAST] = [6.75, 42]
 
-/** Everything that is wrong with a zone, one thing at a time, so the generator can stop at the first. The tests ask for all of it, of thousands of seeds. */
+/** Everything that is wrong with a zone, one thing at a time, so the generator can stop at the first. What turns down most, and asks least work, comes early. The tests ask for all of it, of thousands of seeds. */
 export function* flaws(area: Area): Generator<string> {
   const plan = area.shape as Plan
   const { cols, solid } = plan
@@ -501,25 +514,30 @@ export function* flaws(area: Area): Generator<string> {
   const depth = (part: Part) => { const all = groups.filter((g) => g.part === part).map((g) => steps[at(g.at)]); return [Math.min(...all), all.reduce((a, b) => a + b, 0) / all.length] }
   for (const [a, b] of [['way in', 'first crowd'], ['first crowd', 'two ways'], ['first crowd', 'safer'], ['first crowd', 'harder']] as const) if (depth(a).some((d, i) => d >= depth(b)[i])) yield `${b} before ${a}`
 
+  // The way on.
+  const back = from(exit.at)
+  const way = [at(area.start)]
+  while (back[way.at(-1)!] > 0) way.push([1, cols, -1, -cols].map((n) => way.at(-1)! + n).find((c) => back[c] === back[way.at(-1)!] - 1)!)
+  // Off the way, but whoever fights the camps along it sees it on the screen.
+  const passed = [...way.map((c) => middle(plan, c)), ...groups.filter((g) => ['way in', 'first crowd', 'two ways'].includes(g.part!)).map((g) => g.at)]
+  if (!floor.some((c) => { const p = middle(plan, c); return shows(p, pit!, -0.5) && passed.some((o) => dist(o, p) < STRAYS) })) yield 'way down never on the screen'
+
+  // From wherever there is something, and from the middle of anywhere wide.
+  const wide = floor.filter((c) => [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => solid[c + a + b * cols] === false)))
+  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!)) yield 'nowhere for a fire'
+
   const quiet = (p: Vec) => groups.every((g) => dist(g.at, p) >= NOTICED + (sees(area, g.at, p) ? STRAYS : 0))
   if (!quiet(area.start)) yield 'a camp at the start'
   if (!quiet(pit!)) yield 'a camp at the way down'
 
-  // The way on, and whose sight it passes through.
-  const back = from(exit.at)
-  const way = [at(area.start)]
-  while (back[way.at(-1)!] > 0) way.push([1, cols, -1, -cols].map((n) => way.at(-1)! + n).find((c) => back[c] === back[way.at(-1)!] - 1)!)
-  const met = way.map((c) => groups.findIndex((g) => dist(g.at, middle(plan, c)) < NOTICED && sees(area, g.at, middle(plan, c)))).filter((g) => g >= 0)
+  // Whose sight the way passes through.
+  const met = way.map((c) => groups.findIndex((g) => dist(g.at, middle(plan, c)) < NOTICED && sees(area, middle(plan, c), g.at))).filter((g) => g >= 0)
   const parts = [...new Set(met.map((g) => groups[g].part))]
   const order = parts.map((p) => ({ 'way in': 0, 'first crowd': 1, 'two ways': 2, safer: 2, harder: 9, doorkeeper: 3 })[p!])
   if (met[0] !== 0) yield 'past the first fight'
   if (order[0] !== 0 || order.at(-1) !== 3 || order.length < 3 || order.some((o, i) => i && o < order[i - 1]) || !order.includes(1) || !order.includes(2)) yield 'order'
   const aside = Math.min(...way.map((c) => dist(middle(plan, c), pit!)))
   if (aside < 9 || aside > 45) yield 'way down too near or far'
-
-  // Off the way, but whoever fights the camps along it sees it on the screen.
-  const passed = [...way.map((c) => middle(plan, c)), ...groups.filter((g) => ['way in', 'first crowd', 'two ways'].includes(g.part!)).map((g) => g.at)]
-  if (!floor.some((c) => { const p = middle(plan, c); return shows(p, pit!, -0.5) && passed.some((o) => dist(o, p) < STRAYS) })) yield 'way down never on the screen'
 
   for (const [i, g] of groups.entries()) {
     if (groups.some((o, j) => j < i && !(o.part === 'doorkeeper' && g.part === 'doorkeeper') && dist(o.at, g.at) < NOTICED && sees(area, o.at, g.at))) yield 'camps too close'
@@ -528,9 +546,6 @@ export function* flaws(area: Area): Generator<string> {
   const [lying] = finds.filter((f) => f.after === undefined)
   if (![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 18 && sees(area, p, lying.at))) yield 'find out of sight'
   if (narrow(plan).length) yield 'too narrow'
-  // From wherever there is something, and from the middle of anywhere wide.
-  const wide = floor.filter((c) => [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => solid[c + a + b * cols] === false)))
-  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!)) yield 'nowhere for a fire'
 }
 
 /** Whether a place on the floor is on the screen of somebody standing here, with this much to spare past its edge. Half a screen is 11.5 by 6.5 m, seen from above at a slant. */

@@ -28,7 +28,24 @@ A pure pipeline. Each step reads only the ones before it, and all chance comes f
 
 About a third of the tries stop in steps 2 to 4 because something does not fit. The rule that most often throws away a drawing with nothing else wrong is the one about fires (8 below), which turns down about half of those. It is stricter than the dressing, on purpose: looser, one zone in 200 had a dark spot.
 
-A try costs a few milliseconds, but about eight times that on Aidan's MacBook. So the page draws the next dive's zone while the title or an end screen is up (`foresee` in `main.ts`).
+## Who draws, and when
+
+Drawing a zone takes a slow machine up to two seconds, and dressing it (`lay`, in the kit) over half a second more. So neither happens on the page. Problem class: a slow pure function whose answer is needed later. Pattern: **a cache filled ahead of time by a worker**.
+
+| What | Its one writer | Readers |
+| --- | --- | --- |
+| The areas drawn from a seed, the latest few | The store in `places.ts` (`SEEDED`). It draws what it is asked for and does not have, or takes in what a worker drew (`learnAreas`) | `placesOf` |
+| The scenery of each area | The store in `render/kit/dressed.ts`, in the same way (`learnDressing`) | `crypt.ts` |
+| Which jobs are under way | `src/app/ahead.ts` | Nobody else |
+| Which seed is next | `coming` in `main.ts` | `foresee`, `descend` |
+| That the player is on the way somewhere that is not ready | `mode`, as `loading`, which only `travel` in `main.ts` begins | The page |
+
+- `foresee` asks for the next dive as soon as its seed is known, which is when the one before begins. A dungeon is a job of its own, so another grade never draws the zone again.
+- `ready(dive)` resolves once everything is in both stores. `travel` waits for it, and for the shaders of a world not drawn yet, in the dark. Opening a save waits for it too, because reading a save means knowing the place its dive is in.
+- The first answer stays. An area that somebody may be playing in is never replaced, so a worker that is late changes nothing.
+- Both stores make what they lack on the spot. So the simulation and the tests know nothing of workers, and a browser without them only stalls as it used to.
+
+`pnpm stall` measures how long the page stands still, on the title and on diving, with the optimiser off.
 
 ## Who owns what
 

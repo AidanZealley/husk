@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type Area, isOpen, type Plan } from '../../sim/area'
+import { isOpen, type Plan } from '../../sim/area'
 import { isCamp } from '../../sim/camp'
 import { candles } from '../foes/dress'
 import { CampMark } from '../camp'
@@ -9,11 +9,11 @@ import { UNREFLECTED } from '../pipeline'
 import { lightOf, PitMark } from '../pit'
 import { Fog } from '../fog'
 import type { World } from '../worlds'
-import { type Beam, type Kit, type Layer, LAYERS } from './kit'
+import { dressed } from './dressed'
+import { type Beam, type Layer, LAYERS } from './kit'
 import { Lamps } from './lamps'
-import { lay } from './lay'
 import { LANTERN, POST } from './parts'
-import { isNear, MOST, type Patch, patches, WIDEST } from './patches'
+import { isNear, MOST, type Patch, WIDEST } from './patches'
 
 /**
  * The Crypt, in the shape of any drawn area. `lay` says where every piece is, and this draws the ones near the view. All meshes and
@@ -25,17 +25,6 @@ const MOONSHINE = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 /** How far from the middle of the view the moon casts shadows. */
 const REACH = 22
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
-
-/** An area always comes out the same, so coming back to one costs nothing. */
-const laid = new WeakMap<Area, { kit: Kit; all: Patch[] }>()
-function dressed(area: Area) {
-  const had = laid.get(area)
-  if (had) return had
-  const kit = lay(area)
-  const made = { kit, all: patches(kit.pieces) }
-  laid.set(area, made)
-  return made
-}
 
 /** A box without the three sides the camera never sees, which halves what every pass has to draw. */
 function openBox() {
@@ -184,11 +173,10 @@ export const crypt: World = {
           // Nobody hides behind a counter.
           fog.enter(plan, isCamp(area) ? plan.solid.map(() => false) : opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
-          const { kit, all: pieces } = dressed(area)
-          all = pieces
-          const { worn } = kit.land
+          const { worn, wet, ...kit } = dressed(area)
+          all = kit.patches
           chart(uWorn, worn.data, worn.cols, worn.rows)
-          chart(uWet, kit.wet, plan.cols, plan.rows)
+          chart(uWet, wet, plan.cols, plan.rows)
           moon.intensity = area.deep ? 0.45 : 1.25
           sky.intensity = area.deep ? 0.6 : 1
           near = []

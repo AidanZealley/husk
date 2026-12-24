@@ -13,6 +13,7 @@
     "release": "flock /tmp/husk-release.lock node tools/release.mjs",
     "live": "node tools/server.mjs",
     "balance": "node tools/balance.mjs",
+    "stall": "flock /tmp/husk-browser.lock node tools/stall.mjs",
     "pace": "node tools/pace.mjs",
     "income": "node tools/income.mjs",
     "dungeon": "flock /tmp/husk-browser.lock node tools/dungeon.mjs",

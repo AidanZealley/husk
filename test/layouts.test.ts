@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import type { Area, Plan } from '../src/sim/area.ts'
 import { narrow } from '../src/sim/layout.ts'
-import { DEEP, deepFrom, ROOMS, ZONE, zoneFrom } from '../src/sim/places.ts'
+import { areasOf, DEEP, deepFrom, knownOf, learnAreas, LEVELS, type Places, ROOMS, ZONE, zoneFrom } from '../src/sim/places.ts'
+import { dressed, isDressed, learnDressing } from '../src/render/kit/dressed.ts'
 import { checkDungeon, checkZone } from './layout-rules.ts'
 
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
@@ -21,6 +22,23 @@ test('the same seed always gives the same zone, and others differ', () => {
   for (const seed of seeds(5)) { assert.deepEqual(zoneFrom(seed), zoneFrom(seed)); assert.deepEqual(deepFrom(seed, 'high'), deepFrom(seed, 'high')) }
   assert.equal(new Set(seeds(40).map((seed) => (zoneFrom(seed).zone.shape as Plan).solid.map(Number).join(''))).size, 40)
   assert.ok(new Set(seeds(40).map((seed) => zoneFrom(seed).zone.name)).size > 5, 'every kind of shape comes up')
+})
+
+test('what a worker drew is what the page would have, and never takes the place of an area in use', () => {
+  const of: Places = { id: 'delve', seed: 777, grade: 'middle' }
+  for (const level of LEVELS) {
+    assert.equal(knownOf(level, of), undefined)
+    const own = level === 'above' ? [zoneFrom(of.seed).zone] : deepFrom(of.seed, of.grade)
+    // As the browser sends it.
+    const sent = structuredClone(own.map((area) => ({ area, dressing: dressed(area) })))
+    const areas = learnAreas(level, of, sent.map((s) => s.area))
+    areas.forEach((area, i) => learnDressing(area, sent[i].dressing))
+    assert.deepEqual(areas, own)
+    assert.ok(areas.every(isDressed))
+    assert.deepEqual(dressed(areas[0]), dressed(own[0]))
+    assert.equal(areasOf(level, of), areas)
+    assert.equal(learnAreas(level, of, own), areas, 'a late answer changes nothing')
+  }
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */

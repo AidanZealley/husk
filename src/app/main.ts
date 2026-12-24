@@ -13,10 +13,11 @@ import { atBoss, beforeBoss, begin, type Dive, enter, isMortal, mark, onward, pl
 import { isEndless } from '../sim/area'
 import { beside, CAMP, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
-import { type DiveId, placesOf } from '../sim/places'
+import { areasOf, type DiveId, type Places } from '../sim/places'
 import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
+import { ready } from './ahead'
 import { Bag, purse } from './bag'
 import { acousticsOf } from './combat/style'
 import { Controls } from './input'
@@ -55,9 +56,10 @@ const freshSeed = () => (Math.random() * 2 ** 31) | 0
 /** Every dive goes to the same place with `?seed=123`, and to the one drawn by hand with `?seed=drawn`. */
 const asked = new URLSearchParams(location.search).get('seed')
 const nextSeed = () => (asked && Number.isInteger(Number(asked)) ? Number(asked) : freshSeed())
-/** The seed of the next dive. Its place is drawn while the player reads the screen between dives, because that can take a slow machine a second. */
+/** The seed of the next dive. Its places are drawn as soon as it is known, which is long before anyone goes there. */
 let coming = nextSeed()
-const foresee = () => { placesOf({ id: 'delve', seed: coming, grade: settings.grade }) }
+const foresee = () => ready({ id: 'delve', seed: coming, grade: settings.grade })
+void foresee()
 let mode: Mode = 'title'
 /** What is owned, and the only thing that writes it down. Null until this tab holds the save, and nothing can be played before that. */
 let save: Save | null = null
@@ -113,15 +115,28 @@ function start(next: Mode, botSkill?: number) {
   play(newRun(ARENAS[settings.arena], seed, settings.tune, classesOf(gear().arms)), null)
   setMode(next)
 }
+/** Goes to a dive, or to the camp. What is not ready there yet is waited for in the dark, and `loading` keeps everything else from happening meanwhile. */
+async function travel(to: Places | null, heroes: number, arrive: () => void) {
+  if (mode === 'loading') return
+  setMode('loading')
+  if (to) await ready(to)
+  await raiseWorld((to ? areasOf('above', to)[0] : CAMP).world, heroes)
+  ui.fade()
+  arrive()
+}
 /** Starts a new dive, which gives up one still in progress. What was found on it is long in the bag. A bot may `dare` the dungeon. */
 function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
-  const seed = coming
-  coming = nextSeed()
   if (id === 'delve' && asked === 'drawn') id = 'zone'
+  const to: Places = { id, seed: coming, grade: settings.grade }
+  return travel(to, beside ? 2 : 1, () => plunge(to, beside, botSkill, dare))
+}
+function plunge({ id, seed, grade }: Places, beside: boolean, botSkill?: number, dare = false) {
+  coming = nextSeed()
+  void foresee()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
   partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
   falls = []
-  const next = bossFirst ? atBoss(id, seed, rules()) : begin(id, seed, rules(), settings.grade)
+  const next = bossFirst ? atBoss(id, seed, rules()) : begin(id, seed, rules(), grade)
   record({ type: 'begin', dive: next })
   delve(next)
 }
@@ -135,14 +150,13 @@ function delve(next: Dive, from?: Run) {
   setMode('playing')
 }
 /** Home, where there is no dive in progress. One left half way is given up, and what was found on it is long in the bag. */
-function goHome() {
+const goHome = () => travel(null, 1, () => {
   record({ type: 'end' })
   bot = partner = null
   falls = []
   play(newRun(CAMP, freshSeed(), settings.tune, classesOf(gear().arms)), null)
   setMode('playing')
-  setTimeout(foresee, 300)
-}
+})
 /** Deals with whoever the hero stands by. */
 function talk() {
   const who = mode === 'playing' ? beside(run.area, me()) : undefined
@@ -157,9 +171,11 @@ function talk() {
 function carryOn() {
   const at = profile().dive?.at
   if (!at) return
-  bot = partner = null
-  falls = []
-  delve(at)
+  void travel(at, 1, () => {
+    bot = partner = null
+    falls = []
+    delve(at)
+  })
 }
 /** The only place a new run is taken up, so the stage always has the shape of the area the run is in. */
 function play(next: Run, of: Dive | null) {
@@ -194,7 +210,7 @@ function finish(how: 'home' | 'fell') {
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
 function leave() {
-  if (isCamp(run.area)) { ui.fade(); return descend('delve', false) }
+  if (isCamp(run.area)) return void descend('delve', false)
   const next = dive && onward(dive, run, ME)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
@@ -223,7 +239,6 @@ const canStand = () => !!dive && !partner && !isMortal(dive)
 function setMode(next: Mode) {
   mode = next
   controls.release()
-  if (next === 'title' || next === 'dead' || next === 'done') setTimeout(foresee, 300)
   ui.mode(next, run, canStand(), !!partner)
   ui.seed(dive)
 }
@@ -231,7 +246,7 @@ function setMode(next: Mode) {
 /** What the bag was opened over, and closes back onto. */
 let under: Mode = 'title'
 function openBag(smith = false) {
-  if (!save || showing() || mode === 'testing') return
+  if (!save || showing() || mode === 'testing' || mode === 'loading') return
   under = mode
   setMode('bag')
   bag.open(profile(), smith)
@@ -239,26 +254,33 @@ function openBag(smith = false) {
 /** Closes the bag or the trader. */
 const closeBag = () => setMode(under)
 
-function openWorld(id: Run['area']['world'], heroes: number) {
-  if (stage.id === id && stage.heroes === heroes) return
+function openWorld(id: Run['area']['world'], heroes: number, later = false) {
+  if (stage.id === id && stage.heroes === heroes) return false
   stage.dispose()
-  stage = new Stage(pipe, id, hear, { heroes, me: ME })
+  stage = new Stage(pipe, id, hear, { heroes, me: ME, later })
+  return true
+}
+/** The same without holding up the page, as long as nothing is drawn until it is done. */
+async function raiseWorld(id: Run['area']['world'], heroes: number) {
+  if (openWorld(id, heroes, true)) await pipe.compile()
 }
 
 const ui: UI = new UI(settings, {
   carryOn: () => { carryOn(); sound.start() },
   begin: () => { start('playing'); sound.start() },
-  descend: (id, beside) => { descend(id, beside); sound.start() },
-  again: () => (dive ? descend(dive.id, !!partner) : start('playing')),
+  descend: (id, beside) => { void descend(id, beside); sound.start() },
+  again: () => (dive ? void descend(dive.id, !!partner) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
   bag: () => openBag(),
-  camp: () => { goHome(); sound.start() },
+  camp: () => { void goHome(); sound.start() },
   talk,
   leave: closeBag,
   change() {
     saveSettings(settings)
+    // Another grade has another dungeon.
+    void foresee()
     Object.assign(motion, { way: settings.motion, low: settings.low })
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
@@ -299,14 +321,21 @@ const showroom = LEVELS.find((level) => query.get('everything') === String(level
 /** Straight to the boss, from `?boss`. It is no way to earn anything, so it plays apart from the real save too. */
 const bossFirst = query.has('boss')
 const apart = showroom ?? (bossFirst ? 1 : null)
-const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave()).then((s) => {
+const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
+/** The save is this tab's. Reading it asks about the place its dive is in, so that is drawn first. */
+function comeBack(left: Places | null) {
+  clearTimeout(locked)
+  ui.busy(left ? 'Finding the way back to your dive' : '')
+  return left && ready(left)
+}
+const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave(comeBack)).then((s) => {
+  clearTimeout(locked)
   save = s
   offer()
   // The first button could not take focus while it was off.
   if (mode === 'title') ui.mode(mode, run, canStand(), !!partner)
   ui.busy('')
 })
-setTimeout(() => { if (!save) ui.busy('Husk is open in another tab. Close it to play here.') }, 600)
 offer()
 start('title', 0.95)
 
@@ -355,7 +384,7 @@ function frame(now: number) {
   requestAnimationFrame(frame)
   const ms = now - last
   last = now
-  if (away()) return
+  if (away() || mode === 'loading') return
   const began = performance.now()
   usePad(now)
   const dt = Math.min(0.05, ms / 1000)
@@ -369,7 +398,7 @@ function frame(now: number) {
   log.add(ms, performance.now() - began)
 }
 // A new size clears the picture.
-addEventListener('resize', () => { if (away()) draw(0) })
+addEventListener('resize', () => { if (away() && mode !== 'loading') draw(0) })
 
 function draw(dt: number) {
   const { build, tune } = settings
@@ -385,7 +414,7 @@ function draw(dt: number) {
 }
 
 function advance(steps: number) {
-  if (mode === 'paused' || showing()) return
+  if (mode === 'paused' || mode === 'loading' || showing()) return
   const { arms, strength } = gear()
   const events: RunEvent[] = []
   for (let i = 0; i < steps && !run.left; i++) {
