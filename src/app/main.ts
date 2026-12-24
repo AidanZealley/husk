@@ -14,6 +14,7 @@ import type { DiveId } from '../sim/places'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
+import { trial } from '../sim/weapons'
 import { Bag } from './bag'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
@@ -28,6 +29,7 @@ import { type Mode, UI } from './ui'
 
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
+trial.feel = settings.feel
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
@@ -181,6 +183,7 @@ const ui: UI = new UI(settings, {
   leave: closeBag,
   change() {
     saveSettings(settings)
+    trial.feel = settings.feel
     sound.setVolume(settings.volume)
     pipe.setRows(settings.rows)
     // Positions from one arena mean nothing in another. A dive is not in an arena, so it carries on.
@@ -206,7 +209,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, feel: settings.feel, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record)
 controls.holds($('#pit button'))

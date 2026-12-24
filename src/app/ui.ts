@@ -5,7 +5,7 @@ import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import { GUNS } from '../sim/weapons'
+import { type Feel, GUNS } from '../sim/weapons'
 import { kindOf, nameOf } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
@@ -35,6 +35,7 @@ export class UI {
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
+    this.choice<Feel>('#feel', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.feel, (v) => { settings.feel = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
