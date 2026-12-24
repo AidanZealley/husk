@@ -55,7 +55,7 @@ export class Combat {
     this.hard = ctx.createGain()
     // Only a pile-up reaches this. It lets the first instant through, because that is where the weight is.
     const squash = ctx.createDynamicsCompressor()
-    squash.threshold.value = -3
+    squash.threshold.value = -1
     squash.knee.value = 6
     squash.ratio.value = 4
     squash.attack.value = 0.008

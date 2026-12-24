@@ -5,7 +5,7 @@ export const huge: Kit = {
   rate: 44100,
   // A few hard returns off the nearest walls, then the hall.
   room: { seconds: 1.5, shape: (t) => (t < 0.012 ? 0 : [0.018, 0.031, 0.047].some((r) => Math.abs(t - r) < 0.0012) ? 2.6 : Math.exp(-t * 5.5)), dark: 1150, send: 0.7 },
-  level: 0.69,
+  level: 0.57,
   warnings: 2.4,
   dip: 0.85,
   blow: ({ weight: w, note, edge, rubble }) => ({

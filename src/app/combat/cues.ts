@@ -35,22 +35,22 @@ export const CUES: Record<string, Cue> = {
   'hit-back': { parts: (k) => [[k.blow({ weight: 0.5, note: 174, edge: 1, rubble: 0.35 })]], gain: 0.52, rank: 2, dip: 0.3, many: true, takes: 3 },
   'hit-thrust': { parts: (k) => [[k.blow({ weight: 0.35, note: 196, edge: 1.2, rubble: 0.2 })]], gain: 0.48, rank: 2, dip: 0.3, many: true },
   'hit-slam': { parts: (k) => [[k.blow({ weight: 0.8, note: 122, edge: 0.6, rubble: 0.7 })]], gain: 0.4, rank: 2, dip: 0.8, many: true },
-  'hit-heave': { parts: (k) => [[k.blow({ weight: 1, note: 104, edge: 0.8, rubble: 0.8 })]], gain: 0.72, rank: 3, dip: 0.8, many: true },
+  'hit-heave': { parts: (k) => [[k.blow({ weight: 1, note: 104, edge: 0.8, rubble: 0.8 })]], gain: 0.95, rank: 3, dip: 0.8, many: true },
   'hit-bolt': { parts: (k) => [[k.blow({ weight: 0.12, note: 250, edge: 0.9, rubble: 0.15 })]], gain: 0.28, rank: 1, many: true, takes: 3 },
   'hit-blast': { parts: (k) => [[k.blow({ weight: 0.6, note: 130, edge: 0.3, rubble: 0.8 })]], gain: 0.3, rank: 1, many: true },
   'hit-burst': { parts: (k) => [[k.blow({ weight: 0.6, note: 130, edge: 0.3, rubble: 0.8 })]], gain: 0.3, rank: 1, many: true },
   /** What a sweep through a whole group leaves behind. */
   heap: { parts: (k) => [[k.boom({ note: 108, size: 0.6, edge: 0 })]], gain: 0.34, rank: 2 },
 
-  slam: { parts: (k) => [[k.boom({ note: 98, size: 1, edge: 0.8 })]], gain: 0.74, rank: 3, dip: 1 },
-  quake: { parts: (k) => [[k.boom({ note: 92, size: 1.45, edge: 1 })]], gain: 0.98, rank: 3, dip: 1 },
-  blast: { parts: (k) => [[k.boom({ note: 90, size: 1.3, edge: 1 })]], gain: 0.88, rank: 3, dip: 1 },
-  erupt: { parts: (k) => [[k.boom({ note: 84, size: 1.5, edge: 0.6 })], [k.cry({ from: 520, to: 90, length: 0.32, rough: 0.5 })]], gain: 0.82, rank: 3, dip: 0.9 },
+  slam: { parts: (k) => [[k.boom({ note: 98, size: 1, edge: 0.8 })]], gain: 1.15, rank: 3, dip: 1 },
+  quake: { parts: (k) => [[k.boom({ note: 92, size: 1.45, edge: 1 })]], gain: 1.5, rank: 3, dip: 1 },
+  blast: { parts: (k) => [[k.boom({ note: 90, size: 1.3, edge: 1 })]], gain: 1.3, rank: 3, dip: 1 },
+  erupt: { parts: (k) => [[k.boom({ note: 84, size: 1.5, edge: 0.6 })], [k.cry({ from: 520, to: 90, length: 0.32, rough: 0.5 })]], gain: 1, rank: 3, dip: 0.9 },
   crash: { parts: (k) => [[k.boom({ note: 105, size: 0.9, edge: 1 })], [k.metal({ notes: [410, 655], weight: 0.4, ring: 0.16 })]], gain: 0.62, rank: 2, dip: 0.7 },
 
   // Metal on metal, so a blocked blow never sounds like one that landed.
   block: { parts: (k) => [[k.metal({ notes: [1240, 1810, 2630], weight: 0.6, ring: 0.09 })]], gain: 0.62, rank: 2, takes: 3 },
-  break: { parts: (k) => [[k.metal({ notes: [465, 700, 1130], weight: 1, ring: 0.2 })], [k.boom({ note: 118, size: 0.7, edge: 1 })]], gain: 0.62, rank: 3, dip: 0.8 },
+  break: { parts: (k) => [[k.metal({ notes: [465, 700, 1130], weight: 1, ring: 0.2 })], [k.boom({ note: 118, size: 0.7, edge: 1 })]], gain: 0.85, rank: 3, dip: 0.8 },
 
   'shot-pistol': { parts: (k) => [[k.shot({ note: 215, weight: 0.3 })]], gain: 0.36, rank: 1, takes: 3 },
   'shot-piercer': { parts: (k) => [[k.shot({ note: 165, weight: 0.6 })]], gain: 0.44, rank: 1, takes: 3 },
@@ -67,13 +67,13 @@ export const CUES: Record<string, Cue> = {
   'kill-bulwark': { parts: (k) => [[k.metal({ notes: [330, 540, 870], weight: 0.6, ring: 0.17 }), 0.03], [k.boom({ note: 116, size: 0.8, edge: 0.5 }), 0.03]], gain: 0.48, rank: 2, dip: 0.6 },
   // A chord cut off sour.
   'kill-choir': { parts: (k) => [330, 466, 494].map((f, i): [Voice, number] => [k.cry({ from: f, to: f * 0.38, length: 0.6, rough: 0.2 }), i * 0.03]), gain: 0.28, rank: 2, dip: 0.6 },
-  'kill-bloat': { parts: (k) => [[k.boom({ note: 95, size: 1.3, edge: 0.5 })], [k.air({ from: 700, to: 2400, crest: 0.16, tail: 0.12 }), 0.05]], gain: 0.8, rank: 3, dip: 0.9 },
+  'kill-bloat': { parts: (k) => [[k.boom({ note: 95, size: 1.3, edge: 0.5 })], [k.air({ from: 700, to: 2400, crest: 0.16, tail: 0.12 }), 0.05]], gain: 1.1, rank: 3, dip: 0.9 },
   // It cracks and strains here. The blast waits for 'erupt'.
   'kill-brute': { parts: (k) => [[k.blow({ weight: 0.9, note: 110, edge: 1, rubble: 0.5 })], [k.cry({ from: 85, to: 320, length: 0.3, rough: 0.8 }), 0.04]], gain: 0.46, rank: 2, dip: 0.6 },
 
   'strike-husk': { parts: (k) => [[k.air({ from: 600, to: 1500, crest: 0.035, tail: 0.03 })], [k.blow({ weight: 0.1, note: 180, edge: 0.3, rubble: 0.1 }), 0.03]], gain: 0.24, rank: 0 },
   'strike-mite': { parts: (k) => [[k.air({ from: 1400, to: 2600, crest: 0.025, tail: 0.02 })]], gain: 0.16, rank: 0 },
-  'strike-brute': { parts: (k) => [[k.boom({ note: 86, size: 1.15, edge: 0.7 })]], gain: 0.78, rank: 3, dip: 0.8 },
+  'strike-brute': { parts: (k) => [[k.boom({ note: 86, size: 1.15, edge: 0.7 })]], gain: 1.1, rank: 3, dip: 0.8 },
   'strike-ram': { parts: (k) => [[k.cry({ from: 160, to: 95, length: 0.5, rough: 1 })], [k.air({ from: 240, to: 800, crest: 0.3, tail: 0.13 })]], gain: 0.32, rank: 2 },
   'strike-bulwark': { parts: (k) => [[k.air({ from: 500, to: 1800, crest: 0.05, tail: 0.04 })], [k.metal({ notes: [720, 1090], weight: 0.3, ring: 0.05 }), 0.045]], gain: 0.3, rank: 2 },
   'strike-choir': { parts: (k) => [330, 415, 494].map((f): [Voice] => [k.cry({ from: f, to: f * 0.97, length: 0.45, rough: 0.15 })]).concat([[k.blow({ weight: 0.6, note: 124, edge: 0.3, rubble: 0.5 })]]), gain: 0.26, rank: 2 },

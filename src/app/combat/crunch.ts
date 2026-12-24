@@ -6,7 +6,7 @@ export const crunch: Kit = {
   steps: 9,
   // Stays level, then stops: the shut-off echo of old drum records.
   room: { seconds: 0.13, shape: (t) => 1 - t * 0.35, dark: 3600, send: 0.34 },
-  level: 0.8,
+  level: 0.66,
   warnings: 3.6,
   dip: 0.45,
   blow: ({ weight: w, note, edge, rubble }) => ({

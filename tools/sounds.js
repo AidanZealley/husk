@@ -1,7 +1,6 @@
 // The page half of tools/sounds.mjs: plays the game's own sound code into a file instead of a speaker, and measures it.
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
-import { FIRST_ARMS } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { ARENAS } from '../src/sim/arenas'
 import { makeBot } from '../src/sim/bot'
@@ -247,7 +246,7 @@ export function pack(channels, gain) {
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
   return btoa(s)
 }
-export { FIRST_ARMS, peakOf, laptop }
+export { peakOf, laptop }
 /** How far a warning stands above everything else, in the part of the sound where it stands out most, over its first 0.3 s. */
 export function clear(warn, rest, t) {
   const [from, to] = [Math.round(t * RATE), Math.round((t + 0.3) * RATE)]

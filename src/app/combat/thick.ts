@@ -4,7 +4,7 @@ import type { Kit, Layer } from './layers'
 export const thick: Kit = {
   rate: 44100,
   room: { seconds: 0.28, shape: (t) => (1 - t) ** 3, dark: 1900, send: 0.3 },
-  level: 0.88,
+  level: 0.74,
   warnings: 2.4,
   dip: 0.6,
   blow: ({ weight: w, note, edge, rubble }) => ({
