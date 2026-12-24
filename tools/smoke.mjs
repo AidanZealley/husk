@@ -111,6 +111,11 @@ try {
   await shot('dead')
   await page.keyboard.press('Enter')
   ok('death leads to a fresh run', (await get(() => husk.mode() + husk.run().wave)) === 'playing0')
+  // A set of the ladder makes only two of the arms, so a look can name one that was never made.
+  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'bellows', chest: 'bellows', cloak: 'bellows', arms: { blade: 'bellows', hammer: 'bellows' }, temper: 9 }, loadout: { weapon: 'blade' } })))
+  await page.reload()
+  await page.waitForFunction('window.husk')
+  ok('a saved weapon its set never made is replaced', (await get(() => [husk.settings.look.helm, husk.settings.look.arms.blade, husk.settings.look.arms.hammer].join())) === 'bellows,warden,bellows')
   // A look saved before the ladder had one theme for all weapons, one for all guns, and a rank for each.
   await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'null', chest: 'gone', cloak: 'vesper', weapon: 'cinder', gun: 'fathom', weaponRank: 2, gunRank: 0 }, loadout: { weapon: 'polearm', gun: 'rifle' } })))
   await page.reload()

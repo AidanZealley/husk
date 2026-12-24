@@ -11,23 +11,21 @@ const spark = (at: THREE.Object3D, p: Paint, path: [number, number, number][]) =
 
 /** A lightning-catcher: tall, robed and upright, with the last storm still going round in the glass. */
 export const stormglass: GearSet = {
-  colors: { body: '#161c2e', trim: '#41557c', edge: '#c4dcf4', cloth: '#2c4278', bone: '#dfe9f4', glow: '#74bcff', alloy: '#9db4d2', glass: '#3f78c8', spark: '#bfe4ff' },
+  colors: { body: '#121828', trim: '#33425f', edge: '#9db8d6', cloth: '#26376a', bone: '#c8d4e2', glow: '#74bcff', alloy: '#70829f', glass: '#1f4080', spark: '#cfeaff' },
   finish: { spark: 'arc' },
-  body: { size: 1.1, broad: 1.04, bearing: { hipY: 0.05, lean: -0.05, nod: 0.03, spread: -0.03 } },
+  body: { size: 1.07, broad: 1.04, bearing: { hipY: 0.05, lean: -0.05, nod: 0.03, spread: -0.03 } },
 
   helm({ head }, p) {
-    // A dark face under a bell jar.
+    // A deep iron hood with two slits of light in it, darker than the glass on either side.
     part(head, drum(0.15, 0.12, 0.26, 8), p.body, 0, -0.03, 0.01)
-    for (const s of SIDES) part(head, box(0.085, 0.04, 0.04), p.glow, s * 0.06, 0.0, 0.145, [0, s * 0.4, s * 0.25])
-    lame(head, p.trim, p.edge, [0.2, 0.24, 0.24, 1.0, Math.PI * 2 - 1.0], [0, -0.02, -0.01])
-    part(head, drum(0.24, 0.24, 0.06, 12), p.alloy, 0, 0.1, 0)
-    part(head, ball(0.22).scale(1, 1.12, 1), p.glass, 0, 0.17, 0)
-    for (const a of [0, 1, 2, 3]) part(head, box(0.03, 0.05, 0.27).translate(0, 0, 0).rotateX(-0.9).translate(0, 0.27, 0.16).rotateY(a * Math.PI / 2 + Math.PI / 4), p.alloy)
-    insulator(head, p, 0.42, 0.13)
-    part(head, drum(0.018, 0.03, 0.42, 5), p.alloy, 0, 0.74, 0)
-    part(head, gem(0.07, 0.8, 1.5, 0.8), p.glow, 0, 0.98, 0)
-    spark(head, p, [[0, 0.98, 0], [0.12, 0.86, 0.05], [0.08, 0.72, 0.03], [0.24, 0.56, 0.08]])
-    spark(head, p, [[0, 0.98, 0], [-0.13, 0.9, 0], [-0.1, 0.76, -0.03], [-0.25, 0.62, -0.06]])
+    for (const s of SIDES) part(head, box(0.095, 0.04, 0.04), p.glow, s * 0.065, 0.0, 0.15, [0, s * 0.4, s * 0.28])
+    lame(head, p.trim, p.alloy, [0.19, 0.25, 0.28, 0.85, Math.PI * 2 - 0.85], [0, 0, -0.01])
+    part(head, drum(0.05, 0.2, 0.2, 8), p.trim, 0, 0.23, -0.02, [-0.12, 0, 0])
+    // A brow that comes to a point over the face, and one rod.
+    part(head, wedge([0.3, 0.05], [0.12, 0.05], 0.13), p.alloy, 0, 0.14, 0.17, [-0.5, 0, 0])
+    part(head, drum(0.075, 0.095, 0.05, 8), p.bone, 0, 0.33, -0.03)
+    part(head, drum(0.016, 0.028, 0.28, 5), p.alloy, 0, 0.47, -0.03)
+    part(head, gem(0.055, 0.8, 1.5, 0.8), p.glow, 0, 0.63, -0.03)
   },
 
   chest(j, p) {
@@ -51,12 +49,11 @@ export const stormglass: GearSet = {
     part(j.chest, wedge([0.3, 0.24], [0.5, 0.3], 0.46), p.body, 0, 0.26, 0)
     lame(j.chest, p.trim, p.edge, [0.25, 0.21, 0.4, -1.15, 1.15], [0, 0.3, -0.02], [0, 0, 0], 0.035)
     lame(j.chest, p.trim, p.edge, [0.25, 0.21, 0.4, Math.PI - 1.15, Math.PI + 1.15], [0, 0.3, 0.02], [0, 0, 0], 0.035)
-    for (const s of SIDES) part(j.chest, box(0.05, 0.36, 0.04), p.edge, s * 0.12, 0.36, 0.215, [-0.08, 0, -s * 0.38])
-    part(j.chest, barrel(0.12, 0.13, 0.05, 10), p.alloy, 0, 0.36, 0.22)
-    part(j.chest, ball(0.095, 10), p.glass, 0, 0.36, 0.25)
-    // A tall collar that frames the jar from behind.
-    part(j.chest, shell(0.4, 0.2, 0.4, Math.PI - 1.25, Math.PI + 1.25), p.cloth, 0, 0.72, 0.0)
-    part(j.chest, shell(0.42, 0.4, 0.05, Math.PI - 1.28, Math.PI + 1.28, 0.06), p.edge, 0, 0.93, 0.0)
+    for (const s of SIDES) part(j.chest, box(0.05, 0.36, 0.04), p.alloy, s * 0.12, 0.36, 0.215, [-0.08, 0, -s * 0.38])
+    part(j.chest, gem(0.08, 1, 1.4, 0.6), p.glow, 0, 0.36, 0.25)
+    // A collar that parts the hood from the glass behind it.
+    part(j.chest, shell(0.34, 0.2, 0.26, Math.PI - 1.25, Math.PI + 1.25), p.body, 0, 0.68, 0.0)
+    part(j.chest, shell(0.36, 0.34, 0.04, Math.PI - 1.28, Math.PI + 1.28, 0.06), p.alloy, 0, 0.82, 0.0)
     part(j.chest, drum(0.13, 0.2, 0.12, 9), p.alloy, 0, 0.57, 0)
 
     for (const s of SIDES) {
@@ -64,30 +61,26 @@ export const stormglass: GearSet = {
       part(j.chest, drum(0.23, 0.13, 0.16, 9), p.trim, x, y - 0.2, 0, [0, 0, -s * 0.12])
       part(j.chest, drum(0.25, 0.24, 0.05, 10), p.edge, x, y - 0.12, 0, [0, 0, -s * 0.12])
       part(j.chest, ball(0.26), p.glass, x, y, 0)
-      insulator(j.chest, p, y + 0.25, 0.12, 2)
-      part(j.chest, spike(0.035, 0.2, 5), p.alloy, x, y + 0.42, 0)
-      // The disc belongs to the insulator above it, so it is moved out over the dome.
-      j.chest.children.slice(-3, -1).forEach((o) => { o.position.x = x })
-      for (const a of [-0.9, 0.9, 2.7]) part(j.chest, horn([[0, -0.16, 0.2], [0, 0, 0.29], [0, 0.17, 0.21]], 0.035, 0.018, 4).rotateY(a * s), p.alloy, x, y, 0)
+      // A dark cage and cap, so the glass is a window and not a ball.
+      part(j.chest, drum(0.07, 0.17, 0.09, 9), p.trim, x, y + 0.23, 0)
+      part(j.chest, spike(0.035, 0.2, 5), p.alloy, x, y + 0.36, 0)
+      for (const a of [-0.9, 0.9, 2.7]) part(j.chest, horn([[0, -0.16, 0.2], [0, 0, 0.29], [0, 0.17, 0.21]], 0.045, 0.028, 4).rotateY(a * s), p.trim, x, y, 0)
       const hoop = j.move(j.chest, (g, { t }) => g.rotation.set(0.45 * Math.sin(t * 0.7 + s), s * t * 1.5, 0.5 * s))
       hoop.position.set(x, y, 0)
-      part(hoop, ring(0.37, 0.024, 20), p.edge)
-      for (const e of SIDES) part(hoop, gem(0.05), p.glow, e * 0.37, 0, 0)
+      part(hoop, ring(0.36, 0.022, 20), p.alloy)
+      part(hoop, gem(0.05), p.glow, 0.36, 0, 0)
 
-      // Glass rods that stand in the air behind, and are left behind a little when the hero runs.
-      ;([[0.36, 1.02, -0.36, 0.2], [0.74, 0.98, -0.32, 0.5]] as const).forEach(([rx, ry, rz, lean], i) => {
-        const lag = loose(46, 7, 0.3)
-        const rod = j.move(j.chest, (g, m) => {
-          const at = lag(m)
-          g.position.set(s * rx + at.x, ry + 0.05 * Math.sin(m.t * 1.7 + i * 2 + s), rz + at.z)
-          g.rotation.z = -s * (lean + 0.05 * Math.sin(m.t * 1.3 + i))
-        })
-        const h = i ? 0.2 : 0.25
-        part(rod, ball(0.085, 9).scale(1, h / 0.085, 1), p.glass)
-        part(rod, drum(0.05, 0.08, 0.06, 7), p.alloy, 0, -h, 0)
-        part(rod, spike(0.045, 0.16, 5), p.alloy, 0, h + 0.05, 0)
-        if (!i) spark(rod, p, [[0, h, 0], [s * 0.12, h * 0.5, 0.02], [s * 0.2, h * 0.7, 0], [s * 0.36, 0.05, 0]])
+      // A conductor stands in the air behind each shoulder, and is left behind a little when the hero runs.
+      const lag = loose(46, 7, 0.3)
+      const rod = j.move(j.chest, (g, m) => {
+        const at = lag(m)
+        g.position.set(s * 0.44 + at.x, 0.92 + 0.05 * Math.sin(m.t * 1.7 + s), -0.36 + at.z)
+        g.rotation.z = -s * (0.3 + 0.05 * Math.sin(m.t * 1.3))
       })
+      part(rod, drum(0.022, 0.05, 0.5, 6), p.trim)
+      for (const y of [-0.12, 0.0]) part(rod, drum(0.06, 0.085, 0.045, 8), p.bone, 0, y, 0)
+      part(rod, gem(0.05, 0.8, 1.7, 0.8), p.glow, 0, 0.3, 0)
+      spark(rod, p, [[0, 0.28, 0], [s * 0.1, 0.12, 0.08], [s * 0.04, -0.02, 0.16], [s * 0.1, -0.2, 0.3]])
     }
     for (const [k] of LIMBS) {
       const [thigh, shin, foot, upper, fore] = [j[`thigh${k}`], j[`shin${k}`], j[`foot${k}`], j[`upper${k}`], j[`fore${k}`]]
@@ -126,19 +119,17 @@ export const stormglass: GearSet = {
       part(hand, shaft(-1.08, 1.06, 0.04, 6), p.trim)
       for (const z of [-0.95, -0.35, 0.3, 0.84]) part(hand, barrel(0.065, 0.065, 0.07, 7), p.edge, 0, 0, z)
       part(hand, barrel(0.02, 0.085, 0.16, 7).rotateY(Math.PI), p.alloy, 0, 0, -1.14)
-      for (const [i, z] of [0.96, 1.03].entries()) part(hand, barrel(0.1 + i * 0.03, 0.07 + i * 0.03, 0.05, 9), p.bone, 0, 0, z)
-      part(hand, ball(0.18), p.glass, 0, 0, 1.28)
+      for (const [i, z] of [0.96, 1.03].entries()) part(hand, barrel(0.1 + i * 0.02, 0.07 + i * 0.02, 0.05, 9), p.bone, 0, 0, z)
+      // Two dark prongs, open in the middle, with the strike held between them.
       for (const s of SIDES) {
-        part(hand, plate([[1.02, s * 0.05], [1.12, s * 0.3], [1.4, s * 0.4], [1.72, s * 0.3], [1.46, s * 0.3], [1.24, s * 0.22], [1.12, s * 0.05]], 0.07), p.alloy)
-        part(hand, plate([[1.24, s * 0.3], [1.42, s * 0.44], [1.74, s * 0.3], [1.44, s * 0.38]], 0.05), p.edge)
+        part(hand, plate([[1.02, s * 0.04], [1.14, s * 0.27], [1.42, s * 0.33], [1.86, s * 0.16], [1.5, s * 0.2], [1.26, s * 0.16], [1.14, s * 0.03]], 0.08), p.trim)
+        part(hand, plate([[1.16, s * 0.285], [1.42, s * 0.36], [1.88, s * 0.16], [1.44, s * 0.3]], 0.055), p.edge)
       }
-      part(hand, spike(0.05, 0.5, 5).rotateX(Math.PI / 2), p.alloy, 0, 0, 1.68)
-      part(hand, gem(0.05, 0.8, 0.8, 1.6), p.glow, 0, 0, 1.9)
-      const hoop = move(hand, (g, { t }) => g.rotation.set(0, 0, t * 2.2))
-      hoop.position.z = 1.28
-      part(hoop, ring(0.25, 0.022, 16).rotateX(1.1), p.edge)
-      spark(hand, p, [[0, 0.3, 1.7], [0.02, 0.12, 1.62], [0, 0.16, 1.5], [0, 0, 1.44]])
-      spark(hand, p, [[0, -0.3, 1.7], [-0.02, -0.16, 1.66], [0, -0.13, 1.52], [0, 0, 1.44]])
+      const heart = move(hand, (g, { t }) => g.rotation.set(0, 0, t * 2.2))
+      heart.position.z = 1.38
+      part(heart, gem(0.075, 1, 1, 2), p.glow)
+      spark(hand, p, [[0, 0.18, 1.72], [0.03, 0.05, 1.6], [0, 0.1, 1.5], [0, 0, 1.4]])
+      spark(hand, p, [[0, -0.18, 1.72], [-0.03, -0.08, 1.64], [0, -0.1, 1.5], [0, 0, 1.4]])
     },
     /** Caught storm: a jar of weather, with its own two orbits. */
     catalyst(palm, p, move) {

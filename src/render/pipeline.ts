@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { F, R, U } from './view'
+import { shine } from './finish'
 import { NOISE, shared } from './materials'
 
 export type Look = {
@@ -92,9 +93,25 @@ export class Pipeline {
   private palette = new THREE.DataTexture(new Float32Array(MAX_PALETTE * 8), MAX_PALETTE, 2, THREE.RGBAFormat, THREE.FloatType)
   private grade = pass(
     `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float zoom,uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
-     uniform highp sampler2D pal; uniform int palN,palAll; uniform vec3 rim; ${NOISE} ${OKLAB}
+     uniform highp sampler2D pal; uniform int palN,palAll; uniform vec3 rim,uTint; uniform float uTemper; ${NOISE} ${OKLAB}
      float dep(vec2 o){ return texture2D(tD,vUv+o*px).r*99.9; }
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
+     /**
+      * Light standing off the hero's outline: from the weapon at temper 7, and from all of them at 9. Each pixel looks down the
+      * screen for the hero, so the light always climbs. Whatever stands in front of the hero hides it.
+      */
+     float flame(float d){
+       float grow=max(1.,zoom), at=0.;
+       vec2 cell=floor((gl_FragCoord.xy+cam)/grow);
+       float lick=.3+.7*vn(vec2(cell.x*.36,cell.y*.13-uTime*4.6)), sway=(vn(vec2(cell.y*.16-uTime*2.6,3.))-.5)*.9;
+       float body=uTemper>8.5?13.:1., arm=uTemper>8.5?17.:6.+(uTemper-7.)*4.;
+       for(int i=2;i<=14;i++) for(int k=0;k<2;k++){
+         vec2 o=vec2(sway+(k<1?-.42:.42),-1.)*float(i)*grow;
+         float a=texture2D(tC,vUv+o*px).a;
+         if(a>1.5&&dep(o)<d+.4) at=max(at,1.-float(i-1)/((a>2.5?arm:body)*lick));
+       }
+       return at;
+     }
      void main(){
        vec4 s=texture2D(tC,vUv); vec3 c=s.rgb;
        float d=dep(vec2(0)), r=dep(vec2(1,0)), l=dep(vec2(-1,0)), u=dep(vec2(0,1)), b=dep(vec2(0,-1));
@@ -112,10 +129,16 @@ export class Pipeline {
          c*=1.-.62*max(max(fold.x,fold.y),max(fold.z,fold.w));
          c=mix(c,rim*.55+c*2.4,lit);
        } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.1;
-       else
-       if(s.a>.5){
-         if(drop>.45) c*=.42;
-         else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d)*zoom);
+       else {
+         if(s.a>.5){
+           if(drop>.45) c*=.42;
+           else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d)*zoom);
+         }
+         if(uTemper>6.5){
+           float f=flame(d);
+           // Laid over the floor rather than added to it, so blue stays blue on orange. Faintest over what glows, so warnings show.
+           c=mix(c,uTint*(f>.5?1.5:.6),step(.06,f)*(f>.5?.85:.68)*(1.-.85*smoothstep(1.,1.8,max(c.r,max(c.g,c.b)))));
+         }
        }
        c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom*(hero?.3:1.); // their own glow would wash out dark armour
        vec2 wp=(gl_FragCoord.xy+cam);
@@ -136,6 +159,7 @@ export class Pipeline {
       exposure: { value: 1 }, bloom: { value: 1 }, dither: { value: 0 }, vig: { value: 0 }, rayS: { value: 0 },
       rayC: { value: new THREE.Color() },
       pal: { value: this.palette },
+      ...shine,
       palN: { value: 0 }, palAll: { value: 0 }, rim: { value: new THREE.Color() },
     },
   )

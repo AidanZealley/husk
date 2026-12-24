@@ -36,10 +36,10 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gp
 await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).map(async (arena) => {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
-  await page.addInitScript(([arena, set]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540, look: { helm: set, chest: set, cloak: set, weapon: set, gun: set } })), [arena, set])
+  await page.addInitScript(([arena]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540 })), [arena])
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
-  for (const line of await page.evaluate(film, { names, WEAPONS, GUNS, specs: SPECS })) console.log(line)
+  for (const line of await page.evaluate(film, { set, names, WEAPONS, GUNS, specs: SPECS })) console.log(line)
   await page.setViewportSize({ width: 3840, height: 340 * names.length })
   await page.locator('#sheet').screenshot({ path: join(out, `poses-${arena}-${SETS[which] ? which : 'some'}.png`) })
   await page.close()
@@ -48,7 +48,7 @@ await browser.close()
 server.close()
 
 /** Runs in the page. */
-function film({ names, WEAPONS, GUNS, specs }) {
+function film({ set, names, WEAPONS, GUNS, specs }) {
   const report = []
   const sheet = document.createElement('canvas')
   const [cols, w, h] = [8, 480, 340]
@@ -82,6 +82,7 @@ function film({ names, WEAPONS, GUNS, specs }) {
     const [what_, side = 'right'] = title.split('@')
     const name = what_.split('/').at(-1)
     const gear = what_.split('/')[0].split('+')
+    husk.settings.look = husk.outfit(set).look
     husk.settings.loadout = { weapon: gear.find((g) => g in WEAPONS) ?? 'blade', offhand: gear.find((g) => g in GUNS) ?? 'sidearm' }
     const { swings } = WEAPONS[husk.settings.loadout.weapon]
     husk.film(idle, 1 / 120, true)

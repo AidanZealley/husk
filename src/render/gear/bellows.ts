@@ -14,7 +14,8 @@ const ribs = (at: THREE.Object3D, copper: THREE.Material, fire: THREE.Material, 
 
 /** A foundry hand in the first whole suit they ever owned: soot, copper, and a chest that heaves like the forge. */
 export const bellows: GearSet = {
-  colors: { body: '#241c1e', trim: '#b05a30', edge: '#f0ac70', cloth: '#4a332c', bone: '#8a6a4c', glow: '#ff6a1c', alloy: '#4b4a58' },
+  // Iron first and copper second: copper alone vanishes into the crypt's floor.
+  colors: { body: '#1a2030', trim: '#b8643a', edge: '#e8a878', cloth: '#2a3044', bone: '#56607a', glow: '#ff7a24', alloy: '#48546e' },
   finish: { glow: 'ember' },
   body: { size: 1.03, broad: 1.1, bearing: { spread: 0.04, lean: 0.05, hipY: -0.02 } },
 
@@ -34,26 +35,23 @@ export const bellows: GearSet = {
   chest(j, p) {
     part(j.hips, wedge([0.42, 0.34], [0.4, 0.3], 0.2), p.body, 0, 0, 0)
     part(j.hips, drum(0.25, 0.26, 0.09, 8).scale(1, 1, 0.82), p.alloy, 0, 0.1, 0)
-    part(j.hips, box(0.15, 0.13, 0.06), p.edge, 0, 0.1, 0.21)
+    part(j.hips, box(0.15, 0.13, 0.06), p.trim, 0, 0.1, 0.21)
     const [front, left, right, back] = j.skirt
-    part(front, wedge([0.36, 0.04], [0.28, 0.05], 0.62), p.cloth, 0, -0.29, 0.02)
-    part(front, box(0.36, 0.05, 0.055), p.bone, 0, -0.59, 0.02)
+    part(front, wedge([0.24, 0.04], [0.26, 0.05], 0.46), p.cloth, 0, -0.21, 0.02)
     for (const f of [left, right]) {
-      part(f, wedge([0.36, 0.05], [0.28, 0.07], 0.24), p.trim, 0, -0.11, 0.03)
-      part(f, box(0.38, 0.05, 0.075), p.edge, 0, -0.24, 0.03)
+      part(f, wedge([0.36, 0.05], [0.28, 0.07], 0.24), p.alloy, 0, -0.11, 0.03)
+      part(f, box(0.38, 0.05, 0.075), p.bone, 0, -0.24, 0.03)
       part(f, wedge([0.32, 0.03], [0.32, 0.04], 0.3), p.cloth, 0, -0.32, 0)
     }
     for (const s of SIDES) part(back, wedge([0.19, 0.03], [0.14, 0.04], 0.5 + s * 0.05), p.cloth, s * 0.09, -0.26, 0)
 
     part(j.chest, wedge([0.36, 0.28], [0.56, 0.36], 0.44), p.body, 0, 0.26, 0)
-    lame(j.chest, p.trim, p.edge, [0.27, 0.33, 0.3, -1.25, 1.25], [0, 0.36, -0.06])
+    lame(j.chest, p.alloy, p.bone, [0.27, 0.33, 0.3, -1.25, 1.25], [0, 0.36, -0.06])
     lame(j.chest, p.alloy, p.alloy, [0.31, 0.27, 0.15, -1.1, 1.1], [0, 0.14, -0.04])
-    lame(j.chest, p.trim, p.edge, [0.26, 0.31, 0.32, Math.PI - 1.2, Math.PI + 1.2], [0, 0.34, 0.06])
-    // A firebox door, front and back.
-    for (const s of SIDES) {
-      part(j.chest, barrel(0.13, 0.14, 0.05, 8), p.alloy, 0, 0.36, s * 0.275)
-      for (const y of [-0.045, 0.035]) part(j.chest, box(0.17, 0.045, 0.03), p.glow, 0, 0.36 + y, s * 0.305)
-    }
+    lame(j.chest, p.alloy, p.bone, [0.26, 0.31, 0.32, Math.PI - 1.2, Math.PI + 1.2], [0, 0.34, 0.06])
+    // A round firebox: one light in the middle of a plain dark chest.
+    part(j.chest, barrel(0.135, 0.145, 0.06, 10), p.trim, 0, 0.36, 0.27)
+    part(j.chest, barrel(0.095, 0.095, 0.03, 10), p.glow, 0, 0.36, 0.3)
     part(j.chest, drum(0.15, 0.22, 0.1, 8), p.alloy, 0, 0.57, 0)
 
     for (const s of SIDES) {
@@ -70,13 +68,13 @@ export const bellows: GearSet = {
       part(thigh, barrel(0.12, 0.15, THIGH, 7), p.body, 0, 0, THIGH / 2)
       part(shin, barrel(0.1, 0.1, SHIN, 7), p.body, 0, 0, SHIN / 2)
       part(shin, barrel(0.165, 0.125, 0.34, 7), p.alloy, 0, 0, 0.3)
-      part(shin, barrel(0.17, 0.17, 0.05, 7), p.trim, 0, 0, 0.45)
-      part(shin, drum(0.1, 0.13, 0.09, 7), p.trim, 0, 0.09, 0.04)
+      part(shin, barrel(0.17, 0.17, 0.05, 7), p.bone, 0, 0, 0.45)
+      part(shin, drum(0.1, 0.13, 0.09, 7), p.alloy, 0, 0.09, 0.04)
       part(foot, wedge([0.24, 0.42], [0.2, 0.26], 0.15, [0, -0.06]), p.alloy, 0, 0.075, 0.07)
-      part(foot, wedge([0.25, 0.14], [0.2, 0.08], 0.11, [0, -0.03]), p.trim, 0, 0.055, 0.23)
+      part(foot, wedge([0.25, 0.14], [0.2, 0.08], 0.11, [0, -0.03]), p.bone, 0, 0.055, 0.23)
       part(upper, barrel(0.115, 0.12, UPPER, 7), p.body, 0, 0, UPPER / 2)
-      part(fore, barrel(0.155, 0.105, 0.28, 7), p.trim, 0, 0, 0.16)
-      part(fore, barrel(0.165, 0.165, 0.045, 7), p.edge, 0, 0, 0.29)
+      part(fore, barrel(0.155, 0.105, 0.28, 7), p.alloy, 0, 0, 0.16)
+      part(fore, barrel(0.165, 0.165, 0.045, 7), p.trim, 0, 0, 0.29)
       part(fore, box(0.15, 0.15, 0.15), p.body, 0, 0, FORE)
     }
   },
@@ -105,7 +103,7 @@ export const bellows: GearSet = {
       part(head, box(0.34, 0.3, 0.38), p.glow)
       for (const s of SIDES) {
         part(head, wedge([0.42, 0.46], [0.5, 0.56], 0.16), p.alloy, 0, s * 0.27, 0, [s > 0 ? 0 : Math.PI, 0, 0])
-        part(head, wedge([0.51, 0.57], [0.47, 0.53], 0.07), p.edge, 0, s * 0.385, 0, [s > 0 ? 0 : Math.PI, 0, 0])
+        part(head, wedge([0.51, 0.57], [0.47, 0.53], 0.07), p.bone, 0, s * 0.385, 0, [s > 0 ? 0 : Math.PI, 0, 0])
       }
     },
     /** Clinker: a slag pot with a grip on it. */
@@ -119,8 +117,9 @@ export const bellows: GearSet = {
       for (let i = 0; i < 4; i++) part(lung, barrel(0.19, 0.17, 0.05, 9), p.trim, 0, 0, i * 0.1)
       part(lung, barrel(0.14, 0.14, 0.32, 9), p.glow, 0, 0, 0.15)
       part(gun, barrel(0.27, 0.17, 0.36, 9), p.alloy, 0, 0.05, 0.52)
-      part(gun, barrel(0.29, 0.29, 0.06, 9), p.edge, 0, 0.05, 0.71)
-      part(gun, barrel(0.22, 0.22, 0.05, 9), p.glow, 0, 0.05, 0.73)
+      part(gun, barrel(0.29, 0.29, 0.06, 9), p.trim, 0, 0.05, 0.71)
+      part(gun, barrel(0.24, 0.24, 0.04, 9), p.body, 0, 0.05, 0.73)
+      part(gun, barrel(0.13, 0.13, 0.03, 9), p.glow, 0, 0.05, 0.75)
     },
   },
 }

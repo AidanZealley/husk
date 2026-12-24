@@ -1,11 +1,14 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena.
-// Usage: pnpm gear <folder> [arena|all] [sets,temper,arms,mixed,cloaks,fights] [set ids]. Build first.
+// Usage: pnpm gear <folder> [arena|all] [sets,temper,strip,lineup,arms,mixed,cloaks,fights] [set ids]. Build first.
 // sets: every set worn whole, from three sides up close, then small, running, swinging and shooting.
 // temper: every set at temper 0, 3, 5, 7 and 9.
+// strip: every set at each temper from 0 to 9, at play size, front and back.
+// lineup: the sets side by side at one scale, to judge how bulk grows. Up to eight.
 // arms: the weapons and off-hands each set brings, up close and then small.
 // mixed: outfits with pieces from different sets.
 // cloaks: every cloak setting off, running, stopping, thrusting, sweeping, aiming on the move and dashing.
 // fights: four crowded moments from wave 7 on, each drawn again in every set.
+// In sets, lineup and fights an id can carry a temper, as in paradox+9.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -64,6 +67,8 @@ function sheet({ which, ids }) {
     g.fillStyle = '#fff'
     g.fillText(text, x + 8, row * H + 20)
   }
+  /** An id can carry a temper, as in `paradox+9`. */
+  const worn = (name) => { const [id, temper] = name.split('+'); return husk.outfit(id, Number(temper ?? 0)) }
   const idle = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
   /** Plays moves for real, one after another, and copies the last moment at play size. */
   const act = (row, x, w, [dx, dz], ...moves) => {
@@ -90,7 +95,25 @@ function sheet({ which, ids }) {
   const size = (rows) => { canvas.width = 1920; canvas.height = rows * H }
   if (which === 'sets') {
     size(ids.length)
-    ids.forEach((id, row) => outfit(row, id, husk.outfit(id)))
+    ids.forEach((id, row) => outfit(row, id, worn(id)))
+  } else if (which === 'strip') {
+    size(ids.length * 2)
+    ids.forEach((id, i) => {
+      for (let temper = 0; temper <= 9; temper++) {
+        ;[near + 0.35, away - 0.35].forEach((f, k) => { husk.exhibit(husk.outfit(id, temper), f, false); copy(i * 2 + k, temper * 192, 192, 2) })
+        label(i * 2, `${temper ? '' : id + ' '}+${temper}`, temper * 192)
+      }
+    })
+  } else if (which === 'lineup') {
+    size(2)
+    const w = Math.floor(1920 / ids.length / 2) * 2
+    ids.forEach((id, i) => {
+      husk.exhibit(worn(id), near + 0.35, false)
+      copy(0, i * w, w, 2)
+      husk.exhibit(worn(id), away - 0.35, false)
+      copy(1, i * w, w, 2)
+      label(0, id, i * w)
+    })
   } else if (which === 'cloaks') {
     size(ids.length)
     const run = { move: { x: K, z: -K } }
@@ -104,7 +127,7 @@ function sheet({ which, ids }) {
     size(ids.length)
     const gear = [['blade', 'sidearm'], ['hammer', 'rifle'], ['polearm', 'sidearm'], ['blade', 'launcher']]
     gear.forEach(([weapon, gun], col) => {
-      Object.assign(husk.settings, { look: whole(ids[0]), loadout: { weapon, offhand: gun } })
+      Object.assign(husk.settings, { look: worn(ids[0]).look, loadout: { weapon, offhand: gun } })
       husk.autoplay(0.6)
       const r = husk.run()
       r.wave = 7 + col
@@ -113,7 +136,7 @@ function sheet({ which, ids }) {
       for (let i = 0; i < 400 && (i < 40 || close() < 4 || r.hero.safe > 0 || r.hero.action.kind === 'dash'); i++) { r.hero.hp = 1e6; husk.film(null, 0.1) }
       ids.forEach((id, row) => {
         // Only the look, because the moment was fought with the first set's weapon.
-        husk.settings.look = husk.outfit(id).look
+        husk.settings.look = worn(id).look
         husk.film(null, 0)
         const [px, py] = husk.spot(r.hero.x, r.hero.z)
         copy(row, col * 480, 480, 2, [Math.min(game.width - 122, Math.max(122, px)), py - 14])
