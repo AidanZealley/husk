@@ -6,6 +6,7 @@ import { makeBot } from '../sim/bot'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
+import { Armoury } from './armoury'
 import { Controls } from './input'
 import { loadSettings, saveSettings } from './settings'
 import { Sound } from './sound'
@@ -19,6 +20,7 @@ pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
 const sound = new Sound(settings.volume)
 const log = new FrameLog()
+const armoury = new Armoury(canvas)
 
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
 let mode: Mode = 'title'
@@ -29,7 +31,7 @@ let bot: ReturnType<typeof makeBot> | null = null
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing') sound.play(heard)
+  if (mode !== 'title' && mode !== 'testing' && mode !== 'armoury') sound.play(heard)
 }
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
@@ -44,6 +46,9 @@ function setMode(next: Mode) {
   ui.mode(next, run)
 }
 
+/** The armoury opens over the title or the pause screen, and closes back onto it. */
+const closeArmoury = () => setMode(bot ? 'title' : 'paused')
+
 function openArena(id: ArenaId) {
   settings.arena = id
   if (stage.id === id) return
@@ -56,14 +61,17 @@ const post = (body: object) =>
 const ui: UI = new UI(settings, {
   begin: () => { sound.start(); start('playing') },
   resume: () => { if (run.hero.action.kind !== 'dead') setMode('playing') },
+  armoury: () => setMode('armoury'),
+  leave: closeArmoury,
   change() {
     saveSettings(settings)
     sound.setVolume(settings.volume)
     pipe.setRows(settings.rows)
     if (stage.id === settings.arena) return
+    const was = mode
     openArena(settings.arena)
     // Positions from one arena mean nothing in another.
-    if (mode === 'title') start('title', 0.95)
+    if (bot) { start('title', 0.95); if (mode !== was) setMode(was) }
     else { run = newRun(freshSeed(), settings.tune, settings.loadout); ui.mode(mode, run) }
   },
   async speedTest() {
@@ -85,7 +93,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, build: __VERSION__, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, build: __VERSION__, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 start('title', 0.95)
 
@@ -93,6 +101,7 @@ addEventListener('keydown', (e) => {
   if (e.code !== 'Escape') return
   if (mode === 'playing') setMode('paused')
   else if (mode === 'paused') setMode('playing')
+  else if (mode === 'armoury') closeArmoury()
 })
 addEventListener('blur', () => { if (mode === 'playing' && !bot) setMode('paused') })
 
@@ -115,15 +124,18 @@ function frame(now: number) {
 }
 
 function draw(dt: number) {
-  stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { look: settings.look, warning: settings.tune.warning, shake: settings.tune.shake, reach: settings.tune.reach })
+  const { look, loadout, tune } = settings
+  const opts = { look, warning: tune.warning, shake: tune.shake, reach: tune.reach }
+  if (mode === 'armoury') stage.draw(armoury.run(loadout, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
+  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, opts)
 }
 
 function advance(steps: number) {
-  if (mode === 'paused') return
+  if (mode === 'paused' || mode === 'armoury') return
   const events: RunEvent[] = []
   const arena = ARENAS[settings.arena]
   for (let i = 0; i < steps; i++) {
-    step(run, bot ? bot(run, arena) : { ...controls.read(run, stage.focus, settings.scheme), equip: settings.loadout }, arena, settings.tune)
+    step(run, { ...(bot ? bot(run, arena) : controls.read(run, stage.focus, settings.scheme)), equip: settings.loadout }, arena, settings.tune)
     events.push(...run.events)
   }
   stage.show(events)

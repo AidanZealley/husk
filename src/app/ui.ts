@@ -1,6 +1,8 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
+import { type Look, PLAIN, SETS, type SetId } from '../render/gear'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
+import { GUNS, type GunId, WEAPONS, type WeaponId } from '../sim/weapons'
 import { NEWS } from './news'
 import type { Settings } from './settings'
 
@@ -15,16 +17,30 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ..
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
 const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds' }
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'testing'
-type Hooks = { change(): void; begin(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+const SLOTS = Object.keys(PLAIN) as (keyof Look)[]
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'testing' | 'armoury'
+type Hooks = { change(): void; armoury(): void; leave(): void; begin(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
+  /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
+  private painters: (() => void)[] = []
+  /** Whether the armoury shows the hero up close, or as small as in play. */
+  close = true
+
   constructor(private settings: Settings, private hooks: Hooks) {
     $('#news').replaceChildren(...NEWS.map((n) => el('li', { textContent: n })))
     $('#version').textContent = `Build ${__VERSION__}`
-    this.choice('#arenas', (Object.keys(ARENAS) as ArenaId[]).map((id) => [id, ARENA_NAMES[id]]), 'arena')
-    this.choice('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], 'scheme')
-    this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], 'rows')
+    const arenas = (Object.keys(ARENAS) as ArenaId[]).map((id) => [id, ARENA_NAMES[id]] as const)
+    for (const where of ['#arenas', '#halls']) this.choice(where, arenas, () => settings.arena, (v) => { settings.arena = v })
+    this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
+    this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
+    const named = <K extends string>(all: Record<K, { name: string }>) => (Object.keys(all) as K[]).map((id) => [id, all[id].name] as const)
+    this.choice('#weapons', named<WeaponId>(WEAPONS), () => settings.loadout.weapon, (weapon) => { settings.loadout = { ...settings.loadout, weapon } })
+    this.choice('#guns', named<GunId>(GUNS), () => settings.loadout.gun, (gun) => { settings.loadout = { ...settings.loadout, gun } })
+    this.choice('#view', [[true, 'Close up'], [false, 'As in play']], () => this.close, (v) => { this.close = v })
+    this.wardrobe()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.armoury')) b.onclick = () => hooks.armoury()
+    $('#leave').onclick = () => hooks.leave()
     const volume = $<HTMLInputElement>('#volume')
     volume.value = String(settings.volume)
     volume.oninput = () => { settings.volume = Number(volume.value); hooks.change() }
@@ -43,11 +59,43 @@ export class UI {
     }
   }
 
-  private choice<K extends 'arena' | 'scheme' | 'rows'>(where: string, options: [Settings[K], string][], key: K) {
-    const box = $(where)
-    const paint = () => box.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === this.settings[key])))
-    box.append(...options.map(([value, label]) => el('button', { type: 'button', textContent: label, onclick: () => { Object.assign(this.settings, { [key]: value }); paint(); this.hooks.change() } })))
-    paint()
+  private paint() {
+    for (const f of this.painters) f()
+    this.hooks.change()
+  }
+
+  private choice<T>(where: string, options: readonly (readonly [T, string])[], now: () => T, pick: (v: T) => void) {
+    const buttons = options.map(([value, label]) => el('button', { type: 'button', textContent: label, onclick: () => { pick(value); this.paint() } }))
+    $(where).append(...buttons)
+    const mark = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === now())))
+    this.painters.push(mark)
+    mark()
+  }
+
+  /** One row per theme and one column per slot. A theme's name wears all of it. */
+  private wardrobe() {
+    const { settings } = this
+    const wear = (id: SetId, slots: (keyof Look)[]) => {
+      settings.look = { ...settings.look, ...Object.fromEntries(slots.map((s) => [s, id])) }
+      this.paint()
+    }
+    const rows = (Object.keys(SETS) as SetId[]).map((id) => {
+      const { name, colors } = SETS[id]
+      const button = (label: string, slots: (keyof Look)[], ...kids: Node[]) => {
+        const b = el('button', { type: 'button', onclick: () => wear(id, slots) }, ...kids)
+        b.setAttribute('aria-label', label)
+        const mark = () => b.setAttribute('aria-pressed', String(slots.every((s) => settings.look[s] === id)))
+        this.painters.push(mark)
+        mark()
+        return b
+      }
+      return el('tr', {}, el('th', {}, button(`Wear all of ${name}`, SLOTS, new Text(name))), ...SLOTS.map((s) => {
+        const swatch = el('i')
+        swatch.style.background = `linear-gradient(135deg, ${colors.body} 0 34%, ${colors.trim} 0 52%, ${s === 'cloak' ? colors.cloth : colors.glow} 0)`
+        return el('td', {}, button(`${name} ${s}`, [s], swatch))
+      }))
+    })
+    $('#looks').append(el('tr', {}, el('td'), ...SLOTS.map((s) => el('th', { textContent: sentence(s) }))), ...rows)
   }
 
   private sliders() {
@@ -70,9 +118,15 @@ export class UI {
     document.body.dataset.mode = mode
     if (mode === 'dead') $('#result').textContent = `Wave ${run.wave}, ${run.kills} ${run.kills === 1 ? 'husk' : 'husks'} broken`
     if (mode === 'title') $('#begin').focus()
+    if (mode === 'armoury') $('#leave').focus()
     if (mode === 'dead') $('#again').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     $('#sent').textContent = ''
+  }
+
+  /** How much of the window's width the armoury covers. */
+  panel() {
+    return $('#armoury').offsetWidth
   }
 
   private shown = ''

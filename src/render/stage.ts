@@ -6,12 +6,16 @@ import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
-import type { Pipeline } from './pipeline'
+import { type Pipeline, PLAY_HEIGHT } from './pipeline'
+import { mix } from './rig'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
 type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
 const DEPTH = new THREE.Vector3(F.x, 0, F.z).normalize()
+
+/** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
+export type View = { at: THREE.Vector3; height: number }
 
 /** Draws a run. Reads the run and its events, and never changes either. */
 export class Stage {
@@ -199,7 +203,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number; view?: View }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     const { hero } = run
@@ -240,7 +244,10 @@ export class Stage {
 
     // Leaning toward the cursor shows more of what the player is aiming at.
     const lead = new THREE.Vector3(hero.x, 0, hero.z).multiplyScalar(0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
-    this.focus.lerp(lead, 1 - Math.exp(-dt * 7))
+    const ease = 1 - Math.exp(-dt * 7)
+    this.focus.lerp(opts.view?.at ?? lead, ease)
+    const height = mix(this.pipe.view, opts.view?.height ?? PLAY_HEIGHT, ease)
+    if (height !== this.pipe.view) this.pipe.zoom(Math.abs(height - (opts.view?.height ?? PLAY_HEIGHT)) < 0.01 ? (opts.view?.height ?? PLAY_HEIGHT) : height)
     this.shake = Math.max(0, this.shake - dt * 1.1)
     const settle = Math.exp(-dt * 11)
     this.kick.x *= settle

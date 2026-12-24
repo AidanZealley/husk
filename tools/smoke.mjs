@@ -15,6 +15,7 @@ const server = await serve('dist', 0)
 const url = `http://localhost:${server.address().port}/`
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl', '--autoplay-policy=no-user-gesture-required'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+page.setDefaultTimeout(8000) // nothing here takes this long, so a broken step fails quickly
 const errors = []
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
 page.on('pageerror', (e) => errors.push(e.message))
@@ -54,6 +55,17 @@ try {
   ok('note is saved with the seed', /"text":"smoke test".*"seed":\d+/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   await shot('options')
 
+  await page.click('#options .armoury')
+  const seen = await get(() => husk.run().time)
+  await page.click('[aria-label="Wear all of Pilgrim"]')
+  await page.click('[aria-label="Courier helm"]')
+  await page.click('#weapons button:nth-child(2)')
+  await page.waitForTimeout(900)
+  ok('the armoury changes looks and weapons', (await get(() => husk.settings.look.helm + husk.settings.look.cloak + husk.settings.loadout.weapon)) === 'courierpilgrimhammer')
+  await shot('armoury')
+  await page.click('#leave')
+  ok('and returns to the paused run', (await get(() => husk.mode())) === 'paused' && (await get(() => husk.run().time)) === seen)
+
   for (const [i, id] of ['crypt', 'reliquary', 'wilds'].entries()) {
     if (await get(() => husk.mode()) !== 'paused') await page.keyboard.press('Escape')
     await page.click(`#arenas button:nth-child(${i + 1})`)
@@ -87,7 +99,7 @@ try {
   ok('death leads to a fresh run', (await get(() => husk.mode() + husk.run().wave)) === 'playing0')
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
-  ok('completed', false, `${e.message.split('\n')[0]} ${errors.slice(0, 3).join(' | ')}`)
+  ok('completed', false, `${e.message.split('\n').slice(0, 4).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
 } finally {
   await browser.close()
   server.close()

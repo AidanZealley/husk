@@ -25,7 +25,7 @@
 <main id="title">
   <h1>Husk</h1>
   <p>The gods were machines. They are dead, and their congregation is not.</p>
-  <div class="choice"><button id="begin" class="big">Descend</button><button id="speed">Run speed test (25s)</button></div>
+  <div class="choice"><button id="begin" class="big">Descend</button><button class="armoury big quiet">Armoury</button><button id="speed">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd>WASD</dd></div>
     <div><dt>Attack</dt><dd>Left click</dd></div>
@@ -42,8 +42,18 @@
   <button id="again" class="big">Rise again</button>
 </section>
 
-<section id="options" aria-label="Options">
-  <header><h1>Paused</h1><button id="resume" class="big">Resume</button></header>
+<section id="armoury" class="panel" aria-label="Armoury">
+  <header><h1>Armoury</h1><button id="leave" class="big">Done</button></header>
+  <table id="looks"></table>
+  <div class="row"><h2>Weapon</h2><div id="weapons" class="choice"></div></div>
+  <div class="row"><h2>Gun</h2><div id="guns" class="choice"></div></div>
+  <div class="row"><h2>Place</h2><div id="halls" class="choice"></div></div>
+  <div class="row"><h2>View</h2><div id="view" class="choice"></div></div>
+  <small>Pick a name to wear the whole set, or mix pieces. Looks never change how you fight. Drag the hero to turn them.</small>
+</section>
+
+<section id="options" class="panel" aria-label="Options">
+  <header><h1>Paused</h1><div class="choice"><button class="armoury big quiet">Armoury</button><button id="resume" class="big">Resume</button></div></header>
   <div class="row"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>

@@ -12,7 +12,8 @@ export type Look = {
   rays: { color: string; strength: number }
 }
 
-const VIEW_HEIGHT = 13 // world units visible top to bottom
+/** World units visible from top to bottom during play. */
+export const PLAY_HEIGHT = 13
 const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
 const MAX_PALETTE = 48
 
@@ -48,6 +49,7 @@ export class Pipeline {
   /** Turned off one at a time by the speed test, to find what a machine struggles with. */
   readonly enabled = { mirror: true, lampShadow: true, bloom: true }
   private rows = 360
+  private height = PLAY_HEIGHT
   private scale = 1
   private w = 1
   private h = 1
@@ -75,7 +77,7 @@ export class Pipeline {
     { t: { value: null }, d: { value: new THREE.Vector2() } },
   )
   private grade = pass(
-    `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
+    `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float zoom,uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
      uniform vec3 pal[${MAX_PALETTE}]; uniform vec3 palLab[${MAX_PALETTE}]; uniform int palN; ${NOISE} ${OKLAB}
      float dep(vec2 o){ return texture2D(tD,vUv+o*px).r*99.9; }
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
@@ -84,10 +86,10 @@ export class Pipeline {
        float d=dep(vec2(0)), r=dep(vec2(1,0)), l=dep(vec2(-1,0)), u=dep(vec2(0,1)), b=dep(vec2(0,-1));
        // Depth is linear under an orthographic camera, so flat faces have zero second derivative and creases do not.
        float drop=max(max(r,l),max(u,b))-d;
-       float crease=max(r+l-2.*d,u+b-2.*d);
+       float crease=max(r+l-2.*d,u+b-2.*d)*zoom;
        if(s.a>.5){
          if(drop>.45) c*=.42;
-         else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d));
+         else c*=1.+.55*smoothstep(.028,.05,crease)-.3*smoothstep(.04,.09,-min(r+l-2.*d,u+b-2.*d)*zoom);
        }
        c+=(texture2D(tB,vUv).rgb*.5+texture2D(tW,vUv).rgb*.45)*bloom;
        vec2 wp=(gl_FragCoord.xy+cam);
@@ -103,7 +105,7 @@ export class Pipeline {
     {
       tC: { value: this.main.texture }, tD: { value: this.main.depthTexture },
       tB: { value: this.blurA.texture }, tW: { value: this.wideA.texture },
-      px: { value: new THREE.Vector2() }, cam: { value: new THREE.Vector2() }, uTime: shared.uTime,
+      px: { value: new THREE.Vector2() }, cam: { value: new THREE.Vector2() }, zoom: { value: 1 }, uTime: shared.uTime,
       exposure: { value: 1 }, bloom: { value: 1 }, dither: { value: 0 }, vig: { value: 0 }, rayS: { value: 0 },
       rayC: { value: new THREE.Color() },
       pal: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
@@ -165,6 +167,25 @@ export class Pipeline {
     this.mirror.setSize(this.w >> 1, this.h >> 1)
     for (const t of [this.glare, this.blurA, this.blurB]) t.setSize(this.w >> 1, this.h >> 1)
     for (const t of [this.wideA, this.wideB]) t.setSize(this.w >> 3, this.h >> 3)
+    this.grade.uniforms.px.value.set(1 / this.w, 1 / this.h)
+    this.blit.uniforms.size.value.set(this.w, this.h)
+    this.blit.uniforms.scale.value = this.scale
+    this.zoom(this.height)
+  }
+
+  private texel() {
+    return this.height / (this.renderer.domElement.height / this.scale)
+  }
+
+  /** World units visible from top to bottom. Pixels stay the same size, so a smaller view draws things with more of them. */
+  get view() {
+    return this.height
+  }
+
+  zoom(height: number) {
+    this.height = height
+    // Creases are found from how fast depth changes per pixel, which shrinks as the view does.
+    this.grade.uniforms.zoom.value = PLAY_HEIGHT / height
     const texel = this.texel()
     for (const c of [this.camera, this.mirrorCam]) {
       c.right = (this.w * texel) / 2
@@ -173,25 +194,18 @@ export class Pipeline {
       c.bottom = -c.top
       c.updateProjectionMatrix()
     }
-    this.grade.uniforms.px.value.set(1 / this.w, 1 / this.h)
-    this.blit.uniforms.size.value.set(this.w, this.h)
-    this.blit.uniforms.scale.value = this.scale
-  }
-
-  private texel() {
-    return VIEW_HEIGHT / (this.renderer.domElement.height / this.scale)
   }
 
   /** Client pixel -> point on the ground plane. */
   ground(clientX: number, clientY: number, focus: THREE.Vector3, out: THREE.Vector3) {
-    const k = VIEW_HEIGHT / innerHeight
+    const k = this.height / innerHeight
     out.copy(focus).addScaledVector(R, (clientX - innerWidth / 2) * k).addScaledVector(U, (innerHeight / 2 - clientY) * k)
     return out.addScaledVector(F, -out.y / F.y)
   }
 
   /** Point on the ground plane -> client pixel. */
   locate(x: number, z: number, focus: THREE.Vector3) {
-    const k = innerHeight / VIEW_HEIGHT
+    const k = innerHeight / this.height
     const p = new THREE.Vector3(x, 0, z).sub(focus)
     return [innerWidth / 2 + p.dot(R) * k, innerHeight / 2 - p.dot(U) * k]
   }
