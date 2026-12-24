@@ -247,11 +247,11 @@ async function finds() {
   await page.click('#carry')
   ok('and it is not on the floor again', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in' && (await get(() => husk.run().finds[0].now.kind)) === 'taken')
 
-  // With a controller: View opens, A keeps and then shows, B closes.
+  // With a controller, whose buttons are held for whole frames as well as for a time, because on a busy machine one can take longer than a press: View opens, A keeps and then shows, B closes.
   await get(() => {
     const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
-    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) } }
   })
   await get(() => tap(8))
   await get(() => tap(0))
@@ -313,10 +313,21 @@ async function finds() {
   // The last temper: a heart made of cores, and the biggest moment in the bag, which nothing has to wait for.
   await page.goto(url + '?everything=4')
   await page.waitForFunction('window.husk?.save()')
-  await get(() => { const s = husk.save(); s.profile = { ...s.profile, ore: 160, cores: 9, hearts: 0 } })
-  await page.click('#title .open-bag')
-  await page.click('[data-key="tab:arms"]')
-  await page.click('[data-key="weapon/worn"]')
+  const have = async (hearts) => {
+    await get((hearts) => { const s = husk.save(); s.profile = { ...s.profile, ore: 160, cores: 9, hearts } }, hearts)
+    await page.click('#title .open-bag')
+    await page.click('[data-key="tab:arms"]')
+    await page.click('[data-key="weapon/worn"]')
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await have(1)
+  const inside = (where) => get((where) => { const b = document.querySelector(where).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }, where)
+  ok('three materials and a long price fit on a phone', (await page.locator('#bag .purse span').count()) === 3 && (await inside('#bag .leave')) && (await inside('[data-key="temper"]')) && (await inside('[data-key="main"]')))
+  await page.waitForTimeout(300)
+  await shot('exalted-phone')
+  await page.click('#bag .leave')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await have(0)
   const purse = () => get(() => { const { ore, cores, hearts, owned } = husk.save().profile; return [ore, cores, hearts, owned['weapon/worn'], husk.gear().look.level].join() })
   await page.click('[data-key="heart"]')
   ok('six cores make a heart, and the focus goes to what it is for', (await purse()) === '160,3,1,4,4' && (await get(() => document.activeElement.dataset.key)) === 'temper', await purse())
@@ -678,7 +689,7 @@ async function camp() {
   await get(() => {
     window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
-    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)) } }
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => setTimeout(r, 70)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) } }
     pad.axes = [0.64, 0.7, 0, 0]
   })
   await page.waitForFunction(() => /wares/.test(document.querySelector('#talk').textContent) && !document.querySelector('#talk').hidden)

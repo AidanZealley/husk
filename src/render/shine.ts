@@ -154,9 +154,9 @@ export class Shine {
     /** Soft and dim, with no edge or bright part, or it reads as flame. */
     this.haze = new Pool(44, new THREE.PlaneGeometry(2, 2), decal(`${HEAD} void main(){
         vec2 p=vUv*2.-1.; float f=smoothstep(1.,0.,length(p)), n=fbm(p*1.7+vOwn*60.+vec2(0.,-uTime*.25));
-        gl_FragColor=vec4(uTint*.34+.03, min(.75,f*smoothstep(.2,.7,n)*1.5)*vLeft); }`, lit),
+        gl_FragColor=vec4(uTint*.34+.03, min(.42,f*smoothstep(.25,.75,n))*vLeft); }`, lit),
       `float life=1.1+own*.5; vLeft=clamp(1.-t/life,0.,1.)*min(1.,t*6.);
-        at+=uU*t*.1+drift*.1*(1.-exp(-t*3.)); float size=.26+.36*sqrt(max(0.,t)); ${FACING}`)
+        at+=uU*t*.1+drift*.1*(1.-exp(-t*3.)); float size=.2+.26*sqrt(max(0.,t)); ${FACING}`)
     this.threads = new Threads(lit)
     this.pool = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI / 2), additive(`uniform vec3 uTint; uniform float uPool; void main(){
         float r=length(vP.xz)/1.9, a=atan(vP.x,vP.z);

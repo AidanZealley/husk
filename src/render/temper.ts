@@ -47,7 +47,7 @@ const EXALTED: Record<ExaltedWay, Finery> = {
   b: { name: 'Exalted', look: 'Threads of light follow you when you move, among a few motes', ...alive, motes: 7, threads: 1 },
 }
 /** The one place that says which is being tried. The page sets it from its settings. */
-export const exalted: { way: ExaltedWay } = { way: 'a' }
+export const exalted: { way: ExaltedWay } = { way: 'b' }
 /**
  * Everything a level changes. Each keeps what came before and adds one thing. The shaders and `shine.ts` only read their row, and
  * none of them asks which level it is.
