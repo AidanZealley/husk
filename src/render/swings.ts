@@ -270,7 +270,7 @@ export const HOLDS: Record<GunId, Hold> = {
     aim: { ...SHOULDERED, hipY: 0.72, hipYaw: -0.45, twist: -0.3, lean: 0.16, step: 0.4, spread: 0.26, gunX: -0.24, gunY: 1.44, gunZ: 0.24, pitch: 0.42 },
     kick: { gunY: 0.03, gunZ: -0.26, pitch: 0.5, lean: -0.42, hipZ: -0.2, hipY: -0.1, nod: 0.2, step: 0.15 },
     fade: 0.6,
-    both: { left: 0.35, stow: { at: [0.1, 0.2, -0.36], to: [-0.5, 0.87, 0] } },
+    both: { left: 0.35, stow: { at: [0.16, 0.12, -0.36], to: [-0.86, 0.5, 0] } },
     muzzle: 1.75,
   },
 }
