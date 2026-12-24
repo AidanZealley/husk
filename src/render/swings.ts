@@ -65,8 +65,11 @@ type Stance = {
 /** A place on the chest, and which way the thing hung there points. */
 export type Slot = { at: [number, number, number]; to: [number, number, number] }
 
-const IDLE: Partial<Pose> = { hipX: -0.05, hipY: 0.87, hipYaw: -0.42, lean: 0.1, roll: 0.05, twist: -0.12, look: 0.12, step: 0.17, spread: 0.19 }
-const RUN: Partial<Pose> = { hipY: 0.85, lean: 0.42, nod: -0.24, spread: 0.08 }
+const IDLE: Partial<Pose> = {
+  hipY: 1.041, hipYaw: -.04, twist: -.04, look: .02, step: .071, spread: .19,
+  offX: .278, offY: .811, offZ: .092,
+}
+const RUN: Partial<Pose> = { hipY: .934, lean: .173, nod: -.071, spread: .088 }
 const DASH: Partial<Pose> = { hipY: 0.74, lean: 0.95, nod: -0.75, step: 0.5, twist: 0.35, offX: 0.4, offY: 0.8, offZ: -0.4 }
 const HURT: Partial<Pose> = { hipY: 0.84, lean: -0.5, nod: 0.4, step: -0.3, offX: 0.7, offY: 1.35, offZ: 0.2 }
 
@@ -81,18 +84,18 @@ const cut = (way: 1 | -1, wind: [number, number], end: [number, number], rest: [
     }],
     [0.75, { az: wind[0] * 1.08, el: wind[1] }],
     [1, {}],
-    [2, { az: end[0], el: end[1], offZ: -0.3, hipY: 0.74, hipZ: 0.14, hipYaw: 0.5 * way, twist: 0.85 * way, lean: 0.42, roll: -0.24 * way, look: -0.27 * way, step: 0.55 * way }, whip],
-    [3, { az: rest[0], el: rest[1], hipY: 0.88, hipYaw: 0.32 * way, twist: 0.6 * way, lean: 0.28, roll: -0.12 * way, look: -0.18 * way }],
+    [2, { az: end[0], el: end[1], offZ: -0.3, hipY: .824, hipZ: .12, hipYaw: .42 * way, twist: .73 * way, lean: .211, roll: -.142 * way, look: -0.27 * way, step: 0.55 * way }, whip],
+    [3, { az: rest[0], el: rest[1], hipY: 0.88, hipYaw: 0.32 * way, twist: 0.6 * way, lean: .19, roll: -0.12 * way, look: -0.18 * way }],
   ],
   trail: { from: 1, to: 2, inner: 0.7, rise: 0.55 },
 })
 const BLADE: Stance = {
-  idle: { ...IDLE, az: -0.85, el: -0.95, offX: 0.44, offY: 0.98, offZ: 0.2 },
-  run: { ...RUN, az: -2.2, el: -0.3, offX: 0.36, offY: 1.08, offZ: 0.04 },
+  idle: { ...IDLE, az: -.16, el: -.486, edge: .43, grip: 0, px: -.184, py: -.606, pz: .047 },
+  run: { ...RUN, az: -2.77, el: -.24, edge: .64, grip: .24, px: -.119, py: -.276, pz: .13, offX: .318, offY: 1.13, offZ: .112 },
   dash: { ...DASH, az: -2.7, el: 0.1 },
   hurt: { ...HURT, az: -1.7, el: 0.7 },
   heft: 16,
-  sway: 1,
+  sway: .56,
   stow: { at: [-0.3, 0.66, -0.3], to: [0.45, -0.9, 0] },
   moves: [
     cut(1, [-2.3, 0.45], [1.75, -0.3], [2.15, -0.5]),
@@ -117,9 +120,9 @@ const BLADE: Stance = {
 const FLAT = Math.PI / 2
 const HAMMER: Stance = {
   // Leaning on it, head on the floor.
-  idle: { ...IDLE, hipYaw: -0.2, lean: 0.16, both: 1, az: 0.05, el: -1.38, grip: 0.3, py: 0.32, pz: 0.2, right: -0.18, left: -0.36, hold: -0.25, spread: 0.24 },
+  idle: { ...IDLE, hipYaw: -.32, lean: .145, roll: .055, both: 1, az: -.445, el: -1.055, grip: .22, py: .435, pz: .27, right: -0.18, left: -0.36, hold: -0.25, spread: .194 },
   // Over the shoulder.
-  run: { ...RUN, lean: 0.5, both: 1, az: 0.25, el: 2.65, grip: 0.42, px: -0.2, py: -0.36, pz: 0.36, hold: 0, right: 0.05, left: -0.32 },
+  run: { ...RUN, lean: .403, both: 1, az: .355, el: 2.41, grip: .34, px: -.16, py: -.27, pz: .347, hold: 0, right: 0.05, left: -0.32 },
   dash: { ...DASH, both: 1, az: -2.4, el: 0.1, left: -0.32 },
   hurt: { ...HURT, both: 1, az: -0.9, el: 0.9, left: -0.32 },
   heft: 9,
@@ -193,9 +196,9 @@ const thrust = (high: 0 | 1): Move => ({
 })
 const POLEARM: Stance = {
   // Stood upright at the hero's side, taller than they are.
-  idle: { ...IDLE, az: -0.4, el: 1.5, edge: 0, px: -0.36, py: -0.46, pz: 0.02, hold: 0.1, right: 0.1, left: -0.2, offX: 0.4, offY: 0.95, offZ: 0.12 },
+  idle: { ...IDLE, az: -.32, el: 1.35, grip: .245, px: -.144, py: -.387, pz: .178, hold: .135, right: .135, offX: .274, offY: .905, offZ: .256 },
   // Levelled like a lance.
-  run: { ...RUN, lean: 0.36, twist: -0.45, look: 0.25, both: 1, az: -0.12, el: 0.02, grip: 0.24, px: -0.2, py: -0.24, pz: -0.04, hold: -0.25, right: -0.48, left: -0.02 },
+  run: { ...RUN, lean: .31, twist: -.42, look: .12, both: 1, az: -.05, el: .11, grip: .29, px: -.185, py: -.185, pz: .005, hold: -0.25, right: -0.48, left: -0.02 },
   dash: { ...DASH, twist: -0.4, both: 1, az: -0.2, el: 0.12, grip: 0.24, px: -0.2, py: -0.16, hold: -0.25, right: -0.48, left: -0.05 },
   hurt: { ...HURT, both: 1, az: -0.7, el: 0.8, hold: -0.2, right: -0.36, left: 0 },
   heft: 13,

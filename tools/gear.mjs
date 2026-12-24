@@ -1,5 +1,6 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena.
 // Usage: pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,arms,mixed,cloaks,fights] [set ids]. Build first.
+// knight: Wyrm, the arming suit and both play resolutions. Use "pnpm gear <folder> crypt knight fast" for just the studio views.
 // sets: every set worn whole, from three sides up close, then small, running, swinging and shooting.
 // temper: every set at each temper from 1 to 5, close up from both sides, then at play size standing and running.
 // moving: ten moments of each set at rest, running and swinging, to judge what only shows in motion.
@@ -26,15 +27,16 @@ const ids = themes ? themes.split(',') : await first.evaluate(() => husk.sets)
 await first.close()
 const jobs = (where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).flatMap((arena) => which.split(',').map((kind) => [arena, kind]))
 // A few pages at once: quicker, without filling the machine.
-await Promise.all([0, 1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
+if (which === 'knight') await (await import('./knight.mjs')).knight(open, out, themes)
+else await Promise.all([0, 1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
 await browser.close()
 server.close()
 
-async function open(arena) {
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } }) // one screen pixel per game pixel
+async function open(arena, rows = 360) {
+  const page = await browser.newPage({ viewport: { width: rows * 16 / 9, height: rows } }) // one screen pixel per game pixel
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exit(1) }) // or it would wait for a page that never starts
-  await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 360 })), arena)
+  await page.addInitScript(([arena, rows]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows })), [arena, rows])
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
   return page

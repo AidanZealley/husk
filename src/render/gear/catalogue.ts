@@ -37,7 +37,7 @@ export const CATALOGUE = {
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
   monolith: iron(6, 'Monolith', 'blade', 'launcher', 'Standing stones for shoulders, taller than the head and cut with light.'),
-  sunforge: iron(7, 'Sunforge', 'hammer', 'launcher', 'An open furnace in the chest and a fan of exhaust stacks behind the back.'),
+  wyrm: iron(7, 'Wyrm', 'blade', 'sidearm', 'The lower jaw of a dragon-god still guards the throat. Its wings hang in tatters.', { weaponName: 'Oathbreaker', offhandName: 'Spur', draft: true }),
 
   tarpaulin: arcane(1, 'Tarpaulin', 'polearm', 'catalyst', 'A waxed sheet for a hood, and copper wire twisted into charms.'),
   inkwell: arcane(2, 'Inkwell', 'polearm', 'catalyst', "A scribe's layered coat, hung with long paper strips."),

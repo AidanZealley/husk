@@ -28,6 +28,7 @@ const WARNING = ['b31520', DANGER.slice(1), 'ffb4b5']
 const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea ffffff
   3a2a26 5f473c 8c6f58 c2a684 ecdcba  242c17 3f5122 667d30  5c181c 98292b ff5a1e ff8f2e ffc04a
   34150f 63291a 8a4a2c c0713f ea9c63 ffd0a2  47290f 7a5019 b5832a e6b647 ffd873 fff1c0
+  0d212d 163040 204357 31586b 4f788a 799eac
   12172a 1f2946 34456c 54709d 87a6cb bfd6ee  25c8ee 98f0ff 6cb4ff b8dcff ecf7ff
   0c4f48 128070 3fb59c 54e2bc b9fff0  8c7bff cbbcff ff9fca ffd9ea`)
 
@@ -114,7 +115,7 @@ export class Pipeline {
          // Light falls from the upper left, so the edge says which way is up instead of drawing one even line round everything.
          float lit=max(bare.z,max(bare.y*.55,bare.x*.3))*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
          vec4 fold=own*step(near+.1,vec4(d));
-         c*=1.-.62*max(max(fold.x,fold.y),max(fold.z,fold.w));
+         c*=1.-.22*max(max(fold.x,fold.y),max(fold.z,fold.w));
          c=mix(c,rim*.55+c*2.4,lit);
        } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.1;
        else

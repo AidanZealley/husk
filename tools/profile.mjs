@@ -1,5 +1,5 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|all] [rows] [jitless] [empty] [top]
+// Usage: pnpm run profile [arena|all] [rows] [jitless] [empty] [top] [set=id]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
@@ -12,6 +12,7 @@ const words = process.argv.slice(2)
 const jitless = words.includes('jitless')
 const empty = words.includes('empty')
 const top = words.includes('top')
+const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const pick = words.find((w) => ['crypt', 'reliquary', 'wilds', 'all'].includes(w)) ?? 'crypt'
 const cache = join(homedir(), '.cache/ms-playwright')
@@ -66,6 +67,7 @@ for (const arena of pick === 'all' ? ['crypt', 'reliquary', 'wilds'] : [pick]) {
   }, { arena, rows, empty })
   await page.goto(`http://localhost:${server.address().port}/`)
   await page.waitForFunction('window.husk')
+  if (set) await page.evaluate((id) => Object.assign(husk.settings, husk.outfit(id)), set)
   await page.evaluate(() => bench.fight()) // the first fight only warms up
 
   // Time first with nothing watching, then count, then sample, because watching slows the frame.

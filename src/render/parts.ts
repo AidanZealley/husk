@@ -34,8 +34,8 @@ export function bake(root: THREE.Object3D) {
   }
 }
 
-/** A piece of a model that moves with one joint, painted with its material's colour. */
-export type Piece = { joint: THREE.Object3D; geometry: THREE.BufferGeometry }
+/** A rigid plate or a soft piece that crosses a joint. */
+export type Piece = { joint: THREE.Object3D; geometry: THREE.BufferGeometry; bend?: { next: THREE.Object3D; weight: (y: number, z: number) => number } }
 
 /** Takes the meshes out of a posed tree, leaving the bare joints. `finish` may add to each piece before its material is forgotten. */
 export function lift(root: THREE.Object3D, finish?: (piece: Piece, m: THREE.Material) => void): Piece[] {
@@ -46,22 +46,44 @@ export function lift(root: THREE.Object3D, finish?: (piece: Piece, m: THREE.Mate
     const geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry
     geometry.applyMatrix4(o.matrix).deleteAttribute('uv')
     const { color } = o.material as THREE.MeshToonMaterial
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: geometry.attributes.position.count }, () => color.toArray()).flat(), 3))
+    const colors = new Float32Array(geometry.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i)
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     const joint = o.parent!
     o.removeFromParent()
     finish?.({ joint, geometry }, o.material as THREE.Material)
-    return { joint, geometry }
+    return { joint, geometry, bend: o.userData.bend }
   })
 }
 
-/** Joins pieces into one geometry whose vertices each follow a single joint, so a whole model is one draw call. */
-export function skin(pieces: Piece[], joints = [...new Set(pieces.map((p) => p.joint))]) {
-  const geometry = mergeGeometries(pieces.map((p) => p.geometry))
-  const follow = pieces.flatMap((p) => Array.from({ length: p.geometry.attributes.position.count }, () => [joints.indexOf(p.joint), 0, 0, 0]).flat())
-  geometry.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(follow, 4))
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(follow.map((_, i) => (i % 4 ? 0 : 1)), 4))
-  return { geometry, joints }
+/**
+ * A pair of bones shares the upper bone's coordinates in the bind pose. That lets a continuous sleeve
+ * bend at the elbow, while the rigid pieces on either side still use their own local coordinates.
+ */
+export function skin(pieces: Piece[], joints: THREE.Object3D[], inverses: THREE.Matrix4[]) {
+  const count = pieces.reduce((n, p) => n + p.geometry.attributes.position.count, 0)
+  const index = new Uint8Array(count * 4)
+  const weight = new Float32Array(count * 4)
+  const bind = new THREE.Matrix4()
+  const bone = (joint: THREE.Object3D) => joints.indexOf(joint)
+  let offset = 0
+  for (const { joint, geometry, bend } of pieces) {
+    const k = bone(joint)
+    geometry.applyMatrix4(bind.copy(inverses[k]).invert())
+    const next = bend ? bone(bend.next) : 0
+    const at = geometry.attributes.position
+    for (let i = 0; i < at.count; i++, offset += 4) {
+      const w = bend ? bend.weight(at.getY(i), at.getZ(i)) : 0
+      index[offset] = k
+      index[offset + 1] = next
+      weight[offset] = 1 - w
+      weight[offset + 1] = w
+    }
+  }
+  return mergeGeometries(pieces.map((p) => p.geometry))
+    .setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+    .setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
 }
 
-/** Pieces are already in joint space, so a joint's world matrix is its whole transform. */
-export const skeleton = (joints: THREE.Object3D[]) => new THREE.Skeleton(joints as THREE.Bone[], joints.map(() => new THREE.Matrix4()))
+export const skeleton = (joints: THREE.Object3D[], inverses = joints.map(() => new THREE.Matrix4())) =>
+  new THREE.Skeleton(joints as THREE.Bone[], inverses)

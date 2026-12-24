@@ -15,6 +15,8 @@ import { type Channel, CHANNELS, HOLDS, isArms, liftAt, type Pose, REST, type Sl
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 const SCALE = 1.16
+const STRIDE = 3.63
+const PLANTED = .34
 const KNEE = v(0, 0.25, 1)
 const LEVEL = new THREE.Quaternion()
 const ACROSS = v(1, 0, 0)
@@ -96,6 +98,12 @@ export class HeroView {
     this.bones = [...Object.values(this.joints), ...this.skirt, ...this.cape.bones, ...this.movers]
 
     const bones = skeleton(this.bones)
+    const inverse = (j: THREE.Group) => bones.boneInverses[this.bones.indexOf(j)]
+    inverse(this.joints.hips).makeTranslation(0, .12, 0)
+    for (const k of ['L', 'R'] as const) {
+      inverse(this.joints[`shin${k}`]).makeTranslation(0, 0, -THIGH)
+      inverse(this.joints[`fore${k}`]).makeTranslation(0, 0, -UPPER)
+    }
     const add = <M extends THREE.Material>(material: M, s = bones) => {
       // Sized for every bone now, because fewer are used once dressed.
       if (!s.boneTexture) s.computeBoneTexture()
@@ -112,7 +120,7 @@ export class HeroView {
     this.outline.renderOrder = 1
     this.ghosts = Array.from({ length: GHOSTS }, () => {
       const copies = this.bones.map(() => new THREE.Bone())
-      return { mesh: add(ghostly(), skeleton(copies)), bones: copies, life: 0 }
+      return { mesh: add(ghostly(), skeleton(copies, bones.boneInverses)), bones: copies, life: 0 }
     })
 
     const g = new THREE.BufferGeometry()
@@ -161,7 +169,7 @@ export class HeroView {
     const cloth = tailor(colors.cloak, colors.dye, this.bones.indexOf(this.cape.bones[0]))
     let own = 0
     const pieces = Object.values(this.joints).flatMap((j) => lift(j, (piece, m) => fit(piece, (m as Dye).userData, (own += 0.618) % 1)))
-    const geometry = mergeGeometries([skin(pieces, this.bones).geometry, cloth])
+    const geometry = mergeGeometries([skin(pieces, this.bones, this.figure.skeleton.boneInverses), cloth])
     // Every bone costs script time in every pass, so movers no one asked for are left out.
     const used = this.bones.length - MOVERS + this.drives.length
     this.figure.skeleton.bones = this.bones.slice(0, used) as THREE.Bone[]
@@ -196,7 +204,7 @@ export class HeroView {
     const c = Math.cos(hero.facing)
     const side = speed > 0.1 ? (hero.vx * c - hero.vz * s) / speed : 0
     const ahead = speed > 0.1 ? (hero.vx * s + hero.vz * c) / speed : 1
-    this.phase = (this.phase + (speed * dt) / 3.1) % 1
+    this.phase = (this.phase + (speed * dt) / STRIDE) % 1
     const turned = Math.atan2(Math.sin(hero.facing - this.heading), Math.cos(hero.facing - this.heading))
     this.heading = hero.facing
     if (dt > 0) this.bank = mix(this.bank, THREE.MathUtils.clamp((turned / dt) * 0.035, -0.4, 0.4) * run, 1 - Math.exp(-dt * 10))
@@ -215,22 +223,21 @@ export class HeroView {
     const c1 = this.phase * Math.PI * 2
     // Lowest as a foot takes the weight, highest between steps.
     const beat = -Math.cos((this.phase - 0.17) * Math.PI * 4)
-    const breath = Math.sin(t * 2.1)
-    // At rest the weight sits on the back leg, side on to the danger, and drifts from hip to hip.
+    const breath = Math.sin(t * 1.68)
     const drift = Math.sin(t * 0.8)
-    want.hipY += still * breath * 0.018 + run * beat * 0.075
-    want.hipX += still * drift * 0.035 + Math.sin(c1) * 0.03 * run
+    want.hipY += still * breath * .0008 + run * beat * .055
+    want.hipX += still * drift * .003 + Math.sin(c1) * 0.03 * run
     want.hipYaw -= Math.cos(c1) * 0.24 * run
-    want.lean += still * breath * 0.03 + run * (beat * 0.05 * ahead + (going.lean ?? 0) * (ahead - 1)) + this.rush * 0.34
-    want.roll += still * drift * 0.03 - run * side * 0.22 - this.bank + Math.sin(c1) * 0.06 * run
-    want.twist += still * drift * 0.05 + Math.cos(c1) * 0.5 * run * sway
-    want.look += still * Math.sin(t * 0.55) * 0.22
-    want.nod -= still * breath * 0.02
+    want.lean += still * breath * .005 + run * (beat * 0.05 * ahead + (going.lean ?? 0) * (ahead - 1)) + this.rush * 0.34
+    want.roll += still * drift * .003 - run * side * 0.22 - this.bank + Math.sin(c1) * 0.06 * run
+    want.twist += still * drift * .009 + Math.cos(c1) * 0.5 * run * sway
+    want.look += still * Math.sin(t * .55) * .025
+    want.nod -= still * breath * .004
     want.step -= this.rush * 0.3
-    want.az += (still * drift * 0.05 + Math.cos(c1) * 0.14 * run) * sway
-    want.el += (still * breath * 0.035 - beat * 0.09 * run) * sway
+    want.az += (still * drift * .009 + Math.cos(c1) * 0.14 * run) * sway
+    want.el += (still * breath * .003 - beat * 0.09 * run) * sway
     want.offZ -= Math.cos(c1) * 0.42 * run
-    want.offY += still * breath * 0.02 - Math.cos(c1) * 0.14 * run
+    want.offY += still * breath * .004 - Math.cos(c1) * 0.14 * run
 
     // Every other action says for itself what the arms do.
     if (act.kind !== 'free' && act.kind !== 'shoot') Object.assign(want, SLACK)
@@ -306,7 +313,7 @@ export class HeroView {
     this.joints.chest.position.set(0, 0.12, 0).applyMatrix4(this.joints.hips.matrix)
     this.joints.chest.rotation.set(p.lean, p.hipYaw + p.twist, p.roll, 'YXZ')
     this.joints.chest.updateMatrix()
-    this.joints.head.position.set(0, 0.74, 0.02).applyMatrix4(this.joints.chest.matrix)
+    this.joints.head.position.set(0, 0.674, 0.013).applyMatrix4(this.joints.chest.matrix)
     // The head stays on the target while the body winds up around it.
     this.joints.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25 + p.look, p.roll * 0.3, 'YXZ')
     this.skirt.forEach((f, i) => { f.rotation.x = -(0.12 + run * [0.25, 0.3, 0.3, 0.75][i] + Math.abs(p.step) * 0.5) })
@@ -315,17 +322,18 @@ export class HeroView {
     for (const [i, foot, thigh, shin] of [[0, L.footL, L.thighL, L.shinL], [1, L.footR, L.thighR, L.shinR]] as const) {
       const sign = i ? -1 : 1
       const u = (this.phase + i * 0.5) % 1
-      const down = u < 0.34
-      const k = down ? u / 0.34 : (u - 0.34) / 0.66
-      const travel = (down ? mix(0.5, -0.5, k) : mix(-0.5, 0.5, smooth(k))) * run
+      const down = u < PLANTED
+      const k = down ? u / PLANTED : (u - PLANTED) / (1 - PLANTED)
+      const step = STRIDE * PLANTED / SCALE
+      const travel = (down ? .5 - k : smooth(k) - .5 - .14 * Math.sin(Math.PI * 2 * k)) * step * run
       // The heel kicks up behind first, then the knee drives through.
-      const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.46 * run
-      const air = Math.max(0, p.hipY - 0.96)
+      const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.39 * run
+      const air = Math.max(0, p.hipY - 1.045)
       const at = v(sign * p.spread * broad + travel * side, 0.1 + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * (1 - run * 0.6))
-      const hip = v(sign * 0.12 * broad, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
-      const end = reach(thigh, shin, hip, at, THIGH, SHIN, KNEE)
+      const hip = v(sign * 0.098 * broad, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
+      const end = reach(thigh, shin, hip, at, THIGH, SHIN, KNEE, .001)
       foot.position.set(end.x, end.y - 0.1, end.z)
-      foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, 0, 0)
+      foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, sign * .145 * (1 - run), 0)
     }
 
     const { gun, hand, chest } = L
@@ -344,7 +352,7 @@ export class HeroView {
     const blade = dir(p.az, p.el)
     const held = v(-0.12 * (1 - p.both) + p.px, 0.36 + p.py, 0.04 + p.pz).applyMatrix4(chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
     held.addScaledVector(blade, p.right - p.hold).lerp(gun.position, swap)
-    const right = reach(L.upperR, L.foreR, v(-0.33 * broad, 0.46, 0).applyMatrix4(chest.matrix), held, UPPER, FORE, v(-0.7, -0.6, -0.5))
+    const right = reach(L.upperR, L.foreR, v(-0.224 * broad, 0.46, 0).applyMatrix4(chest.matrix), held, UPPER, FORE, v(-.22, -.56, -.94))
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
     aim(hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
@@ -354,7 +362,7 @@ export class HeroView {
     const grip = origin.addScaledVector(blade, p.left)
     const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ).lerp(grip, both)
     if (hold.both) free.lerp(v(0, 0, hold.both.left).applyQuaternion(gun.quaternion).add(gun.position), swap)
-    const left = reach(L.upperL, L.foreL, v(0.33 * broad, 0.46, 0).applyMatrix4(chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
+    const left = reach(L.upperL, L.foreL, v(0.224 * broad, 0.46, 0).applyMatrix4(chest.matrix), free, UPPER, FORE, v(.23, -.56, -.94))
     this.slip = both > 0.99 || swap > 0.99 ? left.distanceTo(free) : 0
     if (swap) {
       const [at, turn] = [hand.position.clone(), hand.quaternion.clone()]

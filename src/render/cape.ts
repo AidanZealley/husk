@@ -96,12 +96,13 @@ export class Cape {
  */
 export function tailor(cut: Cut, dye: Paint, first: number) {
   const [position, normal, color, bone, weight, stuff]: number[][] = [[], [], [], [], [], []]
-  const corner = (cx: number, cy: number, side: number, c: number[], finish: number, seam: number) => {
-    const [x, y] = [(cx / WIDE) * (COLS - 1), (cy / TALL) * (ROWS - 1)]
+  const corner = (cx: number, cy: number, side: number, c: number[], finish: number, seam: number, relief = 0) => {
+    const fold = cut.drape?.(2 * cx / WIDE - 1, cy / TALL)
+    const [x, y] = [(fold?.across ?? cx / WIDE) * (COLS - 1), (fold?.down ?? cy / TALL) * (ROWS - 1)]
     const [i, r] = [Math.min(COLS - 2, Math.floor(x)), Math.min(ROWS - 2, Math.floor(y))]
     const [fx, fy] = [x - i, y - r]
-    position.push(0, 0, side * 0.008)
-    normal.push(0, 0, side)
+    position.push(0, 0, side * (0.008 + relief) + (fold?.depth ?? 0))
+    normal.push(side * (fold?.slope ?? 0), 0, side)
     color.push(...c)
     // The last number changes across the cloth, so its folds hang straight down.
     stuff.push(finish, 1 - cy / TALL, seam, (cx / WIDE) * 0.6)
@@ -120,6 +121,25 @@ export function tailor(cut: Cut, dye: Paint, first: number) {
       for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) corner(x + dx, y + dy, 1, c, kind, seam)
       for (const [dx, dy] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) corner(x + dx, y + dy, -1, c, kind, seam)
     }
+  // Each finger follows the same bones and folds as the skin on either side of it.
+  for (const u of cut.ribs ?? []) {
+    for (let y = 0; y < TALL; y++) {
+      const ink = y < 4 - 4 * Math.abs(u) ? dye.alloy : dye.trim
+      const color = ink.color.toArray()
+      const kind = FINISHES.indexOf(ink.userData.finish)
+      for (const side of [-1, 1]) {
+        const point = (row: number, tip: boolean) => {
+          const r = 1 - row / TALL
+          const x = (u + 1) * WIDE / 2 + (tip ? 0 : side * (.07 + .29 * r))
+          corner(x, row, -1, color, kind, 0, tip ? .006 + .018 * r : .001)
+        }
+        const top = side < 0 ? y + 1 : y
+        const bottom = side < 0 ? y : y + 1
+        point(top, true); point(bottom, true); point(top, false)
+        point(top, false); point(bottom, true); point(bottom, false)
+      }
+    }
+  }
   return new THREE.BufferGeometry()
     .setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
     .setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))

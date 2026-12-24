@@ -73,16 +73,27 @@ export function worn() {
       vec3 n = normalize(vNormal);
       float polish = uPolish;
       float lit = clamp(dot(o, vec3(.3,.6,.1)) / max(.004, dot(dye, vec3(.3,.6,.1))), .35, 1.2);
-      vec3 hard = dye*(.24 + lit*.92);
+      float soft = .54 + .42*dot(n,normalize(vec3(-.5,.75,.64)));
+      vec3 hard = dye*(.12 + lit*.34 + soft*.78);
+      // In play a single pixel can cover an entire ridge. Keep the broad faces lit and soften the glint.
+      float distant = smoothstep(.006, .023, min(length(dFdx(vW)), length(dFdy(vW))));
+      float fine = distant*smoothstep(.4, 1.6, length(fwidth(n)));
       bool shiny = false;
       if (${is('metal')}) {
         shiny = true;
-        // Bent a little from top to bottom, so even a flat plate shows a horizon.
-        float e = room(normalize(n + SKY*(lay - .5)*.62));
-        // As made it is dull and even. Polish parts it into darker darks, a wider and brighter horizon, and a purer colour.
-        e = mix(.58 + (e - .62)*.42, .66 + (e - .62)*1.3, polish);
-        o = dye*max(.07, .1 + e*(.45 + lit*.72));
-        o = mix(vec3(dot(o, vec3(.3, .6, .1)))*.9, o, .86 + polish*.3);
+        // Thin, cool reflections on lacquer and a warm return from below. The curvature comes from the mesh.
+        vec3 r = reflect(vec3(0.,0.,-1.), n);
+        float e = room(n);
+        float fresnel = pow(1. - abs(n.z), 3.);
+        float strip = smoothstep(.76,.96,-r.x) * smoothstep(-.55,.36,r.y);
+        float sky = smoothstep(.74,.96, dot(r, normalize(vec3(.45,.85,-.3))));
+        float grain = h21(floor((vOwn.xy + vOwn.z * vec2(.41,.69))*650.));
+        float light = (.1 + e*(.38 + lit*.66)) * (.85 + .26*grain);
+        o = dye * light * (.9 + polish*.35);
+        vec3 reflection = mix(vec3(.46,.71,1.), dye, .34);
+        o += reflection*(.23*strip + .32*sky + .21*fresnel + .065*smoothstep(1.25,1.9,e))*(.74+.46*grain);
+        o = mix(o, dye*(.46 + .91*soft), .26*distant + .69*fine);
+        o *= 1. - vStuff.z * (.07*distant + .53*fine);
         o += mix(dye, vec3(1.), .3 + polish*.25)*smoothstep(1.32 - polish*.3, 1.62 - polish*.3, e)*polish*1.15;
       } else if (${is('cloth')}) {
         float fold = vn(vec2(vOwn.x*9. + vOwn.z*7. + own*20., vOwn.y*1.3 + own*9.));
@@ -116,7 +127,7 @@ export function worn() {
       } else if (${is('arc')}) {
         if (h21(vec2(floor(uTime*8. + own*31.), own)) < .52) discard;
         o = dye;
-      } else o = hard*(.66 + .42*lay);
+      } else o = hard*(.82 + .11*lay);
 
       float glows = step(4.5, kind);
       if (glows < .5) {

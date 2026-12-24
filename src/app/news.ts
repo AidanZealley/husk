@@ -3,6 +3,8 @@ export const NEWS = [
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then smoke and sparks curling off your armour. Gear you had tempered keeps its place.',
   'The three ladder drafts have been reworked.',
+  'Try Wyrm in the armoury. The new knight wears the jaw and folded wings of a dragon-god.',
+  'Temper shows. Metal takes a polish at 3, seams burn at 5, the weapon catches fire at 7, and at 9 flames stand off your whole outline. The three ladder drafts have been reworked too.',
   'A gear gallery that works on a phone. Turn each set, watch it run and fight, and say what you think of it.',
   'First drafts of three ladder sets, each with its own weapon and off-hand: Bellows (Iron 2), Stormglass (Arcane 5) and Paradox (Edge 7).',
   'Armour looks like what it is made of. Metal catches the light as you turn, cloth folds, glass holds a storm, and the outline no longer drowns it.',

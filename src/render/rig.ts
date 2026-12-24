@@ -21,9 +21,9 @@ const P = new THREE.Vector3()
 const J = new THREE.Vector3()
 
 /** Two-bone limb: places both bones so the end reaches the target, bending toward `pole`. Returns the end point. */
-export function reach(upper: THREE.Object3D, lower: THREE.Object3D, root: THREE.Vector3, target: THREE.Vector3, a: number, b: number, pole: THREE.Vector3) {
+export function reach(upper: THREE.Object3D, lower: THREE.Object3D, root: THREE.Vector3, target: THREE.Vector3, a: number, b: number, pole: THREE.Vector3, slack = 0.005) {
   D.subVectors(target, root)
-  const d = Math.min(a + b - 0.005, Math.max(0.08, D.length()))
+  const d = Math.min(a + b - slack, Math.max(0.08, D.length()))
   D.normalize()
   const along = (a * a - b * b + d * d) / (2 * d)
   const out = Math.sqrt(Math.max(0, a * a - along * along))

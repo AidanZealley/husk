@@ -6,7 +6,7 @@ import { part } from '../parts'
 import type { Pose } from '../swings'
 
 /** Lengths of the hero's limb bones. Limb joints point along +Z, from the joint to the next one. */
-export const [THIGH, SHIN, UPPER, FORE] = [0.5, 0.52, 0.36, 0.36]
+export const [THIGH, SHIN, UPPER, FORE] = [0.46, 0.47, 0.345, 0.375]
 
 export const JOINTS = ['hips', 'chest', 'head', 'hand', 'gun', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'upperL', 'upperR', 'foreL', 'foreR'] as const
 /**
@@ -78,6 +78,10 @@ export type Cut = {
   lean: number
   /** How far the side edges fold back behind the middle at the hem, which gives a stiff cloak some shape from the side. */
   sweep?: number
+  /** Cut a shaped hem and press folds into the cloth. Offsets are in the local frame of the cape bones. */
+  drape?(u: number, v: number): { across: number; down: number; depth: number; slope: number }
+  /** Raised ribs down the outside of the cloth, at fractions of the half-width. */
+  ribs?: number[]
   /** What is at a point of the cloth, or nothing: `u` runs from -1 to 1 across it and `v` from 0 at the top to 1 at the hem. */
   weave(u: number, v: number): Ink | null
 }
