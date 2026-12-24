@@ -4,11 +4,11 @@ import type { Run } from '../sim/run'
 import { HOLD } from '../sim/step'
 import { additive, neon, toon } from './materials'
 
-/** How each grade is told apart from afar: how many stones stand behind the slab, how tall, and how high its light reaches. */
+/** How each grade is told apart from afar: how many stones stand behind the slab, how tall, and how high its light reaches. Lanterns and colours are those of the Crypt's own doors. */
 const LOOKS: Record<Grade, { light: string; stones: number; tall: number; beam: number }> = {
-  low: { light: '#4c9cc8', stones: 1, tall: 1.5, beam: 1.6 },
-  middle: { light: '#2fd8a0', stones: 2, tall: 2.3, beam: 3.4 },
-  high: { light: '#fff2c4', stones: 3, tall: 3.3, beam: 7 },
+  low: { light: '#4fc9ea', stones: 1, tall: 1.5, beam: 1.6 },
+  middle: { light: '#a45cf0', stones: 2, tall: 2.3, beam: 3.4 },
+  high: { light: '#ffe9a8', stones: 3, tall: 3.3, beam: 7 },
 }
 /** Half the width of the slab. */
 const WIDE = 1.35
@@ -38,7 +38,7 @@ export class PitMark {
       float r=max(abs(vP.x),abs(vP.z)), a=0.;
       for(int i=0;i<3;i++) if(float(i)<rings) a=max(a,step(abs(r-.93+float(i)*.24),.045));
       a=max(a*(.8+.2*sin(uTime*2.2)), .22*smoothstep(.2,1.,r)); a=max(a,.85*step(1.-held,r));
-      gl_FragColor=vec4(c*2.2,a); }`, uniforms))
+      gl_FragColor=vec4(c*1.5,a); }`, uniforms))
     // Light that fades as it rises. Only its far side is drawn, so it stands behind whoever is on the slab.
     this.beam = new THREE.Mesh(box(), additive(`uniform vec3 c; uniform float held; void main(){ if(vP.y>.995||vP.y<.005) discard;
       float y=1.-vP.y; gl_FragColor=vec4(c*1.5, y*y*y*(.2+.04*sin(uTime*1.7+vP.y*9.)+.4*held)); }`, uniforms))

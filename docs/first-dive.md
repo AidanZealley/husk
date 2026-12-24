@@ -28,8 +28,8 @@ Built in plain grey, for Aidan to judge:
 | Grade | Entrance | Rooms | Prize |
 | --- | --- | --- | --- |
 | Low, in every first dive | One stone, one square of blue light | 3 | A piece of Hound |
-| Middle | Two stones, two squares of green light | 3 | A piece of Hound at temper 2 or 3 |
-| High | Three tall stones, three squares and a tall white light | 4 | A piece of Drake |
+| Middle | Two stones, two squares of violet light | 3 | A piece of Hound at temper 2 or 3 |
+| High | Three tall stones, three squares and a tall, pale gold light, nearly white in the grey world | 4 | A piece of Drake |
 
 - One table, `src/sim/dungeon.ts`, holds who is in each room and what the prize can be. The rooms borrow the layouts of the grey rooms. No health lies about in them, so what you go in with matters.
 - The way down is in a corner of the first crowd's ground. Coming near shows its sign. Going down is held for 0.7 seconds: F, B on a controller, or the sign itself with a mouse or a finger. It is shut while anything is after you, so it is no way out of a fight.
