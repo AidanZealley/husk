@@ -15,6 +15,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `space.ts` answers what walls block: moving, seeing and finding a way round. Low walls block feet and shots exactly as tall ones do.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
 - `src/render/grey.ts` draws any drawn area in plain grey. It refills fixed meshes when the area changes, so walking through a door compiles nothing. A wall is drawn low wherever a tall one would hide floor from the camera. `src/app/signs.ts` labels doors and finds.
+- `src/render/kit/` dresses any drawn area as the Crypt, by rules from the drawing. Its README says what owns what. What is chosen by hand for an area, and which parts are finished, is `PLACES` in `lay.ts`. Every piece goes through `put`, which stops it hiding floor. So far only one corner of the zone is finished, and the rest is plain.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - The armoury (`src/app/armoury.ts`) shows the hero through the game's own `Stage` and `Pipeline`, zoomed in, so gear there looks exactly as it does in play.
 - The gear gallery (`gear.html`, `src/app/gallery.ts`) is a page of its own for looking through sets on a phone. It lists whatever is in `src/render/gear/catalogue.ts`, so a new set needs no change there, and `gear.html#cinder` opens on one. `src/app/showcase.ts` is its hero, who runs and fights through the real `step()`. `page.ts` and `base.css` hold what it shares with the game.
@@ -73,7 +74,8 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
-- `smoke`, `profile`, `poses`, `gear`, `plans` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
+- `pnpm tour <folder> [column,row ...]` stands the hero in cells of the zone and takes a picture of each. `sheet` and `film` make the overview and the video.
+- `smoke`, `profile`, `poses`, `tour`, `gear`, `plans` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
 ## Finishing
 

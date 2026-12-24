@@ -44,7 +44,7 @@ const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame()
 if (words[0] === 'film') {
   const page = await open()
   await page.evaluate(() => tour.begin({ at: [49, 45], set: 'hound', clear: [0] }))
-  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'fast', '-movflags', '+faststart', join(out, 'crypt-zone.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
+  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-zone.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
   for (let f = 0; f < 14 * 30; f++) {
     await page.evaluate(() => tour.play(1 / 30, undefined, 30))
     const jpg = await take(page)
@@ -58,7 +58,7 @@ if (words[0] === 'film') {
   const moments = [
     [['The way in. The pale road, the lit walls and the next fire lead on', { at: [51, 51], set: 'leather', clear: [0] }, () => tour.play(1.1, [49, 46])]],
     [['Hound at the second camp, under the dead god', { at: [48, 36], set: 'hound', clear: [0] }, () => tour.thick(9)]],
-    [['The dead end. Candles lead to moonlight, a stone knight and a find', { at: [50, 24], set: 'leather', clear: 'all' }, () => tour.play(0.4, [51, 21])]],
+    [['The dead end. Candles lead to moonlight, a stone knight and a find', { at: [52, 24], set: 'leather', clear: 'all' }, () => tour.play(0.4, [52, 21])]],
     [['Drake in the first big crowd', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)]],
     [['One moment, finished', { at: [44, 32], set: 'leather', clear: [0, 2], seed: 9 }, () => tour.thick(7)], ['The same moment in grey', null, () => tour.again('grey')]],
     ...[[[43, 30], 'Dungeon, first grade'], [[12, 31], 'Second grade'], [[42, 8], 'Third grade'], [[5, 5], 'The gate the boss guards']].map(([at, text]) => [[text, { at, set: 'leather', clear: 'all' }, () => 0]]),

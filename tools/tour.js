@@ -6,6 +6,7 @@ import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
 import { begin, enter } from '../src/sim/dive'
 import { STEP } from '../src/sim/run'
+import { stops } from '../src/sim/space'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
 
@@ -27,12 +28,18 @@ const draw = (dt, view, as = run) => stage.draw(as, dt, { x: 0, y: 0 }, { ...gea
 const place = ([i, j]) => { const { cols, rows } = run.area.shape; return { x: (i + 0.5 - cols / 2) * 1.5, z: (j + 0.5 - rows / 2) * 1.5 } }
 
 window.tour = {
-  /** A new run with the hero in a cell. Camps named in `clear`, by their place in the list, are already dead, or all of them. */
+  /**
+   * A new run with the hero in a cell. Camps named in `clear`, by their place in the list, are dead and robbed already.
+   * `all` leaves those that keep the way out shut, because once it opens every find comes flying. */
   begin({ at, set, seed = 5, clear = [] }) {
     gear = outfit(set)
     run = enter(begin('zone', seed, tune), tune, classesOf(gear.arms))
-    run.groups = run.groups.map((g, i) => (clear === 'all' || clear.includes(i) ? { kind: 'clear' } : g))
+    const { exits, finds } = run.area
+    const dead = (i) => (clear === 'all' ? !exits.some((e) => e.needs.includes(i)) : clear.includes(i))
+    run.groups = run.groups.map((g, i) => (dead(i) ? { kind: 'clear' } : g))
+    run.finds.forEach((f, i) => { if (finds[i].after !== undefined && dead(finds[i].after)) f.now = { kind: 'taken' } })
     if (at) Object.assign(run.hero, place(at))
+    if (stops(run.area, run.hero)) throw new Error(`Cell ${at} is wall, so the hero would see nothing from it`)
     bot = makeBot(seed, 0.95)
     been = []
     open(run.area.world)

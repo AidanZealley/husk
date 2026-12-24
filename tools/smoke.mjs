@@ -292,7 +292,11 @@ async function dives() {
   for (const id of ['rooms', 'zone']) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
+      const before = window.links
       await husk.dive(id, 1)
+      // The zone has a world of its own, whose shaders are made as it loads. That is not play.
+      for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+      window.links = before
       const seen = []
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
