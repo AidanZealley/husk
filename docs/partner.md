@@ -41,7 +41,7 @@ Worked out when asked, never stored: whether the delve is over (`isOver`: no liv
 - **Whom an enemy chases:** the nearest hero, and it changes its mind only between attacks, when another is much nearer or its own has fallen.
 - **Health on the floor** goes to whoever is hurt.
 - **Leaving:** one hero at an exit or a way down takes everyone, once nobody is down. The dead come along, with their time as it was.
-- **Hit pauses:** whoever struck, whoever was struck and nobody else stops for the moment of the blow.
+- **Hit pauses:** whoever was struck stops for as long as the blow is heavy. Whoever struck stops for one short beat as the blade first bites, once for each swing, however many it hits or kills. Nobody else stops, and shots never stop whoever fired them.
 
 ## Falling
 

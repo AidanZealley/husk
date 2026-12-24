@@ -249,7 +249,7 @@ async function finds() {
   await go(page, '#carry')
   ok('and it is not on the floor again', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in' && (await get(() => husk.run().finds[0].now.kind)) === 'taken')
 
-  // With a controller: View opens, A keeps and then shows, B closes.
+  // With a controller, whose buttons are held for whole frames as well as for a time, because on a busy machine one can take longer than a press: View opens, A keeps and then shows, B closes.
   await get(() => {
     const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
@@ -312,6 +312,33 @@ async function finds() {
   ok('and works', (await levels()) === `2,2,${ore + 10},2`, await levels())
   await page.setViewportSize({ width: 1280, height: 720 })
 
+  // The last temper: a heart made of cores, and the biggest moment in the bag, which nothing has to wait for.
+  await page.goto(url + '?everything=4')
+  await page.waitForFunction('window.husk?.save()')
+  const have = async (hearts) => {
+    await get((hearts) => { const s = husk.save(); s.profile = { ...s.profile, ore: 160, cores: 9, hearts } }, hearts)
+    await page.click('#title .open-bag')
+    await page.click('[data-key="tab:arms"]')
+    await page.click('[data-key="weapon/worn"]')
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await have(1)
+  const inside = (where) => get((where) => { const b = document.querySelector(where).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }, where)
+  ok('three materials and a long price fit on a phone', (await page.locator('#bag .purse span').count()) === 3 && (await inside('#bag .leave')) && (await inside('[data-key="temper"]')) && (await inside('[data-key="main"]')))
+  await page.waitForTimeout(300)
+  await shot('exalted-phone')
+  await page.click('#bag .leave')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await have(0)
+  const purse = () => get(() => { const { ore, cores, hearts, owned } = husk.save().profile; return [ore, cores, hearts, owned['weapon/worn'], husk.gear().look.level].join() })
+  await page.click('[data-key="heart"]')
+  ok('six cores make a heart, and the focus goes to what it is for', (await purse()) === '160,3,1,4,4' && (await get(() => document.activeElement.dataset.key)) === 'temper', await purse())
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1100)
+  ok('which takes a sword to the last temper', (await purse()) === '10,0,0,5,5' && /Exalted/.test(await page.textContent('#hole')), await purse())
+  await shot('exalted')
+  await page.click('[data-key="tab:leather"]')
+  ok('and the bag works all the while', (await page.locator('#hole .forged').count()) === 1 && (await page.getAttribute('[data-key="tab:leather"]', 'aria-pressed')) === 'true')
   await page.goto(url + '?everything=4')
   await page.waitForFunction('window.husk?.save()')
   await page.click('#title .open-bag')
@@ -440,8 +467,9 @@ async function partner() {
   await shot('partner-dead')
   ok('time running out costs a life, and says when they are back', await page.locator('#lives b.on').count() === 2 && /back in \d/.test(await page.textContent('#lives')) && await page.locator('#marks > div').nth(1).isHidden())
   await get(() => { husk.run().heroes[1].action.t = husk.settings.tune.secondsDead - 0.1 })
-  await page.waitForTimeout(400)
-  ok('and then they are beside the player', await get(() => { const [a, b] = husk.run().heroes; return b.hp > 0 && Math.hypot(a.x - b.x, a.z - b.z) < 3 }))
+  // Measured in the first frame they are back, because they walk off to fight straight after.
+  const beside = await page.waitForFunction(() => { const [a, b] = husk.run().heroes; return b.hp > 0 && { off: Math.hypot(a.x - b.x, a.z - b.z) } }, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => null)
+  ok('and then they are beside the player', beside?.off < 3, beside ? beside.off.toFixed(1) : 'never came back')
   await fell(0)
   await get(() => { const r = husk.run(); r.heroes[0].action.t = 19.9; Object.assign(r.heroes[1], { x: r.heroes[0].x + 12 }) })
   await page.waitForTimeout(1200)
@@ -509,8 +537,12 @@ async function boss() {
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
     const [h] = husk.run().heroes, f = husk.run().foes[0]
     Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    // It wakes in the simulation, however few pictures there are.
+    husk.advance(24)
   })
-  await page.waitForSelector('#elites .boss')
+  ok('it wakes when a hero comes near', await get(() => husk.run().groups[husk.run().foes[0].group].kind === 'awake'))
+  // Its bar comes with the next picture. Every page here is making its shaders at once, so on a busy machine that can take a while.
+  await page.waitForSelector('#elites .boss', { timeout: 60_000 })
   await page.waitForTimeout(500)
   await shot('awake')
   ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === 'The Doorkeeper' && (await page.textContent('#banner')) === 'The Doorkeeper')

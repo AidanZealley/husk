@@ -103,12 +103,12 @@ The common, rare and legendary versions were too subtle, and ten steps of temper
 | Temper | Look |
 | --- | --- |
 | 1 | As made: dull and plain |
-| 2 | Polished: mirror bright, with light flashing off the plates |
+| 2 | Polished: clean and bright. Every face turned to the light is a step lighter, on leather and cloth too, with a small glint now and then |
 | 3 | Shimmering: bands of light and colour slide over dark metal, which gives off no light of its own yet |
 | 4 | Glowing: seams burn low, and armour and weapon give off a little light in the set's aura colour |
-| 5 | About twice that light, and many fine sparks lift off armour and weapon in the aura colour, drift and die out. Dim, soft smoke in the same colour hangs behind them. No flame shapes |
+| 5 | Exalted: a little more of that light, and something in the air. Two ways are on trial: **A**, many slow motes and a dim haze where the hero ran, and **B**, a few motes and two threads of light that follow a moving hero. Nothing rises like flame, and haze and threads only come from moving |
 
-**The aura complements the armour.** Each set names one `aura` colour for the light it gives off from level 4, and its sparks and smoke use the same one. It is chosen by eye to set the armour off, so it must stand apart from both the plates and the line work, never repeat them. Wyrm is navy with gold lines, and its aura is cyan. Check it in all three arenas. Red is the one colour it can't be, because red means danger in every world. A plain blue turns violet on the crypt's red floor.
+**The aura complements the armour.** Each set names one `aura` colour for the light it gives off from level 4, and its motes, haze and threads use the same one. It is chosen by eye to set the armour off, so it must stand apart from both the plates and the line work, never repeat them. Wyrm is navy with gold lines, and its aura is cyan. Check it in all three arenas. Red is the one colour it can't be, because red means danger in every world. A plain blue turns violet on the crypt's red floor.
 
 There are only four upgrades, so **each costs more materials than a step used to**, and each should be a moment. The first uses duplicates and common ore. From there up it takes rare **cores**, which drop from elites, bosses and deep rooms, so there is always something worth looking for. A failed attempt uses up materials but never damages or lowers the item.
 

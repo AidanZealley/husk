@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isItem, isMaterial } from '../src/profile/items.ts'
+import { isItem, isMaterial, TEMPERS } from '../src/profile/items.ts'
 import { apply, equipped, isHaul, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import type { Wave } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
@@ -9,7 +9,7 @@ import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe, hurtHero } from '../src/sim/harm.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { DEEP, type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
-import { spoilsOf } from '../src/sim/spoils.ts'
+import { spoilsOf, spoilsOn } from '../src/sim/spoils.ts'
 import type { Foe, Input, Run, RunEvent } from '../src/sim/run.ts'
 import { STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
@@ -63,14 +63,30 @@ test('every camp leaves ore, one with an elite or a boss leaves a core too, and 
   for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low' }).above) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
-    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.elite || w.doorkeeper) ? ['ore', 'cores'] : ['ore']))
+    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'hearts'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores'] : ['ore']))
   }
-  for (const id of ['delve', 'zone'] as const) {
-    const { above: [zone] } = placesOf({ id, seed: 3, grade: 'low' })
+  for (const id of ['delve', 'zone'] as const) for (let seed = 1; seed <= 60; seed++) {
+    const { above: [zone], deep } = placesOf({ id, seed, grade: 'high' })
     const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item ? f.n! : 0), 0)
-    assert.ok(sum('ore') > 45 && sum('ore') < 70 && sum('cores') === 2)
+    assert.ok(sum('ore') > 80 && sum('ore') < 100 && sum('cores') === 2, `${id} ${seed}: ${sum('ore')} ore, ${sum('cores')} cores`)
+    const camps = spoilsOf(zone).filter((f) => f.item === 'ore').map((f) => f.n!).sort((a, b) => a - b)
+    assert.ok(camps[0] + camps[1] + camps[2] >= TEMPERS[2]!.ore!, 'any three camps pay for a first upgrade')
+    for (const area of [...Object.values(DEEP).flat(), ...deep]) assert.deepEqual(spoilsOf(area), [])
   }
-  for (const area of [...Object.values(DEEP).flat(), ...placesOf({ id: 'delve', seed: 3, grade: 'high' }).deep]) assert.deepEqual(spoilsOf(area), [])
+})
+
+test('a boss leaves a core, and now and then a heart that moves nothing else in the list', () => {
+  const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low' })
+  const rest = spoilsOf(zone).slice(0, -1)
+  assert.deepEqual([spoilsOf(zone).at(-1)!.item, rest.some((f) => f.item === 'hearts')], ['hearts', false])
+  let hearts = 0
+  for (let seed = 1; seed <= 400; seed++) {
+    const on = spoilsOn(zone, seed)
+    assert.deepEqual(on, spoilsOn(zone, seed))
+    assert.deepEqual(on.slice(0, rest.length), rest)
+    hearts += on.length - rest.length
+  }
+  assert.ok(hearts > 70 && hearts < 130, `${hearts} hearts in 400 dives`)
 })
 
 test('a find springs from the last to fall, and comes to a hero who is near', () => {

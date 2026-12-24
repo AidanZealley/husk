@@ -1,20 +1,44 @@
 import type { Area } from './area.ts'
-import type { Placed } from './run.ts'
-
-/** What each wave of a group is worth in ore. A whole zone comes to about 55. */
-const ORE = 2
-/** What a group with an elite or a boss in it is worth in cores, however many there are. */
-const CORES = 1
+import { random } from './math.ts'
+import type { FoeKind, Placed } from './run.ts'
 
 /**
- * The ore and cores that each group of an area leaves behind. They are worked out from who is in it, so a new layout pays without being
- * told to. The order never changes, because a saved dive counts by it. A dungeon gives only its prize.
+ * What a beaten group leaves behind, by who was in it. This table is the only place that says so. A dungeon gives only its prize, which
+ * is in `dungeon.ts`.
  */
-export function spoilsOf(area: Area): Omit<Placed, 'id'>[] {
+const PAYS = {
+  /** Ore, for the camp itself and for each of its waves. The first three camps always come to enough for one first upgrade. */
+  camp: 3,
+  wave: 1,
+  /** Cores, for one with an elite in it, however many there are. */
+  elite: 1,
+  /** Cores for one with a boss in it, by which boss, and how often there is a heart as well. */
+  bosses: { doorkeeper: { cores: 1, heart: 0.25 } } as Partial<Record<FoeKind, { cores: number; heart: number }>>,
+}
+
+export type Spoil = Omit<Placed, 'id'> & { /** How often it is there at all, if not always. */ chance?: number }
+
+/**
+ * Everything the groups of an area can leave behind. It is worked out from who is in them, so a new layout pays without being told to.
+ * The order never changes, because a saved dive counts by it, and whatever is only there sometimes comes last, so that it moves nothing else.
+ */
+export function spoilsOf(area: Area): Spoil[] {
   if (area.deep) return []
-  return area.groups.flatMap(({ at, waves }, after) => {
+  const hearts: Spoil[] = []
+  const rest = area.groups.flatMap(({ at, waves }, after): Spoil[] => {
     if (!Array.isArray(waves)) return []
-    const ore = { item: 'ore', n: ORE * waves.length, at, after }
-    return waves.some((w) => w.elite || w.doorkeeper) ? [ore, { item: 'cores', n: CORES, at, after }] : [ore]
+    const boss = waves.flatMap((w) => Object.keys(w)).map((who) => PAYS.bosses[who as FoeKind]).find(Boolean)
+    // It rises before everyone, as a dungeon's prize does.
+    if (boss?.heart) hearts.push({ item: 'hearts', n: 1, at, after, prize: true, chance: boss.heart })
+    const cores = boss?.cores ?? (waves.some((w) => w.elite) ? PAYS.elite : 0)
+    const ore = { item: 'ore', n: PAYS.camp + PAYS.wave * waves.length, at, after }
+    return cores ? [ore, { item: 'cores', n: cores, at, after }] : [ore]
   })
+  return [...rest, ...hearts]
+}
+
+/** What they leave on the dive with this seed. It has dice of its own, so it never changes what else that dive has to find. */
+export function spoilsOn(area: Area, seed: number): Omit<Placed, 'id'>[] {
+  const s = { rng: seed ^ 0x4ea7 }
+  return spoilsOf(area).flatMap(({ chance = 1, ...spoil }) => (chance === 1 || random(s) < chance ? [spoil] : []))
 }

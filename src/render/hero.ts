@@ -11,10 +11,10 @@ import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Moti
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
-import { type Lit, newLit, temper, TEMPER } from './temper'
+import { exalted, GATHER, type Lit, newLit, SETTLED, temper, TEMPER } from './temper'
 import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { AIM, beatAt, type Channel, CHANNELS, isArms, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt } from './swings'
+import { AIM, beatAt, type Channel, CHANNELS, isArms, isGunArm, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt } from './swings'
 import { HASTE, type Legs, type Place, STEP, Stride } from './stride'
 import type { Way } from './strides'
 import type { Threat } from './threat'
@@ -102,6 +102,7 @@ export class HeroView {
   private mouth = v()
   /** What the hero's temper gives them. */
   private finery = TEMPER[1]
+  private show: { t: number; burst: () => void } | null = null
   /** The whole hero in one mesh. The groups above are only its joints. */
   private figure: THREE.SkinnedMesh
   /** A flat copy that shows wherever scenery or a crowd covers the hero, but not through the floor. */
@@ -194,9 +195,35 @@ export class HeroView {
     this.wear(PLAIN, FIRST_ARMS)
   }
 
+  /**
+   * The show when something reaches the last temper: the hero's light sinks while motes are drawn in, and then all of it comes at once and
+   * settles. `burst` is called as it comes. Only what is drawn waits for it.
+   */
+  exalt(burst: () => void) {
+    this.show = { t: 0, burst }
+  }
+  /** Moves the show on. It only scales what `temper` set, so nothing compiles and it always ends where it began. */
+  private swell(dt: number) {
+    const { show, finery, own } = this
+    if (!show) return 0
+    const before = show.t
+    show.t += dt
+    if (before < GATHER && show.t >= GATHER) show.burst()
+    const sunk = span(show.t, 0, GATHER) * (show.t < GATHER ? 1 : 0)
+    const lit = show.t < GATHER ? 0 : 1 - span(show.t, GATHER, SETTLED)
+    own.uBright.value = finery.bright * (1 - .55 * sunk + 1.5 * lit ** 4)
+    own.uGlow.value = finery.glow * (1 - .4 * sunk + lit)
+    own.uSpill.value = finery.spill * (1 - sunk) + 1.9 * lit ** 2
+    own.uBurn.value = finery.burn * (1 - sunk) + 1.2 * lit
+    own.uPool.value = finery.pool * (1 - sunk) + .5 * lit
+    this.light.intensity = finery.lamp * (1 - .6 * sunk + 2.2 * lit ** 2)
+    if (show.t > SETTLED) this.show = null
+    return sunk ? -sunk : lit
+  }
+
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
   wear(look: Look, arms: Arms, build = BUILD.base) {
-    const key = JSON.stringify([look, arms, build])
+    const key = JSON.stringify([look, arms, build, exalted.way])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -323,7 +350,7 @@ export class HeroView {
     for (const c in bearing) want[c as Channel] += bearing[c as Channel]!
     let ease = 16
     let arms = stance.heft
-    if (ready && act.kind === 'free') {
+    if (ready && free) {
       // Settles out of a blow without a hurry, unless there is somewhere to be.
       const k = mix(.4, 1, Math.max(run, span(this.rested, 0, .35)))
       ease *= k
@@ -346,6 +373,8 @@ export class HeroView {
     // Every other action says for itself what the arms do.
     if (act.kind !== 'free' && act.kind !== 'shoot') Object.assign(want, SLACK)
     let trail = 0
+    /** For the gun arm, where that has something of its own to do. */
+    let gunArm: number | undefined
     if (act.kind === 'swing') {
       const { active } = WEAPONS[weapon].swings[act.n]
       const [from, to] = active
@@ -376,8 +405,8 @@ export class HeroView {
       const { fires } = GUNS[gun]
       const { pitch, kick, fade } = RECOIL[gun]
       const fired = act.live && act.t >= fires
-      // A pistol goes off at once, so the arm has to be up in the same picture.
-      ;[ease, arms] = fired ? [60, 120] : [34, 34]
+      // A pistol goes off at once, so the arm has to be up in the same picture. The other brings its weapon home in its own time.
+      ;[ease, gunArm] = fired ? [60, 120] : [34, 34]
       Object.assign(want, AIM, { pitch, lean: want.lean * 0.5 })
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
@@ -390,7 +419,8 @@ export class HeroView {
     p.turn -= Math.round((p.turn - want.turn) / (Math.PI * 2)) * Math.PI * 2
     const k = 1 - Math.exp(-dt * ease)
     const kArms = 1 - Math.exp(-dt * arms)
-    for (const c of CHANNELS) p[c] = mix(p[c], want[c], isArms(c) ? kArms : k)
+    const kGun = gunArm ? 1 - Math.exp(-dt * gunArm) : kArms
+    for (const c of CHANNELS) p[c] = mix(p[c], want[c], isGunArm(c) ? kGun : isArms(c) ? kArms : k)
     if (set) {
       const leaping = act.kind === 'swing' && liftAt(stance.moves[act.n], WEAPONS[weapon].swings[act.n].active, act.t) > 0
       // Free, the legs walk by themselves. In a cut they step to where it puts them, and in the air they simply go with the body.
@@ -422,7 +452,7 @@ export class HeroView {
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = !gone && (!stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4)
-    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt)
+    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(dt))
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5 * this.size.f.torso, -0.2 * this.size.f.deep).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)

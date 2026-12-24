@@ -1,5 +1,5 @@
 import { bodyOf, canHit, FOES, specOf } from './foes.ts'
-import { clearSpace, hurtFoe, hurtHero } from './harm.ts'
+import { clearSpace, hold, hurtFoe, hurtHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
@@ -281,7 +281,8 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
     const { ground } = spec
     if (ground) emit(run, { type: 'slam', hero, x: h.x + Math.sin(h.facing) * ground.ahead, z: h.z + Math.cos(h.facing) * ground.ahead, size: ground.size })
   }
-  if (s.t >= from && s.t <= to)
+  if (s.t >= from && s.t <= to) {
+    const missed = !s.hit.length
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || !canHit(f)) continue
       const d = dist(h, f)
@@ -293,6 +294,9 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
       const tip = spec.tip && d > tune.reach * spec.reach * TIP ? spec.tip : 1
       hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, h.strength.weapon, hero)
     }
+    // One short beat for the whole swing, as the blade first bites. However many it goes on to hit or kill, the hero is never held again.
+    if (missed && s.hit.length) hold(h, tune.hitstop)
+  }
   if (s.t >= 1) {
     h.combo = { next: s.n + 1, t: COMBO_WINDOW }
     h.action = { kind: 'free' }

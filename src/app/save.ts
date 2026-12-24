@@ -126,6 +126,8 @@ const SINCE: readonly ((p: Profile) => Profile)[] = [
   (p) => ({ ...p, ore: 0, cores: 0 }),
   // There was no trader.
   (p) => ({ ...p, stall: newProfile().stall }),
+  // There were no hearts.
+  (p) => ({ ...p, hearts: 0 }),
 ]
 const VERSION = SINCE.length + 1
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */

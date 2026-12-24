@@ -58,7 +58,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   high: {
-    prize: 'Gear from the next set up', danger: 'Brutal', trove: 'drake', temper: [1, 1],
+    prize: 'Gear from the next set up', danger: 'Brutal', trove: 'drake', temper: [1, 1], stuff: { item: 'hearts', n: 1, prize: 'A heart' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 6, brute: 4 }, { elite: 'ram', husk: 10, acolyte: 6, bulwark: 4 }],

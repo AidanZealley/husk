@@ -32,7 +32,8 @@
   "gun/firedrake": 29,
   "gun/spur": 30,
   "ore": 31,
-  "cores": 32
+  "cores": 32,
+  "hearts": 33
  },
  "columns": 8,
  "rows": 5

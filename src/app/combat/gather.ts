@@ -11,13 +11,13 @@ const OWN = ['swing', 'empty', 'dash', 'heal', 'hurt']
 export const isHeard = (e: RunEvent | Moment, ears: number) => !('hero' in e) || e.hero === undefined || e.hero === ears || !OWN.includes(e.type)
 
 /** Works out what an instant sounds like, each blow by the weapon of whoever struck it. `rest` is what the style leaves to others. */
-export function gather(events: (RunEvent | Moment)[], { heroes, ears }: Scene, style: Pick<Style, 'notes'>, floor: Floor) {
+export function gather(events: (RunEvent | Moment)[], { heroes, ears, miss }: Scene, style: Pick<Style, 'notes'>, floor: Floor) {
   const rest: typeof events = []
   const heard = new Map<string, Heard>()
   for (const e of events) {
     const by = ('hero' in e ? e.hero : undefined) ?? ears
     const theirs = by !== ears
-    const notes = style.notes(e, heroes[by], floor)
+    const notes = style.notes(e, heroes[by], floor, miss)
     if (!notes) rest.push(e)
     for (const note of notes ?? []) {
       // Two heroes striking at once are two blows.

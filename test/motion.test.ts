@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { WEAPONS } from '../src/sim/weapons.ts'
 import { type Act, type Case, type Frame, play } from './hero.ts'
 
 const [NORTH, SOUTH, EAST] = [{ x: 0, z: 1 }, { x: 0, z: -1 }, { x: 1, z: 0 }]
@@ -20,6 +21,13 @@ const GOING: Record<string, Act[]> = {
   'a turn and back': [[.6, { move: NORTH }], [.5, { move: EAST }], [.5, { move: NORTH }]],
   'right about': [[.6, { move: NORTH }], [.8, { move: SOUTH }]],
 }
+/** What knocks them about. A keeps its old way of taking these. */
+const JOLTS: Record<string, Act[]> = {
+  'a dash from a run': [[.5, { move: NORTH }], [.05, { move: NORTH, dash: true }], [.8, { move: NORTH }]],
+  'a dash from rest': [[.2, {}], [.05, { move: NORTH, dash: true }], [.8, {}]],
+  'a wound at rest': [[.2, {}], [.8, { hurt: true }]],
+  'a wound at a run': [[.5, { move: NORTH }], [.8, { move: NORTH, hurt: true }]],
+}
 const STRAFES: Record<string, Act[]> = {
   sideways: [[.3, { shoot: true, aim: NORTH }], [1.2, { shoot: true, aim: NORTH, move: EAST }]],
   backwards: [[.3, { shoot: true, aim: NORTH }], [1.2, { shoot: true, aim: NORTH, move: SOUTH }]],
@@ -39,8 +47,8 @@ const [KEEPS, STEADY] = [40, 15]
 /** A cut is a throw of the wrist, and is meant to be fast. Past 60 degrees in a frame there is nothing left to see but a flip. */
 const [THROWN, SNAP] = [125, 60]
 
-test('setting off, stopping and turning never turn the blade over in the hand', () => {
-  for (const who of EVERY) for (const [name, acts] of Object.entries(GOING)) {
+test('setting off, stopping, turning, dashing and being hurt never turn the blade over in the hand', () => {
+  for (const who of EVERY) for (const [name, acts] of Object.entries(who.way === 'b' ? { ...GOING, ...JOLTS } : GOING)) {
     const frames = play(who, acts)
     assert.ok(range(frames) <= KEEPS, `${named(who)}, ${name}: ${range(frames).toFixed(0)} degrees in all`)
     assert.ok(jump(frames) <= STEADY, `${named(who)}, ${name}: ${jump(frames).toFixed(0)} degrees in a frame`)
@@ -56,6 +64,34 @@ test('a blow out of a run keeps to what a wrist can do, and the blade comes back
     const last = frames.findLastIndex((f) => f.act === 'swing')
     const [before, after] = [frames.filter((f) => f.t < .7), frames.slice(last).filter((f) => f.t > frames[last].t + .3)]
     assert.ok(range([...before, ...after]) <= KEEPS, `${label}: ${range([...before, ...after]).toFixed(0)} degrees from one run to the next`)
+  }
+})
+
+test('the heavy sword is in what it strikes at the first instant that hurts, and never slips out of the left hand', () => {
+  const ahead = 2.4
+  for (const set of ['leather', 'wyrm']) {
+    const frames = play({ way: 'b', set, weapon: 'houndstooth' }, [[.2, {}], [2.6, { attack: true }]])
+    WEAPONS.heavy.swings.forEach(({ active: [from] }, n) => {
+      const f = frames.find((o) => o.blow?.n === n && o.blow.t >= from)!
+      const [x, z] = [f.tip.x - f.hand.x, f.tip.z - f.hand.z]
+      // How near the blade comes to the middle of someone standing in front, seen from above.
+      const k = Math.max(0, Math.min(1, ((f.hero.x - f.hand.x) * x + (f.hero.z + ahead - f.hand.z) * z) / (x * x + z * z)))
+      const gap = Math.hypot(f.hand.x + x * k - f.hero.x, f.hand.z + z * k - f.hero.z - ahead)
+      assert.ok(gap < .9, `${set}, blow ${n + 1}: ${gap.toFixed(2)} away`)
+      if (n === 2) assert.ok(f.tip.y < .25, `${set}: its point is ${f.tip.y.toFixed(2)} off the floor`)
+    })
+    for (const { blow, slip, t } of frames) if (blow && blow.t > .25) assert.ok(slip < .06, `${set}, blow ${blow.n + 1} at ${t.toFixed(2)}: the left hand is ${slip.toFixed(2)} off the hilt`)
+  }
+})
+
+test('a shot out of a blow does not throw the weapon home', () => {
+  for (const low of [15, 25, 35] as const) for (const weapon of ['worn', 'houndstooth']) {
+    const frames = play({ way: 'b', low, weapon }, [[.2, {}], [.05, { attack: true }], [.62, {}], [.8, { shoot: true }]])
+    const from = frames.findIndex((f) => f.act === 'shoot')
+    assert.ok(from > 0, 'they shoot')
+    const way = (f: Frame) => f.tip.clone().sub(f.hand)
+    const turned = frames.slice(from).map((f, i) => way(f).angleTo(way(frames[from + i - 1])) * 57.3)
+    assert.ok(Math.max(...turned) < 25, `${weapon} at ${low}: the blade turns ${Math.max(...turned).toFixed(0)} degrees in a frame`)
   }
 })
 
