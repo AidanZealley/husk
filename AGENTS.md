@@ -24,6 +24,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Aidan's MacBook runs scripts about eight times slower than this VM, as if the JavaScript optimiser were off (suspected, not proven). `pnpm run profile all jitless top` reproduces that and lists where the time goes. Judge every rendering change by it.
 - Every scene object costs script time in each pass it is drawn in. Build a jointed model from groups and `part()`, then `lift()` and `skin()` it into one mesh, as the hero does.
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
+- What must read first is the hero and attack warnings, then living enemies, then deaths. Judge effects from several busy fights in all three worlds, not from one enemy alone. Death effects ask `Stage.room()` how big they may be.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
 ## Gear
@@ -36,7 +37,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 - The hero is solved from a small set of pose values that ease toward targets (`hero.ts`). The blade leads and the arms follow it by inverse kinematics.
 - Enemy models and joints are in `foes.ts`, their key poses in `moves.ts`. Attack tracks end the wind-up and start the follow-through at the instant the hit lands, so timing always matches the simulation.
-- `crowd.ts` draws all enemies, living and dead. Each kind of part is one instanced mesh refilled every frame, so there is nothing to pool or recycle.
+- `crowd.ts` draws all enemies, living and dead. `puppets.ts` draws every body of one kind in a single call, with its joints rewritten every frame, so there is nothing to pool or recycle and more enemies cost no more draw calls.
 - How a weapon class fights, including its timing, is in `src/sim/weapons.ts`. Where its blade travels is in `swings.ts`. Change timing in the simulation and the animation follows.
 
 ## Checks

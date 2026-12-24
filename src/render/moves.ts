@@ -294,7 +294,6 @@ const at = new THREE.Vector3()
 const grown = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 const want: Pose = { ...ZERO }
-const bones = Array.from({ length: 12 }, () => new THREE.Object3D())
 
 /** Works out where every part of an enemy is. With no foe it is dying, `throes` of the way through. Returns where a heavy foot just landed. */
 export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: number, warning: number, throes = 0) {
@@ -365,6 +364,7 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
   b.spin += dt * (0.8 + (now.aura - 1) * 9)
 
   if (b.kind === 'acolyte') drift(b, want, s, c, time, dt)
+  const { bones } = model
   model.solve(want, b, bones)
   root.compose(at.set(b.x, 0, b.z), spun.setFromAxisAngle(UP, b.facing), grown.setScalar(moves.size))
   for (let i = 0; i < b.shown.length; i++) {

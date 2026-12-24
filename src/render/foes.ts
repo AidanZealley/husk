@@ -10,10 +10,9 @@ const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = v(0, 1, 0)
 const BACK = v(0, 0, -1)
 
-/** One joint of an enemy. Left and right limbs share a mesh but are separate parts. */
+/** One joint of an enemy. */
 export type Part = {
-  mesh: THREE.InstancedMesh
-  state: THREE.InstancedBufferAttribute
+  geometry: THREE.BufferGeometry
   /** Goes with the top half when a cut kills. */
   upper: boolean
   centre: V
@@ -22,10 +21,11 @@ export type Part = {
 }
 export type Model = {
   parts: Part[]
+  /** Scratch joints, one for each part. */
+  bones: THREE.Object3D[]
   /** Turns a pose into where each part is, in the enemy's own space. */
   solve(p: Pose, b: Body, bones: THREE.Object3D[]): void
 }
-type Make = (g: THREE.BufferGeometry) => { mesh: THREE.InstancedMesh; state: THREE.InstancedBufferAttribute }
 
 /** Joins a hand-built shape into one geometry that carries its own colours. */
 function mould(build: (g: THREE.Group) => void) {
@@ -34,7 +34,7 @@ function mould(build: (g: THREE.Group) => void) {
   return mergeGeometries(lift(group).map((p) => p.geometry))
 }
 
-export function buildModels(look: { color: string; glow: string }, make: Make): Record<FoeKind, Model> {
+export function buildModels(look: { color: string; glow: string }): Record<FoeKind, Model> {
   // These only carry colour into `lift`. They are never drawn.
   const paint = (c: THREE.Color) => new THREE.MeshBasicMaterial({ color: c })
   // Bodies are dark so that lamplight cannot wash them into the floor. Only weapons, heads and armour edges are pale.
@@ -44,11 +44,11 @@ export function buildModels(look: { color: string; glow: string }, make: Make): 
   const hot = paint(new THREE.Color(look.glow).multiplyScalar(2.4))
 
   const piece = (upper: boolean, build: (g: THREE.Group) => void, twice = false): Part[] => {
-    const g = mould(build)
-    g.computeBoundingBox()
-    const size = g.boundingBox!.getSize(v())
-    const p = { ...make(g), upper, centre: g.boundingBox!.getCenter(v()), low: Math.min(size.x, size.y, size.z) / 2 }
-    return twice ? [p, { ...p }] : [p]
+    const geometry = mould(build)
+    geometry.computeBoundingBox()
+    const size = geometry.boundingBox!.getSize(v())
+    const p = { geometry, upper, centre: geometry.boundingBox!.getCenter(v()), low: Math.min(size.x, size.y, size.z) / 2 }
+    return twice ? [p, p] : [p]
   }
   /** A limb segment from the joint along +Z. */
   const bone = (g: THREE.Group, length: number, a: number, b: number, m = dark) => part(g, cyl(b, a, length, 5).rotateX(Math.PI / 2), m, 0, 0, length / 2)
@@ -182,25 +182,20 @@ export function buildModels(look: { color: string; glow: string }, make: Make): 
     }, true),
   ].flat()
 
+  const model = (parts: Part[], solve: Model['solve']): Model => ({ parts, bones: parts.map(() => new THREE.Object3D()), solve })
   return {
-    husk: {
-      parts: husk,
-      solve(p, _b, o) {
-        torso(p, HUSK, o[0], o[1], o[2])
-        legs(p, HUSK, o[0], o[3], o[4], o[5], o[6])
-        const hand = arms(p, HUSK, o[1], o[7], o[8], o[9], o[10])
-        point(o[11], hand, p.az, p.el)
-      },
-    },
-    brute: {
-      parts: brute,
-      solve(p, _b, o) {
-        torso(p, BRUTE, o[0], o[1], o[2])
-        legs(p, BRUTE, o[0], o[3], o[4], o[5], o[6])
-        arms(p, BRUTE, o[1], o[7], o[8], o[9], o[10])
-      },
-    },
-    acolyte: { parts: acolyte, solve: robed },
+    husk: model(husk, (p, _b, o) => {
+      torso(p, HUSK, o[0], o[1], o[2])
+      legs(p, HUSK, o[0], o[3], o[4], o[5], o[6])
+      const hand = arms(p, HUSK, o[1], o[7], o[8], o[9], o[10])
+      point(o[11], hand, p.az, p.el)
+    }),
+    brute: model(brute, (p, _b, o) => {
+      torso(p, BRUTE, o[0], o[1], o[2])
+      legs(p, BRUTE, o[0], o[3], o[4], o[5], o[6])
+      arms(p, BRUTE, o[1], o[7], o[8], o[9], o[10])
+    }),
+    acolyte: model(acolyte, robed),
   }
 }
 

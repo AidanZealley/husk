@@ -38,6 +38,13 @@ export class Stage {
   /** The camera is shoved along the blow and springs back. */
   private kick = { x: 0, z: 0 }
   private time = 0
+  /**
+   * How many deaths are still fresh. What matters most on screen is the hero and attack warnings, then living enemies,
+   * then the dead, so each further death gets a smaller show.
+   */
+  private deaths = 0
+  /** A ring under the hero, over everything else on the floor, so a glance always finds them. */
+  private mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private look = PLAIN
 
   constructor(private pipe: Pipeline, readonly id: ArenaId, private tell: (m: Moment) => void) {
@@ -78,7 +85,11 @@ export class Stage {
     this.bolts = many(new THREE.BoxGeometry(0.11, 0.11, 0.8), neon('#ffffff', 3), 40)
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
-    this.scene.add(this.sparks.mesh, motes(w.motes.color, w.motes.rise))
+    this.mark = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32).rotateX(-Math.PI / 2), additive(`uniform vec3 c; void main(){
+        float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
+        if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`, { c: { value: new THREE.Color() } }))
+    this.mark.renderOrder = 1
+    this.scene.add(this.mark, this.sparks.mesh, motes(w.motes.color, w.motes.rise))
     // One frame with everything visible compiles every shader now, not during the first fight.
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
@@ -117,17 +128,21 @@ export class Stage {
       this.burst(m.x, 0.1, m.z, 5, dust, 2, 0, 0, 0.17)
       this.jolt(0.045)
     } else if (m.type === 'land') {
-      this.burst(m.x, 0.12, m.z, 4, dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
-      this.burst(m.x, 0.3, m.z, 3, foe.glow, 3, m.dx * 0.1, m.dz * 0.1)
+      this.burst(m.x, 0.12, m.z, 6 * this.room(), dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
     } else {
-      this.burst(m.x, 1.3, m.z, 46, foe.glow, 9, m.dx * 0.3, m.dz * 0.3, 0.15)
-      this.burst(m.x, 0.3, m.z, 26, dust, 7, 0, 0, 0.28)
-      this.ring(m.x, m.z, 4.8, foe.glow)
-      this.ring(m.x, m.z, 2.6, '#ffffff')
-      this.next(this.scars, m.x, 0.12, m.z, 3.2, foe.glow, Math.random() * 6)
-      this.light(m.x, m.z, foe.glow, 95)
+      const k = this.room()
+      this.burst(m.x, 1.3, m.z, 34 * k, foe.glow, 8, m.dx * 0.3, m.dz * 0.3, 0.13)
+      this.burst(m.x, 0.3, m.z, 18 * k, dust, 6, 0, 0, 0.2)
+      this.ring(m.x, m.z, 2.4 + 1.6 * k, foe.glow)
+      this.next(this.scars, m.x, 0.12, m.z, 2 + 1.2 * k, foe.glow, Math.random() * 6)
+      this.light(m.x, m.z, foe.glow, 48 * k)
       this.jolt(0.55)
     }
+  }
+
+  /** How big a show the next death may have: 1 on its own, less for each one just before it. */
+  private room() {
+    return 1 / (1 + 0.7 * Math.max(0, this.deaths - 1))
   }
 
   private light(x: number, z: number, color: string, power: number) {
@@ -142,14 +157,16 @@ export class Stage {
     for (const e of events) {
       if (e.type === 'hit' || e.type === 'kill') {
         const kill = e.type === 'kill'
+        if (kill) this.deaths++
+        const k = kill ? this.room() : 1
         this.crowd[e.type](e.id, e.blow, e.dx, e.dz)
         if (e.blow === 'bolt') {
           // Small and sharp: a puncture that sprays out of the far side.
-          this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 16 : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
-          this.light(e.x, e.z, bolt, kill ? 22 : 8)
+          this.burst(e.x + e.dx * 0.3, 1.05, e.z + e.dz * 0.3, kill ? 14 * k : 6, foe.glow, kill ? 4 : 3, e.dx * 1.6, e.dz * 1.6, 0.08)
+          this.light(e.x, e.z, bolt, kill ? 16 * k : 8)
           this.shove(e.dx, e.dz, kill ? 0.14 : 0.04)
         } else if (e.blow === 'slam') {
-          this.burst(e.x, 0.6, e.z, kill ? 22 : 12, foe.glow, 8, e.dx * 0.5, e.dz * 0.5, 0.13)
+          this.burst(e.x, 0.6, e.z, kill ? 18 * k : 10, foe.glow, 8, e.dx * 0.5, e.dz * 0.5, 0.13)
           this.slash(e.x, e.z, e.dx, e.dz, 1.1, edge)
           this.jolt(0.2)
           this.shove(e.dx, e.dz, 0.3)
@@ -157,9 +174,9 @@ export class Stage {
           // Sparks follow the edge of the blade, not the line from the hero.
           const way = e.blow === 'cut' ? 1 : -1
           const [sx, sz] = [e.dx * 0.5 + e.dz * way, e.dz * 0.5 - e.dx * way]
-          this.burst(e.x, 1.1, e.z, kill ? 24 : 11, foe.glow, kill ? 6.5 : 4.5, sx, sz)
-          this.slash(e.x, e.z, sx, sz, kill ? 1.35 : 0.75, edge)
-          this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 32 : 14)
+          this.burst(e.x, 1.1, e.z, kill ? 20 * k : 9, foe.glow, kill ? 6.5 : 4.5, sx, sz)
+          this.slash(e.x, e.z, sx, sz, kill ? 0.7 + 0.6 * k : 0.7, edge)
+          this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 24 * k : 12)
           this.jolt(kill ? 0.16 : 0.06)
           this.shove(e.dx, e.dz, kill ? 0.34 : 0.15)
         }
@@ -168,7 +185,7 @@ export class Stage {
         this.ring(e.x, e.z, 3.6, edge)
         this.burst(e.x, 0.15, e.z, 26, this.world.dust, 6.5, 0, 0, 0.2)
         this.burst(e.x, 0.2, e.z, 16, edge, 7)
-        this.light(e.x, e.z, edge, 60)
+        this.light(e.x, e.z, edge, 34)
         this.jolt(0.34)
       } else if (e.type === 'strike' && e.foe === 'brute') {
         this.ring(e.x, e.z, 3.6, foe.glow)
@@ -206,7 +223,12 @@ export class Stage {
   draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number; view?: View }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
+    this.deaths *= Math.exp(-dt * 1.6)
     const { hero } = run
+    this.mark.position.set(hero.x, 0.17, hero.z)
+    this.mark.rotation.y = hero.facing
+    this.mark.visible = hero.action.kind !== 'dead'
+    this.mark.material.uniforms.c.value.set(glowOf(opts.look.chest))
     this.look = opts.look
     this.hero.wear(opts.look, hero.loadout)
     this.bolts.material.color.set(glowOf(opts.look.gun)).multiplyScalar(3)
