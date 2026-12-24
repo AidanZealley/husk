@@ -67,9 +67,9 @@ export class UI {
     const { settings } = this
     const now = () => JSON.stringify([settings.look, settings.loadout])
     const button = (id: SetId) => {
-      const { name, idea } = entry(id)
+      const { name, idea, draft } = entry(id)
       const pick = () => {
-        $('#idea').textContent = built(id) ? idea : `${idea} Not made yet.`
+        $('#idea').textContent = built(id) ? (draft ? `${idea} Still a draft.` : idea) : `${idea} Not made yet.`
         if (!built(id)) return
         Object.assign(settings, outfit(id, settings.look.temper))
         this.paint()

@@ -79,7 +79,7 @@ function choices<K extends string>(where: string, options: Record<K, string>, no
 
 function paint(moved = false) {
   const { id, doing, close, temper } = shown
-  const { name, idea, rung } = entry(id)
+  const { name, idea, rung, draft } = entry(id)
   const made = built(id)
   document.title = `${name}, Husk gear`
   document.body.classList.toggle('unmade', !made)
@@ -108,7 +108,7 @@ function paint(moved = false) {
 
   $('h1').textContent = name
   $('#rung').textContent = rung ? `${PATHS[rung.path].name}, tier ${rung.tier} of 7` : 'Earlier theme'
-  $('#idea').textContent = idea
+  $('#idea').textContent = draft ? `${idea} Still a draft.` : idea
   $('#empty').hidden = made
   $('#empty b').textContent = rung ? String(rung.tier) : '?'
   if (moved) $('#about').scrollTop = 0
