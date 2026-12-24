@@ -278,7 +278,7 @@ export function zoneFrom(seed: number): { zone: Area; tries: number } {
 }
 
 /** The dungeon of one seed: a shape for each room, larger toward the prize, and one of the fights that can be this far in. */
-function deepFrom(seed: number, grade: Grade): Area[] {
+export function deepFrom(seed: number, grade: Grade): Area[] {
   const s: Rng = { rng: seed ^ 0xdeeb }
   const { rooms } = DUNGEONS[grade]
   const used: string[] = []

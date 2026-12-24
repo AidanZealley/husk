@@ -525,7 +525,37 @@ export function flaws(area: Area): string[] {
   })
   const [lying] = finds.filter((f) => f.after === undefined)
   wrong(![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 18 && sees(area, p, lying.at)), 'find out of sight')
+  // From wherever there is something, and from the middle of anywhere wide.
+  const wide = floor.filter((c) => [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => solid[c + a + b * cols] === false)))
+  wrong(unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!), 'nowhere for a fire')
   return out
+}
+
+/** Half of what a screen shows at play size and as far as firelight reaches past its edge, in metres along the floor. */
+const [SEEN_WIDE, SEEN_HIGH] = [11.5 + 1, (6.5 + 0.5) / Math.sin((35 * Math.PI) / 180)]
+/**
+ * Fires are how the player finds the way, and stand only on walls and on blocks of four cells or more. So all along every way there must
+ * be one of those further on, close to it, and near enough to show. `src/render/kit/fires.ts` lights them.
+ */
+function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Vec): boolean {
+  const { cols, solid } = plan
+  const next = (c: number) => [1, -1, cols, -cols].map((n) => c + n).find((n) => back[n] === back[c] - 1)
+  const holds = solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+  const seen = new Set<number>()
+  for (let cell of froms) for (; back[cell] > 3 && !seen.has(cell); cell = next(cell)!) {
+    seen.add(cell)
+    const path = [middle(plan, cell)]
+    for (let c = next(cell); c !== undefined && path.length < 26; c = next(c)) path.push(middle(plan, c))
+    const [p] = path
+    const near = (f: Vec) => {
+      const [x, z] = [f.x - p.x, f.z - p.z]
+      if (Math.abs(x - z) * Math.SQRT1_2 > SEEN_WIDE || Math.abs(x + z) * Math.SQRT1_2 > SEEN_HIGH) return false
+      const least = Math.min(...path.map((q) => dist(q, f)))
+      return least < 11 && dist(p, f) - least > 0.6
+    }
+    if (dist(p, exit) > 13 && !holds.some(near)) return true
+  }
+  return false
 }
 
 /** Draws a room of a dungeon in one of these sizes, not in a shape already `used`: `S` where the hero comes in, `A` the door out and `1` its fight. */
