@@ -50,12 +50,12 @@ const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame()
 
 if (words[0] === 'film') {
   const page = await open()
-  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '8M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-whole.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
+  const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '6M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-whole.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
   let n = 0
   /** Where each scene begins, the way it walks, and how long it lasts. */
   const scenes = [
-    [{ at: [51, 50] }, [[48, 45], [48, 38]], 2.6], [{ at: [48, 35] }, [[46, 31], [40, 33]], 2.4], [{ at: [31, 41] }, [[31, 46], [33, 48]], 1.9], [{ at: [14, 35] }, [[7, 35]], 2],
-    [{ at: [6, 42] }, [[6, 47], [10, 48]], 2], [{ at: [26, 16] }, [[26, 11], [32, 10]], 2.3], [{ at: [49, 12] }, [[50, 7]], 1.8], [{ at: [16, 11] }, [[8, 10], [7, 5]], 2.6], [{ area: 'low-2', at: [10, 11] }, [[7, 7], [6, 3]], 2.2],
+    [{ at: [51, 50] }, [[48, 45], [48, 38]], 2.6], [{ at: [48, 35] }, [[46, 31], [40, 33]], 2.4], [{ at: [31, 41] }, [[31, 45], [30, 48]], 1.9], [{ at: [14, 35] }, [[7, 35]], 2],
+    [{ at: [6, 42] }, [[6, 47], [10, 48]], 2], [{ at: [22, 16] }, [[26, 11], [32, 10]], 2.3], [{ at: [49, 12] }, [[50, 7]], 1.8], [{ at: [16, 11] }, [[8, 10], [7, 5]], 2.6], [{ area: 'low-2', at: [8, 9] }, [[7, 7], [6, 3]], 2.2],
   ]
   for (const [begin, way, seconds] of scenes) {
     await page.evaluate((o) => tour.begin({ set: 'hound', clear: 'all', ...o }), begin)
@@ -76,7 +76,7 @@ else if (words[0] === 'sheet') {
   const moments = [
     ['The way in. The next fire is the way on', { at: [51, 51], set: 'leather', clear: 'all' }, () => tour.play(1.1, [49, 46])],
     ['The second camp, under the dead god', { at: [46, 31], set: 'leather', clear: 'all' }, () => 0],
-    ['Ossuary, off to the side', { at: [31, 47], set: 'leather', clear: 'all' }, () => 0],
+    ['Ossuary, off to the side', { at: [30, 46], set: 'leather', clear: 'all' }, () => 0],
     ['The first big crowd, by the way down', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)],
     ['The broken engine, on the safer side', { at: [8, 34], set: 'leather', clear: 'all' }, () => 0],
     ['The flooded stair, beyond it', { at: [6, 46], set: 'leather', clear: 'all' }, () => 0],

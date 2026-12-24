@@ -47,7 +47,13 @@ export class Lamps {
   }
 
   private share(lamps: THREE.PointLight[], fires: Fire[], focus: Vec, far: number, time: number) {
-    const near = fires.map((f, i) => ({ f, i, d: Math.hypot(f.x - focus.x, f.z - focus.z) })).sort((a, b) => a.d - b.d)
+    const near: { f: Fire; i: number; d: number }[] = []
+    for (let i = 0; i < fires.length; i++) {
+      const f = fires[i]
+      const [x, z] = [f.x - focus.x, f.z - focus.z]
+      if (x * x + z * z < far * far) near.push({ f, i, d: Math.hypot(x, z) })
+    }
+    near.sort((a, b) => a.d - b.d)
     const next = Math.min(far, near[lamps.length]?.d ?? far)
     lamps.forEach((l, n) => {
       const at = near[n]
