@@ -3,6 +3,7 @@ import { isItem, type Item } from '../profile/items'
 import { equipped, everything, type Find, gainOf, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render/gear'
+import { motion } from '../render/motions'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import type { Level } from '../render/temper'
@@ -14,7 +15,6 @@ import type { DiveId } from '../sim/places'
 import { type Input, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune } from '../sim/tune'
-import { trial } from '../sim/weapons'
 import { Bag } from './bag'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
@@ -29,7 +29,7 @@ import { type Mode, UI } from './ui'
 
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
-trial.feel = settings.feel
+motion.way = settings.motion
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
@@ -183,7 +183,7 @@ const ui: UI = new UI(settings, {
   leave: closeBag,
   change() {
     saveSettings(settings)
-    trial.feel = settings.feel
+    motion.way = settings.motion
     sound.setVolume(settings.volume)
     void sound.setCombat(settings.combat)
     pipe.setRows(settings.rows)
@@ -210,7 +210,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.combat, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, feel: settings.feel, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.combat, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record)
 controls.holds($('#pit button'))

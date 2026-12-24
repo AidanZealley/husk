@@ -1,0 +1,72 @@
+import { createServer } from 'vite'
+import type { Vec } from '../src/sim/math.ts'
+import type { Input } from '../src/sim/run.ts'
+import { OPEN } from './open.ts'
+
+/**
+ * Plays the hero through the real simulation with nothing drawn, and reads where their joints are. The renderer's files are written for
+ * a bundler, so Vite loads them.
+ */
+const server = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } })
+const load = <T>(path: string) => server.ssrLoadModule(path) as Promise<T>
+const { HeroView } = await load<typeof import('../src/render/hero.ts')>('/src/render/hero.ts')
+const { motion } = await load<typeof import('../src/render/motions.ts')>('/src/render/motions.ts')
+const { classesOf } = await load<typeof import('../src/render/arms/catalogue.ts')>('/src/render/arms/catalogue.ts')
+const { outfit } = await load<typeof import('../src/render/gear/index.ts')>('/src/render/gear/index.ts')
+const { step } = await load<typeof import('../src/sim/step.ts')>('/src/sim/step.ts')
+const { newRun, STEP } = await load<typeof import('../src/sim/run.ts')>('/src/sim/run.ts')
+const { defaultTune } = await load<typeof import('../src/sim/tune.ts')>('/src/sim/tune.ts')
+const THREE = await import('three')
+await server.close()
+
+export const TUNE = defaultTune()
+export type Act = [seconds: number, input: Partial<Input> & { move?: Vec }]
+export type Case = { way: 'now' | 'a' | 'b'; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number }
+type V = InstanceType<typeof THREE.Vector3>
+export type Frame = {
+  t: number; act: string; speed: number; hero: Vec & { facing: number }
+  /** Degrees between the blade and the forearm, and the way the blade points from the chest. */
+  wrist: number; blade: V
+  tip: V; hand: V; head: V; chest: V; hips: V
+  /** `down` says a foot is standing on the floor, by the hero's own account where they have one. */
+  feet: { down: boolean; ball: V; ankle: V; knee: V; hip: V }[]
+}
+
+/** Plays what the player does, one act after another, and returns each drawn frame. */
+export function play({ way, weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60 }: Case, acts: Act[]) {
+  motion.way = way
+  const arms = { weapon, gun } as Parameters<typeof classesOf>[0]
+  const hero = new HeroView(new THREE.Scene())
+  hero.wear(outfit(set as Parameters<typeof outfit>[0]).look, arms, heads)
+  const run = newRun(OPEN, 3, TUNE, classesOf(arms))
+  run.groups.forEach((g) => Object.assign(g, { t: 1e9 }))
+  Object.assign(run.hero, { x: 0, z: 0, facing: 0, hp: 1e6, safe: 0 })
+  const joints = (hero as unknown as { joints: Record<string, InstanceType<typeof THREE.Group>>; root: InstanceType<typeof THREE.Group>; size: { f: { foot: number }; ankle: number }; stride: { places: { planted?: boolean }[] } })
+  const long = classesOf(arms).weapon === 'heavy' ? 2.15 : 1.9
+  const frames: Frame[] = []
+  let [t, due] = [0, 0]
+  const everyStep = [[1.5, {}] as Act, ...acts]
+  for (const [seconds, input] of everyStep)
+    for (let i = 0; i < Math.round(seconds / STEP); i++) {
+      const h = run.hero
+      step(run, { move: { x: 0, z: 0 }, goto: null, aim: { x: h.x + Math.sin(h.facing) * 9, z: h.z + Math.cos(h.facing) * 9 }, attack: false, shoot: false, dash: false, ...input, ...(input.aim && { aim: { x: h.x + input.aim.x * 90, z: h.z + input.aim.z * 90 } }) } as Input, TUNE)
+      h.ammo = 8
+      t += STEP
+      if ((due += STEP) < 1 / fps - 1e-9) continue
+      hero.pose(h, t, run.freeze > 0 ? 0 : due, TUNE.reach, { near, at: null })
+      due = 0
+      joints.root.updateMatrixWorld(true)
+      const at = (n: string, x = 0, y = 0, z = 0) => joints.joints[n as never] && new THREE.Vector3(x, y, z).applyMatrix4((joints.joints as Record<string, InstanceType<typeof THREE.Group>>)[n].matrixWorld)
+      const way_ = (a: V, b: V) => b.clone().sub(a).normalize()
+      const [hand, tip] = [at('hand'), at('hand', 0, 0, long)]
+      const chest = (joints.joints as Record<string, InstanceType<typeof THREE.Group>>).chest
+      frames.push({
+        t: t - 1.5, act: h.action.kind, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
+        wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
+        blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
+        tip, hand, head: at('head'), chest: at('chest'), hips: at('hips'),
+        feet: ['L', 'R'].map((s, i) => ({ down: way === 'now' ? at(`foot${s}`).y < .006 : !!joints.stride.places[i].planted, ball: at(`foot${s}`, 0, 0, .13 * joints.size.f.foot), ankle: at(`foot${s}`, 0, joints.size.ankle, 0), knee: at(`shin${s}`), hip: at(`thigh${s}`) })),
+      })
+    }
+  return frames.filter((f) => f.t >= 0)
+}
