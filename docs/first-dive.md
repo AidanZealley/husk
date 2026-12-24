@@ -13,7 +13,7 @@ Status: approved 2026-12-24. The grey version was built twice, as rooms and as a
 | The safer side | Another copy |
 | The doorkeeper | A Drake piece |
 
-So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore is left out for now. A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
+So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore and cores come on top of these, from every camp ([upgrades.md](upgrades.md)). A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
 
 ## Challenge dungeons
 
@@ -147,5 +147,5 @@ The endless arena stays as a separate mode for testing and quick fights.
 1. **Grey rooms:** five plain rooms joined by doors, playable on a preview link. Judge pace and length.
 2. **Finds:** drops, the bag, saving. *Built.*
    - **The first challenge dungeon**, in grey. *Built, waiting for Aidan.*
-3. **The doorkeeper.**
+3. **The doorkeeper.** *Built, waiting for Aidan: [doorkeeper.md](doorkeeper.md).*
 4. **Dressing:** scenery, sound and the way in.

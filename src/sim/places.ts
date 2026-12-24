@@ -20,8 +20,8 @@ const SAFER: Wave[] = [{ husk: 14 }, { husk: 10, mite: 15 }, { husk: 14, acolyte
 const HARDER: Wave[] = [
   { husk: 10, ram: 4, brute: 1 }, { husk: 12, choir: 2, bulwark: 3 }, { husk: 10, brute: 3, acolyte: 3 }, { elite: 'ram', husk: 12, acolyte: 2, bulwark: 1 }, { elite: 'bulwark', husk: 12, bloat: 3, brute: 2 },
 ]
-/** The keeper and its crowd are separate groups, so the crowd keeps coming while the keeper stands. */
-const KEEPER: Wave[] = [{ elite: 'brute' }]
+/** The keeper stands by the way out and lets its crowd do the fighting. It wakes once they are beaten. */
+const KEEPER: Wave[] = [{ doorkeeper: 1 }]
 const KEEPERS_CROWD: Wave[] = [{ husk: 12, mite: 10 }, { husk: 12, acolyte: 3, bulwark: 2 }, { husk: 10, mite: 20, ram: 2 }, { husk: 12, brute: 2, acolyte: 2 }]
 
 export const ROOMS: Area[] = [
@@ -145,7 +145,7 @@ export const ROOMS: Area[] = [
 #++..............#
 ##+............S##
 ##################`, {
-    groups: { K: { waves: KEEPER, room: 1 }, C: { waves: KEEPERS_CROWD, room: 7 } },
+    groups: { K: { waves: KEEPER, room: 1, after: 'C' }, C: { waves: KEEPERS_CROWD, room: 7 } },
     exits: { X: { to: null, sign: 'The way down' } },
     finds: { F: { holds: ['drake'], after: 'K' } },
   }),
@@ -159,7 +159,7 @@ export const IN_ZONES: Marks = {
     i: { part: 'two ways', waves: [TWO_WAYS[0]] }, j: { part: 'two ways', waves: [TWO_WAYS[1]] }, k: { part: 'two ways', waves: [TWO_WAYS[2]] }, l: { part: 'two ways', waves: TWO_WAYS.slice(3) },
     m: { part: 'harder', waves: [HARDER[0]] }, n: { part: 'harder', waves: [HARDER[1]] }, o: { part: 'harder', waves: [HARDER[2]] }, p: { part: 'harder', waves: HARDER.slice(3) },
     q: { part: 'safer', waves: [SAFER[0]] }, r: { part: 'safer', waves: [SAFER[1]] }, s: { part: 'safer', waves: SAFER.slice(2) },
-    J: { part: 'doorkeeper', waves: KEEPER, room: 1 }, t: { part: 'doorkeeper', waves: KEEPERS_CROWD },
+    J: { part: 'doorkeeper', waves: KEEPER, room: 1, after: 't' }, t: { part: 'doorkeeper', waves: KEEPERS_CROWD },
   },
   exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
   finds: {

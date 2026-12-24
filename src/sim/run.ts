@@ -60,9 +60,19 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
+export type CommonKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
+export type FoeKind = CommonKind | 'doorkeeper'
+/** What a boss can do. Everyone else has one attack, so theirs needs no name. */
+export type AttackId = 'knock' | 'charge' | 'wedge'
 export type FoeAction =
-  | { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
+  | { kind: 'rise' | 'stagger'; t: number }
+  /** Free to choose. A boss knows which attack it did `last`. */
+  | { kind: 'move'; t: number; last?: AttackId }
+  | { kind: 'windup' | 'strike' | 'recover'; t: number; attack?: AttackId }
+  /** Caught by its own blow: a door wedged in the floor, or a charge into a wall. Helpless, unguarded, and takes more harm. */
+  | { kind: 'stuck'; t: number; time: number; attack?: AttackId }
+  /** A boss with no health left. It can neither hurt nor be hurt, and still stands in the way. */
+  | { kind: 'dying'; t: number }
   /** Helpless for a while: the reward for beating an enemy at its own game. */
   | { kind: 'daze'; t: number; time: number }
 export type Foe = Vec & {
@@ -94,8 +104,10 @@ export type Shot = Vec & { id: number; vx: number; vz: number; life: number; fro
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
-export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number }
-export type LyingFind = Find & {
+export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number; /** How much of it there is. Only materials say. */ n?: number }
+/** A find and where it comes from: it lies there from the start, or the last of a group drops it. */
+export type Placed = Find & { at: Vec; after?: number; /** What a dungeon was fought for. */ prize?: true }
+export type LyingFind = Placed & {
   now:
     /** The group that has it still stands. */
     | { kind: 'guarded' }
@@ -106,7 +118,7 @@ export type LyingFind = Find & {
 }
 
 /** The way down into a dungeon. */
-export type Pit = { grade: Grade; now: { kind: 'open'; /** Seconds that going down has been held. */ held: number } | { kind: 'spent' } }
+export type Pit = { grade: Grade; /** Whether materials wait down there, and not gear. */ stuff: boolean; now: { kind: 'open'; /** Seconds that going down has been held. */ held: number } | { kind: 'spent' } }
 
 /** What a fight began with. */
 export type Fight = {
@@ -156,7 +168,8 @@ export type RunEvent = Vec &
     /** An elite is on its way. */
     | { type: 'omen' }
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
-    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
+    /** A boss also says which attack it is, and which way it faces. */
+    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind; attack?: AttackId; facing?: number }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
@@ -188,7 +201,6 @@ export type Run = {
   foes: Foe[]
   shots: Shot[]
   orbs: Orb[]
-  /** One for each of the area's finds, in the same order. */
   finds: LyingFind[]
   /** Emitted by the last `step` call. */
   events: RunEvent[]
@@ -232,16 +244,13 @@ export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean
   return best
 }
 
-export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Find[] = []): Run {
+export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Placed[] = []): Run {
   return {
     seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
     foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
-    finds: finds.map((f, i) => {
-      const { after, at } = area.finds[i]
-      return { ...f, now: after === undefined ? { kind: 'lying', ...at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } }
-    }),
+    finds: finds.map((f) => ({ ...f, now: f.after === undefined ? { kind: 'lying', ...f.at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } })),
     events: [],
   }
 }

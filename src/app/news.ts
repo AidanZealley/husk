@@ -1,6 +1,10 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'Every dive is somewhere else now. The fights still build up in the same order, but the halls, the ways round, the finds and the way down lie differently each time, and so do the rooms of the dungeon. Pause to see the seed of the place you are in, and to come back to it.',
+  'The Doorkeeper is real. It waits by the way out of the zone and of the rooms, carrying the door as a shield, and wakes once its crowd is beaten. Red shows where each of its three attacks lands. Get out of it, then strike while the door is up or stuck in the floor.',
+  'A ram that charges into a wall or a pillar gets stuck there, and takes twice the harm until it comes loose. So stand in front of something hard, and step aside.',
+  'There is a camp to come home to. A smith tempers what you own, a trader has three offers that change with every dive, and the gate leads to the next one. Walk up to either and press F, B on a controller, or the button. Go again still skips it. On a touch screen, press the floor and your hero walks there.',
+  'Monsters drop ore now, elites leave a core, and some dungeons pay in them. Once a dive is over, open your bag, pick anything you own and temper it there, up to temper 4. You can see the difference on your hero at once. Copies still raise a piece up to 3, and melt into ore after that.',
   'The whole Crypt is built now. Every part of the zone has something of its own, from an ossuary to a flooded stair, so you can tell where you are. The dungeon under it is darker, and going down no longer makes you wait. Fires still show the way out from anywhere.',
   'Try the zone with a partner, from the title screen. There are twice as many monsters and tougher elites. When one of you falls, the other has twenty seconds to save them by fighting, from anywhere. Too late costs one of three shared lives and a few seconds out of the fight. Sliders under Partner change all of it.',
   'A blow now only stops whoever is in it. The rest of the crowd keeps coming, alone or with a partner.',

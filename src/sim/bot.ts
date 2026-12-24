@@ -1,5 +1,5 @@
 import { type Exit, isEndless, isOpen } from './area.ts'
-import { specOf, threatens } from './foes.ts'
+import { middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
@@ -19,14 +19,18 @@ export function makeDodge(s: { rng: number }, skill: () => number) {
   const judged = new Map<number, boolean>()
   return (h: Hero, foes: Foe[], input: Input): Input | null => {
     for (const f of foes) {
-      if (f.action.kind !== 'windup') { judged.delete(f.id); continue }
-      if (!threatens(f, h, 0.6) || f.action.t < specOf(f).windup * 0.6) continue
+      const lane = specOf(f).warn === 'lane'
+      // A charge is not over when it sets off, so nobody steps back in front of one.
+      const charging = lane && f.action.kind === 'strike'
+      if (f.action.kind !== 'windup' && !charging) { judged.delete(f.id); continue }
+      if (!threatens(f, h, 0.6) || (!charging && f.action.t < specOf(f).windup * 0.6)) continue
       if (!judged.has(f.id)) judged.set(f.id, random(s) < skill())
       if (!judged.get(f.id)) continue
-      const away: Vec = { x: h.x - f.x, z: h.z - f.z }
+      const from = middleOf(f)
+      const away: Vec = { x: h.x - from.x, z: h.z - from.z }
       const l = Math.hypot(away.x, away.z) || 1
       // Backs away from most things, but steps out of the side of a lane.
-      const back = specOf(f).warn === 'lane' ? 0 : 1
+      const back = lane ? 0 : 1
       const left = Math.sin(f.facing) * away.z - Math.cos(f.facing) * away.x
       const side = back ? 0.5 : left > 0 ? -1 : 1
       return { ...input, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
@@ -97,7 +101,11 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const left = groups.some(({ kind }) => kind !== 'clear')
     if (dare && run.pit?.now.kind === 'open' && ((h.hp >= BOLD && walk(area, area.pit!, h) < 14) || !left)) return area.pit!
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
-    const next = near(wanted.filter((i) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'), (i) => area.groups[i].at)
+    const up = (i: number) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'
+    // A boss comes after the crowd it waits behind, and both come after everyone else, because the fight may end in the open way out.
+    const last = wanted.flatMap((i) => area.groups[i].after ?? []).concat(wanted.filter((i) => area.groups[i].after !== undefined))
+    const first = wanted.filter((i) => up(i) && !last.includes(i))
+    const next = near(first, (i) => area.groups[i].at) ?? last.find((i) => up(i)) ?? null
     if (next !== null) return run.foes.filter((f) => f.group === next).sort((a, b) => dist(a, h) - dist(b, h))[0] ?? area.groups[next].at
     const open = area.exits.filter((e) => isOpen(run, e))
     if (!chosen || !open.includes(chosen)) chosen = open[Math.floor(random(s) * open.length)]

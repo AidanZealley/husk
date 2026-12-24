@@ -1,6 +1,6 @@
 import { isOpen } from './area.ts'
 import { FAINT, makeDodge, makeLastOut, still } from './bot.ts'
-import { FOES, specOf } from './foes.ts'
+import { specOf } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random } from './math.ts'
 import { type Foe, type Input, nearest, type Run, stands } from './run.ts'
@@ -62,7 +62,7 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE
       // Leaves its friend whatever they already have their hands on, and stays with what it has begun.
-      const cost = (f: Foe) => dist(f, h) + (f.quarry === friend && dist(f, pal) < 3 ? 3 : 0) - (f === mark ? 1.5 : 0) - (FOES[f.kind].warn === 'aim' ? 2 : 0)
+      const cost = (f: Foe) => dist(f, h) + (f.quarry === friend && dist(f, pal) < 3 ? 3 : 0) - (f === mark ? 1.5 : 0) - (specOf(f).warn === 'aim' ? 2 : 0)
       mark = foes.filter((f) => f.hp > 0 && (alone || dist(f, pal) < LEASH) && sees(area, f, h)).reduce<Foe | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null)
     }
     if (mark) {

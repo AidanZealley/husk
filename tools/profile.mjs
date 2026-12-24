@@ -1,7 +1,8 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [seed=123]
+// Usage: pnpm run profile [arena|rooms|delve|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `partner` plays either or the rooms with a partner and double the monsters.
+// `boss` starts any of them in front of the Doorkeeper, and measures that fight.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
@@ -17,6 +18,7 @@ const empty = words.includes('empty')
 const top = words.includes('top')
 const partner = words.includes('partner')
 const seed = words.find((w) => w.startsWith('seed='))?.slice(5) ?? 1
+const boss = words.includes('boss')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const motion = words.find((w) => w.startsWith('motion='))?.slice(7) ?? 'now' // while how the hero moves is on trial
@@ -34,7 +36,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, dives, rows, empty, motion, partner }) => {
+  await page.addInitScript(({ arena, dives, rows, empty, motion, partner, boss }) => {
     localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, motion }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
@@ -62,7 +64,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
         await husk.dive(arena, 1, false, partner)
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
-        for (let i = 0; i < 400 && awake() < (partner ? 48 : 24); i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); await c.play(1) }
+        for (let i = 0; i < 400 && awake() < (boss ? 1 : partner ? 48 : 24); i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); await c.play(1) }
       } else {
         husk.autoplay(1)
         husk.run().groups[0].wave = 9
@@ -77,8 +79,8 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, dives: DIVES.includes(arena), rows, empty, motion, partner })
-  await page.goto(`http://localhost:${server.address().port}/?seed=${seed}`)
+  }, { arena, dives: DIVES.includes(arena), rows, empty, motion, partner, boss })
+  await page.goto(`http://localhost:${server.address().port}/?seed=${seed}${boss ? '&boss' : ''}`)
   await page.waitForFunction('window.husk')
   if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)
   // The title plays in the crypt, so the grey world is loaded here, as when its button is pressed. That is not play.
@@ -138,7 +140,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.links = bench.links - before
     return c
   })
-  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}${partner ? ' partner' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links}${loading ? `, on loading: ${loading}` : ''} | ${t.foes} foes`)
+  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}${partner ? ' partner' : ''}${boss ? ' boss' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links}${loading ? `, on loading: ${loading}` : ''} | ${t.foes} foes`)
 
   if (top) {
     const cdp = await page.context().newCDPSession(page)

@@ -23,7 +23,7 @@ function open(plan: Plan, { x, z }: Vec, metres: number) {
   for (let a = 0; a < 48; a++) for (let r = 0; r <= metres; r += 0.25) if (plan.solid[cellAt(plan, { x: x + Math.sin((a * Math.PI) / 24) * r, z: z + Math.cos((a * Math.PI) / 24) * r })] !== false) return false
   return true
 }
-const waves = (a: Area) => a.groups.map((g) => JSON.stringify([g.part, g.waves])).sort()
+const waves = (a: Area) => a.groups.map((g) => JSON.stringify([g.part, g.waves, a.groups[g.after ?? -1]?.waves])).sort()
 
 export function checkZone(seed: number, drawn = zoneFrom(seed)) {
   const { zone, tries } = drawn
@@ -37,8 +37,10 @@ export function checkZone(seed: number, drawn = zoneFrom(seed)) {
   assert.deepEqual(waves(zone), waves(ZONE))
   assert.deepEqual(zone.exits[0].needs.map((n) => zone.groups[n].part), ZONE.exits[0].needs.map((n) => ZONE.groups[n].part))
   assert.deepEqual([zone.finds.length, zone.orbs.length > 9], [ZONE.finds.length, true])
-  const hall = zone.groups.findLast((g) => g.part === 'doorkeeper' && open(plan, g.at, 5))
-  assert.ok(hall, 'the hall before the way out has 10 m of open floor')
+  // The boss stands before the way out, wakes once his crowd is beaten, and has to fall. They fight in the middle of his hall.
+  const boss = zone.groups.findIndex((g) => g.after !== undefined)
+  assert.ok(open(plan, zone.groups[zone.groups[boss].after!].at, 5), 'the boss has 10 m of open floor')
+  assert.ok(zone.exits[0].needs.includes(boss) && dist(zone.groups[boss].at, zone.exits[0].at) < 6, 'the boss keeps the way out')
 }
 
 export function checkDungeon(seed: number) {

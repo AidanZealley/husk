@@ -89,7 +89,7 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Run (area, hero, enemies, projectiles, what lies on the floor, the fight going on, the way down, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
-| Profile (temper of everything kept, the bag, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
+| Profile (temper of everything kept, the bag, ore and cores, what the trader deals from, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
 | Classes (how each kind of weapon and gun fights) | Files in the repo: `src/sim/weapons.ts` | Sim, animation, sound |
 | Weapons and guns (name, class, paints, glow, shape) | Files in the repo: `src/render/arms/` | Renderer, interface |
 | Arms (which weapon and which gun the hero carries) | Nobody: `equipped` works it out from the Profile | Renderer, and `classesOf`, which gives the sim its loadout |
@@ -106,7 +106,7 @@ Must always hold:
 1. Same seed and same inputs give the same run.
 2. The simulation never imports rendering, sound or browser code.
 3. A pickup or room clear is one Profile event, saved as one write, so an item can never be half-owned or duplicated.
-4. Game state is one explicit value: `title`, `camp`, `diving`, `dead`. Not a set of flags.
+4. Which screen is open is one explicit value, `mode` in `main.ts`. Not a set of flags. Being home is not one of them: it means the profile has no dive in progress.
 5. The simulation never hears of a particular weapon, only of its class. The loadout is always worked out from the arms, never picked or saved.
 6. A look never names a weapon. A set may name arms that suit it, which is only a suggestion.
 7. Only one tab may play a save at a time, enforced with the browser's Web Locks.
@@ -117,8 +117,9 @@ Problem class: durable state with one writer. Pattern: a pure reducer, with a sn
 
 - **Where the hero is, is one value** (`Where` in `src/sim/dive.ts`): on the way down, or in a dungeon together with the place it leads back up to. How an area was left (`Kept`) is a small record: groups beaten, what lies on the floor, where the hero stood. Coming back up and opening the page both make the area again from it.
 - **A find is on the floor or in the profile, never both and never neither.** Its id comes from the dive's seed, so taking it twice changes nothing, and a dive opened again leaves out what was already taken.
-- **Everything kept counts at once.** Keeping a copy raises temper by one, up to 5. A find that is already tempered counts as that many copies. Showing a set is only looks. One whole set lends its gift.
+- **Everything kept counts at once.** Keeping a copy raises temper by one, up to 3, and after that a copy melts into 10 ore. A find that is already tempered counts as that many copies. Showing a set is only looks. One whole set lends its gift.
 - **Worked out when asked, never stored:** might, armour, which sets are whole, and the hero's look, arms and strength. The numbers are one table in `src/profile/items.ts`.
+- **Paying and getting are one event.** `temper` and `buy` check the cost, pay it and hand over in the same step, and are refused during a dive. The trader's offers are worked out from a seed, and never stored. The model is in [docs/camps.md](docs/camps.md).
 - **Might** will open deeper dives. It never limits what can be shown or held. Nothing asks for it yet.
 - **A tab without the lock has no profile at all**, so it cannot hold a stale one. It waits, and loads the save when the first tab closes.
 - **Storage full:** play goes on, the last good save stays, and the next change writes everything again. The page says so.
@@ -142,7 +143,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 ## Order
 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
-2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). Challenge dungeons, ore and the doorkeeper are not.*
+2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). So is the doorkeeper: [docs/doorkeeper.md](docs/doorkeeper.md). Ore is not.*
 3. **Abilities.** The first spells, which bring in staffs, then the first two skills of each school.
 4. **The Crypt as a region:** its camp, generated floors and one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.

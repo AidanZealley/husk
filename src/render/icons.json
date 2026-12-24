@@ -30,8 +30,10 @@
   "gun/old": 27,
   "gun/scent": 28,
   "gun/firedrake": 29,
-  "gun/spur": 30
+  "gun/spur": 30,
+  "ore": 31,
+  "cores": 32
  },
  "columns": 8,
- "rows": 4
+ "rows": 5
 }
