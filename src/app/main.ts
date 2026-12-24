@@ -1,5 +1,5 @@
 import '@fontsource/jersey-10/latin.css'
-import { BUILT, type BuiltId, modelOf, outfit } from '../render/gear'
+import { BUILT, type BuiltId, entry, modelOf, outfit } from '../render/gear'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { type Level, TEMPER } from '../render/temper'
@@ -191,5 +191,13 @@ if (!location.search.includes('film')) requestAnimationFrame(frame)
 // An open tab learns about new builds without interrupting play.
 setInterval(async () => { if (await stale()) ui.update() }, 60_000)
 
+/** The nearest built sets below and above one on its path, for tools/block.mjs. */
+function ladder(id: BuiltId) {
+  const rung = entry(id).rung
+  const path = BUILT.filter((k) => entry(k).rung?.path === rung?.path).sort((a, b) => entry(a).rung!.tier - entry(b).rung!.tier)
+  const i = path.indexOf(id)
+  return rung ? [path[i - 1], path[i + 1]] : []
+}
+
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { temper: TEMPER, model: modelOf, run: () => run, film, exhibit, sets: BUILT, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { temper: TEMPER, model: modelOf, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

@@ -32,7 +32,7 @@ const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null
 
 export const CATALOGUE = {
   leather: iron(1, 'Leather', 'blade', 'sidearm', 'Boiled leather over rolled linen sleeves.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
-  bellows: iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }),
+  hound: iron(2, 'Hound', 'hammer', 'rifle', "A war dog's snout and collar, and iron on one side only.", { weaponName: 'Kennel maul', offhandName: 'Long scent', draft: true }),
   drake: iron(3, 'Drake', 'polearm', 'launcher', 'The first horns and scales of a young dragon.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
@@ -55,6 +55,8 @@ export const CATALOGUE = {
   pendulum: edge(6, 'Pendulum', 'polearm', 'catalyst', 'Blades hung from a high yoke, swinging half a beat behind you.'),
   paradox: edge(7, 'Paradox', 'blade', 'sidearm', 'A plated saint on one side and a figure of pure light on the other.', { weaponName: 'Both edges', offhandName: 'The counterpart', draft: true }),
 
+  /** Its place on the ladder went to Hound. */
+  bellows: { ...iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }), rung: null },
   cinder: earlier('Cinder', 'A furnace knight with fire behind every grate.'),
   reliquary: earlier('Reliquary', 'A walking shrine of spires and cold blue light.'),
   verdant: earlier('Verdant', 'Old armour the forest has taken back.'),

@@ -4,7 +4,7 @@ import { forge } from './forge'
 import { type GearSet, LIMBS, SIDES } from './kit'
 
 export const leather: GearSet = {
-  colors: { body: '#342822', trim: '#884526', edge: '#b08a51', alloy: '#898688', bone: '#cc8a63', cloth: '#c5af89', glass: '#38201b', spark: '#733c2b', glow: '#ffc57b' },
+  colors: { body: '#342822', trim: '#884526', edge: '#b08a51', alloy: '#898688', bone: '#cc8a63', cloth: '#c5af89', glass: '#38201b', spark: '#733c2b', glow: '#ffc57b', aura: '#38e0d0' },
   finish: { trim: 'matte', glass: 'matte', spark: 'matte' },
   helm({ head }, p) {
     const { loft, sweep } = forge(head)

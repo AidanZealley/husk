@@ -5,7 +5,7 @@ import { type GearSet, LIMBS, SIDES } from './kit'
 
 /** A young dragon. The mantle is still a row of scales and the horns have only a single bend. */
 export const drake: GearSet = {
-  colors: { body: '#211521', trim: '#821d32', edge: '#efb05f', alloy: '#501428', cloth: '#450f25', bone: '#100e19', glow: '#f07742' },
+  colors: { body: '#211521', trim: '#821d32', edge: '#efb05f', alloy: '#501428', cloth: '#450f25', bone: '#100e19', glow: '#f07742', aura: '#b8f4ff' },
   helm({ head }, p) {
     const { loft, sweep } = forge(head, { origin: [0, 18, 25] })
     loft(p.bone, [[-122, 58, 76, 16], [-52, 98, 119], [54, 101, 128], [118, 47, 61]])

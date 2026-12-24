@@ -48,7 +48,7 @@ Each step must change the outline, not only the colour, and **bulk grows with it
 
 ## The sets
 
-**Under review.** These were written before the change of look above. Bellows, Stormglass and Paradox exist as drafts, and no more will be built until the new look is agreed.
+**Under review.** These were written before the change of look above. Bellows, Stormglass and Paradox exist as drafts, and no more of these will be built. Bellows has left the ladder, because Hound has its place.
 
 ### Proposed knight path
 

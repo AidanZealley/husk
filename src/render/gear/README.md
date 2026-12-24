@@ -62,3 +62,7 @@ The pose sheets report a missed second grip. Check all three weapons because a p
 [Shared fittings](fittings.ts) take paints and dimensions. Start a new set with the belt, boots and bracers that fit it. Leave a fitting out if its shape would get in the way. Keep the face in Leather's helm slot so changing helmets also takes off the hair.
 
 After a build, `pnpm gear /tmp crypt knight rough` draws the first sets at a common scale, with separate views of the weapons and 540-row game crops. Use `knight fast` for a Wyrm turnaround and `knight motion` for side, front and back action views.
+
+`pnpm gear /tmp crypt block hound` does the same for any one set: four sides, its arms alone, in play at 540 rows, and between its neighbours on the ladder. Start a new set there.
+
+- **Give a `scale` enough crown to wrap.** It is a shallow leaf, so on a limb a small crown leaves the edges floating, which only shows from the side. Hound's knee is 66 half-wide with a crown of 74.
