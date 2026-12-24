@@ -80,7 +80,7 @@ else if (words[0] === 'sheet') {
     ['The first big crowd, by the way down', { at: [34, 33], set: 'drake', clear: [0, 1, 2], seed: 3 }, () => tour.thick(8)],
     ['The broken engine, on the safer side', { at: [8, 34], set: 'leather', clear: 'all' }, () => 0],
     ['The flooded stair, beyond it', { at: [6, 46], set: 'leather', clear: 'all' }, () => 0],
-    ['The chapel, where the ways part, with its crowd', { at: [27, 13], set: 'hound', clear: but(11), seed: 4 }, () => tour.thick(7)],
+    ['The chapel, where the ways part, with its crowd', { at: [27, 11], set: 'hound', clear: but(11), seed: 3 }, () => tour.thick(4)],
     ['The hard side, an ossuary too', { at: [50, 7], set: 'leather', clear: 'all' }, () => 0],
     ['The dead end. Candles and moonlight mean a find', { at: [52, 21], set: 'leather', clear: 'all' }, () => 0],
     ['The hall before the Doorkeeper. The ring is all open floor', { at: [7, 8], set: 'leather', clear: 'all' }, () => 0],
