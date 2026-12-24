@@ -11,6 +11,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Layout
 
 - `src/sim/` is the whole game with no browser or rendering code. `step()` is the only writer of a run. `step.ts` has the hero and shots, `horde.ts` how enemies think and arrive, `foes.ts` their numbers (ask `specOf(foe)`, because an elite's differ from its kind's), and `harm.ts` everything that takes health. Randomness comes from `random(run)`, never `Math.random()`.
+- A run has a list of `heroes`, and `step(run, inputs, tune)` takes one input for each. Nothing in `src/sim/` may ask how many there are or which is the player: that is `ME` in `main.ts`. `partner.ts` is the bot that fights beside them, and only gives inputs. A hit pause belongs to a body (`held`), never to the run. The model, and what a network would trip over, is in `docs/partner.md`.
 - Every place is an `Area` (`src/sim/area.ts`): walls, groups of enemies, exits, finds. The endless arenas, the rooms and the open zone are all areas, and `moveGroups` in `horde.ts` is the only thing that wakes a group or sends its waves. `places.ts` draws the rooms and the zone as text, one character to a 1.5 m cell, so change a layout there and nowhere else. `dive.ts` strings areas together: each area is a run of its own, and only what `Dive` holds carries over. `dungeon.ts` is the one table of challenge dungeons: who is in each room and what the prize can be.
 - `dive.where` says where the hero is, and `kept` in it how a place was left. `enter` makes the run again from that, both for coming back up and for opening the page, so anything new that must survive either goes in `Kept`. The model is in `docs/first-dive.md`.
 - `space.ts` answers what walls block: moving, seeing and finding a way round. Low walls block feet and shots exactly as tall ones do.
@@ -79,6 +80,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
 - `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
+- `pnpm pace partner` plays dives for two, and `pnpm pace alone` fells the player in big crowds and reports how often the partner lasts until they are up.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
 - `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
 - `smoke`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
