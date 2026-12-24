@@ -268,6 +268,7 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
 /** Brings in one enemy, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
 function spawn(run: Run, kind: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
   const spec = specOf({ kind, elite })
+  const full = healthOf({ kind, elite }, tune)
   const { area } = run
   const { at, room }: Group = area.groups[group]
   const still = run.groups[group].kind === 'asleep'
@@ -289,7 +290,7 @@ function spawn(run: Run, kind: FoeKind, group: number, pack: number, tune: Tune,
       contain(p, spec.size, area)
     }
     run.foes.push({
-      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: healthOf({ kind, elite }, tune), flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
+      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
       wait: 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
     })
     if (!still) emit(run, { type: 'rise', ...p })

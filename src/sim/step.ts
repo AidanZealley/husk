@@ -1,4 +1,4 @@
-import { FOES, healthOf, specOf } from './foes.ts'
+import { FOES, specOf } from './foes.ts'
 import { clearSpace, hurtFoe, hurtHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
@@ -302,7 +302,7 @@ function moveShots(run: Run, tune: Tune) {
         const gun = GUNS[s.from]
         s.hit?.push(f.id)
         if ((s.hit?.length ?? 0) > gun.pierce) s.life = 0
-        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', shotPower(run, f, tune, s.by), s.by)
+        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', shotPower(run, f, s.by), s.by)
       }
     }
   }
@@ -323,13 +323,13 @@ function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune
   emit(run, { type: 'blast', hero, x: at.x, z: at.z, size: blast })
   for (const f of [...run.foes])
     if (f.action.kind !== 'rise' && dist(f, at) < blast + specOf(f).size)
-      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', shotPower(run, f, tune, hero), hero)
+      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', shotPower(run, f, hero), hero)
 }
 
 /** What the gear of whoever fired multiplies a shot at this enemy by. */
-function shotPower(run: Run, f: Foe, tune: Tune, hero = 0) {
+function shotPower(run: Run, f: Foe, hero = 0) {
   const { gun, gunOnHurt } = run.heroes[hero].strength
-  return gun * (f.hp < healthOf(f, tune) ? gunOnHurt : 1)
+  return gun * (f.hp < f.full ? gunOnHurt : 1)
 }
 
 function collectOrbs(run: Run, tune: Tune) {

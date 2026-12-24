@@ -231,7 +231,7 @@ function left({ seed, skill, elites }) {
   if (elites) return ELITE_KINDS.map((kind) => {
     const run = join(newRun(ARENAS.crypt, seed, tune), tune)
     run.groups = [{ kind: 'awake', wave: 99 }]
-    run.foes = [{ id: 1, group: 0, kind, elite: true, x: 0, z: -5, vx: 0, vz: 0, facing: 0, hp: healthOf({ kind, elite: true }, tune), flash: 0, held: 0, quarry: 1, wait: 1, phase: 0, action: { kind: 'move', t: 0 } }]
+    run.foes = [{ id: 1, group: 0, kind, elite: true, x: 0, z: -5, vx: 0, vz: 0, facing: 0, hp: healthOf({ kind, elite: true }, tune), full: healthOf({ kind, elite: true }, tune), flash: 0, held: 0, quarry: 1, wait: 1, phase: 0, action: { kind: 'move', t: 0 } }]
     Object.assign(run.heroes[0], { x: 6, z: 4 })
     Object.assign(run.heroes[1], { x: -4, z: -4 })
     return { kind, ...fell(run, 0, 'fights', seed, skill, tune, strength) }

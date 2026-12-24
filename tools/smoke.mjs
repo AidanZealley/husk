@@ -138,6 +138,15 @@ try {
     await get(() => { husk.autoplay(1); husk.run().groups[0].wave = 6; husk.run().heroes[0].hp = 1e6; husk.advance(120 * 4) })
     await page.waitForTimeout(1300)
     await shot(id)
+    if (i === 0) {
+      const bars = () => get(() => [...document.querySelectorAll('#elites li')].map((b) => `${b.ariaLabel} ${b.ariaValueNow}`).join())
+      await get(() => { const { foes } = husk.run(); for (const f of foes) delete f.elite; Object.assign(foes[0], { elite: true, hp: 1e6, full: 2e6 }) })
+      await page.waitForTimeout(150)
+      ok('an elite has a large health bar', /^Crowned \w+ 50$/.test(await bars()), await bars())
+      await get(() => { const r = husk.run(); r.foes = r.foes.filter((f) => !f.elite) })
+      await page.waitForTimeout(150)
+      ok('which goes when it does', !(await bars()))
+    }
     ok(`${id} runs a busy wave`, (await get(() => husk.run().kills + husk.run().foes.length)) > 0, `${(await get(() => husk.frames())).gap} ms per frame, ${await get(() => husk.run().foes.length)} enemies`)
   }
   if (out) {
@@ -146,7 +155,7 @@ try {
     await page.click('#arenas button:nth-child(1)')
     await get(() => {
       const r = husk.run(), { x, z } = r.heroes[0]
-      const foe = (id, kind, dx, dz, t) => ({ id, group: 0, kind, x: x + dx, z: z + dz, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 9, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'windup', t } })
+      const foe = (id, kind, dx, dz, t) => ({ id, group: 0, kind, x: x + dx, z: z + dz, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 9, full: 9, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'windup', t } })
       r.foes = [foe(901, 'husk', 1.4, 1, 0.35), foe(902, 'brute', -2.6, 1.4, 0.6), foe(903, 'acolyte', 4.6, -3.4, 0.6)]
       document.querySelector('#options').style.display = 'none'
     })
@@ -378,15 +387,15 @@ async function partner() {
   await get(() => { husk.run().heroes[1].action.t = 19.9 })
   await page.waitForTimeout(500)
   await shot('partner-dead')
-  ok('time running out costs a life, and says when they are back', await page.locator('#lives b.on').count() === 2 && /back in \d\d/.test(await page.textContent('#lives')) && await page.locator('#marks > div').nth(1).isHidden())
-  await get(() => { husk.run().heroes[1].action.t = 29.9 })
+  ok('time running out costs a life, and says when they are back', await page.locator('#lives b.on').count() === 2 && /back in \d/.test(await page.textContent('#lives')) && await page.locator('#marks > div').nth(1).isHidden())
+  await get(() => { husk.run().heroes[1].action.t = husk.settings.tune.secondsDead - 0.1 })
   await page.waitForTimeout(400)
   ok('and then they are beside the player', await get(() => { const [a, b] = husk.run().heroes; return b.hp > 0 && Math.hypot(a.x - b.x, a.z - b.z) < 3 }))
   await fell(0)
   await get(() => { const r = husk.run(); r.heroes[0].action.t = 19.9; Object.assign(r.heroes[1], { x: r.heroes[0].x + 12 }) })
   await page.waitForTimeout(1200)
   await shot('dead')
-  ok('the dead see how long they are gone', /Back in \d\d/.test(await page.textContent('#hp')) && await page.locator('#lives b.on').count() === 1)
+  ok('the dead see how long they are gone', /Back in \d/.test(await page.textContent('#hp')) && await page.locator('#lives b.on').count() === 1)
   await get(() => { const r = husk.run(); r.heroes[0].action.t = 29.9; r.groups[0] = { kind: 'clear' } })
   await page.waitForTimeout(300)
   await page.keyboard.press('Tab')

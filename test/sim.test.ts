@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { arena as hall, type Hall, type Roster } from '../src/sim/area.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
-import { FOES } from '../src/sim/foes.ts'
+import { FOES, specOf } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
-import { type GunId, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
+import { type GunId, GUNS, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
 import { botRun, waveOf } from './bots.ts'
 
 const tune = defaultTune()
@@ -18,7 +18,7 @@ const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: n
 
 function duel(kind: FoeKind, x = 5): Run {
   const run = newRun(arena, 1, tune)
-  run.foes = [{ id: 99, group: 0, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
+  run.foes = [{ id: 99, group: 0, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
   return run
 }
 function play(run: Run, seconds: number, input: (i: number) => Input = () => idle()) {
@@ -273,4 +273,12 @@ test('a shell comes down exactly where the mark said it would, near, far and aga
     assert.ok(booms.length > 0)
     for (const b of booms) assert.ok(dist(b, said) < 0.15, `${dist(b, said)} off`)
   }
+})
+
+test('every enemy knows the health it came with, and two pistol shots or one piercing one break a husk', () => {
+  const run = newRun(arena, 1, tune)
+  for (let i = 0; i < 900; i++) step(run, [idle()], tune)
+  assert.ok(run.foes.length > 3)
+  for (const f of run.foes) assert.equal(f.full, specOf(f).hp)
+  assert.ok(GUNS.pistol.damage * 2 >= FOES.husk.hp && GUNS.piercer.damage >= FOES.husk.hp)
 })

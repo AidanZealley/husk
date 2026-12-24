@@ -74,6 +74,8 @@ export type Foe = Vec & {
   vz: number
   facing: number
   hp: number
+  /** The health it came with. */
+  full: number
   flash: number
   /** Seconds of hit pause left for this enemy alone. */
   held: number

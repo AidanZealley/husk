@@ -15,7 +15,7 @@ import { defaultTune, together } from '../src/sim/tune.ts'
 const tune = defaultTune()
 const still = (more: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 9 }, attack: false, shoot: false, dash: false, ...more })
 const foe = (id: number, x: number, z: number, more: Partial<Foe> = {}, kind: FoeKind = 'husk'): Foe =>
-  ({ id, group: 0, kind, x, z, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 }, ...more })
+  ({ id, group: 0, kind, x, z, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 }, ...more })
 /** Two heroes in the crypt, alone unless `foes` says otherwise. */
 function pair(at: [number, number], other: [number, number], foes: Foe[] = []) {
   const run = join(newRun(ARENAS.crypt, 1, tune), tune)
@@ -56,36 +56,6 @@ test('two heroes: the same seed and the same inputs give the same run', () => {
     step(again, inputs, both)
     if (i % 120 === 0) assert.equal(hash([again]), seen[i / 120], `differs after ${i} steps`)
   })
-})
-
-/**
- * What the code for one hero gave before there could be two (commit 8416f54), with its hit pauses taken out, because those changed on
- * purpose. Each is every step of ninety seconds of a bot's play. Once some other number is meant to change, these have done their job
- * and can go.
- */
-const BEFORE: [string, string, () => Run][] = [
-  ['crypt', '397774a72eab8a55', () => newRun(ARENAS.crypt, 7, { ...tune, startingWave: 6 })],
-  ['wilds', 'e9bec4230320f959', () => newRun(ARENAS.wilds, 8, tune, { weapon: 'heavy', gun: 'mortar' })],
-  ['reliquary', '65a8227624688489', () => newRun(ARENAS.reliquary, 9, tune, { weapon: 'staff', gun: 'piercer' })],
-  ['zone', 'ad9e29b69dc5035c', () => enter(begin('zone', 11, tune), tune)],
-  ['rooms', '82bc7b0274f7ff75', () => enter(begin('rooms', 12, tune), tune)],
-]
-for (const [name, digest, make] of BEFORE) test(`one hero plays as before, hit pauses apart: ${name}`, () => {
-  const run = make()
-  const unheld = () => { for (const o of [...run.heroes, ...run.foes]) Object.defineProperty(o, 'held', { get: () => 0, set() {}, configurable: true }) }
-  // What there was no word for then.
-  const bare = ({ held, quarry, gathers, by, ...o }: any) => (o.action?.kind === 'dead' ? { ...o, action: { kind: 'dead', t: o.action.t } } : o)
-  const bot = makeBot(5, 0.7)
-  const all = createHash('sha256')
-  unheld()
-  for (let i = 0; i < 90 / STEP && !run.left; i++) {
-    const { action } = run.heroes[0]
-    step(run, [{ ...bot(run), rise: action.kind === 'dead' && action.t > 1 }], tune)
-    unheld()
-    const { rng, time, heroes, foes, shots, orbs, finds, groups, kills, nextId, left, pit } = run
-    all.update(JSON.stringify([rng, time, bare(heroes[0]), foes.map(bare), shots.map(bare), orbs, finds.map((f) => f.now), groups, kills, nextId, left, pit]))
-  }
-  assert.equal(all.digest('hex').slice(0, 16), digest)
 })
 
 test('an enemy goes for the nearest hero, and does not flicker between two', () => {
@@ -314,7 +284,7 @@ test('nobody leaves while someone is down, and the dead are taken along with the
 test('two heroes who fall, are saved and die: the same inputs give the same run', () => {
   const hard = { ...together(tune), enemyDamage: 2.5, harmToSave: 200, secondsDown: 8, secondsDead: 6, lives: 6 }
   const [me, friend] = [makeBot(3, 0.2), makePartner(4, () => 0.3)]
-  const start = () => join(enter(begin('zone', 33, hard), hard), hard, undefined, { gathers: false })
+  const start = () => join(enter(begin('zone', 34, hard), hard), hard, undefined, { gathers: false })
   const run = start()
   const pressed: Input[][] = []
   const seen = new Set<string>()

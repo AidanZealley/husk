@@ -39,7 +39,7 @@ type Opts = {
   vertexHead?: string
   fragmentHead?: string
   normal?: string
-  /** Written to alpha for the pipeline: leaves and grass opt out of outlines with 0, and a hero gets their own with `uMark`. */
+  /** Written to alpha for the pipeline: leaves and grass opt out of outlines with 0, a hero gets their own with `uMark`, and health bars are shown in exactly their own colours with -1. */
   outline?: false | 'hero'
   double?: boolean
 }

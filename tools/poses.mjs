@@ -126,13 +126,13 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
       if (name === 'shoot') { husk.film(fire, 1 / 120); shoot(row, [gun.fires * 0.6, gun.fires + 0.04, 0.3, 0.42, 0.55, 0.7, 0.9, 1.3].map((t) => t * total), go, me) }
       if (name === 'strafe') { husk.film({ ...fire, move: { x: -dz, z: dx } }, 0.3); shoot(row, even(0.06), { ...fire, move: { x: -dz, z: dx } }, me) }
       if (name === 'volley') {
-        r.foes = [3.2, 4.2, 4.9].map((ahead, i) => ({ id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * (i - 1) * 0.5, z: hero.z + dz * ahead + dx * (i - 1) * 0.5, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 3, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i, action: { kind: 'daze', t: 0, time: 9 } }))
+        r.foes = [3.2, 4.2, 4.9].map((ahead, i) => ({ id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * (i - 1) * 0.5, z: hero.z + dz * ahead + dx * (i - 1) * 0.5, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 3, full: 3, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i, action: { kind: 'daze', t: 0, time: 9 } }))
         shoot(row, even(gun.blast ? 0.12 : total * 0.6), { ...fire, aim: { x: hero.x + dx * 4.2, z: hero.z + dz * 4.2 } }, () => husk.spot(hero.x + dx * 2.2, hero.z + dz * 2.2))
       }
       if (name === 'fight') {
         // Tough enemies, so every blow of the chain has something to land on and its hit-stop shows.
         const foe = (i, ahead, side) => ({
-          id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * side, z: hero.z + dz * ahead + dx * side, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 5, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i, action: { kind: 'move', t: 0 },
+          id: 900 + i, kind: 'husk', x: hero.x + dx * ahead - dz * side, z: hero.z + dz * ahead + dx * side, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: 5, full: 5, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i, action: { kind: 'move', t: 0 },
         })
         r.foes = [foe(0, 2.3, 0), foe(1, 1.9, 1.4), foe(2, 1.9, -1.4)]
         attack(0)
@@ -148,7 +148,7 @@ function film({ set, names, WEAPONS, GUNS, specs }) {
     const away = what === 'walk' ? 6 : what === 'attack' ? Math.min(4.5, spec.range * 0.92) : what === 'rise' || what === 'daze' ? 6 : 1.9
     husk.film(go, 0.3)
     const foe = {
-      id: 900, kind, elite: crowned || undefined, x: hero.x + dx * away, z: hero.z + dz * away, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: kill ? 0.1 : 1e6, flash: 0,
+      id: 900, kind, elite: crowned || undefined, x: hero.x + dx * away, z: hero.z + dz * away, vx: 0, vz: 0, facing: Math.atan2(-dx, -dz), hp: kill ? 0.1 : 1e6, full: kill ? 0.1 : 1e6, flash: 0,
       wait: what === 'attack' ? 0 : 1e9, phase: 1, action: { kind: what === 'rise' || what === 'daze' ? what : kill && spec.guard ? 'daze' : 'move', t: 0, time: 9 },
     }
     r.foes = [foe]

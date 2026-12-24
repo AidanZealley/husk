@@ -3,7 +3,7 @@ import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
-import { type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
+import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type Feel, GUNS } from '../sim/weapons'
 import { kindOf, nameOf } from '../profile/items'
@@ -12,6 +12,10 @@ import { icon, newsOf, plainly } from './bag'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
+
+const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir' }
+/** More than this at once would bury the fight. */
+const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
@@ -146,8 +150,31 @@ export class UI {
     card.animate([{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'none' }], { duration: 4200, easing: 'ease-out' })
   }
 
+  private bars = new Map<Foe['id'], HTMLElement>()
+  /** The health of every elite that is after the hero, across the top. Its bar goes when it does. */
+  private elites(run: Run) {
+    const now = run.foes.filter((f) => f.elite && !asleep(run, f)).slice(0, MOST_BARS)
+    for (const [id, bar] of this.bars) if (!now.some((f) => f.id === id)) { bar.remove(); this.bars.delete(id) }
+    for (const f of now) {
+      let bar = this.bars.get(f.id)
+      if (!bar) {
+        const name = `Crowned ${FOE_NAMES[f.kind]}`
+        bar = el('li', {}, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
+        bar.role = 'progressbar'
+        bar.ariaLabel = name
+        $('#elites').append(bar)
+        this.bars.set(f.id, bar)
+      }
+      const left = `${Math.ceil((f.hp / f.full) * 100)}`
+      if (bar.ariaValueNow === left) continue
+      bar.ariaValueNow = left
+      bar.style.setProperty('--left', `${left}%`)
+    }
+  }
+
   private shown = ''
   hud(run: Run, hero: Hero, tune: Tune) {
+    this.elites(run)
     const hp = Math.max(0, hero.hp / tune.health)
     const [first] = run.groups
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
