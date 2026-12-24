@@ -2,15 +2,17 @@ import type { Loadout } from '../../sim/weapons'
 import { neon } from '../materials'
 import type { Joints, Paint, Rank } from './kit'
 import { cinder } from './cinder'
+import { fathom } from './fathom'
 import { nul } from './null'
 import { reliquary } from './reliquary'
 import { starters } from './starters'
 import { verdant } from './verdant'
+import { vesper } from './vesper'
 
 export * from './kit'
 
 /** Every theme of gear. Fighting never reads this: how a weapon behaves is in `sim/weapons.ts`. */
-export const SETS = { cinder, reliquary, verdant, null: nul, ...starters }
+export const SETS = { cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters }
 
 export type SetId = keyof typeof SETS
 export const SLOTS = ['helm', 'chest', 'cloak', 'weapon', 'gun'] as const

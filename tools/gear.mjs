@@ -101,7 +101,7 @@ function sheet({ which, ids }) {
     // Six lines for each theme: common, rare and legendary up close, then the same at play size.
     size(ids.length * 6)
     // The melee weapons are held out as a blow ends, turned so they lie across the picture.
-    const out = { blade: [0.4, 0.85, 70], hammer: [0.4, 0.85, 70], polearm: [right, 0.48, 125] }
+    const out = { blade: [0.4, 0.85, 70], hammer: [0.4, 0.85, 70], polearm: [right, 0.48, 140] }
     ids.forEach((id, i) => {
       for (const rank of [0, 1, 2]) {
         const show = (col, loadout, facing, aside, doing) => {
@@ -113,7 +113,7 @@ function sheet({ which, ids }) {
           copy(i * 6 + 3 + rank, col * 320, 320, 2, [w + aside / 3, h])
         }
         Object.entries(out).forEach(([weapon, [facing, t, aside]], k) => show(k, { weapon, gun: 'sidearm' }, facing, aside, { action: { kind: 'swing', n: 0, t, hit: [] } }))
-        ;['sidearm', 'rifle', 'launcher'].forEach((gun, k) => show(k + 3, { weapon: 'blade', gun }, right, 70, { shotWait: 0.01 }))
+        ;['sidearm', 'rifle', 'launcher'].forEach((gun, k) => show(k + 3, { weapon: 'blade', gun }, right, 70, { action: { kind: 'shoot', t: 0.1, live: true } }))
         label(i * 6 + rank, `${id} ${['common', 'rare', 'legendary'][rank]}`)
       }
     })
