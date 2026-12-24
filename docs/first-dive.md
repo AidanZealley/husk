@@ -2,6 +2,8 @@
 
 Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version. Step 2, finds, is built in both, and the zone has its first challenge dungeon.
 
+The zone a player dives into is drawn from the seed now, with the same fights and finds as the hand-drawn one described here. See `docs/layouts.md`.
+
 ## What the zone gives
 
 | Where | Find |

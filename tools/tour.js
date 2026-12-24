@@ -46,10 +46,10 @@ window.tour = {
       run = enter(dive, tune, arms)
     }
     if (spent) run.pit.now = { kind: 'spent' }
-    const { exits, finds } = run.area
+    const { exits } = run.area
     const dead = (i) => (clear === 'all' ? !exits.some((e) => e.needs.includes(i)) : clear.includes(i))
     run.groups = run.groups.map((g, i) => (dead(i) ? { kind: 'clear' } : g))
-    run.finds.forEach((f, i) => { if (finds[i].after !== undefined && dead(finds[i].after)) f.now = { kind: 'taken' } })
+    run.finds.forEach((f) => { if (f.after !== undefined && dead(f.after)) f.now = { kind: 'taken' } })
     if (at) Object.assign(run.heroes[0], place(at))
     if (at && stops(run.area, run.heroes[0])) throw new Error(`Cell ${at} is wall, so the hero would see nothing from it`)
     bot = makeBot(seed, 0.95)
