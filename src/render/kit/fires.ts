@@ -1,4 +1,5 @@
 import type { Fire } from './kit.ts'
+import { front } from './parts.ts'
 import type { Survey } from './survey.ts'
 
 /**
@@ -29,8 +30,8 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
 
   const block = new Set(piers.flat())
   const usable = piers.filter((p) => p.length > 3 && !p.some((c) => taken.has(c)))
-  /** Where a brazier stands: the cell nearest the camera. */
-  const top = (p: number[]) => middle(p.at(-1)!)
+  /** Where `brazier` builds its fire. */
+  const top = (p: number[]) => front(p.map(middle))
   const add = (at: Spot) => { lit.push(at); leading.push(at) }
   const beacon = (p: number[]) => { const at = top(p); const great = dark(at, true); beacons.set(p, great ? 'great' : 'small'); add({ ...at, y: 1.8, great }) }
   const hearth = (cell: number) => { hearths.add(cell); add({ ...middle(cell), y: 0.75, great: false }) }
