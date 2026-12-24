@@ -86,7 +86,8 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
 #hp b { background: var(--ink); box-shadow: none; transition: width .5s .25s }
 #hp em { position: absolute; inset: -3px 0 auto 10px; font-style: normal; color: var(--ink) }
-#hp.down i { background: #a45cf0 }
+#hp.down i { background: var(--ink) }
+#hp.down em { left: auto; right: 10px; text-shadow: 0 0 4px #0b0814, 0 2px 0 #0b0814, 2px 0 0 #0b0814, -2px 0 0 #0b0814 }
 #hp.down b { display: none }
 /* Lives are shared, so they stand apart from the health of either. */
 #lives { margin-top: 14px; font-size: 24px; line-height: 1; text-shadow: 0 3px 0 var(--night) }

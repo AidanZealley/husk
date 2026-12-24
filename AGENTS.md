@@ -80,7 +80,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `pnpm pace [runs] [rooms|zone] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun.
 - `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
-- `pnpm pace partner` plays dives for two, and `pnpm pace alone` fells the player in big crowds and reports how often the partner lasts until they are up.
+- `pnpm pace partner` plays dives for two, and `pnpm pace alone` fells the player in big crowds and beside lone elites, and compares a partner who fights to save them with one who only stays alive.
 - `pnpm plans <folder>` draws the rooms and the zone from above. Look at it after changing a layout.
 - `pnpm saves` checks saving with two real tabs in about five seconds. It needs a build. Release runs it too.
 - `smoke`, `saves`, `profile`, `icons`, `poses`, `gear`, `plans`, `dungeon` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.

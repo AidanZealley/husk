@@ -347,7 +347,7 @@ function advance(steps: number) {
     }
     if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === ME) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
     if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === ME) ui.hurt()
-    if (e.type === 'lost' && !isOver(run)) ui.banner(`${e.hero === ME ? 'You' : 'Your partner'} died. ${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
+    if (e.type === 'lost' && !isOver(run)) ui.banner(`${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }
   if (isOver(run) && events.some((e) => e.type === 'dead' || e.type === 'lost')) {
     ui.tell('#dead', run, sum())
