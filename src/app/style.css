@@ -37,6 +37,23 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #signs .shut { color: var(--dim) }
 #signs .find { color: var(--found) }
 
+/* A way down into a dungeon. Only its button can be pressed, so it never gets in the way of a blow. */
+#pit { position: fixed; left: 0; top: 0; width: 330px; display: grid; justify-items: center; gap: 6px; padding: 10px 14px 12px; text-align: center; line-height: 1.05; background: #0b0814e0; pointer-events: none }
+#pit[hidden], [data-mode=paused] #pit { display: none }
+#pit h2 { font-size: 30px; color: var(--ink) }
+#pit .rank { display: inline-flex; gap: 5px; margin-left: 6px }
+#pit .rank b { width: 13px; height: 13px; background: #453a5c; transform: rotate(45deg) }
+#pit .rank b.on { background: var(--ink) }
+#pit .prize { color: var(--found) }
+#pit .danger { color: var(--dim) }
+#pit button { min-height: 48px; width: 100%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: linear-gradient(90deg, var(--ember) calc(var(--held) * 100%), #2a2140 0) }
+#pit button:disabled { color: var(--dim); cursor: default }
+#pit kbd { margin: 0; color: var(--gold) }
+#pit button:not(.busy) .wait, #pit button.busy .go { display: none }
+/* Below the hero, because the names of places come above. */
+#won { position: fixed; inset: auto 0 9%; --size: 112px; display: grid; justify-items: center; opacity: 0; pointer-events: none; font-size: 32px; text-shadow: 0 4px 0 var(--night); color: var(--found) }
+#won strong { font-size: 72px; font-weight: 400; line-height: 1; color: var(--ink) }
+#dead .over { font-size: 26px }
 #hud { position: fixed; left: 24px; bottom: 24px; pointer-events: none }
 #hud .open-bag { position: fixed; right: 24px; top: 20px; pointer-events: auto }
 kbd { font: inherit; color: var(--dim); margin-left: 6px }

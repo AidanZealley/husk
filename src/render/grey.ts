@@ -4,6 +4,7 @@ import { dist, type Vec } from '../sim/math'
 import type { Run } from '../sim/run'
 import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
+import { PitMark } from './pit'
 import type { World } from './worlds'
 
 /**
@@ -84,6 +85,7 @@ export const grey: World = {
     const mats = pool(additive(`void main(){ float r=max(abs(vP.x),abs(vP.z))*2.; float rim=step(.88,r); if(vI.x<.5&&rim<.5) discard;
       gl_FragColor=vec4(vec3(1.,.93,.8)*(vI.x>.5?1.5:.5), rim>.5?.9:.25+.2*sin(uTime*3.)); }`), MOST_EXITS, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
     scene.add(floor)
+    const pit = new PitMark(scene)
 
     let plan: Plan
     let blocks: boolean[] = []
@@ -117,7 +119,7 @@ export const grey: World = {
     }
 
     return {
-      unmirrored: [floor, walls, doors, mats],
+      unmirrored: [floor, walls, doors, mats, pit.group],
       tick() {},
       shift: {
         enter(next) {
@@ -166,6 +168,8 @@ export const grey: World = {
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)
+
+          pit.draw(run, !!run.area.pit && !!seen[cellAt(plan, run.area.pit)])
 
           doors.count = mats.count = 0
           for (const exit of run.area.exits) {

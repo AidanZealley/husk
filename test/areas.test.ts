@@ -6,7 +6,7 @@ import { begin, enter, onward } from '../src/sim/dive.ts'
 import { specOf } from '../src/sim/foes.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { dist, type Vec } from '../src/sim/math.ts'
-import { type DiveId, ROOMS, ZONE } from '../src/sim/places.ts'
+import { DEEP, type DiveId, ROOMS, ZONE } from '../src/sim/places.ts'
 import { type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { contain, stops, walk } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
@@ -34,6 +34,7 @@ test('every plan is walled in, and all of its floor can be reached', () => {
 })
 
 test('every door leads somewhere, and every way down ends', () => {
+  for (const rooms of Object.values(DEEP)) for (const [i, a] of rooms.entries()) assert.deepEqual(a.exits.map((e) => e.to), [rooms[i + 1]?.id ?? null])
   const ids = ROOMS.map((r) => r.id)
   for (const a of AREAS) for (const e of a.exits) assert.ok(e.to === null || ids.indexOf(e.to) > ids.indexOf(a.id), `${a.id} leads to ${e.to}`)
 })

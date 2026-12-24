@@ -286,7 +286,12 @@ export class Stage {
         this.jolt(0.03 + size * 0.05)
         this.shove(-dx, -dz, size * 0.12)
       } else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
-      else if (e.type === 'drop') { this.burst(e.x, 1, e.z, 14, FOUND, 5); this.ring(e.x, e.z, 1.8, FOUND); this.light(e.x, e.z, FOUND, 20) }
+      else if ((e.type === 'drop' || e.type === 'find') && e.prize) {
+        for (const size of [5.5, 3.4]) this.ring(e.x, e.z, size, FOUND)
+        this.burst(e.x, 0.3, e.z, 40, FOUND, 8)
+        this.light(e.x, e.z, FOUND, 60)
+        this.jolt(0.3)
+      } else if (e.type === 'drop') { this.burst(e.x, 1, e.z, 14, FOUND, 5); this.ring(e.x, e.z, 1.8, FOUND); this.light(e.x, e.z, FOUND, 20) }
       else if (e.type === 'find') { this.burst(e.x, 1.1, e.z, 16, FOUND, 3.4); this.ring(e.x, e.z, 1.3, FOUND); this.light(e.x, e.z, FOUND, 16) }
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
     }

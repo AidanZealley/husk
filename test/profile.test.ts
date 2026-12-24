@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { armourOf, BARE, GIFTS, type Item, ITEMS, nameOf, piecesOf } from '../src/profile/items.ts'
-import { apply, armour, countOf, equipped, everything, type Find, isWhole, might, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { apply, armour, equipped, everything, type Find, gainOf, isWhole, might, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { FIRST_ARMS } from '../src/render/arms/catalogue.ts'
 import { LEVELS, outfit, TOP } from '../src/render/gear/look.ts'
 import { begin } from '../src/sim/dive.ts'
@@ -36,13 +36,20 @@ test('a find goes in the bag once, however often it is handed in', () => {
 
 test('each copy kept raises temper by one, up to the top', () => {
   const p = after(...[0, 1, 2, 3, 4, 5, 6].map((n) => find(n, 'gun/scent')))
-  assert.deepEqual(p.bag.map((f) => countOf(p, f)), [1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(p.bag.map((f) => gainOf(p, f)).map(({ from, to }) => [from, to]), [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 5], [5, 5]])
   let now = p
   for (const [i, want] of [1, 2, 3, 4, 5, 5, 5].entries()) {
     now = apply(now, { type: 'keep', ids: [id(i)] })
     assert.equal(now.owned['gun/scent'], want)
   }
   assert.deepEqual(apply(p, { type: 'keep', ids: p.bag.map((f) => f.id) }).owned, now.owned)
+})
+
+test('a find that is already tempered counts as that many copies', () => {
+  const tempered = { type: 'find', find: { id: id(0), item: 'gun/scent', temper: 3 } } as const
+  const [first, over] = [after(tempered), after(...[1, 2, 3].map((n) => find(n, 'gun/scent')), tempered)]
+  assert.deepEqual([gainOf(first, first.bag[0]), gainOf(over, over.bag[3])], [{ from: 0, to: 3 }, { from: 3, to: 5 }])
+  assert.deepEqual([first, over].map((p) => apply(p, { type: 'keep', ids: p.bag.map((f) => f.id) }).owned['gun/scent']), [3, 5])
 })
 
 test('armour owned counts at once, whatever is shown', () => {

@@ -157,7 +157,12 @@ export function moveGroups(run: Run, tune: Tune) {
     if (now.kind === 'clear' || (now.kind === 'waiting' && dist(group.at, hero) > PLACED)) return
     if (now.kind === 'waiting') {
       run.groups[i] = { kind: 'asleep' }
-      return send(run, i, 1, tune)
+      // From numbers of its own, so that a camp stands the same whenever the hero comes near, and again after coming back.
+      const { rng } = run
+      run.rng = (run.seed + (i + 1) * 104729) | 0
+      send(run, i, 1, tune)
+      run.rng = rng
+      return
     }
     const here = run.foes.filter((f) => f.group === i)
     if (now.kind === 'asleep') {
@@ -243,7 +248,8 @@ function spawn(run: Run, kind: FoeKind, group: number, pack: number, elite?: tru
     home.x = at.x + Math.sin(a) * r
     home.z = at.z + Math.cos(a) * r
     contain(home, spec.size, area)
-    if (dist(home, run.hero) > 4.5 && sees(area, home, at)) break
+    // Nobody rises at the hero's feet. Those who are there already were there first.
+    if ((still || dist(home, run.hero) > 4.5) && sees(area, home, at)) break
   }
   for (let i = 0; i < pack; i++) {
     const p = { ...home }

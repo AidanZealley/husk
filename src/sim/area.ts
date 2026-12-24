@@ -16,9 +16,23 @@ export type Area = {
   groups: Group[]
   exits: Exit[]
   /** What there is to find, and out of which trove. */
-  finds: { trove: Trove; /** Where it lies from the start, unless a group has it. */ at: Vec; /** The group that drops it, where the last of them falls. */ after?: number }[]
+  finds: Lair[]
+  /** Where a way down into a dungeon lies, if there is one. */
+  pit?: Vec
   /** Health lying about. */
   orbs: Vec[]
+}
+
+export type Lair = {
+  trove: Trove
+  /** Where it lies from the start, unless a group has it. A prize rises here. */
+  at: Vec
+  /** The group that drops it, where the last of them falls. */
+  after?: number
+  /** The least and most temper it can have, if it is not as made. */
+  temper?: readonly [number, number]
+  /** What a dungeon was fought for. */
+  prize?: true
 }
 
 /** A round floor with round pillars, open to the front. */
@@ -74,7 +88,7 @@ type Marks = {
 }
 
 /**
- * Reads an area from a drawing: `#` is wall, `S` the start, `+` health, and any other mark is looked up in `marks`.
+ * Reads an area from a drawing: `#` is wall, `S` the start, `+` health, `V` a way down into a dungeon, and any other mark is looked up in `marks`.
  * An exit needs every group dead unless it says otherwise.
  */
 export function draw(id: string, name: string, drawing: string, marks: Marks): Area {
@@ -89,8 +103,9 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
     return found[0]
   }
   const names = Object.keys(marks.groups)
+  const [pit] = all('V')
   return {
-    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'),
+    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }),
     groups: names.map((m) => ({ room: 5, ...marks.groups[m], at: at(m) })),
     exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
     finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((trove) => ({ trove, at: at(m), after: after ? names.indexOf(after) : undefined }))),

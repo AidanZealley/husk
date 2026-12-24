@@ -109,7 +109,7 @@ export class Sound {
   play(events: (RunEvent | Moment)[]) {
     if (!this.ctx || this.ctx.state !== 'running') return
     for (const e of events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : e.type
+      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
@@ -277,6 +277,16 @@ export class Sound {
           this.tone(0.24, 0.5, 1180, 1175, 'triangle', 0.5)
           break
         case 'find': [659, 880, 1319].forEach((f, i) => this.tone(0.2, 0.34, f, f, 'triangle', i * 0.075)); break
+        // A held breath, a deep bell and a slow chord for what a dungeon was fought for. Taking it answers with the same chord, higher.
+        case 'prize-drop':
+          this.hiss(0.3, 0.5, 300, 3000, 'bandpass', 0.8)
+          ;[98, 196, 294, 494].forEach((f, i) => this.tone(0.34 - i * 0.05, 2.6, f, f, 'triangle', 0.3 + i * 0.09))
+          break
+        case 'prize-find': [392, 494, 587, 784, 1175].forEach((f, i) => this.tone(0.22, 1.1, f, f, 'triangle', i * 0.09)); break
+        case 'descend':
+          this.tone(0.6, 1.3, 190, 36, 'sawtooth')
+          this.hiss(0.6, 1.1, 900, 80, 'lowpass')
+          break
         case 'heal': [523, 784].forEach((f, i) => this.tone(0.2, 0.28, f, f * 1.01, 'triangle', i * 0.07)); break
         case 'windup-brute': this.tone(0.42, 0.85, 62, 190, 'sawtooth'); break
         case 'windup-husk': this.tone(0.09, 0.22, 480 * v, 760, 'square'); break

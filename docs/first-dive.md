@@ -1,6 +1,6 @@
 # The first dive
 
-Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version. Step 2, finds, is built in both.
+Status: approved 2026-12-24. The grey version was built twice, as rooms and as an open zone. Aidan chose both: the zone is the delve, and the rooms become challenge dungeons inside it. The table of rooms below describes the grey version. Step 2, finds, is built in both, and the zone has its first challenge dungeon.
 
 ## What the zone gives
 
@@ -23,16 +23,43 @@ Settled with Aidan:
 - The entrance shows the *class* of prize, never the prize itself: what kind it is, gear or crafting materials, and its grade, which is how rare or powerful it is. The grade is also how hard the dungeon is, so one sign tells you both. What you get is a surprise.
 - Dying in there ends the whole delve. What you have picked up is still yours.
 
-Proposed:
+Built in plain grey, for Aidan to judge:
 
-- Three grades, told apart by the look of the entrance from a distance, and never by red, which is only for danger.
-- For gear, a higher grade can reach the next set up and may come already tempered. For materials, it gives rarer ones, up to the cores for the last temper and the parts of wings. The first version has gear only, because nothing uses materials yet.
-- The prize is worked out from the delve's seed when the zone is made, so reloading cannot change it.
-- Three to five rooms, with no way out until the end. You go in with the health you have.
-- Finishing brings you back up at the entrance with the prize, and the zone as you left it.
-- The first delve has one dungeon, of the lowest grade, and it is easy to walk past.
+| Grade | Entrance | Rooms | Prize |
+| --- | --- | --- | --- |
+| Low, in every first dive | One stone, one square of blue light | 3 | A piece of Hound |
+| Middle | Two stones, two squares of violet light | 3 | A piece of Hound at temper 2 or 3 |
+| High | Three tall stones, three squares and a tall, pale gold light, nearly white in the grey world | 4 | A piece of Drake |
 
-State: the dive, inside the profile, says which place the hero is in: the zone, or a dungeon with the zone it will return to. It is one value, so the hero can never be in both or neither. Each place is still one deterministic `Run`.
+- One table, `src/sim/dungeon.ts`, holds who is in each room and what the prize can be. The rooms borrow the layouts of the grey rooms. No health lies about in them, so what you go in with matters.
+- The way down is in a corner of the first crowd's ground. Coming near shows its sign. Going down is held for 0.7 seconds: F, B on a controller, or the sign itself with a mouse or a finger. It is shut while anything is after you, so it is no way out of a fight.
+- There is no way out until the last room is beaten. The prize rises in the middle of it, and the exit leads back to the entrance, which is spent.
+- The prize is dealt from the dive's seed after everything else, so it is never a piece the zone also gives, and the grade changes nothing above.
+- Options has a switch for the grade of the next dive, for trying the others.
+
+### State
+
+Problem class: a place visited from inside another, with saved progress. Pattern: **a saved record that a deterministic run is made again from.** The zone is not kept running underneath and the run is not copied.
+
+| State | Only writer | Readers |
+| --- | --- | --- |
+| `dive.where`: on the way down, or in a dungeon together with the `above` it returns to | `onward` and `mark` in `dive.ts`, which return a new dive | `enter`, which makes the run; `isMortal` |
+| `kept`, inside it: how an area was left. Groups beaten, health and finds on the floor, where the hero stood | The same two | `enter` |
+| `dive.grade`, fixed when the dive begins | `begin` | `findsOf`, `enter`, the sign |
+| `run.fight`: what the hero had when a fight began, and the least since. Null when nobody is after them | `step` | `mark`, the way down |
+| `run.pit`: open, with how long going down has been held, or spent | `step` | The sign, the entrance |
+| What was found | `apply` | `enter`, which leaves it off the floor |
+
+Worked out when asked, never stored: the prize, whether the entrance is spent (its prize has been found), whether falling ends the dive, and whether the way down can be taken.
+
+Must always hold:
+
+1. The hero is in the zone or in a dungeon, never both and never neither.
+2. Coming back up and opening the page again use the same record and the same code.
+3. A group is beaten for good or starts afresh. Nothing in between is saved.
+4. In a fight that is not over, the saved health and ammunition only go down, and what the fight dropped is not saved.
+5. A sleeping camp stands in the same places every time, because it is placed from numbers of its own.
+6. A fall in a dungeon ends the dive in the same moment.
 
 ## State model for step 1: rooms and an open zone are one thing
 
@@ -119,5 +146,6 @@ The endless arena stays as a separate mode for testing and quick fights.
 
 1. **Grey rooms:** five plain rooms joined by doors, playable on a preview link. Judge pace and length.
 2. **Finds:** drops, the bag, saving. *Built.*
+   - **The first challenge dungeon**, in grey. *Built, waiting for Aidan.*
 3. **The doorkeeper.**
 4. **Dressing:** scenery, sound and the way in.

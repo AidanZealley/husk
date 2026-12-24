@@ -77,7 +77,8 @@ One hero can draw on every kind of fighting. What you carry decides which kinds 
 ## Death and saving
 
 - Loot is yours the moment you pick it up. Neither dying, finishing nor closing the tab takes gear.
-- One automatic save, no manual saves. Closing the tab resumes at the start of the current area, without the finds already taken from it. *In the open zone that means its enemies stand again.*
+- One automatic save, no manual saves. Closing the tab keeps what is beaten, what lies on the floor and where the hero stands. A fight that was not over starts again where it began, with the least health the hero had in it, so closing the page never gives anything that playing on would not.
+- Falling in a dungeon ends the dive there and then, before anything else can happen, so closing the page afterwards changes nothing.
 - Each room's layout, enemies and drops come from a stored seed, so reloading gives the same rolls. Save scumming gains nothing and needs no policing.
 - Danger comes from the dive itself: a streak improves loot the deeper you go, and dying ends the streak.
 
@@ -87,7 +88,7 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 
 | State | Only writer | Readers |
 | --- | --- | --- |
-| Run (area, hero, enemies, projectiles, what lies on the floor, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
+| Run (area, hero, enemies, projectiles, what lies on the floor, the fight going on, the way down, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
 | Profile (temper of everything kept, the bag, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
 | Classes (how each kind of weapon and gun fights) | Files in the repo: `src/sim/weapons.ts` | Sim, animation, sound |
 | Weapons and guns (name, class, paints, glow, shape) | Files in the repo: `src/render/arms/` | Renderer, interface |
@@ -114,8 +115,9 @@ Must always hold:
 
 Problem class: durable state with one writer. Pattern: a pure reducer, with a snapshot written after each event.
 
+- **Where the hero is, is one value** (`Where` in `src/sim/dive.ts`): on the way down, or in a dungeon together with the place it leads back up to. How an area was left (`Kept`) is a small record: groups beaten, what lies on the floor, where the hero stood. Coming back up and opening the page both make the area again from it.
 - **A find is on the floor or in the profile, never both and never neither.** Its id comes from the dive's seed, so taking it twice changes nothing, and a dive opened again leaves out what was already taken.
-- **Everything kept counts at once.** Keeping a copy raises temper by one, up to 5. Showing a set is only looks. One whole set lends its gift.
+- **Everything kept counts at once.** Keeping a copy raises temper by one, up to 5. A find that is already tempered counts as that many copies. Showing a set is only looks. One whole set lends its gift.
 - **Worked out when asked, never stored:** might, armour, which sets are whole, and the hero's look, arms and strength. The numbers are one table in `src/profile/items.ts`.
 - **Might** will open deeper dives. It never limits what can be shown or held. Nothing asks for it yet.
 - **A tab without the lock has no profile at all**, so it cannot hold a stale one. It waits, and loads the save when the first tab closes.

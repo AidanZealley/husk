@@ -1,11 +1,13 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { isEndless, isOpen } from '../sim/area'
+import { type Grade, GRADES } from '../sim/dungeon'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { GUNS } from '../sim/weapons'
-import type { Find } from '../profile/profile'
+import { kindOf, nameOf } from '../profile/items'
+import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
@@ -16,8 +18,9 @@ const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().repla
 export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'testing' | 'bag'
 /** How a dive went, as the screens after a fall and at the end tell it. */
 export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[] }
-/** A find, and how many of its kind there were once it was picked up. */
-export type Loot = { find: Find; count: number }
+/** A find, and what it did for its kind. */
+export type Loot = { find: Find; gain: Gain }
+const gained = ({ from, to }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? 'Nothing more to gain' : `Temper ${to}`)
 type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId): void; again(): void; stand(): void; title(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
@@ -31,6 +34,7 @@ export class UI {
     this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
+    this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
@@ -86,14 +90,16 @@ export class UI {
       }))))
   }
 
-  mode(mode: Mode, run: Run) {
+  /** `stands` is whether a hero who fell may get up again. */
+  mode(mode: Mode, run: Run, stands: boolean) {
     document.body.dataset.mode = mode
     const arena = isEndless(run.area)
     document.body.classList.toggle('diving', !arena)
-    $('#stand').hidden = arena
+    $('#stand').hidden = !stands
+    $('#dead .over').hidden = arena || stands
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .open-bag').focus()
-    if (mode === 'dead') $(arena ? '#dead .again' : '#stand').focus()
+    if (mode === 'dead') $(stands ? '#stand' : '#dead .again').focus()
     if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
@@ -106,7 +112,7 @@ export class UI {
     const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
     $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
-    $(`${where} .found`).replaceChildren(...found.map(({ find, count }) => el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: newsOf(count) }))))
+    $(`${where} .found`).replaceChildren(...found.map(({ find, gain }) => el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: newsOf(gain) }))))
     $(`${where} .safe`).hidden = !found.length
   }
 
@@ -120,12 +126,20 @@ export class UI {
   }
 
   /** One line for something just picked up. It goes by itself, and only the last few stay. */
-  found({ find, count }: Loot) {
-    const line = el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: count === 1 ? 'New' : newsOf(count) === 'Full' ? 'Nothing more to gain' : `Temper ${count}` }))
+  found({ find, gain }: Loot) {
+    const line = el('li', {}, icon(find.item), el('span', { textContent: plainly(find.item) }), el('small', { textContent: gained(gain) }))
     const list = $('#pickups')
     list.append(line)
     while (list.childElementCount > 4) list.firstElementChild!.remove()
     line.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: 3400, easing: 'ease-out' }).onfinish = () => line.remove()
+  }
+
+  /** What a dungeon was fought for, large and in the middle. */
+  won({ find, gain }: Loot) {
+    const card = $('#won')
+    card.replaceChildren(icon(find.item), el('strong', { textContent: nameOf(find.item) }), el('span', { textContent: `${kindOf(find.item)}. ${gained(gain)}` }))
+    card.getAnimations().forEach((a) => a.cancel())
+    card.animate([{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'none' }], { duration: 4200, easing: 'ease-out' })
   }
 
   private shown = ''

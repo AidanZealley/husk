@@ -11,6 +11,7 @@ export type Button = (typeof BUTTONS)[number]
 export const DASH: Button[] = ['a', 'lb', 'lt']
 export const ATTACK: Button[] = ['x', 'rb']
 const SHOOT: Button[] = ['rt', 'y']
+const USE: Button[] = ['b']
 
 /** How far the stick is pushed, from 0 at the edge of the dead zone to 1 just short of the rim, which worn sticks never reach. */
 function stick(x = 0, y = 0, dead: number) {
@@ -72,6 +73,6 @@ export function padInput(pad: Pad, run: Run, tapped: { attack: boolean; dash: bo
   }
   return {
     move, goto: null, aim: { x: aim.x, z: aim.z },
-    attack: tapped.attack || pad.held(...ATTACK), shoot: pad.held(...SHOOT), dash: tapped.dash,
+    attack: tapped.attack || pad.held(...ATTACK), shoot: pad.held(...SHOOT), dash: tapped.dash, use: pad.held(...USE),
   }
 }
