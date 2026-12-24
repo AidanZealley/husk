@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
 import { GUNS, type Swing, WEAPONS } from '../sim/weapons'
-import { type Arms, FIRST_ARMS, glowsOf, wield } from './arms'
+import { type Arms, barrelOf, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
 import { BUILD, frameOf, grade, measure, type Measures, place } from './frame'
@@ -60,6 +60,26 @@ const ghostly = () => new THREE.MeshBasicMaterial({
 /** Where the gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
+const [AHEAD, WAY, TOP, SIDE] = [v(), v(), v(), v()]
+const BASIS = new THREE.Matrix4()
+/**
+ * Which way up a gun is, held in the hand at the end of a forearm. It points where the forearm does, and its top is up, or ahead when it
+ * points at the floor. An arm behind the body would have to roll it over for that, so there the wrist lets it hang instead.
+ */
+function carried(forearm: THREE.Quaternion, chest: THREE.Object3D, to: THREE.Quaternion) {
+  // Measured from the way the chest is turned, because an arm is hardly ever behind that.
+  AHEAD.set(0, 0, 1).applyQuaternion(chest.quaternion).setY(0).normalize()
+  WAY.set(0, 0, 1).applyQuaternion(forearm)
+  const back = Math.min(0, WAY.dot(AHEAD))
+  WAY.addScaledVector(AHEAD, -back)
+  WAY.y += back * .5
+  WAY.normalize()
+  // Straight up from the barrel, tipped back or ahead with it. The two are never in line while it points ahead of the chest.
+  TOP.set(0, Math.sqrt(1 - Math.min(1, WAY.y ** 2)), 0).addScaledVector(AHEAD, -WAY.y)
+  SIDE.crossVectors(TOP, WAY).normalize()
+  return to.setFromRotationMatrix(BASIS.makeBasis(SIDE, TOP.crossVectors(WAY, SIDE), WAY))
+}
+
 export class HeroView {
   private root = new THREE.Group()
   private joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
@@ -78,6 +98,8 @@ export class HeroView {
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private light: THREE.PointLight
   private shine: Shine
+  /** The end of the gun's barrel, in the gun's own space. */
+  private mouth = v()
   /** What the hero's temper gives them. */
   private finery = TEMPER[1]
   /** The whole hero in one mesh. The groups above are only its joints. */
@@ -205,6 +227,7 @@ export class HeroView {
     const joints = { ...this.joints, skirt: this.skirt, move }
     const colors = dress(joints, look)
     wield(joints, arms)
+    place(size.f, 'gun', this.mouth.copy(barrelOf(arms)))
     this.body = colors.body
     this.root.scale.setScalar(SCALE * this.body.size * size.scale)
     const cloak = { ...colors.cloak, width: colors.cloak.width * size.f.wide, length: colors.cloak.length * mix(size.f.leg, size.f.torso, .4) * size.scale }
@@ -229,6 +252,14 @@ export class HeroView {
     this.shoulders = cloak.width
   }
 
+  /** The end of the gun's barrel in the world, as last posed. */
+  barrel(to: THREE.Vector3) {
+    this.joints.gun.updateMatrix()
+    return to.copy(this.mouth).applyMatrix4(this.joints.gun.matrix).applyMatrix4(this.root.matrix)
+  }
+  /** How far the gun is up to fire. */
+  get drawn() { return this.pose_.draw }
+
   private leaveGhost() {
     const g = this.ghosts.reduce((a, b) => (b.life < a.life ? b : a))
     g.life = 1
@@ -237,7 +268,7 @@ export class HeroView {
   }
 
   /** Standing ready at this moment: between at ease and on guard, with the weight wherever it has got to. */
-  private stand({ calm, tense, shift, beat, reach, spare }: Ready, threat: Threat, hero: Hero, dt: number) {
+  private stand({ calm, tense, shift, beat, reach, breath, spare }: Ready, threat: Threat, hero: Hero, t: number, dt: number) {
     const busy = hero.action.kind === 'shoot'
     this.tense = mix(this.tense, threat.near, 1 - Math.exp(-dt * 3.5))
     const off = threat.at && !busy ? wrap(Math.atan2(threat.at.x - hero.x, threat.at.z - hero.z) - hero.facing) : 0
@@ -247,6 +278,7 @@ export class HeroView {
     const far = mix(reach[0], reach[1], this.tense)
     const out = { ...REST }
     for (const c of CHANNELS) out[c] = mix(calm[c] ?? REST[c], tense[c] ?? REST[c], this.tense) + (shift[c] ? shift[c]! * far * weight(this.sway - lagOf(c)) : 0)
+    if (breath) for (const c in breath[1]) out[c as Channel] += breath[1][c as Channel]! * Math.sin((t / breath[0]) * Math.PI * 2)
     out.look += this.gaze * .6
     out.twist += this.gaze * .3
     out.hipYaw += this.gaze * .15
@@ -280,7 +312,7 @@ export class HeroView {
     const still = 1 - run
     const free = act.kind === 'free' || act.kind === 'shoot'
     this.rested = free ? this.rested + dt : 0
-    const ready = stance.ready && this.stand(stance.ready, threat, hero, dt)
+    const ready = stance.ready && this.stand(stance.ready, threat, hero, t, dt)
     // Blows are built on the plain way of standing, so they look the same whatever the hero was doing.
     const idle: Partial<Pose> = ready && free ? ready : stance.idle
     const want: Pose = { ...REST }
@@ -344,7 +376,8 @@ export class HeroView {
       const { fires } = GUNS[gun]
       const { pitch, kick, fade } = RECOIL[gun]
       const fired = act.live && act.t >= fires
-      ease = arms = fired ? 60 : 34
+      // A pistol goes off at once, so the arm has to be up in the same picture.
+      ;[ease, arms] = fired ? [60, 120] : [34, 34]
       Object.assign(want, AIM, { pitch, lean: want.lean * 0.5 })
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
@@ -555,7 +588,7 @@ export class HeroView {
     this.slip = both > 0.99 ? left.distanceTo(free) : 0
     // The gun is in the left hand, or at the hip while that hand is on the weapon.
     gun.position.copy(left).lerp(place(f, 'hips', P.copy(HOLSTER.at)).applyMatrix4(L.hips.matrix), both)
-    gun.quaternion.copy(L.foreL.quaternion).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), both).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw)
+    carried(L.foreL.quaternion, chest, gun.quaternion).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), both).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw)
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */

@@ -10,7 +10,7 @@ import { lamp, verdant } from '../gear/verdant'
 import { vesper } from '../gear/vesper'
 import { box, part } from '../parts'
 import type { Hand } from './catalogue'
-import type { Build, Model } from './index'
+import type { Build, GunModel, Model } from './index'
 
 /** The swords and pistols of the themes from before the house style, still cut the way they were. Each keeps the paints of its set. */
 const wings = (hand: THREE.Group, p: Paint, z: number, size: number) => {
@@ -24,8 +24,9 @@ const fins = (gun: THREE.Group, p: Paint, z: number, size: number) => {
   part(gun, box(0.07, 0.07, 0.36), p.glow, 0, 0.24, z)
 }
 
-type Shapes = Record<Hand, Build>
+type Shapes = Record<Hand, Build> & Pick<GunModel, 'barrel'>
 const plain = {
+  barrel: [0, 0.49],
   weapon(hand, p) {
     const m = p.trim
     part(hand, box(0.07, 0.08, 0.5), p.body, 0, 0, -0.06)
@@ -47,6 +48,7 @@ const plain = {
 const SHAPES = {
   warden: plain, courier: plain, pilgrim: plain,
   cinder: {
+    barrel: [0.05, 0.455],
     weapon(hand, p) {
       part(hand, shaft(-0.3, 0.16), p.cloth)
       part(hand, gem(0.09), p.glow, 0, 0, -0.35)
@@ -70,6 +72,7 @@ const SHAPES = {
     },
   },
   reliquary: {
+    barrel: [0.12, 0.52],
     weapon(hand, p) {
       part(hand, shaft(-0.32, 0.18, 0.04), p.cloth)
       part(hand, gem(0.07, 0.8, 0.8, 1.6), p.edge, 0, 0, -0.38)
@@ -90,6 +93,7 @@ const SHAPES = {
     },
   },
   verdant: {
+    barrel: [0.06, 0.4225],
     weapon(hand, p) {
       part(hand, shaft(-0.34, 0.16, 0.05), p.bone)
       part(hand, ico(0.075), p.cloth, 0, 0, -0.36)
@@ -112,6 +116,7 @@ const SHAPES = {
     },
   },
   null: {
+    barrel: [0.07, 0.5],
     weapon(hand, p) {
       part(hand, box(0.065, 0.085, 0.5), p.body, 0, 0, -0.08)
       part(hand, box(0.075, 0.095, 0.05), p.glow, 0, 0, -0.32)
@@ -130,6 +135,7 @@ const SHAPES = {
     },
   },
   vesper: {
+    barrel: [0.06, 0.55],
     weapon(hand, p) {
       part(hand, shaft(-0.3, 0.2, 0.038), p.body)
       part(hand, ico(0.075), p.bone, 0, 0, -0.34)
@@ -151,6 +157,7 @@ const SHAPES = {
     },
   },
   fathom: {
+    barrel: [0.08, 0.515],
     weapon(hand, p) {
       part(hand, shaft(-0.32, 0.16, 0.048), p.bone)
       part(hand, ring(0.09, 0.028, 10).rotateY(Math.PI / 2), p.edge, 0, 0, -0.4)
@@ -175,6 +182,7 @@ const SHAPES = {
     },
   },
   paradox: {
+    barrel: [0.09, 0.62],
     weapon(hand, p) {
       part(hand, box(0.075, 0.09, 0.52), p.body, 0, 0, -0.1)
       for (const z of [-0.26, -0.1, 0.06]) part(hand, box(0.085, 0.1, 0.045), p.edge, 0, 0, z)
@@ -204,5 +212,5 @@ const SHAPES = {
 } satisfies Record<string, Shapes>
 type Early = keyof typeof SHAPES
 const SETS: Record<Early, GearSet> = { cinder, reliquary, verdant, null: nul, vesper, fathom, paradox, ...starters }
-const modelsFor = (hand: Hand) => Object.fromEntries(Object.entries(SETS).map(([id, { colors, finish }]): [string, Model] => [id, { colors, finish, build: SHAPES[id as Early][hand] }]))
-export const earlier = { weapon: modelsFor('weapon'), gun: modelsFor('gun') } as Record<Hand, Record<Early, Model>>
+const modelsFor = <T>(hand: Hand, more: (shapes: Shapes) => T) => Object.fromEntries(Object.entries(SETS).map(([id, { colors, finish }]) => [id, { colors, finish, build: SHAPES[id as Early][hand], ...more(SHAPES[id as Early]) }])) as Record<Early, Model & T>
+export const earlier = { weapon: modelsFor('weapon', () => ({})), gun: modelsFor('gun', ({ barrel }) => ({ barrel })) }

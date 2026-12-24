@@ -7,7 +7,7 @@ import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
-import type { MotionWay } from '../render/motions'
+import { type Low, LOWS, type MotionWay } from '../render/motions'
 import { GUNS } from '../sim/weapons'
 import { type Item, kindOf, type Material, nameOf, say } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
@@ -47,6 +47,7 @@ export class UI {
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
+    this.choice<Low>('#low', LOWS.map((n) => [n, `${n}°`]), () => settings.low, (v) => { settings.low = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
