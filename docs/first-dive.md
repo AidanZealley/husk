@@ -17,15 +17,20 @@ So a whole zone gives seven finds, and going straight down gives three or four. 
 
 ## Challenge dungeons
 
-Settled: an entrance in the open zone drops you into a small dungeon made of rooms. It is hard, has a special reward at the end, and going in is a risk you choose.
+Settled with Aidan:
 
-Proposed, for Aidan to confirm:
+- An entrance in the open zone drops you into a small dungeon made of rooms. It is hard, has a special reward at the end, and going in is a risk you choose.
+- The entrance shows the *class* of prize, never the prize itself: what kind it is, gear or crafting materials, and its grade, which is how rare or powerful it is. The grade is also how hard the dungeon is, so one sign tells you both. What you get is a surprise.
+- Dying in there ends the whole delve. What you have picked up is still yours.
 
-- The entrance shows the prize before you go in, so it is a real choice.
-- Three to five rooms, clearly harder than the zone around it. There is no way out until the end.
-- You go in with the health you have. Dying in there ends the whole delve, so what you gamble is the rest of the zone and its final reward. What you have picked up is always yours.
+Proposed:
+
+- Three grades, told apart by the look of the entrance from a distance, and never by red, which is only for danger.
+- For gear, a higher grade can reach the next set up and may come already tempered. For materials, it gives rarer ones, up to the cores for the last temper and the parts of wings. The first version has gear only, because nothing uses materials yet.
+- The prize is worked out from the delve's seed when the zone is made, so reloading cannot change it.
+- Three to five rooms, with no way out until the end. You go in with the health you have.
 - Finishing brings you back up at the entrance with the prize, and the zone as you left it.
-- The first delve has one dungeon, and it is easy to walk past.
+- The first delve has one dungeon, of the lowest grade, and it is easy to walk past.
 
 State: the dive, inside the profile, says which place the hero is in: the zone, or a dungeon with the zone it will return to. It is one value, so the hero can never be in both or neither. Each place is still one deterministic `Run`.
 
