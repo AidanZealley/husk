@@ -94,10 +94,12 @@ Stack: TypeScript, Three.js, Vite. No game engine and no physics library, since 
 
 One thread per job, in its own worktree, closed when the job is done. What must outlive a thread goes in this repo: decisions and direction here, working rules in AGENTS.md, player-visible changes in `news.ts`. At most three threads at once, because the VM is shared.
 
+**Aidan sees it first.** They are often busy and don't want to come back to a lot of work in the wrong direction. So each job starts with something small to react to, such as a rough sheet, grey rooms or a one-page design, and stops there until they answer. New looks and new ways to play go on a preview link, and reach `main` once Aidan has said yes. Fixes, and work they have already described in detail, can go straight to the live build.
+
 ## Order
 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
-2. **Gear loop.** Drops, slots, looks, saving, codex.
+2. **Gear loop.** Drops, slots, looks, saving, codex. *Proposed as one short first dive with the first three knight sets: [docs/first-dive.md](docs/first-dive.md).*
 3. **Abilities.** Catalysts beside guns, then the first two skills of each school.
 4. **Generated floors** and the first biome, with one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.
