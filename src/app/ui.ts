@@ -98,7 +98,7 @@ export class UI {
     $('#stand').hidden = !stands
     $('#dead .over').hidden = arena || stands
     $('#dead h1').textContent = beside ? 'You both fell' : 'You fell'
-    $('#dead .over').textContent = beside ? 'There was nobody left to help you up. This dive is over.' : 'Nobody climbs back out of a dungeon. This dive is over.'
+    $('#dead .over').textContent = beside ? 'Nobody was left standing. This dive is over.' : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .open-bag').focus()
     if (mode === 'dead') $(stands ? '#stand' : '#dead .again').focus()

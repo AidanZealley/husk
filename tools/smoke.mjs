@@ -29,8 +29,8 @@ const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') }
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
-  const [phone, gear, below] = [gallery(), finds(), dungeon()]
-  for (const p of [phone, gear, below]) p.catch(() => {}) // reported below, where they are waited for
+  const [phone, gear, below, two] = [gallery(), finds(), dungeon(), partner()]
+  for (const p of [phone, gear, below, two]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -172,6 +172,7 @@ try {
   await phone
   await gear
   await below
+  await two
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
   ok('completed', false, `${e.message.split('\n').slice(0, 4).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
@@ -324,6 +325,69 @@ async function dives() {
   await page.click('#stand')
   await page.waitForTimeout(100)
   ok('the fallen can stand up and carry on', (await get(() => husk.mode() + husk.run().heroes[0].hp)) === 'playing100')
+}
+
+/** A dive for two: from its button, through a fall and getting up, a dungeon and the bag, to both being down. */
+async function partner() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `partner-${name}.png`) })
+  await page.goto(url)
+  await page.waitForFunction('window.husk?.save()')
+  await page.click('[data-partner]')
+  await page.waitForTimeout(300)
+  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)) === 'playing zone 2')
+  ok('the partner shows their health', await page.locator('#marks > div').nth(0).isHidden() && await page.locator('#marks > div').nth(1).isVisible())
+  await shot('start')
+  await get(() => {
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+    Object.assign(husk.run().heroes[1], husk.run().area.groups.at(-1).at)
+  })
+  await page.waitForTimeout(100)
+  ok('a partner out of sight has an arrow at the edge', /away/.test(await page.locator('#marks > div').nth(1).getAttribute('class')))
+  await get(() => { const r = husk.run(); Object.assign(r.heroes[1], { x: r.heroes[0].x - 2, z: r.heroes[0].z }); Object.assign(r.heroes[0], { hp: 0, action: { kind: 'dead', t: 0 } }) })
+  await page.waitForTimeout(300)
+  await shot('down')
+  ok('a fall with someone left is a count, not the end', (await get(() => husk.mode())) === 'playing' && /Up in \d/.test(await page.textContent('#hp')) && /up in \d/.test(await page.locator('#marks > div').nth(0).textContent()))
+  await get(() => { husk.run().heroes[1].hp = 1e6; husk.advance(120 * 8) })
+  await page.waitForTimeout(100)
+  ok('and then they are up', (await get(() => husk.run().heroes[0].action.kind)) !== 'dead' && (await page.textContent('#hp')) === '')
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(200)
+  await shot('bag')
+  ok('the bag shows the player alone', (await get(() => husk.mode())) === 'bag' && await page.locator('#marks > div').nth(1).isHidden())
+  await page.keyboard.press('Tab')
+  const seen = await get(async () => {
+    await husk.dive('zone', 1, true, true)
+    const seen = new Set()
+    for (let i = 0; i < 500 && husk.mode() === 'playing'; i++) {
+      const run = husk.run()
+      seen.add(`${run.area.id === 'zone' ? 'zone' : 'dungeon'} ${run.heroes.length}`)
+      for (const h of run.heroes) h.hp = Math.max(80, h.hp)
+      husk.advance(120)
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    return [...seen]
+  })
+  ok('two go down into a dungeon and come home together', (await get(() => husk.mode())) === 'done' && seen.join() === 'zone 2,dungeon 2', seen.join())
+  ok('no shader is made with a partner', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.click('#done .again')
+  await page.waitForTimeout(200)
+  await get(() => { for (const h of husk.run().heroes) Object.assign(h, { hp: 0, action: { kind: 'dead', t: 0 } }) })
+  await page.waitForFunction(() => husk.mode() === 'dead')
+  await shot('both-down')
+  ok('both down is the end, and there is no standing up', (await page.textContent('#dead h1')) === 'You both fell' && await page.locator('#stand').isHidden())
+  await page.click('#dead .again')
+  await page.waitForTimeout(200)
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  ok('a dive with a partner is not offered to carry on alone', await page.locator('#carry').isHidden())
+  await context.close()
 }
 
 /** Into a dungeon by key, mouse, controller and finger, closing the page above and below, and falling there. */

@@ -44,7 +44,7 @@ const ME = 0
 const me = () => run.heroes[ME]
 const marks = new Marks(pipe, ME)
 /** What the partner wears. Pale steel, against the browns and reds of what is found. */
-const PARTNER = outfit('warden', 2)
+const PARTNER = outfit('warden')
 
 const freshSeed = () => (Math.random() * 2 ** 31) | 0
 let mode: Mode = 'title'

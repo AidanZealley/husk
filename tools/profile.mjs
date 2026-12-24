@@ -1,6 +1,7 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|zone|all] [rows] [jitless] [empty] [top] [set=id]
+// Usage: pnpm run profile [arena|rooms|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
+// `partner` plays the rooms or the zone with a partner and double the monsters.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
@@ -13,6 +14,7 @@ const words = process.argv.slice(2)
 const jitless = words.includes('jitless')
 const empty = words.includes('empty')
 const top = words.includes('top')
+const partner = words.includes('partner')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const pick = words.find((w) => [...ALL, 'all'].includes(w)) ?? 'crypt'
@@ -29,7 +31,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, rows, empty }) => {
+  await page.addInitScript(({ arena, rows, empty, partner }) => {
     localStorage.setItem('husk.settings', JSON.stringify({ arena: ['rooms', 'zone'].includes(arena) ? 'crypt' : arena, rows }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
@@ -54,10 +56,10 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.fight = async () => {
       c.seed = 7
       if (arena === 'rooms' || arena === 'zone') {
-        await husk.dive(arena, 1)
+        await husk.dive(arena, 1, false, partner)
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
-        for (let i = 0; i < 400 && awake() < 24; i++) { husk.run().heroes[0].hp = 1e6; husk.advance(60); await c.play(1) }
+        for (let i = 0; i < 400 && awake() < (partner ? 48 : 24); i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); await c.play(1) }
       } else {
         husk.autoplay(1)
         husk.run().groups[0].wave = 9
@@ -72,20 +74,20 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, rows, empty })
+  }, { arena, rows, empty, partner })
   await page.goto(`http://localhost:${server.address().port}/`)
   await page.waitForFunction('window.husk')
   if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)
   // The title plays in the crypt, so the grey world is loaded here, as when its button is pressed. That is not play.
-  const loading = await page.evaluate(async (dive) => {
+  const loading = await page.evaluate(async ({ dive, partner }) => {
     if (!dive) return 0
     bench.links = 0
-    await husk.dive(dive, 1)
+    await husk.dive(dive, 1, false, partner)
     await bench.play(2)
     const { links } = bench
     bench.links = 0
     return links
-  }, ['rooms', 'zone'].includes(arena) ? arena : '')
+  }, { dive: ['rooms', 'zone'].includes(arena) ? arena : '', partner })
   await page.evaluate(() => bench.fight()) // the first fight only warms up
 
   // Time first with nothing watching, then count, then sample, because watching slows the frame.
@@ -133,7 +135,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.links = bench.links - before
     return c
   })
-  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links}${loading ? `, on loading: ${loading}` : ''} | ${t.foes} foes`)
+  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}${partner ? ' partner' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links}${loading ? `, on loading: ${loading}` : ''} | ${t.foes} foes`)
 
   if (top) {
     const cdp = await page.context().newCDPSession(page)
