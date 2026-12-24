@@ -81,9 +81,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     drift: 0.12,
     steady: true,
     swings: [
-      { time: 0.78, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 0.95, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
-      { time: 0.72, active: [0.36, 0.5], chain: 0.8, arc: 1.4, reach: 0.95, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
-      { time: 1.05, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
+      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 0.95, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
+      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 0.95, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
+      { time: 1, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
     ],
   },
   /** Long and rhythmic. Two thrusts, a wide sweep, then a whirl that clears the ring. The point hits hardest. */
@@ -91,9 +91,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     name: 'Polearm',
     drift: 0.3,
     swings: [
-      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1, stop: 0.9, lunge: 0.7, blow: 'thrust' },
-      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.1, stop: 0.9, lunge: 0.7, blow: 'thrust' },
-      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.3, stop: 1.2, lunge: 0.5, blow: 'cut' },
+      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.4, stop: 0.9, lunge: 0.7, blow: 'thrust' },
+      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.5, stop: 0.9, lunge: 0.7, blow: 'thrust' },
+      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.6, stop: 1.2, lunge: 0.5, blow: 'cut' },
       { time: 0.9, active: [0.36, 0.62], chain: 0.84, arc: Math.PI, reach: 1.25, damage: 2.4, tip: 1.5, push: 2.4, stop: 2, lunge: 0.9, blow: 'heave', leap: true },
     ],
   },
