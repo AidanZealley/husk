@@ -147,5 +147,5 @@ The endless arena stays as a separate mode for testing and quick fights.
 1. **Grey rooms:** five plain rooms joined by doors, playable on a preview link. Judge pace and length.
 2. **Finds:** drops, the bag, saving. *Built.*
    - **The first challenge dungeon**, in grey. *Built, waiting for Aidan.*
-3. **The doorkeeper.**
+3. **The doorkeeper.** *Built, waiting for Aidan: [doorkeeper.md](doorkeeper.md).*
 4. **Dressing:** scenery, sound and the way in.

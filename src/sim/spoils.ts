@@ -1,7 +1,7 @@
 import type { Area } from './area.ts'
 import { random } from './math.ts'
 import { DEEP } from './places.ts'
-import type { Placed } from './run.ts'
+import type { FoeKind, Placed } from './run.ts'
 
 /**
  * What a beaten group leaves behind, by who was in it. This table is the only place that says so. A dungeon gives only its prize, which
@@ -13,8 +13,8 @@ const PAYS = {
   wave: 1,
   /** Cores, for one with an elite in it, however many there are. */
   elite: 1,
-  /** For one with a boss in it, by the boss's name in a wave. `heart` is how often there is a heart as well. */
-  bosses: { doorkeeper: { cores: 1, heart: 0.25 } } as Record<string, { cores: number; heart: number }>,
+  /** Cores for one with a boss in it, by which boss, and how often there is a heart as well. */
+  bosses: { doorkeeper: { cores: 1, heart: 0.25 } } as Partial<Record<FoeKind, { cores: number; heart: number }>>,
 }
 
 const DUNGEONS = new Set(Object.values(DEEP).flat())
@@ -30,7 +30,7 @@ export function spoilsOf(area: Area): Spoil[] {
   const hearts: Spoil[] = []
   const rest = area.groups.flatMap(({ at, waves }, after): Spoil[] => {
     if (!Array.isArray(waves)) return []
-    const boss = waves.flatMap((w) => Object.keys(w)).map((who) => PAYS.bosses[who]).find(Boolean)
+    const boss = waves.flatMap((w) => Object.keys(w)).map((who) => PAYS.bosses[who as FoeKind]).find(Boolean)
     // It rises before everyone, as a dungeon's prize does.
     if (boss?.heart) hearts.push({ item: 'hearts', n: 1, at, after, prize: true, chance: boss.heart })
     const cores = boss?.cores ?? (waves.some((w) => w.elite) ? PAYS.elite : 0)

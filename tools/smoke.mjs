@@ -29,8 +29,8 @@ const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') }
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
-  const [phone, gear, below, two, between] = [gallery(), finds(), dungeon(), partner(), camp()]
-  for (const p of [phone, gear, below, two, between]) p.catch(() => {}) // reported below, where they are waited for
+  const [phone, gear, below, two, door, between] = [gallery(), finds(), dungeon(), partner(), boss(), camp()]
+  for (const p of [phone, gear, below, two, door, between]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -183,6 +183,7 @@ try {
   await gear
   await below
   await two
+  await door
   await between
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
@@ -453,7 +454,7 @@ async function partner() {
     husk.settings.tune = { ...tune, enemyDamage: 0 }
     await husk.dive('zone', 1, true, true)
     const seen = new Set()
-    for (let i = 0; i < 500 && husk.mode() === 'playing'; i++) {
+    for (let i = 0; i < 800 && husk.mode() === 'playing'; i++) {
       const run = husk.run()
       seen.add(`${run.area.id === 'zone' ? 'zone' : 'dungeon'} ${run.heroes.length}`)
       husk.advance(120)
@@ -480,6 +481,49 @@ async function partner() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('a dive with a partner is not offered to carry on alone', await page.locator('#carry').isHidden())
+  await context.close()
+}
+
+/** Straight to the boss, from its address to the way out. */
+async function boss() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `boss-${name}.png`) })
+  await page.goto(`${url}?boss`)
+  await page.waitForFunction('window.husk?.save()')
+  ok('the title says what this address is for', /before its boss.*nothing is saved/.test(await page.textContent('#keeping')))
+  await page.click('[data-dive=zone]')
+  await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
+  await get(() => {
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+    const [h] = husk.run().heroes, f = husk.run().foes[0]
+    Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+  })
+  await page.waitForSelector('#elites .boss')
+  await page.waitForTimeout(500)
+  await shot('awake')
+  ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === 'The Doorkeeper' && (await page.textContent('#banner')) === 'The Doorkeeper')
+  const seen = await get(async () => {
+    const { tune } = husk.settings
+    husk.settings.tune = { ...tune, enemyDamage: 0 }
+    await husk.dive('zone', 1)
+    const seen = new Set()
+    for (let i = 0; i < 3000 && husk.mode() === 'playing'; i++) {
+      const f = husk.run().foes.find((o) => o.kind === 'doorkeeper')
+      if (f) seen.add(f.action.attack ?? f.action.kind)
+      husk.advance(24)
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    husk.settings.tune = tune
+    return [...seen]
+  })
+  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['knock', 'charge', 'wedge', 'dying'].every((s) => seen.includes(s)), seen.join())
+  ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await context.close()
 }
 

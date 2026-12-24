@@ -1,6 +1,6 @@
 import type { Vec } from './math.ts'
 import type { Trove } from './loot.ts'
-import type { FoeKind, Run } from './run.ts'
+import type { CommonKind, FoeKind, Run } from './run.ts'
 
 /**
  * Somewhere to fight. It never changes while it is played, so everything that does change is in the run.
@@ -58,14 +58,16 @@ export type Plan = { kind: 'plan'; cols: number; rows: number; solid: boolean[] 
 export const CELL = 1.5
 
 /** Who lives in an endless place, and the first wave each appears in. */
-export type Roster = Partial<Record<FoeKind, number>>
-export type Wave = Partial<Record<FoeKind, number>> & { elite?: FoeKind }
+export type Roster = Partial<Record<CommonKind, number>>
+export type Wave = Partial<Record<FoeKind, number>> & { elite?: CommonKind }
 export type Group = {
   at: Vec
   /** How far from there its enemies may stand. */
   room: number
   /** Each wave comes once the one before is dead. An endless group makes up its own. */
   waves: Wave[] | { endless: Roster }
+  /** Sleeps through everything until this group is beaten, unless it is struck itself. */
+  after?: number
 }
 
 export type Exit = {
@@ -89,7 +91,7 @@ export const arena = (id: string, world: Area['world'], name: string, shape: Omi
 
 type Marks = {
   /** What stands at each letter or digit in the drawing. */
-  groups: Record<string, { waves: Wave[]; room?: number }>
+  groups: Record<string, { waves: Wave[]; room?: number; after?: string }>
   exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
   finds?: Record<string, { holds: Trove[]; after?: string }>
 }
@@ -113,7 +115,7 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
   const [pit] = all('V')
   return {
     id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }),
-    groups: names.map((m) => ({ room: 5, ...marks.groups[m], at: at(m) })),
+    groups: names.map((m) => { const { after, ...g } = marks.groups[m]; return { room: 5, ...g, at: at(m), ...(after && { after: names.indexOf(after) }) } }),
     exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
     finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((trove) => ({ trove, at: at(m), after: after ? names.indexOf(after) : undefined }))),
   }

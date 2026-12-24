@@ -1,12 +1,14 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
 import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
+import { isBoss } from '../sim/foes'
 import { isCamp } from '../sim/camp'
 import { asleep } from '../sim/horde'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { MotionWay } from '../render/motions'
+import type { ExaltedWay } from '../render/temper'
 import { GUNS } from '../sim/weapons'
 import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
@@ -15,7 +17,7 @@ import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
 
-const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir' }
+const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir', doorkeeper: 'The Doorkeeper' }
 /** More than this at once would bury the fight. */
 const MOST_BARS = 3
 
@@ -46,6 +48,7 @@ export class UI {
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
+    this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
     $('#carry').onclick = () => hooks.carryOn()
@@ -164,15 +167,16 @@ export class UI {
   }
 
   private bars = new Map<Foe['id'], HTMLElement>()
-  /** The health of every elite that is after the hero, across the top. Its bar goes when it does. */
+  /** The health of a boss, and of every elite that is after the hero, across the top. Its bar goes when it does. A boss is announced as it wakes. */
   private elites(run: Run) {
-    const now = run.foes.filter((f) => f.elite && !asleep(run, f)).slice(0, MOST_BARS)
+    const now = run.foes.filter((f) => (f.elite || isBoss(f)) && !asleep(run, f)).sort((a, b) => Number(isBoss(b)) - Number(isBoss(a))).slice(0, MOST_BARS)
     for (const [id, bar] of this.bars) if (!now.some((f) => f.id === id)) { bar.remove(); this.bars.delete(id) }
     for (const f of now) {
       let bar = this.bars.get(f.id)
       if (!bar) {
-        const name = `Crowned ${FOE_NAMES[f.kind]}`
-        bar = el('li', {}, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
+        const name = isBoss(f) ? FOE_NAMES[f.kind] : `Crowned ${FOE_NAMES[f.kind]}`
+        if (isBoss(f)) this.banner(name)
+        bar = el('li', { className: isBoss(f) ? 'boss' : '' }, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
         bar.role = 'progressbar'
         bar.ariaLabel = name
         $('#elites').append(bar)

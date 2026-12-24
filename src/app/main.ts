@@ -6,10 +6,10 @@ import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render
 import { motion } from '../render/motions'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { type Kit, Stage } from '../render/stage'
-import type { Level } from '../render/temper'
+import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
+import { atBoss, beforeBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { beside, CAMP, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
@@ -35,6 +35,7 @@ import { type Mode, UI } from './ui'
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
 motion.way = settings.motion
+exalted.way = settings.exalted
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
@@ -92,7 +93,7 @@ function record(e: ProfileEvent) {
 function offer() {
   const { dive, bag: loose } = profile()
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
-  const keeping = !save ? '' : showroom ? `Everything is owned at temper ${showroom}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
+  const keeping = !save ? '' : apart ? `${bossFirst ? 'Every dive starts before its boss. ' : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping, purse(profile()))
 }
 
@@ -113,13 +114,13 @@ function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
   partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
   falls = []
-  const next = begin(id, seed, rules(), settings.grade)
+  const next = bossFirst ? atBoss(id, seed, rules()) : begin(id, seed, rules(), settings.grade)
   record({ type: 'begin', dive: next })
   delve(next)
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
 function delve(next: Dive, from?: Run) {
-  const run = enter(next, rules(), classesOf(gear().arms), profile().dive?.found)
+  const run = enter(next, rules(), classesOf(gear().arms), [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])])
   // The partner comes along as they are, but what is found is the player's.
   if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
   if (partner && from) carry(run, from)
@@ -167,10 +168,16 @@ function keep() {
   if (dive && !partner && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune, ME) })
 }
 /** The hero on show just got better: light, sparks and the bell a dungeon's prize has, since the bag is silent otherwise. */
-function cheer() {
+function cheer(top = false) {
   const at = { x: portrait.spot.x, z: portrait.spot.z }
+  const ring = () => sound.play([{ type: 'drop', prize: true, ...at }], { ...me(), ...at })
+  // The last temper is the biggest thing that happens here: five rising notes as the light gathers, and the bell as it comes.
+  if (top) {
+    sound.play([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }], { ...me(), ...at })
+    return stage.exalt(ring)
+  }
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
-  sound.play([{ type: 'drop', prize: true, ...at }], { ...me(), ...at })
+  ring()
 }
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
@@ -249,6 +256,7 @@ const ui: UI = new UI(settings, {
   change() {
     saveSettings(settings)
     motion.way = settings.motion
+    exalted.way = settings.exalted
     sound.setVolume(settings.volume)
     void sound.setCombat(settings.blows)
     pipe.setRows(settings.rows)
@@ -275,15 +283,19 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record, cheer)
-const trade = new Trade(record, cheer)
+const trade = new Trade(record, () => cheer())
 controls.holds($('#pit button'))
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
-const showroom = LEVELS.find((level) => new URLSearchParams(location.search).get('everything') === String(level))
-const opened = (showroom ? Promise.resolve(new Save(null, everything(showroom))) : openSave()).then((s) => {
+const query = new URLSearchParams(location.search)
+const showroom = LEVELS.find((level) => query.get('everything') === String(level))
+/** Straight to the boss, from `?boss`. It is no way to earn anything, so it plays apart from the real save too. */
+const bossFirst = query.has('boss')
+const apart = showroom ?? (bossFirst ? 1 : null)
+const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave()).then((s) => {
   save = s
   offer()
   // The first button could not take focus while it was off.

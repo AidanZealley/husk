@@ -72,7 +72,7 @@ test('tempering checks the cost, pays it and raises the item in one go', () => {
   for (const to of [2, 3, 4]) { p = apply(p, sword); assert.equal(p.owned['weapon/worn'], to) }
   assert.deepEqual([p.ore, p.cores], [0, 0])
   refuses({ ...p, ore: 999, cores: 99 }, sword)
-  p = apply({ ...p, ore: 60, cores: 3, hearts: 1 }, sword)
+  p = apply({ ...p, ...TEMPERS[5]! }, sword)
   assert.deepEqual([p.owned['weapon/worn'], p.ore, p.cores, p.hearts], [TOP, 0, 0, 0])
   refuses({ ...p, ore: 999, cores: 99, hearts: 9 }, sword)
   refuses(rich(30 + 30, 1), { type: 'temper', item: 'helm/hound' })

@@ -1,6 +1,6 @@
 import { cellOf, SHEET } from '../render/icons'
 import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
-import { TEMPER } from '../render/temper'
+import { GATHER, TEMPER, TOP } from '../render/temper'
 import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, HEART, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith, wordFor } from '../profile/items'
 import { armour, canMakeHeart, canPay, equipped, type Find, type Gain, gainOf, isHome, isWhole, might, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
 import { TROVES } from '../sim/loot'
@@ -41,8 +41,8 @@ export class Bag {
   private raised: string[] = []
   private profile!: Profile
 
-  /** `cheer` is told when something has been tempered, for the show and the sound of it. */
-  constructor(private send: (e: ProfileEvent) => Profile, private cheer: () => void) {
+  /** `cheer` is told when something has been tempered, and whether that was the last step, for the show and the sound of it. */
+  constructor(private send: (e: ProfileEvent) => Profile, private cheer: (top: boolean) => void) {
     document.documentElement.style.setProperty('--icons', `url(${SHEET.url})`)
     document.documentElement.style.setProperty('--columns', String(SHEET.columns))
   }
@@ -111,10 +111,13 @@ export class Bag {
   /** Says what was just made better, large, over the hero wearing it. */
   private forged(item: Item, turned: boolean) {
     const level = this.profile.owned[item]
-    const words = el('p', { className: 'forged' }, el('strong', { textContent: turned ? TEMPER[equipped(this.profile).look.level].name : `Temper ${level}` }), el('span', { textContent: turned ? `${plainly(item)}, temper ${level}` : plainly(item) }))
+    const top = level === TOP
+    const words = el('p', { className: `forged ${top ? 'top' : ''}` }, el('strong', { textContent: turned || top ? TEMPER[top ? level : equipped(this.profile).look.level].name : `Temper ${level}` }), el('span', { textContent: turned || top ? `${plainly(item)}, temper ${level}` : plainly(item) }))
     $('#hole').replaceChildren(words)
-    words.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 2600, easing: 'ease-out' }).onfinish = () => words.remove()
-    this.cheer()
+    // The words for the last step come with the light. Nothing waits for them: every button works all the while.
+    words.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: top ? 3600 : 2600, delay: top ? GATHER * 1000 : 0, fill: 'backwards', easing: 'ease-out' }).onfinish = () => words.remove()
+    if (top) for (const e of $('#bag').querySelectorAll('header, #tabs, .doll, #side')) e.animate([{ opacity: 1 }, { opacity: 0.25, offset: 0.2 }, { opacity: 0.25, offset: 0.55 }, { opacity: 1 }], { duration: 2000, easing: 'ease-in-out' })
+    this.cheer(top)
   }
 
   // ---------------------------------------------------------------- the page, made again after every press

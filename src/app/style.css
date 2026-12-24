@@ -97,12 +97,14 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #lives b { display: inline-block; width: 14px; height: 14px; margin: 0 5px; background: #453a5c; transform: rotate(45deg); box-shadow: 0 0 0 3px #0b0814 }
 #lives b.on { background: var(--ink) }
 #lives span { margin-left: 10px }
-/* Elites, and later a boss. The colour of their crowns: red is the hero's own, and warnings. */
+/* Bosses and elites. The colour of their crowns: red is the hero's own, and warnings. */
 #elites { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); width: min(560px, 40vw); display: grid; gap: 14px; list-style: none; padding: 0 }
 #elites li { display: grid; gap: 4px; text-align: center; font-size: 28px; line-height: 1; text-shadow: 0 3px 0 var(--night); animation: arrive .35s ease-out }
 #elites div { position: relative; height: 18px; background: #0b0814d0; box-shadow: 0 0 0 4px #0b0814 }
 #elites i, #elites b { position: absolute; inset: 0 auto 0 0; width: var(--left); background: #ffd98a; box-shadow: inset 0 -6px #0004, inset 0 3px #fff6 }
 #elites b { background: #8f5a2c; box-shadow: none; transition: width .5s .25s }
+#elites .boss { font-size: 36px }
+#elites .boss div { height: 26px }
 @keyframes arrive { from { opacity: 0; transform: translateY(-20px) } }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
@@ -154,7 +156,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 /* What was just tempered, over the feet of the hero. */
 :is(#hole, .hole) { position: relative; display: grid; align-items: end; justify-items: center; pointer-events: none }
 .forged { display: grid; justify-items: center; margin-bottom: 14px; padding: 2px 18px 6px; font-size: 26px; line-height: 1; background: #0b0814c8 }
-.forged strong { font-weight: 400; font-size: 76px; color: var(--gold) }
+.forged strong { font-weight: 400; font-size: 76px; color: var(--gold) } .forged.top { padding: 4px 28px 8px; font-size: 30px } .forged.top strong { font-size: 118px; line-height: .9 }
 .raised { animation: lit .9s steps(6) }
 @keyframes lit { from { background: var(--ink) } }
 #bag .doll { grid-area: 2 / 1; align-self: center; display: grid; gap: 14px; pointer-events: none }
@@ -223,7 +225,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   .set .choice { grid-area: 1 / 2 / 3 / 3; flex-direction: column; margin: 0 } .set .choice button { padding: 4px 10px }
   .top { margin-bottom: 6px } .grid { grid-template-columns: repeat(6, 1fr) } #bag .grid .tile { --size: 48px; width: 100% } .grid .bare:nth-child(n + 7) { display: none }
   #side .details { bottom: calc(-10px - env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr auto; column-gap: 10px; min-height: 0; margin: auto -12px calc(-10px - env(safe-area-inset-bottom)); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) }
-  .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px }
+  .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px } .forged.top strong { font-size: 60px }
   #side .gains { grid-column: 1 / -1 }
   .details h2 { font-size: 28px } .kind { margin: 0 } .details > * { grid-column: 1 } .details .choice { grid-area: 1 / 2 / 4 / 3; align-self: center; margin: 0 }
 }

@@ -1,12 +1,12 @@
 // What dives bring home, and how far it goes. Bots play whole dives, and everything they find goes through the real profile. Usage: pnpm income [players] [careless|middling|careful] [low|middle|high] [rush]
 // Each player plays 40 dives in a row, daring the dungeon under each, and goes to camp after every one: they keep all they found, trade spares,
-// temper what they wear from the lowest up, and buy the piece on offer once all they wear is at 3 and it can be paid for. Falls end a dive only in the dungeon, as in the game.
+// temper what they wear from the lowest up and then everything else they own, because all of it counts, and buy the piece on offer once all they wear is at 3 and it can be paid for. Falls end a dive only in the dungeon, as in the game.
 // They pick a harder grade as what they wear gets better: middle once all of it is at 3, high once it is at 4. Add low, middle or high to keep to one.
 // Once everything is at 4 they make hearts of spare cores, and swap ore for a core when the trader offers it and there is enough left to temper with.
 // Add rush for players who put everything into their sword first, which is the soonest anyone gets to 5.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { armourOf, isArm, PLACES, TEMPERS } from '../src/profile/items.ts'
+import { armourOf, isArm, ITEMS, PLACES, TEMPERS } from '../src/profile/items.ts'
 import { apply, armour, canMakeHeart, canPay, equipped, might, newProfile, nextTemper, shownIn } from '../src/profile/profile.ts'
 import { offersOf } from '../src/profile/trade.ts'
 import { makeBot } from '../src/sim/bot.ts'
@@ -46,7 +46,7 @@ if (isMainThread) {
   }
   for (const r of rows) console.log(r.map((c, i) => c.padEnd(Math.max(...rows.map((x) => x[i].length)) + 2)).join(''))
   const until = (test) => { const l = all.map((p) => p.after.findIndex(test) + 1); return `${mid(l.map((x) => x || 99)) > DIVES ? `more than ${DIVES}` : mid(l.map((x) => x || 99))} (${l.filter(Boolean).length} of ${players} within ${DIVES})` }
-  console.log(`\nDives until the sword is at 4: ${until((x) => x.sword >= 4)}. Until everything worn is: ${until((x) => x.least >= 4)}. Until the first temper 5: ${until((x) => x.fives > 0)}. Until everything worn is at 5: ${until((x) => x.least >= 5)}.\nThe first temper 5 of each: ${all.map((p) => p.after.findIndex((x) => x.fives > 0) + 1 || 'none').toSorted((a, b) => a - b).join(' ')}`)
+  console.log(`\nDives until the sword is at 4: ${until((x) => x.sword >= 4)}. Until everything worn is: ${until((x) => x.least >= 4)}. Until the first temper 5: ${until((x) => x.fives > 0)}. Until everything worn is at 5: ${until((x) => x.least >= 5)}. Until everything owned is: ${until((x) => x.owned >= 5)}.\nThe first temper 5 of each: ${all.map((p) => p.after.findIndex((x) => x.fives > 0) + 1 || 'none').toSorted((a, b) => a - b).join(' ')}`)
 } else parentPort.postMessage(life(workerData.n, BOTS[workerData.bot], workerData.grade, workerData.rush))
 
 function life(n, skill, only, rush) {
@@ -63,7 +63,7 @@ function life(n, skill, only, rush) {
     camp()
     const worn = wearing()
     const levels = worn.map((item) => p.owned[item])
-    const now = { ...sum, worn: Math.round((levels.reduce((a, b) => a + b, 0) / levels.length) * 10) / 10, least: Math.min(...levels), sword: p.owned[shownIn(p, 'weapon')], might: might(p), armour: armour(p), left: [p.ore, p.cores, p.hearts] }
+    const now = { ...sum, worn: Math.round((levels.reduce((a, b) => a + b, 0) / levels.length) * 10) / 10, least: Math.min(...levels), owned: Math.min(...ITEMS.filter((item) => p.owned[item]).map((item) => p.owned[item])), sword: p.owned[shownIn(p, 'weapon')], might: might(p), armour: armour(p), left: [p.ore, p.cores, p.hearts] }
     after.push(now)
     if (SHOWN.includes(i)) marks[i] = now
   }
@@ -109,7 +109,9 @@ function life(n, skill, only, rush) {
         if (!p.owned[on] || armourOf(item, p.owned[item]) > armourOf(on, p.owned[on])) p = apply(p, { type: 'show', items: [item] })
       }
       const worn = wearing()
-      const low = worn.toSorted((a, b) => (rush && (b.startsWith('weapon/') - a.startsWith('weapon/')) * (p.owned['weapon/' + p.shown.weapon] < 5)) || p.owned[a] - p.owned[b] || isArm(b) - isArm(a))
+      const rest = ITEMS.filter((item) => p.owned[item] && !worn.includes(item))
+      const by = (a, b) => (rush && (b.startsWith('weapon/') - a.startsWith('weapon/')) * (p.owned['weapon/' + p.shown.weapon] < 5)) || p.owned[a] - p.owned[b] || isArm(b) - isArm(a)
+      const low = [...worn.toSorted(by), ...rest.toSorted(by)]
       const piece = offersOf(p).find((o) => o.gives.kind === 'piece')
       if (piece && worn.every((item) => p.owned[item] >= 3) && canPay(p, piece.cost)) { p = apply(p, { type: 'buy', id: piece.id }); sum.pieces++; continue }
       const want = low.map((x) => nextTemper(p, x)).find(Boolean)

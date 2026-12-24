@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
 import { ARMS, MADE_OF, MIXES, notesOf } from '../src/app/combat/layered/table.ts'
 import { echoOf } from '../src/app/combat/style.ts'
-import { FOES } from '../src/sim/foes.ts'
+import { FOES, specOf } from '../src/sim/foes.ts'
 import { DEEP, ZONE } from '../src/sim/places.ts'
 import type { Blow, FoeKind, RunEvent } from '../src/sim/run.ts'
 import { type GunId, GUNS, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
@@ -12,7 +12,7 @@ import { type GunId, GUNS, STARTER, type WeaponId, WEAPONS } from '../src/sim/we
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
 const blows: Record<Blow, true> = { cut: true, back: true, slam: true, heave: true, thrust: true, bolt: true, blast: true, burst: true }
 const BLOWS = Object.keys(blows) as Blow[]
-const KINDS = Object.keys(FOES) as FoeKind[]
+const KINDS: FoeKind[] = [...(Object.keys(FOES) as FoeKind[]), 'doorkeeper']
 
 test('every swing, shot, blow and death has a sound, so a new weapon or enemy is never silent', () => {
   const events: RunEvent[] = [
@@ -45,7 +45,7 @@ test('whatever is struck, with whatever, its layers are on the tape', () => {
     assert.ok(block!.includes('shield') && !block!.some((id) => id.startsWith('hit')), 'a blocked blow never reaches the body')
     const kill = layers({ ...at, type: 'kill', foe, blow }, hero)
     // One that dies by exploding sounds as it did.
-    if (FOES[foe].blast) assert.equal(kill, undefined)
+    if (specOf({ kind: foe }).blast) assert.equal(kill, undefined)
     else assert.deepEqual(kill, [...hit!, `kill-${MADE_OF[foe]}`])
     for (const id of [...hit!, ...block!, ...broken!, ...(kill ?? [])]) assert.ok(id in MIXES, `nothing sounds like ${id}`)
   }

@@ -10,6 +10,7 @@
 // mixed: outfits with pieces from different sets.
 // cloaks: every cloak setting off, running, stopping, thrusting, sweeping, aiming on the move and dashing.
 // fights: four crowded moments from wave 7 on, each drawn again in every set.
+// Add b as the last word to see temper 5 the second way, while both are on trial.
 // In sets, moving, lineup and fights an id can carry a temper from 1 to 5, as in paradox+5.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -39,7 +40,7 @@ async function open(arena, rows = 360) {
   const page = await browser.newPage({ viewport: { width: rows * 16 / 9, height: rows } }) // one screen pixel per game pixel
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exit(1) }) // or it would wait for a page that never starts
-  await page.addInitScript(([arena, rows]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows })), [arena, rows])
+  await page.addInitScript(([arena, rows, exalted]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows, exalted })), [arena, rows, process.argv.at(-1) === 'b' ? 'b' : 'a'])
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
   return page

@@ -1,6 +1,7 @@
-// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [rooms|zone|dungeon|partner|alone] [careless|middling|careful]
+// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [rooms|zone|dungeon|partner|alone|boss] [careless|middling|careful]
 // `partner` plays the zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
+// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it.
 // `dungeon` plays the zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
@@ -8,11 +9,12 @@ import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
-import { begin, enter, isMortal, onward } from '../src/sim/dive.ts'
+import { atBoss, beforeBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
+import { piecesOf } from '../src/profile/items.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
-import { healthOf } from '../src/sim/foes.ts'
+import { healthOf, isBoss } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { isOver, join, newRun, stands, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
@@ -51,6 +53,7 @@ if (isMainThread) {
   const dungeon = words.includes('dungeon')
   if (words.includes('partner')) { await partners(Number(words.find((w) => /^\d+$/.test(w)) ?? 8)); process.exit() }
   if (words.includes('alone')) { await alone(Number(words.find((w) => /^\d+$/.test(w)) ?? 3)); process.exit() }
+  if (words.includes('boss')) { await boss(Number(words.find((w) => /^\d+$/.test(w)) ?? 24)); process.exit() }
   const runs = Number(words.find((w) => /^\d+$/.test(w)) ?? (dungeon ? 90 : 24))
   const wanted = (w, all) => !words.some((x) => all.includes(x)) || words.includes(w)
   const jobs = (dungeon ? [['dungeon', false]] : [['rooms', false], ['zone', false], ['zone', true]]).flatMap(([id, direct]) => Object.keys(BOTS).map((bot) => ({ id, direct, bot })))
@@ -82,6 +85,7 @@ if (isMainThread) {
     console.log(`${id}${direct ? ', straight down' : ''}, ${bot}: ` + Object.entries(spent).map(([k, v]) => `${k} ${clock(v / all.length)}${fell[k] ? ` (${Math.round((fell[k] / deaths) * 100)}% of deaths)` : ''}`).join(', '))
   }
 } else if (workerData.alone) parentPort.postMessage(left(workerData))
+else if (workerData.boss) parentPort.postMessage(bout(workerData))
 else if (workerData.beside) parentPort.postMessage(beside(workerData))
 else {
   const { id, direct, bot: who, from, to } = workerData
@@ -249,6 +253,65 @@ function left({ seed, skill, elites }) {
     for (const hp of LEFT) for (const kind of RIVALS) tries.push({ hp, crowd, kind, ...fell(copyOf(run), hp, kind, seed * 7 + tries.length, skill, tune, strength) })
   }
   return tries
+}
+
+/** What someone might own when they get there: nothing found yet, a few dives in, and near the end of the first two sets. */
+function gearOf(name) {
+  const p = newProfile()
+  const own = (set, level) => Object.fromEntries([...piecesOf(set), ...(set === 'leather' ? ['weapon/worn', 'gun/old'] : ['weapon/houndstooth', 'gun/scent'])].map((i) => [i, level]))
+  return equipped({ ...p, owned: { new: p.owned, usual: { ...own('leather', 2), ...own('hound', 1) }, good: { ...own('leather', 4), ...own('hound', 3) } }[name] }).strength
+}
+
+/** One fight with the boss, from the moment it wakes to its end or everyone's. */
+function bout({ seed, bot, gear, place, loadout, skill }) {
+  const tune = skill === undefined ? defaultTune() : together(defaultTune())
+  const strength = gearOf(gear)
+  const dive = atBoss(place, seed, tune)
+  const run = enter(dive, tune, loadout, beforeBoss(dive))
+  const plays = [makeBot(seed, BOTS[bot])]
+  if (skill !== undefined) { join(run, tune, undefined, { gathers: false }); plays.push(makePartner(seed, () => skill)) }
+  const r = { woke: null, won: false, hits: 0, did: {}, crashes: 0, stuck: 0, open: 0, harm: 0, least: 100, turns: [0, 0], left: 1 }
+  let hp = null
+  while (!isOver(run) && !r.won && run.time < 600) {
+    step(run, plays.map((f) => ({ ...f(run), strength })), tune)
+    const f = run.foes.find(isBoss)
+    if (f && run.groups[f.group].kind === 'awake') r.woke ??= run.time
+    if (f) {
+      if (f.action.kind === 'stuck') { r.stuck += STEP; r.open += (hp ?? f.hp) - f.hp }
+      r.harm += (hp ?? f.hp) - f.hp
+      hp = f.hp
+      r.left = f.hp / f.full
+      r.turns[f.quarry] += STEP
+    }
+    for (const e of run.events) {
+      if (['hurt', 'dead', 'down'].includes(e.type)) { r.hits++; const a = f.action.attack; (r.did[a] ??= [0, 0])[1]++ }
+      if (e.type === 'windup') (r.did[e.attack] ??= [0, 0])[0]++
+      if (e.type === 'crash') r.crashes++
+      if (e.type === 'kill' && isBoss({ kind: e.foe })) { r.won = true; r.time = run.time - r.woke }
+    }
+    r.least = Math.min(r.least, run.heroes[0].hp)
+  }
+  return { ...r, time: r.time ?? run.time - r.woke }
+}
+
+async function boss(runs) {
+  const kinds = [
+    ...['new', 'usual', 'good'].map((gear) => ({ gear, place: 'zone', loadout: { weapon: 'sword', gun: 'pistol' } })),
+    { gear: 'usual', place: 'zone', loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'usual', place: 'zone', loadout: { weapon: 'sword', gun: 'mortar' } },
+    { gear: 'usual', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
+    { gear: 'usual', place: 'zone', loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
+  ].flatMap((k) => Object.keys(BOTS).map((bot) => ({ ...k, bot })))
+  const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
+  console.log('gear   place  weapon          bot        wins  time to win  for Aidan  hits taken  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
+  for (const [row, k] of kinds.entries()) {
+    const all = done.filter((r) => r.row === row)
+    const won = all.filter((r) => r.won)
+    const time = won.length ? mid(won.map((r) => r.time)) : null
+    const sum = (f) => all.reduce((n, r) => n + f(r), 0)
+    const attacks = ['knock', 'charge', 'wedge'].map((a) => { const n = sum((r) => r.did[a]?.[0] ?? 0); return `${a} ${(n / runs).toFixed(1)}, ${percent(Array(n).fill(0).map((_, i) => i < sum((r) => r.did[a]?.[1] ?? 0)), Boolean)}` })
+    console.log([k.gear.padEnd(6), k.place.padEnd(6), `${k.loadout.weapon}/${k.loadout.gun}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
+      String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), ` ${attacks.join('; ')}`].join(' '))
+  }
 }
 
 /** Shares jobs out among workers, small ones so that nobody is left with one long row. */
