@@ -50,12 +50,12 @@ function sheet({ which, ids }) {
   const game = document.querySelector('canvas')
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')
-  const H = 240
+  const H = 320 // tall enough for a crest and what floats above it
   /** Copies the middle of the game, where the hero is, scaled up by a whole number. */
   const copy = (row, x, w, scale, [cx, cy] = [game.width / 2, game.height / 2]) => {
     const [sw, sh] = [w / scale, H / scale]
     g.imageSmoothingEnabled = false
-    g.drawImage(game, Math.round(cx - sw / 2), Math.round(cy - sh * (scale > 1 ? 0.55 : 0.5)), sw, sh, x, row * H, w, H)
+    g.drawImage(game, Math.round(cx - sw / 2), Math.round(cy - sh * (scale > 1 ? 0.62 : 0.6)), sw, sh, x, row * H, w, H)
   }
   const label = (row, text, x = 0) => {
     g.font = "20px 'Jersey 10'"

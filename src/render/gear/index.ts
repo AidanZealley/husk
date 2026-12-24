@@ -1,12 +1,14 @@
 import { type ArmId, isWeapon, type Loadout } from '../../sim/weapons'
-import { neon } from '../materials'
 import { entry, type SetId } from './catalogue'
-import type { Armour, GearSet, Joints, Paint } from './kit'
+import { type Armour, type Body, type GearSet, type Joints, mixPaint } from './kit'
+import { bellows } from './bellows'
 import { cinder } from './cinder'
 import { fathom } from './fathom'
 import { nul } from './null'
+import { paradox } from './paradox'
 import { reliquary } from './reliquary'
 import { starters } from './starters'
+import { stormglass } from './stormglass'
 import { verdant } from './verdant'
 import { vesper } from './vesper'
 
@@ -14,7 +16,7 @@ export * from './catalogue'
 export * from './kit'
 
 /** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
-const MODELS = { cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
+const MODELS = { bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
 export type BuiltId = keyof typeof MODELS
 export const BUILT = Object.keys(MODELS) as BuiltId[]
 export const built = (id: string): id is BuiltId => id in MODELS
@@ -48,20 +50,18 @@ export function outfit(id: BuiltId, temper = 0): { look: Look; loadout: Loadout 
   return { look: { helm: id, chest: id, cloak: id, arms, temper }, loadout: { weapon, offhand } }
 }
 
-const paint = (id: BuiltId, heat = 2.4): Paint => {
-  const { body, trim, edge, cloth, bone, glow } = MODELS[id].colors
-  return { body: neon(body, 1), trim: neon(trim, 1), edge: neon(edge, 1), cloth: neon(cloth, 1), bone: neon(bone, 1), glow: neon(glow, heat) }
-}
+const paint = (id: BuiltId) => mixPaint(MODELS[id].colors, modelOf(id).finish)
+const PLAIN_BODY: Body = { size: 1, broad: 1 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */
 export function dress(joints: Joints, look: Look, loadout: Loadout) {
-  const { cloak } = MODELS[look.cloak] as GearSet
+  const { cloak } = modelOf(look.cloak)
   MODELS[look.helm].helm(joints, paint(look.helm))
   MODELS[look.chest].chest(joints, paint(look.chest))
   cloak.mantle?.(joints, paint(look.cloak))
   for (const [arm, joint] of [[loadout.weapon, joints.hand], [loadout.offhand, joints.gun]] as const) {
     const id = look.arms[arm]
-    modelOf(id).arms[arm]!(joint, paint(id, 2.2 + look.temper * 0.12))
+    modelOf(id).arms[arm]!(joint, paint(id), joints.move)
   }
-  return { body: glowOf(look.chest), weapon: glowOf(look.arms[loadout.weapon]), cloak, dye: paint(look.cloak) }
+  return { tint: glowOf(look.chest), weapon: glowOf(look.arms[loadout.weapon]), cloak, dye: paint(look.cloak), body: modelOf(look.chest).body ?? PLAIN_BODY }
 }

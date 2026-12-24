@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { toon } from './materials'
 
 export function part(parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, r: [number, number, number] = [0, 0, 0]) {
   const mesh = new THREE.Mesh(g, m)
@@ -38,8 +37,8 @@ export function bake(root: THREE.Object3D) {
 /** A piece of a model that moves with one joint, painted with its material's colour. */
 export type Piece = { joint: THREE.Object3D; geometry: THREE.BufferGeometry }
 
-/** Takes the meshes out of a posed tree, leaving the bare joints. */
-export function lift(root: THREE.Object3D): Piece[] {
+/** Takes the meshes out of a posed tree, leaving the bare joints. `finish` may add to each piece before its material is forgotten. */
+export function lift(root: THREE.Object3D, finish?: (piece: Piece, m: THREE.Material) => void): Piece[] {
   const meshes: THREE.Mesh[] = []
   root.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o) })
   return meshes.map((o) => {
@@ -50,6 +49,7 @@ export function lift(root: THREE.Object3D): Piece[] {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: geometry.attributes.position.count }, () => color.toArray()).flat(), 3))
     const joint = o.parent!
     o.removeFromParent()
+    finish?.({ joint, geometry }, o.material as THREE.Material)
     return { joint, geometry }
   })
 }
@@ -65,18 +65,3 @@ export function skin(pieces: Piece[], joints = [...new Set(pieces.map((p) => p.j
 
 /** Pieces are already in joint space, so a joint's world matrix is its whole transform. */
 export const skeleton = (joints: THREE.Object3D[]) => new THREE.Skeleton(joints as THREE.Bone[], joints.map(() => new THREE.Matrix4()))
-
-/**
- * Material for the hero's lifted model. Colours above 1 glow and ignore the light, as with `neon`.
- * Lamps decide how bright the hero is but barely what colour, so gear keeps its own hue on any floor and is never quite dark.
- */
-export function worn(grime: number) {
-  const m = toon({
-    grime, outline: 'hero',
-    after: `const vec3 LUM = vec3(.3,.6,.1);
-      o = mix(o, vColor.rgb * min(1.25, dot(o, LUM) / max(.004, dot(vColor.rgb, LUM))), .9) + vColor.rgb * .14;
-      if (max(vColor.r, max(vColor.g, vColor.b)) > 1.) o = vColor.rgb;`,
-  })
-  m.vertexColors = true
-  return m
-}

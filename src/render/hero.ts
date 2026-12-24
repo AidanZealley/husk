@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
 import { gunOf, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { Cape, tailor } from './cape'
-import { dress, FORE, JOINTS, type Look, PLAIN, SHIN, THIGH, UPPER } from './gear'
+import { type Dye, fit, shine, worn } from './finish'
+import { type Body, dress, type Drive, FORE, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN, SHIN, THIGH, UPPER } from './gear'
 import { additive } from './materials'
-import { lift, skeleton, skin, worn } from './parts'
+import { lift, skeleton, skin } from './parts'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { type Channel, CHANNELS, HOLDS, isArms, liftAt, type Pose, REST, type Slot, STANCES, strike, timeAt } from './swings'
 
@@ -45,7 +46,12 @@ export class HeroView {
   private root = new THREE.Group()
   private joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
   private skirt: THREE.Group[] = []
-  /** Every joint a piece of gear can hang from. Fixed, so changing gear only swaps the geometry. */
+  /** Places that move by themselves, taken up in turn by whatever gear asks for one. */
+  private movers = Array.from({ length: MOVERS }, () => new THREE.Group())
+  private drives: Drive[] = []
+  private motion: Motion = { t: 0, dt: 0, run: 0, stride: 0, ahead: 0, side: 0 }
+  private body: Body = { size: 1, broad: 1 }
+  /** Every joint a piece of gear can hang from. Fixed, so changing gear only swaps the geometry. Movers come last, so that spare ones can be left out. */
   private bones: THREE.Object3D[]
   private worn = ''
   private shoulders = 0
@@ -57,7 +63,7 @@ export class HeroView {
   /** A flat copy that shows wherever scenery or a crowd covers the hero, but not through the floor. */
   private outline: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private bounds = new THREE.Sphere(undefined, 2.6)
-  private ghosts: { mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number }[]
+  private ghosts: { mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; bones: THREE.Bone[]; life: number }[]
   private pose_: Pose = { ...REST }
   private sample: Pose = { ...REST }
   private phase = 0
@@ -71,8 +77,8 @@ export class HeroView {
   private ghostWait = 0
 
   constructor(scene: THREE.Scene) {
-    this.root.scale.setScalar(SCALE)
     scene.add(this.root)
+    for (const n of JOINTS) this.joints[n].userData.limb = /^(thigh|shin|upper|fore)/.test(n)
     for (const [x, z, yaw] of [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const) {
       const flap = new THREE.Group()
       flap.position.set(x, 0.06, z)
@@ -82,22 +88,27 @@ export class HeroView {
       this.skirt.push(flap.children[0] as THREE.Group)
     }
     this.root.add(...Object.values(this.joints))
-    this.bones = [...Object.values(this.joints), ...this.skirt, ...this.cape.bones]
+    this.bones = [...Object.values(this.joints), ...this.skirt, ...this.cape.bones, ...this.movers]
 
     const bones = skeleton(this.bones)
     const add = <M extends THREE.Material>(material: M, s = bones) => {
+      // Sized for every bone now, because fewer are used once dressed.
+      if (!s.boneTexture) s.computeBoneTexture()
       const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), material)
       m.bind(s, new THREE.Matrix4())
       m.boundingSphere = this.bounds
       scene.add(m)
       return m
     }
-    this.figure = add(worn(0.12))
+    this.figure = add(worn())
     this.figure.castShadow = this.figure.receiveShadow = true
     this.figure.renderOrder = 2
     this.outline = add(new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(v(0, 1, 0), 0)] }))
     this.outline.renderOrder = 1
-    this.ghosts = Array.from({ length: GHOSTS }, () => ({ mesh: add(ghostly(), skeleton(this.bones.map(() => new THREE.Bone()))), life: 0 }))
+    this.ghosts = Array.from({ length: GHOSTS }, () => {
+      const copies = this.bones.map(() => new THREE.Bone())
+      return { mesh: add(ghostly(), skeleton(copies)), bones: copies, life: 0 }
+    })
 
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3))
@@ -123,15 +134,40 @@ export class HeroView {
     const key = JSON.stringify([look, loadout])
     if (key === this.worn) return
     this.worn = key
-    const colors = dress({ ...this.joints, skirt: this.skirt }, look, loadout)
+    for (const g of this.movers) {
+      g.removeFromParent()
+      g.position.set(0, 0, 0)
+      g.rotation.set(0, 0, 0)
+      g.scale.setScalar(1)
+    }
+    this.drives = []
+    const move: Joints['move'] = (parent, drive) => {
+      const g = this.movers[this.drives.length]
+      if (!g) throw new Error(`Gear asks for more than ${MOVERS} moving parts`)
+      g.userData.limb = parent.userData.limb
+      this.drives.push(drive)
+      parent.add(g)
+      return g
+    }
+    const colors = dress({ ...this.joints, skirt: this.skirt, move }, look, loadout)
+    this.body = colors.body
+    this.root.scale.setScalar(SCALE * this.body.size)
     const cloth = tailor(colors.cloak, colors.dye, this.bones.indexOf(this.cape.bones[0]))
-    const geometry = mergeGeometries([skin(Object.values(this.joints).flatMap(lift), this.bones).geometry, cloth])
+    let own = 0
+    const pieces = Object.values(this.joints).flatMap((j) => lift(j, (piece, m) => fit(piece, (m as Dye).userData, (own += 0.618) % 1)))
+    const geometry = mergeGeometries([skin(pieces, this.bones).geometry, cloth])
+    // Every bone costs script time in every pass, so movers no one asked for are left out.
+    const used = this.bones.length - MOVERS + this.drives.length
+    this.figure.skeleton.bones = this.bones.slice(0, used) as THREE.Bone[]
+    for (const g of this.ghosts) g.mesh.skeleton.bones = g.bones.slice(0, used)
     this.figure.geometry.dispose()
     for (const m of [this.figure, this.outline, ...this.ghosts.map((g) => g.mesh)]) m.geometry = geometry
-    this.outline.material.color.set(colors.body).multiplyScalar(0.55)
-    for (const g of this.ghosts) g.mesh.material.color.set(colors.body)
+    this.outline.material.color.set(colors.tint).multiplyScalar(0.55)
+    for (const g of this.ghosts) g.mesh.material.color.set(colors.tint)
     this.trail.material.uniforms.c.value.set(colors.weapon)
-    this.light.color.set(colors.body)
+    this.light.color.set(colors.tint)
+    shine.uTint.value.set(colors.tint)
+    shine.uTemper.value = look.temper
     this.cape.wear(colors.cloak)
     this.shoulders = colors.cloak.width
   }
@@ -166,6 +202,8 @@ export class HeroView {
     const { idle, run: going, sway } = stance
     const want: Pose = { ...REST }
     for (const c of CHANNELS) want[c] = mix(idle[c] ?? REST[c], going[c] ?? REST[c], run)
+    const { bearing } = this.body
+    for (const c in bearing) want[c as Channel] += bearing[c as Channel]!
     let ease = 16
     let arms = stance.heft
     const c1 = this.phase * Math.PI * 2
@@ -228,6 +266,9 @@ export class HeroView {
     const kArms = 1 - Math.exp(-dt * arms)
     for (const c of CHANNELS) p[c] = mix(p[c], want[c], isArms(c) ? kArms : k)
     this.solve(hero, p, run, ahead, side)
+    const m = this.motion
+    Object.assign(m, { t, dt, run, stride: this.phase, ahead: (ahead * speed) / 6, side: (side * speed) / 6 })
+    this.drives.forEach((drive, i) => drive(this.movers[i], m))
     if (act.kind === 'swing' && !this.drawTrail(hero, act.n, act.t, reachTo)) trail = 0
 
     this.trail.material.uniforms.a.value = trail
@@ -248,6 +289,7 @@ export class HeroView {
 
   private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number) {
     const L = this.joints
+    const { broad } = this.body
     this.root.position.set(hero.x, 0, hero.z)
     this.bounds.center.set(hero.x, 1, hero.z)
     this.root.rotation.set(p.fall * 1.45, hero.facing + p.turn, 0, 'YXZ')
@@ -272,8 +314,8 @@ export class HeroView {
       // The heel kicks up behind first, then the knee drives through.
       const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.46 * run
       const air = Math.max(0, p.hipY - 0.96)
-      const at = v(sign * p.spread + travel * side, 0.1 + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * (1 - run * 0.6))
-      const hip = v(sign * 0.12, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
+      const at = v(sign * p.spread * broad + travel * side, 0.1 + lift + air * 0.85, travel * ahead + sign * p.step * 0.95 * (1 - run * 0.6))
+      const hip = v(sign * 0.12 * broad, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
       const end = reach(thigh, shin, hip, at, THIGH, SHIN, KNEE)
       foot.position.set(end.x, end.y - 0.1, end.z)
       foot.rotation.set(down ? 0 : (1.25 - k * 1.7) * run + air * 0.7, 0, 0)
@@ -295,7 +337,7 @@ export class HeroView {
     const blade = dir(p.az, p.el)
     const held = v(-0.12 * (1 - p.both) + p.px, 0.36 + p.py, 0.04 + p.pz).applyMatrix4(chest.matrix).addScaledVector(dir(p.az * 0.72, p.el * 0.7), p.grip)
     held.addScaledVector(blade, p.right - p.hold).lerp(gun.position, swap)
-    const right = reach(L.upperR, L.foreR, v(-0.33, 0.46, 0).applyMatrix4(chest.matrix), held, UPPER, FORE, v(-0.7, -0.6, -0.5))
+    const right = reach(L.upperR, L.foreR, v(-0.33 * broad, 0.46, 0).applyMatrix4(chest.matrix), held, UPPER, FORE, v(-0.7, -0.6, -0.5))
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
     aim(hand, origin, origin.clone().add(blade), dir(p.az, p.el + Math.PI / 2))
@@ -305,7 +347,7 @@ export class HeroView {
     const grip = origin.addScaledVector(blade, p.left)
     const free = v(p.offX, p.offY + (p.hipY - 0.94), p.offZ).lerp(grip, both)
     if (hold.both) free.lerp(v(0, 0, hold.both.left).applyQuaternion(gun.quaternion).add(gun.position), swap)
-    const left = reach(L.upperL, L.foreL, v(0.33, 0.46, 0).applyMatrix4(chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
+    const left = reach(L.upperL, L.foreL, v(0.33 * broad, 0.46, 0).applyMatrix4(chest.matrix), free, UPPER, FORE, v(0.7, -0.6, -0.4))
     this.slip = both > 0.99 || swap > 0.99 ? left.distanceTo(free) : 0
     if (swap) {
       const [at, turn] = [hand.position.clone(), hand.quaternion.clone()]
@@ -341,7 +383,7 @@ export class HeroView {
     const head = Math.min(t, to + 0.02)
     const tail = Math.max(from, head - (to - from) * 1.1)
     const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute
-    const outer = (reachTo * reach) / SCALE
+    const outer = (reachTo * reach) / (SCALE * this.body.size)
     const p = this.sample
     this.trail.material.uniforms.lance.value = trail.lance ? 1 : 0
     if (trail.lance) {

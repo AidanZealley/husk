@@ -44,7 +44,7 @@ type Opts = {
   double?: boolean
 }
 
-export function toon(o: Opts = {}) {
+export function toon(o: Opts = {}, uniforms: Record<string, THREE.IUniform> = {}) {
   const m = new THREE.MeshToonMaterial({
     color: o.color ?? 0xffffff,
     gradientMap: ramp,
@@ -53,7 +53,7 @@ export function toon(o: Opts = {}) {
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
   })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared)
+    Object.assign(s.uniforms, shared, uniforms)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vW; uniform float uTime; uniform vec3 uR, uU; ${o.vertexHead ?? ''}`)

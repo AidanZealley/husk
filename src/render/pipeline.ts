@@ -17,14 +17,16 @@ export type Look = {
 /** World units visible from top to bottom during play. */
 export const PLAY_HEIGHT = 13
 const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
-const MAX_PALETTE = 80
+const MAX_PALETTE = 128
 const hex = (s: string) => s.trim().split(/\s+/)
 /** Accents that gear needs in every world, given to the scenery too so that their glow keeps its colour. */
 const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff ff6fa3 ffb8d2')
 /** Colours only the hero is drawn with, so they can be as neutral as armour needs without greying the scenery. */
-const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea 3a2a26 5f473c 8c6f58 c2a684 ecdcba
-  242c17 3f5122 667d30 5c181c 98292b ff5a1e ff8f2e ffc04a 25c8ee 98f0ff
-  0c4f48 128070 3fb59c 8a4a2c c0713f ffd873 fff1c0`)
+const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea ffffff
+  3a2a26 5f473c 8c6f58 c2a684 ecdcba  242c17 3f5122 667d30  5c181c 98292b ff5a1e ff8f2e ffc04a
+  34150f 63291a 8a4a2c c0713f ea9c63 ffd0a2  47290f 7a5019 b5832a e6b647 ffd873 fff1c0
+  12172a 1f2946 34456c 54709d 87a6cb bfd6ee  25c8ee 98f0ff 6cb4ff b8dcff ecf7ff
+  0c4f48 128070 3fb59c 54e2bc b9fff0  8c7bff cbbcff ff9fca ffd9ea`)
 
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
 quad.frustumCulled = false
@@ -86,9 +88,11 @@ export class Pipeline {
       for(int i=-6;i<=6;i++){ float k=exp(-float(i*i)/14.); c+=texture2D(t,vUv+d*float(i)).rgb*k; s+=k; } gl_FragColor=vec4(c/s,1); }`,
     { t: { value: null }, d: { value: new THREE.Vector2() } },
   )
+  /** The top row is each colour in a space where distance matches how different they look, and the bottom row is what is drawn. */
+  private palette = new THREE.DataTexture(new Float32Array(MAX_PALETTE * 8), MAX_PALETTE, 2, THREE.RGBAFormat, THREE.FloatType)
   private grade = pass(
     `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float zoom,uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
-     uniform vec3 pal[${MAX_PALETTE}]; uniform vec3 palLab[${MAX_PALETTE}]; uniform int palN,palAll; uniform vec3 rim; ${NOISE} ${OKLAB}
+     uniform highp sampler2D pal; uniform int palN,palAll; uniform vec3 rim; ${NOISE} ${OKLAB}
      float dep(vec2 o){ return texture2D(tD,vUv+o*px).r*99.9; }
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
      void main(){
@@ -102,10 +106,11 @@ export class Pipeline {
        bool hero=s.a>1.5;
        if(hero){
          vec4 bare=(1.-own)*step(d,near);
-         float lit=max(max(bare.z,bare.w*.6),max(bare.x,bare.y))*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
-         vec4 fold=own*step(d+.14,near);
-         c*=1.-.5*max(max(fold.x,fold.y),max(fold.z,fold.w));
-         c=mix(c,rim*1.6+c,lit);
+         // Light falls from the upper left, so the edge says which way is up instead of drawing one even line round everything.
+         float lit=max(bare.z,max(bare.y*.55,bare.x*.3))*(1.-smoothstep(1.,1.3,max(c.r,max(c.g,c.b))));
+         vec4 fold=own*step(near+.1,vec4(d));
+         c*=1.-.62*max(max(fold.x,fold.y),max(fold.z,fold.w));
+         c=mix(c,rim*.55+c*2.4,lit);
        } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.1;
        else
        if(s.a>.5){
@@ -121,17 +126,16 @@ export class Pipeline {
        c=1.-exp(-c*exposure);
        vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither*(hero?.4:1.);
        int n=hero?palAll:palN;
-       float best=1e9; vec3 pick=vec3(0);
-       for(int i=0;i<n;i++){ vec3 q=L-palLab[i]; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=pal[i];} }
-       gl_FragColor=vec4(pick,1); }`,
+       float best=1e9; int pick=0;
+       for(int i=0;i<n;i++){ vec3 q=L-texelFetch(pal,ivec2(i,0),0).rgb; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=i;} }
+       gl_FragColor=vec4(texelFetch(pal,ivec2(pick,1),0).rgb,1); }`,
     {
       tC: { value: this.main.texture }, tD: { value: this.main.depthTexture },
       tB: { value: this.blurA.texture }, tW: { value: this.wideA.texture },
       px: { value: new THREE.Vector2() }, cam: { value: new THREE.Vector2() }, zoom: { value: 1 }, uTime: shared.uTime,
       exposure: { value: 1 }, bloom: { value: 1 }, dither: { value: 0 }, vig: { value: 0 }, rayS: { value: 0 },
       rayC: { value: new THREE.Color() },
-      pal: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
-      palLab: { value: Array.from({ length: MAX_PALETTE }, () => new THREE.Vector3()) },
+      pal: { value: this.palette },
       palN: { value: 0 }, palAll: { value: 0 }, rim: { value: new THREE.Color() },
     },
   )
@@ -164,10 +168,11 @@ export class Pipeline {
     const all = [...k.palette, ...ACCENTS, ...WORN]
     all.forEach((code, i) => {
       const c = new THREE.Color('#' + code)
-      u.palLab.value[i].copy(oklab(c))
-      c.convertLinearToSRGB()
-      u.pal.value[i].set(c.r, c.g, c.b)
+      const data = this.palette.image.data as Float32Array
+      data.set(oklab(c).toArray(), i * 4)
+      data.set(c.convertLinearToSRGB().toArray(), (MAX_PALETTE + i) * 4)
     })
+    this.palette.needsUpdate = true
     u.palN.value = k.palette.length + ACCENTS.length
     u.palAll.value = all.length
     u.rim.value.set(k.rim)

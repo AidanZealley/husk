@@ -22,14 +22,17 @@ export type Entry = {
   /** What this weapon and off-hand are called, once they are built. */
   weaponName?: string
   offhandName?: string
+  /** Built, but still being worked on. */
+  draft?: true
 }
-const on = (path: Path) => (tier: Tier, name: string, weapon: WeaponId, offhand: OffhandId, idea: string): Entry => ({ name, idea, rung: { path, tier }, weapon, offhand })
+const on = (path: Path) => (tier: Tier, name: string, weapon: WeaponId, offhand: OffhandId, idea: string, made: Pick<Entry, 'weaponName' | 'offhandName' | 'draft'> = {}): Entry =>
+  ({ name, idea, rung: { path, tier }, weapon, offhand, ...made })
 const [iron, arcane, edge] = [on('iron'), on('arcane'), on('edge')]
 const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null, weapon: 'blade', offhand: 'sidearm' })
 
 export const CATALOGUE = {
   rivet: iron(1, 'Rivet', 'hammer', 'rifle', 'Boiler plate strapped over work clothes, on one shoulder only.'),
-  bellows: iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.'),
+  bellows: iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }),
   portcullis: iron(3, 'Portcullis', 'blade', 'rifle', 'A gate for a visor and lattice over the chest.'),
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
@@ -40,7 +43,7 @@ export const CATALOGUE = {
   inkwell: arcane(2, 'Inkwell', 'polearm', 'catalyst', "A scribe's layered coat, hung with long paper strips."),
   censer: arcane(3, 'Censer', 'polearm', 'catalyst', 'A tall split mitre, and smoking lamps that swing at the waist.'),
   astrolabe: arcane(4, 'Astrolabe', 'polearm', 'catalyst', 'A broad disc collar with sliding rules and star marks.'),
-  stormglass: arcane(5, 'Stormglass', 'polearm', 'catalyst', 'Glass domes on the shoulders, with lightning trapped inside.'),
+  stormglass: arcane(5, 'Stormglass', 'polearm', 'catalyst', 'Glass domes on the shoulders, with lightning trapped inside.', { weaponName: 'Groundfall', offhandName: 'Caught storm', draft: true }),
   cathode: arcane(6, 'Cathode', 'polearm', 'catalyst', 'A blank screen for a face, and veils of scanlines that weigh nothing.'),
   eventide: arcane(7, 'Eventide', 'polearm', 'catalyst', 'A dark disc that swallows light, and robes that fray into stars.'),
 
@@ -50,7 +53,7 @@ export const CATALOGUE = {
   shrike: edge(4, 'Shrike', 'polearm', 'catalyst', 'Hooked plates raked back along one side, over a long split tail.'),
   galvan: edge(5, 'Galvan', 'blade', 'sidearm', 'Plate on one half, a bare coil frame on the other, and sparks between.'),
   pendulum: edge(6, 'Pendulum', 'polearm', 'catalyst', 'Blades hung from a high yoke, swinging half a beat behind you.'),
-  paradox: edge(7, 'Paradox', 'blade', 'sidearm', 'A plated saint on one side and a figure of pure light on the other.'),
+  paradox: edge(7, 'Paradox', 'blade', 'sidearm', 'A plated saint on one side and a figure of pure light on the other.', { weaponName: 'Both edges', offhandName: 'The counterpart', draft: true }),
 
   cinder: earlier('Cinder', 'A furnace knight with fire behind every grate.'),
   reliquary: earlier('Reliquary', 'A walking shrine of spires and cold blue light.'),

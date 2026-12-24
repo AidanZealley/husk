@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FINISHES } from './finish'
 import type { Cut, Paint } from './gear'
 import { mix } from './rig'
 
@@ -94,14 +95,16 @@ export class Cape {
  * a vertex only has to say which side it faces. `first` is where the cape's bones start in the hero's skeleton.
  */
 export function tailor(cut: Cut, dye: Paint, first: number) {
-  const [position, normal, color, bone, weight]: number[][] = [[], [], [], [], []]
-  const corner = (cx: number, cy: number, side: number, c: number[]) => {
+  const [position, normal, color, bone, weight, stuff]: number[][] = [[], [], [], [], [], []]
+  const corner = (cx: number, cy: number, side: number, c: number[], finish: number, seam: number) => {
     const [x, y] = [(cx / WIDE) * (COLS - 1), (cy / TALL) * (ROWS - 1)]
     const [i, r] = [Math.min(COLS - 2, Math.floor(x)), Math.min(ROWS - 2, Math.floor(y))]
     const [fx, fy] = [x - i, y - r]
     position.push(0, 0, side * 0.008)
     normal.push(0, 0, side)
     color.push(...c)
+    // The last number changes across the cloth, so its folds hang straight down.
+    stuff.push(finish, 1 - cy / TALL, seam, (cx / WIDE) * 0.6)
     const k = first + r * COLS + i
     bone.push(k, k + 1, k + COLS, k + COLS + 1)
     weight.push((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy)
@@ -111,14 +114,17 @@ export function tailor(cut: Cut, dye: Paint, first: number) {
       const ink = cut.weave(mix(-1, 1, (x + 0.5) / WIDE), (y + 0.5) / TALL)
       if (!ink) continue
       const c = dye[ink].color.toArray()
+      const { finish, seam } = dye[ink].userData
+      const kind = FINISHES.indexOf(finish)
       // Bones run from the hero's left to right, so the two sides wind opposite ways.
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) corner(x + dx, y + dy, 1, c)
-      for (const [dx, dy] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) corner(x + dx, y + dy, -1, c)
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) corner(x + dx, y + dy, 1, c, kind, seam)
+      for (const [dx, dy] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) corner(x + dx, y + dy, -1, c, kind, seam)
     }
   return new THREE.BufferGeometry()
     .setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
     .setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
     .setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+    .setAttribute('stuff', new THREE.Float32BufferAttribute(stuff, 4))
     .setAttribute('skinIndex', new THREE.Uint8BufferAttribute(bone, 4))
     .setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4))
 }
