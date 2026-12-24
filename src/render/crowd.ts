@@ -77,7 +77,7 @@ export class Crowd {
         if(max(vColor.r,max(vColor.g,vColor.b))>1.) o=vColor.rgb*vState.y;
         if(vState.z>0.){ o*=.62; float n=vn(vW.xz*8.+vW.y*6.)-vState.z*1.25+.2; if(n<0.) discard; if(n<.16) o=${ember}; }
         // A struck enemy flares but keeps its shading. Solid white on a whole crowd would hide the hero.
-        o=mix(o,vec3(.75)+o*.9,vState.x*.6)+${rim}*vState.x*pow(1.-abs(normalize(vNormal).z),1.5);`,
+        o=mix(o,vec3(.7)+o*.9,vState.x*.45)+${rim}*vState.x*pow(1.-abs(normalize(vNormal).z),1.5);`,
     })
     material.vertexColors = true
     this.models = buildModels(look)
