@@ -1,7 +1,8 @@
-// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [rooms|zone|dungeon|partner|alone] [careless|middling|careful]
-// `partner` plays the zone with a partner of each skill beside each bot, against double the monsters.
+// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [delve|zone|rooms|dungeon|partner|alone] [careless|middling|careful]
+// `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
+// `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
-// `dungeon` plays the zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
+// `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
 import { availableParallelism } from 'node:os'
@@ -46,22 +47,23 @@ const copyOf = (run) => ({ ...structuredClone({ ...run, area: null }), area: run
 const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
 const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
+const words = process.argv.slice(2)
+const OVER = words.includes('drawn') ? 'zone' : 'delve'
 if (isMainThread) {
-  const words = process.argv.slice(2)
   const dungeon = words.includes('dungeon')
   if (words.includes('partner')) { await partners(Number(words.find((w) => /^\d+$/.test(w)) ?? 8)); process.exit() }
   if (words.includes('alone')) { await alone(Number(words.find((w) => /^\d+$/.test(w)) ?? 3)); process.exit() }
   const runs = Number(words.find((w) => /^\d+$/.test(w)) ?? (dungeon ? 90 : 24))
   const wanted = (w, all) => !words.some((x) => all.includes(x)) || words.includes(w)
-  const jobs = (dungeon ? [['dungeon', false]] : [['rooms', false], ['zone', false], ['zone', true]]).flatMap(([id, direct]) => Object.keys(BOTS).map((bot) => ({ id, direct, bot })))
-    .filter((j) => (dungeon || wanted(j.id, ['rooms', 'zone'])) && wanted(j.bot, Object.keys(BOTS)))
+  const jobs = (dungeon ? [['dungeon', false]] : [['delve', false], ['delve', true], ['zone', false], ['zone', true], ['rooms', false]]).flatMap(([id, direct]) => Object.keys(BOTS).map((bot) => ({ id, direct, bot })))
+    .filter((j) => (dungeon || wanted(j.id, ['delve', 'zone', 'rooms'])) && wanted(j.bot, Object.keys(BOTS)))
   const rows = jobs.map((j) => ({ ...j, all: [] }))
   // Small batches, so that no worker is left with one long row while the others are done.
   const batches = rows.flatMap((row) => Array.from({ length: Math.ceil(runs / BATCH) }, (_, i) => ({ row, from: i * BATCH, to: Math.min(runs, (i + 1) * BATCH) })))
   const work = async () => {
     for (let b = batches.shift(); b; b = batches.shift()) {
       const { row: { id, direct, bot }, from, to } = b
-      b.row.all.push(...await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { id, direct, bot, from, to } }).once('message', ok).once('error', no)))
+      b.row.all.push(...await new Promise((ok, no) => new Worker(new URL(import.meta.url), { argv: words, workerData: { id, direct, bot, from, to } }).once('message', ok).once('error', no)))
     }
   }
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, work))
@@ -96,30 +98,25 @@ else {
     for (let dive = begin(id, 100 + i, tune); dive;) {
       const run = enter(dive, tune)
       /** In the zone, where means whose enemies were last awake. */
-      let where = run.area.id
+      let where = 'walking in'
       while (!run.left && dive.time + run.time < LIMIT) {
         const dead = run.heroes[0].action.kind === 'dead'
         step(run, [{ ...bot(run), strength, rise: dead && run.heroes[0].action.t > 1 }], tune)
         const awake = run.foes.filter((f) => !asleep(run, f))
-        if (id === 'zone' && awake.length) where = run.area.groups.indexOf(run.area.groups[awake[0].group])
-        const name = id === 'zone' ? zoneName(where) : where
+        const [first] = awake
+        const name = id === 'rooms' ? run.area.id : (where = first ? run.area.groups[first.group].part : where)
         r.spent[name] = (r.spent[name] ?? 0) + STEP
         if (!awake.length) r.quiet += STEP
         if (run.events.some((e) => e.type === 'dead')) { r.deaths.push(dive.time + run.time); r.fell[name] = (r.fell[name] ?? 0) + 1 }
       }
       r.time = dive.time + run.time
       r.kills = dive.kills + run.kills
-      if (!run.left) { r.stuck = true; break }
+      if (!run.left) { r.stuck = true; console.log(`stuck: ${id}, seed ${100 + i}, ${who}`); break }
       dive = onward(dive, run)
     }
     out.push(r)
   }
   parentPort.postMessage(out)
-}
-
-function zoneName(group) {
-  if (typeof group !== 'number') return 'walking in'
-  return [[3, 'way-in'], [8, 'first-crowd'], [12, 'two-ways'], [16, 'harder'], [19, 'safer'], [99, 'doorkeeper']].find(([n]) => group < n)[1]
 }
 
 /** One bot's way to the dungeon, and how each grade goes from there. */
@@ -136,7 +133,7 @@ function dare(seed) {
     }
     return run
   }
-  const top = begin('zone', seed, tune)
+  const top = begin(OVER, seed, tune)
   const above = play(top, makeBot(seed, skill, { dare: true }))
   if (above.left !== 'down') return { stuck: true }
   return Object.fromEntries(GRADES.map((grade) => {
@@ -185,7 +182,7 @@ function circler(armed) {
 function beside({ seed, bot: who, skill }) {
   const tune = together(defaultTune())
   const strength = equipped(newProfile()).strength
-  const run = join(enter(begin('zone', seed, tune), tune), tune, undefined, { gathers: false })
+  const run = join(enter(begin(OVER, seed, tune), tune), tune, undefined, { gathers: false })
   const inputs = [makeBot(seed, BOTS[who]), makePartner(seed, () => skill)]
   const r = { kills: [0, 0], downs: [0, 0], deaths: [0, 0], saves: [[], []], waits: [], apart: 0, most: 0, turns: 0, chased: 0, both: [0, 0] }
   const quarry = new Map()
@@ -236,7 +233,7 @@ function left({ seed, skill, elites }) {
     Object.assign(run.heroes[1], { x: -4, z: -4 })
     return { kind, ...fell(run, 0, 'fights', seed, skill, tune, strength) }
   })
-  const run = join(enter(begin('zone', seed, tune), tune), tune, undefined, { gathers: false })
+  const run = join(enter(begin(OVER, seed, tune), tune), tune, undefined, { gathers: false })
   const inputs = [makeBot(seed, 0.6), makePartner(seed, () => skill)]
   const tries = []
   const near = (r, d) => r.foes.filter((f) => !asleep(r, f) && Math.hypot(f.x - r.heroes[1].x, f.z - r.heroes[1].z) < d).length
@@ -257,7 +254,7 @@ async function share(jobs) {
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const data = job
-      const out = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: data }).once('message', ok).once('error', no))
+      const out = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { argv: words, workerData: data }).once('message', ok).once('error', no))
       for (const o of [out].flat()) done.push({ ...data, ...o })
     }
   }))
