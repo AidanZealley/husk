@@ -145,11 +145,16 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('blur', () => { if (mode === 'playing' && !bot) setMode('paused') })
 
+/** Nobody is using the window. Drawing anyway keeps the whole computer busy, which on a Mac makes typing in other apps lag. */
+const away = () => !document.hasFocus() && mode !== 'testing'
+
 let last = performance.now()
 let owed = 0
 function frame(now: number) {
+  requestAnimationFrame(frame)
   const ms = now - last
   last = now
+  if (away()) return
   const began = performance.now()
   const dt = Math.min(0.05, ms / 1000)
   // Whole steps only, carrying the remainder, so motion stays even at 60 and 120 Hz alike.
@@ -160,8 +165,9 @@ function frame(now: number) {
   draw(dt)
   ui.hud(run, settings.tune)
   log.add(ms, performance.now() - began)
-  requestAnimationFrame(frame)
 }
+// A new size clears the picture.
+addEventListener('resize', () => { if (away()) draw(0) })
 
 function draw(dt: number) {
   const { look, loadout, tune } = settings
@@ -227,7 +233,10 @@ function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facin
     stage.draw(still, 0.05, { x: 0, y: 0 }, { look: settings.look, warning: 1, shake: 0, reach: 1, view })
   }
 }
-if (!location.search.includes('film')) requestAnimationFrame(frame)
+if (!location.search.includes('film')) {
+  draw(0) // for a window opened behind another
+  requestAnimationFrame(frame)
+}
 
 // An open tab learns about new builds without interrupting play.
 setInterval(async () => { if (await stale()) ui.update() }, 60_000)
