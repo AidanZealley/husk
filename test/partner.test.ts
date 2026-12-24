@@ -7,14 +7,14 @@ import { begin, enter } from '../src/sim/dive.ts'
 import { FOES, specOf } from '../src/sim/foes.ts'
 import { dist } from '../src/sim/math.ts'
 import { makePartner } from '../src/sim/partner.ts'
-import { carry, type Foe, type FoeKind, type Input, isOver, join, newRun, type Run, stands, STEP } from '../src/sim/run.ts'
+import { carry, type Foe, type CommonKind, type Input, isOver, join, newRun, type Run, stands, STEP } from '../src/sim/run.ts'
 import { hurtFoe, hurtHero } from '../src/sim/harm.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
 
 const tune = defaultTune()
 const still = (more: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 9 }, attack: false, shoot: false, dash: false, ...more })
-const foe = (id: number, x: number, z: number, more: Partial<Foe> = {}, kind: FoeKind = 'husk'): Foe =>
+const foe = (id: number, x: number, z: number, more: Partial<Foe> = {}, kind: CommonKind = 'husk'): Foe =>
   ({ id, group: 0, kind, x, z, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 }, ...more })
 /** Two heroes in the crypt, alone unless `foes` says otherwise. */
 function pair(at: [number, number], other: [number, number], foes: Foe[] = []) {

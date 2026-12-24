@@ -1,6 +1,6 @@
 import type { Moment } from '../../render/crowd'
 import { FOES } from '../../sim/foes.ts'
-import type { RunEvent } from '../../sim/run'
+import type { AttackId, FoeKind, RunEvent } from '../../sim/run'
 import { WEAPONS } from '../../sim/weapons.ts'
 import type { Kit, Voice } from './layers'
 
@@ -86,6 +86,9 @@ export const CUES: Record<string, Cue> = {
   dead: { parts: (k) => [[k.boom({ note: 80, size: 1.6, edge: 0.8 })], [k.cry({ from: 230, to: 34, length: 1.3, rough: 1 })]], gain: 0.85, rank: 3, dip: 1 },
 }
 
+/** Whose sounds an enemy makes. The Doorkeeper has none of its own yet, so it borrows a ram's for its charge and a brute's for the rest. */
+export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (foe !== 'doorkeeper' ? foe : attack === 'charge' ? 'ram' : 'brute')
+
 /** Which cues an event sets off, or null if it is not combat's to play. A death is heard on top of the blow that caused it. */
 export function cuesOf(e: RunEvent | Moment): string[] | null {
   switch (e.type) {
@@ -93,10 +96,10 @@ export function cuesOf(e: RunEvent | Moment): string[] | null {
     // The rush of the swing already crests here.
     case 'sweep': return []
     case 'hit': return [`hit-${e.blow}`]
-    case 'kill': return FOES[e.foe].blast ? [`kill-${e.foe}`] : [`hit-${e.blow}`, `kill-${e.foe}`]
+    case 'kill': return FOES[voiceOf(e)].blast ? [`kill-${e.foe}`] : [`hit-${e.blow}`, `kill-${voiceOf(e)}`]
     case 'slam': return [e.size > 1.2 ? 'quake' : 'slam']
     case 'shot': return [`shot-${e.gun}`]
-    case 'strike': return [`strike-${e.foe}`]
+    case 'strike': return [`strike-${voiceOf(e)}`]
     default: return e.type in CUES ? [e.type] : null
   }
 }

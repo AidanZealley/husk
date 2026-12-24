@@ -1,15 +1,20 @@
 import { type Group, type Roster, type Wave } from './area.ts'
-import { ELITES, FOES, healthOf, heldBy, ORB_SPEED, specOf } from './foes.ts'
-import { burst, hurtHero } from './harm.ts'
-import { dist, random, turn, wrap } from './math.ts'
-import { emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
-import { contain, crashes, HERO_SIZE, sees, steer } from './space.ts'
+import { nextAttack, nextQuarry } from './boss.ts'
+import { BOSS, ELITES, FOES, healthOf, heldBy, isBoss, ORB_SPEED, specOf, touches } from './foes.ts'
+import { burst, fade, hurtHero } from './harm.ts'
+import { dist, random, turn } from './math.ts'
+import { type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
+import { contain, crashes, sees, steer } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
 /** How enemies think, move and arrive. */
 
 /** How long a charge into a pillar leaves an enemy helpless. */
 const CRASH = 1.9
+/** How long a boss takes to fall. */
+const THROES = 1.9
+/** How fast one with a blow that falls ahead of it shuffles to and fro, to keep the mark on its hero. */
+const SHUFFLE = 2.6
 
 /** How near an enemy must be for a choir to take it up, and how far it can stray before the song breaks. */
 const [HEAR, LOSE] = [7, 9]
@@ -37,6 +42,8 @@ const KEENER = 0.6
 /** Goes for the nearest hero, and stays with them until another is much nearer or they fall. */
 function choose(run: Run, f: Foe) {
   const now = run.heroes[f.quarry]
+  // A boss gives everyone a turn, and picks the next as each attack ends. In between it only leaves someone who fell.
+  if (isBoss(f)) { if (!stands(now)) f.quarry = nextQuarry(run, f); return }
   const near = nearest(run.heroes, f, stands)
   if (near && near !== now && (!stands(now) || dist(f, near) < dist(f, now) * KEENER)) f.quarry = run.heroes.indexOf(near)
 }
@@ -46,12 +53,13 @@ const attacking = (run: Run, hero: number) =>
   run.foes.reduce((n, o) => n + (o.quarry === hero && o.hp > 0 && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
 
 /** The furthest apart two enemies can be and still push each other: the two largest, side by side. */
-const ROOMY = Math.max(...Object.values(ELITES).map((s) => s.size)) * 2 + 0.25
+const ROOMY = Math.max(BOSS.size, ...Object.values(ELITES).map((s) => s.size)) * 2 + 0.25
 
 export function moveFoes(run: Run, tune: Tune) {
   const { area } = run
   // Set off once everyone has moved, because a burst changes who is left.
   const bursting: Foe[] = []
+  const gone: Foe[] = []
   sing(run)
   const sung = new Set(run.foes.flatMap((o) => o.holds ?? []))
   for (const f of run.foes) {
@@ -81,24 +89,37 @@ export function moveFoes(run: Run, tune: Tune) {
         const to = steer(f, h, area, spec.size)
         const seen = sees(area, f, h)
         const ahead = !alive ? 0 : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
-        const side = Math.sin(run.time * 0.8 + f.phase) * 0.35
+        const side = isBoss(f) ? 0 : Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
+        if (isBoss(f)) {
+          const attack = alive && seen && f.wait <= 0 ? nextAttack(run, d, f.action.last) : null
+          if (attack) {
+            f.action = { kind: 'windup', t: 0, attack }
+            emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind, attack })
+          }
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
-        if (alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
+        } else if (alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }
         break
       }
       case 'windup': {
+        const { attack } = f.action
         const total = spec.windup * tune.warning
         // Aim locks for the last stretch, which is the window to dodge.
-        if (t < total * 0.55) f.facing = turn(f.facing, face, STEP * 7)
+        const follows = t < total * spec.locks
+        if (follows) f.facing = turn(f.facing, face, STEP * spec.aims)
+        if (spec.ahead) {
+          grip = 60
+          const by = follows ? Math.max(-SHUFFLE, Math.min(SHUFFLE, (d - spec.ahead) * 6)) : 0
+          want = { x: Math.sin(f.facing) * by, z: Math.cos(f.facing) * by }
+        }
         if (t >= total && spec.blast) bursting.push(f)
         else if (t >= total) {
-          f.action = { kind: 'strike', t: 0 }
-          emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind })
+          f.action = { kind: 'strike', t: 0, attack }
+          emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind, attack, facing: f.facing })
           if (f.kind === 'acolyte') cast(run, f)
         }
         break
@@ -107,15 +128,23 @@ export function moveFoes(run: Run, tune: Tune) {
         grip = 60
         want = { x: Math.sin(f.facing) * spec.lunge, z: Math.cos(f.facing) * spec.lunge }
         // It hurts everyone in its path, whoever it was meant for.
-        if (spec.reach) for (const o of run.heroes) if (dist(f, o) < spec.reach + HERO_SIZE * 0.5 && Math.abs(wrap(Math.atan2(o.x - f.x, o.z - f.z) - f.facing)) < spec.arc) hurtHero(run, o, f, spec.damage, tune)
-        if (t >= spec.strike) f.action = { kind: 'recover', t: 0 }
+        if (spec.reach) for (const o of run.heroes) if (touches(f, o)) hurtHero(run, o, f, spec.damage, tune)
+        const { attack } = f.action
+        if (t >= spec.strike) f.action = spec.sticks ? { kind: 'stuck', t: 0, time: spec.sticks, attack } : { kind: 'recover', t: 0, attack }
         break
       }
       case 'recover':
         if (t >= spec.recover) {
-          f.action = { kind: 'move', t: 0 }
+          f.action = { kind: 'move', t: 0, last: f.action.attack }
           f.wait = spec.rest * (0.6 + random(run) * 0.9)
+          if (isBoss(f)) f.quarry = nextQuarry(run, f)
         }
+        break
+      case 'stuck':
+        if (t >= f.action.time) f.action = isBoss(f) ? { kind: 'recover', t: 0, attack: f.action.attack } : { kind: 'move', t: 0 }
+        break
+      case 'dying':
+        if (t >= THROES) gone.push(f)
         break
       case 'stagger':
         grip = 5
@@ -128,7 +157,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.vx += (want.x - f.vx) * k
     f.vz += (want.z - f.vz) * k
     // Every enemy asks this of every other, so most are turned away before anything is worked out.
-    for (const o of run.foes) {
+    if (spec.give) for (const o of run.foes) {
       const x = f.x - o.x
       if (x > ROOMY || x < -ROOMY) continue
       const z = f.z - o.z
@@ -143,13 +172,15 @@ export function moveFoes(run: Run, tune: Tune) {
     f.z += f.vz * STEP
     contain(f, spec.size, area)
     if (f.action.kind === 'strike' && spec.warn === 'lane' && crashes(area, f, spec.size, f.facing)) {
-      f.action = { kind: 'daze', t: 0, time: CRASH }
+      const { attack } = f.action
+      f.action = isBoss(f) ? { kind: 'stuck', t: 0, time: CRASH, attack } : { kind: 'daze', t: 0, time: CRASH }
       f.vx *= -0.25
       f.vz *= -0.25
-      emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind })
+      emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind, attack })
     }
   }
   for (const f of bursting) burst(run, f, tune)
+  for (const f of gone) fade(run, f)
 }
 
 function cast(run: Run, f: Foe) {
@@ -175,7 +206,14 @@ const LULL = 1.6
 /** Health for beating a wave. */
 const REST = 10
 
-/** Moves every group on: places it, wakes it, and sends its next wave. The only writer of `run.groups`. */
+/** Whoever fell to a boss finds it whole again and back at its place, as if nobody had come yet. */
+export function startBossAgain(run: Run) {
+  const bosses = run.foes.filter((f) => isBoss(f) && f.action.kind !== 'dying')
+  for (const { group } of bosses) run.groups[group] = { kind: 'waiting' }
+  run.foes = run.foes.filter((f) => !bosses.includes(f))
+}
+
+/** Moves every group on: places it, wakes it, and sends its next wave. The only writer of `run.groups`, with `startBossAgain`. */
 export function moveGroups(run: Run, tune: Tune) {
   const { area } = run
   // Whoever is not on their feet wakes nobody.
@@ -196,7 +234,9 @@ export function moveGroups(run: Run, tune: Tune) {
     }
     const here = run.foes.filter((f) => f.group === i)
     if (now.kind === 'asleep') {
-      const noticed = here.some((f) => heroes.some((h) => dist(f, h) < NOTICE && sees(area, f, h)) || run.events.some((e) => LOUD.includes(e.type) && dist(e, f) < HEARD))
+      const struck = run.events.some((e) => 'id' in e && here.some((f) => f.id === e.id))
+      const busy = group.after !== undefined && run.groups[group.after].kind !== 'clear'
+      const noticed = struck || !busy && here.some((f) => heroes.some((h) => dist(f, h) < NOTICE && sees(area, f, h)) || run.events.some((e) => LOUD.includes(e.type) && dist(e, f) < HEARD))
       // Someone who stood alone may have been killed before noticing.
       if (!noticed && here.length) return
       run.groups[i] = { kind: 'awake', wave: 1 }
@@ -233,8 +273,10 @@ function send(run: Run, group: number, wave: number, tune: Tune) {
 function sendWave(run: Run, group: number, { elite, ...kinds }: Wave, tune: Tune) {
   if (elite) spawn(run, elite, group, 1, tune, true)
   for (const [kind, n] of Object.entries(kinds) as [FoeKind, number][]) {
-    let left = Math.max(1, Math.round((n * tune.crowd) / TUNING.Enemies.crowd[0]))
-    for (; left > 0; left -= FOES[kind].pack) spawn(run, kind, group, Math.min(left, FOES[kind].pack), tune)
+    const { pack } = specOf({ kind })
+    // A crowd can be any size, but there is only ever one of a boss.
+    let left = isBoss({ kind }) ? n : Math.max(1, Math.round((n * tune.crowd) / TUNING.Enemies.crowd[0]))
+    for (; left > 0; left -= pack) spawn(run, kind, group, Math.min(left, pack), tune)
   }
 }
 
@@ -243,8 +285,8 @@ const ELITE_WAVE = 5
 
 function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune: Tune) {
   let budget = (4 + wave * 1.8) * tune.crowd
-  const kinds = (Object.keys(roster) as FoeKind[]).filter((k) => roster[k]! <= wave)
-  const send = (kind: FoeKind, elite?: true) => {
+  const kinds = (Object.keys(roster) as CommonKind[]).filter((k) => roster[k]! <= wave)
+  const send = (kind: CommonKind, elite?: true) => {
     budget -= specOf({ kind, elite }).cost * FOES[kind].pack
     spawn(run, kind, group, FOES[kind].pack, tune, elite)
   }

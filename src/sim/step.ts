@@ -1,8 +1,8 @@
-import { FOES, specOf } from './foes.ts'
+import { bodyOf, canHit, FOES, specOf } from './foes.ts'
 import { clearSpace, hurtFoe, hurtHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
-import { moveFoes, moveGroups } from './horde.ts'
+import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
 import { clampUnit, contain, glide, HERO_SIZE, open, sees, steer, stops, toward, unit } from './space.ts'
@@ -40,6 +40,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   })
   returnFallen(run, tune)
   moveFoes(run, tune)
+  keepOut(run)
   moveShots(run, tune)
   collectOrbs(run, tune)
   if (isOver(run)) return takeWon(run)
@@ -114,9 +115,25 @@ function beside({ area }: Run, { x, z }: Vec): Vec {
 }
 
 function rise(run: Run, h: Hero, tune: Tune) {
+  startBossAgain(run)
   // Whatever is still awake is a new fight to someone back on their feet.
   run.fight = null
   Object.assign(h, run.area.start, { vx: 0, vz: 0, hp: tune.health, safe: 2, action: { kind: 'free' } })
+}
+
+/** Nobody on their feet can stand where a boss does. Walls have the last word. */
+function keepOut(run: Run) {
+  const solid = run.foes.flatMap(bodyOf)
+  if (solid.length) for (const h of run.heroes) if (stands(h)) {
+    for (const o of solid) {
+      const d = dist(o, h) || 1e-3
+      const by = o.r + HERO_SIZE - d
+      if (by <= 0) continue
+      h.x += ((h.x - o.x) / d) * by
+      h.z += ((h.z - o.z) / d) * by
+    }
+    contain(h, HERO_SIZE, run.area)
+  }
 }
 
 function remember(h: Hero, input: Input) {
@@ -266,7 +283,7 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
   }
   if (s.t >= from && s.t <= to)
     for (const f of [...run.foes]) {
-      if (s.hit.includes(f.id) || f.action.kind === 'rise') continue
+      if (s.hit.includes(f.id) || !canHit(f)) continue
       const d = dist(h, f)
       if (d > tune.reach * spec.reach + specOf(f).size) continue
       const off = Math.abs(wrap(Math.atan2(f.x - h.x, f.z - h.z) - h.facing))
@@ -297,7 +314,7 @@ function moveShots(run: Run, tune: Tune) {
     } else if (s.from === 'foe') {
       if (run.heroes.some((h) => dist(s, h) < 0.6 && hurtHero(run, h, s, FOES.acolyte.damage, tune))) s.life = 0
     } else {
-      const f = run.foes.find((o) => o.action.kind !== 'rise' && !s.hit?.includes(o.id) && dist(o, s) < specOf(o).size + 0.25)
+      const f = run.foes.find((o) => canHit(o) && !s.hit?.includes(o.id) && dist(o, s) < specOf(o).size + 0.25)
       if (f) {
         const gun = GUNS[s.from]
         s.hit?.push(f.id)
@@ -322,7 +339,7 @@ function moveShots(run: Run, tune: Tune) {
 function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune: Tune, hero = 0) {
   emit(run, { type: 'blast', hero, x: at.x, z: at.z, size: blast })
   for (const f of [...run.foes])
-    if (f.action.kind !== 'rise' && dist(f, at) < blast + specOf(f).size)
+    if (canHit(f) && dist(f, at) < blast + specOf(f).size)
       hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', shotPower(run, f, hero), hero)
 }
 

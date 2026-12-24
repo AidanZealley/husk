@@ -91,6 +91,21 @@ const WEDGE: Beat[] = [
   [4.4, REST],
 ]
 
+const KNEELS = pose(REST, {
+  hipY: 0.86, hipZ: -0.2, lean: 0.5, nod: 0.5, twist: 0, ...feet(0.72, 0.16, -0.9, -0.2),
+  dx: 0.1, dy: 1.62, dz: 1.7, dyaw: 0, dpitch: -0.06, grip: 1, heat: 1.4,
+})
+const FALL: Beat[] = [
+  [0, REST],
+  // Struck upright, then it comes down on its knees and hangs on the door.
+  [0.2, pose(KNEELS, { hipY: 1.5, hipZ: -0.42, lean: -0.3, nod: -0.5, roll: 0.12, dy: 2.1, dz: 1.3, heat: 3 }), slowOut],
+  [0.62, KNEELS, slowIn],
+  [1.02, pose(KNEELS, { hipY: 1.08, lean: 0.3, nod: -0.1, dy: 1.7, heat: 2.4 }), slowOut],
+  // The door goes, and it goes down on top of it.
+  [1.5, pose(KNEELS, { hipY: 0.6, hipZ: 0.3, lean: 1.2, nod: 0.9, dy: 0.5, dz: 2.2, dpitch: 1.42, heat: 0.7 }), slowIn],
+  [1.9, pose(KNEELS, { hipY: 0.52, hipZ: 0.34, lean: 1.28, nod: 1, dy: 0.42, dz: 2.25, dpitch: 1.5, heat: 0 })],
+]
+
 const HAND = v()
 const TO = v()
 
@@ -105,6 +120,7 @@ export const bull: Look<(typeof JOINTS)[number]> = {
   rest: REST,
   stride: 3.6,
   attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE },
+  fall: FALL,
   walk(p, { time, cycle, amount }) {
     const c = cycle * Math.PI * 2
     const since = (cycle * 2) % 1

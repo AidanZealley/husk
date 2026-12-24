@@ -3,7 +3,7 @@ import { feet, foot, hands, slowIn, slowOut, v } from '../foes/kit'
 import { forge } from '../gear/forge'
 import { SIDES } from '../gear/kit'
 import { aim, reach } from '../rig'
-import { type Beat, type Look, pose, STILL } from './figure'
+import { type Beat, type Look, pose, STILL, slump } from './figure'
 import { hoop } from './shapes'
 
 /** The lion from a door knocker, grown and come down off its door. Its one big mark is the ring it carries in its jaws. */
@@ -68,6 +68,7 @@ export const knocker: Look<(typeof JOINTS)[number]> = {
   rest: REST,
   stride: 3.4,
   attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE },
+  fall: slump(REST),
   walk(p, { time, cycle, amount }) {
     const c = cycle * Math.PI * 2
     p.rz = p.lz = 0.88

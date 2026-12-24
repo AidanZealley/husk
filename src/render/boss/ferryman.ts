@@ -4,7 +4,7 @@ import { forge } from '../gear/forge'
 import { facet, SIDES } from '../gear/kit'
 import { part } from '../parts'
 import { mix, smooth } from '../rig'
-import { type Beat, type Look, pose, STILL } from './figure'
+import { type Beat, type Look, pose, STILL, slump } from './figure'
 import { slab } from './shapes'
 
 /** Tall and robed, with a stag's skull, and antlers that meet over its head in the shape of the gate it keeps. Its one big mark is a key as tall as itself. */
@@ -61,6 +61,7 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
   rest: REST,
   stride: 3,
   attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE },
+  fall: slump(REST),
   walk(p, { time, cycle, amount }) {
     const c = cycle * Math.PI * 2
     // It does not step. It is drawn along, and the shroud follows.

@@ -60,9 +60,19 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type FoeKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
+export type CommonKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
+export type FoeKind = CommonKind | 'doorkeeper'
+/** What a boss can do. Everyone else has one attack, so theirs needs no name. */
+export type AttackId = 'knock' | 'charge' | 'wedge'
 export type FoeAction =
-  | { kind: 'rise' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger'; t: number }
+  | { kind: 'rise' | 'stagger'; t: number }
+  /** Free to choose. A boss knows which attack it did `last`. */
+  | { kind: 'move'; t: number; last?: AttackId }
+  | { kind: 'windup' | 'strike' | 'recover'; t: number; attack?: AttackId }
+  /** Caught by its own blow: helpless, unguarded, and takes more harm. */
+  | { kind: 'stuck'; t: number; time: number; attack?: AttackId }
+  /** A boss with no health left. It can neither hurt nor be hurt, and still stands in the way. */
+  | { kind: 'dying'; t: number }
   /** Helpless for a while: the reward for beating an enemy at its own game. */
   | { kind: 'daze'; t: number; time: number }
 export type Foe = Vec & {
@@ -156,7 +166,8 @@ export type RunEvent = Vec &
     /** An elite is on its way. */
     | { type: 'omen' }
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
-    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind }
+    /** A boss also says which attack it is, and which way it faces. */
+    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind; attack?: AttackId; facing?: number }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }

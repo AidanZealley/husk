@@ -5,7 +5,7 @@ import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES, specOf } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
-import { type Blow, type FoeKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { type Blow, type CommonKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type GunId, GUNS, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
@@ -16,7 +16,7 @@ const place = (blockers: Hall['blockers'] = [], roster: Roster = { husk: 1 }) =>
 const arena = place()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 9, z: 3.1 }, attack: false, shoot: false, dash: false, ...o })
 
-function duel(kind: FoeKind, x = 5): Run {
+function duel(kind: CommonKind, x = 5): Run {
   const run = newRun(arena, 1, tune)
   run.foes = [{ id: 99, group: 0, kind, x, z: 3.1, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0, action: { kind: 'move', t: 0 } }]
   return run
@@ -34,7 +34,7 @@ test('the same seed and inputs give the same run', () => {
 })
 
 test('every enemy hurts a hero who stands still', () => {
-  for (const kind of Object.keys(FOES) as FoeKind[]) {
+  for (const kind of Object.keys(FOES) as CommonKind[]) {
     const run = duel(kind)
     play(run, 6)
     assert.ok(run.heroes[0].hp < tune.health, kind)

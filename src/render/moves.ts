@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Blow, Foe } from '../sim/run'
+import type { Blow, CommonKind, Foe } from '../sim/run'
 import { FOES, specOf } from '../sim/foes'
 import { DESIGNS } from './foes'
 import { type Body, hash, KEYS, type Model, play, type Pose, ZERO } from './foes/kit'
@@ -11,9 +11,9 @@ import { clamp01, smooth } from './rig'
  * and nothing ever lags behind.
  */
 
-export function newBody(f: Foe, parts: number): Body {
+export function newBody(f: Foe, kind: CommonKind, parts: number): Body {
   return {
-    kind: f.kind, grown: specOf(f).size / FOES[f.kind].size, x: f.x, z: f.z, facing: f.facing, seed: f.phase, cycle: f.phase / 6.29, now: { ...DESIGNS[f.kind].rest }, carry: { ...ZERO, heat: 0, aura: 0 },
+    kind, grown: specOf(f).size / FOES[kind].size, x: f.x, z: f.z, facing: f.facing, seed: f.phase, cycle: f.phase / 6.29, now: { ...DESIGNS[kind].rest }, carry: { ...ZERO, heat: 0, aura: 0 },
     fade: 0, fadeTime: 1, doing: null, shock: Array.from({ length: 4 }, () => ({ at: 0, v: 0 })), blow: { ahead: -1, side: 0, spin: 0, power: 1 },
     trail: [], robe: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], spin: f.phase, shown: Array.from({ length: parts }, () => new THREE.Matrix4()),
   }
@@ -38,7 +38,7 @@ export function impact(b: Body, blow: Blow, dx: number, dz: number) {
   b.shock[3].v -= blow === 'slam' ? 7 : blow === 'bolt' ? 0 : 1.5
 }
 
-const FADE: Record<NonNullable<Body['doing']>, number> = { rise: 0.01, move: 0.22, windup: 0.14, strike: 0.03, recover: 0.05, stagger: 0.035, daze: 0.12, throes: 0.08 }
+const FADE: Record<NonNullable<Body['doing']>, number> = { rise: 0.01, move: 0.22, windup: 0.14, strike: 0.03, recover: 0.05, stagger: 0.035, daze: 0.12, stuck: 0.12, dying: 0.12, throes: 0.08 }
 const root = new THREE.Matrix4()
 const spun = new THREE.Quaternion()
 const at = new THREE.Vector3()
@@ -73,6 +73,7 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
     case 'recover': play(design.after, spec.strike + t, want); break
     case 'stagger': Object.assign(want, rest); reel(want, b, clamp01(t / 0.32)); break
     case 'daze':
+    case 'stuck':
       // Out on its feet: it lolls and sways, with its lights guttering.
       Object.assign(want, design.daze)
       want.roll += Math.sin(time * 4.2 + b.seed) * 0.13

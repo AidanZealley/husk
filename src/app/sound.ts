@@ -2,6 +2,7 @@ import type { Moment } from '../render/crowd'
 import type { Vec } from '../sim/math'
 import type { RunEvent } from '../sim/run'
 import { Combat, type KitId, KITS, roof, sideOf } from './combat'
+import { voiceOf } from './combat/cues'
 
 /** How combat sounds: as it did, or one of three directions to choose between. */
 export type CombatSound = 'now' | KitId
@@ -144,7 +145,7 @@ export class Sound {
     if (!this.ctx || this.ctx.state !== 'running') return
     const kit = this.combat === 'now' ? undefined : this.kits.get(this.combat)?.ready
     for (const e of kit ? kit.play(events, hero) : events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
+      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${voiceOf(e)}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)
