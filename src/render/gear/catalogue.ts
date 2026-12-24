@@ -57,6 +57,8 @@ export const CATALOGUE = {
 
   /** Its place on the ladder went to Hound. */
   bellows: { ...iron(2, 'Bellows', 'hammer', 'launcher', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { weaponName: 'Drop forge', offhandName: 'Clinker', draft: true }), rung: null },
+  calm: { ...earlier('Drake, calmer', 'Two broad ribs a side, and plates told apart by shade.'), weapon: 'polearm', offhand: 'launcher' },
+  bold: { ...earlier('Drake, bold', 'A pale belly and big plain plates.'), weapon: 'polearm', offhand: 'launcher' },
   cinder: earlier('Cinder', 'A furnace knight with fire behind every grate.'),
   reliquary: earlier('Reliquary', 'A walking shrine of spires and cold blue light.'),
   verdant: earlier('Verdant', 'Old armour the forest has taken back.'),
@@ -72,5 +74,5 @@ export type SetId = keyof typeof CATALOGUE
 export const entry = (id: SetId): Entry => CATALOGUE[id]
 /** `vite build --mode preview` offers only the sets cut for the hero's new body, so that Aidan can judge them on their own. */
 export const PREVIEW = import.meta.env.MODE === 'preview'
-export const offered = (id: SetId) => !PREVIEW || ['leather', 'hound', 'drake', 'wyrm'].includes(id)
+export const offered = (id: SetId) => !PREVIEW || ['leather', 'hound', 'drake', 'calm', 'bold', 'wyrm'].includes(id)
 export const SET_IDS = (Object.keys(CATALOGUE) as SetId[]).filter((id) => offered(id) || entry(id).rung)
