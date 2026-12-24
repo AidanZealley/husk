@@ -161,15 +161,15 @@ async function dives() {
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
   })
   for (const id of ['rooms', 'zone']) {
-    // Drawn every half second of play, so that every room and its door has been on the screen.
+    // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
       husk.dive(id, 1)
       const seen = []
-      for (let i = 0; i < 1500 && husk.mode() === 'playing'; i++) {
+      for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.hero.hp = Math.max(60, run.hero.hp)
-        husk.advance(60)
+        husk.advance(120)
         await new Promise((done) => requestAnimationFrame(done))
       }
       return seen
@@ -179,6 +179,10 @@ async function dives() {
   }
   await shot('done')
   ok('no shader is made during a dive', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.fill('#verdict', 'smoke verdict')
+  await page.click('#done form button')
+  await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))
+  ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"zone","dive":\{"id":"zone"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   ok('its result is sent', /"kind":"dive","dive":"zone"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
 
   await page.click('#done .again')

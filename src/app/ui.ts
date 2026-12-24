@@ -47,12 +47,12 @@ export class UI {
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
     $('#reset').onclick = () => { Object.assign(settings.tune, defaultTune()); this.sliders(); hooks.change() }
-    $<HTMLFormElement>('#notes').onsubmit = async (e) => {
+    for (const form of document.querySelectorAll<HTMLFormElement>('form')) form.onsubmit = async (e) => {
       e.preventDefault()
-      const box = $<HTMLTextAreaElement>('#note')
+      const box = form.querySelector('textarea')!
       if (!box.value.trim()) return
       const sent = await hooks.note(box.value.trim())
-      $('#sent').textContent = sent ? 'Saved. Claude will read it next session.' : 'Could not save the note. It is still in the box.'
+      form.querySelector('[role=status]')!.textContent = sent ? 'Saved. Claude will read it next session.' : 'Could not save the note. It is still in the box.'
       if (sent) box.value = ''
     }
   }
@@ -159,6 +159,7 @@ export class UI {
 
   mode(mode: Mode, run: Run, sum: { time: number; kills: number; falls: number }) {
     document.body.dataset.mode = mode
+    document.body.classList.toggle('diving', !isEndless(run.area))
     const arena = isEndless(run.area)
     const [first] = run.groups
     const broken = `${sum.kills} ${sum.kills === 1 ? 'husk' : 'husks'} broken`
@@ -171,7 +172,7 @@ export class UI {
     if (mode === 'armoury') $('#leave').focus()
     if (mode === 'dead') $(arena ? '#dead .again' : '#stand').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
-    $('#sent').textContent = ''
+    for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
   }
 
   /** How much of the window's width the armoury covers. */

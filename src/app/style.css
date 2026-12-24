@@ -18,7 +18,8 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 #dead, #done { position: fixed; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
 #dead h1, #done h1 { font-size: 110px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
-[hidden] { display: none }
+#done form { width: min(560px, 90vw) }
+[hidden], .diving .place { display: none }
 .ways button { width: 300px; text-align: left; line-height: 1.05 }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
 #fade { position: fixed; inset: 0; opacity: 0; pointer-events: none; background: #08080b }

@@ -52,7 +52,11 @@
 <section id="done">
   <h1>The way down</h1>
   <p id="sum"></p>
-  <p>Your time and falls have been sent. What did you think of it?</p>
+  <form>
+    <label for="verdict">Your time has been sent. How did it feel?</label>
+    <textarea id="verdict" rows="3" placeholder="Room 2 dragged. I got lost after the first crowd."></textarea>
+    <div><button>Send</button> <span role="status"></span></div>
+  </form>
   <div class="choice"><button class="home big">Back to the two ways</button><button class="again big quiet">Play it again</button></div>
 </section>
 
@@ -66,13 +70,13 @@
   <p id="uncast" hidden>A catalyst can be carried but not cast yet. Spells come later.</p>
   <h2>Earlier looks</h2>
   <div id="earlier" class="choice"></div>
-  <div id="scene"><div id="halls" class="choice" role="group" aria-label="Place"></div><div id="view" class="choice" role="group" aria-label="View"></div></div>
+  <div id="scene"><div id="halls" class="choice place" role="group" aria-label="Place"></div><div id="view" class="choice" role="group" aria-label="View"></div></div>
   <small>Drag to turn. The <a href="/gear.html">gear gallery</a> shows one set at a time and works on a phone.</small>
 </section>
 
 <section id="options" class="panel" aria-label="Options">
   <header><h1>Paused</h1><div class="choice"><button class="armoury big quiet">Armoury</button><button id="resume" class="big">Resume</button></div></header>
-  <div class="row"><h2>Place</h2><div id="arenas" class="choice"></div></div>
+  <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
   <div class="row"><h2>Volume</h2><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>

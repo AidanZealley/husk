@@ -44,7 +44,7 @@ function opaque(plan: Plan, high: number[]) {
 export const grey: World = {
   look: {
     palette: `08080b 101014 18181d 222228 2d2d34 3a3a42 494952 5b5b65 70707a 888892 a3a3ac c2c2c9 e2e2e6 ffffff
-      2c1714 4e2a20 7d4230 ae5e3c d98a55 f3b27c ff9430 ffdc8e 7a1f28 d8303c ff8a80 124d3e 2fbf8a a8ffd8 2a3a4a 5f8ba3 a6d0d0`.trim().split(/\s+/),
+      2c1714 4e2a20 7d4230 ae5e3c d98a55 f3b27c ff9430 ffdc8e 124d3e 2fbf8a a8ffd8 2a3a4a 5f8ba3 a6d0d0`.trim().split(/\s+/),
     sky: '#08080b', exposure: 1.3, bloom: 0.7, dither: 0.02, vignette: 0.45, rays: { color: '#303038', strength: 0 }, rim: '#fff0d2',
   },
   // Warm, because everything else here is grey and the hero is steel and blue.
