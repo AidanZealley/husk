@@ -1,3 +1,4 @@
+import { BUILD } from '../render/frame'
 import type { ArenaId } from '../sim/arenas'
 
 /** What both pages, the game and the gear gallery, are built with. */
@@ -11,6 +12,23 @@ export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
 }
 
 export const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds' }
+
+/** Slides the hero's proportions from tall to stocky. Returns what puts the slider back in step with the setting. */
+export function buildSlider(where: string, now: () => number, pick: (heads: number) => void) {
+  const { tallest, stockiest, step } = BUILD
+  const input = el('input', { type: 'range', min: String(-tallest), max: String(-stockiest), step: String(step) })
+  const out = el('output')
+  input.setAttribute('aria-label', 'Body, from tall to stocky')
+  input.oninput = () => pick(-Number(input.value))
+  $(where).append(input, out)
+  const mark = () => {
+    input.value = String(-now())
+    out.textContent = `${now().toFixed(2)} heads`
+    input.setAttribute('aria-valuetext', out.textContent)
+  }
+  mark()
+  return mark
+}
 
 /** Saves a note for the next session to read. False if it did not arrive. */
 export const post = (body: object) =>

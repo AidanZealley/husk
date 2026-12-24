@@ -3,23 +3,23 @@ import { build } from 'vite'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 
-export async function block(open, folder, ids, frame = 'tall') {
-  const [bundle] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/block.js', name: 'block', formats: ['iife'] } } })
+export async function block(open, folder, ids, heads) {
+  const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/block.js', name: 'block', formats: ['iife'] } } })
   for (const id of ids) {
     const page = await open('crypt', 540)
     page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()) })
-    await page.addScriptTag({ content: bundle.output[0].code })
-    const data = await page.evaluate(play, { id, frame })
+    await page.addScriptTag({ content: output[0].code })
+    const data = await page.evaluate(play, { id, heads })
     await writeFile(join(folder, `${id}-rough.png`), Buffer.from(data.split(',')[1], 'base64'))
     await page.close()
   }
 }
 
 /** Runs in the page. */
-function play({ id, frame }) {
-  husk.frame.frame = frame
+function play({ id, heads }) {
+  husk.settings.build = heads
   const ladder = husk.ladder(id)
-  block(id, ladder, frame)
+  block(id, ladder, heads)
   const g = sheet.getContext('2d')
   g.imageSmoothingEnabled = false
   g.fillStyle = '#e4c588'

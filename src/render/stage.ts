@@ -284,7 +284,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; warning: number; shake: number; reach: number; view?: View }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { look: Look; build: number; warning: number; shake: number; reach: number; view?: View }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -296,7 +296,7 @@ export class Stage {
     this.look = opts.look
     this.wields = hero.loadout
     const bolt = glowOf(opts.look.arms[hero.loadout.offhand])
-    this.hero.wear(opts.look, hero.loadout)
+    this.hero.wear(opts.look, hero.loadout, opts.build)
     this.bolts.material.color.set(bolt).multiplyScalar(3)
     this.hero.pose(hero, this.time, run.freeze > 0 ? 0 : dt, opts.reach)
 

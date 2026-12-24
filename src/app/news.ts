@@ -1,7 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Make the hero as tall or as stocky as you like, with the Body slider in the armoury, the options and the gear gallery.',
   'Attack warnings are red in every world, so danger always looks the same.',
-  'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then smoke and sparks curling off your armour. Gear you had tempered keeps its place.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then sparks and faint smoke lifting off your armour. Gear you had tempered keeps its place.',
   'The three ladder drafts have been reworked.',
   'Try Leather, Hound, Drake and Wyrm in the armoury. The new knight can wear the jaw and folded wings of a dragon-god.',

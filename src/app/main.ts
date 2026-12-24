@@ -1,6 +1,5 @@
 import '@fontsource/jersey-10/latin.css'
 import { BUILT, type BuiltId, entry, outfit } from '../render/gear'
-import { worn } from '../render/frame'
 import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import type { Level } from '../render/temper'
@@ -95,7 +94,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: settings.arena, scheme: settings.scheme, rows: settings.rows, look: settings.look, heads: settings.build, loadout: run.hero.loadout, seed: run.seed, wave: run.wave, time: run.time, hero: { x: run.hero.x, z: run.hero.z, hp: run.hero.hp }, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 start('title', 0.95)
 
@@ -126,8 +125,8 @@ function frame(now: number) {
 }
 
 function draw(dt: number) {
-  const { look, loadout, tune } = settings
-  const opts = { look, warning: tune.warning, shake: tune.shake, reach: tune.reach }
+  const { look, build, loadout, tune } = settings
+  const opts = { look, build, warning: tune.warning, shake: tune.shake, reach: tune.reach }
   if (mode === 'armoury') stage.draw(armoury.run(loadout, dt), dt, { x: 0, y: 0 }, { ...opts, view: armoury.view(ui.panel(), ui.close) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, opts)
 }
@@ -184,7 +183,7 @@ function exhibit(gear: Partial<Pick<typeof settings, 'look' | 'loadout'>>, facin
     // Arriving from far away hangs the cloak afresh, instead of swinging it round from the last picture.
     if (!i) still.hero.x += 50
     Object.assign(still.hero, doing)
-    stage.draw(still, 0.05, { x: 0, y: 0 }, { look: settings.look, warning: 1, shake: 0, reach: 1, view })
+    stage.draw(still, 0.05, { x: 0, y: 0 }, { look: settings.look, build: settings.build, warning: 1, shake: 0, reach: 1, view })
   }
 }
 if (!location.search.includes('film')) requestAnimationFrame(frame)
@@ -201,4 +200,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, ladder, frame: worn, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })
+Object.assign(window, { husk: { run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), advance, arithmetic } })

@@ -4,7 +4,7 @@ import type { Hero } from '../sim/run'
 import { gunOf, type Loadout, STARTER, WEAPONS } from '../sim/weapons'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
-import { FRAMES, grade, measure, type Measures, place, worn as choice } from './frame'
+import { BUILD, frameOf, grade, measure, type Measures, place } from './frame'
 import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN } from './gear'
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
@@ -60,7 +60,7 @@ export class HeroView {
   /** Every joint a piece of gear can hang from. Fixed, so changing gear only swaps the geometry. Movers come last, so that spare ones can be left out. */
   private bones: THREE.Object3D[]
   private worn = ''
-  private size: Measures = measure(FRAMES.tall)
+  private size: Measures = measure(frameOf(BUILD.base))
   private shoulders = 0
   private cape = new Cape()
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
@@ -143,8 +143,8 @@ export class HeroView {
   }
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
-  wear(look: Look, loadout: Loadout) {
-    const key = JSON.stringify([look, loadout, choice])
+  wear(look: Look, loadout: Loadout, build = BUILD.base) {
+    const key = JSON.stringify([look, loadout, build])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -154,7 +154,7 @@ export class HeroView {
       g.scale.setScalar(1)
     }
     this.drives = []
-    const size = (this.size = measure(FRAMES[choice.frame]))
+    const size = (this.size = measure(frameOf(build)))
     for (const j of [...Object.values(this.joints), ...this.skirt]) j.userData.line = size.f.line
     for (const { parent: flap } of this.skirt) place(size.f, 'hips', flap!.position.set(...(flap!.userData.at as [number, number, number])))
     // Bind each flexible pair in one local frame.

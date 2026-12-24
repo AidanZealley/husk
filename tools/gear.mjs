@@ -1,7 +1,7 @@
 // Shows gear on the hero, close up and at play size, on one sheet per arena.
 // Usage: pnpm gear <folder> [arena|all] [sets,temper,moving,lineup,arms,mixed,cloaks,fights] [set ids]. Build first.
 // knight: Wyrm, the arming suit and both play resolutions. Use "pnpm gear <folder> crypt knight fast" for just the studio views.
-// block: a new set, on the frame named after its id if any, from four sides, its weapon and off-hand alone, in play at 540 rows, and between its neighbours on the ladder.
+// block: a new set, at the build named after its id if any (6 to 7.5 heads), from four sides, its weapon and off-hand alone, in play at 540 rows, and between its neighbours on the ladder.
 // sets: every set worn whole, from three sides up close, then small, running, swinging and shooting.
 // temper: every set at each temper from 1 to 5, close up from both sides, then at play size standing and running.
 // moving: ten moments of each set at rest, running and swinging, to judge what only shows in motion.
@@ -29,8 +29,7 @@ await first.close()
 const jobs = (where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).flatMap((arena) => which.split(',').map((kind) => [arena, kind]))
 // A few pages at once: quicker, without filling the machine.
 if (which === 'knight') await (await import('./knight.mjs')).knight(open, out, themes)
-else if (which === 'proportions') await (await import('./proportions.mjs')).proportions(open, out, ids)
-else if (which === 'block') await (await import('./block.mjs')).block(open, out, ids, process.argv[6])
+else if (which === 'block') await (await import('./block.mjs')).block(open, out, ids, Number(process.argv[6] ?? 6.24))
 else await Promise.all([0, 1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
 await browser.close()
 server.close()

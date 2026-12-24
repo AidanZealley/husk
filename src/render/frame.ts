@@ -27,14 +27,16 @@ export type Frame = {
   /** How much thicker line work is drawn. From 1.3, sets leave out their finest pieces. */
   line: number
 }
-export const FRAMES = {
-  tall: { leg: 1, torso: 1, arm: 1, shoulder: 1, elbow: 1, hand: 1, hip: 1, knee: 1, foot: 1, wide: 1, deep: 1, head: 1, weapon: 1, line: 1 },
-  middle: { leg: .87, torso: .94, arm: .95, shoulder: 1.12, elbow: 1.18, hand: 1.32, hip: 1.05, knee: 1.16, foot: 1.24, wide: 1.06, deep: 1.08, head: 1.13, weapon: 1.2, line: 1.45 },
-  short: { leg: .74, torso: .85, arm: .87, shoulder: 1.2, elbow: 1.32, hand: 1.55, hip: 1.1, knee: 1.3, foot: 1.42, wide: 1.09, deep: 1.13, head: 1.228, weapon: 1.38, line: 1.8 },
-} satisfies Record<string, Frame>
-export type FrameId = keyof typeof FRAMES
-/** Which one is worn, while Aidan chooses. */
-export const worn: { frame: FrameId } = { frame: 'tall' }
+const ROWS: Frame[] = [
+  { leg: 1, torso: 1, arm: 1, shoulder: 1, elbow: 1, hand: 1, hip: 1, knee: 1, foot: 1, wide: 1, deep: 1, head: 1, weapon: 1, line: 1 },
+  { leg: .87, torso: .94, arm: .95, shoulder: 1.12, elbow: 1.18, hand: 1.32, hip: 1.05, knee: 1.16, foot: 1.24, wide: 1.06, deep: 1.08, head: 1.13, weapon: 1.2, line: 1.45 },
+  { leg: .74, torso: .85, arm: .87, shoulder: 1.2, elbow: 1.32, hand: 1.55, hip: 1.1, knee: 1.3, foot: 1.42, wide: 1.09, deep: 1.13, head: 1.228, weapon: 1.38, line: 1.8 },
+]
+/**
+ * How the hero is built, in heads tall. This is the `build` setting, which Aidan is choosing with a slider. Once they have, make that
+ * one row the table, and remove `frameOf`, the setting, and `buildSlider` in `page.ts`.
+ */
+export const BUILD = { base: 6.24, tallest: 7.5, stockiest: 6, step: .02 }
 
 /** The length of the forearm that is arm. The rest is the fist. */
 const WRIST = FORE - 0.06
@@ -59,6 +61,14 @@ export function measure(f: Frame) {
   }
 }
 export type Measures = ReturnType<typeof measure>
+
+const HEADS = ROWS.map((f) => measure(f).heads)
+/** The frame of a build: a blend of the two rows on either side of it. */
+export function frameOf(build: number): Frame {
+  const i = build > HEADS[1] ? 0 : 1
+  const k = span(-build, -HEADS[i], -HEADS[i + 1])
+  return Object.fromEntries((Object.keys(ROWS[0]) as (keyof Frame)[]).map((n) => [n, mix(ROWS[i][n], ROWS[i + 1][n], k)])) as Frame
+}
 
 /** How much a point of the pattern is stretched each way, in the space of the joint it hangs from. */
 function stretch(f: Frame, part: string, y: number, z: number): [x: number, y: number, z: number] {

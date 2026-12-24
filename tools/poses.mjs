@@ -1,5 +1,5 @@
 // Films moves frame by frame, close up, into one sheet per arena.
-// Usage: pnpm poses <folder> [arena|all] [names] [gear set]. Build first.
+// Usage: pnpm poses <folder> [arena|all] [names] [gear set] [how many heads tall, 6 to 7.5]. Build first.
 // Hero: idle, run, stop, dash, combo, fight (the combo against a small crowd), shoot (one shot), strafe, volley (held fire into a line of enemies), and swing1, swing2 and so on. Put a class in front to film it, as in hammer/swing1 or hammer+rifle/shoot.
 // A whole class at once: blade, hammer, polearm, sidearm, rifle, launcher. Swings are filmed at each beat, whatever their timing.
 // It also reports any swing where the left hand comes off a weapon it should be holding.
@@ -24,7 +24,7 @@ const SETS = {
   hits: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-${m}`)).join(),
   kills: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-kill-${m}`)).join(),
 }
-const [out, where = 'crypt', which = 'hero', set = 'warden'] = process.argv.slice(2)
+const [out, where = 'crypt', which = 'hero', set = 'warden', heads = 6.24] = process.argv.slice(2)
 const DOES = ['rise', 'walk', 'attack', 'daze', 'cut', 'back', 'slam', 'bolt', 'kill-cut', 'kill-back', 'kill-slam', 'kill-bolt']
 const names = (SETS[which] ?? which).split(',').flatMap((n) => (FOES.includes(n) ? DOES.map((d) => `${n}-${d}`) : [n]))
 const cache = join(homedir(), '.cache/ms-playwright')
@@ -36,7 +36,7 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gp
 await Promise.all((where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).map(async (arena) => {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
-  await page.addInitScript(([arena]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540 })), [arena])
+  await page.addInitScript(([arena, build]) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540, build })), [arena, Number(heads)])
   await page.goto(`http://localhost:${server.address().port}/?film`)
   await page.waitForFunction('window.husk')
   for (const line of await page.evaluate(film, { set, names, WEAPONS, GUNS, specs: SPECS })) console.log(line)

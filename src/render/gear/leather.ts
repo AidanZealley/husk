@@ -13,7 +13,7 @@ const buckle = ({ sweep, scale }: ReturnType<typeof forge>, p: Paint, x: number,
 /** One hide, boiled hard and waxed. Humble, but a whole suit: nothing on it is cloth, and there is no face to see. */
 export const leather: GearSet = {
   // `trim` is the hide and `glass` the darker hide under it. `edge` is where it has worn pale. `bone` is shadow, and `spark` steel.
-  colors: { body: '#15120d', trim: '#2f2817', edge: '#6e5f42', alloy: '#a39878', bone: '#060505', cloth: '#1c1810', glass: '#1e1910', spark: '#85847c', glow: '#ffd79a', aura: '#38e0d0' },
+  colors: { body: '#15120d', trim: '#2b2015', edge: '#bd9f6a', alloy: '#a39878', bone: '#060505', cloth: '#1c1810', glass: '#1b150e', spark: '#85847c', glow: '#ffd79a', aura: '#38e0d0' },
   finish: { trim: 'wax', glass: 'wax', edge: 'wax', spark: 'metal' },
   helm({ head }, p) {
     const { loft, sweep, scale } = forge(head)
@@ -25,7 +25,8 @@ export const leather: GearSet = {
     for (const s of SIDES) {
       // Cheek guards, long enough to pass the jaw. They leave a slot to see and breathe through.
       scale(p.trim, [[s * 40, -168, 76, 2, 1], [s * 48, -138, 88, 24, 22], [s * 60, -84, 98, 35, 40], [s * 72, -30, 88, 36, 50], [s * 84, 30, 58, 32, 50]], p.edge)
-      sweep(p.glow, [[s * 22, 2, 96, 2], [s * 32, 5, 98, 9], [s * 42, 9, 94, 2]], 6)
+      // Eyes: only what the lamps find in the dark.
+      sweep(p.edge, [[s * 26, 4, 95, 1], [s * 33, 6, 96, 4], [s * 40, 8, 93, 1]], 5)
       loft(p.alloy, [[-22, 12, 12, 48, s * 104], [2, 12, 12, 48, s * 104]], undefined, 8)
     }
   },
@@ -38,6 +39,9 @@ export const leather: GearSet = {
     loft(p.trim, [[52, 176, 142, 0, 0, 34, 14], [130, 180, 148, 0, 0, 20, 14], [220, 202, 160, 0, 0, 0, 10]], p.edge, 20)
     loft(p.trim, [[176, 196, 158, 0, 0, 44, 18], [262, 218, 178, 0, 0, 26, 20], [350, 240, 192, 0, 0, 0, 12], [430, 236, 164], [496, 184, 122], [520, 130, 110]], p.edge, 24)
     for (const s of SIDES) scale(p.trim, [[s * 60, 252, 184, 10, 4], [s * 78, 290, 200, 56, 26], [s * 90, 362, 202, 72, 38], [s * 92, 424, 176, 58, 30], [s * 88, 456, 148, 14, 8]])
+    // Where the moulding stands proud it has rubbed pale.
+    sweep(p.edge, [[0, 196, 184, 2], [0, 262, 206, 8], [0, 350, 204, 9], [0, 440, 170, 3]], 6)
+    for (const s of SIDES) for (let i = 0; i < 2; i++) sweep(p.edge, [[s * 34, 150 - i * 62, 164 - i * 8, 2], [s * 92, 170 - i * 62, 152 - i * 8, 9], [s * 150, 182 - i * 62, 106 - i * 6, 2]], 6)
     // A collar high enough to meet the cap.
     loft(p.glass, [[486, 134, 122, -4], [540, 112, 106, 2], [586, 116, 112, 4]], p.edge, 20)
     // One heavy strap, over the left shoulder.

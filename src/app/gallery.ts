@@ -5,14 +5,15 @@ import { Pipeline } from '../render/pipeline'
 import { Stage } from '../render/stage'
 import { isWeapon, type Loadout, OFFHANDS, type OffhandId, WEAPONS, type WeaponId } from '../sim/weapons'
 import type { ArenaId } from '../sim/arenas'
-import { $, ARENA_NAMES, el, post, stale } from './page'
+import { $, ARENA_NAMES, buildSlider, el, post, stale } from './page'
+import { loadSettings, saveSettings } from './settings'
 import { type Doing, DOING, PIECES, Showcase } from './showcase'
 
 /**
  * The gear gallery, made for a phone. Everything it lists comes from the catalogue, so a new set appears here as soon as it is built.
  * `show` is the only writer of what is on show, and `paint` is the only thing that turns it into the page.
  */
-type Shown = { id: SetId; place: ArenaId; doing: Doing; close: boolean; level: Level; /** Only for themes that come in every class. */ hands: Loadout }
+type Shown = { id: SetId; place: ArenaId; doing: Doing; close: boolean; level: Level; /** Saved with the game's settings, so it is the same body in both. */ build: number; /** Only for themes that come in every class. */ hands: Loadout }
 const REACTIONS = { love: 'Love', fine: 'Fine', drop: 'Drop' } as const
 type Reaction = keyof typeof REACTIONS
 
@@ -24,7 +25,7 @@ let sent: Partial<Record<SetId, Reaction>> = {}
 try { sent = JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { /* start with none */ }
 
 async function react(id: SetId, reaction: Reaction | undefined, text = '') {
-  const ok = await post({ kind: 'gear', set: id, reaction, text, level: shown.level, place: shown.place, doing: shown.doing, close: shown.close, loadout: hands() })
+  const ok = await post({ kind: 'gear', set: id, reaction, text, level: shown.level, heads: shown.build, place: shown.place, doing: shown.doing, close: shown.close, loadout: hands() })
   if (ok && reaction) {
     sent[id] = reaction
     try { localStorage.setItem(KEY, JSON.stringify(sent)) } catch { /* private window: marks last for this visit */ }
@@ -42,7 +43,7 @@ const asked = () => { const id = location.hash.slice(1); return id in CATALOGUE 
 /** Opens on the newest thing there is to judge: the first made set without a reaction, with the ladder before the earlier themes. */
 const first = () => asked() ?? SET_IDS.find((id) => built(id) && !sent[id]) ?? SET_IDS.find(built)!
 
-let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, level: 1, hands: outfit(BUILT[0]).loadout }
+let shown: Shown = { id: first(), place: 'crypt', doing: 'stand', close: true, level: 1, build: loadSettings().build, hands: outfit(BUILT[0]).loadout }
 /** What the hero carries: the set's own pair, or the chosen classes for a theme that has them all. */
 const hands = (): Loadout => (entry(shown.id).rung && built(shown.id) ? outfit(shown.id).loadout : shown.hands)
 
@@ -54,6 +55,7 @@ function show(change: Partial<Shown>) {
   if (was.doing !== shown.doing) hero.begin(shown.place, shown.doing)
   if (change.close) hero.whole()
   if (was.close !== shown.close) fit()
+  if (was.build !== shown.build) saveSettings({ ...loadSettings(), build: shown.build })
   paint(was.id !== shown.id)
   wake()
 }
@@ -79,7 +81,9 @@ function choices<K extends string>(where: string, options: Record<K, string>, no
   $(where).replaceChildren(...all.map(([k, label]) => press(label, k === now, () => pick(k))))
 }
 
+const markBuild = buildSlider('#build', () => shown.build, (build) => show({ build }))
 function paint(moved = false) {
+  markBuild()
   const { id, doing, close, level } = shown
   const { name, idea, rung, draft } = entry(id)
   const made = built(id)
@@ -92,7 +96,7 @@ function paint(moved = false) {
 
   const group = groupOf(id)
   // Going to a path lands on something to see, if it has anything.
-  choices('#paths', GROUPS, group, (g) => { if (g !== groupOf(shown.id)) show({ id: inGroup(g).find(built) ?? inGroup(g)[0] }) })
+  choices('#paths', Object.fromEntries(Object.entries(GROUPS).filter(([g]) => inGroup(g as Group).length)) as typeof GROUPS, group, (g) => { if (g !== groupOf(shown.id)) show({ id: inGroup(g).find(built) ?? inGroup(g)[0] }) })
   const { scrollLeft } = $('#tiers')
   $('#tiers').replaceChildren(...inGroup(group).map((k) => {
     const mark = el('i')
@@ -247,7 +251,7 @@ function tick(now: number) {
   drawn = now
 }
 function draw(dt: number) {
-  const { id, close, level } = shown
+  const { id, close, level, build } = shown
   if (!stage || building || !built(id)) return
   const loadout = hands()
   const { run, events } = hero.play(dt, loadout)
@@ -255,7 +259,7 @@ function draw(dt: number) {
   // In play the camera trails a little. Here the hero is all there is to see, so it never leaves them.
   stage.focus.copy(view.at)
   stage.show(events)
-  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, level).look, warning: 1, shake: 0.3, reach: REACH, view })
+  stage.draw(run, dt, { x: 0, y: 0 }, { look: outfit(id, level).look, build, warning: 1, shake: 0.3, reach: REACH, view })
 }
 const REACH = 2.9
 /** Matches the picture's fineness to its size on the page. */

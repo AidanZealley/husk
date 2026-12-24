@@ -31,8 +31,8 @@ const [iron, arcane, edge] = [on('iron'), on('arcane'), on('edge')]
 const earlier = (name: string, idea: string): Entry => ({ name, idea, rung: null, weapon: 'blade', offhand: 'sidearm' })
 
 export const CATALOGUE = {
-  leather: iron(1, 'Leather', 'blade', 'sidearm', 'Boiled leather over rolled linen sleeves.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
-  hound: iron(2, 'Hound', 'hammer', 'rifle', "A war dog's snout and collar, and iron on one side only.", { weaponName: 'Kennel maul', offhandName: 'Long scent', draft: true }),
+  leather: iron(1, 'Leather', 'blade', 'sidearm', 'One black hide, boiled hard and waxed, with a war cap that hides the face.', { weaponName: 'Worn sword', offhandName: 'Old pistol', draft: true }),
+  hound: iron(2, 'Hound', 'hammer', 'rifle', "A war dog's snout and collar in dark iron, with one great shoulder.", { weaponName: 'Kennel maul', offhandName: 'Long scent', draft: true }),
   drake: iron(3, 'Drake', 'polearm', 'launcher', 'The first horns and scales of a young dragon.', { weaponName: 'Hookfang', offhandName: 'Firedrake', draft: true }),
   belfry: iron(4, 'Belfry', 'hammer', 'launcher', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'hammer', 'rifle', 'One huge hydraulic arm, with rams that travel as you move.'),
@@ -68,6 +68,9 @@ export const CATALOGUE = {
   pilgrim: earlier('Pilgrim', 'A robed wanderer with a lantern.'),
 } satisfies Record<string, Entry>
 export type SetId = keyof typeof CATALOGUE
-export const SET_IDS = Object.keys(CATALOGUE) as SetId[]
 /** The same data, for code that only knows it has some set. */
 export const entry = (id: SetId): Entry => CATALOGUE[id]
+/** `vite build --mode preview` offers only the sets cut for the hero's new body, so that Aidan can judge them on their own. */
+export const PREVIEW = import.meta.env.MODE === 'preview'
+export const offered = (id: SetId) => !PREVIEW || ['leather', 'hound', 'drake', 'wyrm'].includes(id)
+export const SET_IDS = (Object.keys(CATALOGUE) as SetId[]).filter((id) => offered(id) || entry(id).rung)

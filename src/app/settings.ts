@@ -1,12 +1,16 @@
-import { armsOf, built, type Look, PLAIN } from '../render/gear'
+import { armsOf, built, type Look, outfit, PLAIN, PREVIEW } from '../render/gear'
+import { BUILD } from '../render/frame'
 import { fromScaleOfTen, type Level, LEVELS } from '../render/temper'
 import type { ArenaId } from '../sim/arenas'
 import { defaultTune, type Tune } from '../sim/tune'
 import { type ArmId, isWeapon, type Loadout, OFFHANDS, STARTER, WEAPONS } from '../sim/weapons'
 
-export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; look: Look; loadout: Loadout; tune: Tune }
+export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; look: Look; /** How many heads tall the hero is. */ build: number; loadout: Loadout; tune: Tune }
 const KEY = 'husk.settings'
-const defaults = (): Settings => ({ scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, look: PLAIN, loadout: { ...STARTER }, tune: defaultTune() })
+const defaults = (): Settings => ({
+  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, look: PLAIN, build: BUILD.base, loadout: { ...STARTER }, tune: defaultTune(),
+  ...(PREVIEW && { rows: 540, ...outfit('leather') }),
+})
 
 /** Keeps what still exists out of an unknown save, so renaming a piece of gear never breaks an old one. */
 const known = <K extends string, V extends string>(base: Record<K, V>, saved: Partial<Record<string, string>> = {}, exists: (id: string, k: K) => boolean) =>

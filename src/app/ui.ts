@@ -5,7 +5,7 @@ import type { Run } from '../sim/run'
 import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type ArmId, gunOf, isWeapon, OFFHANDS, WEAPONS } from '../sim/weapons'
 import { NEWS } from './news'
-import { $, ARENA_NAMES, el } from './page'
+import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
@@ -27,6 +27,7 @@ export class UI {
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice('#view', [[true, 'Close up'], [false, 'As in play']], () => this.close, (v) => { this.close = v })
+    for (const where of ['#build', '#body']) this.painters.push(buildSlider(where, () => settings.build, (v) => { settings.build = v; this.paint() }))
     this.ladder()
     this.temper()
     this.mix()
@@ -94,6 +95,7 @@ export class UI {
       ...[...TIERS].reverse().map((tier) => el('tr', {}, el('th', { textContent: String(tier) }), ...paths.map((p) => el('td', {}, button(at(p, tier)))))),
     )
     $('#earlier').append(...SET_IDS.filter((id) => !entry(id).rung).map(button))
+    $('#earlier').previousElementSibling!.toggleAttribute('hidden', !$('#earlier').childElementCount)
   }
 
   private temper() {

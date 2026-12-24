@@ -1,13 +1,13 @@
 import { body } from './body'
-import { belt, boots, bracers } from './fittings'
+import { belt, boots, points, tabard } from './fittings'
 import { forge } from './forge'
 import { type GearSet, LIMBS, SIDES } from './kit'
 
-/** A war dog's iron over boiled leather. One side is armoured and the other is not, so it never reads as a full suit. */
+/** A war dog's iron over the same black hide as Leather. One shoulder is much the bigger, on the side that faces the enemy. */
 export const hound: GearSet = {
-  // Black iron and peat-brown hide, with brass studs. `bone` is the dark inside the jaw.
-  colors: { body: '#241c1a', trim: '#5d6364', edge: '#cba45c', alloy: '#343a3d', cloth: '#5b4a39', bone: '#0d0b0c', glass: '#5a3420', spark: '#38211a', glow: '#ffb45a', aura: '#8ff5dc' },
-  finish: { glass: 'matte', spark: 'matte' },
+  // `trim` is dark iron and `alloy` the darker iron under it. `glass` is the hide, `edge` iron worn bright, and `bone` the dark in the jaw.
+  colors: { body: '#15120d', trim: '#30363a', edge: '#b9bdb4', alloy: '#1c2124', cloth: '#231d15', bone: '#07070a', glass: '#1e1910', spark: '#14110c', glow: '#ffb45a', aura: '#8ff5dc' },
+  finish: { glass: 'wax', spark: 'wax' },
   helm({ head }, p) {
     const { loft, sweep } = forge(head, { origin: [0, 14, 12] })
     loft(p.bone, [[-126, 56, 70, 14], [-60, 90, 108], [40, 96, 116], [96, 62, 80]])
@@ -31,40 +31,51 @@ export const hound: GearSet = {
     const { glass: hide, spark: strap } = p
     body(j, p)
     const { loft, sweep, scale } = forge(j.chest)
-    // Boiled leather, cut like a jerkin, with a mail-dark collar under it.
-    loft(hide, [[-150, 204, 160, 0, 0, 26], [-30, 176, 138], [110, 165, 130], [277, 203, 149], [380, 237, 184], [452, 230, 154], [506, 180, 114]], strap)
-    // The heart plate, strapped on. The leather shows all round it.
-    scale(p.trim, [[0, 118, 158, 6, 2], [0, 142, 168, 62, 22], [0, 186, 184, 110, 50], [0, 250, 204, 143, 74], [0, 320, 219, 160, 92], [0, 386, 217, 161, 98], [0, 436, 202, 138, 82], [0, 470, 180, 96, 52], [0, 488, 158, 40, 20]], p.edge)
-    scale(p.alloy, [[0, 26, 140, 6, 2], [0, 54, 152, 60, 24], [0, 102, 166, 104, 52], [0, 158, 176, 122, 62], [0, 216, 180, 118, 60]], p.trim)
+    loft(hide, [[-128, 188, 150, 0, 0, 30, 6], [-30, 176, 140], [90, 174, 138], [200, 196, 150]], p.edge, 20)
+    // Two lames at the waist, pointed like the chest above them.
+    for (let i = 0; i < 2; i++) loft(p.alloy, [[8 + i * 74, 176 + i * 8, 142 + i * 6, 0, 0, 46, 14], [92 + i * 74, 186 + i * 10, 148 + i * 8, 0, 0, 22, 12]], p.edge, 20)
+    loft(p.trim, [[160, 198, 160, 0, 0, 76, 20], [262, 222, 180, 0, 0, 34, 22], [352, 243, 194, 0, 0, 0, 14], [436, 238, 164], [500, 182, 122], [526, 130, 112]], p.edge, 26)
+    // A dog's chest: two heavy muscles with a bright seam round each.
     for (const s of SIDES) {
-      sweep(strap, [[s * 96, 440, 168, 17], [s * 150, 506, 70, 20], [s * 146, 516, -40, 20], [s * 60, 420, -160, 18], [-s * 60, 280, -152, 17]], 6)
-      sweep(strap, [[s * 128, 214, 128, 15], [s * 182, 206, 30, 16], [s * 150, 200, -96, 15], [0, 200, -142, 15]], 6)
+      scale(p.trim, [[s * 66, 236, 182, 12, 4], [s * 86, 282, 204, 66, 30], [s * 98, 362, 206, 82, 44], [s * 100, 430, 176, 64, 34], [s * 94, 462, 146, 14, 8]], p.edge)
+      for (let i = 0; i < 2; i++) sweep(p.edge, [[s * 14, 176 - i * 60, 178 - i * 12, 3], [s * 80, 206 - i * 60, 172 - i * 12, 11], [s * 150, 224 - i * 60, 130 - i * 8, 8], [s * 186, 226 - i * 60, 76, 0]], 6)
     }
-    // The collar is thick enough to stop a bite, and stands clear of the jaw.
-    loft(strap, [[498, 146, 132, -2], [512, 156, 142, -2], [570, 138, 128, 4], [584, 126, 116, 5]], p.edge, 20)
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2, [x, z] = [Math.sin(a), Math.cos(a)]
-      sweep(p.edge, [[x * 138, 541, z * 126, 17], [x * 160, 544, z * 146, 14], [x * 196, 552, z * 180, 0]], 6)
+    // The yoke and the collar, which is thick enough to stop a bite.
+    loft(p.alloy, [[452, 264, 150, -14, 0, 0, 8], [518, 226, 134, -12], [560, 170, 124, -6]], p.edge, 22)
+    loft(strap, [[508, 146, 132, -2], [522, 158, 144, -2], [570, 142, 132, 4], [584, 128, 118, 5]], p.edge, 20)
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2, [x, z] = [Math.sin(a), Math.cos(a)]
+      sweep(p.edge, [[x * 142, 546, z * 130, 20], [x * 166, 550, z * 152, 16], [x * 206, 562, z * 190, 0]], 6)
     }
-    // The good shoulder, on the side that faces the enemy: a round cop over two lames, with a guard for the neck.
-    loft(p.alloy, [[262, 92, 116, 0, 316, 30], [318, 104, 134, -2, 300], [380, 92, 118, -8, 284]], p.edge, 18)
-    loft(p.alloy, [[328, 108, 138, 0, 304, 32], [388, 116, 150, -4, 288], [446, 96, 120, -12, 266]], p.trim, 18)
-    loft(p.trim, [[392, 126, 158, 0, 290, 30, 10], [446, 128, 160, -6, 276, 10, 14], [498, 108, 136, -14, 256, 0, 8], [540, 70, 92, -22, 238], [560, 1, 2, -24, 228]], p.edge, 22)
-    sweep(p.trim, [[150, 548, 120, 4], [196, 566, 88, 22], [216, 590, 4, 30], [204, 582, -92, 22], [160, 552, -136, 2]], 8)
-    for (let i = 0; i < 3; i++) sweep(p.edge, [[318 + i * 24, 520 - i * 34, 60 - i * 6, 13], [334 + i * 26, 536 - i * 34, 68 - i * 6, 0]], 6)
-    // The other has a padded sleeve and a strap.
-    forge(j.upperR).loft(hide, [[-236, 66, 74], [-150, 82, 90], [-40, 96, 104], [40, 88, 96], [78, 40, 48], [90, 2, 2]], strap)
     for (const [k, s] of LIMBS) {
+      const big = k === 'L' ? 1.22 : 1
+      loft(p.alloy, [[290, 94 * big, 120 * big, 0, s * 314, 32], [348, 104 * big, 132 * big, -2, s * 302], [404, 88 * big, 114 * big, -8, s * 286]], p.edge, 18)
+      loft(p.trim, [[366, 112 * big, 142 * big, -2, s * 300, 34, 8], [424, 116 * big, 144 * big, -6, s * 290, 8, 10], [484, 94 * big, 118 * big, -14, s * 270], [524, 52 * big, 74 * big, -20, s * 250], [544, 1, 2, -22, s * 240]], p.edge, 22)
+      // Flicked out at the end, like a dog's shoulder.
+      loft(p.trim, [[396, 62 * big, 116 * big, -6, s * 360, 18], [446, 56 * big, 98 * big, -14, s * 392], [496, 34 * big, 62 * big, -28, s * 430], [552, 1, 2, -48, s * 474]], p.edge, 14)
+      if (k === 'L') {
+        // The good shoulder carries a guard for the neck and three studs.
+        loft(p.trim, [[486, 52, 128, -6, 196, 12, 6], [560, 44, 116, -14, 214], [628, 26, 78, -34, 234], [690, 1, 2, -66, 252]], p.edge, 16)
+        for (let i = 0; i < 3; i++) sweep(p.edge, [[402 - i * 18, 420, 78 - i * 78, 17], [452 - i * 12, 440, 94 - i * 94, 14], [500 - i * 8, 470, 106 - i * 112, 0]], 6)
+      }
+      const arm = forge(j[`upper${k}`])
+      for (let i = 0; i < 2; i++) arm.loft(p.alloy, [[-250 + i * 84, 62, 68, 0, 0, 20, 4], [-206 + i * 84, 72, 80], [-150 + i * 84, 70, 78]], p.edge, 14)
       const thigh = forge(j[`thigh${k}`])
-      thigh.scale(hide, [[s * 30, -330, 104, 6, 2], [s * 30, -296, 112, 46, 34], [s * 28, -222, 122, 78, 74], [s * 24, -90, 136, 92, 92], [s * 16, 30, 130, 76, 70]], strap)
-      if (k === 'L') for (let i = 0; i < 2; i++) thigh.scale(p.trim, [[34, -262 + i * 96, 134 + i * 13, 4, 1], [34, -232 + i * 96, 143 + i * 13, 48, 26], [33, -186 + i * 96, 148 + i * 13, 80, 66], [30, -118 + i * 96, 150 + i * 13, 92, 88], [26, -72 + i * 96, 142 + i * 13, 74, 72]], p.edge)
+      thigh.loft(hide, [[-404, 78, 88, 4, 0, 20, 8], [-280, 94, 104, 6], [-120, 110, 124, 2], [-20, 112, 126]], p.edge)
+      for (let i = 0; i < 2; i++) thigh.loft(p.trim, [[-236 + 96 * i, 106, 124, 2, s * 22, 48, 12], [-176 + 96 * i, 112, 134, 0, s * 20, 18, 10], [-112 + 96 * i, 104, 124, -4, s * 14]], p.edge, 18)
       const shin = forge(j[`shin${k}`])
-      shin.scale(p.trim, [[0, -112, 92, 4, 1], [0, -72, 106, 46, 36], [0, -18, 118, 66, 74], [0, 34, 114, 64, 74], [0, 76, 98, 40, 34], [0, 102, 86, 4, 1]], p.edge)
-      if (k === 'L') shin.scale(p.alloy, [[0, -400, 82, 4, 1], [0, -364, 88, 44, 32], [0, -290, 94, 62, 66], [0, -180, 102, 74, 84], [0, -100, 98, 60, 62]], p.trim)
+      shin.loft(p.trim, [[-406, 62, 76, -2, 0, 22, 14], [-290, 68, 84, -6, 0, 0, 18], [-160, 86, 100, -11, 0, 0, 20], [-60, 82, 92]], p.edge)
+      shin.loft(strap, [[-300, 80, 104, -6], [-268, 82, 106, -7]], undefined, 14)
+      const foot = forge(j[`foot${k}`])
+      for (const x of [-32, 0, 32]) foot.sweep(p.edge, [[x, 48, 196, 5], [x * 1.05, 34, 226, 9], [x * 1.05, 14, 250, 0]], 5)
     }
-    belt(j, strap, p.edge, 198, 58)
-    boots(j, hide, p.body, 380)
-    bracers(j, hide, strap, 68)
+    points(j, p.trim, p.edge, 1.1)
+    boots(j, hide, p.body, 210)
+    belt(j, strap, p.edge, 200, 62)
+    tabard(j, hide, p.edge, 480, 80)
+    // Iron down the middle of the panel.
+    const front = forge(j.skirt[0])
+    for (let i = 0; i < 3; i++) front.scale(p.trim, [[0, -300 + i * 118, 58, 1, 0], [0, -244 + i * 118, 70, 34, 16], [0, -180 + i * 118, 66, 44, 20], [0, -160 + i * 118, 56, 34, 12]], p.edge)
   },
   // A short, torn hide, long enough to move and short enough to leave the legs clear.
   cloak: {

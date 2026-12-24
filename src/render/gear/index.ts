@@ -1,6 +1,6 @@
 import { type ArmId, isWeapon, type Loadout } from '../../sim/weapons'
 import type { Level } from '../temper'
-import { entry, SET_IDS, type SetId } from './catalogue'
+import { entry, offered, SET_IDS, type SetId } from './catalogue'
 import { type Armour, type Body, type GearSet, type Joints, mixPaint, type Paint } from './kit'
 import { bellows } from './bellows'
 import { cinder } from './cinder'
@@ -23,7 +23,7 @@ export * from './kit'
 /** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
 const MODELS = { leather, hound, drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
 export type BuiltId = keyof typeof MODELS
-export const built = (id: string): id is BuiltId => id in MODELS
+export const built = (id: string): id is BuiltId => id in MODELS && offered(id as SetId)
 export const BUILT = SET_IDS.filter(built)
 export const modelOf = (id: BuiltId): GearSet => MODELS[id]
 export const glowOf = (id: BuiltId) => MODELS[id].colors.glow
@@ -56,7 +56,7 @@ export function outfit(id: BuiltId, level: Level = 1): { look: Look; loadout: Lo
 }
 
 // Only geometry changes on equip. All pieces of a set can read the same paints.
-const paints = Object.fromEntries(BUILT.map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<BuiltId, Paint>
+const paints = Object.fromEntries((Object.keys(MODELS) as BuiltId[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<BuiltId, Paint>
 const PLAIN_BODY: Body = { size: 1, broad: 1 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */

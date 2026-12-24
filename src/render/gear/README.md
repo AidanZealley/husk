@@ -63,10 +63,11 @@ The pose sheets report a missed second grip. Check all three weapons because a p
 
 After a build, `pnpm gear /tmp crypt knight rough` draws the first sets at a common scale, with separate views of the weapons and 540-row game crops. Use `knight fast` for a Wyrm turnaround and `knight motion` for side, front and back action views.
 
-`pnpm gear /tmp crypt block hound` does the same for any one set: four sides, its arms alone, in play at 540 rows, and between its neighbours on the ladder. Start a new set there.
+`pnpm gear /tmp crypt block hound` does the same for any one set: four sides, its arms alone, in play at 540 rows, and between its neighbours on the ladder. Add a number of heads, as in `block hound 7.5`, to see it on another body. Start a new set there.
 
+- **An arm is turned half round from a leg**, because elbows bend the other way. On `upper` and `fore`, forward (+Z) is out through the elbow and +X is the hero's right.
 - **Give a `scale` enough crown to wrap.** It is a shallow leaf, so on a limb a small crown leaves the edges floating, which only shows from the side. Hound's knee is 66 half-wide with a crown of 74.
 
 ## Proportions
 
-Always cut gear on the pattern body, whatever the hero's proportions are. [frame.ts](../frame.ts) holds them in one table, and `grade` stretches every finished piece to fit when it is worn. The skeleton reads the same table, so changing a number moves both. `userData.line` on a joint is how much thicker line work is drawn. A set can ask it whether there is room for its finest pieces, as Wyrm does.
+Always cut gear on the pattern body, whatever the hero's proportions are. [frame.ts](../frame.ts) holds them in one table, and `grade` stretches every finished piece to fit when it is worn. The skeleton reads the same table, so changing a number moves both. While Aidan chooses, the `build` setting (heads tall, 6 to 7.5) blends between the table's rows, and `frame.ts` says how to remove it. Look at both ends. `userData.line` on a joint is how much thicker line work is drawn. A set can ask it whether there is room for its finest pieces, as Wyrm does.

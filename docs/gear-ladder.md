@@ -8,7 +8,7 @@ We take that structure and feeling. **Every set, weapon and skill here is our ow
 
 Aidan's reaction to the first drafts, 2026-12-24: too blocky and cartoony. This section wins over anything below it that disagrees.
 
-- **Human proportions.** An athletic adult about seven and a half heads tall: small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
+- **Human proportions.** An athletic adult between six and seven and a half heads tall, which Aidan is choosing with the Body slider (6.24 until then): small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
 - **Armour is fitted to a body.** The breastplate follows ribs, chest and spine. Plates overlap the way real ones do, taper to points and curve in two directions. No boxes, drums or plain cones on show.
 - **One deep colour, one bright metal.** A dark, rich base with fine line work in a single bright metal, which follows the anatomy: along ribs, breastbone, knuckles and the edges of plates. Most of the surface stays dark, so the lines and the shine have something to stand out from.
 - **A whole suit from the first tier.** Helm, chest, gauntlets, legs and boots are one material in one colour family. Even Leather is armour, never clothes.

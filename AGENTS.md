@@ -39,6 +39,8 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Every paint in `kit.ts` names a **finish**: what it is made of, and so how it answers light. A set overrides them with `finish`. Mark rims and seams with `edge`, because that is what burns from level 4, and never whole plates.
 - Parts that move by themselves hang from `move(parent, drive)`, of which a hero has `MOVERS`. `loose()` leaves a part behind as the hero runs.
 - Bulk grows with tier, through `body`. Judge it with `lineup`. Leave the space outside the shoulder blades for wings.
+- The hero's proportions are one setting, `build`, in heads tall. `frame.ts` turns it into a skeleton and stretches every set to fit, so a set never asks for it. It is only drawn: reach, timing and collision don't know about it.
+- `vite build --mode preview` offers only the sets cut for the new body (`offered` in `catalogue.ts`), starting in Leather at 540 rows.
 - Bellows, Stormglass and Paradox are drafts. The hero is moving to realistic proportions and sculpted armour, so do not copy their shapes.
 - A catalyst can be carried but not cast. Until spells exist, the armoury and the charge bar say so.
 - A cloak is a `Cut`: a few numbers for how it hangs, and `weave`, which says what is at each point of the cloth. It hangs from bones in the hero's own mesh (`cape.ts`), and no row may rise above the one it hangs from.
@@ -58,7 +60,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Checks
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
-- `pnpm poses <folder> [arena|all] [hero|moves|hits|kills]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
+- `pnpm poses <folder> [arena|all] [hero|moves|hits|kills] [set] [heads]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,hammer/swing1`, or everything one enemy or class does, such as `ram` or `hammer`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `smoke`, `profile`, `poses`, `gear` and `release` wait for each other through locks, so threads can run them safely. Run them through pnpm.
 
