@@ -19,6 +19,9 @@ const EMPTY = 0.3
 const HEAL = 14
 /** How close to an open exit counts as going through it. */
 const DOORWAY = 1.2
+/** How close to a way down it can be taken, and how many seconds the choice has to be held. */
+export const BRINK = 2.4
+export const HOLD = 0.7
 
 /** Advances the run by one fixed step. */
 export function step(run: Run, input: Input, tune: Tune) {
@@ -40,13 +43,39 @@ export function step(run: Run, input: Input, tune: Tune) {
   if (run.hero.action.kind === 'dead') return takeWon(run)
   moveGroups(run, tune)
   moveFinds(run)
+  followFight(run)
+  if (descends(run, input)) {
+    // What lies on the floor stays, because the hero is coming back.
+    run.left = 'down'
+    return emit(run, { type: 'descend', x: run.hero.x, z: run.hero.z })
+  }
   run.left = run.area.exits.find((e) => dist(e.at, run.hero) < DOORWAY && isOpen(run, e)) ?? null
   if (!run.left) return
   takeWon(run)
   emit(run, { type: 'leave', x: run.hero.x, z: run.hero.z })
 }
 
+/** Knows what the hero had when a fight began, and the least since. The only writer of `run.fight`. */
+function followFight(run: Run) {
+  const { x, z, hp, ammo } = run.hero
+  if (!run.groups.some(({ kind }) => kind === 'awake' || kind === 'lull')) run.fight = null
+  else if (!run.fight) run.fight = { x, z, hp, ammo, from: run.nextId }
+  else Object.assign(run.fight, { hp: Math.min(run.fight.hp, hp), ammo: Math.min(run.fight.ammo, ammo) })
+}
+
+/** Whether the hero stands where a way down can be taken. Never with a fight going on, so it is no way out of one. */
+export const canDescend = ({ pit, fight, hero, area }: Run) => pit?.now.kind === 'open' && !fight && dist(area.pit!, hero) < BRINK
+
+/** Counts how long going down has been held, and says when that is enough. The only writer of `run.pit`. */
+function descends(run: Run, input: Input) {
+  if (run.pit?.now.kind !== 'open') return false
+  run.pit.now.held = input.use && canDescend(run) ? run.pit.now.held + STEP : 0
+  return run.pit.now.held >= HOLD
+}
+
 function rise(run: Run, tune: Tune) {
+  // Whatever is still awake is a new fight to someone back on their feet.
+  run.fight = null
   Object.assign(run.hero, run.area.start, { vx: 0, vz: 0, hp: tune.health, safe: 2, action: { kind: 'free' } })
 }
 

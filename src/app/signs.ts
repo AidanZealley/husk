@@ -4,7 +4,13 @@ import { kindOf, isItem } from '../profile/items'
 import { isOpen } from '../sim/area'
 import { AIR } from '../sim/finds'
 import type { Run } from '../sim/run'
+import { DUNGEONS, GRADES } from '../sim/dungeon'
+import { dist } from '../sim/math'
+import { canDescend, HOLD } from '../sim/step'
 import { $, el } from './page'
+
+/** How near the hero comes before the way down into a dungeon can be read. */
+const READ = 6
 
 /** The words over doors and finds. Real text, because the picture's pixels are too coarse to read. */
 export class Signs {
@@ -12,6 +18,7 @@ export class Signs {
   constructor(private pipe: Pipeline) {}
 
   draw(run: Run, stage: Stage, on: boolean) {
+    this.pit(run, stage, on)
     const { exits } = run.area
     const all = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
@@ -27,5 +34,27 @@ export class Signs {
       p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - innerHeight * (kind === 'find' ? 0.13 : 0.18))}px) translate(-50%, -100%)`
     })
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
+  }
+
+  /** What a way down says of the dungeon under it, and the button that takes it. */
+  private pit({ pit, area, hero, ...run }: Run, stage: Stage, on: boolean) {
+    const sign = $('#pit')
+    const near = on && pit?.now.kind === 'open' && dist(area.pit!, hero) < READ && stage.shows(area.pit!)
+    sign.hidden = !near
+    if (!near || pit.now.kind !== 'open') return
+    if (sign.dataset.grade !== pit.grade) {
+      sign.dataset.grade = pit.grade
+      const { prize, danger, rooms } = DUNGEONS[pit.grade]
+      const rank = GRADES.indexOf(pit.grade) + 1
+      sign.querySelector('.rank')!.replaceChildren(...GRADES.map((_, i) => el('b', { className: i < rank ? 'on' : '' })))
+      sign.querySelector('.prize')!.textContent = `${prize}. Which one is a surprise.`
+      sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms, and no way out before the end. Fall in there and the dive is over.`
+    }
+    const button = sign.querySelector('button')!
+    button.disabled = !canDescend({ pit, area, hero, ...run })
+    button.classList.toggle('busy', !!run.fight)
+    button.style.setProperty('--held', String(Math.min(1, pit.now.held / HOLD)))
+    const [x, y] = this.pipe.locate(area.pit!.x, area.pit!.z, stage.focus)
+    sign.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - innerHeight * 0.17)}px) translate(-50%, -100%)`
   }
 }

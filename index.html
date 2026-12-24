@@ -12,6 +12,12 @@
 <canvas></canvas>
 <div id="hurt"></div>
 <div id="signs"></div>
+<div id="pit" hidden>
+  <h2>A dungeon <span class="rank"></span></h2>
+  <p class="prize"></p>
+  <p class="danger"></p>
+  <button type="button" tabindex="-1"><span class="go">Hold <kbd class="keys">F</kbd><kbd class="pad">B</kbd> or here to drop in</span><span class="wait">Not while they are after you</span></button>
+</div>
 <div id="fade"></div>
 
 <div id="hud">
@@ -23,6 +29,7 @@
   <button class="open-bag" aria-label="Bag">Bag <b></b><kbd class="keys">Tab</kbd><kbd class="pad">View</kbd></button>
 </div>
 <div id="banner" aria-live="polite"></div>
+<div id="won" aria-live="polite"></div>
 <p id="update" hidden>New build ready. Refresh when you like.</p>
 
 <p id="busy" role="status"></p>
@@ -42,6 +49,7 @@
     <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
     <div><dt>Shoot</dt><dd class="keys">Right click</dd><dd class="pad">Right stick and RT</dd></div>
     <div><dt>Dash</dt><dd class="keys">Space</dd><dd class="pad">A or LT</dd></div>
+    <div><dt>Drop in</dt><dd class="keys">Hold F</dd><dd class="pad">Hold B</dd></div>
     <div><dt>Bag</dt><dd class="keys">Tab</dd><dd class="pad">View</dd></div>
     <div><dt>Options</dt><dd class="keys">Esc</dd><dd class="pad">Menu</dd></div>
   </dl>
@@ -50,6 +58,7 @@
 
 <section id="dead">
   <h1>You fell</h1>
+  <p class="over">Nobody climbs back out of a dungeon. This dive is over.</p>
   <p class="result"></p>
   <ul class="found"></ul>
   <p class="safe">All of it is in your bag.</p>
@@ -91,6 +100,9 @@
     <div><button>Save note</button><span id="sent" role="status"></span></div>
     <small>Your slider values and position in the run are saved with it.</small>
   </form>
+  <h2>For trying dungeons</h2>
+  <div class="row"><h2>Grade</h2><div id="grades" class="choice"></div></div>
+  <small>For the dungeon in your next dive. The low one is what a first dive has.</small>
   <h2>For judging gear</h2>
   <p id="everything">Own everything at temper <a class="button" href="/?everything=1">1</a> <a class="button" href="/?everything=2">2</a> <a class="button" href="/?everything=3">3</a> <a class="button" href="/?everything=4">4</a> <a class="button" href="/?everything=5">5</a> or <a href="/">play with your own gear</a>. Your own is left alone, and nothing is saved meanwhile. The <a href="/gear.html">gear gallery</a> shows one set at a time.</p>
   <h2>Tuning</h2>

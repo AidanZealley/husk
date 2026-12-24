@@ -1,4 +1,5 @@
 import { type Area, type Exit } from './area.ts'
+import type { Grade } from './dungeon.ts'
 import type { Vec } from './math.ts'
 import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
@@ -14,6 +15,8 @@ export type Input = {
   attack: boolean
   shoot: boolean
   dash: boolean
+  /** Held to go down into a dungeon. */
+  use?: boolean
   /** What the player wants to carry. Taken up as soon as the hero is free. */
   equip?: Loadout
   /** What everything the player owns does for the hero. Taken up at the same moment. */
@@ -77,7 +80,7 @@ export type Shot = Vec & { id: number; vx: number; vz: number; life: number; fro
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
-export type Find = { id: string; item: string }
+export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number }
 export type LyingFind = Find & {
   now:
     /** The group that has it still stands. */
@@ -86,6 +89,18 @@ export type LyingFind = Find & {
     | { kind: 'lying'; x: number; z: number; vx: number; vz: number; t: number }
     /** The player has it. */
     | { kind: 'taken' }
+}
+
+/** The way down into a dungeon. */
+export type Pit = { grade: Grade; now: { kind: 'open'; /** Seconds that going down has been held. */ held: number } | { kind: 'spent' } }
+
+/** What a fight began with. */
+export type Fight = Vec & {
+  /** The least the hero has had since. */
+  hp: number
+  ammo: number
+  /** Anything with this number or a later one came after it began. */
+  from: number
 }
 
 /** How far a group of enemies has got. `wave` counts from 1. */
@@ -122,10 +137,10 @@ export type RunEvent = Vec &
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
-    | { type: 'leave' }
+    | { type: 'leave' | 'descend' }
     /** Something springs from a body, and the hero picks something up. */
-    | { type: 'drop' }
-    | { type: 'find'; id: string; item: string }
+    | { type: 'drop'; prize?: true }
+    | ({ type: 'find'; prize?: true } & Find)
   )
 
 /** The whole state of a run. `step` is its only writer. */
@@ -138,8 +153,11 @@ export type Run = {
   freeze: number
   /** One for each of the area's groups, in the same order. */
   groups: GroupState[]
-  /** The way out that was taken. Nothing happens after that. */
-  left: Exit | null
+  /** Null while nobody is after the hero. */
+  fight: Fight | null
+  pit: Pit | null
+  /** The way out that was taken, or down into the dungeon. Nothing happens after that. */
+  left: Exit | 'down' | null
   kills: number
   nextId: number
   hero: Hero
@@ -156,7 +174,7 @@ export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Find[] = []): Run {
   return {
-    seed, area, rng: seed, time: 0, freeze: 0, left: null, kills: 0, nextId: 1,
+    seed, area, rng: seed, time: 0, freeze: 0, fight: null, pit: null, left: null, kills: 0, nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     hero: {
       ...area.start, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout, strength: NO_GEAR,

@@ -4,13 +4,16 @@ import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import type { Input, Run } from './run.ts'
 import { sees, steer, walk } from './space.ts'
+import { canDescend } from './step.ts'
 import { GUNS, WEAPONS } from './weapons.ts'
 
-/**
- * A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left,
- * or with `direct` only for those that keep the way out shut.
- */
-export function makeBot(seed: number, skill: number, direct = false) {
+/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes. */
+type Route = { direct?: boolean; dare?: boolean }
+/** With less health than this it looks for camps and orbs first. */
+const BOLD = 70
+
+/** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
+export function makeBot(seed: number, skill: number, { direct, dare }: Route = {}) {
   const s = { rng: seed }
   const judged = new Map<number, boolean>()
   let chosen: Exit | undefined
@@ -24,6 +27,8 @@ export function makeBot(seed: number, skill: number, direct = false) {
     if (orb) return orb
     const find = near(run.finds.flatMap((f) => (f.now.kind === 'lying' && walk(area, f.now, h) < 25 ? [f.now] : [])), (f) => f)
     if (find) return find
+    const left = groups.some(({ kind }) => kind !== 'clear')
+    if (dare && run.pit?.now.kind === 'open' && ((h.hp >= BOLD && walk(area, area.pit!, h) < 14) || !left)) return area.pit!
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
     const next = near(wanted.filter((i) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'), (i) => area.groups[i].at)
     if (next !== null) return run.foes.filter((f) => f.group === next).sort((a, b) => dist(a, h) - dist(b, h))[0] ?? area.groups[next].at
@@ -55,7 +60,8 @@ export function makeBot(seed: number, skill: number, direct = false) {
     const caster = live.find((f) => (f.kind === 'acolyte' || f.kind === 'choir') && sees(area, f, h))
     if (!near) {
       const to = isEndless(area) ? null : errand(run)
-      if (to) input.move = steer(h, to, area, 0.4, Infinity)
+      if (to && to === area.pit && canDescend(run)) input.use = true
+      else if (to) input.move = steer(h, to, area, 0.4, Infinity)
       return input
     }
     const { cost } = GUNS[h.loadout.gun]

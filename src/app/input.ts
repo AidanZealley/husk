@@ -17,6 +17,8 @@ export class Controls {
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, left: false, right: false }
   /** Presses since the last step, so a tap shorter than a frame still counts. */
   private tapped = { attack: false, dash: false }
+  /** A pointer is held on the button that goes down into a dungeon. */
+  private pressing = false
   private goto: Input['goto'] = null
   private aim = new THREE.Vector3()
 
@@ -47,7 +49,19 @@ export class Controls {
   release() {
     this.keys.clear()
     this.mouse.left = this.mouse.right = this.tapped.attack = this.tapped.dash = false
+    this.pressing = false
     this.goto = null
+  }
+
+  /** Makes a button on the page count for as long as it is held, by a mouse or a finger. */
+  holds(button: HTMLElement) {
+    button.addEventListener('pointerdown', (e) => {
+      e.preventDefault() // so that it never takes focus, or the space bar would press it
+      this.use('keys')
+      this.pressing = true
+    })
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, () => { this.pressing = false })
+    button.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
   private use(device: Controls['device']) {
@@ -96,6 +110,7 @@ export class Controls {
       attack: press,
       shoot: this.mouse.right || !!down('KeyQ'),
       dash: tapped.dash,
+      use: this.pressing || !!down('KeyF'),
     }
     if (scheme === 'mouse') {
       input.move = { x: 0, z: 0 }

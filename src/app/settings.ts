@@ -1,12 +1,13 @@
 import { PREVIEW } from '../render/gear/catalogue'
 import { BUILD } from '../render/frame'
 import type { ArenaId } from '../sim/arenas'
+import type { Grade } from '../sim/dungeon'
 import { defaultTune, type Tune } from '../sim/tune'
 
-export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; /** How many heads tall the hero is. */ build: number; tune: Tune }
+export type Settings = { scheme: 'keys' | 'mouse'; rows: number; arena: ArenaId; volume: number; /** How many heads tall the hero is. */ build: number; /** Of the dungeon in the next dive, for trying them out. */ grade: Grade; tune: Tune }
 const KEY = 'husk.settings'
 const defaults = (): Settings => ({
-  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, build: BUILD.base, tune: defaultTune(),
+  scheme: 'keys', rows: 360, arena: 'crypt', volume: 0.7, build: BUILD.base, grade: 'low', tune: defaultTune(),
   ...(PREVIEW && { rows: 540 }),
 })
 

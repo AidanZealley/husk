@@ -1,10 +1,12 @@
-// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [rooms|zone] [careless|middling|careful]
+// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [rooms|zone|dungeon] [careless|middling|careful]
+// `dungeon` plays the zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { makeBot } from '../src/sim/bot.ts'
-import { begin, enter, onward } from '../src/sim/dive.ts'
+import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
+import { begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
 import { STEP } from '../src/sim/run.ts'
@@ -20,10 +22,11 @@ const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) %
 
 if (isMainThread) {
   const words = process.argv.slice(2)
-  const runs = Number(words.find((w) => /^\d+$/.test(w)) ?? 24)
+  const dungeon = words.includes('dungeon')
+  const runs = Number(words.find((w) => /^\d+$/.test(w)) ?? (dungeon ? 90 : 24))
   const wanted = (w, all) => !words.some((x) => all.includes(x)) || words.includes(w)
-  const jobs = [['rooms', false], ['zone', false], ['zone', true]].flatMap(([id, direct]) => Object.keys(BOTS).map((bot) => ({ id, direct, bot })))
-    .filter((j) => wanted(j.id, ['rooms', 'zone']) && wanted(j.bot, Object.keys(BOTS)))
+  const jobs = (dungeon ? [['dungeon', false]] : [['rooms', false], ['zone', false], ['zone', true]]).flatMap(([id, direct]) => Object.keys(BOTS).map((bot) => ({ id, direct, bot })))
+    .filter((j) => (dungeon || wanted(j.id, ['rooms', 'zone'])) && wanted(j.bot, Object.keys(BOTS)))
   const rows = jobs.map((j) => ({ ...j, all: [] }))
   // Small batches, so that no worker is left with one long row while the others are done.
   const batches = rows.flatMap((row) => Array.from({ length: Math.ceil(runs / BATCH) }, (_, i) => ({ row, from: i * BATCH, to: Math.min(runs, (i + 1) * BATCH) })))
@@ -34,6 +37,7 @@ if (isMainThread) {
     }
   }
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, work))
+  if (dungeon) { dungeons(rows); process.exit() }
   rows.sort((a, b) => a.id.localeCompare(b.id) || a.direct - b.direct || BOTS[a.bot] - BOTS[b.bot])
   console.log('dive                  bot        median time  for Aidan  quiet  no death  deaths/dive  kills  stuck')
   for (const { id, direct, bot, all } of rows) {
@@ -56,7 +60,8 @@ if (isMainThread) {
   const { strength } = equipped(newProfile())
   const out = []
   for (let i = from; i < to; i++) {
-    const bot = makeBot(100 + i, BOTS[who], direct)
+    if (id === 'dungeon') { out.push(dare(100 + i)); continue }
+    const bot = makeBot(100 + i, BOTS[who], { direct })
     const r = { time: 0, quiet: 0, kills: 0, deaths: [], spent: {}, fell: {}, stuck: false }
     for (let dive = begin(id, 100 + i, tune); dive;) {
       const run = enter(dive, tune)
@@ -85,4 +90,50 @@ if (isMainThread) {
 function zoneName(group) {
   if (typeof group !== 'number') return 'walking in'
   return [[3, 'way-in'], [8, 'first-crowd'], [12, 'two-ways'], [16, 'harder'], [19, 'safer'], [99, 'doorkeeper']].find(([n]) => group < n)[1]
+}
+
+/** One bot's way to the dungeon, and how each grade goes from there. */
+function dare(seed) {
+  const tune = defaultTune()
+  const { strength } = equipped(newProfile())
+  const skill = BOTS[workerData.bot]
+  const play = (dive, bot) => {
+    const run = enter(dive, tune)
+    while (!run.left && run.time < LIMIT / 3) {
+      const { action } = run.hero
+      if (action.kind === 'dead' && isMortal(dive)) break
+      step(run, { ...bot(run), strength, rise: action.kind === 'dead' && action.t > 1 }, tune)
+    }
+    return run
+  }
+  const top = begin('zone', seed, tune)
+  const above = play(top, makeBot(seed, skill, { dare: true }))
+  if (above.left !== 'down') return { stuck: true }
+  return Object.fromEntries(GRADES.map((grade) => {
+    const bot = makeBot(seed, skill)
+    let dive = onward({ ...top, grade }, above)
+    const r = { at: dive.time, hp: [dive.hp], time: 0, fell: 0, won: false }
+    while (isMortal(dive)) {
+      const run = play(dive, bot)
+      r.time += run.time
+      if (!run.left) return [grade, { ...r, fell: dive.where.path.length }]
+      r.hp.push(run.hero.hp)
+      dive = onward(dive, run)
+    }
+    return [grade, { ...r, won: true }]
+  }))
+}
+
+function dungeons(rows) {
+  const there = (all) => all.filter((r) => !r.stuck)
+  console.log('grade   bot        wins  median time  for Aidan   health on arrival and after each room   falls in each room')
+  for (const grade of GRADES) for (const { bot, all } of rows) {
+    const done = there(all).map((r) => r[grade])
+    const won = done.filter((r) => r.won)
+    const time = won.length ? mid(won.map((r) => r.time)) : 0
+    const rooms = DUNGEONS[grade].rooms.map((_, i) => i + 1)
+    const health = [0, ...rooms].map((i) => { const l = done.flatMap((r) => r.hp[i] ?? []); return l.length ? Math.round(mid(l)) : '-' })
+    console.log([grade.padEnd(7), bot.padEnd(9), `${Math.round((won.length / done.length) * 100)}%`.padStart(5), clock(time).padStart(12), clock(time * AIDAN).padStart(10), '  ', health.join(' ').padEnd(37), rooms.map((i) => done.filter((r) => r.fell === i).length).join(' ')].join(' '))
+  }
+  for (const { bot, all } of rows) console.log(`${bot}: ${there(all).length} of ${all.length} went down, ${clock(mid(there(all).map((r) => r.low.at)))} into the dive`)
 }
