@@ -295,3 +295,21 @@ test('every enemy knows the health it came with, and two pistol shots or one pie
   for (const f of run.foes) assert.equal(f.full, specOf(f).hp)
   assert.ok(GUNS.pistol.damage * 2 >= FOES.husk.hp && GUNS.piercer.damage >= FOES.husk.hp)
 })
+
+test('however many a swing hits and kills, it holds the hero for one short beat', () => {
+  for (const weapon of ['sword', 'heavy'] as const) for (const n of WEAPONS[weapon].swings.keys()) {
+    const run = newRun(arena, 1, tune, { weapon, gun: 'pistol' })
+    run.groups[0] = { kind: 'lull', wave: 1, t: 1e9 }
+    const h = run.heroes[0]
+    Object.assign(h, { x: 0, z: 0, facing: 0, action: { kind: 'swing', n, t: 0, hit: [] } })
+    let [held, id] = [0, 500]
+    // Somebody new walks into it on every step, and half of them die of it.
+    while (h.action.kind === 'swing' && run.time < 3) {
+      const hp = id++ % 2 ? 0.1 : 99
+      run.foes.push({ id, group: 0, kind: 'husk', x: h.x, z: h.z + 1.5, vx: 0, vz: 0, facing: 0, hp, full: hp, flash: 0, held: 0, quarry: 0, wait: 99, phase: 0, action: { kind: 'move', t: 0 } })
+      step(run, [idle({ aim: { x: 0, z: 90 } })], tune)
+      if (h.held > 0) held += STEP
+    }
+    assert.ok(run.kills > 0 && held > 0 && held < tune.hitstop + 2 * STEP, `${weapon} blow ${n + 1} held for ${held.toFixed(2)} s`)
+  }
+})

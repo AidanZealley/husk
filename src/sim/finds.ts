@@ -1,6 +1,5 @@
 import { isOpen } from './area.ts'
 import { dist, random } from './math.ts'
-import { hold } from './harm.ts'
 import { emit, type Hero, type LyingFind, nearest, type Run, stands, STEP } from './run.ts'
 import { contain } from './space.ts'
 
@@ -9,7 +8,7 @@ import { contain } from './space.ts'
 /** Seconds in the air, and until it can be drawn in, which leaves time to see what it is. */
 export const AIR = 0.55
 const SETTLED = 0.95
-/** How long everyone holds their breath before a prize rises. */
+/** The hush before a prize rises. */
 const HUSH = 0.35
 /** How long it waits to be run over before it comes by itself. */
 const PATIENCE = 3
@@ -28,7 +27,6 @@ export function moveFinds(run: Run) {
       if (prize) {
         // It rises where it was kept, for all to see, and not out of whoever happened to fall last.
         f.now = { kind: 'lying', ...at, vx: 0, vz: 0, t: -HUSH }
-        for (const h of run.heroes) hold(h, HUSH)
         emit(run, { type: 'drop', ...at, prize })
         return
       }

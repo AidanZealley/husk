@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Your own blows no longer freeze you. A swing holds you for one short beat as it bites, however many it hits or kills. Whoever you hit still feels all of it.',
   'Anything you own can go to temper 5 now. It takes a heart, from the Doorkeeper now and then or from a high dungeon, or made of six cores at the smith. There are two looks for it, A and B (B to begin with), under Temper 5 in the options. Say which you like.',
   'Every camp leaves a little more ore, so even a dive that ends early pays for a first upgrade. Temper 2 is easier to see on leather and cloth.',
   'Every dive is somewhere else now. The fights still build up in the same order, but the halls, the ways round, the finds and the way down lie differently each time, and so do the rooms of the dungeon. Pause to see the seed of the place you are in, and to come back to it.',

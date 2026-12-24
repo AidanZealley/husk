@@ -9,7 +9,7 @@ import { WEAPONS } from './weapons.ts'
 
 const SAFE_TIME = 0.8
 
-/** Stops one body for a moment on impact, which is what gives a blow its weight. Everyone else carries on. */
+/** Stops one body for a moment on impact, which is what gives a blow its weight. Everyone else carries on. Whoever is struck stops here, and whoever struck stops in `swing`, once for each swing. */
 export const hold = (o: { held: number }, seconds: number) => { o.held = Math.max(o.held, seconds) }
 
 export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune) {
@@ -72,14 +72,12 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   if (!canHit(f)) return
   const spec = specOf(f)
   const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero }
-  // Whoever struck and whoever was struck stop for a moment, and nobody else.
-  const clash = (seconds: number) => { hold(f, seconds); if (hero !== undefined) hold(run.heroes[hero], seconds) }
   const shielded = guarding(f) && Math.abs(wrap(Math.atan2(-dir.x, -dir.z) - f.facing)) < spec.guard
   // What nothing can push, nothing can knock aside.
   if (shielded && !(spec.give && BREAKS_GUARD.includes(blow))) {
     f.vx += dir.x * push * 0.12
     f.vz += dir.z * push * 0.12
-    clash(stop * 0.6)
+    hold(f, stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
       wound(run, f, (damage * power) / 2, hero)
@@ -95,7 +93,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   f.flash = 0.09
   f.vx = dir.x * push * spec.give
   f.vz = dir.z * push * spec.give
-  clash(stop)
+  hold(f, stop)
   if (f.hp <= 0 && !spec.blast) return fell(run, f, at, stop)
   emit(run, { type: 'hit', ...at })
   if (shielded) {
@@ -115,7 +113,7 @@ type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Bl
 function fell(run: Run, f: Foe, at: Struck, stop: number) {
   if (!isBoss(f)) return slay(run, f, at, stop)
   f.action = { kind: 'dying', t: 0 }
-  for (const o of [f, ...(at.hero === undefined ? [] : [run.heroes[at.hero]])]) hold(o, stop * 3)
+  hold(f, stop * 3)
   emit(run, { type: 'hit', ...at })
 }
 
@@ -123,12 +121,10 @@ function fell(run: Run, f: Foe, at: Struck, stop: number) {
 export const fade = (run: Run, f: Foe) => slay(run, f, { id: f.id, x: f.x, z: f.z, dx: Math.sin(f.facing), dz: Math.cos(f.facing), foe: f.kind, blow: 'blast' }, 0)
 
 function slay(run: Run, f: Foe, at: Struck, stop: number) {
-  const held = stop * 1.5
-  if (at.hero !== undefined) hold(run.heroes[at.hero], held)
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
   if (f.kind === 'brute' || f.elite || isBoss(f) || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
-  emit(run, { type: 'kill', ...at, held })
+  emit(run, { type: 'kill', ...at, held: stop * 1.5 })
   for (const o of run.foes)
     if (f.holds?.includes(o.id) && o.hp > 0) {
       o.action = { kind: 'daze', t: 0, time: SILENCED }
