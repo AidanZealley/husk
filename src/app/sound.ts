@@ -1,6 +1,7 @@
 import type { Moment } from '../render/crowd'
 import type { RunEvent } from '../sim/run'
 import { Combat, roof, sideOf, type StyleId, STYLES } from './combat'
+import { isHeard } from './combat/gather'
 import type { Place, Scene } from './combat/style'
 
 /** How combat sounds: as it did, or one of the directions to choose between. */
@@ -16,8 +17,8 @@ export class Sound {
   private front!: GainNode
   /** The styles asked for so far. Until the chosen one is ready, combat sounds as it did. */
   private styles = new Map<StyleId, { ready?: Combat }>()
-  /** Where the hero is, which decides the echo. */
-  private place: Place = 'deep'
+  /** Where the hero is, which decides the echo and the footsteps. */
+  private place: Place = { hall: 'deep', floor: 'stone' }
   /** Where the sounds below go: `out`, or a place to the left or right on the way there. */
   private to!: AudioNode
   private noise!: AudioBuffer
@@ -159,8 +160,10 @@ export class Sound {
   play(events: (RunEvent | Moment)[], scene: Scene) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const style = this.combat === 'now' ? undefined : this.styles.get(this.combat)?.ready
-    for (const e of style ? style.play(events, scene) : events) {
-      const name = e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
+    const heard = events.filter((e) => isHeard(e, scene.ears))
+    for (const e of style ? style.play(heard, scene) : heard) {
+      // Back on their feet is as good as healed, and a fall sounds the same however it ends.
+      const name = e.type === 'up' ? 'heal' : e.type === 'down' || e.type === 'lost' ? 'dead' : e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
       // A crowd hit all at once should sound like one big hit, not a stack of clipped ones.
       if (this.ctx.currentTime - (this.last.get(name) ?? -1) < 0.028) continue
       this.last.set(name, this.ctx.currentTime)

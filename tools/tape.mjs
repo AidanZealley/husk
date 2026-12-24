@@ -2,10 +2,14 @@
 // Usage: pnpm tape <ffmpeg> [folder for a wav of each take]
 // The recordings are not in the repo. They are looked for in ~/.local/share/husk, and src/app/combat/layered/SOURCES.md says where each came from.
 // A take is a list of layers that all start at one instant. A layer is [file, options]:
-//   rate   speed, so 0.8 is deeper and slower       db     loudness beside the other layers
+//   rate   speed, so 0.8 is deeper and slower. A pair glides from one to the other
+//                                                   db     loudness beside the other layers
 //   from   seconds in to look for the blow          len    seconds to keep, and fade is how long it takes to die at the end of them
 //   hp, lp nothing below, nothing above, in hertz   cut    [hertz, dB, width] turns one region up or down
 //   drive  how hard it is pushed, which thickens    ms     later than the instant by this much
+//   voice  keeps the whole of a sound that swells, from where it can first be heard
+//   grow   how loud it is at its start beside its end, for what builds up to something
+// The file 'tone' is a plain note like the ones finds have always had: hz is its pitch, and a pair glides.
 import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -20,6 +24,17 @@ const OUT = 'src/app/combat/layered'
 let seed = 7
 const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
+/** A plain note, struck and left to die, exactly as sound.ts makes the ones it plays by itself. */
+function tone({ hz, len = 0.3, wave = 'triangle' }) {
+  const [a, b] = [hz].flat().length > 1 ? hz : [hz, hz]
+  const n = Math.round(len * R)
+  let turn = 0
+  return Float32Array.from({ length: n }, (_, i) => {
+    turn = (turn + (a * (b / a) ** (i / n)) / R) % 1
+    const v = wave === 'sine' ? Math.sin(2 * Math.PI * turn) : wave === 'sawtooth' ? turn * 2 - 1 : 4 * Math.abs(turn - 0.5) - 1
+    return v * (i < 0.004 * R ? i / (0.004 * R) : 1e-4 ** (i / n))
+  })
+}
 const files = new Map()
 function load(f) {
   if (!files.has(f)) {
@@ -53,18 +68,24 @@ function swell(x) {
 }
 /** A layer, cut so that it starts where its blow does. */
 function layer([f, o = {}], crest) {
-  const { rate = 1, from = 0, len = 9, fade = 0.08, hp, lp, cut, drive, db = 0, ms = 0, soft } = o
+  const { rate = 1, from = 0, len = 9, fade = 0.08, hp, lp, cut, drive, db = 0, ms = 0, soft, voice, grow = 1 } = o
+  const [slow, fast] = [rate].flat().length > 1 ? rate : [rate, rate]
+  if (f === 'tone') { const x = tone(o); return { at: Math.round((ms / 1000) * R), x: x.map((v) => v * 10 ** (db / 20)) } }
   const s = load(f)
   // The blow is the loudest thing in reach. It starts where the sound around it first gets to a tenth of that.
   let a = Math.round(from * R)
-  if (!soft) {
+  if (voice) {
+    const [p] = top(s.subarray(a, a + Math.round(len * R)))
+    while (Math.abs(s[a]) < p * 0.06) a++
+  } else if (!soft) {
     const [p, at] = top(s.subarray(a, a + Math.round(0.6 * R)))
     let on = Math.max(0, at - Math.round(0.03 * R))
     while (on < at && Math.abs(s[a + on]) < p * 0.12) on++
     a = Math.max(0, a + on - 30)
   }
-  const n = Math.floor(Math.min(s.length - a - 2, len * rate * R) / rate)
-  let x = Float32Array.from({ length: n }, (_, i) => { const p = a + i * rate, k = p | 0; return s[k] + (s[k + 1] - s[k]) * (p - k) })
+  const mean = (slow + fast) / 2
+  const n = Math.floor(Math.min(s.length - a - 2, len * mean * R) / mean)
+  let x = Float32Array.from({ length: n }, (_, i) => { const p = a + i * (slow + ((fast - slow) * i) / n / 2), k = p | 0; return s[k] + (s[k + 1] - s[k]) * (p - k) })
   if (hp) x = filter(x, 'hp', hp)
   if (lp) x = filter(filter(x, 'lp', lp), 'lp', lp)
   for (const [f, db, q] of cut ? (Array.isArray(cut[0]) ? cut : [cut]) : []) x = filter(x, 'bell', f, db, q)
@@ -75,9 +96,9 @@ function layer([f, o = {}], crest) {
   const peak = soft ? swell(x) : 0
   const lead = soft ? Math.round(crest * R) - peak : 0
   // Wind has no edge, so what is heard of it rises all the way to its loudest moment.
-  const rise = soft ? Math.max(400, Math.min(peak, crest * R) * 0.8) : 30
+  const rise = soft ? Math.max(400, Math.min(peak, crest * R) * 0.8) : voice ? 400 : 30
   const begin = Math.max(0, -lead)
-  return { at: lead + Math.round((ms / 1000) * R), x: x.map((v, i) => v * g * Math.min(1, Math.max(0, i + 1 - begin) / rise, (n - i) / end)) }
+  return { at: lead + Math.round((ms / 1000) * R), x: x.map((v, i) => v * g * (grow + ((1 - grow) * i) / n) * Math.min(1, Math.max(0, i + 1 - begin) / rise, (n - i) / end)) }
 }
 /** Layers together, pushed into each other a little and made as loud as every other take. */
 function take(layers, { len = 9, drive = 1.4, crest }) {
@@ -133,6 +154,6 @@ for (const [id, { takes: list, echo: place, ...rest }] of Object.entries(RECIPES
 const all = new Float32Array(end)
 let at = 0
 for (const p of parts) { all.set(p, at); at += p.length }
-execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', '-map_metadata', '-1', join(OUT, 'tape.mp3')], { input: Buffer.from(all.buffer) })
+execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', '-map_metadata', '-1', join(OUT, 'tape.mp3')], { input: Buffer.from(all.buffer) })
 await writeFile(join(OUT, 'tape.json'), `{\n  "click": ${CLICK},\n  "takes": {\n${Object.entries(takes).map(([id, t]) => `    "${id}": ${JSON.stringify(t)}`).join(',\n')}\n  }\n}\n`)
 console.log(`${Object.keys(takes).length} layers, ${Object.values(takes).flat().length} takes, ${(end / R).toFixed(1)} s, from ${files.size} recordings`)

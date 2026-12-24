@@ -17,7 +17,7 @@ export type Cue = Mix & {
 const swings = Object.fromEntries(Object.entries(WEAPONS).flatMap(([weapon, { swings }]) => swings.map(({ time, active, damage, leap }, n): [string, Cue] => {
   const crest = time * active[0]
   const big = Math.min(1, damage / 4)
-  return [`swing-${weapon}-${n}`, { parts: (k) => [[k.air({ from: 330 - big * 170, to: (n % 2 ? 1750 : 1450) - big * 800, crest, tail: leap ? 0.05 : 0.035 + big * 0.05 })]], gain: 0.24 + big * 0.2, rank: 1, air: true }]
+  return [`swing-${weapon}-${n}`, { parts: (k) => [[k.air({ from: 330 - big * 170, to: (n % 2 ? 1750 : 1450) - big * 800, crest, tail: leap ? 0.05 : 0.035 + big * 0.05 })]], gain: 0.24 + big * 0.2, rank: 1, lane: 'air' }]
 })))
 
 export const CUES: Record<string, Cue> = {
@@ -49,7 +49,7 @@ export const CUES: Record<string, Cue> = {
   'shot-mortar': { parts: (k) => [[k.shot({ note: 105, weight: 1 })], [k.air({ from: 600, to: 1900, crest: 0.22, tail: 0.07 }), 0.08]], gain: 0.7, rank: 2, dip: 0.4 },
   empty: { parts: (k) => [[k.metal({ notes: [620], weight: 0.05, ring: 0.012 })]], gain: 0.22, rank: 1 },
   spark: { parts: (k) => [[k.metal({ notes: [2100, 3170], weight: 0, ring: 0.02 })]], gain: 0.2, rank: 0 },
-  dash: { parts: (k) => [[k.air({ from: 260, to: 1100, crest: 0.05, tail: 0.05 })]], gain: 0.34, rank: 1, air: true },
+  dash: { parts: (k) => [[k.air({ from: 260, to: 1100, crest: 0.05, tail: 0.05 })]], gain: 0.34, rank: 1, lane: 'air' },
 
   // Bodies coming apart. The blow that did it is heard as well, so these are what comes after its first instant.
   'kill-husk': { parts: (k) => [[k.cry({ from: 390, to: 120, length: 0.16, rough: 0.5 }), 0.02], [k.blow({ weight: 0.4, note: 135, edge: 0.4, rubble: 1 }), 0.035]], gain: 0.27, rank: 1, many: true, takes: 3 },
@@ -89,6 +89,8 @@ export function cuesOf(e: RunEvent | Moment): string[] | null {
     case 'slam': return [e.size > 1.2 ? 'quake' : 'slam']
     case 'shot': return [`shot-${e.gun}`]
     case 'strike': return [`strike-${e.foe}`]
+    case 'down':
+    case 'lost': return ['dead']
     default: return e.type in CUES ? [e.type] : null
   }
 }

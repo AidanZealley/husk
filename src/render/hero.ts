@@ -96,6 +96,8 @@ export class HeroView {
   private drag = 0
   private sample: Pose = { ...REST }
   private phase = 0
+  /** Whether a foot came down as they ran, when they were last posed. */
+  trod = false
   private heading = 0
   private bank = 0
   private speed = 0
@@ -266,6 +268,7 @@ export class HeroView {
     const c = Math.cos(hero.facing)
     const side = speed > 0.1 ? (hero.vx * c - hero.vz * s) / speed : 0
     const ahead = speed > 0.1 ? (hero.vx * s + hero.vz * c) / speed : 1
+    const was = this.phase
     this.phase = (this.phase + (speed * dt) / (STRIDE * this.size.f.leg * this.size.scale)) % 1
     const turned = Math.atan2(Math.sin(hero.facing - this.heading), Math.cos(hero.facing - this.heading))
     this.heading = hero.facing
@@ -369,6 +372,8 @@ export class HeroView {
       this.walk(hero, set.stride, legs, feet, turned, stance.swing, dt)
       this.solve(hero, this.shown, run, ahead, side, stance.point, this.stride, dt)
     } else this.solve(hero, p, run, ahead, side, stance.point)
+    // Shuffling on the spot is too soft to hear.
+    this.trod = speed > 1.5 && (set ? this.stride.landed : act.kind === 'free' && Math.floor(this.phase * 2) !== Math.floor(was * 2))
     const m = this.motion
     Object.assign(m, { t, dt, run, stride: set ? this.stride.phase : this.phase, ahead: (ahead * speed) / 6, side: (side * speed) / 6 })
     this.drives.forEach((drive, i) => drive(this.movers[i], m))

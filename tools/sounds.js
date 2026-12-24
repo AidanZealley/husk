@@ -9,11 +9,13 @@ import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
 import { GUNS, STARTER, WEAPONS } from '../src/sim/weapons'
-import { ARMS } from '../src/app/combat/layered/table'
+import { ARMS, ATTACKS, SAID } from '../src/app/combat/layered/table'
+import { acousticsOf } from '../src/app/combat/style'
 import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
 
 const RATE = 44100
+const PLACES = { open: acousticsOf({ id: 'zone', world: 'grey' }), deep: acousticsOf({ id: '', world: 'crypt' }) }
 /** The same randomness every time, so that two sounds can be compared. */
 function reseed(seed = 7) {
   Math.random = () => {
@@ -25,15 +27,17 @@ function reseed(seed = 7) {
 }
 
 /** Plays `script`, a list of { t, events, hero } or, for two, { t, events, heroes }, with one of the combat sounds. `ms` is what each call cost the page. */
-export async function render(combat, script, seconds, { drone = true, timed = false, place = 'deep' } = {}) {
+export async function render(combat, script, seconds, { drone = true, timed = false, place = 'deep', muted = false } = {}) {
   reseed()
   const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE)
   // It only plays while running, and this one stands still while it is told what to play.
   Object.defineProperty(c, 'state', { value: 'running' })
   const sound = new Sound(0.7, combat)
   if (!drone) sound.drone = () => {}
-  sound.enter(place)
+  sound.enter(PLACES[place])
   await sound.open(c)
+  // Warnings still push the fight down, and only they themselves are left out.
+  if (muted) sound.styles.get(combat).ready.warning.gain.value = 0
   const ms = []
   for (const { t, events, hero, heroes = [hero] } of script)
     void c.suspend(t).then(() => { const from = performance.now(); sound.play(events, { heroes, ears: 0 }); ms.push(performance.now() - from); return c.resume() })
@@ -276,7 +280,7 @@ export async function clarity(id) {
   const full = await render(id, script, seconds)
   // The same fight with only its warnings, and with everything but.
   const only = await render(id, some(isWarning), seconds, { drone: false })
-  const rest = await render(id, some((e) => !isWarning(e)), seconds)
+  const rest = id === 'layered' ? await render(id, script, seconds, { muted: true }) : await render(id, some((e) => !isWarning(e)), seconds)
   const both = [full.left, full.right]
   const stand = script.flatMap((s) => (s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
   const { peak, low, body } = measure(both)
@@ -285,14 +289,16 @@ export async function clarity(id) {
 
 // ------------------------------------------------------------------ layers
 
-const NAMES = { sword: 'Everyday sword', heavy: 'Heavy sword', pistol: 'Pistol' }
+const NAMES = { sword: 'Everyday sword', heavy: 'Heavy sword', staff: 'Staff', pistol: 'Pistol', piercer: 'Piercing gun', mortar: 'Mortar' }
 /** Someone made of each material, the most common there is. */
 const WHO = { flesh: 'husk', bone: 'mite', iron: 'brute' }
+const HERE = { x: 1.1, z: -1.1, dx: 1, dz: 0, id: 1, facing: 0, hero: 0 }
 /** Every weapon with everything it can do, as the events the game would send. `beat` is one blow, or three to hear how they vary. */
 function combos(blows) {
   const all = []
   for (const by of Object.keys(ARMS)) {
     const gun = by in GUNS
+    const lobbed = gun && GUNS[by].blast
     const loadout = { ...STARTER, [gun ? 'gun' : 'weapon']: by }
     const beat = (more) => {
       const script = []
@@ -300,11 +306,10 @@ function combos(blows) {
       for (let i = 0; i < blows; i++) {
         const n = gun ? 0 : i % 2
         const swing = gun ? null : WEAPONS[by].swings[n]
-        const lands = gun ? 0.12 : swing.time * swing.active[0]
-        const at = { x: 1.1, z: -1.1, dx: 1, dz: 0, id: 1, facing: 0 }
-        script.push({ t, events: [gun ? { ...at, type: 'shot', gun: by } : { ...at, type: 'swing', weapon: by, n }] })
-        script.push({ t: t + lands, events: [...(gun ? [] : [{ ...at, type: 'sweep', weapon: by, n }]), ...more({ ...at, blow: gun ? 'bolt' : swing.blow })] })
-        t += gun ? 0.55 : by === 'heavy' ? 1.1 : 0.7
+        const lands = lobbed ? GUNS[by].life : gun ? 0.12 : swing.time * swing.active[0]
+        script.push({ t, events: [gun ? { ...HERE, type: 'shot', gun: by } : { ...HERE, type: 'swing', weapon: by, n }] })
+        script.push({ t: t + lands, events: [...(gun ? [] : [{ ...HERE, type: 'sweep', weapon: by, n }]), ...(lobbed ? [{ ...HERE, type: 'blast', size: lobbed }] : []), ...more({ ...HERE, blow: lobbed ? 'blast' : gun ? 'bolt' : swing.blow })] })
+        t += lobbed ? 1.5 : by === 'piercer' ? 0.7 : gun ? 0.55 : by === 'heavy' ? 1.1 : 0.7
       }
       return script.map((s) => ({ ...s, hero: { x: 0, z: 0, loadout } }))
     }
@@ -317,17 +322,38 @@ function combos(blows) {
     const many = (foes) => (at) => foes.map((foe, i) => ({ ...at, x: 1.5 * Math.cos(i), z: 1.5 * Math.sin(i), type: 'hit', foe }))
     add('crowd', many(Array(8).fill('husk')))
     add('mixed', many(['husk', 'mite', 'brute', 'husk', 'mite', 'husk', 'mite', 'mite']))
-    add('floor', (at) => [{ ...at, type: 'slam', size: WEAPONS[by].swings.at(-1).ground.size }])
+    const { ground } = WEAPONS[by].swings.at(-1)
+    if (ground) add('floor', (at) => [{ ...at, type: 'slam', size: ground.size }])
   }
   return all
 }
+/** Everything that is not a blow of the hero's: each enemy's attack from its warning to the instant it lands, and whatever has a sound of its own. */
+function others(times) {
+  const hero = { x: 0, z: 0, loadout: STARTER }
+  const LANDS = { 'doorkeeper-knock': 1.2, 'doorkeeper-charge': 1.14, 'doorkeeper-wedge': 1.36 }
+  const repeat = (gap, make) => Array.from({ length: times }, (_, i) => make(0.05 + i * gap)).flat().map((s) => ({ ...s, hero }))
+  const attack = (by) => {
+    const [foe, attack] = by.split('-')
+    const lands = LANDS[by] ?? FOES[foe].windup
+    const e = { ...HERE, foe, attack }
+    return repeat(lands + 1.1, (t) => [{ t, events: [{ ...e, type: 'windup' }] }, { t: t + lands, events: [FOES[foe]?.blast ? { ...e, type: 'kill', blow: 'burst', hero: undefined } : { ...e, type: 'strike' }] }])
+  }
+  const run = (more) => Array.from({ length: times * 4 }, (_, i) => ({ t: 0.05 + i * 0.31, events: [{ ...HERE, x: 0, z: 0, type: 'tread', ...more }], hero }))
+  return [
+    ...Object.keys(ATTACKS).map((by) => ({ by: 'attack', what: by, script: attack(by) })),
+    ...Object.keys(SAID).filter((type) => SAID[type].length).map((type) => ({ by: 'said', what: type, script: repeat(type === 'land' || type === 'step' || type === 'ore' ? 0.45 : 1.9, (t) => [{ t, events: [{ ...HERE, type, size: 2.4, foe: 'ram' }] }]) })),
+    { by: 'said', what: 'end-doorkeeper', script: [{ t: 0.05, events: [{ ...HERE, type: 'kill', foe: 'doorkeeper', blow: 'blast', hero: undefined }], hero }] },
+    ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),
+    { by: 'said', what: 'tread', script: run() },
+  ]
+}
 /** Every combination through the game's own code in one place, each on its own. Three blows of each to listen to, or one to measure. */
 export async function layers(place, blows) {
-  const list = combos(blows)
-  const APART = blows === 1 ? 4 : 6
+  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2)]
+  const APART = blows === 1 ? 4 : 7
   const script = list.flatMap(({ script }, i) => script.map((s) => ({ ...s, t: s.t + i * APART })))
   const { left, right, clipped } = await render('layered', script, list.length * APART, { drone: false, place })
-  return { clipped, all: list.map(({ by, what }, i) => ({ by, what, name: NAMES[by], channels: [left, right].map((d) => d.slice(Math.round(i * APART * RATE), Math.round((i + 1) * APART * RATE))) })) }
+  return { clipped, all: list.map(({ by, what }, i) => ({ by, what, name: NAMES[by] ?? by, channels: [left, right].map((d) => d.slice(Math.round(i * APART * RATE), Math.round((i + 1) * APART * RATE))) })) }
 }
 const PARTS = [[0, 80], [80, 250], [250, 600], [600, 1200], [1200, 4000], [4000, 0]]
 export async function layerTable(place) {
@@ -350,9 +376,37 @@ export async function layerClips(place, gain) {
 /** For every take that strikes: milliseconds from where it is started to where it is first a quarter as loud as it gets. Layers line up if these agree. */
 export async function onsets() {
   const { tapes, mixes } = await STYLES.layered(new OfflineAudioContext(1, 1, RATE))
-  return [...tapes].filter(([id]) => mixes[id] && !mixes[id].air && !id.startsWith('kill')).map(([id, takes]) => ({ id, ms: takes.map(({ sound, at, length }) => {
+  return [...tapes].filter(([id]) => mixes[id] && !mixes[id].lane && !/^(kill|strike|door$|drop)/.test(id)).map(([id, takes]) => ({ id, ms: takes.map(({ sound, at, length }) => {
     const d = sound.getChannelData(0).subarray(Math.round(at * RATE), Math.round((at + length) * RATE))
     const top = peakOf([d])
     return (d.findIndex((v) => Math.abs(v) > top / 4) / RATE) * 1000
   }) }))
+}
+
+/** What a sound is to tell it from another: how loud it is in each part of its range, through its first 0.8 s. */
+function shape(channels) {
+  const mono = channels[0].map((v, i) => v + channels[1][i])
+  const cells = [[90, 220], [220, 500], [500, 1100], [1100, 2400], [2400, 5000], [5000, 0]].flatMap(([lo, hi]) => {
+    let x = filter(mono, 'high', lo)
+    if (hi) x = filter(x, 'low', hi)
+    return Array.from({ length: 10 }, (_, i) => energy(x, Math.round(i * 0.08 * RATE), Math.round((i + 1) * 0.08 * RATE)))
+  })
+  const top = Math.max(...cells)
+  const dB = cells.map((e) => Math.max(-30, DB(e / top)))
+  const mean = dB.reduce((a, b) => a + b) / dB.length
+  return dB.map((v) => v - mean)
+}
+/** Every warning by itself, and which other one is most like it, from 0 for nothing in common to 1 for the same. */
+export async function warnings() {
+  const all = Object.keys(ATTACKS)
+  const APART = 2.6
+  const script = all.map((by, i) => { const [foe, attack] = by.split('-'); return { t: i * APART + 0.05, events: [{ ...HERE, type: 'windup', foe, attack }], hero: { x: 0, z: 0, loadout: STARTER } } })
+  const { left, right } = await render('layered', script, all.length * APART, { drone: false })
+  const cut = all.map((_, i) => [left, right].map((d) => d.slice(Math.round((i * APART + 0.05) * RATE), Math.round((i + 1) * APART * RATE))))
+  const shapes = cut.map(shape)
+  const same = (a, b) => { let [ab, aa, bb] = [0, 0, 0]; a.forEach((v, i) => { ab += v * b[i]; aa += v * v; bb += b[i] * b[i] }); return ab / Math.sqrt(aa * bb) }
+  return all.map((by, i) => {
+    const [like, much] = all.map((o, j) => [o, i === j ? -1 : same(shapes[i], shapes[j])]).sort((a, b) => b[1] - a[1])[0]
+    return { by, like, much, punch: punch(cut[i]), small: punch(cut[i].map(laptop)) }
+  })
 }

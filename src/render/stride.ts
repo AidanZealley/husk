@@ -86,6 +86,8 @@ export class Stride {
   way = 0
   /** Both feet in the hero's own space, for the legs to reach. */
   readonly places: [Place, Place] = [{ x: 0, y: 0, z: 0, yaw: 0, heel: 0 }, { x: 0, y: 0, z: 0, yaw: 0, heel: 0 }]
+  /** Whether a foot met the floor in the last update. */
+  landed = false
   private feet: [Foot, Foot]
   private doing: 'run' | 'stand' | 'pose' = 'stand'
   private at = { x: NaN, z: 0, facing: 0 }
@@ -104,6 +106,7 @@ export class Stride {
   }
 
   update(hero: Hero, way: Way, g: Ground, legs: Legs, dt: number) {
+    this.landed = false
     const speed = Math.hypot(hero.vx, hero.vz)
     const homes = g.places.map((p) => this.out(p, g)) as [Out, Out]
     // Put down somewhere else, so there is nothing to carry over.
@@ -242,6 +245,7 @@ export class Stride {
     f.yaw = path.yaw + f.off.yaw * left
   }
   private land(f: Foot, hero: Hero) {
+    this.landed ||= !f.planted
     Object.assign(f, { planted: true, x: f.x + hero.x, z: f.z + hero.z, y: 0 })
   }
 

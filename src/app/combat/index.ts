@@ -46,9 +46,10 @@ export function roof(ctx: BaseAudioContext, from: number) {
 
 /** Plays combat in one style. Each sound is three nodes, whatever went into making it. */
 export class Combat {
-  /** Swings, which a landing blow pushes aside, and everything else, which the place answers. */
+  /** Swings, which a landing blow pushes aside, everything that makes up the fight, which the place answers, and warnings, which stay clear of both. */
   private air: GainNode
   private hard: GainNode
+  private warning: GainNode
   private echo: { walls: ConvolverNode; send: GainNode; dark: BiquadFilterNode }
   /** When each sound was last started, by the player and by anyone else apart. */
   private last = new Map<string, number>()
@@ -62,9 +63,12 @@ export class Combat {
   }
 
   /** `bed` is the loudness of the drone, which dips under heavy blows. */
-  constructor(private ctx: BaseAudioContext, private style: Style, place: Place, out: AudioNode, private bed: AudioParam) {
+  constructor(private ctx: BaseAudioContext, private style: Style, private place: Place, out: AudioNode, private bed: AudioParam) {
     this.air = ctx.createGain()
     this.hard = ctx.createGain()
+    this.warning = ctx.createGain()
+    this.warning.gain.value = style.level
+    this.warning.connect(out)
     // Only a pile-up reaches this. It lets the first instant through, because that is where the weight is.
     const squash = ctx.createDynamicsCompressor()
     squash.threshold.value = -1
@@ -90,7 +94,8 @@ export class Combat {
 
   /** The one place an echo is chosen. Every sound shares it. */
   enter(place: Place) {
-    const { walls, send, dark } = this.style.echo(place)
+    this.place = place
+    const { walls, send, dark } = this.style.echo(place.hall)
     this.echo.walls.buffer = walls
     this.echo.send.gain.value = send
     this.echo.dark.frequency.value = dark
@@ -98,14 +103,14 @@ export class Combat {
 
   /** Plays what is this style's, and hands back the rest. */
   play(events: (RunEvent | Moment)[], scene: Scene) {
-    const { rest, heard } = gather(events, scene, this.style)
+    const { rest, heard } = gather(events, scene, this.style, this.place.floor)
     for (const one of heard) this.cue(one, scene.heroes[scene.ears])
     return rest
   }
 
   private cue({ note: { id, loud: by = 1, pitch = 1, crest }, theirs, at }: Heard, ears: Vec) {
-    const mix = theirs ? under(this.style.mixes[id]) : this.style.mixes[id]
-    const { gain, dip, many, air } = mix
+    const mix = theirs && !this.style.mixes[id].shared ? under(this.style.mixes[id]) : this.style.mixes[id]
+    const { gain, dip = 0, many, lane } = mix
     const who = theirs ? `${id} theirs` : id
     const gap = this.ctx.currentTime - (this.last.get(who) ?? -1)
     if (gap < 0.028) return
@@ -115,13 +120,14 @@ export class Combat {
     const more = many ? Math.min(at.length - 1, 8) : 0
     const [first] = at
     this.last.set(who, this.ctx.currentTime)
-    this.start(id, mix, loud * nearness(first, ears), pitch * 2 ** (-more / 24), sideOf(first, ears), 0, crest)
+    this.start(id, mix, loud * (mix.shared ? 1 : nearness(first, ears)), pitch * 2 ** (-more / 24), sideOf(first, ears), 0, crest)
     for (let i = 1; i <= Math.min(more, 3); i++) this.start(id, mix, loud * 0.55 * nearness(at[i], ears), pitch * 0.86 ** i, sideOf(at[i], ears), i * 0.017 + Math.random() * 0.008)
     if (more >= 3 && id.startsWith('hit')) this.start('heap', mix, loud * this.style.mixes.heap.gain * Math.min(1, more / 5), 1, sideOf(first, ears), 0.02)
-    if (dip) {
+    if (lane === 'warning') { if (dip) this.dip(this.hard.gain, 1 - dip * (this.style.yields ?? 0), 0.25) }
+    else if (dip) {
       this.dip(this.bed, 1 - dip * this.style.dip, 0.1 + dip * 0.14)
       this.dip(this.air.gain, this.style.hush.to, this.style.hush.hold)
-    } else if (air && !theirs) this.dip(this.air.gain, 1, 0)
+    } else if (lane === 'air' && !theirs) this.dip(this.air.gain, 1, 0)
   }
 
   /** Down at once and gently back. */
@@ -132,7 +138,7 @@ export class Combat {
     if (to < 1) p.setTargetAtTime(1, t + hold, 0.12)
   }
 
-  private start(id: string, { rank, air }: Mix, loud: number, pitch: number, side: number, wait = 0, crest?: number) {
+  private start(id: string, { rank, lane }: Mix, loud: number, pitch: number, side: number, wait = 0, crest?: number) {
     const c = this.ctx
     const now = c.currentTime
     this.playing = this.playing.filter((p) => p.until > now)
@@ -157,7 +163,7 @@ export class Combat {
     gain.gain.value = loud
     const pan = c.createStereoPanner()
     pan.pan.value = side * 0.75
-    source.connect(gain).connect(pan).connect(air ? this.air : this.hard)
+    source.connect(gain).connect(pan).connect(lane ? this[lane] : this.hard)
     // Something that builds up starts early enough to be loudest on time, or part of the way in if there is no time for all of it.
     const lead = crest === undefined ? wait : crest - (take.crest ?? 0) / speed
     const skip = Math.max(0, -lead) * speed

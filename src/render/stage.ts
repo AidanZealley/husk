@@ -6,7 +6,7 @@ import { type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type S
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
-import { Crowd, type Moment } from './crowd'
+import { Crowd, type CrowdMoment, type Moment } from './crowd'
 import { Finds, FOUND } from './finds'
 import { glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
@@ -203,7 +203,7 @@ export class Stage {
   }
 
   /** Effects for what enemies' bodies do on their own, between the simulation's events. */
-  private moment(m: Moment) {
+  private moment(m: CrowdMoment) {
     this.tell(m)
     this.loud = this.nearby(m) ? 1 : 0
     const { foe, dust } = this.world
@@ -415,6 +415,7 @@ export class Stage {
       }
       p.view.wear(look, arms, opts.build)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
+      if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z })
     })
     this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null)
 

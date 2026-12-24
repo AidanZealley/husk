@@ -17,7 +17,7 @@ import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunE
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import { Bag } from './bag'
-import { echoOf } from './combat/style'
+import { acousticsOf } from './combat/style'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import { $, post, stale } from './page'
@@ -136,7 +136,7 @@ function play(next: Run, of: Dive | null) {
   dive = of
   controls.release()
   openWorld(run.area.world, run.heroes.length)
-  sound.enter(echoOf(run.area))
+  sound.enter(acousticsOf(run.area))
   stage.enter(run.area, me())
   if (dive) ui.banner(run.area.name)
 }
@@ -341,7 +341,7 @@ function advance(steps: number) {
     if (lost(2)) start('title', 0.95)
     return
   }
-  hear(...events.filter((e) => audible(e)).map((e) => (e.type === 'up' ? { ...e, type: 'heal' as const } : e.type === 'down' || e.type === 'lost' ? { ...e, type: 'dead' as const } : e)))
+  hear(...events)
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
     if (e.type === 'find' && isItem(e.item)) {
@@ -365,8 +365,6 @@ function advance(steps: number) {
 }
 /** Whether it has been over for this long. Whoever died last ended it. */
 const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
-/** What someone else presses is not worth hearing, only what comes of it. */
-const audible = (e: RunEvent) => !('hero' in e) || e.hero === ME || e.hero === undefined || !['swing', 'empty', 'dash', 'heal', 'hurt'].includes(e.type)
 /** Where a point on the floor is in the window, for tools/poses.mjs. */
 const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
 /** Steps the game by hand and draws the result, for tools/poses.mjs. Without an input, the bot plays. No seconds at all redraws the same moment. */
