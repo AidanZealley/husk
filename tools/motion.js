@@ -1,4 +1,4 @@
-// Runs in the page. Plays the ways the hero can move side by side: now, A and B, or how B rests, from every side. Goes when the trial does.
+// Runs in the page. Plays the ways the hero can move side by side: now, A and B, or how B rests from every side and what each sword does there. Goes when the trial does.
 import * as THREE from 'three'
 import { classesOf } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
@@ -51,13 +51,14 @@ class Take {
     this.play({}, wait)
   }
   /** One step of play. `move` and `aim` are ways on the screen. */
-  step({ move = 'none', aim, ...input } = {}) {
+  step({ move = 'none', aim, hurt, ...input } = {}) {
     choose(this.way)
     const h = this.run.heroes[0]
     if (aim) this.aim = aim
     else if (move !== 'none') this.aim = move
     const [x, z] = TO[this.aim]
     h.ammo = 8
+    if (hurt) h.action = { kind: 'hurt', t: 0 }
     step(this.run, [{ goto: null, attack: false, shoot: false, dash: false, ...input, move: { x: TO[move][0], z: TO[move][1] }, aim: { x: h.x + x * 90, z: h.z + z * 90 } }], TUNE)
     // Enemies here are only something to hit: they stand where they are, and give way to the hero.
     for (const f of this.run.foes) {
@@ -182,23 +183,27 @@ window.film = async (from = 0, to = SCENES.length) => {
  * high as a screen, so a third of what the game shows is as large as it is there, and its pixels are too.
  */
 const [NINTH, CLOSE] = [13 / 3, 3.3]
-window.rest = async (seconds = 4) => {
+const near = { note: 'an enemy comes near', face: 'left', from: [2.4, -5.2], foes: [[10.5, 0]], come: 3.2 }
+const SETS = [['leather', 'Leather', 'worn'], ['wyrm', 'Wyrm', 'hookfang']]
+/** Films scenes of up to nine panels: a title, how long it is, the panels, how much each shows from top to bottom, and how many times slower it is. */
+async function nine(scenes) {
   const [W, H, FPS] = [640, 360, 30]
   const film = new Film(W * 3, H * 3, FPS, 10e6)
   const [canvas, g] = board(W * 3, H * 3)
   const takes = ROUND.map(() => new Take('b', [W, H], 'crypt'))
-  const scene = async (title, long, panels, height) => {
-    panels.forEach(({ way, note, acts, ...how }, i) => {
-      takes[i].way = way ?? 'b'
+  for (const [title, long, panels, height, slow = 1] of scenes) {
+    panels.forEach(({ way = 'b', note, acts, ...how }, i) => {
+      takes[i].way = way
       takes[i].pipe.setRows(height === NINTH ? 120 : 360)
       takes[i].begin({ from: [0, -5.2], wait: .5, ...how, height })
     })
-    for (let f = 0; f < long * FPS; f++) {
+    const steps = 4 / slow
+    for (let f = 0; f < long * FPS * slow; f++) {
       panels.forEach(({ acts = [], note }, i) => {
         const t = takes[i]
-        for (let k = 0; k < 4; k++) t.step(at(acts, (f * 4 + k) * STEP))
+        for (let k = 0; k < steps; k++) t.step(at(acts, (f * steps + k) * STEP))
         t.watch(height)
-        t.draw(STEP * 4)
+        t.draw(STEP * steps)
         copy(g, t, (i % 3) * W, Math.floor(i / 3) * H, W, H, t.canvas.width / W)
         if (note) label(g, note, (i % 3) * W + 16, Math.floor(i / 3) * H + H - 18, 22)
       })
@@ -206,20 +211,39 @@ window.rest = async (seconds = 4) => {
       await film.add(canvas)
     }
   }
-  const near = { note: 'an enemy comes near', face: 'left', from: [2.4, -5.2], foes: [[10.5, 0]], come: 3.2 }
-  const run = { move: 'right' }
-  for (const [set, weapon, name] of [['leather', 'worn', 'Leather'], ['wyrm', 'hookfang', 'Wyrm']]) {
-    const dressed = { set, weapon }
-    for (const [size, height] of [['as large as in the game', NINTH], ['close up', CLOSE]]) await scene(`${name}, ${size}`, seconds, ROUND.map((face) => ({ ...dressed, ...(face ? { face } : near) })), height)
-    const rows = [
-      ['at rest', { face: 'downleft' }],
-      ['setting off and stopping', { face: 'right', from: [-3, -5.2], acts: [[.3, {}], [.8, run], [9, {}]] }],
-      ['the first cut', { face: 'left', foes: [[2.6, 0]], acts: [[.8, {}], [.05, { attack: true }], [9, {}]] }],
-    ]
-    await scene(`${name}, how far down the sword points`, 3, rows.flatMap(([what, how]) => ['b15', 'b25', 'b35'].map((way) => ({ ...dressed, ...how, way, note: `${NAMES[way]}, ${what}` }))), NINTH)
-  }
   return film.done()
 }
+const sides = (name, dressed, seconds) => [['as large as in the game', NINTH], ['close up', CLOSE]].map(([size, height]) =>
+  [`${name}, ${size}`, seconds, ROUND.map((face) => ({ ...dressed, ...(face ? { face } : near) })), height])
+window.rest = (seconds = 4) => nine(SETS.flatMap(([set, name, weapon]) => {
+  const rows = [
+    ['at rest', { face: 'downleft' }],
+    ['setting off and stopping', { face: 'right', from: [-3, -5.2], acts: [[.3, {}], [.8, { move: 'right' }], [9, {}]] }],
+    ['the first cut', { face: 'left', foes: [[2.6, 0]], acts: [[.8, {}], [.05, { attack: true }], [9, {}]] }],
+  ]
+  return [
+    ...sides(name, { set, weapon }, seconds),
+    [`${name}, how far down the sword points`, 3, rows.flatMap(([what, how]) => ['b15', 'b25', 'b35'].map((way) => ({ set, weapon, ...how, way, note: `${NAMES[way]}, ${what}` }))), NINTH],
+  ]
+}))
+window.heavy = (seconds = 4) => nine(SETS.flatMap(([set, name, sword]) => {
+  const dressed = { set, weapon: 'houndstooth' }
+  const run = { move: 'right' }
+  const does = [
+    ['three blows', { face: 'left', foes: [[2.8, 0]], hp: 1e4, acts: [[.4, {}], [2.3, { attack: true }], [9, {}]] }],
+    ['three blows', { face: 'down', from: [0, -4.4], foes: [[2.8, 0]], hp: 1e4, acts: [[.4, {}], [2.3, { attack: true }], [9, {}]] }],
+    ['a blow out of a run', { face: 'right', from: [-3, -5.2], acts: [[.3, {}], [.6, run], [.05, { ...run, attack: true }], [1.3, run], [9, {}]] }],
+    ['setting off and stopping', { face: 'right', from: [-3, -5.2], acts: [[.4, {}], [.8, run], [1, {}], [.8, { move: 'left' }], [9, {}]] }],
+    ['a dash', { face: 'right', from: [-2, -5.2], acts: [[.4, {}], [.05, { ...run, dash: true }], [1, {}], [.15, { move: 'left' }], [.05, { move: 'left', dash: true }], [.15, { move: 'left' }], [9, {}]] }],
+    ['a wound, standing and running', { face: 'left', from: [2.4, -5.2], acts: [[.4, {}], [.02, { hurt: true }], [1.2, {}], [.35, { move: 'left' }], [.02, { move: 'left', hurt: true }], [.55, { move: 'left' }], [9, {}]] }],
+    ['the gun, and a shot out of a blow', { face: 'down', from: [0, -4.4], acts: [[.4, {}], [.5, { shoot: true }], [.7, {}], [.05, { attack: true }], [.6, {}], [.5, { shoot: true }], [9, {}]] }],
+    ['the gun, and a shot out of a blow', { face: 'right', acts: [[.4, {}], [.5, { shoot: true }], [.7, {}], [.05, { attack: true }], [.6, {}], [.5, { shoot: true }], [9, {}]] }],
+    ['the same with the everyday sword', { weapon: sword, face: 'right', acts: [[.4, {}], [.5, { shoot: true }], [.7, {}], [.05, { attack: true }], [.35, {}], [.5, { shoot: true }], [9, {}]] }],
+  ].map(([note, how]) => ({ ...dressed, ...how, note }))
+  const blows = ['left', 'down', 'upright'].map((face) => ({ ...dressed, face, note: 'three blows, at half speed', acts: [[.2, {}], [2.3, { attack: true }], [9, {}]] }))
+  const others = [does[4], does[5], does[7], does[2], does[3], does[8]].map((p) => ({ ...p, note: `${p.note}, at half speed` }))
+  return [...sides(`${name}, the heavy sword`, dressed, seconds), [`${name}, as large as in the game`, 3.8, does, NINTH], [`${name}, close up`, 3.6, [...blows, ...others], 4.2, 2]]
+}))
 
 /** The same in still frames, now, A and B under each other. */
 window.sheet = () => {

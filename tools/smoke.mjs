@@ -532,8 +532,12 @@ async function boss() {
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
     const [h] = husk.run().heroes, f = husk.run().foes[0]
     Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    // It wakes in the simulation, however few pictures there are.
+    husk.advance(24)
   })
-  await page.waitForSelector('#elites .boss')
+  ok('it wakes when a hero comes near', await get(() => husk.run().groups[husk.run().foes[0].group].kind === 'awake'))
+  // Its bar comes with the next picture. Every page here is making its shaders at once, so on a busy machine that can take a while.
+  await page.waitForSelector('#elites .boss', { timeout: 60_000 })
   await page.waitForTimeout(500)
   await shot('awake')
   ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === 'The Doorkeeper' && (await page.textContent('#banner')) === 'The Doorkeeper')
