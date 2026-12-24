@@ -4,13 +4,7 @@ import { HeroView } from '../src/render/hero'
 import { outfit, modelOf, mixPaint } from '../src/render/gear'
 import { body, coif } from '../src/render/gear/body'
 
-import { STANCES } from '../src/render/swings'
-import { Pipeline } from '../src/render/pipeline'
-import { Stage } from '../src/render/stage'
-import { newRun } from '../src/sim/run'
-import { defaultTune } from '../src/sim/tune'
-
-window.studio = (stances) => {
+window.studio = () => {
   const canvas = document.createElement('canvas')
   canvas.width = 3200
   canvas.height = 3276
@@ -41,60 +35,6 @@ window.studio = (stances) => {
     camera.right = w / h * camera.top
     camera.left = -camera.right
     camera.updateProjectionMatrix()
-  }
-  if (stances) {
-    const { blade } = STANCES
-    const base = blade.idle
-    const original = { ...model }
-    const dye = mixPaint({ ...model.colors, body: '#818993' })
-    const game = document.createElement('canvas')
-    document.body.append(game)
-    const pipe = new Pipeline(game)
-    pipe.setRows(540)
-    const stage = new Stage(pipe, 'crypt', () => {})
-    const run = newRun(0, defaultTune())
-    Object.assign(run.hero, { x: 4.2, z: 5.2, facing: 1.38, loadout })
-    const view = { at: new THREE.Vector3(4.2,1,5.2), height: 13 }
-    stage.focus.copy(view.at)
-    canvas.width = 2440
-    canvas.height = 4 * 736
-    g.fillStyle = '#141820'
-    g.fillRect(0, 0, canvas.width, canvas.height)
-    for (const [row, [name, pose, shifts]] of [
-      ['ARMING SUIT', { px: -.143, py: -.606, pz: .035, offX: .265 }, [0, 0, 0]],
-      ['A    POMMEL', { both: 1, px: .037, py: -.126, pz: .38, hold: -.22, right: -.22, left: -.329, az: 0, el: -.714, edge: 1.57 }, [0, .65, .94]],
-      ['B    SHOULDER', { px: -.065, py: -.202, pz: .387, az: .018, el: 2.38, edge: 1.25 }, [0, -.43, -.4]],
-      ['C    LOW', {}, [-.12, .48, .71]],
-    ].entries()) {
-      blade.idle = { ...base, ...pose }
-      Object.assign(model, original, { arms: { ...original.arms, sidearm() {} } })
-      if (!row) Object.assign(model, { arms: { blade() {}, sidearm() {} }, chest: j => body(j, dye, 'open'), helm: j => coif(j, dye), cloak: { ...model.cloak, ribs: [], weave: () => null } })
-      const knight = new HeroView(scene)
-      knight.wear(look, loadout)
-      for (let i=0; i<240; i++) knight.pose(hero, i/120, 1/120, 2.7)
-      const y = row * 736 + 46
-      label(name, 24, y-13)
-      label('540 ROWS    /    CRYPT', 2020, y-13)
-      let x = 0
-      for (const [i, a] of [0, -.78, -Math.PI/2].entries()) {
-        const w = [465,710,835][i]
-        size(w, 684, 3.32)
-        camera.position.set(Math.sin(a)*6, 1.52, Math.cos(a)*6)
-        camera.lookAt(0, 1.52, 0)
-        camera.translateX(shifts[i])
-        renderer.render(scene,camera)
-        g.drawImage(renderer.domElement, x, y, w, 684)
-        x += w
-      }
-      stage.hero.worn = ''
-      for (let i=0;i<14;i++) stage.draw(run,.05,{x:0,y:0},{look,warning:1,shake:0,reach:2.7,view})
-      g.imageSmoothingEnabled = false
-      g.drawImage(game,game.width/2-106,game.height/2-171,212,342,x+4,y,424,684)
-      g.imageSmoothingEnabled = true
-      scene.remove(knight.figure, knight.root)
-      knight.outline.visible = false
-    }
-    return canvas.toDataURL()
   }
   // Isolate the sword in the same skinned mesh. Its grip is the origin and local Z points at the tip.
   const armed = new HeroView(scene)

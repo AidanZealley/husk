@@ -42,12 +42,6 @@ export async function knight(open, folder, mode) {
     return
   }
   await page.addScriptTag({ content: bundle[0].output[0].code })
-  if (mode === 'stances') {
-    const data = await page.evaluate(() => studio(true))
-    await writeFile(join(folder, 'knight-astra-stances.png'), Buffer.from(data.split(',')[1], 'base64'))
-    await page.close()
-    return
-  }
   console.log('Triangle counts and idle measurements (mm)', await page.evaluate(() => studio()))
   if (!fast) {
     await page.evaluate(() => {
