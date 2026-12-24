@@ -1,7 +1,6 @@
 import type { Moment } from '../../render/crowd'
 import type { Area } from '../../sim/area'
 import { isCamp } from '../../sim/camp.ts'
-import { ZONE } from '../../sim/places.ts'
 import type { Hero, RunEvent } from '../../sim/run'
 
 /** Who is fighting: where they stand, and with what. */
@@ -47,7 +46,7 @@ export type Place = { hall: Hall; floor: Floor; bed: Bed }
 /** What a place sounds like, and the only place that says so. */
 export const acousticsOf = (area: Area): Place =>
   isCamp(area) ? { hall: 'open', floor: 'grit', bed: 'camp' }
-    : area.id === ZONE.id ? { hall: 'open', floor: 'grit', bed: 'open' }
+    : area.world === 'crypt-zone' && !area.deep ? { hall: 'open', floor: 'grit', bed: 'open' }
       : area.world === 'wilds' ? { hall: 'open', floor: 'earth', bed: 'open' }
         : { hall: 'deep', floor: 'stone', bed: 'deep' }
 export type Echo = { walls: AudioBuffer; send: number; /** Nothing above this many hertz comes back. */ dark: number }

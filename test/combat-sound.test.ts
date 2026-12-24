@@ -9,7 +9,7 @@ import type { Moment } from '../src/render/crowd.ts'
 import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
-import { DEEP, ZONE } from '../src/sim/places.ts'
+import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
 import type { Blow, FoeKind, RunEvent } from '../src/sim/run.ts'
 import { type GunId, GUNS, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
 
@@ -90,6 +90,8 @@ test('whatever else happens has its layers, and finds and health keep their note
 
 test('the open zone is open with grit underfoot, and every dungeon is deep stone', () => {
   assert.deepEqual(acousticsOf(ZONE), { hall: 'open', floor: 'grit', bed: 'open' })
+  assert.deepEqual(acousticsOf(zoneFrom(1).zone), acousticsOf(ZONE))
+  assert.deepEqual(acousticsOf(deepFrom(1, 'low')[0]), acousticsOf(DEEP.low[0]))
   assert.equal(acousticsOf(CAMP).bed, 'camp')
   for (const area of Object.values(DEEP).flat()) assert.deepEqual(acousticsOf(area), { hall: 'deep', floor: 'stone', bed: 'deep' })
 })
