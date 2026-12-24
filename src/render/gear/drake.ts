@@ -1,88 +1,78 @@
-import { body } from './body'
-import { belt, boots, points } from './fittings'
+import { belt, boots, gauntlets, knees } from './fittings'
 import { forge } from './forge'
-import { type GearSet, LIMBS, SIDES } from './kit'
+import { type KnightSet, LIMBS, SIDES } from './kit'
 
-/** A young dragon worn whole: its jaws are the helm, its ribs the breastplate and its tail the panel down the front. */
-export const drake: GearSet = {
-  // `trim` is the plate and `glass` the darker plate under it. `edge` and `alloy` are bone gold, `bone` is shadow and `spark` is horn.
-  colors: { body: '#140a0c', trim: '#64101a', edge: '#e3c78c', alloy: '#b3925a', cloth: '#2e0a12', bone: '#060304', glass: '#360910', spark: '#cdb78f', glow: '#ffd48a', aura: '#a06cff' },
+/** A young dragon worn whole. Its one big mark is the pale belly, from the breast to the tip of the tail. Everything else is plain red plate. */
+export const drake: KnightSet = {
+  // `trim` is the plate and `glass` the darker plate under it. `spark` is belly, horn and claw. `edge` and `alloy` are only on its weapons.
+  colors: { body: '#140a0c', trim: '#6e121c', edge: '#e3c78c', alloy: '#b3925a', cloth: '#2e0a12', bone: '#060304', glass: '#2c080d', spark: '#cdb78f', glow: '#ffd48a', aura: '#a06cff' },
   finish: { glass: 'metal', spark: 'matte' },
   helm({ head }, p) {
     const { loft, sweep, scale } = forge(head, { origin: [0, 10, 0] })
-    loft(p.bone, [[-124, 54, 62, 18], [-60, 82, 94, 4], [10, 90, 102, 0], [60, 84, 96, -6]], undefined, 20)
-    // The upper jaw runs out over the brow, and the lower one juts from the chin. The wearer looks out between them.
-    loft(p.trim, [[30, 98, 122, 6, 0, 20, 92], [58, 106, 130, -2, 0, 2, 74], [94, 94, 114, -16, 0, 0, 34], [130, 58, 72, -30], [148, 1, 2, -38]], p.edge, 24)
-    loft(p.trim, [[-158, 34, 46, 36, 0, 0, 24], [-132, 78, 94, 20, 0, -8, 52], [-104, 94, 112, 10, 0, -30, 72]], undefined, 22)
-    sweep(p.edge, [[-94, -104, 26, 5], [-74, -98, 88, 8], [-34, -84, 142, 10], [0, -74, 188, 9], [34, -84, 142, 10], [74, -98, 88, 8], [94, -104, 26, 5]], 6)
-    loft(p.glass, [[-126, 92, 80, -48], [-50, 104, 88, -42], [44, 102, 98, -30]], p.edge, 18)
-    // A ridge from the snout to the nape, and nostrils.
-    sweep(p.edge, [[0, 22, 214, 3], [0, 52, 206, 10], [0, 98, 142, 11], [0, 142, 36, 12], [0, 150, -62, 9], [0, 104, -124, 2]], 6)
+    loft(p.bone, [[-124, 54, 62, 18], [-60, 78, 90, 4], [10, 88, 100, 0], [60, 84, 96, -6]])
+    // The skull runs out into a snout that drops to a beak, so the mouth is a wedge from the side and never a box from the front.
+    loft(p.trim, [[24, 100, 124, 4, 0, 46, 104], [58, 108, 130, -2, 0, 10, 82], [94, 96, 114, -16, 0, 0, 38], [130, 60, 72, -30], [148, 1, 2, -38]])
+    loft(p.glass, [[-150, 24, 34, 44, 0, 0, 30], [-128, 66, 82, 24, 0, -10, 46], [-98, 88, 104, 8, 0, -40, 26]])
+    loft(p.glass, [[-126, 90, 78, -48], [-50, 104, 88, -42], [44, 102, 98, -30]])
+    sweep(p.trim, [[0, 30, 212, 4], [0, 60, 200, 17], [0, 104, 138, 20], [0, 146, 34, 20], [0, 152, -62, 15], [0, 104, -124, 2]])
     for (const s of SIDES) {
       // The dragon's own eyes, under heavy brows. The wearer's stay in the dark.
-      sweep(p.glow, [[s * 62, 62, 128, 3], [s * 80, 72, 96, 13], [s * 95, 84, 54, 3]], 6)
-      sweep(p.edge, [[s * 40, 72, 164, 3], [s * 78, 92, 104, 13], [s * 104, 112, 34, 11], [s * 124, 132, -26, 0]], 6)
-      for (const [x, z, long] of [[70, 98, 40], [48, 138, 46], [24, 172, 52]]) sweep(p.edge, [[s * x, 26, z, 11], [s * x, 26 - long * .6, z + 3, 8], [s * x * .96, 26 - long, z - 2, 0]], 5)
-      for (const [x, z, long] of [[64, 100, 34], [36, 140, 42]]) sweep(p.edge, [[s * x, -92, z, 10], [s * x, -92 + long * .6, z + 2, 7], [s * x, -92 + long, z - 3, 0]], 5)
-      scale(p.trim, [[s * 92, -118, 34, 12, 10], [s * 98, -60, 40, 26, 40], [s * 102, 10, 34, 30, 44], [s * 98, 50, 24, 16, 20]], p.edge)
-      // Horns with one bend, and a fin of three spines below them.
-      sweep(p.spark, [[s * 66, 92, 26, 32], [s * 106, 132, -30, 32], [s * 138, 158, -112, 24], [s * 148, 206, -196, 12], [s * 138, 268, -248, 0]], 8)
-      for (let i = 0; i < 3; i++) sweep(p.edge, [[s * 98, 24 - i * 44, -20, 10], [s * (142 - i * 6), 34 - i * 50, -92, 8], [s * (168 - i * 12), 60 - i * 58, -176 + i * 18, 0]], 5)
-      sweep(p.trim, [[s * 96, 6, -30, 28], [s * 128, -8, -84, 24], [s * 140, -16, -126, 0]], 6)
+      sweep(p.glow, [[s * 52, 56, 150, 3], [s * 78, 68, 104, 14], [s * 97, 84, 52, 3]])
+      sweep(p.trim, [[s * 34, 66, 176, 4], [s * 78, 94, 106, 19], [s * 106, 112, 34, 16], [s * 124, 130, -26, 0]])
+      // Two fangs above and one below on each side, big enough to be seen as teeth.
+      for (const [x, z, long] of [[70, 104, 44], [34, 168, 66]]) sweep(p.spark, [[s * x, 28, z, 15], [s * x, 28 - long * .6, z + 3, 10], [s * x * .94, 28 - long, z - 4, 0]])
+      sweep(p.spark, [[s * 48, -100, 126, 13], [s * 50, -72, 130, 9], [s * 50, -48, 124, 0]])
+      scale(p.trim, [[s * 82, -124, 42, 14, 12], [s * 96, -64, 26, 30, 44], [s * 102, 10, 26, 36, 48], [s * 98, 54, 22, 18, 22]])
+      sweep(p.spark, [[s * 66, 92, 26, 36], [s * 108, 134, -30, 36], [s * 142, 160, -112, 28], [s * 154, 208, -196, 15], [s * 142, 276, -252, 0]])
+      sweep(p.trim, [[s * 96, 0, -24, 34], [s * 138, 6, -90, 26], [s * 170, 30, -170, 0]])
     }
   },
   chest(j, p) {
-    body(j, p)
     const { loft, scale, sweep } = forge(j.chest)
-    loft(p.glass, [[-40, 176, 138], [70, 166, 130], [200, 196, 150]])
-    for (let i = 0; i < 2; i++) loft(p.glass, [[24 + i * 78, 172 + i * 10, 142 + i * 8, 0, 0, 44, 16], [112 + i * 78, 184 + i * 12, 148 + i * 8, 0, 0, 20, 14]], p.alloy, 20)
-    loft(p.trim, [[176, 200, 160, 0, 0, 92, 22], [262, 222, 178, 0, 0, 40, 24], [356, 244, 194, 0, 0, 0, 16], [440, 238, 162], [502, 178, 122], [530, 128, 112]], p.edge, 28)
-    // Ribs, thick enough to read in play. They rise from the breastbone, round the chest and thin out under the arm.
-    for (const s of SIDES)
-      for (let i = 0; i < 4; i++) {
-        const y = 206 + i * 62, w = 1 - Math.abs(i - 2) * .07
-        sweep(p.edge, [[s * 10, y - 14, 208, 12], [s * 66 * w, y + 26, 200, 16], [s * 136 * w, y + 48, 172 - i * 5, 14], [s * 194 * w, y + 44, 122 - i * 10, 10], [s * 232 * w, y + 22, 58, 0]], 6)
-      }
-    scale(p.edge, [[0, 92, 180, 1, 0], [0, 180, 206, 20, 12], [0, 330, 222, 24, 14], [0, 440, 184, 16, 10], [0, 492, 140, 1, 0]])
-    loft(p.glass, [[484, 152, 142, -2, 0, 24], [540, 126, 118, 2], [580, 138, 130, 4]], p.edge, 20)
-    // A yoke closes the gap between the neck and the shoulders.
-    loft(p.trim, [[448, 268, 152, -14, 0, 0, 10], [520, 240, 136, -14], [566, 176, 126, -8], [584, 140, 122, -2]], p.edge, 22)
-    // The tail, folded forward: one panel in five pieces.
-    const tail = forge(j.skirt[0])
-    for (let i = 0; i < 5; i++) {
-      const y = -390 + i * 100, w = 46 + i * 11
-      tail.scale(i % 2 ? p.glass : p.trim, [[0, y - 92, 40 + i * 2, 1, 0], [0, y - 34, 52 + i * 2, w * .8, 26], [0, y + 34, 54 + i * 2, w, 34], [0, y + 84, 34 + i * 2, w * .9, 26]], p.edge)
-      if (i) sweepRib(tail, p, y, w, 58 + i * 2)
-    }
+    loft(p.glass, [[-40, 178, 140], [70, 170, 134], [130, 180, 142], [200, 196, 150]])
+    loft(p.trim, [[176, 202, 162, 0, 0, 92, 22], [262, 224, 180, 0, 0, 40, 26], [356, 246, 196, 0, 0, 0, 18], [440, 238, 164], [502, 178, 122], [530, 128, 112]])
+    loft(p.glass, [[484, 152, 142, -2, 0, 24], [540, 126, 118, 2], [580, 138, 130, 4]])
+    loft(p.trim, [[448, 268, 152, -14, 0, 0, 10], [520, 240, 136, -14], [566, 176, 126, -8], [584, 140, 122, -2]])
+    // The belly: broad pale plates that shrink toward the tail, which hangs from the legs.
+    for (const [y, w, h, z] of [[384, 118, 82, 214], [254, 104, 80, 204], [134, 88, 74, 178], [26, 78, 66, 160]])
+      scale(p.spark, [[0, y - h, z - 6, w * .3, 8], [0, y - h * .62, z + 6, w * .82, 34], [0, y + h * .1, z + 6, w, 48], [0, y + h * .62, z - 8, w * .92, 44]])
     for (const [k, s] of LIMBS) {
-      // Two lames, then a tall fin that stands up beside the helm.
-      for (let i = 0; i < 2; i++) loft(i ? p.trim : p.glass, [[290 + i * 64, 98 + i * 10, 126 + i * 8, 0, s * (314 - i * 8), 40], [352 + i * 64, 106 + i * 8, 134 + i * 6, -6, s * (302 - i * 8)], [410 + i * 64, 80, 104, -14, s * 284]], p.edge, 18)
-      loft(p.trim, [[424, 120, 150, -4, s * 300, 34, 8], [484, 116, 142, -12, s * 312], [552, 84, 114, -32, s * 338], [628, 46, 74, -60, s * 368], [724, 1, 2, -104, s * 398]], p.edge, 20)
-      for (const [z, w] of [[118, 11], [40, 13], [-50, 10]]) sweep(p.edge, [[s * (404 - Math.abs(z) * .25), 440, z * .9, w * .7], [s * (424 - Math.abs(z) * .3), 498, z * .8 - 8, w], [s * 416, 572, z * .5 - 32, w * .9], [s * 398, 724, -104, 0]], 6)
-      loft(p.glass, [[400, 54, 92, -8, s * 372, 12], [436, 50, 78, -18, s * 412], [470, 26, 46, -34, s * 452], [508, 1, 2, -56, s * 492]], p.edge, 14)
-      const arm = forge(j[`upper${k}`])
-      for (let i = 0; i < 2; i++) arm.loft(p.trim, [[-250 + i * 84, 62, 68, 0, 0, 22, 6], [-206 + i * 84, 72, 80], [-150 + i * 84, 70, 78]], p.edge, 16)
-      const thigh = forge(j[`thigh${k}`])
-      thigh.loft(p.glass, [[-404, 78, 88, 6, 0, 22, 10], [-260, 96, 108, 8], [-40, 112, 126]], p.edge)
-      for (let i = 0; i < 3; i++) thigh.loft(p.trim, [[-250 + 84 * i, 106, 126, 2, s * 22, 48, 14], [-196 + 84 * i, 112, 134, 0, s * 20, 20, 12], [-140 + 84 * i, 104, 124, -4, s * 14]], p.edge, 18)
-      const shin = forge(j[`shin${k}`])
-      shin.loft(p.trim, [[-406, 62, 76, -2, 0, 24, 16], [-290, 68, 84, -6, 0, 0, 22], [-160, 86, 100, -11, 0, 0, 26], [-60, 82, 92]], p.edge)
-      shin.sweep(p.edge, [[0, -392, 90, 3], [0, -290, 102, 9], [0, -170, 118, 11], [0, -110, 118, 4]], 6)
-      const fore = forge(j[`fore${k}`])
-      for (const x of [-22, 22]) fore.sweep(p.edge, [[s * 30 + x, -286, 52, 3], [s * 34 + x, -190, 62, 8], [s * 38 + x, -96, 78, 3]], 5)
-      // A spine down the calf.
-      for (let i = 0; i < 3; i++) shin.sweep(p.edge, [[0, -150 - i * 84, -96 + i * 8, 13], [0, -146 - i * 84, -138 + i * 8, 9], [0, -112 - i * 84, -182 + i * 14, 0]], 5)
-      const foot = forge(j[`foot${k}`])
-      for (const x of [-34, 0, 34]) foot.sweep(p.edge, [[x * .7, 104, 90, 4], [x, 70, 172, 10], [x * 1.05, 34, 236, 8], [x * 1.05, 14, 262, 0]], 5)
+      // One plate over the arm, one tall fin that leans back like a folded wing, and a horn below it.
+      loft(p.glass, [[286, 100, 128, 0, s * 316, 44], [360, 112, 142, -4, s * 306], [440, 80, 104, -14, s * 284]])
+      loft(p.trim, [[379, 154, 193, -2, s * 330, 48, 10], [470, 159, 190, -10, s * 344, 0, 8], [548, 120, 159, -34, s * 374], [640, 71, 110, -72, s * 417], [778, 1, 2, -132, s * 475]])
+      sweep(p.spark, [[s * 440, 420, -6, 41], [s * 496, 436, -28, 34], [s * 552, 480, -54, 18], [s * 586, 550, -78, 0]])
+      forge(j[`upper${k}`]).loft(p.glass, [[-250, 64, 70, 0, 0, 22, 6], [-170, 74, 82], [-80, 72, 80]])
     }
-    boots(j, p.trim, p.bone, 200)
-    points(j, p.trim, p.edge, 1.4)
-    belt(j, p.glass, p.edge, 200, 58)
+  },
+  gloves(j, p) {
+    gauntlets(j, p.trim, 1.83)
+    // A cuff over the fist.
+    for (const [k] of LIMBS) forge(j[`fore${k}`]).loft(p.trim, [[-372, 70, 78], [-300, 82, 90], [-190, 74, 80], [-150, 60, 66]])
+  },
+  legs(j, p) {
+    belt(j, p.glass, p.spark, 200, 58)
+    const tail = forge(j.skirt[0])
+    for (let i = 0; i < 3; i++) {
+      const y = -350 + i * 160, w = 44 + i * 13
+      tail.scale(p.spark, [[0, y - 118, 44 + i * 3, i ? w * .3 : 1, 0], [0, y - 50, 56 + i * 3, w * .8, 24], [0, y + 40, 58 + i * 3, w, 32], [0, y + 100, 40 + i * 3, w * .9, 26]])
+    }
+    for (const s of SIDES) tail.scale(p.trim, [[s * 92, -330, 6, 2, 1], [s * 96, -200, 22, 40, 20], [s * 96, -20, 26, 62, 30], [s * 84, 84, 4, 60, 28]])
+    for (const [k, s] of LIMBS) {
+      const { loft } = forge(j[`thigh${k}`])
+      loft(p.glass, [[-404, 78, 88, 6, 0, 22, 10], [-260, 96, 108, 8], [-40, 112, 126]])
+      loft(p.trim, [[-300, 100, 120, 4, s * 18, 62, 16], [-190, 114, 136, 0, s * 20, 20, 14], [-60, 112, 130, -4, s * 14]])
+    }
+    knees(j, p.trim, 1.83)
+  },
+  boots(j, p) {
+    boots(j, p.glass, p.bone)
+    for (const [k] of LIMBS) {
+      const shin = forge(j[`shin${k}`]), foot = forge(j[`foot${k}`])
+      shin.loft(p.trim, [[-406, 62, 76, -2, 0, 24, 18], [-290, 68, 84, -6, 0, 0, 26], [-160, 86, 100, -11, 0, 0, 30], [-60, 82, 92]])
+      shin.loft(p.trim, [[-440, 84, 104, 6, 0, 0, 10], [-330, 78, 94, -4], [-250, 72, 88, -8]])
+      foot.loft(p.trim, [[34, 82, 172, 58], [76, 80, 156, 54], [124, 64, 104, 20], [160, 56, 66]])
+      for (const x of [-32, 32]) foot.sweep(p.spark, [[x * .7, 104, 90, 6], [x, 74, 172, 16], [x * 1.05, 38, 236, 12], [x * 1.05, 12, 268, 0]])
+    }
   },
   cloak: { width: .22, flare: .17, length: 1.3, stiff: .1, lean: .04, weave: (u, v) => (v > .97 - .15 * Math.abs(Math.sin(u * Math.PI * 1.8)) ? null : 'cloth') },
-}
-
-/** A gold rib across one piece of the tail, bent down in the middle. */
-function sweepRib({ sweep }: ReturnType<typeof forge>, p: Parameters<GearSet['chest']>[1], y: number, w: number, z: number) {
-  sweep(p.edge, [[-w * .84, y + 34, z - 18, 2], [-w * .4, y + 18, z - 2, 9], [0, y - 2, z + 6, 11], [w * .4, y + 18, z - 2, 9], [w * .84, y + 34, z - 18, 2]], 6)
 }

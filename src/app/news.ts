@@ -1,5 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Armour comes in five pieces now: helm, chest, gloves, legs and boots, and a cloak besides. Mix Leather, Hound, Drake and Wyrm any way you like in the armoury.',
+  'Leather, Hound, Drake and Wyrm have been recut in big, plain plates. Each has one thing you know it by: a strap, a wolf\'s head, a pale belly, a golden jaw.',
+  'Tempered armour keeps its own colour while it shines, and level 5 now stands well clear of level 4.',
   'Make the hero as tall or as stocky as you like, with the Body slider in the armoury, the options and the gear gallery.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',

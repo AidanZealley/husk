@@ -1,5 +1,5 @@
 import { type Arms, FIRST_ARMS, knownArms } from '../render/arms'
-import { built, type Look, outfit, PLAIN, PREVIEW, type Slot, SLOTS } from '../render/gear'
+import { built, isKnight, LIMB_SLOTS, type Look, outfit, PLAIN, PREVIEW, type Slot, SLOTS } from '../render/gear'
 import { BUILD } from '../render/frame'
 import { fromScaleOfTen, type Level, LEVELS } from '../render/temper'
 import type { ArenaId } from '../sim/arenas'
@@ -19,8 +19,12 @@ const defaults = (): Settings => ({
 type Before = { weaponRank?: number; gunRank?: number; temper?: number }
 /** Keeps what still exists out of an unknown save, so renaming a piece of gear never breaks an old one. */
 function readLook(s: Partial<Look> & Before = {}, plain: Look): Look {
-  const worn = Object.fromEntries(SLOTS.map((k) => [k, built(s[k] ?? '') ? s[k] : plain[k]])) as Pick<Look, Slot>
   const before = fromScaleOfTen(s.temper ?? [0, 4, 7][Math.max(s.weaponRank ?? 0, s.gunRank ?? 0)])
+  // A look saved before the five pieces keeps the whole suit its chest came with.
+  const { gloves, legs, boots } = built(s.chest ?? '') ? outfit(s.chest!).look : plain
+  const base = { ...plain, gloves, legs, boots }
+  const fits = (slot: Slot, id = '') => built(id) && (isKnight(id) || !LIMB_SLOTS.some((k) => k === slot))
+  const worn = Object.fromEntries(SLOTS.map((k) => [k, fits(k, s[k]) ? s[k] : base[k]])) as Omit<Look, 'level'>
   return { ...worn, level: LEVELS.includes(s.level as Level) ? s.level! : before }
 }
 

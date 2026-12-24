@@ -1,11 +1,11 @@
 import type { Level } from '../temper'
 import { type Arms, FIRST_ARMS } from '../arms/catalogue'
 import { entry, offered, SET_IDS, type SetId } from './catalogue'
-import { type Armour, type Body, type GearSet, type Joints, mixPaint, type Paint } from './kit'
+import { type Body, type GearSet, type Joints, type KnightSet, type Limbs, mixPaint, type Paint } from './kit'
 import { bellows } from './bellows'
 import { cinder } from './cinder'
-import { block } from './drake-cuts'
-import { cut } from './forge'
+import { body } from './body'
+import { drake } from './drake'
 import { hound } from './hound'
 import { leather } from './leather'
 import { fathom } from './fathom'
@@ -22,35 +22,49 @@ export * from './catalogue'
 export * from './kit'
 
 /** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
-const MODELS = { leather, hound, drake: block, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
+const MODELS = { leather, hound, drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Partial<Record<SetId, GearSet>>
 export type BuiltId = keyof typeof MODELS
 export const built = (id: string): id is BuiltId => id in MODELS && offered(id as SetId)
 export const BUILT = SET_IDS.filter(built)
 export const modelOf = (id: BuiltId): GearSet => MODELS[id]
 export const glowOf = (id: BuiltId) => MODELS[id].colors.glow
 
-export const SLOTS = ['helm', 'chest', 'cloak'] as const satisfies readonly (keyof Armour)[]
+/** The sets cut in five pieces. */
+export type KnightId = { [K in BuiltId]: (typeof MODELS)[K] extends KnightSet ? K : never }[BuiltId]
+export const isKnight = (id: BuiltId): id is KnightId => 'gloves' in MODELS[id]
+
+export const LIMB_SLOTS = ['gloves', 'legs', 'boots'] as const satisfies readonly (keyof Limbs)[]
+export const SLOTS = ['helm', 'chest', ...LIMB_SLOTS, 'cloak'] as const
 export type Slot = (typeof SLOTS)[number]
+/** The sets that have something for a slot. */
+export const cutFor = (slot: Slot) => BUILT.filter((id) => slot in MODELS[id])
 /**
  * What the hero wears, which is only looks. How they fight comes from what they carry, which is kept apart (`../arms/`).
  * `level` is how far it has been tempered (`temper.ts`), and changes the whole hero.
  */
-export type Look = Record<Slot, BuiltId> & { level: Level }
-export const PLAIN: Look = { helm: 'warden', chest: 'warden', cloak: 'warden', level: 1 }
+export type Look = Record<Exclude<Slot, keyof Limbs>, BuiltId> & Record<keyof Limbs, KnightId> & { level: Level }
+export const PLAIN: Look = { helm: 'warden', chest: 'warden', gloves: 'leather', legs: 'leather', boots: 'leather', cloak: 'warden', level: 1 }
 
 /** A whole set, with the weapons that suit it. One that names none leaves the hero what they had. */
-export const outfit = (id: BuiltId, level: Level = 1, arms = FIRST_ARMS): { look: Look; arms: Arms } =>
-  ({ look: { helm: id, chest: id, cloak: id, level }, arms: entry(id).suits ?? arms })
+export function outfit(id: BuiltId, level: Level = 1, arms = FIRST_ARMS): { look: Look; arms: Arms } {
+  // Under an older chest these don't show, but they are there for when it comes off.
+  const under = isKnight(id) ? id : PLAIN.gloves
+  return { look: { helm: id, chest: id, gloves: under, legs: under, boots: under, cloak: id, level }, arms: entry(id).suits ?? arms }
+}
 
 // Only geometry changes on equip. All pieces of a set can read the same paints.
 const paints = Object.fromEntries((Object.keys(MODELS) as BuiltId[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<BuiltId, Paint>
-for (const p of Object.values(paints)) { cut.keep.add(p.glow) }
 const PLAIN_BODY: Body = { size: 1, broad: 1 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */
 export function dress(joints: Joints, look: Look) {
   const { cloak } = modelOf(look.cloak)
   MODELS[look.helm].helm(joints, paints[look.helm])
+  if (isKnight(look.chest)) {
+    // The arming suit belongs to the whole outfit, and only its colour to the chest.
+    body(joints, paints[look.chest])
+    for (const slot of LIMB_SLOTS) MODELS[look[slot]][slot](joints, paints[look[slot]])
+  }
   MODELS[look.chest].chest(joints, paints[look.chest])
   cloak.mantle?.(joints, paints[look.cloak])
   return { tint: glowOf(look.chest), aura: modelOf(look.chest).colors.aura, cloak, dye: paints[look.cloak], body: modelOf(look.chest).body ?? PLAIN_BODY }

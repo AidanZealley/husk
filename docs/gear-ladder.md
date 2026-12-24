@@ -6,17 +6,17 @@ We take that structure and feeling. **Every set, weapon and skill here is our ow
 
 ## How gear should look
 
-Aidan's reaction to the first drafts, 2026-12-24: too blocky and cartoony. This section wins over anything below it that disagrees.
+Aidan found the first drafts too cartoony and the finely lined versions too detailed, then chose **blocky plates on a realistic body** as the house style (see [PLAN.md](../PLAN.md)). This section wins over anything below it that disagrees.
 
 - **Human proportions.** An athletic adult between six and seven and a half heads tall, which Aidan is choosing with the Body slider (6.24 until then): small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
-- **Armour is fitted to a body.** The breastplate follows ribs, chest and spine. Plates overlap the way real ones do, taper to points and curve in two directions. No boxes, drums or plain cones on show.
-- **One deep colour, one bright metal.** A dark, rich base with fine line work in a single bright metal, which follows the anatomy: along ribs, breastbone, knuckles and the edges of plates. Most of the surface stays dark, so the lines and the shine have something to stand out from.
+- **Big plates with a few flat sides.** They are fitted to a body: the breastplate follows the chest, plates overlap and taper to points. No boxes, drums or plain cones on show.
+- **One big feature and one accent colour for each set.** Leather has a pale strap, Hound a wolf's head, Drake a pale belly, Wyrm a golden jaw. The rest is plain plate in one deep colour, with no fine lines.
+- **You can name a set by its colour alone**, at play size and at every temper.
 - **A whole suit from the first tier.** Helm, chest, gauntlets, legs and boots are one material in one colour family. Even Leather is armour, never clothes.
 - **No faces.** A helm covers the face, or leaves it in shadow with two points of light for eyes. A modelled face looks wrong long before it looks real.
 - **Dark, rich and worn bright.** Start near black and let light catch the bends and edges. A flat fill of colour looks like a toy.
 - **Long at the front.** The chest runs on into a panel that hangs to the knees, split so the legs can stride.
 - **Every joint flares.** Shoulders sweep up and out, gauntlets rise to a point at the elbow and greaves to one at the knee. These points make most of the outline, and they grow with tier.
-- **Pattern is earned.** Bold lines in one pale metal or bone colour follow ribs and muscle. The first set has none, and a dragon has a great deal.
 - **Beasts and myth before machines.** The knightly sets take their character from creatures: dragons, birds of prey, fire birds, crows. Jaws, horns, talons, wing bones, feathers and scales, worked in metal. Husk's machine-gods can stay in the story, the world and the guns.
 - **Regal and dangerous.** Helms and shoulders carry the outline, swept up and back. Light and glow are earned by temper, and an untempered set is all metal and cloth.
 
@@ -62,9 +62,9 @@ A replacement for the Iron column, built around creatures. Aidan asked for a hum
 
 | Tier | Set | Idea |
 | --- | --- | --- |
-| 1 | **Leather** | Boiled leather, buckles and linen over a visible, ordinary body. No helm, no metal to speak of. Everything later is measured against it. |
-| 2 | **Hound** | Iron over the leather: a snouted helm, a studded collar, one good shoulder. |
-| 3 | **Drake** | The first set to be proud of, and the first full suit of plate. Small swept horns, scaled shoulders, a deep colour with the first bright line work. |
+| 1 | **Leather** | One boiled hide, cap to boots, held by a pale strap. No metal to speak of. Everything later is measured against it. |
+| 2 | **Hound** | Rust-brown iron over tawny hide: a whole wolf's head for a helm, a toothed collar, one good shoulder. |
+| 3 | **Drake** | The first set to be proud of, and the first full suit of plate. Swept horns, tall finned shoulders, deep red plate, and a pale belly from breast to tail. |
 | 4 | **Rook** | A crow knight in pale worn steel. Beaked helm, layered feather plates, a split coat-tail. |
 | 5 | **Pyre** | A fire bird. Shoulders that open like wings, a crest, long tail plates. |
 | 6 | **Stag** | A crowned hunter-king. Antlers above the head, a heavy mantle, the widest stance so far. |
@@ -105,8 +105,8 @@ The common, rare and legendary versions were too subtle, and ten steps of temper
 | 1 | As made: dull and plain |
 | 2 | Polished: mirror bright, with light flashing off the plates |
 | 3 | Shimmering: bands of light and colour slide over dark metal, which gives off no light of its own yet |
-| 4 | Glowing: seams burn, and armour and weapon give off light in the set's aura colour |
-| 5 | Many fine sparks lift off armour and weapon in the aura colour, drift and die out. Dim, soft smoke in the same colour hangs behind them. No flame shapes |
+| 4 | Glowing: seams burn low, and armour and weapon give off a little light in the set's aura colour |
+| 5 | About twice that light, and many fine sparks lift off armour and weapon in the aura colour, drift and die out. Dim, soft smoke in the same colour hangs behind them. No flame shapes |
 
 **The aura complements the armour.** Each set names one `aura` colour for the light it gives off from level 4, and its sparks and smoke use the same one. It is chosen by eye to set the armour off, so it must stand apart from both the plates and the line work, never repeat them. Wyrm is navy with gold lines, and its aura is cyan. Check it in all three arenas. Red is the one colour it can't be, because red means danger in every world. A plain blue turns violet on the crypt's red floor.
 

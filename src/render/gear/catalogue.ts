@@ -27,9 +27,9 @@ const earlier = (name: string, idea: string, suits?: Arms): Entry => ({ name, id
 const own = <Id extends Arms['weapon'] & Arms['gun']>(id: Id): Arms => ({ weapon: id, gun: id })
 
 export const CATALOGUE = {
-  leather: iron(1, 'Leather', 'One black hide, boiled hard and waxed, with a war cap that hides the face.', { suits: { weapon: 'worn', gun: 'old' }, draft: true }),
-  hound: iron(2, 'Hound', "A war dog's snout and collar in dark iron, with one great shoulder.", { suits: { weapon: 'houndstooth', gun: 'scent' }, draft: true }),
-  drake: iron(3, 'Drake', 'The first horns and scales of a young dragon.', { suits: { weapon: 'hookfang', gun: 'firedrake' }, draft: true }),
+  leather: iron(1, 'Leather', 'One hide, boiled hard and waxed, and held together by a pale strap.', { suits: { weapon: 'worn', gun: 'old' }, draft: true }),
+  hound: iron(2, 'Hound', "A whole wolf's head in brown iron, over tawny hide and one great shoulder.", { suits: { weapon: 'houndstooth', gun: 'scent' }, draft: true }),
+  drake: iron(3, 'Drake', 'A young dragon worn whole, with its pale belly down the front.', { suits: { weapon: 'hookfang', gun: 'firedrake' }, draft: true }),
   belfry: iron(4, 'Belfry', 'Bells for a helm and shoulders, with clappers hanging inside.'),
   piston: iron(5, 'Piston', 'One huge hydraulic arm, with rams that travel as you move.'),
   monolith: iron(6, 'Monolith', 'Standing stones for shoulders, taller than the head and cut with light.'),

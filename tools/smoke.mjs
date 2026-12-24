@@ -78,6 +78,13 @@ try {
   await page.click('#options .armoury')
   const seen = await get(() => husk.run().time)
   await page.click('[aria-label="Wear all of Pilgrim"]')
+  const whole = await get(() => document.querySelector('#mix-gloves').disabled && !document.querySelector('#whole').hidden)
+  await page.click('[aria-label="Wear all of Leather"]')
+  await page.selectOption('#mix-gloves', 'drake')
+  await page.selectOption('#mix-boots', 'wyrm')
+  ok('each of the five pieces can come from its own set', whole && (await get(() => { const { chest, gloves, legs, boots } = husk.settings.look; return [chest, gloves, legs, boots, document.querySelector('#mix-gloves').disabled].join() })) === 'leather,drake,leather,wyrm,false')
+  await shot('pieces')
+  await page.click('[aria-label="Wear all of Pilgrim"]')
   await page.selectOption('#mix-helm', 'courier')
   await page.selectOption('#mix-weapon', 'houndstooth')
   await page.click('#temper button:nth-child(3)')
@@ -152,6 +159,10 @@ try {
     const now = await get(() => { const { look, arms } = husk.settings; return [look.helm, look.chest, look.cloak, look.level, arms.weapon, arms.gun].join() })
     ok('an old saved look still loads', now === want, now)
   }
+  await get(() => localStorage.setItem('husk.settings', JSON.stringify({ look: { helm: 'leather', chest: 'drake', cloak: 'drake', arms: {}, level: 2 } })))
+  await page.reload()
+  await page.waitForFunction('window.husk')
+  ok('a knight saved before the five pieces keeps the whole suit', (await get(() => { const { helm, chest, gloves, legs, boots } = husk.settings.look; return [helm, chest, gloves, legs, boots].join() })) === 'leather,drake,drake,drake,drake')
   await phone
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {

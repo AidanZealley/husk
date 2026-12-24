@@ -104,15 +104,28 @@ export type Body = {
   bearing?: Partial<Pose>
 }
 
-/** What is worn on the body. Any piece can be worn with any other, so each may only assume its own joints. */
+/**
+ * What every set has. Any piece can be worn with any other, so each may only assume its own joints. A set without `Limbs` is from before
+ * the five pieces: its chest covers everything below the neck and brings its own body.
+ */
 export type Armour = {
   helm(j: Joints, p: Paint): void
   chest(j: Joints, p: Paint): void
   body?: Body
   cloak: Cut & { /** Collars and mantles that sit on the shoulders. */ mantle?(j: Joints, p: Paint): void }
 }
+/**
+ * The rest of a suit that comes in five pieces. The arming suit is worn under every one, so a mixed outfit has no bare holes, and each
+ * piece covers its own stretch of it up to the next:
+ * - `chest`: the trunk, shoulders and upper arms, from the collar to the belt.
+ * - `gloves`: from above the elbow to the fingers.
+ * - `legs`: the belt and the panel in front, then the thighs and knees.
+ * - `boots`: from under the knee to the floor.
+ */
+export type Limbs = Record<'gloves' | 'legs' | 'boots', (j: Joints, p: Paint) => void>
 /** One set: what is worn on the body. Weapons are a collection of their own, in `../arms/`. */
 export type GearSet = Armour & { colors: Palette; finish?: Partial<Record<Ink, Finish>> }
+export type KnightSet = GearSet & Limbs
 
 /** Gives every face its own flat shade, so armour looks cut rather than moulded. */
 export function facet(g: THREE.BufferGeometry) {

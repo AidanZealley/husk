@@ -10,7 +10,7 @@ export function body(j: Joints, p: Paint, hands: 'open' | 'grip' = 'grip') {
     [0, 146, 107], [55, 141, 101, 5], [115, 147, 109, 6], [186, 161, 114, 4], [245, 180, 120, -3],
     [302, 199, 124, -2], [330, 206, 131, -2], [365, 217, 140], [407, 224, 138], [447, 234, 126, -7], [488, 222, 105, -14], [525, 164, 89, -19],
     [551, 90, 75, -5], [582, 70, 73, 8], [636, 68, 77, 20],
-  ], undefined, 24)
+  ])
   // Ease the breast and shoulder blades out of the rib cage, leaving a groove along the sternum and spine.
   const at = core.geometry.attributes.position
   for (let i = 0; i < at.count; i++) {
@@ -41,7 +41,7 @@ export function body(j: Joints, p: Paint, hands: 'open' | 'grip' = 'grip') {
     const arm = forge(j[`fore${k}`])
     // Curl the fingers around the grip, or let them hang in a shallow arc.
     const open = hands === 'open'
-    arm.loft(p.body, [[-404, 11, 36], [-389, open ? 22 : 36, 46], [-351, open ? 26 : 39, 46], [-315, 32, 37], [-282, 30, 32]], undefined, 12)
+    arm.loft(p.body, [[-404, 11, 36], [-389, open ? 22 : 36, 46], [-351, open ? 26 : 39, 46], [-315, 32, 37], [-282, 30, 32]])
     for (let i = 0; i < 4; i++) {
       const z = 34.5 - 23 * i
       if (open) {
@@ -63,6 +63,6 @@ export function body(j: Joints, p: Paint, hands: 'open' | 'grip' = 'grip') {
 /** Padded coif for inspecting the unarmoured figure. */
 export function coif({ head }: Joints, p: Paint) {
   const { loft } = forge(head)
-  loft(p.body, [[-131, 29, 34, 56], [-115, 56, 61, 31], [-86, 72, 87, 8], [-53, 84, 98, -1], [-25, 88, 107, -6], [16, 89, 112, -10], [63, 86, 103, -15], [97, 71, 82, -18], [121, 42, 54, -16], [130, 3, 4, -13]], undefined, 24)
+  loft(p.body, [[-131, 29, 34, 56], [-115, 56, 61, 31], [-86, 72, 87, 8], [-53, 84, 98, -1], [-25, 88, 107, -6], [16, 89, 112, -10], [63, 86, 103, -15], [97, 71, 82, -18], [121, 42, 54, -16], [130, 3, 4, -13]])
   loft(p.bone, [[-42, 65, 41, 60, 0, 14], [-15, 78, 53, 53], [11, 77, 47, 56], [22, 57, 31, 58]])
 }

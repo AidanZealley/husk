@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { cut } from './gear/forge'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Hero } from '../sim/run'
 import { GUNS, WEAPONS } from '../sim/weapons'
@@ -135,7 +134,7 @@ export class HeroView {
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
   wear(look: Look, arms: Arms, build = BUILD.base) {
-    const key = JSON.stringify([look, arms, build, cut.sides])
+    const key = JSON.stringify([look, arms, build])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
