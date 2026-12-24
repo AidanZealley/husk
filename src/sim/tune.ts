@@ -36,6 +36,10 @@ export const TUNING = {
     /** Multiplies the health of elites. */
     eliteHealth: [1, 0.5, 4],
   },
+  'Boss': {
+    /** Metres the view shows from top to bottom while a boss is awake. Otherwise it shows 13. */
+    bossView: [14.5, 13, 16],
+  },
   /** Only for a dive with a partner. The first two multiply the sliders above, and take effect from the next wave. */
   'Partner': {
     partnerCrowd: [2, 1, 2],
