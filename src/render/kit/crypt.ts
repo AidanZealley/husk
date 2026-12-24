@@ -173,8 +173,8 @@ export const crypt: World = {
           const { worn } = kit.land
           chart(uWorn, worn.data, worn.cols, worn.rows)
           chart(uWet, kit.wet, plan.cols, plan.rows)
-          moon.intensity = area.deep ? 0.6 : 1.25
-          sky.intensity = area.deep ? 0.7 : 1
+          moon.intensity = area.deep ? 0.45 : 1.25
+          sky.intensity = area.deep ? 0.6 : 1
           near = []
           filled.x = Infinity
           shafts = kit.beams

@@ -137,5 +137,10 @@ export function lay(area: Area): Kit {
       if (near(cell, trail, 3) && kit.random() < 0.6) part.candles(kit, f.x + (out === 'x' ? 0.12 : 0), f.z + (out === 'z' ? 0.12 : 0), 3, 0, 0.2)
     }
   })
+  // A drawing may stop at its last wall. The rock goes on.
+  for (let j = -2; j < rows + 2; j++) for (let i = -2; i < cols + 2; i++) {
+    if (i >= 0 && j >= 0 && i < cols && j < rows) continue
+    part.mass(kit, (i + 0.5 - cols / 2) * CELL, (j + 0.5 - rows / 2) * CELL, 2.2 + kit.random() * 1.6)
+  }
   return kit
 }

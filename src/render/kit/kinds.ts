@@ -41,9 +41,6 @@ const upright = (kit: Kit, f: Face) => (u: number, y: number, back: number, w: n
 
 // ---------------------------------------------------------------- pieces
 
-function skull(kit: Kit, x: number, y: number, z: number, size: number, yaw: number) {
-  kit.put('stone', x, y, z, size, size * 0.86, size, BONE, [0, yaw, 0])
-}
 /** Shelves of skulls. */
 function charnel(kit: Kit, f: Face, height: number, odd: boolean) {
   kit.part = 'charnel'
@@ -65,9 +62,15 @@ function charnel(kit: Kit, f: Face, height: number, odd: boolean) {
 function mound(kit: Kit, cells: Spots) {
   kit.part = 'mound'
   const c = part.front(cells)
-  for (let n = 0; n < 15; n++) {
-    const [a, r] = [kit.random() * 7, Math.sqrt(kit.random()) * 0.62]
-    skull(kit, c.x + 0.05 + Math.sin(a) * r, 0.45 + (0.62 - r) * 0.95 * kit.random() + 0.08, c.z + 0.05 + Math.cos(a) * r, 0.24 + kit.random() * 0.07, a)
+  // Rings of them, each on the one below, all looking out toward the camera.
+  for (const [ring, r, y] of [[7, 0.6, 0.46], [4, 0.33, 0.68], [1, 0, 0.9]]) for (let n = 0; n < ring; n++) {
+    const a = (n / ring) * Math.PI * 2 + ring
+    const [x, z, size, yaw] = [c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, 0.3 + kit.random() * 0.05, Math.PI / 4 + (kit.random() - 0.5) * 0.9]
+    kit.put('stone', x, y, z, size, size * 0.86, size, BONE, [0, yaw, 0])
+    for (const s of [-1, 1]) {
+      const [u, v] = [s * size * 0.24, size * 0.5]
+      kit.put('stone', x + Math.cos(yaw) * u + Math.sin(yaw) * v, y, z - Math.sin(yaw) * u + Math.cos(yaw) * v, size * 0.28, size * 0.3, 0.03, STONE.dark, [0, yaw, 0])
+    }
   }
 }
 /** What is left of a giant, its skull as tall as the hero, with its hands on either side. Four cells wide. */
@@ -163,10 +166,11 @@ function cog(kit: Kit, cells: Spots) {
   kit.part = 'cog'
   const c = part.front(cells)
   const [x, z] = [c.x - 0.02, c.z - 0.02]
-  kit.put('stone', x, 0.55, z, 1, 0.34, 1, METAL.dull)
-  kit.put('stone', x, 0.55, z, 1, 0.33, 1, METAL.dull, [0, Math.PI / 4, 0])
-  for (let i = 0; i < 8; i++) kit.put('stone', x + Math.sin((i * Math.PI) / 4) * 0.62, 0.55, z + Math.cos((i * Math.PI) / 4) * 0.62, 0.24, 0.26, 0.26, METAL.brass, [0, (i * Math.PI) / 4, 0])
-  kit.put('stone', x, 0.8, z, 0.42, 0.24, 0.42, METAL.brass, [0, 0.4, 0])
+  kit.put('stone', x, 0.5, z, 1.06, 0.22, 1.06, '#57516f')
+  kit.put('stone', x, 0.5, z, 1.06, 0.21, 1.06, '#57516f', [0, Math.PI / 4, 0])
+  for (let i = 0; i < 8; i++) kit.put('stone', x + Math.sin((i * Math.PI) / 4) * 0.64, 0.5, z + Math.cos((i * Math.PI) / 4) * 0.64, 0.24, 0.2, 0.26, METAL.brass, [0, (i * Math.PI) / 4, 0])
+  kit.put('stone', x, 0.68, z, 0.4, 0.16, 0.4, METAL.brass, [0, 0.4, 0])
+  kit.put('stone', x, 0.77, z, 0.18, 0.06, 0.18, STONE.dark, [0, 0.4, 0])
   const back = part.right(cells)
   if (cells.length > 3) { kit.put('wall', back.x + 0.1, 0.62, back.z + 0.25, 0.5, 0.48, 0.5, METAL.iron); kit.put('wall', back.x + 0.1, 0.92, back.z + 0.25, 0.34, 0.14, 0.34, METAL.brass) }
 }

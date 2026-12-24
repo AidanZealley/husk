@@ -24,7 +24,7 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
   const beacons = new Map<number[], 'great' | 'small'>()
   const lit: Spot[] = already.filter((f) => f.size || f.great).map(({ x, y, z, great }) => ({ x, y, z, great: !!great }))
   const leading: Spot[] = already.filter((f) => f.size).map(({ x, y, z, great }) => ({ x, y, z, great: !!great }))
-  const [far, close] = options.deep ? [19, 10] : [13, 7]
+  const [far, close] = options.deep ? [30, 12] : [13, 7]
   const dark = (p: Point, great: boolean) => lit.every((l) => Math.hypot(l.x - p.x, l.z - p.z) > (great && l.great ? far : close))
 
   const block = new Set(piers.flat())
@@ -76,7 +76,7 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
     const good = (f: Spot) => shows(path[0], f, 0) && before(path, f)
     // As far on as it can be and still show, right beside the way if possible. A lamp on a low wall is the last resort.
     const last = <T>(look: (c: number) => T[]) => { for (let n = cells.length - 1; n > 1; n--) { const [first] = look(cells[n]); if (first !== undefined) return first } }
-    const alcove = (w: number) => !hearths.has(w) && good({ ...middle(w), y: 0.75, great: false })
+    const alcove = (w: number) => ![0, 1, -1, 2, -2, cols, -cols, 2 * cols, -2 * cols].some((d) => hearths.has(w + d)) && good({ ...middle(w), y: 0.75, great: false })
     const pier = last((c) => beside(c).filter((p) => good({ ...top(p), y: 1.8, great: false })))
     if (pier) { beacon(pier); continue }
     const wall = last((c) => backs(c).filter(alcove)) ?? faces.find(alcove)
