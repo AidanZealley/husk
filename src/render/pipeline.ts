@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { F, R, U } from './view'
-import { NOISE, shared } from './materials'
+import { DANGER, NOISE, shared } from './materials'
 import { lit } from './temper'
 
 export type Look = {
@@ -22,6 +22,8 @@ const MAX_PALETTE = 128
 const hex = (s: string) => s.trim().split(/\s+/)
 /** Accents that gear needs in every world, given to the scenery too so that their glow keeps its colour. */
 const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff ff6fa3 ffb8d2')
+/** Attack warnings, dark to light, so they stay the same red in every world. */
+const WARNING = ['b31520', DANGER.slice(1), 'ffb4b5']
 /** Colours only the hero is drawn with, so they can be as neutral as armour needs without greying the scenery. */
 const WORN = hex(`0c0b11 191820 292833 3d3c4a 585768 7d7c8e adabb9 e4e2ea ffffff
   3a2a26 5f473c 8c6f58 c2a684 ecdcba  242c17 3f5122 667d30  5c181c 98292b ff5a1e ff8f2e ffc04a
@@ -169,7 +171,8 @@ export class Pipeline {
 
   setLook(k: Look) {
     const u = this.grade.uniforms
-    const all = [...k.palette, ...ACCENTS, ...WORN]
+    const shown = [...k.palette, ...ACCENTS, ...WARNING]
+    const all = [...shown, ...WORN]
     all.forEach((code, i) => {
       const c = new THREE.Color('#' + code)
       const data = this.palette.image.data as Float32Array
@@ -177,7 +180,7 @@ export class Pipeline {
       data.set(c.convertLinearToSRGB().toArray(), (MAX_PALETTE + i) * 4)
     })
     this.palette.needsUpdate = true
-    u.palN.value = k.palette.length + ACCENTS.length
+    u.palN.value = shown.length
     u.palAll.value = all.length
     u.rim.value.set(k.rim)
     u.exposure.value = k.exposure

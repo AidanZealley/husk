@@ -3,7 +3,7 @@ import { FOES, laneOf, specOf } from '../sim/foes'
 import type { Blow, Foe, FoeKind, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
-import { additive, decal, neon, toon } from './materials'
+import { additive, DANGER, decal, neon, toon } from './materials'
 import { impact, newBody, pose } from './moves'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { World } from './worlds'
@@ -90,7 +90,7 @@ export class Crowd {
     this.models = buildModels(look)
     this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM).addTo(scene)])) as Record<FoeKind, Puppets>
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
-      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(look.glow) } }), WARNINGS)
+      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), WARNINGS)
       mesh.setColorAt(0, new THREE.Color())
       mesh.frustumCulled = false
       scene.add(mesh)
@@ -101,12 +101,12 @@ export class Crowd {
       if(rise>.0){ if(r>.32||r<.25*rise) discard; gl_FragColor=vec4(col*1.6,.8); return; }
       if(r>1.||a>arc) discard;
       bool rim=r>1.-max(.045,1.5*fwidth(r)) || (arc<3. && (arc-a)*r<.03);
-      gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.5:.16));`)
+      gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.66:.24));`)
     this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x, x=abs(vUv.x*2.-1.), along=1.-vUv.y;
       // A charge fills its lane like any other danger area, with arrows running ahead of it. A line of aim only narrows.
       if(vI.y>.5){ float edge=max(.05,2.*fwidth(vUv.x)); bool rim=x>1.-edge||along>1.-edge*.25;
         bool arrow=fract(along*vI.z*.55+x*.45-uTime*2.2)<.3;
-        gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(along<p?.5:.14)+(arrow?.2:0.)); return; }
+        gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(along<p?.66:.22)+(arrow?.2:0.)); return; }
       if(x>.9-.55*p) discard;
       gl_FragColor=vec4(col*1.5, vUv.y*(.25+.6*p)*step(.35,fract((1.-vUv.y)*9.-uTime*3.)));`)
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {

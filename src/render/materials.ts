@@ -97,6 +97,9 @@ export function toon(o: Opts = {}, uniforms: Record<string, THREE.IUniform> = {}
 export const neon = (color: THREE.ColorRepresentation, power = 2.4) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) })
 
+/** Every attack warning in every world. Nothing else may glow this colour, or it stops meaning danger. */
+export const DANGER = '#ff1f2e'
+
 /** Alpha-blended shader surface lying on the floor, for warnings. */
 export function decal(fragment: string, uniforms: Record<string, THREE.IUniform>) {
   const m = additive(fragment, uniforms)

@@ -50,7 +50,7 @@ One hero can draw on every kind of fighting. What you carry decides which kinds 
 | Edge | A catalyst or a gun | **Infuse**, the next chain carries your off-hand's element. **Recall**, step back to where you stood and strike everything between. |
 
 - So the choice of off-hand also chooses a school: weapon and gun, or weapon and magic. Edge gear rewards switching between blow and cast, whichever you carry.
-- Attack warnings always read above the player's own effects.
+- Attack warnings always read above the player's own effects. They are red in every world, and no gear, skill or enemy light may glow that red.
 
 ## Death and saving
 
