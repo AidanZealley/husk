@@ -91,7 +91,7 @@ const name = text(80)
 
 const loadout = shape<Loadout>({ weapon: key(WEAPONS), gun: key(GUNS), signature: key(SIGNATURES) })
 /** No gear does more than this, so whoever says so is making it up. */
-const strength = shape<Strength>({ taken: num(0.0005, 1), weapon: num(1, 20), gun: num(1, 20), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
+const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000), gun: num(1, 1000), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
 
 const heroAction = kinds<HeroAction>({
   free: shape({}),

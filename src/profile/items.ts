@@ -57,7 +57,7 @@ export const heldFor = (item: Item) => (placeOf(item) === 'weapon' ? SIGNATURES[
 /** Every number that says what gear is worth. */
 const NUMBERS = {
   /** How many tempers higher each tier starts than the one before it. */
-  tier: 3,
+  tier: 4,
   /** Every so much armour halves how hard blows hurt. */
   halved: 15,
   /** What a piece still adds when there is a better one for the same place. */
