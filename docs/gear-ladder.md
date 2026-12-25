@@ -34,7 +34,7 @@ There are no classes. Any piece can be worn by anyone, and mixing is allowed.
 
 A tier belongs to a stretch of the dive. Its sets drop there, and wearing them is what makes the next stretch survivable. There are no character levels.
 
-**You find a set before you can wear it.** Each tier asks for a certain **might**, and pieces often drop a tier early, so the next set sits in your armoury where you can look at it and want it. Might comes from the gear you own and how far you have tempered it. It only ever goes up, so nothing you earn is lost, and putting on a set you have been carrying is a moment the game should celebrate.
+**A set belongs to a region, and is found nowhere else.** You make it good enough to beat the region's boss, which opens the next region and its set. This replaces the idea of might and of finding sets a tier early (Aidan, 2026-12-25). How it works is in [upgrades.md](upgrades.md).
 
 **You see the high sets long before you own them.** Husk is played alone, so the world has to do what other players did: rival delvers in top-tier gear who appear briefly in the depths, statues and murals of finished sets in the hub, and the armoury's empty places.
 

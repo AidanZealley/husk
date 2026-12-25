@@ -1,6 +1,6 @@
-// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [dial=0..10] [slider=value ...]
+// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [only=...] [drawn] [dial=0..10] [slider=value ...]
 // Bots play it up to the boss, a zone from a seed each time, or the one drawn by hand with `drawn`: `mash` walks at whoever is nearest and only ever attacks, and `careful` dodges nine warnings in ten.
-// Each plays the Crypt in nothing, and in its whole set, sword and gun at temper 1 and at 3. Then the second region in what beat the Crypt, and in its own set at temper 1. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first.
+// Each plays the Crypt in nothing, and in its whole set, sword and gun at temper 1 and at 3. Then the second region in what beat the Crypt, and in its own set at temper 1. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first, and `only="new+set 3"` some of them.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { equipped, newProfile } from '../src/profile/profile.ts'
@@ -25,7 +25,8 @@ if (isMainThread) {
   const id = args.includes('drawn') ? 'zone' : 'delve'
   // A few dives at a time, so that no worker is left with a long row while the others are done.
   const SHARE = 4
-  const rows = Object.keys(GEAR).filter((g) => !args.includes('new') || g === 'new').flatMap((gear) => ['mash', 'careful'].map((who) => ({ gear, who, all: [] })))
+  const only = args.find((a) => a.startsWith('only='))?.slice(5).split('+')
+  const rows = Object.keys(GEAR).filter((g) => (only ? only.includes(g) : !args.includes('new') || g === 'new')).flatMap((gear) => ['mash', 'careful'].map((who) => ({ gear, who, all: [] })))
   const jobs = rows.flatMap((row) => Array.from({ length: Math.ceil(dives / SHARE) }, (_, i) => ({ row, id, dial, more, gear: row.gear, who: row.who, from: i * SHARE, to: Math.min(dives, (i + 1) * SHARE) })))
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {

@@ -186,10 +186,10 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 #tabs em { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; background: var(--found) }
 #side { grid-area: 2 / 2 / 4 / 3; display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--panel); scrollbar-color: var(--line) transparent }
 #side > * { flex: none }
-.might p { color: var(--dim) }
-.might strong { margin-right: 10px; font-weight: 400; font-size: 28px; color: var(--ink) }
-.might > div { height: 12px; margin: 2px 0 6px; background: var(--night) }
-.might > div b { display: block; height: 100%; width: calc(var(--full) * 100%); background: var(--gold); box-shadow: inset 0 -4px #0004 }
+.readiness p { color: var(--dim) }
+.readiness strong { margin-right: 10px; font-weight: 400; font-size: 28px; color: var(--ink) }
+.readiness > div { height: 12px; margin: 2px 0 6px; background: var(--night) }
+.readiness > div b { display: block; height: 100%; width: calc(var(--full) * 100%); background: var(--gold); box-shadow: inset 0 -4px #0004 }
 .set { min-height: 122px }
 .set h2, .details h2 { font-size: 34px; line-height: 1; color: var(--ink) }
 .set h2 small { font-size: 22px }
@@ -236,7 +236,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   #tabs { gap: 3px; padding: 6px 8px }
   #bag #tabs .tile { --size: 40px; flex: 1; width: auto; min-width: 0; height: 46px } #tabs .tile:last-child { margin-left: 5px }
   #side { grid-area: 4 / 1; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); gap: 10px }
-  .might strong { font-size: 24px } .might > div { height: 8px } .might p { font-size: 20px }
+  .readiness strong { font-size: 24px } .readiness > div { height: 8px } .readiness p { font-size: 20px }
   .set { min-height: 0; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-content: start } .set h2 { font-size: 28px } .set > * { grid-column: 1 }
   .set .choice { grid-area: 1 / 2 / 3 / 3; flex-direction: column; margin: 0 } .set .choice button { padding: 4px 10px }
   .top { margin-bottom: 6px } .grid { grid-template-columns: repeat(6, 1fr) } #bag .grid .tile { --size: 48px; width: 100% } .grid .bare:nth-child(n + 7) { display: none }

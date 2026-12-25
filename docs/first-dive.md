@@ -8,14 +8,14 @@ The zone a player dives into is drawn from the seed now, with the same fights an
 
 | Where | Find |
 | --- | --- |
-| The first fight | A Hound piece, always |
-| In plain sight up the side passage | A copy of something from Leather, or of the first sword or pistol |
-| The big crowd | Hound's heavy sword or piercing gun |
-| The hard side | Two Hound pieces |
-| The safer side | Another copy |
-| The doorkeeper | A Drake piece |
+| The first fight | A piece of the region's set, always |
+| In plain sight up the side passage | 10 ore |
+| The big crowd | The region's sword or gun |
+| The hard side | Another piece of the set |
+| The safer side | 10 ore |
+| The doorkeeper | A piece of the set |
 
-So a whole zone gives seven finds, and going straight down gives three or four. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore and cores come on top of these, from every camp ([upgrades.md](upgrades.md)). A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
+Which set that is depends on the region ([upgrades.md](upgrades.md)). So a whole zone gives four pieces of gear, three without the boss. They are dealt from the dive's seed, and no two in one dive are the same thing. Ore and cores come on top of these, from every camp ([upgrades.md](upgrades.md)). A find drops where the last enemy of its fight fell, waits three seconds once the way out is open, and then comes to the hero.
 
 ## Challenge dungeons
 
@@ -102,7 +102,7 @@ The aim is one complete ten-minute dive that shows the whole loop: fight, find, 
 
 ## What it plays like
 
-You start at the surface in **Leather**, with a plain sword and an old pistol.
+You start at the surface with a plain sword, an old pistol and no armour.
 
 | Room | What happens | What you find |
 | --- | --- | --- |

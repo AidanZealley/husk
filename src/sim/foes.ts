@@ -104,7 +104,7 @@ export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) =>
  * How much harder the Doorkeeper hits than the numbers below say on their own. The whole region is spent getting ready for it: this and its health are what
  * make it hopeless without armour, and fair in a whole set at the temper `regions.ts` asks for. Judge both by `pnpm pace boss`.
  */
-const HEAVY = 2.8
+const HEAVY = 3.3
 /** The Doorkeeper between attacks. Nothing pushes it, so nothing knocks its door aside either. */
 export const BOSS: FoeSpec = {
   ...HUSK, hp: 320, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5,

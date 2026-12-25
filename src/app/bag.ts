@@ -190,8 +190,8 @@ export class Bag {
     const total = armour(p)
     const worn = el('p', { textContent: total ? `Armour ${Number(total.toFixed(1))}. Blows hurt ${percent(1 - takenWith(total))} less.` : 'No armour yet. Blows hurt in full.' })
     const boss = readyFor(p, p.open.at(-1)!, this.tune())
-    if (!boss) return el('div', { className: 'might' }, worn)
-    const bar = el('div', { className: 'might' },
+    if (!boss) return el('div', { className: 'readiness' }, worn)
+    const bar = el('div', { className: 'readiness' },
       el('p', {}, el('strong', { textContent: `${boss.next ? 'Not ready' : 'Ready'} for ${boss.boss}` })),
       el('div', {}, el('b')),
       el('p', { textContent: `${warningOf(boss)}${boss.next ? ` ${boss.next}.` : ''}` }), worn)
