@@ -7,6 +7,8 @@ import { cinder } from './cinder'
 import { body } from './body'
 import { drake } from './drake'
 import { hound } from './hound'
+import { thorn } from './thorn'
+import { kestrel } from './kestrel'
 import { leather } from './leather'
 import { fathom } from './fathom'
 import { nul } from './null'
@@ -23,7 +25,7 @@ export * from './kit'
 export * from './look'
 
 /** Every built set. A new one goes here and in the lists in `catalogue.ts`, and then the bag and the gallery offer it. */
-const MODELS = { bare, leather, hound, drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Record<KnightId, KnightSet> & Record<Worn, GearSet>
+const MODELS = { bare, thorn, kestrel, leather, hound, drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Record<KnightId, KnightSet> & Record<Worn, GearSet>
 export const modelOf = (id: Worn): GearSet => MODELS[id]
 export const glowOf = (id: Worn) => MODELS[id].colors.glow
 /** The light a set gives off from the fourth temper on. */

@@ -1,9 +1,9 @@
 import '@fontsource/jersey-10/latin.css'
-import { isItem, isMaterial, type Item, type Material, MATERIALS } from '../profile/items'
-import { equipped, everything, type Find, gainOf, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
+import { piecesOf, isItem, isMaterial, type Item, type Material, MATERIALS } from '../profile/items'
+import { equipped, everything, having, type Find, gainOf, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
-import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render/gear'
+import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
 import { motion } from '../render/motions'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { type Kit, Stage } from '../render/stage'
@@ -123,7 +123,7 @@ function record(e: ProfileEvent) {
 function offer() {
   const { dive, bag: loose } = profile()
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
-  const keeping = !save ? '' : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
+  const keeping = !save ? '' : practice ? `Practising in ${entry(practice).name}. Nothing is saved.` : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping, purse(profile()))
 }
 
@@ -445,7 +445,9 @@ const showroom = LEVELS.find((level) => query.get('everything') === String(level
 const bossFirst = query.has('boss')
 /** And as good as straight to its second stage, from `?boss=2`. */
 const halfway = query.get('boss') === '2'
-const apart = showroom ? everything(showroom) : bossFirst ? madeFor(FIRST_REGION) : null
+// Try a single suit with the starting weapons and no other armour contributing to defence.
+const practice = KNIGHTS.find((id) => query.get('practice') === id)
+const apart = practice ? having(piecesOf(practice), 1) : showroom ? everything(showroom) : bossFirst ? madeFor(FIRST_REGION) : null
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
 /** The dive in the save, before it is known whether it can go on. */
 let left: Route | null = null

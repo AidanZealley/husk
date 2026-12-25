@@ -36,7 +36,7 @@ const ROWS: Frame[] = [
  * How the hero is built, in heads tall. This is the `build` setting, which Aidan is choosing with a slider. Once they have, make that
  * one row the table, and remove `frameOf`, the setting, and `buildSlider` in `page.ts`.
  */
-export const BUILD = { base: 6.24, tallest: 7.5, stockiest: 6, step: .02 }
+export const BUILD = { base: 7.2, tallest: 7.5, stockiest: 6, step: .02 }
 
 /** The length of the forearm that is arm. The rest is the fist. */
 const WRIST = FORE - 0.06

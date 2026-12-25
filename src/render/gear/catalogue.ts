@@ -55,6 +55,8 @@ export const CATALOGUE = {
 
   /** Its place on the ladder went to Hound. */
   bellows: { ...iron(2, 'Bellows', 'Shoulders ribbed like a forge bellows, glowing between the ribs as they breathe.', { draft: true }), rung: null },
+  thorn: { ...earlier('Thorn', 'Silver plate with a swept crest, crossed leather straps and a double horn.'), noCloak: true },
+  kestrel: { ...earlier('Kestrel', 'Gold blades rise from the shoulders above emerald inlays and split mail.'), noCloak: true },
   cinder: earlier('Cinder', 'A furnace knight with fire behind every grate.', own('cinder')),
   reliquary: earlier('Reliquary', 'A walking shrine of spires and cold blue light.', own('reliquary')),
   verdant: earlier('Verdant', 'Old armour the forest has taken back.', own('verdant')),
@@ -72,7 +74,7 @@ export const entry = (id: SetId): Entry => CATALOGUE[id]
  * The sets that have a model in `index.ts`, which the compiler holds to these lists. Knights are cut in five pieces and a cloak, and only
  * they can be found and owned. The others are from before the split: their chest covers everything below the neck.
  */
-export const KNIGHTS = ['leather', 'hound', 'drake', 'wyrm'] as const satisfies readonly SetId[]
+export const KNIGHTS = ['leather', 'hound', 'drake', 'wyrm', 'thorn', 'kestrel'] as const satisfies readonly SetId[]
 const EARLIER = ['bellows', 'stormglass', 'paradox', 'cinder', 'reliquary', 'verdant', 'null', 'vesper', 'fathom', 'warden', 'courier', 'pilgrim'] as const satisfies readonly SetId[]
 export type KnightId = (typeof KNIGHTS)[number]
 export type BuiltId = KnightId | (typeof EARLIER)[number]
