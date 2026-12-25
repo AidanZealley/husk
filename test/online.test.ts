@@ -6,6 +6,7 @@ import { type Input, isOver, join, type Run } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { AHEAD, QUIET, Session } from '../src/net/session.ts'
 import { pack, packNow, PRESSES, readSay, revive, type Say, sent, truthOf, unpack, type World } from '../src/net/wire.ts'
+import { equipped, everything, newProfile } from '../src/profile/profile.ts'
 import { equip, lead, type Line, otherwise, Page, playerOf, TUNE, two } from './two.ts'
 
 const GOOD: Line = { trip: 60, jitter: 5, loss: 0 }
@@ -241,7 +242,7 @@ test('wire: nothing is lost on the way, and a run goes on from it as it would ha
 
 test('wire: every run and event the game makes can be read', () => {
   // Bosses and dungeons too, which the fights above never reach.
-  for (const dive of [begin('rooms', 1, SAFE), atBoss('zone', 2, SAFE), atBoss('delve', 3, SAFE)]) {
+  for (const dive of [begin('rooms', 1, SAFE), begin('delve', 4, SAFE, 'low', 'second'), atBoss('zone', 2, SAFE), atBoss('delve', 3, SAFE)]) {
     const { seed } = dive
     const run = join(enter(dive, SAFE, equip), SAFE, equip)
     const [p, q] = [makeBot(seed, 0.9), playerOf(1, seed)]
@@ -256,6 +257,14 @@ test('wire: every run and event the game makes can be read', () => {
   }
 })
 messages.sample = messages().findLast((s) => s.world?.run.foes.length)
+
+test('wire: whatever anyone can own can be said, from nothing on to everything there is', () => {
+  for (const owned of [newProfile(), everything(1), everything(5)]) {
+    const { look, arms, strength } = equipped(owned)
+    const say = sent({ ...messages.sample!, kit: { look, arms }, strength })
+    assert.deepEqual(readSay(say), say)
+  }
+})
 
 test('wire: anything that is not as it should be is refused', async () => {
   const good = readSay(sent(messages.sample!))

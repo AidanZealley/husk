@@ -18,7 +18,7 @@ Every region has a meeting place of its own, right beside its delve. You wake th
 | Crypt | A few tents and a fire outside the gate |
 | The next ones, from Wilds and Reliquary | Something larger each time, up to a city |
 
-- **Might opens the road to the next region.** Might never falls, because nothing owned is ever lost. It never limits what can be worn.
+- **Beating a region opens the next one**, and the camp gets a gate to it ([upgrades.md](upgrades.md)). Each gate names its region and says how ready you are for its boss.
 - You can always travel back. A region's sets are found there and with its trader, so old regions stay useful.
 
 ## Who is there
@@ -33,10 +33,10 @@ Later, people rescued on delves can join the camp.
 
 ## Trading
 
-- The trader takes ore and cores. A spare copy, one past temper 3, is worth 10 ore, the same as melting it, so there is one rule for spares and not two.
+- The trader takes ore and cores. A spare copy, one past temper 2, is worth 10 ore, the same as melting it, so there is one rule for spares and not two.
 - The last copy of anything can't be given away. The trader never sees it.
-- The third offer turns one material into the other: 40 ore for a core, or a core for 25 ore, so going round always loses. A sealed find comes at temper 2.
-- First guesses: a set piece for 60 ore and a core, a sealed find for 40 ore. Buying competes with tempering, so check the pace again once both exist.
+- The third offer turns one material into the other: 40 ore for a core, or a core for 25 ore, so going round always loses. A sealed find comes at temper 3.
+- First guesses: a set piece for 60 ore and a core, a sealed find for 80 ore. Buying competes with tempering, so check the pace again once both exist.
 
 ## Never a chore
 

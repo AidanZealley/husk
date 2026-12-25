@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { read } from '../src/app/save.ts'
-import { apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { equipped, apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { madeFor } from '../src/profile/ready.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, type Dive, enter, findsOf, isDive, isMortal, mark, onward } from '../src/sim/dive.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
@@ -55,11 +56,11 @@ function conquer(dive: Dive) {
 
 test('the same seed always gives the same prize, of the class its entrance shows', () => {
   for (const grade of GRADES) {
-    const { trove, stuff, temper: [least, most] } = DUNGEONS[grade]
+    const { stuff, temper: [least, most] } = DUNGEONS[grade]
     const seen = new Set<string>()
     let paid = 0
     for (let seed = 1; seed < 60; seed++) {
-      const of = (g = grade) => findsOf({ id: 'zone', seed, grade: g })
+      const of = (g = grade) => findsOf({ id: 'zone', region: 'crypt', seed, grade: g })
       const last = DEEP[grade].at(-1)!.id
       const [prize, ...more] = of()[last]
       assert.deepEqual([of(), more], [of(), []])
@@ -68,7 +69,7 @@ test('the same seed always gives the same prize, of the class its entrance shows
       assert.deepEqual(DEEP[grade].slice(0, -1).flatMap((a) => of()[a.id]), [])
       assert.deepEqual(of().zone, of('low').zone, 'what lies above is the same whatever the grade')
       if (prize.n) { paid++; assert.deepEqual([prize.item, prize.n], [stuff!.item, stuff!.n]); continue }
-      assert.ok((TROVES[trove] as readonly string[]).includes(prize.item))
+      assert.ok((TROVES.leather as readonly string[]).includes(prize.item))
       assert.ok((prize.temper ?? 1) >= least && (prize.temper ?? 1) <= most)
       assert.ok(!of().zone.some((f) => f.item === prize.item), 'nothing the zone above has too')
       seen.add(`${prize.item} ${prize.temper ?? 1}`)
@@ -228,6 +229,7 @@ test('a dive out of a save has to fit the places there are', () => {
 
 /** A bot plays a whole dive with its dungeon through the profile, as the page does. With `closing`, the page is closed every so many seconds. */
 function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
+  const { strength } = equipped(madeFor('crypt', 4))
   let p: Profile = newProfile()
   const tell = (e: ProfileEvent) => { p = JSON.parse(JSON.stringify(apply(p, e))) }
   tell({ type: 'begin', dive: begin(id, seed, tune) })
@@ -239,7 +241,7 @@ function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
     if (places.at(-1) !== run.area.id) places.push(run.area.id)
     const bot = makeBot(seed, 0.9, { dare: true })
     while (!run.left && run.time < closing) {
-      step(run, [bot(run)], tune)
+      step(run, [{ ...bot(run), strength }], tune)
       run.heroes[0].hp = Math.max(60, run.heroes[0].hp)
       for (const e of run.events) if (e.type === 'find') tell({ type: 'find', find: { id: e.id, item: e.item as never, ...(e.temper && { temper: e.temper }), ...(e.n && { n: e.n }) } })
       assert.ok(run.time < 900, `${run.area.id} was never finished`)
@@ -252,7 +254,7 @@ function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
   assert.fail('the dive never ended')
 }
 test('a bot goes down, comes back up and brings everything home, however often the page is closed', () => {
-  const all = Object.values(findsOf({ id: 'zone', seed: 5, grade: 'low' })).flat().map((f) => f.id).sort()
+  const all = Object.values(findsOf({ id: 'zone', region: 'crypt', seed: 5, grade: 'low' })).flat().map((f) => f.id).sort()
   // Longer than the boss lasts, because a fight that is not over starts again.
   for (const { found, places, ore } of [journey(5), journey(5, 110)]) {
     assert.deepEqual(places, ['zone', 'low-1', 'low-2', 'low-3', 'zone'])

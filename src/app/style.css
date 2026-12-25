@@ -27,7 +27,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
-[hidden], .diving .place, .camping :is(#hp, #ammo), body:not(.camping) :is(#hud .purse, .in-camp) { display: none !important }
+[hidden], .diving .place, .camping :is(#hp, #ammo), body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
 .ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
@@ -37,7 +37,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 [data-mode=loading] #fade::after { content: 'Finding the way down'; font-size: 30px; color: var(--dim); animation: late 1s step-end }
 @keyframes late { from { opacity: 0 } }
 /* What a door or a marker says, pinned over it. */
-#signs p { position: fixed; left: 0; top: 0; width: max-content; max-width: 220px; padding: 2px 10px 4px; text-align: center; line-height: 1.05; background: #0b0814c8; pointer-events: none }
+#signs p { position: fixed; left: 0; top: 0; width: max-content; max-width: 220px; padding: 2px 10px 4px; text-align: center; line-height: 1.05; white-space: pre-line; background: #0b0814c8; pointer-events: none }
 #signs .shut { color: var(--dim) }
 #signs .find { color: var(--found) }
 
@@ -67,6 +67,12 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #pit button:disabled { color: var(--dim); cursor: default }
 #pit kbd { margin: 0; color: var(--gold) }
 /* Over the counter of whoever the hero stands by. */
+/* Before a boss's hall, low in the middle, clear of the hero. */
+#ahead { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(430px, calc(100vw - 24px)); display: grid; justify-items: center; gap: 4px; padding: 8px 14px 12px; text-align: center; line-height: 1.05; background: #0b0814e0; pointer-events: none }
+#ahead[hidden], body:not([data-mode=playing]) #ahead { display: none }
+#ahead strong { font-weight: 400; font-size: 28px; color: var(--ink) }
+#ahead p { color: var(--dim) }
+#ahead button { min-height: 44px; margin-top: 4px; pointer-events: auto; touch-action: manipulation }
 #talk { position: fixed; left: 0; top: 0; min-height: 48px; width: max-content; padding: 6px 18px 8px; font-size: 28px; background: var(--ember); color: #1b0d08; touch-action: manipulation }
 #talk kbd { margin: 0 10px 0 0; color: inherit }
 /* Below the hero, because the names of places come above. */
@@ -133,7 +139,9 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #update { position: fixed; right: 24px; bottom: 24px; padding: 6px 14px; background: var(--panel); color: var(--gold) }
 
 .panel { position: fixed; inset: 0 0 0 auto; width: min(560px, 100%); overflow-y: auto; padding: 24px; background: var(--panel) }
-.panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px }
+.panel header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px }
+.panel header .choice { flex-wrap: nowrap }
+.panel header .big { padding: 8px 16px; white-space: nowrap }
 .row { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 10px }
 #notes { margin: 22px 0 }
 #notes div { display: flex; gap: 14px; align-items: center }
@@ -185,10 +193,10 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 #tabs em { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; background: var(--found) }
 #side { grid-area: 2 / 2 / 4 / 3; display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--panel); scrollbar-color: var(--line) transparent }
 #side > * { flex: none }
-.might p { color: var(--dim) }
-.might strong { margin-right: 10px; font-weight: 400; font-size: 28px; color: var(--ink) }
-.might > div { height: 12px; margin: 2px 0 6px; background: var(--night) }
-.might > div b { display: block; height: 100%; width: calc(var(--full) * 100%); background: var(--gold); box-shadow: inset 0 -4px #0004 }
+.readiness p { color: var(--dim) }
+.readiness strong { margin-right: 10px; font-weight: 400; font-size: 28px; color: var(--ink) }
+.readiness > div { height: 12px; margin: 2px 0 6px; background: var(--night) }
+.readiness > div b { display: block; height: 100%; width: calc(var(--full) * 100%); background: var(--gold); box-shadow: inset 0 -4px #0004 }
 .set { min-height: 122px }
 .set h2, .details h2 { font-size: 34px; line-height: 1; color: var(--ink) }
 .set h2 small { font-size: 22px }
@@ -235,7 +243,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   #tabs { gap: 3px; padding: 6px 8px }
   #bag #tabs .tile { --size: 40px; flex: 1; width: auto; min-width: 0; height: 46px } #tabs .tile:last-child { margin-left: 5px }
   #side { grid-area: 4 / 1; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); gap: 10px }
-  .might strong { font-size: 24px } .might > div { height: 8px } .might p { font-size: 20px }
+  .readiness strong { font-size: 24px } .readiness > div { height: 8px } .readiness p { font-size: 20px }
   .set { min-height: 0; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-content: start } .set h2 { font-size: 28px } .set > * { grid-column: 1 }
   .set .choice { grid-area: 1 / 2 / 3 / 3; flex-direction: column; margin: 0 } .set .choice button { padding: 4px 10px }
   .top { margin-bottom: 6px } .grid { grid-template-columns: repeat(6, 1fr) } #bag .grid .tile { --size: 48px; width: 100% } .grid .bare:nth-child(n + 7) { display: none }

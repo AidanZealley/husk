@@ -55,7 +55,7 @@ What must always hold:
 
 1. Only `step` changes a run, on either page. A truth replaces one whole.
 2. The leader never waits for the network. The follower stops 0.6 seconds after the last truth it had.
-3. Nothing is won or lost because of a guess. The follower takes finds, new areas and endings only from the truth. How far a dive has got, which is kept for carrying on alone, may be a moment ahead.
+3. Nothing is won or lost because of a guess. The follower takes finds, new areas and endings only from the truth. How far a dive has got, which is kept for carrying on alone, may be a moment ahead. A region counts as beaten for the follower when they are on their way home, because the fall of the last enemy may only be a guess.
 4. Doing anything in a message twice is the same as doing it once.
 5. An event is shown once, when it is first guessed or, if it was not, when the truth has it.
 6. Nothing from the other side is used before it is checked: size, shape, known names, finite numbers in range. A message that fails is dropped whole.
@@ -66,8 +66,9 @@ What must always hold:
 - **The sliders are the leader's.** So are the grade and the seed.
 - **Pausing, the bag, another tab.** The game goes on, and the bot plays the hero meanwhile. With nobody at either seat it stands still. A page out of sight still leads: a worker keeps its time, because browsers stop a hidden page's own.
 - **The way on.** Either player walking through an open door takes both, as now. So does holding to go down.
+- **The region is the leader's** too, even one the friend has not opened. What is found there is theirs all the same.
 - **After a dive** each is on their own. Each has their own camp, and whoever made the link starts the next one, which brings the friend along.
-- **Leaving** closes the line. The other plays on with the bot. Both can carry the dive on alone later, like any dive.
+- **Leaving**, or going home early, closes the line. The other plays on with the bot. Both can carry the dive on alone later, like any dive.
 - **A second tab.** The save is already locked to one tab, so a second one waits. A newer connection for the same seat replaces the older, which is what makes a reload quick.
 - **Different builds** may not play together. The friend's page says to reload.
 

@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isItem, isMaterial, TEMPERS } from '../src/profile/items.ts'
 import { apply, equipped, isHaul, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { madeFor } from '../src/profile/ready.ts'
 import type { Wave } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, enter, findsOf, onward } from '../src/sim/dive.ts'
 import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe, hurtHero } from '../src/sim/harm.ts'
 import { TROVES } from '../src/sim/loot.ts'
+import { REGION_IDS, type RegionId, REGIONS } from '../src/sim/regions.ts'
 import { DEEP, type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
 import { spoilsOf, spoilsOn } from '../src/sim/spoils.ts'
 import type { Foe, Input, Run, RunEvent } from '../src/sim/run.ts'
@@ -20,9 +22,9 @@ import { defaultTune } from '../src/sim/tune.ts'
 const tune = defaultTune()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, full: 3, flash: 0, held: 0, quarry: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
-const items = (id: DiveId, seed: number) => placesOf({ id, seed, grade: 'low' }).above.flatMap((area) => findsOf({ id, seed, grade: 'low' })[area.id])
+const items = (id: DiveId, seed: number, region: RegionId = 'crypt') => placesOf({ id, seed, grade: 'low' }).above.flatMap((area) => findsOf({ id, region, seed, grade: 'low' })[area.id])
 /** Without the materials. */
-const gear = (id: DiveId, seed: number) => items(id, seed).filter((f) => !f.n)
+const gear = (id: DiveId, seed: number, region: RegionId = 'crypt') => items(id, seed, region).filter((f) => !f.n)
 type Found = Extract<RunEvent, { type: 'find' }>
 
 /** Plays on for a while, and gives back every pick-up. */
@@ -49,12 +51,14 @@ test('everything that can drop exists', () => {
 test('the same seed always gives the same finds, and one dive never gives the same thing twice', () => {
   for (const id of DIVES)
     for (let seed = 1; seed < 60; seed++) {
-      const all = gear(id, seed)
-      assert.deepEqual(gear(id, seed), all)
+      const region = REGION_IDS[seed % REGION_IDS.length], { set, arms } = REGIONS[region].troves
+      const all = gear(id, seed, region)
+      assert.deepEqual(gear(id, seed, region), all)
       assert.equal(new Set(all.map((f) => f.item)).size, all.length)
       assert.equal(new Set(all.map((f) => f.id)).size, all.length)
-      assert.ok(all[0].item.endsWith('/hound'), 'a piece of Hound first')
-      assert.equal(all.filter((f) => f.item.endsWith('/drake')).length, 1)
+      const own = [...TROVES[set], ...TROVES[arms]] as string[]
+      assert.ok(all.every((f) => own.includes(f.item)), 'only what belongs to its region')
+      assert.ok((TROVES[set] as readonly string[]).includes(all[0].item), 'a piece of its set first')
     }
   assert.ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => items('rooms', seed)[0].item)).size > 2, 'seeds differ')
 })
@@ -101,11 +105,11 @@ test('a find springs from the last to fall, and comes to a hero who is near', ()
   assert.equal(play(run, 2).length, 0, 'only once')
 })
 
-test('the first fight of every dive gives a Hound piece', () => {
+test('the first fight of every dive gives a piece of the set', () => {
   for (const id of DIVES) {
     const run = enter(begin(id, 5, tune), tune)
     const first = run.area.groups.reduce((a, g, i, all) => (dist(g.at, run.heroes[0]) < dist(all[a].at, run.heroes[0]) ? i : a), 0)
-    assert.match(run.finds[run.area.finds.findIndex((f) => f.after === first)].item, /hound$/)
+    assert.match(run.finds[run.area.finds.findIndex((f) => f.after === first)].item, /leather$/)
   }
 })
 
@@ -134,13 +138,14 @@ test('falling or leaving hands over what was won, and nothing else', () => {
 
 /** A bot plays a dive through the profile, as the game does. With `reload`, the tab is closed that many seconds into each area. `won` takes the ids of all that was not left with a camp still standing. */
 function journey(id: DiveId, seed: number, reload?: number, won: string[] = []) {
+  // Nobody gets past the Doorkeeper in nothing.
+  const { strength } = equipped(madeFor('crypt', 4))
   let p = newProfile()
   const tell = (e: ProfileEvent) => { p = JSON.parse(JSON.stringify(apply(p, e))) as Profile }
   tell({ type: 'begin', dive: begin(id, seed, tune) })
   while (p.dive) {
     let left = reload
     for (let playing = true; playing;) {
-      const { strength } = equipped(p)
       const run = enter(p.dive!.at, tune, undefined, p.dive!.found)
       const bot = makeBot(seed, 0.9)
       for (let i = 0; i < (15 * 60) / STEP && !run.left; i++) {
@@ -169,7 +174,7 @@ for (const id of DIVES)
     if (id === 'zone') assert.equal(passed.length, all.length)
     const sorted = (finds: readonly { id: string }[]) => finds.map((f) => f.id).sort()
     assert.deepEqual(sorted(p.bag), sorted(passed))
-    assert.ok(p.bag.length >= 4)
+    assert.ok(p.bag.length >= 3)
     for (const f of p.bag) assert.equal(f.item, all.find((o) => o.id === f.id)!.item)
     const again = journey(id, 4, id === 'rooms' ? 30 : 150)
     assert.equal(new Set(again.bag.map((f) => f.id)).size, again.bag.length, 'nothing twice')

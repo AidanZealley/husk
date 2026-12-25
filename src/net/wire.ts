@@ -6,6 +6,7 @@ import type { Dive, Kept, Spot, Where } from '../sim/dive.ts'
 import { GRADES } from '../sim/dungeon.ts'
 import { ATTACKS, FOES } from '../sim/foes.ts'
 import { DIVES } from '../sim/places.ts'
+import { REGIONS } from '../sim/regions.ts'
 import type { Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, LyingFind, Orb, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
 import type { Strength } from '../sim/strength.ts'
 import { type Tune, type TuneKey, TUNING } from '../sim/tune.ts'
@@ -90,7 +91,7 @@ const name = text(80)
 
 const loadout = shape<Loadout>({ weapon: key(WEAPONS), gun: key(GUNS), signature: key(SIGNATURES) })
 /** No gear does more than this, so whoever says so is making it up. */
-const strength = shape<Strength>({ taken: num(0.05, 1), weapon: num(1, 20), gun: num(1, 20), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
+const strength = shape<Strength>({ taken: num(0.0005, 1), weapon: num(1, 20), gun: num(1, 20), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
 
 const heroAction = kinds<HeroAction>({
   free: shape({}),
@@ -143,7 +144,7 @@ const find = shape<LyingFind>({
 const pit = shape<Pit>({ grade: one(...GRADES), stuff: flag, now: kinds<Pit['now']>({ open: shape({ held: time }), spent: shape({}) }) })
 const fight = shape<Fight>({ heroes: list(shape({ ...at, hp: num(-1e6, 1e6), ammo: amount }), 2), from: whole, falls: nth })
 const truth = shape<Truth>({
-  seed, rng: seed, time, groups: list(group, 200), fight: nil(fight), pit: nil(pit), left: (v) => (v === 'down' || v === null ? v : nth(v)), kills: nth, lives: int(-1, 99), nextId: whole,
+  seed, harder: shape({ damage: num(0, 10), health: num(0, 10) }), rng: seed, time, groups: list(group, 200), fight: nil(fight), pit: nil(pit), left: (v) => (v === 'down' || v === null ? v : nth(v)), kills: nth, lives: int(-1, 99), nextId: whole,
   heroes: list(hero, 2), foes: list(foe, 600), shots: list(shot, 400), strikes: list(strike, 40), shocks: list(shock, 60), orbs: list(orb, 400), finds: list(find, 300),
 })
 
@@ -181,7 +182,7 @@ const kept = shape<Kept>({ at: vec, clear: list(nth, 200), orbs: list(shape({ ..
 const spot = { path: list(name, 40), kept: nil(kept) }
 /** Only its shape. Whether there is such a place takes drawing it, and then `isDive` can tell. */
 const dive = shape<Dive>({
-  id: one(...DIVES), seed, grade: one(...GRADES), hp: amount, ammo: amount, time, kills: nth,
+  id: one(...DIVES), region: key(REGIONS), seed, grade: one(...GRADES), hp: amount, ammo: amount, time, kills: nth,
   where: kinds<Where>({ delve: shape(spot), dungeon: shape({ ...spot, above: shape<Spot>(spot) }) }),
 })
 /** Within what the sliders allow, doubled for two. */
@@ -190,8 +191,8 @@ const tune = shape<Tune>(Object.fromEntries(Object.values(TUNING).flatMap((g) =>
 // ------------------------------------------------------------------ the whole
 
 const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, hold: may(flag), shoot: flag, dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
-const built = one(...BUILT)
-const knight = one(...KNIGHTS)
+const built = one(...BUILT, 'bare')
+const knight = one(...KNIGHTS, 'bare')
 const kit = shape<Kit>({
   look: shape<Look>({ helm: built, chest: built, cloak: built, gloves: knight, legs: knight, boots: knight, level: one(...LEVELS) }),
   arms: shape<Arms>({ weapon: key(ARSENAL.weapon), gun: key(ARSENAL.gun) }),

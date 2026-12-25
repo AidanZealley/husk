@@ -2,7 +2,7 @@
 // `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
 // `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
-// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner.
+// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot everyone else.
 // `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
@@ -13,7 +13,8 @@ import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { atBoss, beforeBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
-import { equipped, everything, newProfile } from '../src/profile/profile.ts'
+import { equipped, newProfile } from '../src/profile/profile.ts'
+import { madeFor } from '../src/profile/ready.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { ATTACKS, healthOf, isBoss } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
@@ -100,7 +101,7 @@ else {
   const { id, direct, bot: who, from, to } = workerData
   const tune = defaultTune()
   // What a new player starts with, and nothing found on the way, so this is a dive at its hardest.
-  const { strength } = equipped(newProfile())
+  const { strength } = equipped(madeFor('crypt'))
   const out = []
   for (let i = from; i < to; i++) {
     if (id === 'dungeon') { out.push(dare(100 + i)); continue }
@@ -193,7 +194,7 @@ function circler(armed) {
 /** One dive with a partner, until it is home or lost. */
 function beside({ seed, bot: who, skill }) {
   const tune = together(defaultTune())
-  const strength = equipped(newProfile()).strength
+  const strength = equipped(madeFor('crypt')).strength
   const run = join(enter(begin(OVER, seed, tune), tune), tune, undefined, { gathers: false })
   const inputs = [makeBot(seed, BOTS[who]), makePartner(seed, () => skill)]
   const r = { kills: [0, 0], downs: [0, 0], deaths: [0, 0], saves: [[], []], waits: [], apart: 0, most: 0, turns: 0, chased: 0, both: [0, 0] }
@@ -260,9 +261,9 @@ function left({ seed, skill, elites }) {
   return tries
 }
 
-/** What someone might own when they get there: nothing found yet, or everything there is, at temper 1 and at temper 5. */
+/** What someone might own when they get there: nothing found yet, or the region's whole set, sword and gun, all at one temper. */
 function gearOf(name) {
-  return equipped({ new: newProfile, 'all 1': () => everything(1), 'all 5': () => everything(5) }[name]()).strength
+  return equipped(name === 'bare' ? newProfile() : madeFor('crypt', Number(name.at(-1)))).strength
 }
 
 /** Walks up to the boss and holds the button down. It never dodges, never steps back and never looks for an orb. */
@@ -312,11 +313,11 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 /** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const kinds = [
-    ...['new', 'all 1', 'all 5'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } })),
-    { gear: 'all 1', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval' } }, { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line' } },
-    { gear: 'all 1', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } },
-    { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' }, skill: 0.55 },
-  ].filter((k, i) => !words.includes('quick') || i < 3).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot })))
+    ...['bare', 'set 1', 'set 2', 'set 3', 'set 4'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } })),
+    { gear: 'set 3', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval' } }, { gear: 'set 3', place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line' } },
+    { gear: 'set 3', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } },
+    { gear: 'set 3', place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' }, skill: 0.55 },
+  ].filter((k, i) => !words.includes('quick') || i < 5).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot }) => !Object.keys(BOTS).some((b) => words.includes(b)) || words.includes(bot))
   const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
   for (const [row, k] of kinds.entries()) {

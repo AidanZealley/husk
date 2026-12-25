@@ -135,6 +135,8 @@ async function wholeDive() {
   ok('both were given the same finds', now[0].taken > 0 && now[0].taken === now[1].taken, `${now.map((s) => s.taken)}`)
   const bags = await Promise.all([a, b].map((p) => p.evaluate(() => { const { bag, ore } = husk.save().profile; return JSON.stringify([bag.map((f) => f.id), ore]) })))
   ok('and have them in their own profile', bags[0] === bags[1] && bags[0].length > 10, bags[0].slice(0, 90))
+  const open = await Promise.all([a, b].map((p) => p.evaluate(() => husk.save().profile.open.join('+'))))
+  ok('beating the region opens the next one for both', end && end[0].mode === 'done' && open.every((o) => o === 'crypt+second'), `${open}`)
 
   // The leader starts another, and the friend is brought along. Then the leader leaves, and the friend plays on.
   await a.evaluate(() => document.querySelector('#done .again, #dead .again').click())

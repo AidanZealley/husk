@@ -31,7 +31,7 @@ export const ROOMS: Area[] = [
 ##############`, {
     groups: { 1: { waves: all('way in') } },
     exits: { A: { to: 'first-crowd', sign: 'Onward' } },
-    finds: { F: { holds: ['hound'], after: '1' } },
+    finds: { F: { holds: ['set'], after: '1' } },
   }),
   draw('first-crowd', 'First crowd', `
 ###################
@@ -55,7 +55,7 @@ export const ROOMS: Area[] = [
 ###################`, {
     groups: { 1: { waves: all('first crowd'), room: 8 } },
     exits: { A: { to: 'two-doors', sign: 'Onward' } },
-    finds: { F: { holds: ['houndArms'], after: '1' } },
+    finds: { F: { holds: ['arms'], after: '1' } },
   }),
   draw('two-doors', 'Two doors', `
 ################
@@ -75,8 +75,8 @@ export const ROOMS: Area[] = [
 ################`, {
     groups: { 1: { waves: all('two ways'), room: 6 } },
     exits: {
-      A: { to: 'quiet-room', sign: 'Safer. A copy of your first gear' },
-      B: { to: 'hard-room', sign: 'Harder: an elite and its crowd. Two pieces of Hound' },
+      A: { to: 'quiet-room', sign: 'Safer. A pile of ore' },
+      B: { to: 'hard-room', sign: 'Harder: an elite and its crowd. A piece of armour' },
     },
   }),
   draw('quiet-room', 'The quiet room', `
@@ -94,7 +94,7 @@ export const ROOMS: Area[] = [
 ###############`, {
     groups: { 1: { waves: all('safer') } },
     exits: { A: { to: 'doorkeeper', sign: 'The doorkeeper' } },
-    finds: { F: { holds: ['first'], after: '1' } },
+    finds: { F: { holds: ['ore'], after: '1' } },
   }),
   draw('hard-room', 'The hard room', `
 ##################
@@ -115,7 +115,7 @@ export const ROOMS: Area[] = [
 ##################`, {
     groups: { 1: { waves: all('harder'), room: 7 } },
     exits: { A: { to: 'doorkeeper', sign: 'The doorkeeper' } },
-    finds: { F: { holds: ['hound', 'hound'], after: '1' } },
+    finds: { F: { holds: ['set'], after: '1' } },
   }),
   draw('doorkeeper', 'The doorkeeper', `
 ##################
@@ -137,7 +137,7 @@ export const ROOMS: Area[] = [
 ##################`, {
     groups: { K: { waves: KEEPER, room: 1, after: 'C' }, C: { waves: all('doorkeeper'), room: 7 } },
     exits: { X: { to: null, sign: 'The way down' } },
-    finds: { F: { holds: ['drake'], after: 'K' } },
+    finds: { F: { holds: ['set'], after: 'K' } },
   }),
 ]
 
@@ -152,7 +152,7 @@ export const IN_ZONES: Marks = {
   exits: { X: { to: null, sign: 'The way down', needs: ['J', 't'] } },
   finds: {
     // The first fight gives the first piece. The one lying in plain sight up the side passage is there for looking around.
-    E: { holds: ['hound'], after: 'a' }, F: { holds: ['first'] }, G: { holds: ['houndArms'], after: 'd' }, H: { holds: ['hound', 'hound'], after: 'p' }, I: { holds: ['first'], after: 's' }, D: { holds: ['drake'], after: 'J' },
+    E: { holds: ['set'], after: 'a' }, F: { holds: ['ore'] }, G: { holds: ['arms'], after: 'd' }, H: { holds: ['set'], after: 'p' }, I: { holds: ['ore'], after: 's' }, D: { holds: ['set'], after: 'J' },
   },
 }
 
@@ -222,7 +222,7 @@ export const ZONE: Area = zone('zone', 'The open zone', `
 const DEPTHS: Kind[] = ['ossuary', 'flooded', 'engine']
 /** The rooms of a dungeon, from an area for each and who is in it. */
 const dungeon = (grade: Grade, id: string, rooms: { room: Area; waves: Wave[] }[], kinds: Kind[]): Area[] => rooms.map(({ room, waves }, i) => {
-  const { trove, temper } = DUNGEONS[grade]
+  const { temper } = DUNGEONS[grade]
   const last = i === rooms.length - 1
   const { at } = room.groups[0]
   return {
@@ -232,7 +232,7 @@ const dungeon = (grade: Grade, id: string, rooms: { room: Area; waves: Wave[] }[
     orbs: [],
     groups: [{ ...room.groups[0], waves }],
     exits: [{ at: room.exits[0].at, to: last ? null : `${id}-${i + 2}`, sign: last ? 'Back up' : 'Deeper', needs: [0] }],
-    finds: last ? [{ trove, temper, at, after: 0, prize: true }] : [],
+    finds: last ? [{ hoard: 'set', temper, at, after: 0, prize: true }] : [],
   }
 })
 /** The dungeons drawn by hand, whose rooms borrow the layouts above. */
@@ -246,7 +246,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 2
+export const EDITION = 3
 const DELVE = `delve-${EDITION}`
 /** How often a zone is drawn again before the hand-drawn one has to do. None of the first 2,000 seeds needs more than 76. */
 export const TRIES = 300

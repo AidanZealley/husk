@@ -157,7 +157,8 @@ export class UI {
     document.body.classList.toggle('diving', !arena)
     document.body.classList.toggle('camping', isCamp(run.area))
     $('#stand').hidden = !canStand
-    $('#dead .over').hidden = $('#dead .to-camp').hidden = arena || canStand
+    $('#dead .to-camp').hidden = arena
+    $('#dead .over').hidden = arena || canStand
     $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
     $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
@@ -212,9 +213,17 @@ export class UI {
 
   /** What a dungeon was fought for, large and in the middle. */
   won(got: Loot | Stuff) {
+    if ('n' in got) this.card(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
+    else this.card(icon(got.find.item), el('strong', { textContent: nameOf(got.find.item) }), el('span', { textContent: `${kindOf(got.find.item)}. ${gained(got.gain)}` }))
+  }
+
+  /** A new region, said as large as what a dungeon was fought for. */
+  opened(beaten: string, next: string) {
+    this.card(el('strong', { textContent: `${next} is open` }), el('span', { textContent: `${beaten} is beaten. The camp has a new gate` }))
+  }
+  private card(...kids: Node[]) {
     const card = $('#won')
-    if ('n' in got) card.replaceChildren(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
-    else card.replaceChildren(icon(got.find.item), el('strong', { textContent: nameOf(got.find.item) }), el('span', { textContent: `${kindOf(got.find.item)}. ${gained(got.gain)}` }))
+    card.replaceChildren(...kids)
     card.getAnimations().forEach((a) => a.cancel())
     card.animate([{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'none' }], { duration: 4200, easing: 'ease-out' })
   }

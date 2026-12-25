@@ -1,8 +1,68 @@
 # Upgrades
 
-Status: Aidan agreed the pace on 2026-12-24. Steps 1 and 2 are built: ore, cores, hearts and every temper. Wings are not. Where it disagrees with [gear-ladder.md](gear-ladder.md), this is newer.
+Status: Aidan agreed the materials on 2026-12-24, and asked for progress by region on 2026-12-25. Both are built. Wings are not. Where it disagrees with [gear-ladder.md](gear-ladder.md), [camps.md](camps.md) or [PLAN.md](../PLAN.md), this is newer.
 
-The aim: a reason for one more dive, without a grind. Three materials, no recipes, and no failed upgrades.
+The aim: a reason for one more dive, without a grind. You make the set of the region you are in good enough to beat its boss, which opens the next region, which has the next set. Three materials, no recipes, and no failed upgrades.
+
+## Progress by region
+
+Problem class: progression gates. Pattern: **a table of content, and everything about the player worked out from what they own.** The gate is made of numbers: a boss hits as hard as its region's set, well tempered, is meant to take. No door asks for anything.
+
+| | The Crypt | The second region |
+| --- | --- | --- |
+| Set found there | Leather | Hound |
+| Weapon and gun found there | Copies of the Worn sword and Old pistol | Houndstooth and Long scent |
+| Opens | From the start | When the Crypt is beaten, which is when the Doorkeeper falls |
+
+- **A new character has the Worn sword, the Old pistol and no armour.** What shows in a bare place is the arming suit under every set.
+- **Only the region's own things turn up in it**, in finds, dungeons, sealed offers and with the trader. Drake and Wyrm are found nowhere yet. Whoever owns some keeps it.
+- **A region is beaten when its way home opens**, whoever stood in front of it. So a region needs no boss of its own for the next to open.
+
+### What gear is worth
+
+**Your best piece in each place protects you, and every 15 armour halves how hard you are hit.**
+
+- A piece has 1 armour for each temper. One of the next set starts 3 higher, so Hound at temper 1 is as good as Leather at 4.
+- Only the best owned in each place counts in full. Every other piece adds a tenth of its armour, so an old set is a small plus and never a free ride. What shows is still only looks.
+- A weapon does a quarter more damage for each temper, and one of the next set starts 3 tempers higher too. It counts while it is in hand.
+- Whole Leather takes off 21% at temper 1, half at 3 and 69% at 5.
+- The enemies of a deeper region multiply their damage and health (`foes` in `regions.ts`), so gear that made the last region easy only just does here.
+- **A whole set lends its gift by itself.** Someone with several whole sets can choose which.
+
+### How a boss asks for a set
+
+`boss.temper` in `regions.ts` says how far the region's set, sword and gun should be tempered. `HEAVY` and the health of `BOSS` in `foes.ts` make that true for the Doorkeeper. `pnpm pace boss quick` measures it, 64 fights each, with nobody standing up again:
+
+| Owned | Careful bot wins | Middling |
+| --- | --- | --- |
+| Nothing | 3% | 0% |
+| The whole set, sword and gun at 1 | 5% | 0% |
+| At 2 | 25% | 0% |
+| At 3 | 61% | 3% |
+| At 4 | 81% | 19% |
+
+The middling column is from a check with slightly weaker blows. A bot that only strikes never wins.
+
+`readyFor` in `src/profile/ready.ts` puts that into words: how many of its blows fell you, and what to do next. The gate at the camp, the bag and a sign before the boss's hall all say it, and all ask that one function. Whoever is not ready can still go in. Beside the sign, and in the pause menu, is **Go home**, which ends the dive with everything found on it. Without that, a dive that is only for gathering would have no end but a fall.
+
+### State
+
+| State | Only writer | Readers |
+| --- | --- | --- |
+| What a region is: name, world, how hard its enemies are, its troves, its boss, what opens it | Nobody. `REGIONS` in `src/sim/regions.ts` is a table | Everything below |
+| `dive.region`, where this dive is | `begin` in `dive.ts`, once | `placesOf`, `findsOf`, `enter`, the page |
+| `run.harder`, what multiplies its enemies | `enter`, once, from the table | `hurtHero`, `spawn` |
+| `profile.open`, the regions that can be gone to. It only grows | `apply`, on `beaten` | The camp's gates, the title |
+| `profile.stall.region`, whose wares the trader has | `apply`, together with the seed | `offersOf` |
+
+Worked out when asked, never stored: armour, what a weapon multiplies, whether a set is whole, which gift is in use, and how ready the player is for a region's boss (`readyFor`).
+
+Must always hold:
+
+1. No event closes a region or takes away anything owned. Starting over is not an event: `Save.startOver` sets the whole character aside and begins with a new one.
+2. A dive finds only things of its own region.
+3. Owning more never makes anyone weaker.
+4. The simulation never hears what is owned, only the multipliers.
 
 ## Materials
 
@@ -19,61 +79,53 @@ Six cores can always be made into one heart, so bad luck has an end. The button 
 | To reach | Look | Cost |
 | --- | --- | --- |
 | 2 | Polished | 10 ore, or a copy |
-| 3 | Shimmering | 20 ore, or a copy |
-| 4 | Glowing | 30 ore and 2 cores |
+| 3 | Shimmering | 40 ore |
+| 4 | Glowing | 60 ore and a core |
 | 5 | Exalted | 150 ore, 3 cores and a heart |
 
-- **Copies carry an item to 3.** That happens by itself when you keep one, as it does now. After that a copy melts into 10 ore. So the first two steps come from playing, and the glow has to be earned.
-- **An upgrade never fails.** It is done by the smith in camp ([camps.md](camps.md)), and in the bag until there is a camp. Luck belongs in dungeons and in making wings.
-- Costs are the same for every set at first. If higher sets come too quickly, raise their ore and nothing else.
-- **Temper 5 was agreed at 60 ore.** At that price bots had it after 6 to 8 dives and 4900 ore lay idle after 40, so it is 150 until Aidan has played it.
+- **Copies carry an item to 2.** That happens by itself when you keep one. After that a copy melts into 10 ore. In the Crypt, half of all finds are copies before long, so they pay for a good part of the third temper.
+- **An upgrade never fails.** Luck belongs in dungeons and in making wings.
+- Costs are the same for every set. If a region goes by too quickly, raise the ore for 3 and 4 and nothing else.
+- **The trader** sells a missing piece for 60 ore and a core, so bad luck with the last piece has an end. A sealed find is 80 ore and comes at temper 3.
 
 ## How long it takes
 
-A quick calculation, for ten-minute dives with one dungeon in each, entered every time, and no help from copies. A dive gives about 70 ore and 2 or 3 cores. The boss drops a heart one time in four. A low, middle or high dungeon is beaten 85, 70 or 50 times in 100, and pays in materials half the time.
+`pnpm climb` has bots begin with nothing, spend what they bring, and go on until Hound is whole. They go home before the boss until they are ready, and home again after falling to it three times. Minutes are for Aidan, taken as 1.9 times a bot's.
 
-| Goal | Half of players within | Nine in ten within |
+The middle one of twelve bots of each sort, with the quickest and the slowest:
+
+| Reacts to | Leather whole | All of it and the sword at 3 | Doorkeeper beaten | Hound whole | Fights lost to the Doorkeeper |
+| --- | --- | --- | --- | --- | --- |
+| 9 attacks in 10 | Dive 2 (2 to 4), 22 min | Dive 4 (3 to 4), 39 min | Dive 5 (4 to 5), 52 min | Dive 7 (6 to 9), 82 min | 9 of 21 |
+| 6 in 10 | Dive 2 (2 to 3), 22 min | Dive 3 (3 to 4), 32 min | Dive 8 (5 to 9), 107 min | Dive 11 (7 to 12), 127 min | 141 of 153 |
+| 1 in 4 | Dive 2 (2 to 3), 22 min | Dive 4 (3 to 4), 37 min | 1 of 12 within 16 dives | 1 of 12 | 421 of 422 |
+
+A dive brings about 110 to 140 ore, one core and three pieces, and takes 11 to 13 minutes. One in 12 to 35 ends with a fall in the low dungeon, and everything found on it is kept.
+
+- **Reacting to one attack in four hardly ever beats the Doorkeeper**, however far the gear goes. That is on purpose: mashing has to lose.
+- Whoever is not good enough at temper 3 has somewhere to go. Each thing at 4 raises the chance, and the cores for it come from elites and the trader.
+- A dive is longer than the 5 to 8 minutes asked for, because these bots clear every camp and go down into the dungeon each time. Going home early is always possible.
+
+How dangerous the camps are, up to the boss's hall, with one life (`pnpm survive`):
+
+| | Only strikes | Dodges nine in ten |
 | --- | --- | --- |
-| One weapon from 1 to 5 | 3 dives | 4 dives |
-| A whole set of six from 1 to 5 | 14 dives | 17 dives |
+| The Crypt, in nothing | 6% live | 69% |
+| The Crypt, whole Leather at 3 | About 98% | 100% |
+| The second region, in what beat the Crypt | None | 3 in 10 |
+| The second region, whole Hound at 1 | A third | 9 in 10 |
 
-These are guesses to start from. Real dives will change them.
-
-### What bots measured
-
-`pnpm income` plays 40 dives each for some players and spends what they bring. In a zone every camp leaves 3 ore and one more for each of its waves. A camp with an elite leaves a core, and the Doorkeeper a core and one time in four a heart. A partner changes nothing: all of it is the player's, and it is as much as alone. The bots go down whenever they pass a dungeon: a low one until all they wear is at 3, then a middle one, and a high one once it is at 4. They temper what they wear evenly, then everything else they own, because all of it counts.
-
-The middle one of six middling bots:
-
-| After | Ore brought | Cores | Hearts found | Things at 5 | Average temper worn | Ore left over |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 dive | 132 | 2 | 0 | 0 | 2.4 | 2 |
-| 5 dives | 540 | 12 | 2 | 0 | 3.5 | 10 |
-| 10 dives | 1000 | 26 | 5 | 1 | 4.1 | 390 |
-| 20 dives | 1920 | 46 | 12 | 8 | 5 | 740 |
-| 30 dives | 2840 | 66 | 21 | 12 | 5 | 1420 |
-| 40 dives | 3731 | 86 | 27 | 21 | 5 | 1370 |
-
-| | First temper 5 | All they wear at 5 | Everything they own at 5 |
-| --- | --- | --- | --- |
-| Middling | 11 dives (9 to 12) | 22 | 40 |
-| Careless | 9 dives (8 to 11) | 22 | More than 40 |
-| Middling, everything into the sword first | 3 dives (3 or 4) | 16 | 40 |
-| Careless, everything into the sword first | 3 dives (3 or 4) | 17 | More than 40 |
-
-- **Whoever saves up for one sword has it in 3 or 4 dives**, as the table above this one says. The hero's whole look only turns once the rest has caught up, because it is the average of all that shows.
-- **A dive that ends early always pays for one first upgrade.** The least that any fall brought was 17 ore, and a first upgrade is 10. Falling is no way to earn: in the low grade, with a core counted as the 25 ore the trader gives for it, a dive with a fall pays 22 ore a minute and one without 33, and two more pieces of gear. In the high grade it is 8 against 37.
-- Middling bots never fall and careless ones rarely do, except in the low dungeon in their first gear (32 times in 100). Aidan will fall more in the high one, so hearts will come more slowly than this.
+**So the Crypt's camps can be mashed once Leather is at 3.** That is what the tempering bought, and only the boss is left there by then. The next region takes it away again.
 
 ## What dungeons pay
 
-The sign at the entrance shows the kind of prize and the grade, never the prize.
+The sign at the entrance shows the kind of prize and the grade, never the prize. Gear is always of the region's own set.
 
 | Grade | Gear | Materials |
 | --- | --- | --- |
-| Low | A piece of a set found in this zone | 40 ore |
-| Middle | The same, already at temper 2 or 3 | 3 cores |
-| High | A piece of the next set up, or one of this zone's at temper 4 | A heart |
+| Low | A piece | 40 ore |
+| Middle | A piece at temper 2 or 3 | 3 cores |
+| High | A piece at temper 4 | A heart |
 
 ## Wings, later
 
