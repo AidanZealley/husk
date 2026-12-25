@@ -1,8 +1,7 @@
-import type { Moment } from '../../../render/crowd'
 import { specOf } from '../../../sim/foes.ts'
-import type { AttackId, Blow, CommonKind, FoeKind, RunEvent } from '../../../sim/run'
+import type { AttackId, Blow, CommonKind, FoeKind } from '../../../sim/run'
 import { type GunId, type Loadout, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
-import type { Fighter, Floor, Mix, Note } from '../style'
+import type { Fighter, Floor, Mix, Note, Part, Said, SignatureId } from '../style'
 
 /**
  * What the game is made of, in layers. One table says what each weapon adds to a blow, another what each material adds. Neither knows of
@@ -12,7 +11,7 @@ import type { Fighter, Floor, Mix, Note } from '../style'
  */
 
 /** `force` is how hard it strikes whatever it strikes: harder is louder and lower. A mortar has no edge, because it strikes with its blast. */
-type Arm = { force: number; edge?: Mix; weight?: Mix } & ({ /** The rush of a swing. All that a miss is. `back` and `leap` are for a weapon whose cut on the way back, or whose leap, has its own. */ air: Mix; back?: Mix; leap?: Mix } | { shot: Mix })
+type Arm = { force: number; /** How high it hums while a blow is gathered, beside the everyday sword. */ hum?: number; edge?: Mix; weight?: Mix } & ({ /** The rush of a swing. All that a miss is. `back` and `leap` are for a weapon whose cut on the way back, or whose leap, has its own. */ air: Mix; back?: Mix; leap?: Mix } | { shot: Mix })
 
 /** What the hero attacks with. */
 export const ARMS: Record<WeaponId | GunId, Arm> = {
@@ -26,6 +25,8 @@ export const ARMS: Record<WeaponId | GunId, Arm> = {
   },
   heavy: {
     force: 1.6,
+    // A fourth below, which goes with the drone as well as the sword's own note does.
+    hum: 0.75,
     air: { gain: 0.5, rank: 1, lane: 'air' },
     edge: { gain: 0.6, rank: 3, dip: 0.8 },
     weight: { gain: 0.55, rank: 3, dip: 0.8 },
@@ -84,7 +85,7 @@ export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix;
   choir: { warn: warning(0.84, 0.6), strike: { gain: 0.4, rank: 2 } },
   bulwark: { warn: warning(0.84, 0.6), strike: { gain: 0.32, rank: 2 } },
   ram: { warn: warning(1.0, 1), strike: { gain: 0.42, rank: 2 } },
-  bloat: { warn: warning(0.84, 1), strike: [] },
+  bloat: { warn: { ...warning(0.84, 1), held: true }, strike: [] },
   brute: { warn: warning(1.1, 1), strike: [{ id: 'hit-stone', pitch: 0.95 }] },
   'doorkeeper-knock': { warn: warning(1.3, 1), strike: [{ id: 'door-land' }, { id: 'hit-stone', pitch: 0.8 }] },
   'doorkeeper-charge': { warn: warning(1.3, 1), strike: { gain: 0.65, rank: 3, dip: 0.6 } },
@@ -95,6 +96,21 @@ const DEATHS: Partial<Record<FoeKind, Note[]>> = {
   bloat: [{ id: 'boom', pitch: 1.1, loud: 0.9 }, { id: 'gore' }],
   // Only the end of it. It fell a while before, and bursts now, which `felled` and `erupt` say.
   doorkeeper: [{ id: 'kill-doorkeeper' }],
+}
+
+/**
+ * What each weapon does when a blow is gathered and let go. `go` begins on the note of the hum and leads up to it, and the rest come when
+ * they are seen. They are the biggest moments of a fight, so what matters most in each pushes everything else aside.
+ */
+export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, Mix>>> = {
+  /** Clean Line: a rush, a held breath, and then every cut at once. */
+  line: { go: { gain: 0.5, rank: 3, tuned: true }, stop: { gain: 0.3, rank: 2, dip: 0.6, tuned: true }, open: { gain: 1.15, rank: 3, dip: 1, tuned: true } },
+  /** Undertow: everything is drawn back, like a wave before it breaks. */
+  undertow: { go: { gain: 0.45, rank: 3, tuned: true }, pull: { gain: 0.6, rank: 3, dip: 0.4 }, rip: { gain: 1.25, rank: 3, dip: 1 } },
+  /** Oathwings: a chord that opens, and wings that beat as they go. */
+  wings: { go: { gain: 0.45, rank: 3, tuned: true }, fly: { gain: 1.15, rank: 3, dip: 0.8, tuned: true } },
+  /** Upheaval: a great weight goes up, comes down, and the floor answers tooth by tooth. */
+  upheaval: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.15, rank: 3, dip: 1 }, tooth: { gain: 0.72, rank: 3, rests: 0.01 } },
 }
 
 /** What belongs to no weapon, body or attack. */
@@ -115,6 +131,18 @@ const OTHERS: Record<string, Mix> = {
   snap: { gain: 0.25, rank: 1 },
   omen: { gain: 1.1, rank: 3, lane: 'warning' },
   step: { gain: 0.3, rank: 0 },
+  /** A blow is gathered, is ready, is held ready, and is given up. */
+  charge: { gain: 0.42, rank: 2, held: true, tuned: true },
+  charged: { gain: 0.55, rank: 3, dip: 0.5, lane: 'warning', tuned: true },
+  hum: { gain: 0.14, rank: 3, held: true, loop: true, tuned: true },
+  uncharge: { gain: 0.24, rank: 1, held: true, tuned: true },
+  /** A bloat heating up before it is lit, and cooling down again. Never as loud as its fuse. */
+  prime: { gain: 0.4, rank: 2, lane: 'warning', held: true },
+  cool: { gain: 0.2, rank: 1, lane: 'warning', held: true },
+  /** A blow that does nothing to someone a choir protects. */
+  ward: { gain: 0.34, rank: 1, rests: 0.5, tuned: true },
+  /** Under a blow that lands and does not stop them. */
+  resist: { gain: 0.3, rank: 0, rests: 0.3 },
   land: { gain: 0.07, rank: 0 },
   hurt: { gain: 0.95, rank: 3, dip: 1 },
   fallen: { gain: 1, rank: 3, dip: 1, shared: true },
@@ -148,9 +176,6 @@ export const SAID: Record<string, Note[]> = {
   step: [{ id: 'step' }],
   land: [{ id: 'land' }],
   hurt: [{ id: 'hurt' }],
-  down: [{ id: 'fallen' }],
-  dead: [{ id: 'fallen' }],
-  lost: [{ id: 'fallen', pitch: 0.85 }],
   dash: [{ id: 'dash' }],
   empty: [{ id: 'empty' }],
   spark: [{ id: 'spark' }],
@@ -168,7 +193,8 @@ export const TAKEN: Partial<Record<string, Note[]>> = { ore: [{ id: 'ore' }], co
 /** Every layer there is, by its id on the tape. */
 export const MIXES: Record<string, Mix> = {
   ...OTHERS,
-  ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
+  ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, hum: __, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
+  ...Object.fromEntries(Object.entries(SIGNATURES).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([of, layers]) => Object.entries(layers).map(([layer, mix]) => [`${layer === 'end' ? 'kill' : 'hit'}-${of}`, mix]))),
   ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, strike }]) => [[`warn-${by}`, warn], ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
 }
@@ -182,16 +208,33 @@ const shieldOf = (kind: FoeKind) => sizeOf(kind) / sizeOf('bulwark')
 /** Which line of `ATTACKS` an enemy is on. */
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
+/** How loud a signature is for how long it was gathered. */
+const strong = (power: number) => 0.6 + 0.4 * power
+/** The voice of a hero's blade, which can only gather, hum, fall silent or swing. */
+const bladeOf = ({ hero = 0 }: { hero?: number }) => `blade ${hero}`
+/** The voice of one enemy, if it says which it is. */
+const bodyOf = ({ id }: { id?: number }) => (id === undefined ? undefined : `foe ${id}`)
+
 /** The layers an event sets off, by the hero who did it, or null if it is not for these to play. */
-export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor): Note[] | null {
+export function notesOf(e: Said, { loadout }: Fighter, floor: Floor): Note[] | null {
   switch (e.type) {
     case 'swing': {
       const { time, active, ground, blow, leap } = WEAPONS[e.weapon].swings[e.n]
       const arm = ARMS[e.weapon]
       const own = leap && 'leap' in arm ? 'leap' : blow === 'back' && 'back' in arm ? 'back' : 'air'
       // Loudest at the instant it starts to hurt. Without layers of their own the return cut is a little higher, and the blow that ends in the floor lower.
-      return [{ id: `${e.weapon}-${own}`, crest: time * active[0], pitch: own !== 'air' ? 1 : ground ? 0.85 : 1 + (e.n % 2) * 0.08 }]
+      return [{ id: `${e.weapon}-${own}`, crest: time * active[0], pitch: own !== 'air' ? 1 : ground ? 0.85 : 1 + (e.n % 2) * 0.08, voice: bladeOf(e) }]
     }
+    case 'charge':
+    case 'uncharge': return [{ id: e.type, pitch: ARMS[loadout.weapon].hum, voice: bladeOf(e) }]
+    case 'charged': return [{ id: 'charged', pitch: ARMS[loadout.weapon].hum }, { id: 'hum', pitch: ARMS[loadout.weapon].hum, voice: bladeOf(e) }]
+    // The hum falls into it.
+    case 'signature': return [{ id: `${e.signature}-go`, loud: strong(e.power), voice: bladeOf(e) }]
+    // More cuts are a bigger sound, and each tooth is bigger than the one before.
+    case 'part': return [{ id: `${e.signature}-${e.part}`, loud: strong(e.power) * (e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : 1), pitch: e.part === 'tooth' ? 1.2 - 0.06 * e.n : 1 }]
+    case 'down':
+    case 'dead':
+    case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]
     // The rush of the swing is loudest here already.
     case 'sweep': return []
     case 'shot': return [{ id: `${e.gun}-shot` }]
@@ -199,7 +242,8 @@ export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor
     case 'hit':
     case 'kill': {
       const death = e.type === 'kill' && DEATHS[e.foe]
-      if (death) return death
+      // Its fuse goes with it.
+      if (death) return death.map((note, i) => (i ? note : { ...note, voice: bodyOf(e) }))
       const arm = armOf(e.blow, loadout)
       const force = arm ? ARMS[arm].force : 0.8
       const pitch = sizeOf(e.foe)
@@ -209,7 +253,12 @@ export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor
     // The blade meets iron and stops there, so nothing of the body is heard.
     case 'block': return [...struck(armOf(e.blow, loadout), 1).slice(0, 1), e.foe === 'doorkeeper' ? { id: 'gate' } : { id: 'shield', pitch: shieldOf(e.foe) }]
     case 'break': return [{ id: 'shield', pitch: 0.7 * shieldOf(e.foe) }, { id: 'kill-iron' }]
-    case 'windup': return [{ id: `warn-${attackOf(e)}` }]
+    // It glances off, so the blade is only just heard, and nothing of the body.
+    case 'ward': return [...struck(armOf(e.blow, loadout), 1.1).slice(0, 1).map((note) => ({ ...note, loud: 0.4 })), { id: 'ward' }]
+    case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
+    case 'prime': return [{ id: 'prime', from: e.heat, voice: bodyOf(e) }]
+    case 'cool': return [{ id: 'cool', from: 1 - e.heat, voice: bodyOf(e) }]
+    case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
     case 'strike': {
       const { strike } = ATTACKS[attackOf(e)]
       return Array.isArray(strike) ? strike : [{ id: `strike-${attackOf(e)}` }]

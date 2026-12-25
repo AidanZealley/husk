@@ -41,10 +41,16 @@ export async function render(combat, script, seconds, { drone = true, timed = fa
   // Warnings still push the fight down, and only they themselves are left out.
   if (muted) sound.styles.get(combat).ready.warning.gain.value = 0
   const ms = []
-  for (const { t, events, hero, heroes = [hero] } of script)
-    void c.suspend(t).then(() => { const from = performance.now(); sound.play(events, { heroes, ears: 0 }); ms.push(performance.now() - from); return c.resume() })
+  // It stands still until it is told to go on. So a step that fails has to end all of it, or it would stand there for good.
+  const steps = script.map(async ({ t, events, hero, heroes = [hero] }) => {
+    await c.suspend(t)
+    const from = performance.now()
+    sound.play(events, { heroes, ears: 0 })
+    ms.push(performance.now() - from)
+    return c.resume()
+  })
   const from = performance.now()
-  const b = await c.startRendering()
+  const [b] = await Promise.all([c.startRendering(), ...steps])
   const [left, right] = [b.getChannelData(0), b.getChannelData(1)]
   // A real speaker is given nothing above full, so neither is a file.
   const clipped = [left, right].reduce((k, d) => { for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 1) { k++; d[i] = Math.sign(d[i]) } return k }, 0)
@@ -366,9 +372,57 @@ function others(times) {
     { by: 'said', what: 'tread', script: run() },
   ]
 }
+/** What the simulation does not say yet, as it is going to. `GATHER` is how long a blow takes to gather. */
+const GATHER = 0.7
+function coming() {
+  const cut = (weapon, t, type, more = {}) => {
+    const { time, active, blow } = WEAPONS[weapon].swings[0]
+    return [{ t, events: [{ ...HERE, type: 'swing', weapon, n: 0 }] }, { t: t + time * active[0], events: type ? [{ ...HERE, type, foe: 'husk', blow, ...more }] : [] }]
+  }
+  const say = (t, type, more = {}) => ({ t, events: [{ ...HERE, x: 0, z: 0, type, ...more }] })
+  const gather = (t, held, weapon) => [say(t, 'charge'), say(t + GATHER, 'charged'), ...cut(weapon, t + GATHER + held)]
+  const lit = FOES.bloat.windup * defaultTune().warning
+  const bloat = (t, type, more) => ({ t, events: [{ ...HERE, type, foe: 'bloat', ...more }] })
+  const line = (what, script, weapon = 'sword') => {
+    const at = new Map()
+    // What comes in the same instant is told together, as the game does.
+    for (const { t, events } of script.flat()) { const k = Math.round(t * 60); at.set(k, [...(at.get(k) ?? []), ...events]) }
+    const hero = { x: 0, z: 0, loadout: { ...STARTER, weapon } }
+    return { by: 'coming', what, script: [...at].sort(([a], [b]) => a - b).map(([k, events]) => ({ t: k / 60, events, heroes: [hero, { ...hero, x: 2 }] })) }
+  }
+  // Let go after it was held for a moment, into five of them, and once more into nobody. The times are those of the simulation.
+  const signature = (id, weapon, parts, power = 1) => {
+    const heap = ['husk', 'mite', 'husk', 'brute', 'husk']
+    const once = (t, lands) => {
+      const free = t + 0.18 + 0.52 * power
+      const go = free + (power === 1 ? 0.35 : 0)
+      return [say(t, 'charge'), ...(power === 1 ? [say(free, 'charged')] : []), say(go, 'signature', { signature: id, power }),
+        ...parts.filter(([, part]) => lands || part !== 'open').flatMap(([after, part, n = 0, hits = 0]) => [
+          { t: go + after, events: !part ? [] : [{ ...HERE, x: part === 'tooth' ? 1 + n * 0.8 : 0.5, z: part === 'tooth' ? -1 - n * 0.8 : -0.5, type: 'part', signature: id, part, n, power }] },
+          ...(lands ? heap.slice(0, hits).map((foe, i) => ({ t: go + after + 0.001, events: [{ ...HERE, x: 1 + i * 0.5, z: -1 - i * 0.3, type: i % 2 ? 'hit' : 'kill', foe, blow: 'heave' }] })) : [])])]
+    }
+    return line(power === 1 ? id : `${id}-weak`, [once(0.05, true), power === 1 ? once(3.6, false) : []], weapon)
+  }
+  const teeth = Array.from({ length: 7 }, (_, n) => [0.62 + (1.5 + (7 * n) / 6) / 16, 'tooth', n, n > 1 && n < 6 ? 1 : 0])
+  const SIGNED = [['line', 'sword', [[0.26, 'stop'], [0.56, 'open', 5, 5]]], ['undertow', 'sword', [[0.2, 'pull'], [0.66, 'rip', 0, 5]]], ['wings', 'sword', [[0.3, 'fly', 0, 1], [0.42, '', 0, 2], [0.55, '', 0, 2]]], ['upheaval', 'heavy', [[0.62, 'land', 0, 2], ...teeth]]]
+  // Someone else's fight close by, with warnings in it.
+  const din = Array.from({ length: 11 }, (_, i) => ({ t: 0.1 + i * 0.29, events: [{ ...HERE, x: 1 + (i % 3), z: i % 2 ? 1.5 : -1.5, type: i % 4 === 3 ? 'windup' : 'hit', foe: ['husk', 'mite', 'brute', 'acolyte'][i % 4], blow: 'cut', hero: 1 }] }))
+  return [
+    ...SIGNED.flatMap(([id, weapon, parts]) => [signature(id, weapon, parts), signature(id, weapon, parts, 0.3)]),
+    line('charge', gather(0.05, 1.2, 'sword')),
+    line('charge-heavy', gather(0.05, 1.2, 'heavy'), 'heavy'),
+    line('charge-broken', [say(0.05, 'charge'), say(0.5, 'uncharge'), say(1.6, 'charge'), say(1.6 + GATHER, 'charged'), say(3, 'uncharge')]),
+    line('charge-crowd', [gather(0.8, 0.9, 'sword'), din]),
+    line('prime', [bloat(0.05, 'prime', { heat: 0 }), bloat(1.15, 'windup'), bloat(1.15 + lit, 'kill', { blow: 'burst', hero: undefined })]),
+    line('prime-cool', [bloat(0.05, 'prime', { heat: 0 }), bloat(0.8, 'cool', { heat: 0.68 }), bloat(1.7, 'prime', { heat: 0.18 }), bloat(2.1, 'cool', { heat: 0.54 })]),
+    line('ward', [0, 0.45, 0.9].map((t) => cut('sword', 0.05 + t, 'ward'))),
+    line('ward-many', Array.from({ length: 20 }, (_, i) => ({ t: 0.05 + i * 0.12, events: [{ ...HERE, type: 'ward', foe: 'brute', blow: 'bolt' }] }))),
+    line('resist', [0, 0.45, 0.9, 1.35].flatMap((t, i) => [cut('sword', 0.05 + t, 'hit'), i % 2 ? cut('sword', 0.05 + t, 'resist').slice(1) : []])),
+  ]
+}
 /** Every combination through the game's own code in one place, each on its own. Three blows of each to listen to, or one to measure. */
-export async function layers(place, blows) {
-  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2)]
+export async function layers(place, blows, only = '') {
+  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2), ...coming()].filter(({ by, what }) => `${by} ${what}`.startsWith(only))
   const APART = blows === 1 ? 4 : 7
   const script = list.flatMap(({ script }, i) => script.map((s) => ({ ...s, t: s.t + i * APART })))
   const { left, right, clipped } = await render('layered', script, list.length * APART, { drone: false, place })
@@ -384,8 +438,8 @@ export async function layerTable(place) {
     return { by, what, ...measure(channels), parts: parts.map((p) => p / sum) }
   }) }
 }
-export async function layerClips(place, gain) {
-  const { all } = await layers(place, 3)
+export async function layerClips(place, gain, only) {
+  const { all } = await layers(place, 3, only)
   return all.map(({ by, what, name, channels }) => {
     // Up to where it can no longer be heard.
     const end = Math.max(...channels.map((d) => d.findLastIndex((v) => Math.abs(v) > 0.0008))) + RATE * 0.1

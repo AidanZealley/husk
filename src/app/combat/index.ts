@@ -1,11 +1,9 @@
-import type { Moment } from '../../render/crowd'
 import type { Vec } from '../../sim/math'
-import type { RunEvent } from '../../sim/run'
 import { crunch } from './crunch'
 import { gather, type Heard } from './gather'
 import { huge } from './huge'
 import { layered } from './layered'
-import type { Mix, Place, Scene, Style } from './style'
+import type { Mix, Note, Place, Said, Scene, Style } from './style'
 import { synth } from './synth'
 import { thick } from './thick'
 
@@ -21,6 +19,8 @@ export type StyleId = keyof typeof STYLES
 type Playing = { rank: number; until: number; source: AudioBufferSourceNode; gain: GainNode }
 /** The most that may play at once. */
 const CROWD = 16
+/** Seconds in which a held sound falls away once something takes over from it. */
+const LET_GO = 0.18
 /** Metres to the side of the hero at which a sound is as far over as it goes. */
 const WIDE = 9
 /** How loud what a partner does is beside the player doing the same. */
@@ -56,6 +56,10 @@ export class Combat {
   /** Which take of each was heard last. */
   private taken = new Map<string, number>()
   private playing: Playing[] = []
+  /** What each voice is holding. A voice holds one sound at a time, so taking over from it is all that ever has to be done to stop one. */
+  private held = new Map<string, Playing>()
+  /** Whose blade is heard. */
+  private ears = 0
 
   /** How much louder than it was a warning has to be, to stand out from this style. */
   get warnings() {
@@ -94,6 +98,7 @@ export class Combat {
 
   /** The one place an echo is chosen. Every sound shares it. */
   enter(place: Place) {
+    this.hush()
     this.place = place
     const { walls, send, dark } = this.style.echo(place.hall)
     this.echo.walls.buffer = walls
@@ -102,25 +107,48 @@ export class Combat {
   }
 
   /** Plays what is this style's, and hands back the rest. */
-  play(events: (RunEvent | Moment)[], scene: Scene) {
+  play(events: Said[], scene: Scene) {
+    // Nothing more is heard from the one listened to before, so not that their hum ends either.
+    if (scene.ears !== this.ears) this.hush()
+    this.ears = scene.ears
     const { rest, heard } = gather(events, scene, this.style, this.place.floor)
     for (const one of heard) this.cue(one, scene.heroes[scene.ears])
     return rest
   }
 
-  private cue({ note: { id, loud: by = 1, pitch = 1, crest }, theirs, at }: Heard, ears: Vec) {
+  /** Lets go of everything that is held. */
+  hush() {
+    for (const voice of this.held.keys()) this.release(voice)
+  }
+
+  /** Ends what a voice is holding, quickly but not at once, so that it falls into whatever comes next. */
+  private release(voice: string) {
+    const was = this.held.get(voice)
+    if (!was) return
+    this.held.delete(voice)
+    const now = this.ctx.currentTime
+    was.gain.gain.cancelScheduledValues(now)
+    was.gain.gain.setTargetAtTime(0, now, LET_GO / 4)
+    was.source.stop(now + LET_GO)
+    was.until = Math.min(was.until, now + LET_GO)
+  }
+
+  private cue({ note, theirs, at, voices }: Heard, ears: Vec) {
+    for (const voice of voices) this.release(voice)
+    const { id, loud: by = 1, pitch = 1 } = note
     const mix = theirs && !this.style.mixes[id].shared ? under(this.style.mixes[id]) : this.style.mixes[id]
-    const { gain, dip = 0, many, lane } = mix
-    const who = theirs ? `${id} theirs` : id
+    const { gain, dip = 0, many, lane, held, rests = 0.08 } = mix
+    const who = `${id} ${theirs} ${held ? note.voice : ''}`
     const gap = this.ctx.currentTime - (this.last.get(who) ?? -1)
     if (gap < 0.028) return
     // The rest of a sweep, a moment after its first, belongs to the same blow.
-    const loud = by * gain * (1 - 0.5 * Math.exp(-gap / 0.08))
+    const loud = by * gain * (1 - 0.5 * Math.exp(-gap / rests))
     // The more it catches the lower it goes, and each of the next few is heard on its own, so a crowd sounds big and not just loud.
     const more = many ? Math.min(at.length - 1, 8) : 0
     const [first] = at
     this.last.set(who, this.ctx.currentTime)
-    this.start(id, mix, loud * (mix.shared ? 1 : nearness(first, ears)), pitch * 2 ** (-more / 24), sideOf(first, ears), 0, crest)
+    const one = this.start(id, mix, loud * (mix.shared ? 1 : nearness(first, ears)), pitch * 2 ** (-more / 24), sideOf(first, ears), 0, note)
+    if (held && one && note.voice) this.held.set(note.voice, one)
     for (let i = 1; i <= Math.min(more, 3); i++) this.start(id, mix, loud * 0.55 * nearness(at[i], ears), pitch * 0.86 ** i, sideOf(at[i], ears), i * 0.017 + Math.random() * 0.008)
     if (more >= 3 && id.startsWith('hit')) this.start('heap', mix, loud * this.style.mixes.heap.gain * Math.min(1, more / 5), 1, sideOf(first, ears), 0.02)
     if (lane === 'warning') { if (dip) this.dip(this.hard.gain, 1 - dip * (this.style.yields ?? 0), 0.25) }
@@ -138,7 +166,7 @@ export class Combat {
     if (to < 1) p.setTargetAtTime(1, t + hold, 0.12)
   }
 
-  private start(id: string, { rank, lane }: Mix, loud: number, pitch: number, side: number, wait = 0, crest?: number) {
+  private start(id: string, { rank, lane, loop, tuned }: Mix, loud: number, pitch: number, side: number, wait = 0, { crest, from: into = 0 }: Partial<Note> = {}) {
     const c = this.ctx
     const now = c.currentTime
     this.playing = this.playing.filter((p) => p.until > now)
@@ -155,20 +183,25 @@ export class Combat {
     const n = ((this.taken.get(id) ?? 0) + 1 + Math.floor(Math.random() * (takes.length - 1))) % takes.length
     this.taken.set(id, n)
     const take = takes[n]
-    const speed = pitch * (0.97 + Math.random() * 0.06)
+    const speed = pitch * (tuned ? 1 : 0.97 + Math.random() * 0.06)
     const source = c.createBufferSource()
     source.buffer = take.sound
     source.playbackRate.value = speed
     const gain = c.createGain()
-    gain.gain.value = loud
+    // What starts in the middle of a wave has to come in gently.
+    if (loop || into) gain.gain.setValueAtTime(0, now).setTargetAtTime(loud, now, 0.03)
+    else gain.gain.value = loud
     const pan = c.createStereoPanner()
     pan.pan.value = side * 0.75
     source.connect(gain).connect(pan).connect(lane ? this[lane] : this.hard)
     // Something that builds up starts early enough to be loudest on time, or part of the way in if there is no time for all of it.
     const lead = crest === undefined ? wait : crest - (take.crest ?? 0) / speed
-    const skip = Math.max(0, -lead) * speed
+    const skip = Math.max(0, -lead) * speed + into * take.length
     const from = now + Math.max(0, lead)
-    source.start(from, take.at + skip, take.length - skip)
-    this.playing.push({ rank, until: from + (take.length - skip) / speed, source, gain })
+    if (loop) Object.assign(source, { loop, loopStart: take.at, loopEnd: take.at + take.length }).start(from, take.at + skip)
+    else source.start(from, take.at + skip, take.length - skip)
+    const playing = { rank, until: loop ? Infinity : from + (take.length - skip) / speed, source, gain }
+    this.playing.push(playing)
+    return playing
   }
 }

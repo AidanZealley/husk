@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'You can hear the new rules. A bomb rattles like the lid of a pot as it heats up, and sighs as it cools. A blow on someone a choir protects only rings, like glass. One that lands without stopping them has a dull thud under it.',
   'Combat bites. Once an enemy shows red, light cuts no longer stop it: dodge, or break it with a slam. Everyone hits harder, armour takes less off, and ordinary enemies rarely leave health. Brutes, elites and attacks you break do.',
   'Bombs are yours to use. A shot sets one off, and so does staying beside it for about a second: it swells and glows first, and cools if you back away. Your sword only knocks it about, so knock it into a crowd.',
   'A choir now protects one big enemy completely, inside a shell of light, and hides behind it. Get past and deal with the choir first, and the big one is left stunned.',
