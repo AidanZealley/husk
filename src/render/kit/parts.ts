@@ -1,29 +1,15 @@
 import * as THREE from 'three'
 import { CELL } from '../../sim/area.ts'
-import type { Kit, Layer, Turn } from './kit.ts'
+import { type Face, front, lit, on, POST, right, type Spots, spot, yawOf } from './faces.ts'
+import type { Kit, Turn } from './kit.ts'
 
-/** The parts that every place shares. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
+/** The parts of the Crypt that all its chambers share. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
 
 export const STONE = { dark: '#332d45', wall: '#575168', worn: '#6e667a', trim: '#8a8180', slab: '#48495c', earth: '#3b3b4e', smooth: '#8d8478', bone: '#a89c84' }
 export const METAL = { brass: '#a8793c', dull: '#5d4a42', iron: '#2c2a3c' }
 const WAX = '#e6d2ac'
 export const AMBER = '#ffa23a'
 export const MOON = '#9fd0ff'
-/** The side of a wall that faces the camera. `u` runs along it, `n` out of it, and both are 0 in the middle of its cell's edge. */
-export type Face = { x: number; z: number; out: 'x' | 'z' }
-export const spot = (f: Face, u: number, n: number) => (f.out === 'z' ? [f.x + u, f.z + n] : [f.x + n, f.z - u])
-const yawOf = (f: Face) => (f.out === 'z' ? 0 : Math.PI / 2)
-/** A box on a face: `w` along it, `d` out of it. */
-export function on(kit: Kit, layer: Layer, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, turn?: Turn) {
-  const [x, z] = spot(f, u, n)
-  if (!turn && f.out === 'x') return kit.put(layer, x, y, z, d, h, w, color)
-  return kit.put(layer, x, y, z, w, h, d, color, turn && [turn[0], turn[1] + yawOf(f), turn[2]])
-}
-export const lit = (kit: Kit, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, power: number, lean = 0) => {
-  const [x, z] = spot(f, u, n)
-  kit.glow(x, y, z, w, h, d, color, power, [0, yawOf(f), lean])
-}
-
 /** Courses of stone up to `height`, one cell wide. `odd` cells are laid half a stone out, so joints never line up. */
 export function wall(kit: Kit, f: Face, height: number, odd: boolean, from = 0) {
   kit.part = 'wall'
@@ -183,12 +169,7 @@ export function step(kit: Kit, cells: { x: number; z: number }[]) {
   kit.part = 'pier'
   for (const c of cells) kit.put('wall', c.x, 0.19, c.z, CELL, 0.38, CELL, STONE.trim)
 }
-type Spots = { x: number; z: number }[]
-/** The cell of a block nearest the camera, where something tall hides nothing, and the one furthest to the right on the screen. */
-export const front = (cells: Spots) => cells.reduce((a, b) => (b.x + b.z > a.x + a.z ? b : a))
-export const right = (cells: Spots) => cells.reduce((a, b) => (b.x - b.z > a.x - a.z ? b : a))
-
-/** A fire on such a block. The same everywhere, because it always means the same. */
+/** A fire on such a block. The same all over the region, because it always means the same. */
 export function brazier(kit: Kit, cells: Spots, size: 'great' | 'small') {
   kit.part = 'brazier'
   const { x, z } = front(cells)
@@ -279,11 +260,6 @@ export function pit(kit: Kit, x: number, z: number, posts: readonly { x: number;
     kit.put('wall', p.x + POST, 0.9, p.z + POST, 0.56, 0.1, 0.56, METAL.brass)
   }
 }
-/** Posts stand on the corner of their block nearest the camera, where they hide nothing. */
-export const POST = 0.36
-/** How high on a post its lantern sits. */
-export const LANTERN = 0.95
-
 /** The gate the doorkeeper guards, at the way out of an area. Three cells wide. */
 export function gate(kit: Kit, f: Face, exit: number) {
   kit.part = 'gate'

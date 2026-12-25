@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { type Area, CELL, type Plan } from '../src/sim/area.ts'
 import { FLAT } from '../src/render/kit/kit.ts'
-import { kindsOf } from '../src/render/kit/kinds.ts'
 import { lay } from '../src/render/kit/lay.ts'
 import { isNear, MOST, patches } from '../src/render/kit/patches.ts'
+import { kindsOf } from '../src/render/kit/theme.ts'
+import { themeOf } from '../src/render/kit/themes.ts'
 
 /** Where somebody's middle can be: on floor, and further than this from any wall. */
 const BODY = 0.32
@@ -89,7 +90,7 @@ export function kitRules(area: Area, rule: (name: string, check: () => void) => 
   })
 
   rule('neighbours are of different kinds', () => {
-    const kinds = kindsOf(kit.land.chambers, area.kind)
+    const kinds = kindsOf(kit.land.chambers, themeOf(area), area.kind)
     for (const [c, kind] of kinds) for (const l of c.links) assert.notEqual(kinds.get(l), kind)
   })
 }

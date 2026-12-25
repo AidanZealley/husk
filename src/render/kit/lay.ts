@@ -1,9 +1,10 @@
 import { type Area, CELL, cellAt } from '../../sim/area.ts'
+import type { Face } from './faces.ts'
 import { light } from './fires.ts'
-import { KINDS, kindsOf } from './kinds.ts'
 import { Kit } from './kit.ts'
-import * as part from './parts.ts'
 import { type Chamber, survey } from './survey.ts'
+import { kindsOf } from './theme.ts'
+import { themeOf } from './themes.ts'
 
 type Out = 'x' | 'z'
 
@@ -13,9 +14,11 @@ export function lay(area: Area): Kit {
   const { floor, middle, near, onWay, trodden, trail, piers, owner, chambers } = land
   const { cols, rows, solid } = land.plan
   const kit = new Kit(land, 7)
-  const kinds = kindsOf(chambers, area.kind)
-  const style = (cell: number) => KINDS[kinds.get(owner[cell] ?? chambers[0])!]
-  const face = (cell: number, out: Out): part.Face => { const { x, z } = middle(cell); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
+  const theme = themeOf(area)
+  const { parts: part, kinds: styles } = theme
+  const kinds = kindsOf(chambers, theme, area.kind)
+  const style = (cell: number) => styles[kinds.get(owner[cell] ?? chambers[0])!]!
+  const face = (cell: number, out: Out): Face => { const { x, z } = middle(cell); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
   /** One step along a wall that faces this way, and one step out of it. */
   const along = (out: Out) => (out === 'x' ? cols : 1)
   const front = (out: Out) => (out === 'x' ? 1 : cols)
@@ -73,7 +76,7 @@ export function lay(area: Area): Kit {
     return best && take(best.from, n, best.out)
   }
   for (const [c, kind] of kinds) {
-    const { landmark, ring } = KINDS[kind]
+    const { landmark, ring } = styles[kind]!
     const f = landmark && stretch(c, landmark.wide)
     if (f) landmark!.build(kit, f)
     if (ring) { const { x, z } = middle(c.heart); part.ring(kit, x, z, ring) }
@@ -131,7 +134,7 @@ export function lay(area: Area): Kit {
       if (bay) own.bay(kit, f, height, odd, lively)
       else part.wall(kit, f, height, odd)
       // Its amber beside something with a light of its own would only muddy both.
-      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * along(out))) && !(bay && own.bay !== KINDS.hall.bay)) part.vein(kit, f, lively)
+      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * along(out))) && !(bay && own.bay !== styles.hall.bay)) part.vein(kit, f, lively)
       if (n % 4 === 0) part.buttress(kit, f, height + 0.3)
       else if (!bay && kit.random() < 0.4) part.rubble(kit, f)
       if (near(cell, trail, 3) && kit.random() < 0.6) part.candles(kit, f.x + (out === 'x' ? 0.12 : 0), f.z + (out === 'z' ? 0.12 : 0), 3, 0, 0.2)

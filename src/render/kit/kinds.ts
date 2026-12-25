@@ -1,39 +1,17 @@
 import { CELL } from '../../sim/area.ts'
-import type { Kind } from '../../sim/area.ts'
 import type { Kit } from './kit.ts'
+import { type Face, front, lit, on, right, type Spots, spot } from './faces.ts'
 import * as part from './parts.ts'
-import { type Face, lit, METAL, on, STONE } from './parts.ts'
-import type { Chamber } from './survey.ts'
+import { METAL, STONE } from './parts.ts'
+import type { Style, Theme } from './theme.ts'
 
 /**
- * What sets one part of a map apart from another: what its walls hold, what stands on its blocks, one landmark, and its floor. All of them
+ * What sets one part of the Crypt apart from another: what its walls hold, what stands on its blocks, one landmark, and its floor. All of them
  * share the masonry, the fires and the palette. To add a kind, add an entry here and its name to `Kind`.
  */
 
 const BONE = '#a3987f'
 const VERDIGRIS = '#3f5f66'
-
-type Spots = { x: number; z: number }[]
-type Style = {
-  /** One cell of wall in every four, masonry and all. */
-  bay(kit: Kit, f: Face, height: number, odd: boolean, lively: boolean): void
-  /** What stands on a block with no fire on it. */
-  pier(kit: Kit, cells: Spots): void
-  /** Built once, into the clearest stretch of wall this many cells wide. */
-  landmark?: { wide: 2 | 4; build(kit: Kit, f: Face): void }
-  /** The two colours of its stones. */
-  tones: readonly [string, string]
-  /** How much of its floor is left, set against the rest. */
-  kept: number
-  /** How deep the water stands, from 0 to 1. */
-  wet: number
-  /** Extra bits on one cell of floor. */
-  litter?(kit: Kit, x: number, z: number): void
-  /** The radius of a ring of stones around its most open spot. */
-  ring?: number
-  /** A fire on every block, whether or not the way passes it. */
-  bright?: true
-}
 
 /** Places pieces on a face by how far along it, how high, and how far back. */
 const builder = (kit: Kit, f: Face) => (u: number, y: number, back: number, w: number, h: number, d: number, color: string, lean = 0) => on(kit, 'stone', f, u, y, -back, w, h, d, color, [0, 0, lean])
@@ -61,7 +39,7 @@ function charnel(kit: Kit, f: Face, height: number, odd: boolean) {
 /** A mound of them. */
 function mound(kit: Kit, cells: Spots) {
   kit.part = 'mound'
-  const c = part.front(cells)
+  const c = front(cells)
   // Rings of them, each on the one below, all looking out toward the camera.
   for (const [ring, r, y] of [[7, 0.6, 0.46], [4, 0.33, 0.68], [1, 0, 0.9]]) for (let n = 0; n < ring; n++) {
     const a = (n / ring) * Math.PI * 2 + ring
@@ -94,7 +72,7 @@ function giant(kit: Kit, f: Face) {
   b(0, 1.62, 0.1, 0.22, 0.34, 0.1, '#14101e', Math.PI / 4)
   for (let n = -2; n <= 2; n++) b(n * 0.24, 1.12, 0.12, 0.19, 0.36, 0.24, pale)
   b(0, 0.8, 0.4, 1.4, 0.3, 0.8, BONE)
-  const [x, z] = part.spot(f, 0, 0.9)
+  const [x, z] = spot(f, 0, 0.9)
   kit.fire({ x, y: 1.5, z, size: 0, color: '#d9b27a', power: 11 })
 }
 
@@ -117,7 +95,7 @@ function lancet(kit: Kit, f: Face, height: number, odd: boolean) {
 /** A stone chest with somebody lying carved on its lid. */
 function tomb(kit: Kit, cells: Spots) {
   kit.part = 'tomb'
-  const c = part.front(cells)
+  const c = front(cells)
   const wide = cells.length > 3
   const [x, z] = [c.x + (wide ? -0.15 : 0.08), c.z + 0.1]
   const long = wide ? 2.2 : 1.2
@@ -145,7 +123,7 @@ function rose(kit: Kit, f: Face) {
   b(0, 0.72, 0.35, 1.9, 0.5, 0.8, STONE.worn)
   b(0, 1.02, 0.35, 2.1, 0.12, 0.95, STONE.trim)
   for (const s of [-1, 1]) for (const [u, h] of [[2.15, 3.6], [2.75, 2.9]]) { b(s * u, h / 2, 0.45, 0.42, h, 0.8, STONE.worn); b(s * u, h + 0.12, 0.45, 0.54, 0.24, 0.9, STONE.trim) }
-  const [x, z] = part.spot(f, 0, 1.4)
+  const [x, z] = spot(f, 0, 1.4)
   kit.fire({ x, y: 2, z, size: 0, color: '#8f78e0', power: 17 })
 }
 
@@ -164,14 +142,14 @@ function pipes(kit: Kit, f: Face, height: number, odd: boolean) {
 /** A wheel out of the works, lying where it fell. */
 function cog(kit: Kit, cells: Spots) {
   kit.part = 'cog'
-  const c = part.front(cells)
+  const c = front(cells)
   const [x, z] = [c.x - 0.02, c.z - 0.02]
   kit.put('stone', x, 0.5, z, 1.06, 0.22, 1.06, '#57516f')
   kit.put('stone', x, 0.5, z, 1.06, 0.21, 1.06, '#57516f', [0, Math.PI / 4, 0])
   for (let i = 0; i < 8; i++) kit.put('stone', x + Math.sin((i * Math.PI) / 4) * 0.64, 0.5, z + Math.cos((i * Math.PI) / 4) * 0.64, 0.24, 0.2, 0.26, METAL.brass, [0, (i * Math.PI) / 4, 0])
   kit.put('stone', x, 0.68, z, 0.4, 0.16, 0.4, METAL.brass, [0, 0.4, 0])
   kit.put('stone', x, 0.77, z, 0.18, 0.06, 0.18, STONE.dark, [0, 0.4, 0])
-  const back = part.right(cells)
+  const back = right(cells)
   if (cells.length > 3) { kit.put('wall', back.x + 0.1, 0.62, back.z + 0.25, 0.5, 0.48, 0.5, METAL.iron); kit.put('wall', back.x + 0.1, 0.92, back.z + 0.25, 0.34, 0.14, 0.34, METAL.brass) }
 }
 /** The great wheel that turned it all, stopped, with its heart still hot. Four cells wide. */
@@ -194,7 +172,7 @@ function flywheel(kit: Kit, f: Face) {
   b(0, y, 0.38, 1.05, 1.05, 0.58, METAL.brass, Math.PI / 4)
   lit(kit, f, 0, y, -0.06, 0.52, 0.52, 0.06, '#ff8420', 1.9, Math.PI / 4)
   for (const s of [-1, 1]) { b(s * 2.7, 1.6, 0.5, 0.5, 3.2, 0.9, METAL.dull); for (const h of [0.9, 2, 3.1]) b(s * 2.7, h, 0.5, 0.62, 0.16, 1, METAL.brass) }
-  const [x, z] = part.spot(f, 0, 1.3)
+  const [x, z] = spot(f, 0, 1.3)
   kit.fire({ x, y: 1.6, z, size: 0, color: '#ff8c30', power: 22 })
 }
 /** Bars over whatever is under the floor. */
@@ -240,7 +218,7 @@ function stair(kit: Kit, f: Face) {
   const s = builder(kit, f)
   s(1.35, 1.1, 1.5, 0.7, 0.4, 0.5, STONE.worn, 0.5)
   s(1.05, 1.5, 2, 0.5, 0.35, 0.5, STONE.trim, -0.4)
-  const [x, z] = part.spot(f, 0, 1.2)
+  const [x, z] = spot(f, 0, 1.2)
   kit.fire({ x, y: 1.6, z, size: 0, color: '#5f9fb8', power: 14 })
 }
 
@@ -267,7 +245,7 @@ const hall: Style = {
     if (lively && kit.random() < 0.5) part.banner(kit, f, 2.3)
   },
 }
-export const KINDS: Record<Kind, Style> = {
+const KINDS: Theme['kinds'] = {
   hall,
   god: { ...hall, landmark: { wide: 4, build: part.colossus } },
   chapel: { tones: ['#4d4768', '#3d3a56'], kept: 1.25, wet: 0, bay: lancet, pier: tomb, landmark: { wide: 4, build: rose }, ring: 3.4 },
@@ -280,28 +258,4 @@ export const KINDS: Record<Kind, Style> = {
   threshold: { tones: ['#544e60', '#494356'], kept: 1.6, wet: 0, bay: sentinel, pier: part.column, ring: 4.6, bright: true },
 }
 
-const ALONG: Kind[] = ['god', 'hall', 'chapel']
-const ASIDE: Kind[] = ['ossuary', 'engine', 'flooded']
-
-/**
- * What each chamber is, from its part in the map. The way out is always guarded. Those the way on runs through and those beside it are dealt
- * from a list each, in the order they are come to, so that no two neighbours are alike. `asked` is what the plan wants its largest to be.
- */
-export function kindsOf(chambers: Chamber[], asked?: Kind) {
-  const kinds = new Map<Chamber, Kind>()
-  if (asked) kinds.set(chambers.reduce((a, b) => (b.cells.length > a.cells.length ? b : a)), asked)
-  for (const c of chambers) if (!kinds.has(c) && (c.exit || c.start)) kinds.set(c, c.exit ? 'threshold' : 'hall')
-  const deal = (list: Kind[], to: Chamber[]) => {
-    const deck = [...list]
-    for (const c of to.sort((a, b) => a.far - b.far)) {
-      const beside = [...c.links].map((l) => kinds.get(l))
-      const n = Math.max(0, deck.findIndex((k) => !beside.includes(k)))
-      kinds.set(c, deck[n])
-      deck.push(...deck.splice(n, 1))
-    }
-  }
-  const rest = chambers.filter((c) => !kinds.has(c))
-  deal(ALONG, rest.filter((c) => c.onWay))
-  deal(ASIDE, rest.filter((c) => !c.onWay))
-  return kinds
-}
+export const CRYPT: Theme = { parts: part, kinds: KINDS, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }

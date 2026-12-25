@@ -16,7 +16,7 @@ export class Lamps {
   private carried: THREE.PointLight
   private fires: { great: Fire[]; small: Fire[] } = { great: [], small: [] }
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, carried: string) {
     const lamp = (reach: number, shadow = false) => {
       const l = new THREE.PointLight('#ffffff', 0, reach, 1.4)
       if (shadow) {
@@ -31,7 +31,7 @@ export class Lamps {
     this.small = Array.from({ length: SMALL }, () => lamp(10))
     // A little light the hero brings along, so that nobody ever fights in the dark.
     this.carried = lamp(8)
-    this.carried.color.set('#ffe2b8')
+    this.carried.color.set(carried)
   }
 
   enter(fires: Fire[]) {

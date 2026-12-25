@@ -1,5 +1,5 @@
 import type { Fire } from './kit.ts'
-import { front } from './parts.ts'
+import { front } from './faces.ts'
 import type { Survey } from './survey.ts'
 
 /**

@@ -37,7 +37,7 @@ async function open({ whole = false, width = 960, height = 540 } = {}) {
   if (whole) {
     await change('patches.ts', ['[14, 17]', '[200, 200]'], ['WIDEST = 19', 'WIDEST = 200'], ['wall: 1250', 'wall: 9000'], ['stone: 420', 'stone: 3000'], ['slab: 2100', 'slab: 12000'], ['glow: 240', 'glow: 2000'])
     await change('lamps.ts', ['FAR = 15', 'FAR = 200'], ['[GREAT, SMALL] = [1, 3]', '[GREAT, SMALL] = [12, 34]'], ['lamp(22, true)', 'lamp(22)'])
-    await change('crypt.ts', ['REACH = 22', 'REACH = 66'], ['set(2048, 2048)', 'set(4096, 4096)'], ['Math.min(WIDEST', 'Math.max(WIDEST'], ['multiplyScalar(30)', 'multiplyScalar(60)'], ['far: 100', 'far: 160'])
+    await change('zone.ts', ['REACH = 22', 'REACH = 66'], ['set(2048, 2048)', 'set(4096, 4096)'], ['Math.min(WIDEST', 'Math.max(WIDEST'], ['copy(sun.from)', 'copy(sun.from).multiplyScalar(2)'], ['far: 100', 'far: 160'])
   }
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/tour.html`)
   await page.waitForFunction('window.tour')

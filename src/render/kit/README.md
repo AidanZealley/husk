@@ -7,17 +7,21 @@ where each stage only reads the one before it: the simulation's `Plan` → facts
 | --- | --- | --- |
 | Where anyone can walk | The drawing in `src/sim/places.ts` | Everything below |
 | How tall something may stand anywhere, the way out from every camp, chamber and find, the chambers, and how worn each spot of floor is | `survey.ts`, worked out from the drawing | `kit.ts`, `kinds.ts`, `fires.ts`, `lay.ts`, the stones in `parts.ts`, and the floor's shaders |
-| What each chamber is (ossuary, chapel, engine...), and what that puts in it | `kinds.ts` | `lay.ts` |
+| Which kind each chamber is | `kindsOf` in `theme.ts` | `lay.ts` |
+| Which theme a world has | `themes.ts` | `lay.ts` |
+| What a kind puts in its chamber, and which kinds there are | The region's theme. The Crypt's is `CRYPT` in `kinds.ts` | `lay.ts` |
 | Which walls and blocks carry a fire | `fires.ts` | `lay.ts` |
 | Whether a piece may stand where a part wants it | `put` in `kit.ts` | Every part goes through it |
-| What the parts look like (wall, ledge, pier, hearth, statue, gate...) | `parts.ts` | `lay.ts` |
-| Which part goes in which cell, and how deep water stands there | `lay.ts` | `crypt.ts` |
+| Where a face or a block is, and how to put something on it | `faces.ts` | The parts of every region |
+| What the parts look like (wall, ledge, pier, hearth, statue, gate...) | The region's theme. The Crypt's are in `parts.ts` | `lay.ts` |
+| Which part goes in which cell, and how deep water stands there | `lay.ts` | `zone.ts` |
 | The dungeon entrance: its stone | `pit` in `parts.ts`, the same for every grade | `lay.ts` |
-| The dungeon entrance: its light, colour, lanterns, and whether it is spent | `../pit.ts`, from the run | `crypt.ts`, and `lamps.ts` through it |
+| The dungeon entrance: its light, colour, lanterns, and whether it is spent | `../pit.ts`, from the run | `zone.ts`, and `lamps.ts` through it |
 | What has been seen, and the dark over the rest | `../fog.ts`, shared with the grey world | Materials, crowd |
-| All of the above for each area, once made, by the page or by a worker ahead of time | `dressed.ts` | `crypt.ts` |
-| Which pieces are near enough to draw | `patches.ts` | `crypt.ts` |
-| Meshes, materials and colours | `crypt.ts` | The stage |
+| All of the above for each area, once made, by the page or by a worker ahead of time | `dressed.ts` | `zone.ts` |
+| Which pieces are near enough to draw | `patches.ts` | `zone.ts` |
+| Meshes and materials | `zone.ts`, the same for every region | The stage |
+| Colours, light, and what the floor, slabs and water are made of | The region's `Surface`. The Crypt's is `crypt.ts` | `zone.ts` |
 | The moving lights | `lamps.ts` | The renderer |
 
 **Nothing is placed by coordinates.** A new or changed drawing comes out dressed with no other work. The test checks every rule here on the zone, the zone mirrored
@@ -26,7 +30,15 @@ and turned, every room, and eight plans made up by dice (`tools/replan.ts`). See
 A drawing may ask for two things, both in `Area`. `kind` is what its largest chamber should be, if not what suits it. `deep` makes it a place under the ground: higher walls, fewer fires, less moonlight.
 Otherwise the chamber with the way out is a guarded threshold, the one at the start a plain hall, and the rest are dealt from two lists, one for those along the way on and one for those beside it, so that no two neighbours are alike.
 
-To add a kind: its name in `Kind` (`src/sim/area.ts`), an entry in `KINDS` with its walls, blocks, landmark and floor, and a place in `ALONG` or `ASIDE`.
+### Regions
+
+A region is two pieces of data, and never a second pipeline. Its **theme** says what stands in it: the parts `lay` asks for by name, its kinds of chamber, and which of them lie on the way or beside it.
+Its **surface** says what it looks like: palette, sky, sun, floor, water, flame, enemies. Where things go, how high they may be, where the fires stand, what is drawn and how many lights there are is the same in all of them, so every
+rule below and every check holds for a new region without being written again, and it costs about as much to draw. The page makes the world of a region with all its shaders before it is shown (`raiseWorld` in `main.ts`).
+
+To add one: its world in `Area` (`src/sim/area.ts`), its theme in `themes.ts`, and `zoneWorld(surface)` in `WORLDS`. Give one of its zones to `test/kit.test.ts`. On its floor, the red of a warning and the white edge of the player's own full charge must both read.
+
+To add a kind: its name in `Kind` (`src/sim/area.ts`), an entry in the theme's `kinds` with its walls, blocks, landmark and floor, and a place in `along` or `aside`.
 
 ### What the rules need from a plan
 
