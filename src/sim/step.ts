@@ -7,7 +7,7 @@ import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
 import { moveShocks } from './shocks.ts'
 import { letGo, moveStrikes, signature } from './signatures.ts'
-import { clampUnit, contain, glide, HERO_SIZE, open, sees, steer, stops, toward, unit } from './space.ts'
+import { clampUnit, contain, glide, HERO_SIZE, inMire, open, sees, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
 import { GATHER, type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
@@ -159,6 +159,8 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   const aim = toward(h, input.aim) ?? { x: Math.sin(h.facing), z: Math.cos(h.facing) }
   let want = clampUnit(input.move)
   if (!want.x && !want.z && input.goto && dist(h, input.goto) > 0.15) want = steer(h, input.goto, run.area, HERO_SIZE)
+  /** Nobody runs in mire, though a dash goes straight over it. */
+  const pace = tune.moveSpeed * (inMire(run.area, h) ? tune.mire : 1)
   const moving = Math.hypot(want.x, want.z) > 0.1
 
   if (h.action.kind === 'free') {
@@ -204,15 +206,15 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       if (h.action.t >= tune.dashTime) {
         h.action = { kind: 'free' }
         h.dashWait = tune.dashCooldown * h.strength.dashWait
-        h.vx = want.x * tune.moveSpeed
-        h.vz = want.z * tune.moveSpeed
+        h.vx = want.x * pace
+        h.vz = want.z * pace
       }
       break
     case 'swing': {
       const cut = h.action
       const { leap, active } = swings[cut.n]
       swing(run, h, cut, aim, tune)
-      if (!leap || cut.t > active[0]) glide(h, want, tune.moveSpeed * drift)
+      if (!leap || cut.t > active[0]) glide(h, want, pace * drift)
       break
     }
     case 'charge': {
@@ -220,7 +222,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       h.action.t += STEP
       if (before < GATHER.full && h.action.t >= GATHER.full) emit(run, { type: 'charged', hero, x: h.x, z: h.z })
       h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
-      glide(h, want, tune.moveSpeed * GATHER.pace)
+      glide(h, want, pace * GATHER.pace)
       break
     }
     case 'signature':
@@ -232,7 +234,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       const before = action.t
       action.t += STEP / (action.live ? gun.gap * tune.shotGap : EMPTY)
       h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
-      glide(h, want, tune.moveSpeed * gun.pace)
+      glide(h, want, pace * gun.pace)
       if (action.live && before <= gun.fires && action.t > gun.fires) fire(run, h, input.aim)
       break
     }
@@ -247,7 +249,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0)
       break
     case 'free':
-      glide(h, want, tune.moveSpeed)
+      glide(h, want, pace)
       if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
   }
   h.x += h.vx * STEP

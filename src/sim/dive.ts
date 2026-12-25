@@ -1,10 +1,11 @@
-import { type Area, isOpen } from './area.ts'
+import { type Area, isOpen, lastOf } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 import { asleep } from './horde.ts'
 import { PILE, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { type DiveId, DIVES, placesOf } from './places.ts'
 import { FIRST_REGION, type RegionId, REGIONS } from './regions.ts'
+import { walk } from './space.ts'
 import { newRun, type Placed, type Run, stands } from './run.ts'
 import { spoilsOf, spoilsOn } from './spoils.ts'
 import type { Tune } from './tune.ts'
@@ -56,13 +57,14 @@ export const placeOf = (dive: Dive): Area => {
   return (dive.where.kind === 'dungeon' ? deep : above).find((a) => a.id === dive.where.path.at(-1))!
 }
 
-/** A dive that has come as far as its boss, with everyone else beaten, for trying that fight by itself. */
+/** A dive that has come as far as its last fight, with everyone else beaten, for trying that one by itself. */
 export function atBoss(id: DiveId, seed: number, tune: Tune, region?: RegionId): Dive {
   const dive = begin(id, seed, tune, 'low', region)
-  const area = placesOf(dive).above.find((a) => a.groups.some((g) => g.after !== undefined))!
-  const boss = area.groups.findIndex((g) => g.after !== undefined)
-  // From the door in a room, and from among the crowd it had in a zone, where the start is minutes away.
-  const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after!].at
+  const area = placesOf(dive).above.find((a) => a.exits.some((e) => !e.to))!
+  const boss = lastOf(area).at(-1)!
+  // From the door in a room. In a zone, where the start is minutes away, from among the crowd it had, or else from the nearest camp.
+  const way = area.groups.map(({ at }, i) => (i === boss ? Infinity : walk(area, at, area.groups[boss].at)))
+  const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after ?? way.indexOf(Math.min(...way))].at
   const kept: Kept = { at, clear: area.groups.flatMap((_, i) => (i === boss ? [] : [i])), orbs: area.orbs.map((o) => ({ ...o, rests: true })), lying: [] }
   return { ...dive, where: { kind: 'delve', path: [area.id], kept } }
 }
@@ -75,7 +77,7 @@ export function halve(run: Run) {
 /** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */
 export const beforeBoss = (dive: Dive) => {
   const area = placeOf(dive)
-  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && area.groups[after].after === undefined)
+  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && after !== lastOf(area).at(-1))
 }
 
 /**

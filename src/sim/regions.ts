@@ -24,12 +24,12 @@ export type Region = {
 
 export const REGIONS: Record<RegionId, Region> = {
   crypt: {
-    name: 'The Crypt', world: 'crypt-zone', foes: { damage: 1, health: 1 }, troves: { set: 'leather', arms: 'wornArms' },
+    name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, troves: { set: 'leather', arms: 'wornArms' },
     boss: { name: 'the Doorkeeper', temper: 3 }, after: null,
   },
-  /** Its name and its world are still to come. */
+  /** Its name is still to come, and its world is a plain one until its look is chosen. */
   second: {
-    name: 'The second region', world: 'crypt-zone', foes: { damage: 2.5, health: 2 }, troves: { set: 'hound', arms: 'houndArms' },
+    name: 'The second region', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',
   },
 }

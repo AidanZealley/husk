@@ -1,4 +1,4 @@
-import { type Area, type Exit, isEndless, isOpen } from './area.ts'
+import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
 import { ATTACKS, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
@@ -10,8 +10,6 @@ import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
 
 /** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes, and `spare` leaves the last crowd and the boss behind it alone. `who` is the hero it plays. */
 type Route = { direct?: boolean; dare?: boolean; spare?: boolean; who?: number }
-/** The groups a place ends with: whoever waits for others to fall, and the crowd they wait behind. */
-export const lastOf = ({ groups }: Area) => groups.flatMap((g, i) => (g.after === undefined ? [] : [g.after, i]))
 /** With less health than this it looks for camps and orbs first. */
 const BOLD = 70
 

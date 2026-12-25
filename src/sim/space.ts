@@ -76,6 +76,9 @@ export const crashes = ({ shape }: Area, p: Vec, size: number, facing: number) =
     ? isSolid(shape, cellAt(shape, { x: p.x + Math.sin(facing) * (size + 0.1), z: p.z + Math.cos(facing) * (size + 0.1) }))
     : shape.blockers.some((b) => dist(p, b) < b.r + size + 0.02)
 
+/** Whether someone stands in mire. */
+export const inMire = ({ shape }: Area, p: Vec) => shape.kind === 'plan' && !!shape.mire?.[cellAt(shape, p)]
+
 /** Pushes something out of pillars and walls and back inside the area. */
 export function contain(o: Vec, size: number, { shape }: Area) {
   if (shape.kind === 'plan') return containInPlan(o, size, shape)

@@ -220,7 +220,7 @@ test('a dive out of a save has to fit the places there are', () => {
   for (const where of [{ ...zone, kind: 'dungeon', above: zone }, { ...zone, kind: 'delve', path: ['middle-1'] }, { ...down.where, path: ['low-1'] }, { ...zone, kind: 'nowhere' }, { ...zone, kind: 'delve', kept: { at: { x: 0, z: 0 }, clear: [99], orbs: [], lying: [] } }])
     assert.ok(!isDive({ ...dive, where } as unknown as Dive), JSON.stringify(where))
   // Every area has a name of its own, and those from a seed say which way of drawing made them, so a dive kept from an older one ends.
-  const ids = [...DIVES].flatMap((id) => { const { above, deep } = placesOf({ id, seed: 3, grade: 'low' }); return [...above, ...(id === 'rooms' ? [] : deep)] }).map((a) => a.id)
+  const ids = [...DIVES].flatMap((id) => { const { above, deep } = placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }); return [...above, ...(id === 'rooms' ? [] : deep)] }).map((a) => a.id)
   assert.equal(new Set(ids).size, ids.length)
   const delve = begin('delve', 3, tune)
   assert.ok(isDive(delve))

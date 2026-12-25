@@ -11,7 +11,7 @@ export type Area = {
   id: string
   name: string
   /** Which of the renderer's worlds it is drawn in. */
-  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone'
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone'
   shape: Hall | Plan
   /** What its scenery should make of its largest part, if not whatever suits it. Like `world`, only the renderer reads this and `deep`. */
   kind?: Kind
@@ -53,14 +53,27 @@ export type Hall = {
 }
 
 /** Floor and wall in square cells, centred on the origin. The top left corner of the drawing is the top of the screen. */
-export type Plan = { kind: 'plan'; cols: number; rows: number; solid: boolean[] }
+export type Plan = {
+  kind: 'plan'
+  cols: number
+  rows: number
+  solid: boolean[]
+  /** The cells of floor that are mire, if there is any. Whoever is in it is slow, and a charge ends there. */
+  mire?: boolean[]
+}
 
 /** The width of a cell. */
 export const CELL = 1.5
 
+/** The groups a place ends with, in order: whoever waits for others to fall behind the crowd they wait for, or where there is no boss, whoever keeps the way home shut. The last is the end of it. */
+export const lastOf = ({ groups, exits }: Area) => {
+  const waits = groups.flatMap((g, i) => (g.after === undefined ? [] : [g.after, i]))
+  return waits.length ? waits : exits.flatMap((e) => (!e.to && e.needs.length < groups.length ? e.needs : []))
+}
+
 /** Who lives in an endless place, and the first wave each appears in. */
 export type Roster = Partial<Record<CommonKind, number>>
-export type Wave = Partial<Record<FoeKind, number>> & { elite?: CommonKind }
+export type Wave = Partial<Record<FoeKind, number>> & { /** One of these with a crown, or several. */ elite?: CommonKind | readonly CommonKind[] }
 export type Group = {
   at: Vec
   /** How far from there its enemies may stand. */
@@ -103,15 +116,16 @@ export type Marks = {
 }
 
 /**
- * Reads an area from a drawing: `#` is wall, `S` the start, `+` health, `V` a way down into a dungeon, and any other mark is looked up in `marks`.
+ * Reads an area from a drawing: `#` is wall, `~` mire, `S` the start, `+` health, `V` a way down into a dungeon, and any other mark is looked up in `marks`.
  * An exit needs every group dead unless it says otherwise.
  */
 export function draw(id: string, name: string, drawing: string, marks: Marks): Area {
   const lines = drawing.trim().split('\n').map((l) => l.trim())
   const [cols, rows] = [lines[0].length, lines.length]
-  const plan: Plan = { kind: 'plan', cols, rows, solid: lines.flatMap((l) => [...l].map((c) => c === '#')) }
+  const every = (mark: string) => lines.flatMap((l) => [...l].map((c) => c === mark))
+  const plan: Plan = { kind: 'plan', cols, rows, solid: every('#'), ...(drawing.includes('~') && { mire: every('~') }) }
   if (plan.solid.length !== cols * rows) throw new Error(`${id}: every line must be ${cols} long`)
-  const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => (c === '#' || c === '.' ? [] : [{ c, at: middle(plan, j * cols + i) }])))
+  const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => ('#.~'.includes(c) ? [] : [{ c, at: middle(plan, j * cols + i) }])))
   const all = (mark: string) => marked.flatMap(({ c, at }) => (c === mark ? [{ ...at }] : []))
   const at = (mark: string) => {
     const found = all(mark)

@@ -62,7 +62,7 @@ export type Place = { hall: Hall; floor: Floor; bed: Bed }
 export const acousticsOf = (area: Area): Place =>
   isCamp(area) ? { hall: 'open', floor: 'grit', bed: 'camp' }
     : area.world === 'crypt-zone' && !area.deep ? { hall: 'open', floor: 'grit', bed: 'open' }
-      : area.world === 'wilds' ? { hall: 'open', floor: 'earth', bed: 'open' }
+      : area.world === 'wilds' || (area.world === 'wilds-zone' && !area.deep) ? { hall: 'open', floor: 'earth', bed: 'open' }
         : { hall: 'deep', floor: 'stone', bed: 'deep' }
 export type Echo = { walls: AudioBuffer; send: number; /** Nothing above this many hertz comes back. */ dark: number }
 

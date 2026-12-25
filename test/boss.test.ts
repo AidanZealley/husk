@@ -12,6 +12,7 @@ import { type AttackId, type Foe, type Input, join, type Run, STEP } from '../sr
 import { BAND, covers, inGap, rolls } from '../src/sim/shocks.ts'
 import { stops } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
+import { REGIONS } from '../src/sim/regions.ts'
 import { defaultTune, together, type Tune } from '../src/sim/tune.ts'
 import { STARTER } from '../src/sim/weapons.ts'
 
@@ -46,7 +47,7 @@ const middleOfHall = (run: Run): Vec => {
 const wind = (attack: AttackId, t = 0): Foe['action'] => ({ kind: 'windup', t, attack })
 
 test('there is one boss at the end of each dive, and it sleeps until its crowd is beaten or somebody strikes it', () => {
-  for (const areas of DIVES.map((id) => placesOf({ id, seed: 3, grade: 'low' }).above)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
+  for (const areas of DIVES.map((id) => placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
   for (const struck of [false, true]) {
     const run = start('zone', 3, tune)
     const boss = run.area.groups.findIndex((g) => g.after !== undefined)
@@ -330,7 +331,7 @@ test('a shockwave hurts whoever it rolls over, once, but not in its gaps, nor an
   }
   assert.equal(met(0), 0)
   assert.equal(met(gap - 0.05), 0)
-  for (const round of [every / 2, gap + 0.08]) assert.ok(Math.abs(met(round) - damage * tune.enemyDamage) < 1e-6)
+  for (const round of [every / 2, gap + 0.08]) assert.ok(Math.abs(met(round) - damage * tune.enemyDamage * REGIONS.crypt.foes.damage) < 1e-6)
   assert.equal(met(every / 2, true), 0)
   assert.ok(BAND < 1 && inGap({ x: 0, z: 0, id: 1, by: 1, attack: 'stamp', from: 0, r: 5, turned: 1 }, { x: Math.sin(1) * 5, z: Math.cos(1) * 5 }))
 })
