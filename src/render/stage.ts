@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
-import { isCamp, PEOPLE } from '../sim/camp'
+import { peopleIn } from '../sim/camp'
 import { ATTACKS, isBoss, specOf } from '../sim/foes'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Blow, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
@@ -670,7 +670,8 @@ export class Stage {
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     this.built.tick(this.time)
-    if (isCamp(run.area) && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...PEOPLE.find(({ id }) => id === 'smith')!.at })
+    const smith = peopleIn(run.area).find(({ id }) => id === 'smith')
+    if (smith && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...smith.at })
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
     const seen = this.seen(run)

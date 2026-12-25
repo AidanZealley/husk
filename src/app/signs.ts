@@ -7,7 +7,7 @@ import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
 import { dist } from '../sim/math'
 import { canDescend, HOLD } from '../sim/step'
-import { beside, isCamp, PEOPLE, type Person } from '../sim/camp'
+import { beside, isCamp, peopleIn, type Person } from '../sim/camp'
 import { $, el } from './page'
 
 /** How near the hero comes before the way down into a dungeon can be read. */
@@ -26,7 +26,7 @@ export class Signs {
     const { exits } = run.area
     const all = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
-      ...(isCamp(run.area) ? PEOPLE.map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })) : []),
+      ...peopleIn(run.area).map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })),
       ...run.finds.flatMap(({ now, item, n }) => (now.kind === 'lying' && now.t > AIR ? [{ at: now, text: isItem(item) ? kindOf(item) : isMaterial(item) ? say({ [item]: n }) : item, kind: 'find' }] : [])),
     ].filter((s) => stage.shows(s.at))
     all.forEach(({ at, text, kind }, i) => {
