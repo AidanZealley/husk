@@ -88,6 +88,7 @@ The order of fights is designed, and so is everyone in them. What a seed chooses
 - **Line-ups of a part are equals.** They have as many camps with as many waves and the same elites, so they pay the same, and a test holds that. `pnpm pace lineups` has bots play the same zones with each of them, and says what each costs the hero.
 - **The first of each part is the original one.** The places drawn by hand have those, so they never change.
 - **The last camp of a part is the hardest and is come to last.** The easiest camp of the way in is always the first of a dive.
+- **A choir has somebody to keep.** There are never more choirs in a wave than big ones (a brute, ram, bulwark or elite), and bombs come among at least a dozen husks or mites. Neither is in the first two camps. A test holds all three.
 - **Rams get the camps with most to run into** (`among: 'pillars'`), counted in the drawing by `coverOf`. That is why several pieces have small blocks of stone in them. About four in five have one within 8 m.
 
 ## The dungeon

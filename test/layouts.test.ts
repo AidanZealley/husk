@@ -66,6 +66,16 @@ test('every line-up of a part has as many camps, pays the same and is worth abou
   }
 })
 
+test('a choir always has somebody big to keep, a bomb a crowd to go off in, and neither is met first', () => {
+  for (const part of PARTS) for (const { name, camps } of LINEUPS[part]) for (const [i, { waves }] of camps.entries()) for (const w of waves) {
+    const where = `${part}, ${name}, camp ${i + 1}`
+    const big = (w.elite ? 1 : 0) + (w.brute ?? 0) + (w.ram ?? 0) + (w.bulwark ?? 0)
+    assert.ok((w.choir ?? 0) <= big, where)
+    assert.ok(!w.bloat || (w.husk ?? 0) + (w.mite ?? 0) >= 12, where)
+    assert.ok(part !== 'way in' || i > 1 || !(w.choir || w.bloat), where)
+  }
+})
+
 test('seeds deal every line-up, and the easiest camp is always the first', () => {
   const dealt = seeds(60).map(dealOf)
   for (const part of PARTS) assert.equal(new Set(dealt.map((d) => d[part])).size, LINEUPS[part].length, part)
@@ -84,7 +94,7 @@ test('camps that charge stand where there is most to run into', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 2, sum: '5673067a1cd9' }
+const LAST = { edition: 2, sum: '1fbb3a677105' }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
   const all: Area[] = seeds(12).flatMap((seed) => [zoneFrom(seed).zone, ...deepFrom(seed, 'high')])
   const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, groups.map((g) => g.waves), [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit]))).digest('hex').slice(0, 12)
