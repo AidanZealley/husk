@@ -30,8 +30,8 @@ const AHEAD = new THREE.Vector3(0, 0, 1)
 
 /** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss `seethe`s all through its second stage, is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
 export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed' | 'seethe'; x: number; z: number; dx: number; dz: number }
-/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, `smith` is the hammer on the anvil, and gear is `forged` when it is made better. */
-export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'smith' | 'forged'; x: number; z: number }
+/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, `smith` is the hammer on the anvil, gear is `forged` when it is made better, and the heart under the Works `beat`s. */
+export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'beat'; power: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {

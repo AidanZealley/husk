@@ -5,7 +5,7 @@ import { outfit } from '../src/render/gear'
 import { ARENAS } from '../src/sim/arenas'
 import { REGIONS } from '../src/sim/regions'
 import { CAMP } from '../src/sim/camp'
-import { DEEP, ZONE, zoneFrom } from '../src/sim/places'
+import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter, halve } from '../src/sim/dive'
 import { ATTACKS as BLOWN, FOES, isBoss } from '../src/sim/foes'
@@ -20,7 +20,7 @@ import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
 
 const RATE = 44100
-const PLACES = { open: acousticsOf(ZONE), deep: acousticsOf(Object.values(DEEP).flat()[0]), camp: acousticsOf(CAMP), forest: acousticsOf(zoneFrom(1, 'works').zone) }
+const PLACES = { open: acousticsOf(ZONE), deep: acousticsOf(Object.values(DEEP).flat()[0]), camp: acousticsOf(CAMP), forest: acousticsOf(zoneFrom(1, 'works').zone), belly: acousticsOf(deepFrom(1, 'low', 'works')[0]) }
 /** The same randomness every time, so that two sounds can be compared. */
 function reseed(seed = 7) {
   Math.random = () => {
@@ -385,7 +385,7 @@ function others(times) {
     // Two metres outside the blow, so that a shockwave comes past.
     const e = shock ? { ...HERE, x: (reach + 2) * K, z: -(reach + 2) * K, foe, attack } : { ...HERE, foe, attack }
     if (shock) return [{ t: 0.05, events: [{ ...e, type: 'windup' }] }, { t: 0.05 + lands, events: [{ ...e, type: 'strike' }] },
-      ...Array.from({ length: shock.rings }, (_, i) => ({ t: 0.05 + lands + (shock.wait + i * shock.apart) / shock.speed, events: [{ ...e, type: 'shock' }] }))].map((s) => ({ ...s, hero }))
+      ...Array.from({ length: shock.rings }, (_, i) => ({ t: 0.05 + lands + (shock.wait + i * shock.apart) / shock.speed, events: [{ ...e, type: 'shock', from: reach }] }))].map((s) => ({ ...s, hero }))
     return repeat(lands + 1.1, (t) => [{ t, events: [{ ...e, type: 'windup' }] }, { t: t + lands, events: [FOES[foe]?.blast ? { ...e, type: 'kill', blow: 'burst', hero: undefined } : { ...e, type: 'strike' }] }])
   }
   const run = (more) => Array.from({ length: times * 4 }, (_, i) => ({ t: 0.05 + i * 0.31, events: [{ ...HERE, x: 0, z: 0, type: 'tread', ...more }], hero }))
@@ -400,6 +400,10 @@ function others(times) {
     { by: 'said', what: 'gate', script: repeat(0.7, (t) => [{ t, events: [{ ...HERE, type: 'block', foe: 'doorkeeper', blow: 'cut' }] }]) },
     ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
     ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),
+    // The boar runs, turns, and runs once more.
+    { by: 'said', what: 'boar-twice', script: [[0.05, 'windup'], [0.77, 'strike'], [1.49, 'windup', { again: true }], [2.3, 'strike']].map(([t, type, more]) => ({ t, events: [{ ...HERE, type, foe: 'boar', ...more }], hero })) },
+    // Someone walks up to the heart, and then its guards wake.
+    { by: 'said', what: 'heart', seconds: 11, script: Array.from({ length: 24 }, (_, i) => { const n = i >> 1, second = i % 2, slow = n < 6; return { t: (slow ? n / 0.8 : 7.5 + (n - 6) / 1.9) + (second ? 0.24 / (slow ? 0.8 : 1.9) : 0) + 0.2, events: [{ type: 'beat', x: 0, z: -Math.max(3, 15 - n * 2), power: second ? 0.6 : 1 }], hero } }) },
     { by: 'said', what: 'tread', script: run() },
     { by: 'said', what: 'tread-bog', script: run({ mire: true }) },
   ]
@@ -515,9 +519,9 @@ function shape(channels) {
 }
 /** Every warning by itself, and which other one is most like it, from 0 for nothing in common to 1 for the same. */
 export async function warnings() {
-  const all = Object.keys(ATTACKS)
+  const all = Object.entries(ATTACKS).flatMap(([by, { again }]) => (again ? [by, `${by}-again`] : [by]))
   const APART = 2.6
-  const script = all.map((by, i) => { const [foe, attack] = by.split('-'); return { t: i * APART + 0.05, events: [{ ...HERE, type: 'windup', foe, attack }], hero: { x: 0, z: 0, loadout: STARTER } } })
+  const script = all.map((by, i) => { const [foe, how] = by.split('-'); return { t: i * APART + 0.05, events: [{ ...HERE, type: 'windup', foe, ...(how === 'again' ? { again: true } : { attack: how }) }], hero: { x: 0, z: 0, loadout: STARTER } } })
   const { left, right } = await render('layered', script, all.length * APART, { drone: false })
   const cut = all.map((_, i) => [left, right].map((d) => d.slice(Math.round((i * APART + 0.05) * RATE), Math.round((i + 1) * APART * RATE))))
   const shapes = cut.map(shape)

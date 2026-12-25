@@ -453,6 +453,13 @@ export const RECIPES = {
     ...[60, 380].map((ms) => [`${RUNG}/457294.mp3`, { rate: 1.9, hp: 1400, lp: 9000, len: 0.2, fade: 0.14, db: -9, ms }]),
     ...[170, 480].map((ms) => [rpg(s), { rate: 0.7, hp: 350, lp: 6000, len: 0.22, fade: 0.1, db: -7, ms }]),
   ]) },
+  // It digs in, turns, and has lost its temper: the skid first, then a squeal and all its steam at once.
+  'warn-boar-again': { len: 0.76, drive: 1.9, takes: each([[0, 1, 'stones_01'], [0.05, 0.92, 'stones_03']], ([from, rate, s]) => [
+    [rpg(s), { rate: [0.8, 0.5], hp: 250, lp: 6000, len: 0.3, fade: 0.2, db: -2 }],
+    [wild(233177), { voice: true, from, rate: [0.85 * rate, 1.3 * rate], hp: 250, lp: 7000, len: 0.56, grow: 0.5, fade: 0.05, ms: 200 }],
+    [wild(842313), { voice: true, from: 0.85, rate: [0.7 * rate, 1.1 * rate], hp: 100, lp: 3000, len: 0.56, grow: 0.5, fade: 0.05, db: -3, ms: 200 }],
+    [`${RUNG}/457294.mp3`, { voice: true, rate: [1.1, 2], hp: 1400, lp: 9000, len: 0.54, grow: 0.3, fade: 0.05, db: -7, ms: 210 }],
+  ]) },
   // Shut, and then a lid that rattles faster and faster.
   'warn-tortoise': { len: 0.67, drive: 1.6, takes: each([['metal_close_01', 1], ['metal_slam_01', 1.35]], ([f, rate]) => [
     [iron(f), { rate: 0.8 * rate, hp: 200, lp: 5000, len: 0.2, fade: 0.15, db: -1 }],
@@ -605,6 +612,12 @@ export const RECIPES = {
     ...chord.map((k) => [voice('howl'), { voice: true, rate: [1.05 * k, 0.85 * k], hp: 200, lp: 7000, len: 0.7, fade: 0.45 }]),
     [voice('scream_02'), { voice: true, rate: 0.8, hp: 500, lp: 7000, len: 0.6, fade: 0.45, db: -11 }],
     [hit(5), { rate: 0.8, hp: 75, lp: 1200, len: 0.3, fade: 0.22, db: -1, cut: NO_WOOD }],
+  ]) },
+  // One blow of a heart the size of a room: a push of air, and the iron round it giving a little.
+  beat: { len: 0.42, drive: 1.6, takes: each([[5, 1], [26, 1.04]], ([n, rate]) => [
+    ['tone', { hz: [78 * rate, 46 * rate], len: 0.42, wave: 'sine' }],
+    [hit(n), { rate: 0.45 * rate, hp: 45, lp: 170, len: 0.36, fade: 0.28, db: -2 }],
+    [iron('metal_slam_01'), { rate: 0.4 * rate, hp: 110, lp: 420, len: 0.36, fade: 0.3, db: -13, ms: 12 }],
   ]) },
   // Thorns that go on tightening, for as long as they stand.
   'linger-owl': { len: 3.6, drive: 1, takes: each([0, 2.3], (from, k) => [
@@ -939,6 +952,13 @@ export const BEDS = {
     [wild(667598), { from: 4, hp: 1500, lp: 4200, cut: [[1550, -6, 2]], db: -15, calm: 3 }],
     [wild(446254), { from: 8, hp: 900, lp: 5000, db: -17, calm: 6 }],
     [wild(172411), { from: 13, rate: 0.55, hp: 90, lp: 500, db: -13, calm: 2 }],
+  ] },
+  // Inside the stag: iron that breathes, four times round the loop, drips, and now and then a long slow groan.
+  belly: { loud: -24, layers: [
+    [`${MORE}/wind1/wind1.wav`, { from: 6, rate: 0.42, hp: 80, lp: 620, breathes: 6 }],
+    [`${MORE}/wind1/wind3.wav`, { from: 5, rate: 0.3, hp: 70, lp: 300, db: -5 }],
+    [wild(172411), { from: 12, rate: 0.42, hp: 70, lp: 480, db: -8, calm: 2 }],
+    [wild(446254), { from: 30, rate: 0.8, hp: 900, lp: 5000, db: -15, calm: 7 }],
   ] },
   // Home: a fire close by, and the zone's wind shut out behind the walls.
   camp: { loud: -24, layers: [

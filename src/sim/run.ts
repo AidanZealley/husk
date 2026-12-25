@@ -215,7 +215,7 @@ export type RunEvent = Vec &
     | { type: 'omen' }
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
     /** A boss also says which attack it is, and which way it faces. */
-    | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number }
+    | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number; /** A charge that comes round for one more. */ again?: true }
     /** A shockwave sets off, this far out. */
     | { type: 'shock'; foe: FoeKind; attack?: AttackId; from: number }
     /** What a blow left on the floor begins to hurt, this far around. */

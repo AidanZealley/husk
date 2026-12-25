@@ -86,7 +86,7 @@ const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip,
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
  * instant it lands or lets go: a layer of its own, or a list of others.
  */
-export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
+export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; /** Its warning when it comes round again, for one that does. */ again?: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -101,7 +101,7 @@ export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix;
   owl: { warn: warning(0.76), strike: { gain: 0.36, rank: 2, lane: 'warning' } },
   doe: { warn: warning(0.84, 0.6), strike: { gain: 0.4, rank: 2 } },
   tortoise: { warn: warning(0.88, 0.6), strike: { gain: 0.6, rank: 2 } },
-  boar: { warn: warning(1.0, 1), strike: { gain: 0.46, rank: 2 } },
+  boar: { warn: warning(1.0, 1), again: warning(1.0, 1), strike: { gain: 0.46, rank: 2 } },
   toad: { warn: { ...warning(0.84, 1), held: true }, strike: [] },
   bear: { warn: warning(1.1, 1), strike: [{ id: 'hit-stone', pitch: 0.88 }, { id: 'hit-iron', loud: 0.8, pitch: 0.6 }] },
   // It leaps at a back that is turned, so this is all the warning there is. No other of its size is as loud.
@@ -162,6 +162,8 @@ const OTHERS: Record<string, Mix> = {
   'roll-doorkeeper': { gain: 0.95, rank: 3, lane: 'warning' },
   'shock-bear': { gain: 0.6, rank: 3, lane: 'warning', dip: 0.6 },
   'roll-bear': { gain: 0.85, rank: 3, lane: 'warning' },
+  /** The heart under the Works. Felt more than heard, and nothing makes way for it. */
+  beat: { gain: 0.46, rank: 2, rests: 0.01 },
   /** What a blow leaves on the floor, as it begins to hurt. */
   'sprout-owl': { gain: 0.5, rank: 2 },
   'sprout-toad': { gain: 0.4, rank: 2 },
@@ -248,7 +250,7 @@ export const MIXES: Record<string, Mix> = {
   ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, hum: __, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
   ...Object.fromEntries(Object.entries(SIGNATURES).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([of, layers]) => Object.entries(layers).map(([layer, mix]) => [`${layer === 'end' ? 'kill' : 'hit'}-${of}`, mix]))),
-  ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, strike }]) => [[`warn-${by}`, warn], ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
+  ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, again, strike }]) => [[`warn-${by}`, warn], ...(again ? [[`warn-${by}-again`, again]] : []), ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
 }
 
 /** What a blow was struck with. The blast of another enemy was not struck with anything, and a signature is heard striking already, as one of its parts. */
@@ -315,7 +317,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
     case 'prime': return [{ id: `prime-${e.foe}`, from: e.heat, voice: bodyOf(e) }]
     case 'cool': return [{ id: `cool-${e.foe}`, from: 1 - e.heat, voice: bodyOf(e) }]
-    case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
+    case 'windup': return [{ id: `warn-${attackOf(e)}${e.again ? '-again' : ''}`, voice: bodyOf(e) }]
     case 'strike': {
       const { strike } = ATTACKS[attackOf(e)]
       return Array.isArray(strike) ? strike : [{ id: `strike-${attackOf(e)}` }]
@@ -326,6 +328,8 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       const off = Math.min(Math.hypot(e.x - x, e.z - z), shock.far) - e.from
       return [{ id: `shock-${e.foe}` }, { id: `roll-${e.foe}`, crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
     }
+    // Halved for every ten metres or so, so that whoever goes nearer knows it.
+    case 'beat': return [{ id: 'beat', loud: (1.25 * e.power) / (1 + Math.hypot(e.x - x, e.z - z) / 10), pitch: e.power < 1 ? 1.18 : 1 }]
     case 'sprout': return [{ id: `sprout-${e.foe}` }, { id: `linger-${e.foe}` }]
     // Loose grit lies on the zone's stones.
     case 'tread': return e.mire ? [{ id: 'tread-bog' }] : floor === 'moss' ? [{ id: 'tread-moss' }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]

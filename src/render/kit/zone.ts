@@ -12,6 +12,7 @@ import { F, R, U } from '../view'
 import type { World } from '../worlds'
 import { dressed } from './dressed'
 import { blades, leaves } from './growth'
+import { beatOf, blowsBetween } from './heart'
 import { type Beam, type Layer, LAYERS, type Shaft } from './kit'
 import { Lamps } from './lamps'
 import { LANTERN, POST } from './faces'
@@ -61,13 +62,6 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
   flame: string
 }
 type Power = { open: number; deep: number }
-
-/** How bright a heart is: two blows and a rest, more than twice as fast once somebody has come for it. */
-function beatOf(time: number, fast: boolean) {
-  const t = (time * (fast ? 1.9 : 0.8)) % 1
-  const blow = (at: number) => Math.exp(-(((t - at) / 0.07) ** 2))
-  return 0.12 + blow(0.16) + 0.6 * blow(0.4)
-}
 
 /** The world of a region. */
 export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, stone, shade, growth, flame, ...world }: Surface): World => ({
@@ -210,6 +204,8 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
     }
 
     let time = 0
+    /** The instant its heart was last listened to. */
+    let beaten = 0
     return {
       unmirrored: [floor, meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
       tick(t) { time = t; camp.tick(t) },
@@ -245,7 +241,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           }
           for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
         },
-        follow(run, focus, dt, height) {
+        follow(run, focus, dt, height, tell) {
           fog.follow(run.heroes, dt)
           fill(focus, height)
           const way = run.area.pit
@@ -257,11 +253,14 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           shine.position.copy(sun.from).add(shine.target.position)
           beams.count = 0
           for (const b of sheets) {
-            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(time, ['awake', 'lull'].includes(run.groups[b.when.beats].kind)) : 'roused' in b.when ? (['waiting', 'asleep'].includes(run.groups[b.when.roused].kind) ? 0 : 1) : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
+            const fast = !!b.when && 'beats' in b.when && ['awake', 'lull'].includes(run.groups[b.when.beats].kind)
+            if (b.when && 'beats' in b.when) for (const power of blowsBetween(beaten, time, fast)) tell({ type: 'beat', x: b.x, z: b.z, power })
+            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(time, fast) : 'roused' in b.when ? (['waiting', 'asleep'].includes(run.groups[b.when.roused].kind) ? 0 : 1) : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
             if (!on) continue
             beams.setMatrixAt(beams.count, M.makeRotationY(b.yaw).scale(new THREE.Vector3(b.w, b.h, 1)).setPosition(b.x, b.y, b.z))
             beams.setColorAt(beams.count++, C.set(b.color).multiplyScalar(b.power * on))
           }
+          beaten = time
           beams.instanceMatrix.needsUpdate = beams.instanceColor!.needsUpdate = true
           if (shafts) {
             shafts.count = 0

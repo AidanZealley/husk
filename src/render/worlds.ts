@@ -11,6 +11,7 @@ import { crypt as kitCrypt } from './kit/crypt'
 import { works } from './kit/works'
 import { bake } from './parts'
 import { rng, S } from './view'
+import type { Moment } from './crowd'
 
 export type World = {
   look: Look
@@ -26,7 +27,7 @@ export type Built = {
   unmirrored: THREE.Object3D[]
   tick(t: number): void
   /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `shows` says what has been seen. */
-  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number): void; shows(p: Vec): boolean }
+  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void; shows(p: Vec): boolean }
 }
 
 const hex = (s: string) => s.trim().split(/\s+/)

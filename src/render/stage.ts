@@ -637,7 +637,7 @@ export class Stage {
     this.flash.intensity *= Math.exp(-dt * 16)
 
     const { shift } = this.built
-    shift?.follow(run, this.focus, dt, this.pipe.view)
+    shift?.follow(run, this.focus, dt, this.pipe.view, this.tell)
     const [w, h] = this.pipe.extent
     this.crowd.draw(run, this.time, dt, opts.tune.warning, this.shows, (f) => {
       const [x, z] = [f.x - this.focus.x, f.z - this.focus.z]

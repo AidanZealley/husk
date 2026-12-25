@@ -56,15 +56,15 @@ export type Hall = 'open' | 'deep'
 /** What is underfoot. The zone's stones have grit and dust on them. */
 export type Floor = 'stone' | 'grit' | 'moss'
 /** The quiet sound under everything there. */
-export type Bed = Hall | 'camp' | 'forest'
+export type Bed = Hall | 'camp' | 'forest' | 'belly'
 export type Place = { hall: Hall; floor: Floor; bed: Bed }
 /** What a place sounds like, and the only place that says so. */
 export const acousticsOf = (area: Area): Place =>
   isCamp(area) ? { hall: 'open', floor: 'grit', bed: 'camp' }
     : area.world === 'crypt-zone' && !area.deep ? { hall: 'open', floor: 'grit', bed: 'open' }
       : area.world === 'wilds' || (area.world === 'wilds-zone' && !area.deep) ? { hall: 'open', floor: 'moss', bed: 'forest' }
-        // The forest has got into its dungeons as well, but not its birds.
-        : area.world === 'wilds-zone' ? { hall: 'deep', floor: 'moss', bed: 'deep' }
+        // Under it is the inside of a stag made of iron, laid with slate.
+        : area.world === 'wilds-zone' ? { hall: 'deep', floor: 'stone', bed: 'belly' }
         : { hall: 'deep', floor: 'stone', bed: 'deep' }
 export type Echo = { walls: AudioBuffer; send: number; /** Nothing above this many hertz comes back. */ dark: number }
 

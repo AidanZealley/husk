@@ -58,6 +58,12 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `clips4/842313` | [Swine - Pig; Dinosaur-like Grunt](https://freesound.org/s/842313/) | TheKingOfGeeks360 |
 | `clips4/885624` | [WhipCrack](https://freesound.org/s/885624/) | mat_cook |
 | `clips4/95263` | [tree_creak_05.wav](https://freesound.org/s/95263/) | Department64 |
+| `clips4/233177` | [Pig - Grunt and Squeal 4 - 96kHz.wav](https://freesound.org/s/233177/) | JarredGibb |
+| `clips4/446254` | [Dripping Water in Forest](https://freesound.org/s/446254/) | lukiacostello |
+| `clips4/521587` | [Hiking Boot Footsteps on Grass](https://freesound.org/s/521587/) | Fission9 |
+| `clips4/575645` | [large leaves rustle in the wind sound effect](https://freesound.org/s/575645/) | Garuda1982 |
+| `clips4/637563` | [forest boreal light wind breeze through leaves +close loud birds.flac](https://freesound.org/s/637563/) | kyles |
+| `clips4/667598` | [Bushland/Forest Distant Birds and Windy Trees](https://freesound.org/s/667598/) | Yoyodaman234 |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |

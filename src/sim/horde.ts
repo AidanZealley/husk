@@ -233,7 +233,7 @@ export function moveFoes(run: Run, tune: Tune) {
           want = { x: 0, z: 0 }
         } else if (t >= spec.strike && spec.returns && !again && alive) {
           f.action = { kind: 'windup', t: 0, again: true }
-          emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
+          emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind, again: true })
         } else if (t >= spec.strike && then?.length) wind(run, f, then)
         else if (t >= spec.strike) f.action = spec.sticks ? { kind: 'stuck', t: 0, time: spec.sticks, attack } : { kind: 'recover', t: 0, attack }
         break

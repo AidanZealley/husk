@@ -8,8 +8,9 @@ import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
 import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
+import { beatOf, blowsBetween } from '../src/render/kit/heart.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
-import type { Blow, FoeKind, Part, RunEvent } from '../src/sim/run.ts'
+import type { Blow, CommonKind, FoeKind, Part, RunEvent } from '../src/sim/run.ts'
 import { type GunId, GUNS, type SignatureId, SIGNATURES, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
 
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
@@ -87,9 +88,8 @@ test('every weapon sounds its own way whether it misses or lands', () => {
 })
 
 test('every attack warns in a voice of its own, and is over before the blow lands', () => {
-  // One that comes round again gives the same warning, which must be over in time for both.
   const lands: Record<string, number> = {}
-  for (const [by, { windup, returns }] of [...Object.entries(FOES), ...Object.entries(BLOWN).map(([id, spec]) => [`doorkeeper-${id}`, spec] as const)]) lands[by] = Math.min(windup, returns?.windup ?? Infinity) * defaultTune().warning
+  for (const [by, { windup }] of [...Object.entries(FOES), ...Object.entries(BLOWN).map(([id, spec]) => [`doorkeeper-${id}`, spec] as const)]) lands[by] = windup * defaultTune().warning
   assert.deepEqual(Object.keys(ATTACKS).sort(), Object.keys(lands).sort())
   for (const by of Object.keys(ATTACKS)) {
     const [foe, attack] = by.split('-')
@@ -98,6 +98,10 @@ test('every attack warns in a voice of its own, and is over before the blow land
     for (const id of layers(e('strike'))!) assert.ok(id in MIXES, `nothing sounds like ${id}`)
     // Takes are played up to 3% slower.
     for (const [, length] of tape.takes[`warn-${by}`]) assert.ok(length < lands[by] * 0.97, `${by} warns for ${length} s of ${lands[by]}`)
+    // One that comes round again says so.
+    const returns = FOES[foe as CommonKind]?.returns
+    if (returns) assert.deepEqual(layers({ ...e('windup'), again: true } as RunEvent), [`warn-${by}-again`])
+    if (returns) for (const [, length] of tape.takes[`warn-${by}-again`]) assert.ok(length < returns.windup * defaultTune().warning * 0.97, `${by} warns again for ${length} s`)
   }
 })
 
@@ -130,7 +134,7 @@ test('every place has its own echo, floor and bed', () => {
   assert.deepEqual(acousticsOf(deepFrom(1, 'low')[0]), acousticsOf(DEEP.low[0]))
   assert.equal(acousticsOf(CAMP).bed, 'camp')
   assert.deepEqual(acousticsOf(zoneFrom(1, 'works').zone), { hall: 'open', floor: 'moss', bed: 'forest' })
-  assert.deepEqual(acousticsOf(deepFrom(1, 'low', 'works')[0]), { hall: 'deep', floor: 'moss', bed: 'deep' })
+  assert.deepEqual(acousticsOf(deepFrom(1, 'low', 'works')[0]), { hall: 'deep', floor: 'stone', bed: 'belly' })
   for (const area of Object.values(DEEP).flat()) assert.deepEqual(acousticsOf(area), { hall: 'deep', floor: 'stone', bed: 'deep' })
 })
 
@@ -149,6 +153,20 @@ test('of what a partner does, only what comes of it is heard', () => {
   const by = (type: 'swing' | 'dash' | 'hurt' | 'down' | 'up', hero: number) => ({ ...at, type, hero, weapon: 'sword', n: 0 }) as RunEvent
   assert.deepEqual((['swing', 'dash', 'hurt', 'down', 'up'] as const).filter((type) => isHeard(by(type, 1), 0)), ['down', 'up'])
   assert.ok(isHeard(by('swing', 1), 1), 'someone who has fallen hears whoever they watch')
+})
+
+test('the heart is heard at the instants it is brightest, slow or fast', () => {
+  for (const fast of [false, true]) {
+    let [heard, last] = [0, -1]
+    for (let t = 1 / 60; t < 10; t += 1 / 60) {
+      const blows = blowsBetween(t - 1 / 60, t, fast)
+      heard += blows.length
+      for (const power of blows) { assert.ok(beatOf(t, fast) > power * 0.75, `it is dark at ${t}`); assert.ok(t - last > 0.1, 'one blow at a time'); last = t }
+    }
+    assert.equal(heard, fast ? 38 : 16)
+  }
+  const from = (x: number) => notesOf({ type: 'beat', x: 0, z: 0, power: 1 }, { ...fighters[0], x }, 'stone')![0].loud!
+  assert.ok(from(2) > from(6) && from(6) > from(14), 'louder for whoever comes near')
 })
 
 test('whatever is held is let go by whatever its voice does next', () => {

@@ -147,16 +147,17 @@ function echo({ seconds, returns, wash, bright, dull, after }) {
   return y.map((v, i) => (v / p) * 0.6 * Math.min(1, (n - i) / (0.1 * R)))
 }
 
-/** A bed: a stretch with no start and no end. Its layers are as loud as their db says on average, because nothing in them is a blow. calm holds back what stands out, to that many times the average. */
+/** A bed: a stretch with no start and no end. Its layers are as loud as their db says on average, because nothing in them is a blow. calm holds back what stands out, to that many times the average, and breathes is how many seconds one breath of it takes, which has to go into the loop a whole number of times. */
 function bed({ layers, loud }) {
   const n = LOOP.seconds * R, over = 3 * R
   const y = new Float32Array(n)
-  for (const [f, { from = 0, rate = 1, hp = 40, lp = 16000, cut = [], db = 0, calm }] of layers) {
+  for (const [f, { from = 0, rate = 1, hp = 40, lp = 16000, cut = [], db = 0, calm, breathes }] of layers) {
     const s = load(f), a = Math.round(from * R)
     if (a + (n + over) * rate + 2 > s.length) throw new Error(`${f} is too short from ${from}`)
     let x = Float32Array.from({ length: n + over }, (_, i) => { const p = a + i * rate, k = p | 0; return s[k] + (s[k + 1] - s[k]) * (p - k) })
     x = filter(filter(filter(filter(x, 'hp', hp), 'hp', hp), 'lp', lp), 'lp', lp)
     for (const [f, db, q] of cut) x = filter(x, 'bell', f, db, q)
+    if (breathes) x = x.map((v, i) => v * (0.12 + 0.88 * Math.sin((Math.PI * i) / R / breathes) ** 4))
     const mean = () => Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length)
     if (calm) { const most = mean() * calm; x = x.map((v) => Math.tanh(v / most) * most) }
     const g = 10 ** (db / 20) / mean()
