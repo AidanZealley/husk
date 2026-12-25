@@ -268,7 +268,7 @@ function openWorld(id: Run['area']['world'], heroes: number, later = false) {
 }
 /** The same without holding up the page, as long as nothing is drawn until it is done. */
 async function raiseWorld(id: Run['area']['world'], heroes: number) {
-  if (openWorld(id, heroes, true)) await pipe.compile()
+  if (openWorld(id, heroes, true)) await stage.ready()
 }
 
 const ui: UI = new UI(settings, {
