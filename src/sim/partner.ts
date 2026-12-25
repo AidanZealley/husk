@@ -60,7 +60,7 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     if (alone && h.hp < FAINT && lastOut(run, h, h, foes, input)) return input
 
     const holding = holds(run, h, foes)
-    if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(h, foes), hold: holding })
+    if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(h, foes) ?? input.aim, hold: holding })
 
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE

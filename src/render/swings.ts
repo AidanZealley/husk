@@ -50,7 +50,7 @@ const haul: Ease = { arms: (k) => k ** 2, hips: lead(1.7), sink: lead(1.5), body
  */
 type Key = [at: number, pose: Partial<Pose>, ease?: Ease]
 /** The streak of light: which beats it covers, how far out it starts, and how much a steep swing is flattened. */
-type Trail = { from: number; to: number; inner: number; rise: number; /** A straight streak along the shaft, for a thrust. `inner` is then a place on the weapon. */ lance?: boolean }
+export type Trail = { from: number; to: number; inner: number; rise: number; /** A straight streak along the shaft, for a thrust. `inner` is then a place on the weapon. */ lance?: boolean }
 type Active = readonly [number, number]
 export type Move = {
   keys: Key[]

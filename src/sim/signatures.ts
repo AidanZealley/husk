@@ -147,14 +147,15 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Front, t
   const wide = widthAt(spec, s.gone)
   const reached = (p: Vec, size: number) => {
     const { along, across } = seenFrom(s, s.facing, p)
-    return along > s.gone - DEEP - size && along < s.gone + size && Math.abs(across) < wide + size
+    return (along > s.gone - DEEP - size && along < s.gone + size && Math.abs(across) < wide + size) || (!before && dist(p, s) < spec.round + size)
   }
   for (const f of [...run.foes]) {
     if (s.hit.includes(f.id) || !canHit(f) || !reached(f, specOf(f).size) || !sees(run.area, s, f)) continue
     s.hit.push(f.id)
-    // Onward and a little apart.
+    // Onward and a little apart, or straight off for whoever is beside them.
     const out = toward(s, f) ?? { x: 0, z: 1 }
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) + out.x, z: Math.cos(s.facing) + out.z }) ?? out, blowOf(spec, s.power, tune), tune, true)
+    const on = before ? 1 : 0.4
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, s.power, tune), tune, true)
   }
   parry(run, (p) => reached(p, 0))
   for (let n = 0; n < (spec.teeth ?? 0); n++) {

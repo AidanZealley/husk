@@ -31,9 +31,9 @@ class Take {
     this.stage = new Stage(this.pipe, this.area.world, () => {})
   }
   /** Puts the hero down, standing. `from` is where, along the screen and up it, and `foes` are placed from the hero, ahead and to the side. */
-  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0 }) {
+  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0, loose = false }) {
     Math.random = seeded(7)
-    Object.assign(this, { come, sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
+    Object.assign(this, { come, loose, sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
     this.run = newRun({ ...this.area }, 3, TUNE, classesOf(this.arms))
     this.run.groups[0].t = 1e9
     const [r, u, d] = [TO.right, TO.up, TO[face]]
@@ -61,7 +61,7 @@ class Take {
     if (hurt) h.action = { kind: 'hurt', t: 0 }
     step(this.run, [{ goto: null, attack: false, shoot: false, dash: false, ...input, move: { x: TO[move][0], z: TO[move][1] }, aim: { x: h.x + x * 90, z: h.z + z * 90 } }], TUNE)
     // Enemies here are only something to hit: they stand where they are, and give way to the hero.
-    for (const f of this.run.foes) {
+    if (!this.loose) for (const f of this.run.foes) {
       const s = this.still.find((o) => o.id === f.id)
       const gap = Math.hypot(s.x - h.x, s.z - h.z)
       if (gap > 4.2) Object.assign(s, { x: s.x + ((h.x - s.x) / gap) * this.come * STEP, z: s.z + ((h.z - s.z) / gap) * this.come * STEP })
@@ -83,8 +83,7 @@ class Take {
     this.pipe.zoom(height)
     this.stage.focus.copy(this.view.at)
   }
-  get busy() { return this.run.heroes[0].action.kind === 'swing' }
-}
+  }
 const takes = {}
 const take = (way, place = 'open') => (takes[way + place] ??= new Take(way, undefined, place))
 
@@ -127,7 +126,7 @@ window.rows = (list) => {
       t.draw(0)
       copy(g, t, c * w, row * h, w, h, scale, 0.53)
       const a = t.run.heroes[0].action
-      label(g, `${c ? '' : `${NAMES[way]} ${note} `}${a.kind === 'swing' ? `${a.n + 1}:${a.t.toFixed(2)}` : ''}${t.run.heroes[0].held > 0 ? ' HELD' : ''}`, c * w + 5, row * h + 18, 14)
+      label(g, `${c ? '' : `${NAMES[way]} ${note} `}${a.kind === 'swing' ? `${a.n + 1}:${a.t.toFixed(2)}` : a.kind === 'charge' || a.kind === 'signature' ? `${a.kind} ${a.t.toFixed(2)}` : ''}${t.run.heroes[0].held > 0 ? ' HELD' : ''}`, c * w + 5, row * h + 18, 14)
     }
   })
   return canvas.toDataURL()

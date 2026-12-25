@@ -223,7 +223,7 @@ test('Undertow drags everyone round the hero into a heap, and rips through it', 
 test('Oathwings fly out through a long line, wider as they go, and Upheaval comes up tooth by tooth', () => {
   for (const [id, last] of [['wings', 8.8], ['upheaval', 7.8]] as const) {
     const run = alone(id)
-    run.foes = [foe('husk', 0, 1.5), foe('husk', 0, 4), foe('choir', 0, last), foe('husk', 2.4, 1), foe('husk', 2.2, last - 0.6), foe('husk', 0, -2), foe('husk', 0, 12)]
+    run.foes = [foe('husk', 0, 1.5), foe('husk', 0, 4), foe('choir', 0, last), foe('husk', 3.4, 1), foe('husk', 2.4, last - 0.6), foe('husk', 0, -4), foe('husk', 0, 12)]
     const times = new Map<number, number>()
     const events = release(run, 2, GATHER.full, () => { for (const e of run.events) if (e.type === 'kill') times.set(e.id, run.time) })
     const [a, b, c, wideNear, wideFar] = [...run.foes, ...events.filter((e) => e.type === 'kill')].map(({ id }) => id).sort((x, y) => x - y)

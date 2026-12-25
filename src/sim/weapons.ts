@@ -143,7 +143,7 @@ export type Through = Common & { kind: 'through'; /** Seconds the run takes. */ 
 /** One turn drags everyone within `far` into a heap, and the second rips through whoever is within `wide`. */
 export type Drag = Common & { kind: 'drag'; /** When the first turn bites. */ pulls: number; tug: number; /** How far ahead of the hero the heap is. */ heap: number; wide: Range }
 /** Sends something out along the floor that goes through everyone. `wide` is how far to each side it reaches as it sets off and at its end. */
-export type Front = Common & { kind: 'front'; speed: number; wide: Range; /** How many teeth of stone come up on the way, one after another. */ teeth?: number }
+export type Front = Common & { kind: 'front'; speed: number; wide: Range; /** Whoever is this near as it sets off is struck too, on every side, so that it can be used with someone at their back. */ round: number; /** How many teeth of stone come up on the way, one after another. */ teeth?: number }
 export type Signature = Through | Drag | Front
 
 /**
@@ -162,11 +162,11 @@ export const SIGNATURES = {
   },
   wings: {
     name: 'Oathwings', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front',
-    time: 0.84, at: 0.3, damage: [2.4, 6], push: [1, 1.7], stop: 1.2, far: [5.5, 9.5], speed: 17, wide: [1.2, 3.4],
+    time: 0.8, at: 0.3, damage: [2.4, 6], push: [1.6, 2.4], stop: 1.2, far: [5.5, 9.5], speed: 17, wide: [1.7, 3.6], round: 2,
   },
   upheaval: {
     name: 'Upheaval', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front',
-    time: 1.24, at: 0.62, damage: [5, 12], push: [1.2, 2], stop: 2.6, far: [4.5, 8.5], speed: 16, wide: [1.2, 2.3], teeth: 7,
+    time: 1.24, at: 0.62, damage: [5, 12], push: [1.2, 2], stop: 2.6, far: [4.5, 8.5], speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
   },
 } as const satisfies Record<SignatureId, Signature>
 /** The same numbers, for code that does not care which it has. */

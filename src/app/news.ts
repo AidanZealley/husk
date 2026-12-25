@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Hold the attack button after a cut and you gather for something bigger. Let go when you flash. Each sword has its own: the Worn sword runs through a whole crowd, Hookfang drags everyone into a heap, the Oathbreaker throws two wings of light, and Houndstooth breaks the floor open. You can be hit out of it, except with the heavy sword. Attack is one cut for each press now. To try any of them with any sword, see Charged attack in the options, and say which you like.',
   'The everyday sword cuts the air properly when it misses: lower and rounder, like a quick heavy sword, and the way back and the leap each sound their own way. There are four to choose from, A to D, under Sword miss in the options. Say which you like.',
   'The heavy sword has a new way of its own. It rests on your shoulder, every blow is thrown with the whole body, and it drags you along after it.',
   'Your own blows no longer freeze you. A swing holds you for one short beat as it bites, however many it hits or kills. Whoever you hit still feels all of it.',

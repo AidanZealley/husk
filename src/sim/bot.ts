@@ -33,7 +33,9 @@ export function makeDodge(s: { rng: number }, skill: () => number) {
       const back = lane ? 0 : 1
       const left = Math.sin(f.facing) * away.z - Math.cos(f.facing) * away.x
       const side = back ? 0.5 : left > 0 ? -1 : 1
-      return { ...input, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
+      // Until they can dash they walk off with what they have gathered, and only a run is worth letting go for.
+      const hold = h.action.kind === 'charge' && signatureOf(h.loadout.signature).kind !== 'through'
+      return { ...input, hold, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
     }
     return null
   }
@@ -81,31 +83,37 @@ export function makeLastOut(s: { rng: number }, skill: () => number) {
   }
 }
 
-/** How many have to be near for a signature to be worth its price, and how soon after another blow is due it is too late to begin one. */
-const MANY = 3
+/** Everyone in the strip a hero would strike by facing one enemy, as wide as a signature is about half way along it. */
+const inLine = (h: Hero, f: Foe, foes: Foe[], far: number) => {
+  const [x, z, d] = [f.x - h.x, f.z - h.z, dist(f, h) || 1]
+  return foes.filter((o) => {
+    const [ox, oz] = [o.x - h.x, o.z - h.z]
+    const along = (ox * x + oz * z) / d
+    return along > 0 && along < far && Math.abs(ox * z - oz * x) / d < 1.8
+  }).length
+}
+/** Whom a signature is best let go at: whoever has the most others in line with them. */
+export function heart(h: Hero, foes: Foe[]): Foe | null {
+  const far = signatureOf(h.loadout.signature).far[1]
+  const near = foes.filter((f) => dist(f, h) < far)
+  return near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = inLine(h, f, near, far); return best && best.n >= n ? best : { f, n } }, null)?.f ?? null
+}
+/** How many a signature has to be good for before it is worth its price, and how near nobody may be for one that has to be stood still for, unless wounds do not stop them. */
+const [MANY, ARM] = [3, 2.8]
 /**
- * Whether to hold on to the button, for a bot that has just cut or is gathering already. It gathers for a crowd, or for someone a cut
- * would not stop, and lets go once it is full, or early when a blow is about to land on it.
+ * Whether to hold on to the button, for a bot that has just cut or is gathering already. It gathers for a crowd, or for someone cuts
+ * would not stop, where there is room to, and lets go when it is full. A run also gets it out of the way of a blow, so that goes early.
  */
 export function holds(run: Run, h: Hero, foes: Foe[]) {
   const { action, loadout } = h
   if (action.kind !== 'swing' && action.kind !== 'charge') return false
-  const spec = signatureOf(loadout.signature)
-  const far = spec.kind === 'drag' ? spec.far[1] : spec.far[1] * 0.8
-  const there = foes.filter((f) => dist(f, h) < far && sees(run.area, h, f))
-  const soon = there.some((f) => f.action.kind === 'windup' && threatens(f, h, 0.3) && f.action.t > specOf(f).windup * 0.5)
-  if (action.kind === 'charge') return action.t < GATHER.full && !(soon && action.t > GATHER.least)
-  return !soon && (there.length >= MANY || there.some((f) => f.elite || specOf(f).guard > 0 || specOf(f).hp > 8))
-}
-/** Whom a signature is best let go at: along whatever goes far, the way most of them are. */
-export const heart = (h: Hero, foes: Foe[]): Vec => {
-  const near = foes.filter((f) => dist(f, h) < 9)
-  const beside = (f: Foe) => near.filter((o) => {
-    const [x, z, d] = [f.x - h.x, f.z - h.z, dist(f, h) || 1]
-    const [ox, oz] = [o.x - h.x, o.z - h.z]
-    return ox * x + oz * z > 0 && Math.abs(ox * z - oz * x) / d < 1.8
-  }).length
-  return near.reduce<Foe | null>((a, b) => (a && beside(a) >= beside(b) ? a : b), null) ?? h
+  const { kind, far } = signatureOf(loadout.signature)
+  const threat = foes.some((f) => f.action.kind === 'windup' && threatens(f, h, 0.3) && f.action.t > specOf(f).windup * 0.5)
+  if (action.kind === 'charge') return action.t < GATHER.full && !(kind === 'through' && threat && action.t > GATHER.least)
+  const there = foes.filter((f) => dist(f, h) < far[1] && sees(run.area, h, f))
+  const at = heart(h, there)
+  if (threat || !at || (kind !== 'through' && there.filter((f) => dist(f, h) < ARM).length > (WEAPONS[loadout.weapon].steady ? 1 : 0))) return false
+  return (kind === 'drag' ? there.length : inLine(h, at, there, far[1])) >= MANY || there.some((f) => dist(f, h) < 4 && (f.elite || specOf(f).guard > 0 || specOf(f).hp > 8))
 }
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
@@ -158,8 +166,8 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
       else if (to) input.move = steer(h, to, area, 0.4, Infinity)
       return input
     }
-    if (holds(run, h, live)) return { ...input, aim: heart(h, live), hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
-    if (h.action.kind === 'charge') return { ...input, aim: heart(h, live) }
+    if (holds(run, h, live)) return { ...input, aim: heart(h, live) ?? near, hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
+    if (h.action.kind === 'charge') return { ...input, aim: heart(h, live) ?? near }
     const { cost } = GUNS[h.loadout.gun]
     const target = h.ammo < cost ? null : (caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
     const { swings } = WEAPONS[h.loadout.weapon]

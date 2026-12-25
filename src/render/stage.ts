@@ -3,9 +3,9 @@ import type { Area } from '../sim/area'
 import { isCamp, PEOPLE } from '../sim/camp'
 import { ATTACKS, isBoss, specOf } from '../sim/foes'
 import { dist, type Vec } from '../sim/math'
-import { type AttackId, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
+import { type AttackId, type Blow, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
 import type { Tune } from '../sim/tune'
-import { type GunId, GUNS } from '../sim/weapons'
+import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { SHOWN } from './boss'
 import { BossView } from './boss/view'
@@ -22,10 +22,12 @@ import { Framing } from './framing'
 import { mix } from './rig'
 import { lit, newLit } from './temper'
 import { Sight } from './sight'
+import { Signatures } from './signatures/view'
 import { threatTo } from './threat'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
 
+type Struck = Extract<RunEvent, { type: 'hit' | 'kill' }>
 type Fx = { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; life: number }
 /** How long a plain bolt is. */
 const BOLT = 0.8
@@ -42,6 +44,8 @@ const C = new THREE.Color()
 const SKIN = 1.1
 /** Bright dust, for the marks a boss leaves. It must never be near the red of a warning. */
 const BONE = '#ffe3ad'
+/** How each signature leaves a body: in halves, batted away, blown apart, or up in the air. */
+const KILLS: Record<SignatureId, Blow> = { line: 'cut', undertow: 'heave', wings: 'slam', upheaval: 'signature' }
 
 /** How long ago a hero fell. */
 const fell = ({ action }: Hero) => (action.kind === 'down' || action.kind === 'dead' ? action.t : 0)
@@ -58,6 +62,10 @@ type Player = {
   /** A ring that fills round them while they are down. Full is when they get up. */
   clock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   kit: Kit
+  /** The last signature they let go, for what it does to a body. */
+  signature: SignatureId
+  hilt: THREE.Vector3
+  point: THREE.Vector3
 }
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
@@ -95,6 +103,7 @@ export class Stage {
    */
   private deaths = 0
   private sight: Sight
+  private signatures: Signatures
   private flights = new Flights()
   /** How strongly the effect being shown shakes the view: fully for what the player does or is near, and not at all for the rest. */
   private loud = 1
@@ -163,10 +172,11 @@ export class Stage {
       // Nobody can save someone alone, so a stage for one leaves it out.
       group.add(mark, ...(heroes > 1 ? [clock] : []))
       this.scene.add(group)
-      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS } }
+      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3() }
     })
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
-    this.scene.add(this.sight.group, this.sparks.mesh)
+    this.signatures = new Signatures(heroes)
+    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene)
     // One frame with everything visible compiles every shader now, not during the first fight.
@@ -194,6 +204,7 @@ export class Stage {
     this.framing = new Framing()
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
     this.flights.clear()
+    this.signatures.clear()
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -285,8 +296,9 @@ export class Stage {
         const kill = e.type === 'kill'
         if (kill) this.deaths++
         const k = kill ? this.room() : 1
-        if (kill) this.crowd.kill(e.id, e.blow, e.dx, e.dz, e.held)
-        else this.crowd.hit(e.id, e.blow, e.dx, e.dz)
+        const blow = e.blow === 'signature' ? KILLS[this.players[who ?? this.me].signature] : e.blow
+        if (kill) this.crowd.kill(e.id, blow, e.dx, e.dz, e.held)
+        else this.crowd.hit(e.id, blow, e.dx, e.dz)
         if (kill && isBoss({ kind: e.foe })) { this.moment({ type: 'erupt', x: e.x, z: e.z, dx: 0, dz: 0 }); continue }
         if (kill && e.blow === 'burst' && specOf({ kind: e.foe }).blast) this.blast(e.x, e.z, specOf({ kind: e.foe }).reach, 0, 0)
         else if (e.blow === 'bolt') {
@@ -301,7 +313,8 @@ export class Stage {
           this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 20 * k : 10)
           this.jolt(kill ? 0.14 : 0.06)
           this.shove(e.dx, e.dz, kill ? 0.4 : 0.2)
-        } else if (e.blow === 'heave') {
+        } else if (e.blow === 'signature') this.struck(e, blow, k, edge)
+        else if (e.blow === 'heave') {
           // A dull burst out of the far side, and the whole view goes with it.
           this.burst(e.x + e.dx * 0.3, 1, e.z + e.dz * 0.3, kill ? 20 * k : 10, foe.glow, kill ? 7 : 5, e.dx * 1.3, e.dz * 1.3, 0.14)
           this.burst(e.x, 0.15, e.z, 7, this.world.dust, 4, e.dx, e.dz, 0.2)
@@ -324,7 +337,20 @@ export class Stage {
           this.jolt(kill ? 0.16 : 0.06)
           this.shove(e.dx, e.dz, kill ? 0.34 : 0.15)
         }
-      } else if (e.type === 'slam') {
+      } else if (e.type === 'charged') {
+        // All of it there at once: a ring that closes on them, a star at the point and a little thrown off the floor.
+        const { point } = this.players[e.hero]
+        this.next(this.slashes, point.x, point.y, point.z, 0.85, edge, 0.3)
+        this.ring(e.x, e.z, 1.9, edge)
+        this.burst(point.x, point.y, point.z, 14, edge, 2.6, 0, 0, 0.09)
+        this.burst(e.x, 0.12, e.z, 10, this.world.dust, 2.6, 0, 0, 0.16)
+        this.light(e.x, e.z, edge, 26)
+        this.jolt(0.07)
+      } else if (e.type === 'signature') {
+        this.players[e.hero].signature = e.signature
+        this.signatures.begin(e.hero, e.x, e.z)
+      } else if (e.type === 'part') this.part(e, edge)
+      else if (e.type === 'slam') {
         const { size } = e
         this.next(this.scars, e.x, 0.12, e.z, 2.9 * size, edge, Math.random() * 6)
         this.ring(e.x, e.z, 3.6 * size, edge)
@@ -389,6 +415,72 @@ export class Stage {
       } else if (e.type === 'drop') { this.burst(e.x, 1, e.z, 14, FOUND, 5); this.ring(e.x, e.z, 1.8, FOUND); this.light(e.x, e.z, FOUND, 20) }
       else if (e.type === 'find') { this.burst(e.x, 1.1, e.z, 16, FOUND, 3.4); this.ring(e.x, e.z, 1.3, FOUND); this.light(e.x, e.z, FOUND, 16) }
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
+    }
+  }
+
+  /** A signature meets someone. `k` is how big a show this death may have. */
+  private struck(e: Struck, blow: Blow, k: number, edge: string) {
+    const { foe, dust } = this.world
+    const kill = e.type === 'kill'
+    if (blow === 'cut') {
+      // Bright and thin, all along the way the blade went.
+      this.burst(e.x, 1, e.z, kill ? 22 * k : 12, foe.glow, 7, e.dx * 0.9, e.dz * 0.9, 0.11)
+      this.burst(e.x, 1, e.z, 6, edge, 5, e.dx * 0.6, e.dz * 0.6, 0.08)
+      this.slash(e.x, e.z, e.dx, e.dz, 0.9 + 0.7 * k, edge)
+    } else {
+      const up = blow === 'signature'
+      this.burst(e.x, up ? 0.3 : 0.9, e.z, kill ? 20 * k : 10, foe.glow, up ? 9 : 7, e.dx * (up ? 0.25 : 0.9), e.dz * (up ? 0.25 : 0.9), 0.13)
+      this.slash(e.x, e.z, e.dx, e.dz, kill ? 1 + 0.4 * k : 0.9, edge)
+      if (blow === 'heave') this.burst(e.x, 0.15, e.z, 6, dust, 4, e.dx, e.dz, 0.2)
+    }
+    this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 26 * k : 14)
+    this.jolt(0.12 + 0.1 * k)
+    this.shove(e.dx, e.dz, 0.18)
+  }
+
+  /** What comes of a signature after it is let go. What stays in the picture for a while is `signatures/view.ts`. */
+  private part({ part, x, z, n, power, size, facing }: Extract<RunEvent, { type: 'part' }>, edge: string) {
+    const { dust } = this.world
+    const [s, c] = [Math.sin(facing), Math.cos(facing)]
+    const big = 0.55 + 0.45 * power
+    if (part === 'stop') {
+      this.burst(x, 0.12, z, 14, dust, 3.4, s, c, 0.18)
+      this.jolt(0.08)
+    } else if (part === 'open') {
+      this.light(x, z, edge, 30 * big)
+      this.jolt(Math.min(0.42, 0.22 + n * 0.03) * big)
+      this.shove(-s, -c, 0.4 * big)
+    } else if (part === 'pull') {
+      this.signatures.whirl(x, z, size, false, edge)
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; this.burst(x + Math.sin(a) * size * 0.85, 0.15, z + Math.cos(a) * size * 0.85, 2, dust, 4.5, -Math.sin(a), -Math.cos(a), 0.18) }
+      this.jolt(0.12 * big)
+    } else if (part === 'rip') {
+      this.signatures.whirl(x, z, size * 1.15, true, edge)
+      this.ring(x, z, size * 1.2, edge)
+      this.burst(x + s * 1.4, 0.6, z + c * 1.4, 26, edge, 8 * big, s * 0.4, c * 0.4, 0.12)
+      this.burst(x, 0.15, z, 18, dust, 6, 0, 0, 0.2)
+      this.light(x + s, z + c, edge, 46 * big)
+      this.jolt(0.42 * big)
+      this.shove(s, c, 0.45 * big)
+    } else if (part === 'fly') {
+      this.burst(x + s * 1.2, 1, z + c * 1.2, 20, edge, 5, s * 1.5, c * 1.5, 0.1)
+      this.burst(x, 0.12, z, 14, dust, 4.5, -s * 0.5, -c * 0.5, 0.18)
+      this.light(x + s * 1.5, z + c * 1.5, edge, 44 * big)
+      this.jolt(0.2 * big)
+      this.shove(-s, -c, 0.25 * big)
+    } else if (part === 'land') {
+      this.next(this.scars, x + s * 1.5, 0.12, z + c * 1.5, 2.6 * big, edge, Math.random() * 6)
+      this.burst(x + s * 1.5, 0.2, z + c * 1.5, 24, dust, 6.5, 0, 0, 0.24)
+      this.burst(x + s * 1.5, 0.2, z + c * 1.5, 14, edge, 7, s * 0.4, c * 0.4, 0.13)
+      this.light(x + s * 1.5, z + c * 1.5, edge, 40 * big)
+      this.jolt(0.5 * big)
+      this.shove(s, c, 0.3 * big)
+    } else {
+      this.signatures.tooth(x, z, facing, size, n, power, edge)
+      this.burst(x, 0.2, z, 9, dust, 5.5, s * 0.3, c * 0.3, 0.24)
+      this.burst(x, 0.2, z, 4, edge, 6, s * 0.2, c * 0.2, 0.12)
+      // Louder and louder to the last of them.
+      this.jolt((0.16 + n * 0.04) * big)
     }
   }
 
@@ -476,6 +568,7 @@ export class Stage {
       }
       p.view.wear(look, arms, opts.build)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
+      p.view.blade(p.hilt, p.point)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z })
     })
     this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
@@ -531,6 +624,7 @@ export class Stage {
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
     fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
+    this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })))
     this.finds.draw(run, this.time, this.shows)
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
