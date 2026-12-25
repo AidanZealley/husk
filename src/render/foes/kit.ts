@@ -84,6 +84,8 @@ export type Design = {
   rise: Track
   daze: Pose
   walk(out: Pose, b: Body, w: Walk): void
+  /** Laid over anything it does while it heats up, from 0 to 1. */
+  primed?(out: Pose, heat: number, time: number): void
   /** Laid over a strike that covers ground. */
   charge?(out: Pose, b: Body): void
   /** Feet that land hard enough to be felt, twice each cycle: how far to the side and ahead. */
@@ -123,6 +125,8 @@ export type Body = {
   trail: number[][]
   robe: number[][]
   spin: number
+  /** The shell round someone a choir protects: how far it has formed, and how much it still glows from the last blow. */
+  shell: { on: number; hit: number }
   /** Where every part was last drawn, in the world. */
   shown: THREE.Matrix4[]
 }

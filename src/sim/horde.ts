@@ -1,10 +1,10 @@
 import { type Group, type Roster, type Wave } from './area.ts'
 import { nextAttack, nextQuarry } from './boss.ts'
-import { BOSS, ELITES, FOES, healthOf, heldBy, isBoss, ORB_SPEED, specOf, touches } from './foes.ts'
-import { burst, fade, hurtHero } from './harm.ts'
-import { dist, random, turn } from './math.ts'
+import { BOSS, canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
+import { burst, fade, hurtHero, light } from './harm.ts'
+import { dist, random, turn, type Vec } from './math.ts'
 import { type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
-import { contain, crashes, sees, steer } from './space.ts'
+import { contain, crashes, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
 /** How enemies think, move and arrive. */
@@ -19,16 +19,19 @@ const SHUFFLE = 2.6
 /** How near an enemy must be for a choir to take it up, and how far it can stray before the song breaks. */
 const [HEAR, LOSE] = [7, 9]
 
-/** Each choir keeps whoever it has while they stay close, and fills any gap with the nearest others. */
+/** Each choir gives itself to one great enemy while there is one near. Otherwise it keeps whoever it has while they stay close, and fills any gap with the nearest others. */
 function sing(run: Run) {
   for (const c of run.foes) {
     const { tether } = specOf(c)
     if (!tether) continue
     const silent = c.action.kind === 'rise' || c.action.kind === 'daze' || asleep(run, c)
-    const fits = (o: Foe) => o.hp > 0 && o.action.kind !== 'rise' && !specOf(o).tether && specOf(o).pack === 1
+    const fits = (o: Foe) => canHit(o) && !isBoss(o) && !specOf(o).tether && !specOf(o).blast && specOf(o).pack === 1
     c.holds = silent ? [] : (c.holds ?? []).filter((id) => run.foes.some((o) => o.id === id && fits(o) && dist(o, c) < LOSE))
-    if (silent || c.holds.length >= tether) continue
+    if (silent || run.foes.some((o) => c.holds!.includes(o.id) && isGreat(o))) continue
     const near = run.foes.filter((o) => fits(o) && dist(o, c) < HEAR && !heldBy(run, o)).sort((a, b) => dist(a, c) - dist(b, c))
+    const great = near.find(isGreat)
+    if (great) { c.holds = [great.id]; continue }
+    if (c.holds.length >= tether) continue
     c.holds.push(...near.slice(0, tether - c.holds.length).map((o) => o.id))
   }
 }
@@ -48,9 +51,32 @@ function choose(run: Run, f: Foe) {
   if (near && near !== now && (!stands(now) || dist(f, near) < dist(f, now) * KEENER)) f.quarry = run.heroes.indexOf(near)
 }
 
+/** How long someone has to stay near a thing that can burst to light it, and how long it takes to cool from there once they back away. */
+const [HEATS, COOLS] = [1.1, 1.8]
+/** How much further off someone must be before it cools than they had to come for it to heat, or it would dither at the edge. */
+const SLACK = 0.4
+
+/** Heats whatever can burst while a hero stays near, and cools it once they back away. At the top it is lit, and there is no way back. */
+function smoulder(run: Run, f: Foe) {
+  const { at, rises } = f.heat ?? { at: 0, rises: false }
+  const near = run.heroes.some((h) => stands(h) && dist(h, f) < specOf(f).range + (rises ? SLACK : 0))
+  f.heat = { at: Math.min(1, Math.max(0, at + (near ? STEP / HEATS : -STEP / COOLS))), rises: near }
+  if (f.heat.at >= 1) light(run, f)
+  else if (near !== rises) emit(run, { type: near ? 'prime' : 'cool', id: f.id, x: f.x, z: f.z, foe: f.kind, heat: f.heat.at })
+}
+
+/** Where a choir wants to be: with the great one it protects between it and the hero. */
+const SHELTER = 2.4
+function shelter(run: Run, c: Foe, from: Vec): Vec | null {
+  if (!c.holds?.length) return null
+  const ward = run.foes.find((o) => c.holds!.includes(o.id) && isGreat(o))
+  const away = ward && toward(from, ward)
+  return away ? { x: ward.x + away.x * SHELTER, z: ward.z + away.z * SHELTER } : null
+}
+
 /** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
 const attacking = (run: Run, hero: number) =>
-  run.foes.reduce((n, o) => n + (o.quarry === hero && o.hp > 0 && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
+  run.foes.reduce((n, o) => n + (o.quarry === hero && (o.action.kind === 'windup' || o.action.kind === 'strike') && !isLit(o) ? Math.min(1, specOf(o).cost) : 0), 0)
 
 /** The furthest apart two enemies can be and still push each other: the two largest, side by side. */
 const ROOMY = Math.max(BOSS.size, ...Object.values(ELITES).map((s) => s.size)) * 2 + 0.25
@@ -75,6 +101,7 @@ export function moveFoes(run: Run, tune: Tune) {
     if (asleep(run, f)) continue
     f.wait -= STEP
     f.action.t += STEP
+    if (spec.blast && canHit(f) && !isLit(f)) smoulder(run, f)
     const t = f.action.t
     let want = { x: 0, z: 0 }
     let grip = 6
@@ -83,12 +110,14 @@ export function moveFoes(run: Run, tune: Tune) {
         if (t > 0.9) f.action = { kind: 'move', t: 0 }
         break
       case 'move': {
-        const speed = spec.speed * tune.enemySpeed * (sung.has(f.id) ? 1.3 : 1)
+        // Whatever is about to burst can hardly walk.
+        const speed = spec.speed * tune.enemySpeed * (sung.has(f.id) ? 1.3 : 1) * (1 - 0.7 * (f.heat?.at ?? 0))
         // With no one left to sing to, a choir has to do its own fighting.
         const hold = spec.tether && !f.holds?.length ? 1.6 : spec.hold
-        const to = steer(f, h, area, spec.size)
+        const behind = shelter(run, f, h)
+        const to = steer(f, behind ?? h, area, spec.size)
         const seen = sees(area, f, h)
-        const ahead = !alive ? 0 : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
+        const ahead = !alive ? 0 : behind ? Math.min(1, dist(f, behind)) : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
         const side = isBoss(f) ? 0 : Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
@@ -99,7 +128,7 @@ export function moveFoes(run: Run, tune: Tune) {
             emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind, attack })
           }
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
-        } else if (alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
+        } else if (!spec.blast && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }

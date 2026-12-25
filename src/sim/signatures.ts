@@ -175,7 +175,7 @@ const blowOf = ({ damage, push, stop }: Signature, power: number, tune: Tune) =>
 /** The one place a signature hurts anyone. Only its main blow `pays` in ammo. */
 function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, pays = false) {
   if (pays) h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
-  hurtFoe(run, f, dir, damage, push, stop, 'signature', h.strength.weapon, run.heroes.indexOf(h))
+  hurtFoe(run, f, dir, damage, push, stop, 'signature', tune, h.strength.weapon, run.heroes.indexOf(h))
 }
 
 const tell = (run: Run, hero: number, { signature, power }: { signature: Strike['signature']; power: number }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>

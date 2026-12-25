@@ -1,4 +1,4 @@
-import { canHit, guarding, heldBy, isBoss, specOf } from './foes.ts'
+import { canHit, guarding, heldBy, isBoss, isGreat, isLit, isWarded, specOf } from './foes.ts'
 import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
 import { toward } from './space.ts'
@@ -68,6 +68,10 @@ function wound(run: Run, f: Foe, damage: number, hero?: number) {
 
 /** Blows heavy enough to knock a shield aside. */
 const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'signature', 'blast', 'burst']
+/** Blows that stop an attack that has begun. Not a heave: every blow of the heavy sword is one, so nothing would ever get to strike it. */
+const STOPS: Blow[] = ['slam', 'signature', 'blast', 'burst']
+/** Blows that set off whatever can burst. A blade only knocks it about. */
+const LIGHTS: Blow[] = ['bolt', 'blast', 'burst']
 /** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a piercing shot, or the far end of a staff. */
 const SOAKS = 1.5
 /** How much more harm someone takes while stuck. */
@@ -76,14 +80,49 @@ export const STUCK_HARM = 2
 const isHelpless = ({ action }: Foe) => action.kind === 'daze' || action.kind === 'stuck'
 /** How long an enemy whose guard was broken stays helpless. */
 const BROKEN = 2.2
-/** How long the death of a choir stuns everyone it was singing to. */
-const SILENCED = 1.2
+/** How long the death of a choir stuns everyone it was singing to, and one it gave the whole song. */
+const SILENCED = [1.2, 2.4]
+/** How far a blow pushes someone it did not stop, as a share of the usual. */
+const BRACED = 0.3
+/** The chance that stopping an attack shakes some health loose. */
+const REWARD = 0.25
+
+/** Whether an attack has gone too far for a light blow to stop it. */
+const isSet = ({ action, ...f }: Foe, tune: Tune) =>
+  action.kind === 'strike' || (action.kind === 'windup' && action.t >= specOf({ ...f, action }).windup * tune.warning * tune.flinch)
+
+/** Sets off its fuse, which nothing puts out. */
+export function light(run: Run, f: Foe) {
+  if (isLit(f)) return
+  f.action = { kind: 'windup', t: 0 }
+  emit(run, { type: 'windup', id: f.id, x: f.x, z: f.z, foe: f.kind })
+}
+
+const drop = (run: Run, { x, z }: Vec) => run.orbs.push({ id: run.nextId++, x, z, t: 0 })
 
 /** `hero` is who struck, and nobody when another enemy burst. `power` is what gear multiplies the damage by. A shield doesn't care for it, so tempering never changes which blows get through. */
-export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, power = 1, hero?: number) {
+export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, tune: Tune, power = 1, hero?: number) {
   if (!canHit(f)) return
   const spec = specOf(f)
   const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero }
+  const stops = STOPS.includes(blow)
+  const shove = (share: number) => {
+    f.vx = f.vx * (1 - share) + dir.x * push * spec.give * share
+    f.vz = f.vz * (1 - share) + dir.z * push * spec.give * share
+  }
+  if (isWarded(run, f)) {
+    hold(f, stop * 0.4)
+    return emit(run, { type: 'ward', ...at })
+  }
+  if (spec.blast) {
+    f.flash = 0.09
+    shove(1)
+    hold(f, stop)
+    emit(run, { type: 'hit', ...at })
+    if (LIGHTS.includes(blow)) light(run, f)
+    else if (!isLit(f) && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
+    return
+  }
   const shielded = guarding(f) && Math.abs(wrap(Math.atan2(-dir.x, -dir.z) - f.facing)) < spec.guard
   // What nothing can push, nothing can knock aside.
   if (shielded && !(spec.give && BREAKS_GUARD.includes(blow))) {
@@ -94,52 +133,51 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     if (damage > SOAKS) {
       wound(run, f, (damage * power) / 2, hero)
       f.flash = 0.09
-      if (f.hp <= 0) fell(run, f, at, stop)
+      if (f.hp <= 0) fell(run, f, at, stop, tune)
     }
     return
   }
-  // At no health and still here, its fuse is burning. It can be knocked about but not put out.
-  const lit = f.hp <= 0
   const held = heldBy(run, f)
+  const set = isSet(f, tune)
+  const braced = set && !stops
   wound(run, f, damage * power * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), hero)
   f.flash = 0.09
-  f.vx = dir.x * push * spec.give
-  f.vz = dir.z * push * spec.give
+  shove(braced ? BRACED : 1)
   hold(f, stop)
-  if (f.hp <= 0 && !spec.blast) return fell(run, f, at, stop)
+  // Where the risk is, so is the health.
+  if (set && stops && !isBoss(f) && random(run) < REWARD) drop(run, f)
+  if (f.hp <= 0) return fell(run, f, at, stop, tune)
   emit(run, { type: 'hit', ...at })
   if (shielded) {
     f.action = { kind: 'daze', t: 0, time: BROKEN }
     emit(run, { type: 'break', ...at })
-  } else if (f.hp > 0) {
-    if (spec.give > 0.3 && !held && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
-  } else if (!lit) {
-    f.action = { kind: 'windup', t: 0 }
-    emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
-  }
+  } else if (braced) {
+    if (!isBoss(f)) emit(run, { type: 'resist', ...at })
+  } else if (spec.give > 0.3 && !held && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
 }
 
 type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number }
 
 /** What the last blow does: most are gone at once, and a boss takes its time. */
-function fell(run: Run, f: Foe, at: Struck, stop: number) {
-  if (!isBoss(f)) return slay(run, f, at, stop)
+function fell(run: Run, f: Foe, at: Struck, stop: number, tune: Tune) {
+  if (!isBoss(f)) return slay(run, f, at, stop, tune.healthDrops)
   f.action = { kind: 'dying', t: 0 }
   hold(f, stop * 3)
   emit(run, { type: 'hit', ...at })
 }
 
 /** The end of a boss that was dying. */
-export const fade = (run: Run, f: Foe) => slay(run, f, { id: f.id, x: f.x, z: f.z, dx: Math.sin(f.facing), dz: Math.cos(f.facing), foe: f.kind, blow: 'blast' }, 0)
+export const fade = (run: Run, f: Foe) => slay(run, f, { id: f.id, x: f.x, z: f.z, dx: Math.sin(f.facing), dz: Math.cos(f.facing), foe: f.kind, blow: 'blast' }, 0, 1)
 
-function slay(run: Run, f: Foe, at: Struck, stop: number) {
+/** `drops` is the chance that someone ordinary leaves health behind. */
+function slay(run: Run, f: Foe, at: Struck, stop: number, drops: number) {
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
-  if (f.kind === 'brute' || f.elite || isBoss(f) || random(run) < 0.09) run.orbs.push({ id: run.nextId++, x: f.x, z: f.z, t: 0 })
+  if (f.kind === 'brute' || f.elite || random(run) < drops) drop(run, f)
   emit(run, { type: 'kill', ...at, held: stop * 1.5 })
   for (const o of run.foes)
     if (f.holds?.includes(o.id) && o.hp > 0) {
-      o.action = { kind: 'daze', t: 0, time: SILENCED }
+      o.action = { kind: 'daze', t: 0, time: SILENCED[isGreat(o) ? 1 : 0] }
       emit(run, { type: 'snap', x: o.x, z: o.z })
     }
 }
@@ -153,15 +191,15 @@ export function clearSpace(run: Run, at: Vec, reach: number, push: number) {
     const dir = toward(at, f) ?? { x: 0, z: 1 }
     f.vx = dir.x * push * spec.give
     f.vz = dir.z * push * spec.give
-    if (f.hp > 0 && spec.give > 0.3 && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
+    if (!isLit(f) && spec.give > 0.3 && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
   }
 }
 
 /** Goes off, hurting everyone near it. Others like it are lit in turn, so they go one after another. */
 export function burst(run: Run, f: Foe, tune: Tune) {
   const spec = specOf(f)
-  slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04)
+  slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04, tune.healthDrops)
   for (const h of run.heroes) if (dist(f, h) < spec.reach) hurtHero(run, h, f, spec.damage, tune)
   for (const o of [...run.foes])
-    if (canHit(o) && dist(f, o) < spec.reach + specOf(o).size) hurtFoe(run, o, toward(f, o) ?? { x: 0, z: 1 }, spec.blast, 11, 0, 'burst')
+    if (canHit(o) && dist(f, o) < spec.reach + specOf(o).size) hurtFoe(run, o, toward(f, o) ?? { x: 0, z: 1 }, spec.blast, 11, 0, 'burst', tune)
 }

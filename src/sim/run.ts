@@ -104,8 +104,10 @@ export type Foe = Vec & {
   action: FoeAction
   /** Larger, tougher and crowned. */
   elite?: true
-  /** The enemies a choir is singing to. Only a choir has this. */
+  /** The enemies a choir is singing to: one great one, or up to three others. Only a choir has this. */
   holds?: number[]
+  /** How near something that can burst is to being lit, from 0 to 1, and whether it is getting nearer. Only `smoulder` writes it. */
+  heat?: { at: number; rises: boolean }
 }
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
@@ -186,6 +188,12 @@ export type RunEvent = Vec &
     | ({ type: 'kill'; held: number } & Struck)
     /** A blow stopped by a shield, and one that knocked it aside. */
     | ({ type: 'block' | 'break' } & Struck)
+    /** A blow that did nothing, because a choir protects whoever it struck. */
+    | ({ type: 'ward' } & Struck)
+    /** Comes with a `hit` that did not stop the attack it landed in. */
+    | ({ type: 'resist' } & Struck)
+    /** Something that can burst begins to heat up because someone is near, or to cool down because they left. */
+    | { type: 'prime' | 'cool'; id: number; foe: FoeKind; /** How hot it is already. */ heat: number }
     /** A blow that fells a hero leaves them `down` or, with nobody to save them, `dead`. `lost` is when nobody did in time, and `up` is back on their feet. */
     | ({ type: 'dash' | 'empty' | 'heal' | 'down' | 'dead' | 'lost' | 'up' } & Who)
     | { type: 'spark' | 'cast' | 'rise' }
@@ -195,7 +203,7 @@ export type RunEvent = Vec &
     | { type: 'omen' }
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
     /** A boss also says which attack it is, and which way it faces. */
-    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind; attack?: AttackId; facing?: number }
+    | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }

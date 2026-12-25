@@ -48,7 +48,6 @@ export class UI {
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
-    this.choice<Settings['miss']>('#miss', [['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D']], () => settings.miss, (v) => { settings.miss = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
     this.choice<Low>('#low', LOWS.map((n) => [n, `${n}°`]), () => settings.low, (v) => { settings.low = v })

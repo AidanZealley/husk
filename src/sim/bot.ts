@@ -1,5 +1,5 @@
 import { type Exit, isEndless, isOpen } from './area.ts'
-import { middleOf, specOf, threatens } from './foes.ts'
+import { isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
@@ -93,9 +93,10 @@ const inLine = (h: Hero, f: Foe, foes: Foe[], far: number) => {
   }).length
 }
 /** Whom a signature is best let go at: whoever has the most others in line with them. */
-export function heart(h: Hero, foes: Foe[]): Foe | null {
+export function heart(run: Run, h: Hero, foes: Foe[]): Foe | null {
   const far = signatureOf(h.loadout.signature).far[1]
-  const near = foes.filter((f) => dist(f, h) < far)
+  // Neither whoever a choir protects nor what bursts takes any harm from it.
+  const near = foes.filter((f) => dist(f, h) < far && !specOf(f).blast && !isWarded(run, f))
   return near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = inLine(h, f, near, far); return best && best.n >= n ? best : { f, n } }, null)?.f ?? null
 }
 /** How many a signature has to be good for before it is worth its price, and how near nobody may be for one that has to be stood still for, unless wounds do not stop them. */
@@ -111,7 +112,7 @@ export function holds(run: Run, h: Hero, foes: Foe[]) {
   const threat = foes.some((f) => f.action.kind === 'windup' && threatens(f, h, 0.3) && f.action.t > specOf(f).windup * 0.5)
   if (action.kind === 'charge') return action.t < GATHER.full && !(kind === 'through' && threat && action.t > GATHER.least)
   const there = foes.filter((f) => dist(f, h) < far[1] && sees(run.area, h, f))
-  const at = heart(h, there)
+  const at = heart(run, h, there)
   if (threat || !at || (kind !== 'through' && there.filter((f) => dist(f, h) < ARM).length > (WEAPONS[loadout.weapon].steady ? 1 : 0))) return false
   return (kind === 'drag' ? there.length : inLine(h, at, there, far[1])) >= MANY || there.some((f) => dist(f, h) < 4 && (f.elite || specOf(f).guard > 0 || specOf(f).hp > 8))
 }
@@ -154,7 +155,8 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const input = still(live[0] ?? { x: 0, z: 0 })
     const escape = dodge(h, live, input)
     if (escape) return escape
-    const near = live[0]
+    // Nothing harms whoever a choir protects, and no blade harms what bursts, so it only turns to those with nobody else left.
+    const near = live.find((f) => !specOf(f).blast && !isWarded(run, f)) ?? live.find((f) => !isLit(f)) ?? live[0]
     // A friend who is down is saved by doing harm, so it fights on, until it is about to fall itself.
     const fallen = run.heroes.find((o) => o !== h && !stands(o))
     if (fallen && h.hp < FAINT && lastOut(run, h, fallen, live, input)) return input
@@ -166,10 +168,12 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
       else if (to) input.move = steer(h, to, area, 0.4, Infinity)
       return input
     }
-    if (holds(run, h, live)) return { ...input, aim: heart(h, live) ?? near, hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
-    if (h.action.kind === 'charge') return { ...input, aim: heart(h, live) ?? near }
+    if (holds(run, h, live)) return { ...input, aim: heart(run, h, live) ?? near, hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
+    if (h.action.kind === 'charge') return { ...input, aim: heart(run, h, live) ?? near }
     const { cost } = GUNS[h.loadout.gun]
-    const target = h.ammo < cost ? null : (caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
+    // One shot into something that bursts is worth most with others around it, and only from out of its reach.
+    const bomb = live.find((f) => specOf(f).blast && !isLit(f) && dist(f, h) > specOf(f).reach + 0.8 && sees(area, f, h) && live.some((o) => o !== f && dist(o, f) < specOf(f).reach))
+    const target = h.ammo < cost ? null : (bomb ?? caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
     const { swings } = WEAPONS[h.loadout.weapon]
     const next = h.action.kind === 'swing' ? h.action.n + 1 : h.combo.t > 0 ? h.combo.next : 0
     if (dist(near, h) < 2.6 * swings[next % swings.length].reach) input.attack = true

@@ -1,6 +1,6 @@
 import { isOpen } from './area.ts'
 import { FAINT, heart, holds, makeDodge, makeLastOut, still } from './bot.ts'
-import { specOf } from './foes.ts'
+import { isLit, isWarded, specOf } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random } from './math.ts'
 import { type Foe, type Input, nearest, type Run, stands } from './run.ts'
@@ -60,13 +60,15 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     if (alone && h.hp < FAINT && lastOut(run, h, h, foes, input)) return input
 
     const holding = holds(run, h, foes)
-    if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(h, foes) ?? input.aim, hold: holding })
+    if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(run, h, foes) ?? input.aim, hold: holding })
 
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE
       // Leaves its friend whatever they already have their hands on, and stays with what it has begun.
       const cost = (f: Foe) => dist(f, h) + (f.quarry === friend && dist(f, pal) < 3 ? 3 : 0) - (f === mark ? 1.5 : 0) - (specOf(f).warn === 'aim' ? 2 : 0)
-      mark = foes.filter((f) => f.hp > 0 && (alone || dist(f, pal) < LEASH) && sees(area, f, h)).reduce<Foe | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null)
+      // Neither wastes blows on whoever nothing can harm, nor sets anything off beside its friend.
+      const worth = (f: Foe) => !isLit(f) && !isWarded(run, f) && (!specOf(f).blast || alone || dist(f, pal) > specOf(f).reach + 1)
+      mark = foes.filter((f) => worth(f) && (alone || dist(f, pal) < LEASH) && sees(area, f, h)).reduce<Foe | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null)
     }
     if (mark) {
       if (strike(mark)) {

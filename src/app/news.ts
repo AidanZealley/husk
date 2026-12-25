@@ -2,6 +2,10 @@
 export const NEWS = [
   'Hold the attack button after a cut and you gather for something bigger. Let go when you flash. Each sword has its own: the Worn sword runs through a whole crowd, Hookfang drags everyone into a heap, the Oathbreaker throws two wings of light, and Houndstooth breaks the floor open. You can be hit out of it, except with the heavy sword. Attack is one cut for each press now. To try any of them with any sword, see Charged attack in the options, and say which you like.',
   'The everyday sword cuts the air properly when it misses: lower and rounder, like a quick heavy sword, and the way back and the leap each sound their own way. There are four to choose from, A to D, under Sword miss in the options. Say which you like.',
+  'Combat bites. Once an enemy shows red, light cuts no longer stop it: dodge, or break it with a slam. Everyone hits harder, armour takes less off, and ordinary enemies rarely leave health. Brutes, elites and attacks you break do.',
+  'Bombs are yours to use. A shot sets one off, and so does staying beside it for about a second: it swells and glows first, and cools if you back away. Your sword only knocks it about, so knock it into a crowd.',
+  'A choir now protects one big enemy completely, inside a shell of light, and hides behind it. Get past and deal with the choir first, and the big one is left stunned.',
+  'The everyday sword cuts the air properly when it misses: lower and rounder, like a quick heavy sword, and the way back and the leap each sound their own way.',
   'The heavy sword has a new way of its own. It rests on your shoulder, every blow is thrown with the whole body, and it drags you along after it.',
   'Your own blows no longer freeze you. A swing holds you for one short beat as it bites, however many it hits or kills. Whoever you hit still feels all of it.',
   'Anything you own can go to temper 5 now. It takes a heart, from the Doorkeeper now and then or from a high dungeon, or made of six cores at the smith. There are two looks for it, A and B (B to begin with), under Temper 5 in the options. Say which you like.',

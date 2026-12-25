@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FOES, laneOf, middleOf, specOf } from '../sim/foes'
+import { FOES, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { asleep } from '../sim/horde'
 import type { Blow, CommonKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
@@ -19,6 +19,7 @@ const BEAMS = 24
 /** Small health bars at once. Only the wounded have one. */
 const BARS = 64
 const CROWNS = 12
+const SHELLS = 12
 const KINDS = Object.keys(FOES) as CommonKind[]
 const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
@@ -70,6 +71,7 @@ export class Crowd {
   private lanes: THREE.InstancedMesh
   private beams: THREE.InstancedMesh
   private crowns: THREE.InstancedMesh
+  private shells: THREE.InstancedMesh
   private bars: THREE.InstancedMesh
 
   constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: CrowdMoment) => void, heroes = 1) {
@@ -129,6 +131,11 @@ export class Crowd {
     // A choir's song, running along the beam toward whoever it holds. One unit long and scaled to fit.
     this.beams = many(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), additive(`uniform vec3 col; void main(){
       float beat=fract(vP.z*2.-uTime*1.6); gl_FragColor=vec4(col*1.6, .22+.6*smoothstep(.75,1.,beat)); }`, { col: { value: new THREE.Color(look.glow) } }), BEAMS * heroes)
+    // Round whoever a choir gives its whole song: only the edge and a rising wave of it show, so the body stays readable. Struck, all of it does.
+    this.shells = many(new THREE.IcosahedronGeometry(1, 2), additive(`uniform vec3 col,uR,uU; void main(){
+      float edge=pow(1.-abs(dot(normalize(vP),cross(uR,uU))),2.); float wave=smoothstep(.75,1.,fract(vP.y*1.5-uTime*.9));
+      gl_FragColor=vec4(mix(col,vec3(1.),.2+.6*vI.y)*1.5, vI.x*(edge*(.75+.5*wave)+wave*.14)+vI.y*(.18+edge)); }`, { col: { value: new THREE.Color(look.glow) } }), SHELLS * heroes)
+    this.shells.setColorAt(0, new THREE.Color())
     // White-gold in every world, so an elite is never mistaken for the world's own lights.
     this.crowns = many(mergeGeometries([
       new THREE.TorusGeometry(0.3, 0.035, 4, 10).rotateX(Math.PI / 2),
@@ -156,6 +163,7 @@ export class Crowd {
     this.warn(this.lanes, M, 0.5, 0, 0)
     this.beams.setMatrixAt(this.beams.count++, M)
     this.crowns.setMatrixAt(this.crowns.count++, M)
+    this.shells.setMatrixAt(this.shells.count++, M)
     this.bars.setMatrixAt(this.bars.count++, M)
     this.flush()
   }
@@ -169,6 +177,12 @@ export class Crowd {
   block(id: number, dx: number, dz: number) {
     const b = this.bodies.get(id)
     if (b) impact(b, 'bolt', dx * 0.7, dz * 0.7)
+  }
+
+  /** Nothing got through to it, so only the shell around it answers. */
+  ward(id: number) {
+    const b = this.bodies.get(id)
+    if (b) b.shell.hit = 1
   }
 
   /** `held` is how long the body hangs where it was struck before it falls. */
@@ -192,6 +206,7 @@ export class Crowd {
       this.corpses = []
     }
     const alive = new Set<number>()
+    const sung = new Set(run.foes.flatMap((f) => f.holds ?? []))
     for (const f of run.foes) {
       if (!shows(f)) continue
       this.warnFor(f, warning)
@@ -205,12 +220,13 @@ export class Crowd {
       if (!b) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length)))
       const foot = pose(b, f, this.models[kind], time, f.held > 0 ? 0 : dt, warning)
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
-      const white = f.flash > 0.03 || (specOf(f).blast > 0 && f.action.kind === 'windup' && this.fuse(f.action.t / (specOf(f).windup * warning)))
+      const white = f.flash > 0.03 || (isLit(f) && this.fuse(f.action.t / (specOf(f).windup * warning)))
       // Whatever was struck shudders while it is held.
       if (f.held > 0 && f.flash > 0) this.shudder(b, time)
       this.drawBody(b, white ? 1 : 0, asleep(run, f) ? 0.12 : 1)
       if (f.elite) this.crown(b, time)
       else if (f.hp > 0 && f.hp < f.full) this.bar(b, f)
+      this.shell(b, isGreat(f) && sung.has(f.id), dt)
     }
     for (const f of run.foes) for (const id of f.holds ?? []) this.beam(this.bodies.get(f.id), this.bodies.get(id))
     for (const id of this.bodies.keys()) if (!alive.has(id)) this.bodies.delete(id)
@@ -262,6 +278,17 @@ export class Crowd {
     const long = S.length()
     M.compose(V, Q.setFromUnitVectors(AHEAD, S.normalize()), S.set(0.045, 0.045, long))
     this.beams.setMatrixAt(this.beams.count++, M)
+  }
+
+  private shell({ kind, grown, shell, x, z }: Body, on: boolean, dt: number) {
+    shell.on += ((on ? 1 : 0) - shell.on) * Math.min(1, dt * 9)
+    shell.hit = Math.max(0, shell.hit - dt * 5)
+    if (shell.on < 0.02 || this.shells.count >= this.shells.instanceMatrix.count) return
+    const size = DESIGNS[kind].size * grown
+    this.shells.instanceColor!.setXYZ(this.shells.count, shell.on, shell.hit, 0)
+    // It closes in from outside as it forms, and bulges where it is struck.
+    M.compose(V.set(x, size * 0.95, z), Q.identity(), S.set(1, 1.15, 1).multiplyScalar(size * (1.5 - 0.35 * shell.on + 0.06 * shell.hit)))
+    this.shells.setMatrixAt(this.shells.count++, M)
   }
 
   private crown(b: Body, time: number) {
@@ -398,7 +425,7 @@ export class Crowd {
   }
 
   private clear() {
-    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = this.bars.count = 0
+    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = this.shells.count = this.bars.count = 0
     for (const k of KINDS) this.puppets[k].clear()
   }
 
@@ -409,6 +436,7 @@ export class Crowd {
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = mesh.visible
     }
     this.bars.instanceColor!.needsUpdate = this.bars.count > 0
-    for (const mesh of [this.beams, this.crowns, this.bars]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
+    this.shells.instanceColor!.needsUpdate = this.shells.count > 0
+    for (const mesh of [this.beams, this.crowns, this.shells, this.bars]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
   }
 }

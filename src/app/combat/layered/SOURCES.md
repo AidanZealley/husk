@@ -23,7 +23,6 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `clips2/mildwind` | [Mild Wind Background Noise](https://opengameart.org/content/mild-wind-background-noise) | Bashar3A |
 | `clips2/fire` | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev |
 | `clips2/dungeon` | [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone |
-| `cc0/swishes` | [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | artisticdude |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |
