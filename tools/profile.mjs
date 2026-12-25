@@ -1,8 +1,9 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss] [seed=123]
+// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss] [below] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
+// `below` has a bot go down into the dungeon of a dive, and measures the first big fight there.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
@@ -19,6 +20,7 @@ const top = words.includes('top')
 const partner = words.includes('partner')
 const seed = words.find((w) => w.startsWith('seed='))?.slice(5) ?? 1
 const boss = words.includes('boss')
+const below = words.includes('below')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const motion = words.find((w) => w.startsWith('motion='))?.slice(7) ?? 'now' // while how the hero moves is on trial
@@ -36,7 +38,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, dives, rows, empty, motion, partner, boss }) => {
+  await page.addInitScript(({ arena, dives, rows, empty, motion, partner, boss, below }) => {
     localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, motion }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
@@ -61,10 +63,12 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.fight = async () => {
       c.seed = 7
       if (dives) {
-        await husk.dive(arena === 'works' ? 'delve' : arena, 1, false, partner, arena === 'works' ? 'works' : 'crypt')
+        await husk.dive(arena === 'works' ? 'delve' : arena, 1, below, partner, arena === 'works' ? 'works' : 'crypt')
+        for (let i = 0; below && i < 900 && !husk.run().area.deep; i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); if (i % 4 === 0) await c.play(1) }
+        if (below && !husk.run().area.deep) throw new Error('the bot never went down')
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
-        for (let i = 0; i < 400 && awake() < (boss ? 1 : partner ? 48 : 24); i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); await c.play(1) }
+        for (let i = 0; i < 400 && awake() < (boss ? 1 : partner ? 48 : below ? 14 : 24); i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); await c.play(1) }
       } else {
         husk.autoplay(1)
         husk.run().groups[0].wave = 9
@@ -79,7 +83,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, dives: DIVES.includes(arena), rows, empty, motion, partner, boss })
+  }, { arena, dives: DIVES.includes(arena), rows, empty, motion, partner, boss, below })
   await page.goto(`http://localhost:${server.address().port}/?seed=${seed}${boss ? '&boss' : ''}`)
   await page.waitForFunction('window.husk')
   if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)
