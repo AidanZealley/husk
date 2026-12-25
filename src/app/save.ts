@@ -160,6 +160,8 @@ const SINCE: readonly ((p: Profile) => Profile)[] = [
   // There were no hearts.
   (p) => ({ ...p, hearts: 0 }),
   fromBeforeRegions,
+  // Dives were forgotten once they were over.
+  (p) => ({ ...p, past: [] }),
 ]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
@@ -186,7 +188,8 @@ const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
 const isFind = (f: Find) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level))
 const areFinds = (all: readonly (Find | Haul)[]) => Array.isArray(all) && all.every((f) => isFind(f as Find) && (!isMaterial(f.item) || isCount((f as Haul).n)))
 const isRegion = (id: unknown) => (REGION_IDS as readonly unknown[]).includes(id)
-const sound = ({ owned, bag, shown, gift, stall, open, ...counts }: Profile) =>
+const sound = ({ owned, bag, shown, gift, stall, open, past, ...counts }: Profile) =>
+  Array.isArray(past) && past.every((d) => Number.isSafeInteger(d.seed) && areFinds(d.found)) &&
   Array.isArray(open) && open.every(isRegion) && open.includes(FIRST_REGION) && isRegion(stall.region) && Number.isSafeInteger(stall.seed) && Array.isArray(stall.taken) && stall.taken.every(isCount) &&
   MATERIALS.every((m) => isCount(counts[m])) && !bag.some((f) => isMaterial(f.item)) && Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
   (gift === null || isText(gift))

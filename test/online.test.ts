@@ -34,6 +34,32 @@ test('online: both pages end with the same run, over a slow line that loses mess
   }
 })
 
+test('online: a friend too slow to catch up in one frame takes fewer truths, and never stands still or falls behind', () => {
+  // Every look at the clock finds the time used up, so each frame takes only the steps it has to.
+  let clock = 0
+  const pair = quiet(BAD, { seed: 77, clock: () => (clock += 1000) })
+  const { a, b, world } = pair
+  world.run(3)
+  const truths = new Set<number>()
+  let [was, longest, most] = [b.net.run!.time, 0, 0]
+  world.after = (p) => {
+    if (p === a) return
+    longest = Math.max(longest, b.net.run!.time - was)
+    was = b.net.run!.time
+    most = Math.max(most, a.net.run!.time - was)
+  }
+  const send = world.send.bind(world)
+  world.send = (p, say) => { if (p === b) truths.add(say.heard); send(p, say) }
+  world.run(20)
+  assert.ok(truths.size > 20 * 3, `${truths.size} truths in 20 seconds`)
+  assert.ok(longest < 0.2, `it jumped ${longest} s in one frame`)
+  assert.ok(most < 0.05, `it was ${most} s behind the leader`)
+  world.after = () => {}
+  settle(pair)
+  assert.equal(a.net.run!.kills, b.net.run!.kills)
+  for (const i of [0, 1]) assert.ok(gap(a.net.run!, b.net.run!, i) < 0.1)
+})
+
 test('online: rounding alone drives two copies apart, which is why the truth is sent', () => {
   const dive = begin('delve', 77, SAFE)
   const runs = [0, 1].map((n) => {
@@ -130,6 +156,20 @@ test('online: the friend can come late, load the page again, and leave', () => {
   world.pages[1] = null
   world.run(0.3)
   assert.equal(a.net.where(world.now), 'gone')
+})
+
+test('online: what was found just before the leader goes is not lost, however little of it was heard', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.run(2)
+  // Heard, but not yet caught up with.
+  const say = a.net.tell(world.now + 100, a.me, world.now)!
+  b.net.hear(readSay(sent({ ...say, n: say.n + 1, world: { ...say.world!, taken: ['5:x:0'] } })), world.now)
+  b.net.hear(readSay(sent({ ...a.net.bye(a.me, say.n + 2) })), world.now)
+  // Only guessed so far.
+  const [find] = b.net.run!.finds
+  find.now = { kind: 'taken' }
+  b.net.advance(2, world.now, b.me, b.tune)
+  assert.deepEqual([...b.net.taken].sort(), ['5:x:0', find.id].sort())
 })
 
 test('online: a bot plays for whoever is busy, and nothing moves while both are', () => {

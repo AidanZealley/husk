@@ -41,6 +41,28 @@ test('a find goes in the bag once, however often it is handed in', () => {
   refuses(apply(kept, { type: 'end' }), find(1, 'helm/hound'))
 })
 
+test('whoever goes home and then back into a dive is given only what they have not had from it', () => {
+  const [helm, some] = [find(0, 'helm/hound'), ore(5, 4)]
+  const home = apply(after(helm, some, { type: 'keep', ids: [id(0)] }), { type: 'end' })
+  for (const between of [[], [{ type: 'begin', dive: dive(8) }, find(1, 'gun/scent', 8)], [{ type: 'begin', dive: dive(8) }, { type: 'end' }]] as ProfileEvent[][]) {
+    const back = [...between, { type: 'begin', dive: dive(7) } as const].reduce(apply, home)
+    refuses(back, helm)
+    refuses(back, some)
+    const more = [find(2, 'gun/scent'), ore(6, 3)].reduce(apply, back)
+    assert.deepEqual([more.ore, more.bag.at(-1)!.id, more.dive!.found.length], [7, id(2), 4])
+    const again = [{ type: 'end' } as const, { type: 'begin', dive: dive(7) } as const].reduce(apply, more)
+    refuses(again, helm)
+    refuses(again, find(2, 'gun/scent'))
+  }
+  // Nor does the trader fill the counter again.
+  const bought = { ...home, stall: { ...home.stall, taken: [1] } }
+  assert.deepEqual([{ type: 'begin', dive: dive(7) } as const, { type: 'end' } as const].reduce(apply, bought).stall, bought.stall)
+  // It remembers a fair number of dives, and not every one for ever.
+  let p = home
+  for (let seed = 100; seed < 160; seed++) p = [{ type: 'begin', dive: dive(seed) } as const, find(0, 'helm/hound', seed), { type: 'end' } as const].reduce(apply, p)
+  assert.equal(p.past.length, 20)
+})
+
 const ore = (n: number, much: number): ProfileEvent => ({ type: 'find', find: { id: `7:hall:ore-${n}`, item: 'ore', n: much } })
 
 test('each copy kept raises temper by one, up to 2, and melts into 10 ore after that', () => {

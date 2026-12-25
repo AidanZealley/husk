@@ -33,16 +33,17 @@ if (isMainThread) {
   const { a, b, world } = two(line, { seed, foreign: true, skill: 0.5 })
   const { net } = b
   const winding = new Map()
-  const correct = net.correct.bind(net)
-  net.correct = (truth, me) => {
-    const before = net.guess
-    const events = correct(truth, me)
+  const replace = net.replace.bind(net)
+  net.replace = (fresh) => {
+    const before = net.guess?.run
+    const events = replace(fresh)
+    const now = net.guess.run
     for (const e of events) if (e.type === 'hurt' && e.hero === 1) out.blind.push(1)
     if (before) {
       const gap = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
-      out.mine.push(gap(before.heroes[1], net.guess.heroes[1]))
-      out.theirs.push(gap(before.heroes[0], net.guess.heroes[0]))
-      for (const f of net.guess.foes) { const was = before.foes.find((o) => o.id === f.id); if (was && (f.vx || f.vz)) out.foes.push(gap(was, f)) }
+      out.mine.push(gap(before.heroes[1], now.heroes[1]))
+      out.theirs.push(gap(before.heroes[0], now.heroes[0]))
+      for (const f of now.foes) { const was = before.foes.find((o) => o.id === f.id); if (was && (f.vx || f.vz)) out.foes.push(gap(was, f)) }
     }
     return events
   }

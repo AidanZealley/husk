@@ -30,6 +30,8 @@ export type Profile = {
   gift: string | null
   /** The dive in progress, as far as it has got, and everything picked up on it. */
   dive: { at: Dive; found: readonly (Find | Haul)[] } | null
+  /** What was found on the latest dives that are over, oldest first. A friend's link can lead back into one, and it must not give the same again. */
+  past: readonly { seed: number; found: readonly (Find | Haul)[] }[]
   /** What the trader deals from: a seed, the region whose things they are, and the places on the counter that are empty since. One value, so new wares can never come with old gaps. */
   stall: { seed: number; region: RegionId; taken: readonly number[] }
   /** The regions that can be gone to, in the order they opened. It only grows. */
@@ -58,7 +60,7 @@ const FIRST: readonly Item[] = [`weapon/${FIRST_ARMS.weapon}`, `gun/${FIRST_ARMS
 const showing = (items: readonly Shown[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
 /** A new player: the first sword and pistol, and no armour at all. */
 export const newProfile = (): Profile => ({
-  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, ...SLOTS.map(bareOf)]) as Profile['shown'], gift: null, dive: null, stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
+  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, ...SLOTS.map(bareOf)]) as Profile['shown'], gift: null, dive: null, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
 /** Someone who has these and nothing else, all at one temper. */
 export const having = (items: readonly Item[], level: Level): Profile => {
@@ -71,7 +73,10 @@ export const everything = (level: Level): Profile => ({ ...having(piecesOf('leat
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
   switch (e.type) {
-    case 'begin': return { ...home(p), dive: { at: e.dive, found: [] } }
+    case 'begin': {
+      const now = home(p)
+      return { ...now, dive: { at: e.dive, found: now.past.find(({ seed }) => seed === e.dive.seed)?.found ?? [] } }
+    }
     case 'enter': return p.dive?.at.seed === e.dive.seed ? { ...p, dive: { ...p.dive, at: e.dive } } : p
     case 'end': return home(p)
     case 'beaten': {
@@ -120,10 +125,17 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
   }
 }
 
-/** Back from a dive, if there was one. The trader has new wares if it brought any materials, which is to say if any camp was beaten. */
+/** How many dives that are over are remembered. Going back into one takes a friend who is still in it, so it is never an old one. */
+const PAST = 20
+/** Back from a dive, if there was one. The trader has new wares if it brought any materials, which is to say if any camp was beaten, but only once for each dive. */
 function home(p: Profile): Profile {
   if (!p.dive) return p
-  return { ...p, dive: null, stall: p.dive.found.some(isHaul) ? { seed: p.dive.at.seed, region: p.dive.at.region, taken: [] } : p.stall }
+  const { at: { seed, region }, found } = p.dive
+  const others = p.past.filter((d) => d.seed !== seed)
+  return {
+    ...p, dive: null, past: found.length ? [...others, { seed, found }].slice(-PAST) : others,
+    stall: found.some(isHaul) && p.stall.seed !== seed ? { seed, region, taken: [] } : p.stall,
+  }
 }
 const change = (p: Profile, cost: Cost, by: 1 | -1) => Object.fromEntries(MATERIALS.map((m) => [m, p[m] + by * (cost[m] ?? 0)])) as Record<Material, number>
 const gained = (p: Profile, more: Cost) => change(p, more, 1)
