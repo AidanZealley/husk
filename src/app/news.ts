@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Thorn now has twin dished shoulder fins, a ridged backplate and split armour over the hips.',
   'Try the new silver Thorn and gold Kestrel sets under Earlier looks in the armoury.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
