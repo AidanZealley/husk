@@ -58,7 +58,7 @@ window.sketch = {
         step(run, [{ ...bot(run), move: far > 0.25 ? { x: dx / far, z: dz / far } : { x: 0, z: 0 }, dash: false, shoot: false }], tune)
         stage.show(run.events)
       }
-      stage.draw(run, 1 / 60, { x: 0, y: 0 }, { kits: [gear], build: 6.24, tune: { ...tune, shake: tune.shake * 0.4 } })
+      stage.draw(run, 1 / 60, { x: 0, y: 0 }, { kits: [gear], build: 7.2, tune: { ...tune, shake: tune.shake * 0.4 } })
     }
     return document.querySelector('canvas').toDataURL('image/jpeg', 0.95)
   },
@@ -90,7 +90,7 @@ window.sketch = {
     }
     stage.focus.set(hero.x, 0, hero.z)
     const bot = makeBot(4, 0.95)
-    const draw = (dt) => stage.draw(run, dt, { x: 0, y: 0 }, { kits: [gear], build: 6.24, tune: { ...tune, shake: 0 } })
+    const draw = (dt) => stage.draw(run, dt, { x: 0, y: 0 }, { kits: [gear], build: 7.2, tune: { ...tune, shake: 0 } })
     for (let t = 0; t < moment; t += 1 / 60) {
       for (let i = 0; i < 1 / 60 / STEP; i++) {
         hero.hp = 100

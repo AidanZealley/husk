@@ -31,7 +31,7 @@ class Take {
     this.stage = new Stage(this.pipe, this.area.world, () => {})
   }
   /** Puts the hero down, standing. `from` is where, along the screen and up it, and `foes` are placed from the hero, ahead and to the side. */
-  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 6.24, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0, loose = false }) {
+  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 7.2, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0, loose = false }) {
     Math.random = seeded(7)
     Object.assign(this, { come, loose, sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
     this.run = newRun({ ...this.area }, 3, TUNE, classesOf(this.arms))

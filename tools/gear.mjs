@@ -30,7 +30,7 @@ await first.close()
 const jobs = (where === 'all' ? ['crypt', 'reliquary', 'wilds'] : [where]).flatMap((arena) => which.split(',').map((kind) => [arena, kind]))
 // A few pages at once: quicker, without filling the machine.
 if (which === 'knight') await (await import('./knight.mjs')).knight(open, out, themes)
-else if (which === 'block') await (await import('./block.mjs')).block(open, out, ids, Number(process.argv[6] ?? 6.24))
+else if (which === 'block') await (await import('./block.mjs')).block(open, out, ids, Number(process.argv[6] ?? 7.2))
 else if (which === 'arms') await (await import('./arms.mjs')).arms(open, out, themes)
 else await Promise.all([0, 1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await film(...job) }))
 await browser.close()

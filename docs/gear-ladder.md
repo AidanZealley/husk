@@ -8,7 +8,7 @@ We take that structure and feeling. **Every set, weapon and skill here is our ow
 
 Aidan found the first drafts too cartoony and the finely lined versions too detailed, then chose **blocky plates on a realistic body** as the house style (see [PLAN.md](../PLAN.md)). This section wins over anything below it that disagrees.
 
-- **Human proportions.** An athletic adult between six and seven and a half heads tall, which Aidan is choosing with the Body slider (6.24 until then): small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
+- **Human proportions.** An athletic adult 7.2 heads tall, as Aidan plays (the Body slider goes from 6 to 7.5): small head, wide shoulders, narrow waist, long legs, real hands and feet. Power comes from the armour's shape, not from a swollen body. Bulk still grows with tier, mostly at the shoulders, helm, cloak and weapon.
 - **Big plates with a few flat sides.** They are fitted to a body: the breastplate follows the chest, plates overlap and taper to points. No boxes, drums or plain cones on show.
 - **One big feature and one accent colour for each set.** Leather has a pale strap, Hound a wolf's head, Drake a pale belly, Wyrm a golden jaw. The rest is plain plate in one deep colour, with no fine lines.
 - **You can name a set by its colour alone**, at play size and at every temper.
