@@ -66,12 +66,17 @@ window.sketch = {
   },
   /** With `marks`, the hero gathers a full charge among brutes about to strike, to judge what is drawn on the floor. `moment` is how long the fight has gone on, and `x`, `z` where the hero stands. */
   show({ id, set, moment = 0.5, marks = false, at = [-0.3, -0.3], facing = 3.9 }) {
-    WORLDS.wilds = SKETCHES[id]
+    // The same dice every time, so that two pictures only differ by what was changed. The game's own worlds go by their names.
+    let dice = 1
+    Math.random = () => (dice = (dice * 16807) % 2147483647) / 2147483647
+    const world = SKETCHES[id] ? 'wilds' : id
+    if (SKETCHES[id]) WORLDS.wilds = SKETCHES[id]
+    else at = [4.6, 0.4]
     document.querySelector('canvas')?.remove()
     const pipe = new Pipeline(document.body.appendChild(document.createElement('canvas')))
     pipe.setRows(540)
-    const stage = new Stage(pipe, 'wilds', () => {})
-    const area = arena('sketch', 'wilds', '', { radius: 30, front: 30, blockers: [] }, { husk: 1 })
+    const stage = new Stage(pipe, world, () => {})
+    const area = arena('sketch', world, '', { radius: 30, front: 30, blockers: [] }, { husk: 1 })
     const gear = outfit(set)
     const run = newRun(area, 3, tune, classesOf(gear.arms))
     const hero = run.heroes[0]

@@ -16,7 +16,7 @@ const server = await createServer({ configFile: false, logLevel: 'error', server
 await server.listen()
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
 const word = (name, or) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1) ?? or
-const ids = words.filter((w) => /^[abc]$/.test(w))
+const ids = words.filter((w) => /^([abc]|crypt|reliquary|wilds)$/.test(w))
 await Promise.all((ids.length ? ids : ['a', 'b', 'c']).map(async (id) => {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.setDefaultTimeout(60_000)

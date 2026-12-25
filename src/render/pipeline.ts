@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { PLAY_HEIGHT } from './framing'
 import { F, R, U } from './view'
-import { DANGER, NOISE, shared } from './materials'
+import { DANGER, MARKS, NOISE, shared } from './materials'
 import { lit } from './temper'
 
 export type Look = {
@@ -141,11 +141,17 @@ export class Pipeline {
        float ray=smoothstep(.45,.95,vn(vec2(a*.035,uTime*.05)))*.7+smoothstep(.5,.9,vn(vec2(a*.11,uTime*.08+9.)))*.4;
        c+=rayC*ray*rayS*smoothstep(.15,1.15,vUv.y*.8+vUv.x*.4);
        c*=1.-vig*smoothstep(.35,.95,length((vUv-.5)*vec2(1.25,1.)));
+       // A warning is the same red whatever floor, light or effect it meets: bright where the blow is about to land, and dark in the rest of
+       // where it will. It may only become one of the warning colours, which come last in the palette, or orange stone would pull it to orange.
+       // Only what is all but white on top of it, such as the flash of a blow, keeps its own colour.
+       float lies=s.a<1.5?fract(s.a)/${MARKS.warning}:0.; bool danger=lies>.15&&lies<5., full=lies>.5;
+       danger=danger&&min(c.g,c.b)<c.r*(full?.7:.85);
        c=1.-exp(-c*exposure);
+       if(danger) c=full?vec3(c.r,min(c.gb,vec2(.05,.07))):vec3(min(c.r,.45),min(c.gb,vec2(.2*min(c.r,.45))));
        vec3 L=lab(c); L.x+=bayer(ivec2(wp))*dither*(hero||boss?.4:1.);
        int n=hero||boss?palAll:palN;
        float best=1e9; int pick=0;
-       for(int i=0;i<n;i++){ vec3 q=L-texelFetch(pal,ivec2(i,0),0).rgb; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=i;} }
+       for(int i=danger?n-${WARNING.length}:0;i<n;i++){ vec3 q=L-texelFetch(pal,ivec2(i,0),0).rgb; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=i;} }
        gl_FragColor=vec4(texelFetch(pal,ivec2(pick,1),0).rgb,1); }`,
     {
       tC: { value: this.main.texture }, tD: { value: this.main.depthTexture },

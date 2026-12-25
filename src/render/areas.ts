@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { decal } from './materials'
+import { decal, marked } from './materials'
 import { UNREFLECTED } from './pipeline'
 
 /**
@@ -24,6 +24,8 @@ export const LINE = 0.06
 export function layer(g: THREE.BufferGeometry, which: 'edge' | 'fill', main: string, uniforms: Record<string, THREE.IUniform>, head = '') {
   const m = new THREE.Mesh(g, decal(`${LOOK} ${head} void main(){ vec4 o=vec4(0.); ${main} if(o.a<.02) discard; gl_FragColor=o; }`, uniforms))
   m.material.depthTest = which === 'fill'
+  // It lies over warnings, and keeps its own colour there.
+  if (which === 'edge') marked(m.material, 'mine')
   m.renderOrder = which === 'fill' ? -1 : 3
   m.position.y = which === 'fill' ? 0.09 : 0.19
   m.frustumCulled = false
