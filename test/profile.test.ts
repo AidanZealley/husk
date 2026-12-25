@@ -76,7 +76,7 @@ test('tempering checks the cost, pays it and raises the item in one go', () => {
   const sword = { type: 'temper', item: 'weapon/worn' } as const
   const cost = (...tos: (2 | 3 | 4)[]) => tos.reduce((n, to) => n + TEMPERS[to]!.ore!, 0)
   refuses(rich(cost(2) - 1, 9), sword)
-  let p = rich(cost(2, 3, 4), 2)
+  let p = rich(cost(2, 3, 4), 1)
   for (const to of [2, 3, 4]) { p = apply(p, sword); assert.equal(p.owned['weapon/worn'], to) }
   assert.deepEqual([p.ore, p.cores], [0, 0])
   refuses({ ...p, ore: 999, cores: 99 }, sword)
@@ -84,7 +84,7 @@ test('tempering checks the cost, pays it and raises the item in one go', () => {
   assert.deepEqual([p.owned['weapon/worn'], p.ore, p.cores, p.hearts], [TOP, 0, 0, 0])
   refuses({ ...p, ore: 999, cores: 99, hearts: 9 }, sword)
   refuses(rich(99, 1), { type: 'temper', item: 'helm/hound' })
-  refuses({ ...rich(999, 1), owned: { ...newProfile().owned, 'weapon/worn': 3 } }, sword)
+  refuses({ ...rich(999, 0), owned: { ...newProfile().owned, 'weapon/worn': 3 } }, sword)
   assert.ok(equipped(apply(rich(cost(2)), sword)).strength.weapon > equipped(rich(0)).strength.weapon)
   assert.equal(equipped(apply({ ...having(piecesOf('leather'), 1), ore: cost(2) }, sword)).look.level, 2, 'the first thing raised is seen at once')
 })

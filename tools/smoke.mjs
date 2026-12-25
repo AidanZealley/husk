@@ -243,7 +243,7 @@ async function finds() {
   const owned = () => get(() => { const { bag, dive, owned } = husk.save().profile; return { bag: bag.map((f) => f.item), found: dive?.found.filter((f) => !f.n).length ?? -1, owned } })
   await page.goto(url)
   await page.waitForFunction('window.husk?.save()')
-  ok('a new player has Leather and an empty bag', (await owned()).bag.length === 0 && Object.keys((await owned()).owned).length === 7)
+  ok('a new player has a sword, a gun, nothing on and an empty bag', (await owned()).bag.length === 0 && Object.keys((await owned()).owned).sort().join() === 'gun/old,weapon/worn' && await get(() => husk.gear().look.chest) === 'bare')
   // A bot plays the first room, and stops as soon as something has dropped.
   await get(() => husk.dive('rooms', 1))
   // Paused by its own key, without the panel, so that the moment can be looked at.
@@ -269,7 +269,7 @@ async function finds() {
   await page.waitForTimeout(250)
   await shot('find-taken')
   const { bag, found } = await owned()
-  ok('a find is picked up, said and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/hound') && (await page.locator('#pickups li').count()) === 2 && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
+  ok('a find is picked up, said and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/leather') && (await page.locator('#pickups li').count()) === 2 && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
   await get(() => { document.querySelector('#options').style.display = '' })
   await page.click('#resume')
   await page.keyboard.press('Tab')
@@ -296,7 +296,7 @@ async function finds() {
   const kept = await owned()
   await get(() => tap(0))
   const place = bag[0].split('/')[0]
-  ok('a controller keeps it and shows it', kept.bag.length === 0 && kept.owned[bag[0]] === 1 && (await page.evaluate((p) => husk.save().profile.shown[p], place)) === 'hound')
+  ok('a controller keeps it and shows it', kept.bag.length === 0 && kept.owned[bag[0]] === 1 && (await page.evaluate((p) => husk.save().profile.shown[p], place)) === 'leather')
   await get(() => tap(14))
   const from = await get(() => document.activeElement.dataset.key)
   await get(() => tap(13)); await get(() => tap(13)); await get(() => tap(5))
@@ -304,7 +304,7 @@ async function finds() {
   ok('and moves about in it', !!from && !!(await get(() => document.activeElement.dataset.key)), `${from} to ${await get(() => document.activeElement.dataset.key)}`)
   await shot('bag-kept')
   await get(() => tap(1))
-  ok('B goes back to the fight', (await get(() => husk.mode())) === 'playing' && (await page.evaluate((p) => husk.gear().look[p], place)) === 'hound')
+  ok('B goes back to the fight', (await get(() => husk.mode())) === 'playing' && (await page.evaluate((p) => husk.gear().look[p], place)) === 'leather')
   await get(() => { navigator.getGamepads = () => [] })
   await page.mouse.move(600, 300)
   await page.keyboard.press('Escape')
@@ -318,7 +318,11 @@ async function finds() {
   ok('ore is picked up too, and says so', ore > 0 && dive.found.some((f) => f.item === 'ore' && f.n === ore), String(ore))
   const temper = (item) => page.click(`[data-key="${item}"]`).then(() => page.click('[data-key="temper"]'))
   const levels = () => get(() => { const { owned, ore } = husk.save().profile; return [owned['weapon/worn'], owned['helm/leather'], ore, husk.gear().look.level].join() })
-  await get(() => husk.save().apply({ type: 'find', find: { id: `${husk.save().profile.dive.at.seed}:way-in:ore-9`, item: 'ore', n: 30 } }))
+  await get(() => {
+    const s = husk.save(), at = `${s.profile.dive.at.seed}:way-in`
+    s.apply({ type: 'find', find: { id: `${at}:ore-9`, item: 'ore', n: 30 } })
+    if (!s.profile.owned['helm/leather']) { s.apply({ type: 'find', find: { id: `${at}:9`, item: 'helm/leather' } }); s.apply({ type: 'keep', ids: [`${at}:9`] }) }
+  })
   await page.keyboard.press('Tab')
   await page.click('[data-key="tab:arms"]')
   await page.click('[data-key="weapon/worn"]')
@@ -411,6 +415,9 @@ async function dives() {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async (id) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
+      // Nobody gets past the Doorkeeper in nothing, and whether they do is not what is asked here.
+      const { tune } = husk.settings
+      husk.settings.tune = { ...tune, enemyDamage: 0.2 }
       // Its world loads behind the fade, which is not play. The zone and the dungeon under it share one.
       const before = window.links
       await husk.dive(id, 1, true)
@@ -426,6 +433,7 @@ async function dives() {
         await drawn()
         if (id === 'delve' && husk.run().area !== run.area) window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]
       }
+      husk.settings.tune = tune
       return seen
     }, id)
     await page.waitForTimeout(100)
@@ -780,7 +788,7 @@ async function camp() {
   await page.waitForTimeout(500)
   await shot('bought')
   await get(() => tap(0))
-  ok('and then wears it', await get(() => { const { owned, shown } = husk.save().profile; return Object.entries(shown).some(([place, id]) => id !== 'leather' && owned[`${place}/${id}`] && husk.gear().look[place] === id) }))
+  ok('the first of its kind is worn at once', await get(() => { const { owned, shown } = husk.save().profile; return ['helm', 'chest', 'gloves', 'legs', 'boots'].filter((place) => shown[place] === 'leather' && owned[`${place}/leather`] && husk.gear().look[place] === 'leather').length === 2 }))
   await page.locator('#trade .offer button', { hasText: 'Trade' }).click()
   await page.waitForTimeout(200)
   await shot('asks')
@@ -788,7 +796,7 @@ async function camp() {
   ok('a spare is asked for, and a press too many keeps it', (await state()).loose === 1)
   await page.locator('#trade .offer button', { hasText: 'Trade' }).click()
   await page.click('[data-key=yes]')
-  ok('a yes gives it for ore, and what is owned stays', await state().then((s) => s.loose === 0 && s.ore === after.ore + 10 && s.owned['helm/leather'] === 3))
+  ok('a yes gives it for ore, and what is owned stays', await state().then((s) => s.loose === 0 && s.ore === after.ore + 10 && s.owned['helm/leather'] === 2))
   await get(() => tap(1))
   await get(() => { navigator.getGamepads = () => [] })
   await get(() => {
@@ -813,8 +821,14 @@ async function camp() {
   ok('and no shader is made on the way', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.keyboard.press('Escape')
   await page.click('#resume')
+  // Beaten, a region opens the next, and home is one press away.
+  await get(() => husk.save().apply({ type: 'beaten' }))
+  await page.keyboard.press('Escape')
+  await go(page, '#options .to-camp')
+  await page.waitForTimeout(1800)
+  await shot('two-gates')
+  ok('going home early ends the dive, and the camp has a gate for the region that opened', await state().then((s) => s.area === 'camp' && !s.dive) && (await get(() => husk.run().area.exits.length)) === 2 && /not ready for the doorkeeper/i.test(await page.textContent('#signs')))
   await page.setViewportSize({ width: 390, height: 844 })
-  await get(() => husk.camp())
   await page.waitForTimeout(500)
   await get(() => Object.assign(husk.run().heroes[0], { x: 6.5, z: -2 }))
   await near()

@@ -57,7 +57,7 @@ export class Signs {
     const ready = this.ready(region)
     if (!ready) return name
     if (!near) return `${name}\n${ready.next ? 'Not ready' : 'Ready'} for ${ready.boss}`
-    return `${name}\n${warningOf(ready)} ${ready.next ? `${ready.next}.` : 'You are ready.'}`
+    return `${name}\n${warningOf(ready)}\n${ready.next ? `${ready.next}.` : 'You are ready.'}`
   }
 
   /** The same before a boss's hall, until the crowd in front of it wakes. Beside it is the way home, so that turning back is as easy as going on. */

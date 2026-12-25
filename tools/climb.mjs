@@ -121,11 +121,14 @@ function career({ bot: name, n, sliders }) {
       const piece = offersOf(p).find((o) => o.gives.kind === 'piece')
       if (piece && canPay(p, piece.cost)) { p = apply(p, { type: 'buy', id: piece.id }); continue }
       const [sword, gun] = ['weapon', 'gun'].map((hand) => heldIn(p, hand))
-      // The set and the sword evenly, then the gun. What is still to be bought comes before the third temper.
-      const item = [...TROVES[troves.set].filter((i) => p.owned[i]), sword, gun].toSorted((a, b) => p.owned[a] + (a === gun) - p.owned[b] - (b === gun))
-        .find((i) => { const t = nextTemper(p, i); return t && canPay(p, t.cost) && !(piece && t.to > 2) })
-      if (!item) return
-      p = apply(p, { type: 'temper', item })
+      // The sword and the set evenly, and the gun behind them. What is still to be bought comes before the third temper.
+      const all = [sword, ...TROVES[troves.set].filter((i) => p.owned[i]), gun].toSorted((a, b) => p.owned[a] + (a === gun) - p.owned[b] - (b === gun))
+      const item = all.find((i) => { const t = nextTemper(p, i); return t && canPay(p, t.cost) && !(piece && t.to > 2) })
+      if (item) { p = apply(p, { type: 'temper', item }); continue }
+      const want = nextTemper(p, all[0])?.cost
+      const swap = want?.cores > p.cores && offersOf(p).find((o) => o.gives.kind === 'swap' && o.cost.ore && canPay(p, o.cost) && p.ore - o.cost.ore >= want.ore)
+      if (!swap) return
+      p = apply(p, { type: 'buy', id: swap.id })
     }
   }
 }

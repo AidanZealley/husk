@@ -103,6 +103,6 @@ export const say = (cost: Cost) => MATERIALS.filter((m) => cost[m]).map((m) => `
 export const COPIED: Level = 2
 export const MELTS = 10
 /** What it takes to reach each temper, the same for every item. */
-export const TEMPERS: Partial<Record<Level, Cost>> = { 2: { ore: 10 }, 3: { ore: 40 }, 4: { ore: 60, cores: 2 }, 5: { ore: 150, cores: 3, hearts: 1 } }
+export const TEMPERS: Partial<Record<Level, Cost>> = { 2: { ore: 10 }, 3: { ore: 40 }, 4: { ore: 60, cores: 1 }, 5: { ore: 150, cores: 3, hearts: 1 } }
 /** What one heart can always be made from, so that bad luck has an end. */
 export const HEART: Cost = { cores: 6 }
