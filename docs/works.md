@@ -40,3 +40,9 @@ The hall at the end is already built for one. Give the region's marks a `J` grou
 ## How hard it is
 
 How much harder its enemies are than the Crypt's is one line in `regions.ts`, and what gear is worth is in `docs/upgrades.md`. The two are set so that whoever arrives in Leather tempered to 4 is about where a new character was in the Crypt, and the line-ups are then a little harder. `pnpm survive 48 works` says how that comes out, as the share who beat the whole zone, the last fight too.
+
+## How it looks
+
+Machines that a forest has swallowed, lit by sun through leaves and by straw-coloured fires, so that it is never taken for the Crypt's amber and violet. Each part has one great thing in it: the stag at the end, a water wheel, a tree grown through a tank, a glasshouse, a hunters' rack, boilers, a sluice. The code is `src/render/kit/works*.ts`, and its README says what a region may ask for.
+
+It was chosen from three sketches. The **Cold Foundry**, blue iron and frost with pale fires, was chosen too, for the third region. Its sketch is kept in `tools/region2/foundry.js` until then.

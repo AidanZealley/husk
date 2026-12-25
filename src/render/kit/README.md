@@ -36,6 +36,19 @@ A region is two pieces of data, and never a second pipeline. Its **theme** says 
 Its **surface** says what it looks like: palette, sky, sun, floor, water, flame, enemies. Where things go, how high they may be, where the fires stand, what is drawn and how many lights there are is the same in all of them, so every
 rule below and every check holds for a new region without being written again, and it costs about as much to draw. The page makes the world of a region with all its shaders before it is shown (`raiseWorld` in `main.ts`).
 
+What a region may ask for beyond what the Crypt does, all optional, and nothing is made for one that does not ask:
+
+| Asked for | Where | What it does |
+| --- | --- | --- |
+| `growth` | Surface | Three more layers (`round` for trunks and pipes, `leaf`, `blade` for grass, their shapes in `growth.ts`) and leaning shafts of light with motes in them (`kit.shaft`) |
+| `shade` | Surface | A shadow over everything above ground, as of leaves moving far overhead. It is off below |
+| `stone`, `floor.head` | Surface | What walls are made of, and functions the floor's own code needs |
+| `beyond` | Theme | What stands further out than the walls, for so many cells, so that a forest has depth |
+| `place` | Theme | How many cells a chamber may have before it is shared out between several kinds. Open country is one ground from end to end |
+| `broad` | A landmark | It wants four cells with rock behind each, and is moved along the wall to find them |
+
+**The Overgrown Works** (`works*.ts`): quiet moss, stone and iron plates where people fight, and all that is lush at the edges and overhead. Only mire looks wet there, so that it always means ground that slows you. Its floor stays darker and greyer than its leaves, because enemies are pale and the hero is brown.
+
 To add one: its world in `Area` (`src/sim/area.ts`), its theme in `themes.ts`, and `zoneWorld(surface)` in `WORLDS`. Give one of its zones to `test/kit.test.ts`. On its floor, the red of a warning and the white edge of the player's own full charge must both read.
 
 To add a kind: its name in `Kind` (`src/sim/area.ts`), an entry in the theme's `kinds` with its walls, blocks, landmark and floor, and a place in `along` or `aside`.

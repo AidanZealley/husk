@@ -1,4 +1,4 @@
-// Runs in the page, for region2.mjs. One fight, stopped at the same moment in each sketch.
+// Runs in the page, for region2.mjs. One fight, stopped at the same moment in the sketch.
 import { classesOf } from '../../src/render/arms'
 import { outfit } from '../../src/render/gear'
 import { Pipeline } from '../../src/render/pipeline'
@@ -10,10 +10,8 @@ import { newRun, STEP } from '../../src/sim/run'
 import { step } from '../../src/sim/step'
 import { defaultTune } from '../../src/sim/tune'
 import { foundry } from './foundry'
-import { overgrown } from './overgrown'
-import { salt } from './salt'
 
-const SKETCHES = { a: overgrown, b: salt, c: foundry }
+const SKETCHES = { c: foundry }
 const tune = defaultTune()
 /** Where the enemies stand to begin with: across the screen and away from the camera, and what they are. */
 const CROWD = [[-3.3, 1.3, 'husk'], [-2.3, -0.9, 'husk'], [3.3, 1.5, 'husk'], [2.5, -0.5, 'husk'], [1.8, -5.2, 'husk'], [-1.7, 1.5, 'mite'], [-4.8, -0.8, 'mite'], [4.4, -4.6, 'mite'], [5.3, 2.3, 'brute'], [-5.8, 2.4, 'acolyte'], [7.4, -3, 'husk'], [-5.4, -4.4, 'bulwark'], [-1.6, -6.6, 'husk']]
@@ -22,7 +20,7 @@ const CROWD = [[-3.3, 1.3, 'husk'], [-2.3, -0.9, 'husk'], [3.3, 1.5, 'husk'], [2
 const WALK = [[0, 6.4, 5.8], [1.7, 2.6, 2.4], [2.9, 0.4, 0.4], [4, -0.3, -0.1], [5, 0.6, -0.9], [6, 1, -0.6]]
 const LATER = [[-7, -2, 'husk', 2.2], [7, -1, 'husk', 2.6], [2, -7, 'mite', 3]]
 /** Where the beast lies, so that nobody walks into it. */
-const BEASTS = { a: [{ x: -2.6, z: -2.8, r: 2.1 }], b: [{ x: -2.9, z: -2.9, r: 2.1 }], c: [{ x: -4, z: -4, r: 2.6 }] }
+const BEASTS = { c: [{ x: -4, z: -4, r: 2.6 }] }
 const arrive = (run, [cx, cz], [r, d, kind], i, wait) => ({
   x: cx + (r - d) * Math.SQRT1_2, z: cz + (-r - d) * Math.SQRT1_2, id: run.nextId++, group: 0, kind, vx: 0, vz: 0, facing: Math.atan2(-(r - d), r + d), hp: 60, full: 60, flash: 0, held: 0, quarry: 0,
   wait, phase: i, action: { kind: 'move', t: 0 },

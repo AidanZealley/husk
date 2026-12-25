@@ -1,4 +1,4 @@
-// Pictures of the three directions for region 2, in the game's own renderer. Usage: node tools/region2.mjs <folder> [a|b|c ...] [set=hound] [moment=0.5] [film=path/to/ffmpeg]
+// Pictures of the Cold Foundry, the sketch chosen for the third region, in the game's own renderer. Usage: node tools/region2.mjs <folder> [c ...] [set=hound] [moment=0.5] [film=path/to/ffmpeg]
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
@@ -16,8 +16,8 @@ const server = await createServer({ configFile: false, logLevel: 'error', server
 await server.listen()
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
 const word = (name, or) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1) ?? or
-const ids = words.filter((w) => /^([abc]|crypt|reliquary|wilds)$/.test(w))
-await Promise.all((ids.length ? ids : ['a', 'b', 'c']).map(async (id) => {
+const ids = words.filter((w) => /^(c|crypt|reliquary|wilds)$/.test(w))
+await Promise.all((ids.length ? ids : ['c']).map(async (id) => {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.setDefaultTimeout(60_000)
   page.on('pageerror', (e) => console.log(id, 'ERROR', e.message))
