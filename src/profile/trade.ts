@@ -24,12 +24,12 @@ export type Offer = {
 /** Everything the trader charges, and what comes back. */
 const PRICES = {
   piece: { ore: 60, cores: 1 },
-  sealed: { ore: 40 },
+  sealed: { ore: 80 },
   /** Out and back again always costs something, so there is nothing to be made by going round. */
   swaps: [[{ ore: 40 }, { cores: 1 }], [{ cores: 1 }, { ore: 25 }]],
 } as const
-/** A sealed find is a little better than one off the floor, because nobody can choose it. */
-const SEALED: Level = 2
+/** A sealed find is further on than copies can bring anything, because nobody can choose it. */
+const SEALED: Level = 3
 
 function shuffled<T>(s: { rng: number }, all: readonly T[]) {
   const out = [...all]
@@ -50,7 +50,7 @@ export function offersOf({ stall, owned, bag }: Pick<Profile, 'stall' | 'owned' 
   const piece = pieces.find((item) => !owned[item] && !bag.some((f) => f.item === item))
   const inside = arms ? ARMS : SET
   // Of a kind that can still be raised, while there is one.
-  const useful = inside.filter((item) => (owned[item] ?? 0) <= SEALED)
+  const useful = inside.filter((item) => (owned[item] ?? 0) < SEALED)
   const pool = useful.length ? useful : inside
   const all: (Omit<Offer, 'n' | 'id'> | null)[] = [
     piece ? { cost: PRICES.piece, gives: { kind: 'piece', item: piece } } : null,

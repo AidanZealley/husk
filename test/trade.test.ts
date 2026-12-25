@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isItem, ITEMS, MATERIALS } from '../src/profile/items.ts'
+import { type Cost, isItem, ITEMS, MATERIALS, MELTS } from '../src/profile/items.ts'
 import { apply, equipped, everything, type Find, newProfile, type Profile, type ProfileEvent, sparesOf } from '../src/profile/profile.ts'
 import { type Offer, offersOf } from '../src/profile/trade.ts'
 import { begin } from '../src/sim/dive.ts'
@@ -30,11 +30,14 @@ test('buying pays and hands over at once, and only once', () => {
     assert.equal(buy(next, o), next)
     assert.ok(!offersOf(next).some(({ n }) => n === o.n))
     const { gives } = o
-    const back = gives.kind === 'swap' ? gives.stuff : {}
+    const had = 'item' in gives ? (p.owned[gives.item] ?? 0) : 0
+    // One already owned comes to what the sealed one is, and what that leaves over melts.
+    const back: Cost = gives.kind === 'swap' ? gives.stuff : gives.kind === 'sealed' ? { ore: had * MELTS } : {}
     for (const m of MATERIALS) assert.equal(next[m], p[m] - (o.cost[m] ?? 0) + (back[m] ?? 0))
     if (gives.kind === 'piece') assert.deepEqual([p.owned[gives.item], next.owned[gives.item]], [undefined, 1])
-    if (gives.kind === 'sealed') assert.equal(next.owned[gives.item], (p.owned[gives.item] ?? 0) + 2)
-    assert.deepEqual(next.shown, p.shown, 'what is worn is the player’s to choose')
+    if (gives.kind === 'sealed') assert.equal(next.owned[gives.item], gives.temper)
+    const [place, id] = 'item' in gives ? gives.item.split('/') : []
+    assert.deepEqual(next.shown, place && p.shown[place as 'helm'] === 'bare' ? { ...p.shown, [place]: id } : p.shown, 'a bare place is filled, and otherwise what is worn is the player’s to choose')
   }
 })
 
@@ -75,7 +78,7 @@ test('the piece on offer is always one the player lacks, and it stops once there
 
 test('spares are only loose copies that could raise nothing, and giving one away keeps all that is owned and worn', () => {
   const loose = (id: string, item: Find['item'], temper?: Find['temper']): Find => ({ id, item, ...(temper && { temper }) })
-  const p: Profile = { ...newProfile(), owned: { ...newProfile().owned, 'helm/leather': 3, 'gun/old': 2, 'chest/leather': 4 }, bag: [loose('a', 'helm/leather'), loose('b', 'gun/old'), loose('c', 'helm/hound'), loose('d', 'helm/leather', 4), loose('e', 'chest/leather')] }
+  const p: Profile = { ...newProfile(), owned: { ...newProfile().owned, 'helm/leather': 2, 'gun/old': 1, 'chest/leather': 4 }, bag: [loose('a', 'helm/leather'), loose('b', 'gun/old'), loose('c', 'helm/hound'), loose('d', 'helm/leather', 4), loose('e', 'chest/leather')] }
   assert.deepEqual(sparesOf(p).map((f) => f.id), ['a', 'e'])
   const next = apply(p, { type: 'keep', ids: ['a'] })
   assert.deepEqual([next.owned, next.ore, equipped(next)], [p.owned, 10, equipped(p)])

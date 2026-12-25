@@ -157,7 +157,8 @@ export class UI {
     document.body.classList.toggle('diving', !arena)
     document.body.classList.toggle('camping', isCamp(run.area))
     $('#stand').hidden = !canStand
-    $('#dead .over').hidden = $('#dead .to-camp').hidden = arena || canStand
+    $('#dead .to-camp').hidden = arena
+    $('#dead .over').hidden = arena || canStand
     $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
     $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()

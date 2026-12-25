@@ -49,7 +49,7 @@ test('loading gives the profile that was saved, after every event', () => {
 
 test('a save that cannot be read is set aside, and each one is kept', () => {
   const good = JSON.stringify({ version: 6, profile: newProfile() })
-  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":6', '"version":99'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"hearts":0,', ''), good.replace('"taken":[]', '"taken":[-1]'), good.replace('"open":["crypt"]', '"open":["nowhere"]'), good.replace('"region":"crypt"', '"region":"nowhere"')]
+  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":6', '"version":99'), good.replace('"weapon/worn":1', '"weapon/worn":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"bare",', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"hearts":0,', ''), good.replace('"taken":[]', '"taken":[-1]'), good.replace('"open":["crypt"]', '"open":["nowhere"]'), good.replace('"region":"crypt"', '"region":"nowhere"')]
   const s = shelf()
   for (const [i, text] of bad.entries()) {
     assert.notEqual(text, good)

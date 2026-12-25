@@ -100,9 +100,14 @@ const crowned = (s: FoeSpec): FoeSpec => ({
 })
 export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
 
+/**
+ * How much harder the Doorkeeper hits than the numbers below say on their own. The whole region is spent getting ready for it: this and its health are what
+ * make it hopeless without armour, and fair in a whole set at the temper `regions.ts` asks for. Judge both by `pnpm pace boss`.
+ */
+const HEAVY = 2.8
 /** The Doorkeeper between attacks. Nothing pushes it, so nothing knocks its door aside either. */
 export const BOSS: FoeSpec = {
-  ...HUSK, hp: 200, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5,
+  ...HUSK, hp: 320, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5,
 }
 /** The same once its door is broken: nothing to hide behind, and nothing to slow it down. */
 export const RAGE: FoeSpec = { ...BOSS, speed: 3.7, turn: 4, rest: 0.55, guard: 0 }
@@ -110,7 +115,7 @@ export const RAGE: FoeSpec = { ...BOSS, speed: 3.7, turn: 4, rest: 0.55, guard: 
  * What changes with the attack it has in hand. While the door is overhead it guards nothing. The poses in `render/boss/` last exactly this
  * long. Each belongs to one stage, and which follows which is in `boss.ts`.
  */
-export const ATTACKS: Record<AttackId, FoeSpec> = {
+const BLOWS: Record<AttackId, FoeSpec> = {
   /** Drives the door's foot into the floor. Dash out of the ring. */
   knock: { ...BOSS, damage: 20, windup: 1.2, strike: 0.12, recover: 1.18, reach: 4.4, arc: Math.PI, locks: 0.58, aims: 2, guard: 0, throws: 14 },
   /** Runs behind the door. Step out of its path. */
@@ -135,6 +140,7 @@ export const ATTACKS: Record<AttackId, FoeSpec> = {
   /** Drops its head and runs, further and faster than behind the door. */
   gore: { ...RAGE, damage: 21, windup: 0.92, strike: 0.8, recover: 1.2, warn: 'lane', reach: 1.9, lunge: 14, locks: 0.7, aims: 5 },
 }
+export const ATTACKS = Object.fromEntries(Object.entries(BLOWS).map(([id, a]) => [id, { ...a, damage: a.damage * HEAVY, ...(a.shock && { shock: { ...a.shock, damage: a.shock.damage * HEAVY } }) }])) as Record<AttackId, FoeSpec>
 export const isBoss = (f: { kind: FoeKind }) => f.kind === 'doorkeeper'
 
 type Kind = Pick<Foe, 'kind' | 'elite' | 'stage'> & { action?: FoeAction }

@@ -1,6 +1,7 @@
 import '@fontsource/jersey-10/latin.css'
 import { isItem, isMaterial, type Item, type Material, MATERIALS } from '../profile/items'
 import { equipped, everything, type Find, gainOf, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
+import { readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render/gear'
 import { motion } from '../render/motions'
@@ -46,7 +47,7 @@ const menu = new Menu()
 const sound = new Sound(settings.volume, settings.blows, settings.ambience)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
-const signs = new Signs(pipe)
+const signs = new Signs(pipe, (region) => readyFor(profile(), region, settings.tune))
 
 /** Which of the run's heroes the player is. The simulation never asks, so only the page and what it draws know. */
 const ME = 0
@@ -226,7 +227,7 @@ function abandon() {
 addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
-function finish(how: 'home' | 'fell') {
+function finish(how: 'home' | 'fell' | 'left') {
   void post({ kind: 'dive', dive: dive?.id, region: dive?.region, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
 }
@@ -305,7 +306,7 @@ const ui: UI = new UI(settings, {
   startOver: () => become(),
   bringBack: () => become(true),
   bag: () => openBag(),
-  camp: () => { void goHome(); sound.start() },
+  camp: () => { if (dive && profile().dive && mode !== 'title') finish('left'); void goHome(); sound.start() },
   talk,
   leave: closeBag,
   change() {
@@ -343,7 +344,7 @@ const ui: UI = new UI(settings, {
   note: (text) =>
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
+const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'), () => settings.tune)
 const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
 
@@ -448,7 +449,7 @@ function draw(dt: number) {
   if (show) stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole()) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
-  signs.draw(run, me(), stage, on)
+  signs.draw(run, me(), stage, on, dive?.region)
   marks.draw(run, stage, tune, on)
 }
 
