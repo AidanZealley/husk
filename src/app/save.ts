@@ -10,6 +10,8 @@ import type { Places } from '../sim/places.ts'
  */
 
 export const KEY = 'husk.profile'
+/** The character before the last time someone started over. There is only ever one. */
+export const BEFORE = `${KEY}.before`
 
 /**
  * - `saved`: storage has everything.
@@ -37,13 +39,41 @@ export class Save {
     }
   }
 
+  /** Whether there is a character that can come back. */
+  get before() {
+    return !!this.store?.getItem(BEFORE)
+  }
+
+  /**
+   * Begins again with a new character and sets this one aside, or changes places with the one that was. It is set aside first, so if
+   * storage has no room for that, nothing changes. True if it was done. The page has to be loaded again after it, because everything on it is about the character who left.
+   */
+  startOver(bringBack = false) {
+    const { store } = this
+    if (!store || this.keeping !== 'saved') return false
+    const before = store.getItem(BEFORE)
+    const next = bringBack ? before : written(newProfile())
+    const profile = next && read(next)
+    if (!profile) return false
+    try {
+      store.setItem(BEFORE, written(this.profile))
+      store.setItem(KEY, next)
+    } catch {
+      if (before === null) store.removeItem(BEFORE)
+      else store.setItem(BEFORE, before)
+      return false
+    }
+    this.profile = profile
+    return true
+  }
+
   apply(event: ProfileEvent) {
     const next = apply(this.profile, event)
     if (next === this.profile) return
     this.profile = next
     if (this.keeping === 'never') return
     try {
-      this.store!.setItem(KEY, JSON.stringify({ version: VERSION, profile: next }))
+      this.store!.setItem(KEY, written(next))
       this.keeping = 'saved'
     } catch {
       this.keeping = 'behind'
@@ -130,6 +160,7 @@ const SINCE: readonly ((p: Profile) => Profile)[] = [
   (p) => ({ ...p, hearts: 0 }),
 ]
 const VERSION = SINCE.length + 1
+const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
 function fromFirst(profile: Profile): Profile {
   if (!profile.dive) return profile

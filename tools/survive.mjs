@@ -1,4 +1,4 @@
-// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [slider=value ...]
+// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [dial=0..10] [slider=value ...]
 // Bots play it up to the boss, a zone from a seed each time, or the one drawn by hand with `drawn`: `mash` walks at whoever is nearest and only ever attacks, and `careful` dodges nine warnings in ten.
 // Each plays in what a new player wears, and as someone who owns everything at temper 1 and at 5. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first.
 import { availableParallelism } from 'node:os'
@@ -11,7 +11,7 @@ import { asleep } from '../src/sim/horde.ts'
 import { dist } from '../src/sim/math.ts'
 import { STEP, stands } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
-import { defaultTune } from '../src/sim/tune.ts'
+import { NORMAL, tuneAt } from '../src/sim/difficulty.ts'
 
 const LONG = 420
 /** What a new player wears, and everything there is at temper 1 and at 5. */
@@ -19,12 +19,13 @@ const GEAR = ['new', '1', '5']
 if (isMainThread) {
   const args = process.argv.slice(2)
   const dives = Number(args.find((a) => /^\d+$/.test(a)) ?? 12)
-  const more = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split('=')).map(([k, v]) => [k, Number(v)]))
+  const dial = Number(args.find((a) => a.startsWith('dial='))?.slice(5) ?? NORMAL)
+  const more = Object.fromEntries(args.filter((a) => a.includes('=') && !a.startsWith('dial=')).map((a) => a.split('=')).map(([k, v]) => [k, Number(v)]))
   const id = args.includes('drawn') ? 'zone' : 'delve'
   // A few dives at a time, so that no worker is left with a long row while the others are done.
   const SHARE = 4
   const rows = GEAR.filter((g) => !args.includes('new') || g === 'new').flatMap((gear) => ['mash', 'careful'].map((who) => ({ gear, who, all: [] })))
-  const jobs = rows.flatMap((row) => Array.from({ length: Math.ceil(dives / SHARE) }, (_, i) => ({ row, id, more, gear: row.gear, who: row.who, from: i * SHARE, to: Math.min(dives, (i + 1) * SHARE) })))
+  const jobs = rows.flatMap((row) => Array.from({ length: Math.ceil(dives / SHARE) }, (_, i) => ({ row, id, dial, more, gear: row.gear, who: row.who, from: i * SHARE, to: Math.min(dives, (i + 1) * SHARE) })))
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { row, ...workerData } = job
@@ -39,9 +40,9 @@ if (isMainThread) {
       (sum('lost') / sum('time')).toFixed(0).padStart(15), (sum('healed') / sum('time')).toFixed(0).padStart(17), share(sum('landed'), sum('warned')).padStart(22)].join(' '))
   }
 } else {
-  const { gear, who, id, more, from, to } = workerData
+  const { gear, who, id, dial, more, from, to } = workerData
   const { strength } = equipped(gear === 'new' ? newProfile() : everything(Number(gear)))
-  const tune = { ...defaultTune(), ...more }
+  const tune = { ...tuneAt(dial), ...more }
   const rows = []
   for (let n = from; n < to; n++) {
     const run = enter(begin(id, 100 + n, tune), tune)

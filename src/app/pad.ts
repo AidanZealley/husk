@@ -40,6 +40,11 @@ export class Pad {
   held(...buttons: Button[]) {
     return buttons.some((b) => this.down.has(b))
   }
+  /** A short knock in the hands, on controllers and browsers that can. */
+  knock(strong: number, weak: number, ms: number) {
+    const g = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard')
+    void g?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {})
+  }
   get moving() { return !!(this.move.x || this.move.y) }
   get aiming() { return !!(this.aim.x || this.aim.y) }
   get active() { return this.moving || this.aiming || this.down.size > 0 }

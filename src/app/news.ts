@@ -1,5 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'A charge shows where it will land. Its area grows out over the floor as you hold, inside the outline of all it can be, and turns white when it is full. A controller gives a knock as well. Aiming a gun with the right stick looks the same way now.',
+  'One dial for difficulty, in the options. It moves everything that makes the game hard at once, from a stroll to cruel, and each slider under Tuning can still be moved by itself afterwards.',
+  'Start over, in the options, gives you a new character. The one you had is set aside, and can come back.',
   'Who you meet changes from dive to dive now, and not only where. One dive has a swarm where another has a line of shields with casters behind it, or rams among pillars. The Doorkeeper\'s hall is always the end of the way.',
   'Diving no longer freezes the game while the way down is laid out. If it is not ready, the screen stays dark for a moment.',
   'Every attack of the Doorkeeper has its own sound now, with the door and without it, and it is heard breaking the door. A shockwave grows louder as it rolls toward you and is loudest as it arrives, so you can time a dash by ear.',
