@@ -11,7 +11,8 @@ import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type Low, LOWS, type MotionWay } from '../render/motions'
 import type { ExaltedWay } from '../render/temper'
-import { GUNS } from '../sim/weapons'
+import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
+import { costOf } from '../sim/weapons'
 import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
@@ -54,6 +55,10 @@ export class UI {
     this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
     this.choice<Low>('#low', LOWS.map((n) => [n, `${n}°`]), () => settings.low, (v) => { settings.low = v })
     this.choice<Settings['signature']>('#signature', [['own', "The weapon's own"], ...(Object.keys(SIGNATURES) as SignatureId[]).map((id) => [id, SIGNATURES[id].name] as const)], () => settings.signature, (v) => { settings.signature = v })
+    this.choice<Settings['off']>('#off', [['own', 'Your own gun'], ...(Object.keys(SPELLS) as SpellId[]).map((id) => [id, SPELLS[id].name] as const)], () => settings.off, (v) => { settings.off = v })
+    this.choice<SpellLevel>('#level', SPELL_LEVELS.map((n) => [n, String(n)]), () => settings.level, (v) => { settings.level = v })
+    this.painters.push(() => this.spell())
+    this.spell()
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
@@ -84,6 +89,15 @@ export class UI {
       form.querySelector('[role=status]')!.textContent = sent ? 'Saved. Claude will read it next session.' : 'Could not save the note. It is still in the box.'
       if (sent) box.value = ''
     }
+  }
+
+  /** What the spell being tried does, and what each level up to the one it is at has added. */
+  private spell() {
+    const { off, level } = this.settings
+    $('#level').closest<HTMLElement>('.row')!.hidden = off === 'own'
+    if (off === 'own') return $('#spell').replaceChildren('A spell takes the place of your gun, and the same pips. Hold the right button to see where it will go, and let go to cast it.')
+    const { does, cost, levels } = SPELLS[off]
+    $('#spell').replaceChildren(`${does} ${cost} pips.`, el('ol', {}, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < level ? 'has' : '' }))))
   }
 
   private paint() {
@@ -267,7 +281,7 @@ export class UI {
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
     const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${place}|${left}`
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${costOf(hero.loadout.off)}|${tune.ammo}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     const full = `${(saved ?? hp) * 100}%`
@@ -276,8 +290,8 @@ export class UI {
     $('#hp em').textContent = mine
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
-    const { cost } = GUNS[hero.loadout.gun]
-    // Only what the gun in hand can spend is lit, so an empty mortar looks empty.
+    const cost = costOf(hero.loadout.off)
+    // Only what the other hand can spend is lit, so an empty mortar looks empty.
     const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
     $('#lives').hidden = !friend

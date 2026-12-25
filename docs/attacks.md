@@ -21,7 +21,7 @@ Problem class: one button with a tap and a hold, and blows that go on after the 
 | `hero.buffer`: a press that came a moment early | `remember` and the hero's own turn. A wound clears it | The hero's own turn |
 | `hero.action`: `swing` with its place in the chain, `charge` with how long it has been gathered, `signature` with how strong it was let go and how long ago | The hero's own turn. `hurtHero` puts them out of it | Everything that draws, plays sounds or gives inputs |
 | `hero.combo`: which blow comes next, for half a second | The hero's own turn | The same |
-| `run.strikes`: what outlives the hand. `cuts` that hang on whoever was run past, and a `front` that goes out along the floor | `signature` adds one, as it is let go. `moveStrikes` alone moves them on, notes whom they have reached, and ends them | `signatures/view.ts` |
+| `run.strikes`: what outlives the hand. `cuts` that hang on whoever was run past, and a `front` that goes out along the floor | `signature` adds one, as it is let go. `moveStrikes` in `strikes.ts` alone moves them on, notes whom they have reached, and ends them | `signatures/view.ts` |
 
 Worked out when asked, never stored: how strong a gathering is (`powerAt`), whether a wound would break it off (`isSteady`), whether a hero is on the run of a Clean Line (`isRunning`), and all the light on the hero and the blade, which is read from the action for every picture.
 

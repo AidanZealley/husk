@@ -43,7 +43,7 @@ export type Arms = { [H in Hand]: keyof (typeof ARSENAL)[H] }
 export const FIRST_ARMS: Arms = { weapon: 'worn', gun: 'old' }
 
 /** All the simulation needs to know about them. */
-export const classesOf = ({ weapon, gun }: Arms): Loadout => ({ weapon: ARSENAL.weapon[weapon].class, gun: ARSENAL.gun[gun].class, signature: signatureIn(weapon) })
+export const classesOf = ({ weapon, gun }: Arms): Loadout => ({ weapon: ARSENAL.weapon[weapon].class, off: { kind: 'gun', gun: ARSENAL.gun[gun].class }, signature: signatureIn(weapon) })
 export const signatureIn = (weapon: Arms['weapon']): SignatureId => (ARSENAL.weapon as Record<string, Arm<WeaponId>>)[weapon].signature ?? 'line'
 /** The same data, for code that only knows it has some weapon or gun. */
 export const armsIn = (hand: Hand) => Object.entries(ARSENAL[hand] as Record<string, Arm<WeaponId | GunId>>)

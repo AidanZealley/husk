@@ -19,7 +19,7 @@ const heldBy = (id: SignatureId): WeaponId => (id === 'upheaval' ? 'heavy' : 'sw
 const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim: { x: 0, z: 99 }, attack: false, shoot: false, dash: false, ...more })
 
 function alone(signature: SignatureId = 'line', area: Area = OPEN, weapon = heldBy(signature)): Run {
-  const run = newRun(area, 1, tune, { weapon, gun: 'pistol', signature })
+  const run = newRun(area, 1, tune, { weapon, off: { kind: 'gun', gun: 'pistol' }, signature })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   Object.assign(run.heroes[0], AT, { facing: 0 })
   return run
@@ -187,7 +187,7 @@ test('Clean Line goes through everyone in the way and out on the other side, and
   run.foes = [foe('husk', 0, 1.5), foe('brute', 0.6, 3.5), foe('husk', -0.8, 5), foe('husk', 3.5, 4)]
   const [, , , beside] = run.foes
   let hung = 0
-  const events = release(run, 2, GATHER.full, () => { hung = Math.max(hung, run.strikes[0]?.hit.length ?? 0) })
+  const events = release(run, 2, GATHER.full, () => { const [s] = run.strikes; if (s?.kind === 'cuts') hung = Math.max(hung, s.hit.length) })
   assert.ok(dist(run.heroes[0], { x: 0, z: 7 }) < 0.5, `they end ${run.heroes[0].z.toFixed(1)} m on`)
   assert.equal(hung, 3)
   assert.deepEqual(partsOf(events), ['stop', 'open'])

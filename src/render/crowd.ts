@@ -378,7 +378,7 @@ export class Crowd {
 
   // ---------------------------------------------------------------- the dead
 
-  /** Each blow kills in its own way: cuts halve, a slam or an explosion scatters, a bolt knocks the whole body flat, a heave bats it away, a thrust drives it back, and the floor coming up throws it into the air. */
+  /** Each blow kills in its own way: cuts halve, a slam or an explosion scatters, a bolt or lightning knocks the whole body flat, fire lets it fall, a heave bats it away, a thrust drives it back, and the floor coming up throws it into the air. */
   private wreck(b: Body, blow: Blow, dx: number, dz: number, held = 0) {
     const { parts } = this.models[b.kind]
     const { throes, brittle, core } = DESIGNS[b.kind]
@@ -387,6 +387,9 @@ export class Crowd {
     let wrecks: Wreck[]
     if (throes) wrecks = all.map((i) => one([i], rand(-3.5, 3.5) + dx * 2, rand(3.5, 8), rand(-3.5, 3.5) + dz * 2, V.randomDirection(), rand(4, 9)))
     else if (blow === 'slam' || blow === 'blast' || blow === 'burst' || brittle) wrecks = all.map((i) => one([i], dx * rand(2, 6.5) + rand(-3, 3), rand(4, 9), dz * rand(2, 6.5) + rand(-3, 3), V.randomDirection(), rand(7, 15)))
+    else if (blow === 'burn') wrecks = [one(all, 0.4, 1.4, 0.4, V.set(1, 0, 0), 2.6)]
+    // Stiff as a board, and off its feet.
+    else if (blow === 'zap') wrecks = [one(all, dx * 4, 5, dz * 4, V.set(dz, 0, -dx), 6.5)]
     else if (blow === 'bolt') wrecks = [one(all, dx * 5.5, 2, dz * 5.5, V.set(dz, 0, -dx), 5.2)]
     // Driven straight back off the point.
     else if (blow === 'thrust') wrecks = [one(all, dx * 11, 2.4, dz * 11, V.set(dz, 0, -dx), 4)]

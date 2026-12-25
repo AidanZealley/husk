@@ -4,6 +4,7 @@ import { dist, type Vec } from './math.ts'
 import { contain, HERO_SIZE } from './space.ts'
 import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
+import type { SpellId, SpellLevel } from './spells.ts'
 import { type GunId, type Loadout, type SignatureId, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
@@ -17,7 +18,10 @@ export type Input = {
   attack: boolean
   /** The same button is still down, which gathers. */
   hold?: boolean
+  /** The other button is down: a gun goes on firing, and a spell is aimed until it is let go. */
   shoot: boolean
+  /** It went down since the last step, which is one spell at most. */
+  cast?: boolean
   dash: boolean
   /** Held to go down into a dungeon. */
   use?: boolean
@@ -37,7 +41,11 @@ export type HeroAction =
   /** The signature of what is in hand, `t` seconds after it was let go, as strong as it was gathered: `power` runs from 0 to 1. */
   | { kind: 'signature'; signature: SignatureId; power: number; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
-  | { kind: 'shoot'; t: number; live: boolean }
+  | { kind: 'shoot'; gun: GunId; t: number; live: boolean }
+  /** Showing where a spell will go, which is `at` for now. It costs nothing yet, and can be held for as long as they like. */
+  | { kind: 'aim'; spell: SpellId; level: SpellLevel; at: Vec; t: number }
+  /** Casting it there, `t` seconds after it was let go. It is paid for as it leaves the hand. */
+  | { kind: 'cast'; spell: SpellId; level: SpellLevel; at: Vec; t: number }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
   /** On the floor for `t` seconds, while the others do harm to save them: `done` so far, of the `need` that gets them up. */
@@ -62,7 +70,7 @@ export type Hero = Vec & {
   safe: number
   dashWait: number
   /** The latest press, held briefly so an early press still counts. */
-  buffer: { want: 'dash' | 'attack'; t: number } | null
+  buffer: { want: 'dash' | 'attack' | 'cast'; t: number } | null
   /** Which blow of the chain comes next, while the chain is still alive. */
   combo: { next: number; t: number }
 }
@@ -129,12 +137,24 @@ export type Shock = Vec & { id: number; by: number; kind: FoeKind; elite?: true;
 export type Patch = Vec & { id: number; kind: FoeKind; elite?: true; from: Vec; t: number }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
-/** The part of a signature that lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is and `hit` whom it has reached. */
-export type Strike = Vec & { signature: SignatureId; by: number; power: number; facing: number; t: number; hit: number[] } & (
+/** What lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is. */
+export type Strike = Vec & { by: number; t: number } & (SignatureStrike | SpellStrike)
+/** The part of a signature that does. `hit` is whom it has reached. */
+export type SignatureStrike = { signature: SignatureId; power: number; facing: number; hit: number[] } & (
   /** The cuts left by running through people. They follow the hero, whose last place is `x`, `z`, until the run is over, and open together later. */
   | { kind: 'cuts' }
   /** Something going out along the floor from `x`, `z`, `gone` metres so far. */
   | { kind: 'front'; gone: number }
+)
+/** Someone lightning went through, where they were then, and whom it came from by their place in the path. From the hand, that is -1. */
+export type Jump = Vec & { id: number; from: number }
+/** A spell at work, at the spot `x`, `z` that was marked for it. */
+export type SpellStrike = { level: SpellLevel } & (
+  /** Lightning on its way out from `hand`, or on its way back with so many of its path still to go. */
+  | { kind: 'lash'; hand: Vec; path: Jump[]; now: { kind: 'out' } | { kind: 'back'; left: number } }
+  | { kind: 'gyre' }
+  /** Something that comes down there, and then further along the way it faces. */
+  | { kind: 'cinder'; facing: number }
 )
 
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
@@ -175,8 +195,8 @@ export type GroupState =
   | { kind: 'lull'; wave: number; t: number }
   | { kind: 'clear' }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, a gun bolt, an explosion, or a bloat bursting. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, a gun bolt, an explosion, a bloat bursting, lightning, or a floor on fire. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
 
 /** The moments of a signature after it is let go. */
 export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
@@ -198,7 +218,12 @@ export type RunEvent = Vec &
      * Upheaval: `land`, then each `tooth`, where `n` counts from 0. `size` is how far to each side it reaches, in metres.
      */
     | ({ type: 'part'; signature: SignatureId; part: Part; n: number; power: number; size: number; facing: number } & Who)
-    | ({ type: 'slam' | 'blast'; size: number } & Who)
+    /** A spell leaves the hand. */
+    | ({ type: 'spell'; spell: SpellId; level: SpellLevel; facing: number } & Who)
+    /** Lightning reaches its `n`th here, from as far off as `dx`, `dz` says. */
+    | ({ type: 'zap'; dx: number; dz: number; n: number } & Who)
+    /** Of a mortar's shell, unless it says which spell. */
+    | ({ type: 'slam' | 'blast'; size: number; spell?: SpellId } & Who)
     | ({ type: 'shot'; gun: GunId; facing: number } & Who)
     | ({ type: 'hit' } & Struck)
     /** `held` is how long the body hangs in its hit pause, since it is no longer in the run to count that itself. */

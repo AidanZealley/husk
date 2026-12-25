@@ -1,4 +1,4 @@
-// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun[/signature] ...]
+// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun[/signature] ...]. In place of a gun it takes a spell and its level, as in `sword/lash3`. A gun with a number is tempered that far, as in `sword/pistol5`.
 // "Pace" is seconds of fighting per wave over waves 1 to 8, which is how quickly a class clears. "Hurt" is health lost per wave.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
@@ -7,6 +7,8 @@ import { makeBot } from '../src/sim/bot.ts'
 import { newRun, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
+import { NO_GEAR } from '../src/sim/strength.ts'
+import { SPELLS } from '../src/sim/spells.ts'
 import { GUNS, WEAPONS } from '../src/sim/weapons.ts'
 
 const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]
@@ -30,16 +32,19 @@ if (isMainThread) {
   const { name, skill, runs } = workerData
   const [weapon, gun, signature = weapon === 'heavy' ? 'upheaval' : 'line'] = name.split('/')
   const tune = defaultTune()
+  const [, of, level = 1] = gun.match(/^([a-z]+)(\d)?$/)
+  const off = SPELLS[of] ? { kind: 'spell', spell: of, level: Number(level) } : { kind: 'gun', gun: of }
+  const strength = { ...NO_GEAR, ...(off.kind === 'gun' && { gun: 1.25 ** (level - 1) }) }
   const out = []
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
-      const run = newRun(arena, 100 + i, tune, { weapon, gun, signature })
+      const run = newRun(arena, 100 + i, tune, { weapon, off, signature })
       const bot = makeBot(100 + i, skill)
       let hurt = 0
       let early = 0
       for (let n = 0; n < (8 * 60) / STEP && run.heroes[0].action.kind !== 'dead'; n++) {
         const { hp } = run.heroes[0]
-        step(run, [bot(run)], tune)
+        step(run, [{ ...bot(run), strength }], tune)
         hurt += Math.max(0, hp - run.heroes[0].hp)
         if (run.groups[0].wave <= 8) early = run.time
       }

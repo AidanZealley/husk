@@ -24,7 +24,7 @@ const MARGIN = 2 // spare texels so sub-pixel scrolling never shows an edge
 const MAX_PALETTE = 128
 const hex = (s: string) => s.trim().split(/\s+/)
 /** Accents that gear needs in every world, given to the scenery too so that their glow keeps its colour. */
-const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff ff6fa3 ffb8d2')
+const ACCENTS = hex('5f8f1e a6e22e e6ff9a 7a3fe0 a45cf0 dcb8ff ff6fa3 ffb8d2 148a78 2fe0c0')
 /** Attack warnings, dark to light, so they stay the same red in every world. */
 const WARNING = ['b31520', DANGER.slice(1), 'ffb4b5']
 /** Colours only the hero is drawn with, so they can be as neutral as armour needs without greying the scenery. */

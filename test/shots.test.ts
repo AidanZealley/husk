@@ -15,7 +15,7 @@ test('the end of the barrel is at the end of each gun', () => {
     const mover = (to: THREE.Group) => { const g = new THREE.Group(); to.add(g); return g }
     wield({ hand: new THREE.Group(), gun: at, move: mover } as unknown as Parameters<typeof wield>[0], { weapon: 'worn', gun })
     at.updateMatrixWorld(true)
-    const [end, p] = [barrelOf({ weapon: 'worn', gun }), new THREE.Vector3()]
+    const [end, p] = [barrelOf({ weapon: 'worn', gun }, null), new THREE.Vector3()]
     const corners: THREE.Vector3[] = []
     at.traverse((o) => { if (o instanceof THREE.Mesh) for (let i = 0; i < o.geometry.attributes.position.count; i++) corners.push(p.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.matrixWorld).clone()) })
     // The metal round the mouth, on both sides of its middle, and nothing across the barrel's line beyond it.

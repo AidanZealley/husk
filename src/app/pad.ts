@@ -10,7 +10,7 @@ const BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start', 
 export type Button = (typeof BUTTONS)[number]
 export const DASH: Button[] = ['a', 'lb', 'lt']
 export const ATTACK: Button[] = ['x', 'rb']
-const SHOOT: Button[] = ['rt', 'y']
+export const SHOOT: Button[] = ['rt', 'y']
 const USE: Button[] = ['b']
 
 /** How far the stick is pushed, from 0 at the edge of the dead zone to 1 just short of the rim, which worn sticks never reach. */
@@ -65,7 +65,7 @@ export const pointed = (pad: Pad, h: Vec): Vec => {
  * The right stick aims while the left one runs. Shots go exactly where it points, because the stage draws that line. Left
  * alone, the hero goes for whatever is roughly ahead.
  */
-export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean; dash: boolean }): Input {
+export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean; cast: boolean; dash: boolean }): Input {
   const move = world(pad.move.x, pad.move.y)
   let aim = pointed(pad, h)
   if (!pad.aiming) {
@@ -77,6 +77,6 @@ export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean;
   }
   return {
     move, goto: null, aim: { x: aim.x, z: aim.z },
-    attack: tapped.attack, hold: pad.held(...ATTACK), shoot: pad.held(...SHOOT), dash: tapped.dash, use: pad.held(...USE),
+    attack: tapped.attack, hold: pad.held(...ATTACK), shoot: pad.held(...SHOOT), cast: tapped.cast, dash: tapped.dash, use: pad.held(...USE),
   }
 }

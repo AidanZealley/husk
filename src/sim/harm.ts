@@ -81,7 +81,7 @@ const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'signature', 'blast', 'burst']
 /** Blows that stop an attack that has begun. Not a heave: every blow of the heavy sword is one, so nothing would ever get to strike it. */
 const STOPS: Blow[] = ['slam', 'signature', 'blast', 'burst']
 /** Blows that set off whatever can burst. A blade only knocks it about. */
-const LIGHTS: Blow[] = ['bolt', 'blast', 'burst']
+const LIGHTS: Blow[] = ['bolt', 'blast', 'burst', 'burn']
 /** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a piercing shot, or the far end of a staff. */
 const SOAKS = 1.5
 /** How much more harm someone takes while stuck. */
@@ -133,7 +133,9 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     else if (!isLit(f) && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
     return
   }
-  const shielded = covered(f, wrap(Math.atan2(-dir.x, -dir.z) - f.facing))
+  /** Too slight to make anyone flinch, and from below, where there is no shield. */
+  const slight = blow === 'burn'
+  const shielded = !slight && covered(f, wrap(Math.atan2(-dir.x, -dir.z) - f.facing))
   // What nothing can push, nothing can knock aside.
   if (shielded && !(spec.give && BREAKS_GUARD.includes(blow))) {
     f.vx += dir.x * push * 0.12
@@ -161,9 +163,16 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   if (shielded) {
     f.action = { kind: 'daze', t: 0, time: BROKEN }
     emit(run, { type: 'break', ...at })
-  } else if (braced) {
+  } else if (slight) return
+  else if (braced) {
     if (!isBoss(f)) emit(run, { type: 'resist', ...at })
   } else if (spec.give > 0.3 && !held && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
+}
+
+/** Leaves someone helpless for a while, if anything can. */
+export function daze(run: Run, f: Foe, time: number) {
+  if (f.hp <= 0 || !canHit(f) || isBoss(f) || isWarded(run, f) || specOf(f).blast || isHelpless(f)) return
+  f.action = { kind: 'daze', t: 0, time }
 }
 
 type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true }

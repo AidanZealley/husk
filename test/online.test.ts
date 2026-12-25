@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { atBoss, begin, enter, findsOf, placeOf } from '../src/sim/dive.ts'
 import { makeBot } from '../src/sim/bot.ts'
-import { type Input, isOver, join, type Run } from '../src/sim/run.ts'
+import { type Input, isOver, join, type Run, type RunEvent } from '../src/sim/run.ts'
+import { type SpellId, SPELLS } from '../src/sim/spells.ts'
 import { step } from '../src/sim/step.ts'
 import { AHEAD, QUIET, Session } from '../src/net/session.ts'
 import { pack, packNow, PRESSES, readSay, revive, type Say, sent, truthOf, unpack, type World } from '../src/net/wire.ts'
@@ -271,6 +272,25 @@ test('wire: every run and event the game makes can be read', () => {
     }
   }
 })
+
+test('wire: spells can be read at every moment of theirs, whoever casts them', () => {
+  for (const spell of Object.keys(SPELLS) as SpellId[]) for (const level of [1, 5] as const) {
+    const dive = begin('delve', 4, SAFE)
+    const gear = { ...equip, off: { kind: 'spell', spell, level } } as const
+    const run = join(enter(dive, SAFE, gear), SAFE, gear)
+    const [p, q] = [makeBot(1, 0.9), playerOf(1, 2)]
+    const seen = new Set<string>()
+    for (let i = 0; i < 120 * 60 && !run.left; i++) {
+      step(run, [p(run), q(run)], SAFE)
+      if (!run.strikes.length && !run.events.some((e) => e.type === 'spell') && !['aim', 'cast'].includes(run.heroes[0].action.kind)) continue
+      for (const s of run.strikes) seen.add(`${s.by} ${s.kind}`)
+      if (i % 7) continue
+      const say = sent({ ...readSay(sent(messages.sample!)), equip: gear, world: { ...messages.sample!.world!, dive, run: truthOf(run), events: run.events.map((e): [number, RunEvent] => [i, e]) } })
+      assert.deepEqual(readSay(say), say)
+    }
+    assert.ok(seen.has(`0 ${spell}`), [...seen].join())
+  }
+})
 messages.sample = messages().findLast((s) => s.world?.run.foes.length)
 
 test('wire: whatever anyone can own can be said, from nothing on to everything there is', () => {
@@ -284,6 +304,8 @@ test('wire: whatever anyone can own can be said, from nothing on to everything t
 test('wire: anything that is not as it should be is refused', async () => {
   const good = readSay(sent(messages.sample!))
   const breaks: [string, (s: any) => void][] = [
+    ['a spell of the sixth level', (s) => { s.equip.off = { kind: 'spell', spell: 'lash', level: 6 } }],
+    ['lightning that comes from where it has not been', (s) => { s.world.run.strikes = [{ kind: 'lash', level: 1, by: 0, t: 0, x: 0, z: 0, hand: { x: 0, z: 0 }, path: [{ id: 1, x: 0, z: 0, from: 0 }], now: { kind: 'out' } }] }],
     ['a number that is text', (s) => { s.world.tick = '5' }],
     ['a place off the map', (s) => { s.world.run.heroes[0].x = 1e9 }],
     ['no number', (s) => { s.world.run.foes[0].x = null }],

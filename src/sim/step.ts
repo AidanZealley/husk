@@ -5,12 +5,15 @@ import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
+import { casting, spotFor } from './casting.ts'
 import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
-import { letGo, moveStrikes, signature } from './signatures.ts'
+import { letGo, signature } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, inMire, open, sees, steer, stops, toward, unit } from './space.ts'
+import { moveStrikes } from './strikes.ts'
 import type { Tune } from './tune.ts'
-import { GATHER, type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
+import { AIM_PACE, CAST_PACE, spellOf } from './spells.ts'
+import { GATHER, type Gun, type GunId, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
@@ -147,6 +150,8 @@ function keepOut(run: Run) {
 function remember(h: Hero, input: Input) {
   if (input.dash) h.buffer = { want: 'dash', t: BUFFER }
   else if (input.attack && h.buffer?.want !== 'dash') h.buffer = { want: 'attack', t: BUFFER }
+  // Still down, it is still wanted, however long the cut in hand takes.
+  else if ((input.cast && h.buffer?.want !== 'dash' && (input.equip ?? h.loadout).off.kind === 'spell') || (input.shoot && h.buffer?.want === 'cast')) h.buffer = { want: 'cast', t: BUFFER }
 }
 
 // ------------------------------------------------------------------ hero
@@ -170,10 +175,12 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     if (input.strength) h.strength = input.strength
   }
   const { swings, drift } = WEAPONS[h.loadout.weapon]
+  const { off } = h.loadout
   const act = h.action
-  const canDash = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' || act.kind === 'charge'
+  const canDash = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' || act.kind === 'charge' || act.kind === 'aim' || act.kind === 'cast'
   /** The cut in hand has come far enough for something else to follow it. */
   const chains = act.kind === 'swing' && act.t >= swings[act.n].chain
+  const ready = act.kind === 'free' || chains || (act.kind === 'cast' && act.t >= spellOf(act.spell).chain)
   if (h.buffer?.want === 'dash' && canDash && h.dashWait <= 0) {
     letDrop(run, h)
     const d = moving ? unit(want) : aim
@@ -181,7 +188,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     h.buffer = null
     emit(run, { type: 'dash', hero, x: h.x, z: h.z })
   // A press comes before a hold, so that pressing fast never gathers by accident.
-  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || act.kind === 'shoot' || chains)) {
+  } else if (h.buffer?.want === 'attack' && (ready || act.kind === 'shoot' || act.kind === 'aim')) {
     const n = (act.kind === 'swing' ? act.n + 1 : h.combo.t > 0 ? h.combo.next : 0) % swings.length
     h.action = { kind: 'swing', n, t: 0, hit: [] }
     h.buffer = null
@@ -195,8 +202,15 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     // Too short to be meant. The chain goes on where it was.
     if (act.t < GATHER.least) letDrop(run, h)
     else letGo(run, h, act.t, aim)
-  // Right click. Casting will branch off here.
-  } else if (input.shoot && (act.kind === 'free' || (act.kind === 'shoot' && act.t >= 1))) raise(run, h, aim)
+  } else if (act.kind === 'aim') {
+    if (!input.shoot) h.action = { ...act, kind: 'cast', t: 0 }
+  // Right click, and what is in that hand.
+  } else if (off.kind === 'spell' && h.buffer?.want === 'cast' && ready) {
+    h.buffer = null
+    if (act.kind === 'swing') h.combo = { next: act.n + 1, t: COMBO_WINDOW }
+    if (h.ammo >= spellOf(off.spell).cost) h.action = { ...off, kind: 'aim', at: spotFor(h, off.spell, input.aim, run.area), t: 0 }
+    else emit(run, { type: 'empty', hero, x: h.x, z: h.z })
+  } else if (off.kind === 'gun' && input.shoot && (act.kind === 'free' || (act.kind === 'shoot' && act.t >= 1))) raise(run, h, off.gun, aim)
   else if (act.kind === 'shoot' && act.t >= 1) h.action = { kind: 'free' }
 
   switch (h.action.kind) {
@@ -231,15 +245,25 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       signature(run, h, h.action, aim, tune)
       break
     case 'shoot': {
-      const gun = GUNS[h.loadout.gun]
       const { action } = h
+      const gun = GUNS[action.gun]
       const before = action.t
       action.t += STEP / (action.live ? gun.gap * tune.shotGap : EMPTY)
       h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
       glide(h, want, pace * gun.pace)
-      if (action.live && before <= gun.fires && action.t > gun.fires) fire(run, h, input.aim)
+      if (action.live && before <= gun.fires && action.t > gun.fires) fire(run, h, action.gun, input.aim)
       break
     }
+    case 'aim':
+      h.action.t += STEP
+      h.action.at = spotFor(h, h.action.spell, input.aim, run.area)
+      h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
+      glide(h, want, pace * AIM_PACE)
+      break
+    case 'cast':
+      glide(h, want, pace * CAST_PACE)
+      casting(run, h, h.action)
+      break
     case 'hurt':
       h.action.t += STEP
       glide(h, { x: 0, z: 0 }, 0, 0.35)
@@ -259,10 +283,10 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   contain(h, HERO_SIZE, run.area)
 }
 
-function raise(run: Run, h: Hero, aim: Vec) {
+function raise(run: Run, h: Hero, gun: GunId, aim: Vec) {
   h.facing = Math.atan2(aim.x, aim.z)
-  const live = h.ammo >= GUNS[h.loadout.gun].cost
-  h.action = { kind: 'shoot', t: 0, live }
+  const live = h.ammo >= GUNS[gun].cost
+  h.action = { kind: 'shoot', gun, t: 0, live }
   if (!live) emit(run, { type: 'empty', hero: run.heroes.indexOf(h), x: h.x, z: h.z })
 }
 
@@ -274,9 +298,8 @@ export function landing(h: Vec, facing: number, aim: Vec, area: Area): Vec {
   return land
 }
 
-function fire(run: Run, h: Hero, aim: Vec) {
+function fire(run: Run, h: Hero, id: GunId, aim: Vec) {
   const hero = run.heroes.indexOf(h)
-  const id = h.loadout.gun
   const gun = GUNS[id]
   h.ammo -= gun.cost
   const a = h.facing + (random(run) - 0.5) * 2 * gun.spread

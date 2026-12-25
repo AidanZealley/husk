@@ -2,7 +2,7 @@
 // `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
 // `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
-// `boss` plays only the fight with a region's boss, the Doorkeeper or with `works` the Iron Stag, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot or of some gear all others.
+// `boss` plays only the fight with a region's boss, the Doorkeeper or with `works` the Iron Stag, in both places, with several kinds of gear, alone and with a partner. `spells` has each spell at 1 and at 5 in the other hand instead, and `arms` the heavy sword and the mortar. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot or of some gear all others.
 // `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // `works` beside `delve`, `dungeon` or `lineups` plays the second region, and a word such as `hound2` says what they wear (`wearing.mjs`).
@@ -318,24 +318,28 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
   return { ...r, end: run.heroes[0].hp, time: r.time ?? run.time - r.woke }
 }
 
+const handOf = ({ off }) => (off.kind === 'gun' ? off.gun : `${off.spell}${off.level}`)
 /** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const GEARS = REGION === 'works' ? ['leather4', 'hound1', 'hound2', 'hound3', 'hound4'] : ['bare', 'set 1', 'set 2', 'set 3', 'set 4']
   const kinds = [
-    ...GEARS.map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } })),
-    { gear: GEARS[3], place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval' } }, { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line' } },
-    ...(REGION === 'works' ? [] : [{ gear: GEARS[3], place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } }]),
-    { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' }, skill: 0.55 },
-  ].filter((k, i) => !words.includes('quick') || i < 5).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot, gear }) => (![...Object.keys(BOTS), 'masher'].some((b) => words.includes(b)) || words.includes(bot)) && (!GEARS.some((g) => words.includes(g)) || words.includes(gear)))
-  const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
+    ...GEARS.map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' } })),
+    { gear: GEARS[3], place: OVER, loadout: { weapon: 'heavy', off: { kind: 'gun', gun: 'piercer' }, signature: 'upheaval' } }, { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'mortar' }, signature: 'line' } },
+    ...(REGION === 'works' ? [] : [{ gear: GEARS[3], place: 'rooms', loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' } }]),
+    { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' }, skill: 0.55 },
+  ]
+  const spells = ['lash', 'gyre', 'cinder'].flatMap((spell) => [1, 5].map((level) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', off: { kind: 'spell', spell, level }, signature: 'line' } })))
+  const chosen = words.includes('spells') ? spells : words.includes('arms') ? kinds.slice(5, 7) : words.includes('quick') ? kinds.slice(0, 5) : kinds
+  const rows = chosen.flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot, gear }) => (![...Object.keys(BOTS), 'masher'].some((b) => words.includes(b)) || words.includes(bot)) && (!GEARS.some((g) => words.includes(g)) || words.includes(gear)))
+  const done = await share(rows.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
-  for (const [row, k] of kinds.entries()) {
+  for (const [row, k] of rows.entries()) {
     const all = done.filter((r) => r.row === row)
     const won = all.filter((r) => r.won)
     const time = won.length ? mid(won.map((r) => r.time)) : null
     const sum = (f) => all.reduce((n, r) => n + f(r), 0)
     const attacks = ATTACKS_OF[REGIONS[REGION].boss.kind].map((a) => { const n = sum((r) => r.did[a]?.[0] ?? 0); return `${a} ${(n / runs).toFixed(1)}, ${percent(Array(n).fill(0).map((_, i) => i < sum((r) => r.did[a]?.[1] ?? 0)), Boolean)}` })
-    console.log([k.gear.padEnd(6), k.place.padEnd(6), `${k.loadout.weapon}/${k.loadout.gun}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
+    console.log([k.gear.padEnd(6), k.place.padEnd(6), `${k.loadout.weapon}/${handOf(k.loadout)}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
       (won.length ? clock(mid(won.map((r) => r.half ?? r.time)) * AIDAN) : '-').padStart(13), String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), String(won.length ? Math.round(mid(won.map((r) => r.end))) : '-').padStart(18), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), ` ${attacks.join('; ')}`].join(' '))
   }
 }

@@ -45,7 +45,7 @@ type Branch = { world: World; run: Run; tick: number; still: boolean }
 /** One being brought up to date. `jump` is how far from the guess it should end, if not level with it, and `events` all that happened since the last truth. */
 type Fresh = Branch & { jump: number | null; events: [number, RunEvent][] }
 
-const held = (i: Input): Input => ({ ...i, attack: false, dash: false, rise: false })
+const held = (i: Input): Input => ({ ...i, attack: false, cast: false, dash: false, rise: false })
 
 export class Session {
   /** What the page draws and asks about. One object for each run, whoever leads it. */

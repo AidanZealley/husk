@@ -18,26 +18,44 @@ const HALF = 0.5
 const LANCE = [1, 7.6]
 const BLAST = GUNS.mortar.blast!
 
-/** Turns `f`, the distance inside a bright shape, into light with a dark rim, over the soft glow already in `o`. Everything the player aims is lit like this. */
-export const FINISH = `if(f>0.) o=vec4(c*1.6+.6,fade); else if(f>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
+const FINISH = `if(f>0.) o=vec4(c*1.6+.6,fade); else if(f>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
   if(o.a<.03) discard; gl_FragColor=o;`
+/**
+ * What everything the player aims is lit with. `main` leaves `f`, the distance inside a bright shape, for light with a dark rim, and `o`, the
+ * soft glow round it. The glow is a material of its own, drawn first: beams keep their own colour over a warning, but a mark as faint as the
+ * glow would itself be read as a warning, and turned red.
+ */
+export const lights = (uniforms: Record<string, THREE.IUniform>, head: string, main: string) => ['f>-.06', 'f<=-.06'].map((not, i) => {
+  const m = decal(`${head} void main(){ ${main} if(${not}) discard; ${FINISH} }`, uniforms)
+  if (i) marked(m, 'mine')
+  // Drawn over grass and crowds alike, because aim matters most when it is busy.
+  m.depthTest = false
+  return m
+})
+/** The same, on one shape. It is left out of reflections. */
+export function lit(shape: THREE.BufferGeometry, ...how: Parameters<typeof lights>) {
+  const group = new THREE.Group()
+  lights(...how).forEach((m, i) => {
+    const mesh = new THREE.Mesh(shape, m)
+    mesh.frustumCulled = false
+    mesh.renderOrder = 2 + i * 0.1
+    mesh.layers.set(UNREFLECTED)
+    group.add(mesh)
+  })
+  return group
+}
 
 /** Shows where a controller is aiming: a lance of light along a shot, or the same lance bent along a shell's path to where it lands. */
 export class Sight {
   readonly group = new THREE.Group()
-  private lance: THREE.Mesh
-  private arc: THREE.Mesh
-  private zone: THREE.Mesh
+  private lance: THREE.Group
+  private arc: THREE.Group
+  private strip = new THREE.BufferGeometry()
+  private zone: THREE.Group
 
   constructor(c: THREE.IUniform<THREE.Color>) {
-    // Drawn over grass and crowds alike, because aim matters most when it is busy, and left out of reflections.
     const add = (g: THREE.BufferGeometry, fragment: string) => {
-      // It lies over warnings, and keeps its own colour there.
-      const m = new THREE.Mesh(g, marked(decal(`uniform vec3 c; void main(){ ${fragment} ${FINISH} }`, { c }), 'mine'))
-      m.material.depthTest = false
-      m.frustumCulled = false
-      m.renderOrder = 2
-      m.layers.set(UNREFLECTED)
+      const m = lit(g, { c }, 'uniform vec3 c;', fragment)
       this.group.add(m)
       return m
     }
@@ -50,7 +68,7 @@ export class Sight {
       float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.-smoothstep(.45,1.,k);
       vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*fade);`)
 
-    const strip = new THREE.BufferGeometry()
+    const { strip } = this
     strip.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3))
     strip.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: SEGMENTS + 1 }, (_, i) => [i / SEGMENTS, -1, i / SEGMENTS, 1]).flat()), 2))
     strip.setIndex(Array.from({ length: SEGMENTS }, (_, i) => [0, 1, 2, 2, 1, 3].map((n) => n + i * 2)).flat())
@@ -70,12 +88,13 @@ export class Sight {
       vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
   }
 
-  /** For whoever is aiming, which is only ever the player. It starts at `barrel` once the gun is up, and where that would be until then. */
+  /** For whoever is aiming a gun, which is only ever the player. It starts at `barrel` once the gun is up, and where that would be until then. */
   draw({ area }: Run, hero: Hero, aim: Vec | null, barrel: THREE.Vector3, drawn: number) {
-    this.group.visible = !!aim
-    if (!aim) return
+    const { off } = hero.loadout
+    this.group.visible = !!aim && off.kind === 'gun'
+    if (!aim || off.kind !== 'gun') return
     const facing = Math.atan2(aim.x - hero.x, aim.z - hero.z)
-    const lob = !!GUNS[hero.loadout.gun].blast
+    const lob = !!GUNS[off.gun].blast
     this.lance.visible = !lob
     this.arc.visible = this.zone.visible = lob
     const [s, c] = [Math.sin(facing), Math.cos(facing)]
@@ -102,7 +121,7 @@ export class Sight {
       const k = i / SEGMENTS
       return new THREE.Vector3(mix(x, land.x, k), lobHeight(k), mix(z, land.z, k)).addScaledVector(off, astray(k * far))
     })
-    const spots = this.arc.geometry.attributes.position as THREE.BufferAttribute
+    const spots = this.strip.attributes.position as THREE.BufferAttribute
     const [way, out] = [new THREE.Vector3(), new THREE.Vector3()]
     path.forEach((p, i) => {
       way.subVectors(path[Math.min(SEGMENTS, i + 1)], path[Math.max(0, i - 1)])

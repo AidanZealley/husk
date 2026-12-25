@@ -26,6 +26,9 @@ import { lit, newLit } from './temper'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
 import { Reach } from './signatures/reach'
+import { HUES } from './spells/looks'
+import { Mark } from './spells/mark'
+import { Spells } from './spells/view'
 import { threatTo } from './threat'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
@@ -108,6 +111,8 @@ export class Stage {
   private deaths = 0
   private sight: Sight
   private signatures: Signatures
+  private aimed = new Mark()
+  private spells = new Spells()
   private flights = new Flights()
   /** How strongly the effect being shown shakes the view: fully for what the player does or is near, and not at all for the rest. */
   private loud = 1
@@ -181,7 +186,7 @@ export class Stage {
     })
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
-    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group)
+    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.aimed.group, this.spells.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene)
     this.crowd.prepare()
@@ -220,6 +225,7 @@ export class Stage {
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
     this.flights.clear()
     this.signatures.clear()
+    this.spells.clear()
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -328,7 +334,7 @@ export class Stage {
         const boss = isBoss({ kind: e.foe }) ? SHOWN[e.foe as BossKind] : null
         if (kill && boss) { if (!boss.stays) this.moment({ type: 'erupt', x: e.x, z: e.z, dx: 0, dz: 0 }); continue }
         // Where it really hurts: it all but goes out, and the light of it is thrown over the floor.
-        if (e.rich && boss) {
+        if (e.rich && boss && e.blow !== 'burn') {
           this.burst(e.x, 2.2, e.z, 26, boss.colors.spark ?? boss.colors.glow, 7, -e.dx * 0.6, -e.dz * 0.6, 0.15)
           this.ring(e.x, e.z, 2.6, boss.colors.spark ?? boss.colors.glow)
           this.light(e.x, e.z, boss.colors.spark ?? boss.colors.glow, 44)
@@ -347,7 +353,12 @@ export class Stage {
           this.light(e.x, e.z, kill ? foe.glow : edge, kill ? 20 * k : 10)
           this.jolt(kill ? 0.14 : 0.06)
           this.shove(e.dx, e.dz, kill ? 0.4 : 0.2)
-        } else if (e.blow === 'signature') this.struck(e, blow, k, edge)
+        } else if (e.blow === 'zap') {
+          this.burst(e.x, 1.1, e.z, kill ? 14 * k : 7, HUES.lash, 5, e.dx * 0.8, e.dz * 0.8, 0.07)
+          this.burst(e.x, 1, e.z, kill ? 12 * k : 4, foe.glow, 4.5, e.dx * 0.8, e.dz * 0.8, 0.1)
+          this.shove(e.dx, e.dz, 0.05)
+        } else if (e.blow === 'burn') this.burst(e.x, 0.5, e.z, kill ? 12 * k : 2, HUES.cinder, 2.4, 0, 0, 0.08)
+        else if (e.blow === 'signature') this.struck(e, blow, k, edge)
         else if (e.blow === 'heave') {
           // A dull burst out of the far side, and the whole view goes with it.
           this.burst(e.x + e.dx * 0.3, 1, e.z + e.dz * 0.3, kill ? 20 * k : 10, foe.glow, kill ? 7 : 5, e.dx * 1.3, e.dz * 1.3, 0.14)
@@ -384,6 +395,27 @@ export class Stage {
         this.players[e.hero].signature = e.signature
         this.signatures.begin(e.hero, e.x, e.z)
       } else if (e.type === 'part') this.part(e, edge)
+      else if (e.type === 'spell') {
+        const at = this.players[e.hero].view.barrel(new THREE.Vector3())
+        const color = HUES[e.spell]
+        const [s, c] = [Math.sin(e.facing), Math.cos(e.facing)]
+        this.burst(at.x, at.y, at.z, 16, color, 3.6, s * 0.7, c * 0.7, 0.08)
+        this.burst(e.x, 0.12, e.z, 8, this.world.dust, 2.8, -s * 0.4, -c * 0.4, 0.16)
+        this.next(this.slashes, at.x, at.y, at.z, 0.7, color, 0.3)
+        this.light(at.x, at.z, color, 26)
+        this.jolt(0.1)
+        this.shove(-s, -c, 0.16)
+      } else if (e.type === 'zap') {
+        const [x, z] = [e.x - e.dx, e.z - e.dz]
+        const { view, mark } = this.players[e.hero]
+        // The first leaves the hand, wherever that is in this picture.
+        const from = dist(mark.position, { x, z }) < 0.8 ? view.barrel(new THREE.Vector3()) : new THREE.Vector3(x, 1.15, z)
+        this.spells.arc(from, new THREE.Vector3(e.x, 1.1, e.z))
+        this.next(this.slashes, e.x, 1.1, e.z, 0.5, HUES.lash, e.n * 1.3)
+        this.light(e.x, e.z, HUES.lash, 13)
+        // Every one is a beat of its own, and together they climb.
+        this.jolt(0.09 + 0.012 * Math.min(8, e.n))
+      }
       else if (e.type === 'slam') {
         const { size } = e
         this.next(this.scars, e.x, 0.12, e.z, 2.9 * size, edge, Math.random() * 6)
@@ -392,6 +424,18 @@ export class Stage {
         this.burst(e.x, 0.2, e.z, Math.round(16 * size), edge, 7 * size)
         this.light(e.x, e.z, edge, 34 / size)
         this.jolt(0.34 * size)
+      } else if (e.type === 'blast' && e.spell) {
+        const color = HUES[e.spell]
+        const big = e.size / 2.9
+        this.ring(e.x, e.z, e.size * 1.2, color)
+        this.burst(e.x, 0.25, e.z, Math.round(26 * big), this.world.dust, 6.5, 0, 0, 0.22)
+        this.burst(e.x, 0.5, e.z, Math.round(24 * big), color, 7.5, 0, 0, 0.12)
+        this.light(e.x, e.z, color, 24 * big)
+        this.jolt(0.34 * big)
+        if (e.spell === 'cinder') {
+          this.next(this.scars, e.x, 0.12, e.z, e.size, color, Math.random() * 6)
+          this.spells.burst(e.x, e.z, e.size)
+        } else this.ring(e.x, e.z, e.size * 0.6, '#ffffff')
       } else if (e.type === 'blast') {
         this.next(this.scars, e.x, 0.12, e.z, e.size, bolt, Math.random() * 6)
         this.ring(e.x, e.z, e.size * 1.25, bolt)
@@ -623,12 +667,14 @@ export class Stage {
         p.clock.material.uniforms.p.value = secondsLeft(h, opts.tune) / opts.tune.secondsDown
         p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
       }
-      p.view.wear(look, arms, opts.build)
+      const { off } = h.loadout
+      p.view.wear(look, arms, opts.build, off.kind === 'spell' ? off.spell : null)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
       p.view.blade(p.hilt, p.point)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
     this.reach.draw(hero, glowsOf(this.players[this.me].kit.arms).weapon)
+    this.aimed.draw(run, hero)
     // One area at a time: whoever gathers is not about to shoot.
     this.sight.draw(run, hero, !stands(hero) || hero.action.kind === 'charge' ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
 
@@ -684,6 +730,7 @@ export class Stage {
     fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
     this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })))
+    this.spells.draw(run, dt, this.time)
     this.finds.draw(run, this.time, this.shows)
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)

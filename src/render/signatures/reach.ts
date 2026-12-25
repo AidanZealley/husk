@@ -1,9 +1,7 @@
 import * as THREE from 'three'
 import type { Hero } from '../../sim/run'
 import { between, GATHER, powerAt, type Signature, signatureOf } from '../../sim/weapons'
-import { decal, marked } from '../materials'
-import { UNREFLECTED } from '../pipeline'
-import { FINISH } from '../sight'
+import { lit } from '../sight'
 
 /**
  * Where the blow a hero is gathering will land, in the same beams of light as `sight.ts` aims with. It pushes out from them as they gather,
@@ -17,12 +15,12 @@ const EDGE = 11
 const KINDS = { through: 0, front: 1, drag: 2 } as const satisfies Record<Signature['kind'], number>
 
 export class Reach {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-
-  constructor() {
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(EDGE * 2, EDGE * 2).rotateX(-Math.PI / 2), decal(`uniform vec3 hue; uniform vec2 wide; uniform float now,all,round_,beat,kind;
-      float run(float k){ return pow(max(0.,1.-abs(fract(k)-.5)*5.),2.); }
-      void main(){
+  private uniforms = {
+    hue: { value: new THREE.Color() }, wide: { value: new THREE.Vector2(1, 1) }, now: { value: 1 }, all: { value: 1 }, round_: { value: 0 }, beat: { value: -1 }, kind: { value: 0 },
+  }
+  // Over everything, because the moment it matters is the moment they stand in a crowd.
+  readonly mesh = lit(new THREE.PlaneGeometry(EDGE * 2, EDGE * 2).rotateX(-Math.PI / 2), this.uniforms, `uniform vec3 hue; uniform vec2 wide; uniform float now,all,round_,beat,kind;
+      float run(float k){ return pow(max(0.,1.-abs(fract(k)-.5)*5.),2.); }`, `
         vec2 p=vP.xz; float r=length(p), full=step(0.,beat), k=full*(exp(-max(beat,0.)*6.)*1.4+.5+.5*sin(beat*15.)), fast=uTime*(1.5+1.5*full), fade=1.;
         vec3 c=mix(hue,vec3(1.),.7*full); float f=-1.; vec4 o=vec4(c,0.);
         if(kind>1.5){
@@ -51,19 +49,7 @@ export class Reach {
           // Whoever stands close is struck on every side.
           if(round_>0.&&(x>w||z<.1)){ float gap=(abs(fract(atan(p.x,p.y)/1.5708)-.5)-.1)*r; f=max(f,min(min(r-round_+.08,round_-r),gap)); if(r<round_) o.a=max(o.a,.16*pow(r/round_,9.)); }
           if(full<.5&&f<0.&&x<w){ float far=.035-abs(all-bend-z); if(far>0.) o=vec4(c*1.3,.5); }
-        }
-        ${FINISH} }`, {
-      hue: { value: new THREE.Color() }, wide: { value: new THREE.Vector2(1, 1) }, now: { value: 1 }, all: { value: 1 }, round_: { value: 0 }, beat: { value: -1 }, kind: { value: 0 },
-    }))
-    const { mesh } = this
-    // It lies over warnings, and keeps its own colour there.
-    marked(mesh.material, 'mine')
-    // Over everything, because the moment it matters is the moment they stand in a crowd.
-    mesh.material.depthTest = false
-    mesh.renderOrder = 2
-    mesh.frustumCulled = false
-    mesh.layers.set(UNREFLECTED)
-  }
+        }`)
 
   draw({ x, z, facing, action, loadout }: Hero, color: string) {
     this.mesh.visible = action.kind === 'charge'
@@ -76,7 +62,7 @@ export class Reach {
     const more = spec.kind === 'through' ? 1 : 0
     this.mesh.position.set(x, 0.2, z)
     this.mesh.rotation.y = facing
-    const u = this.mesh.material.uniforms
+    const u = this.uniforms
     u.hue.value.set(color)
     u.now.value = far + more
     u.all.value = spec.far[1] + more

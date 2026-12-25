@@ -1,4 +1,5 @@
 import type { Blow } from './run.ts'
+import { type SpellId, type SpellLevel, spellOf } from './spells.ts'
 
 /**
  * One blow of a weapon's chain. `active` is the part of the swing that hurts and `chain` is when the next press may cut it short.
@@ -113,12 +114,14 @@ export const GUNS: Record<GunId, Gun> = {
   mortar: { name: 'Mortar', gap: 6, fires: 0.22, cost: 4, pace: 0.35, speed: 0, life: 0.5, spread: 0, muzzle: 1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }
 
-/**
- * The parts of the equipment that change how the hero fights: what left click does, and what right click does. Right click only
- * shoots so far. When it can cast, `gun` becomes a choice of a gun or a spell, and `step` has one place that asks which.
- */
-export type Loadout = { weapon: WeaponId; gun: GunId; signature: SignatureId }
-export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol', signature: 'line' }
+/** What the other hand holds. `moveHero` is the one place that asks which, as a right click begins something. After that the action, the shot or the strike says what it is itself. */
+export type OffHand = { kind: 'gun'; gun: GunId } | { kind: 'spell'; spell: SpellId; level: SpellLevel }
+/** The pips that a right click takes. */
+export const costOf = (off: OffHand) => (off.kind === 'gun' ? GUNS[off.gun].cost : spellOf(off.spell).cost)
+export const gun = (id: GunId): OffHand => ({ kind: 'gun', gun: id })
+/** The parts of the equipment that change how the hero fights: what left click does, held and not, and what right click does. */
+export type Loadout = { weapon: WeaponId; off: OffHand; signature: SignatureId }
+export const STARTER: Loadout = { weapon: 'sword', off: gun('pistol'), signature: 'line' }
 
 // ------------------------------------------------------------------ signatures
 

@@ -1,18 +1,18 @@
 import { canHit, isBoss, specOf, type Struck, struckAt } from './foes.ts'
 import { hold, hurtFoe } from './harm.ts'
 import { dist, turn, type Vec } from './math.ts'
-import { emit, type Foe, type Hero, type HeroAction, type Part, type Run, STEP, type Strike } from './run.ts'
+import { emit, type Foe, type Hero, type HeroAction, type Part, type Run, type SignatureStrike, STEP, type Strike } from './run.ts'
 import { glide, sees, stops, toward } from './space.ts'
 import type { Tune } from './tune.ts'
 import { between, type Drag, type Front, powerAt, type Signature, signatureOf, type Through } from './weapons.ts'
 
 /**
- * What a held blow does when it is let go. `signature` moves the hero through one, and is the only thing that adds to `run.strikes`.
- * `moveStrikes` is the only thing that moves those on and ends them. The numbers are in `weapons.ts`.
+ * What a held blow does when it is let go. `signature` moves the hero through one, and adds to `run.strikes` what goes on without
+ * them. The numbers are in `weapons.ts`.
  */
 
 type Doing = Extract<HeroAction, { kind: 'signature' }>
-const ahead = (from: Vec, facing: number, far: number): Vec => ({ x: from.x + Math.sin(facing) * far, z: from.z + Math.cos(facing) * far })
+export const ahead = (from: Vec, facing: number, far: number): Vec => ({ x: from.x + Math.sin(facing) * far, z: from.z + Math.cos(facing) * far })
 /** Where a point is, seen from another that faces some way: how far along, and how far to the side. */
 const seenFrom = (o: Vec, facing: number, p: Vec) => {
   const [x, z, s, c] = [p.x - o.x, p.z - o.z, Math.sin(facing), Math.cos(facing)]
@@ -90,26 +90,24 @@ function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boo
 }
 
 /** Everyone this near, with where on each of them that is. */
-const around = (run: Run, at: Vec, far: number) => run.foes.flatMap((f) => { const on = canHit(f) && struckAt(f, (p, size) => dist(p, at) < far + size); return on && sees(run.area, at, on) ? [{ f, on }] : [] })
+export const around = (run: Run, at: Vec, far: number) => run.foes.flatMap((f) => { const on = canHit(f) && struckAt(f, (p, size) => dist(p, at) < far + size); return on && sees(run.area, at, on) ? [{ f, on }] : [] })
 
 // ------------------------------------------------------------------ what outlives the hand
 
 const leave = (run: Run, h: Hero, { signature, power }: Doing, more: { kind: 'cuts' } | { kind: 'front'; gone: number }) =>
   run.strikes.push({ signature, power, by: run.heroes.indexOf(h), x: h.x, z: h.z, facing: h.facing, t: 0, hit: [], ...more })
 
-export function moveStrikes(run: Run, tune: Tune) {
-  run.strikes = run.strikes.filter((s) => {
-    s.t += STEP
-    const spec = signatureOf(s.signature)
-    return s.kind === 'cuts' ? follow(run, s, spec as Through, tune) : advance(run, s, spec as Front, tune)
-  })
+/** Moves one on by a step, and says whether there is any more to come. */
+export function moveSignature(run: Run, s: Strike & SignatureStrike, tune: Tune) {
+  const spec = signatureOf(s.signature)
+  return s.kind === 'cuts' ? follow(run, s, spec as Through, tune) : advance(run, s, spec as Front, tune)
 }
 
 /** How far ahead of the hero the blade goes, so that one who runs into a boss and gets no further still cuts it. */
 const BLADE = 1
 
 /** Cuts everyone the hero runs past, who then hang there until it opens. Says whether there is any more to come. */
-function follow(run: Run, s: Strike, spec: Through, tune: Tune) {
+function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, tune: Tune) {
   const h = run.heroes[s.by]
   const left = spec.runs + spec.opens - s.t
   if (isRunning(h)) {
@@ -183,7 +181,7 @@ function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { dam
   hurtFoe(run, f, dir, damage, push, stop, 'signature', tune, h.strength.weapon, run.heroes.indexOf(h), on)
 }
 
-const tell = (run: Run, hero: number, { signature, power }: { signature: Strike['signature']; power: number }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>
+const tell = (run: Run, hero: number, { signature, power }: { signature: SignatureStrike['signature']; power: number }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>
   emit(run, { type: 'part', hero, x, z, signature, part, n, power, size, facing })
 
 /** Cuts whatever enemies have thrown out of the air. */

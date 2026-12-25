@@ -203,3 +203,10 @@ function inSight(plan: Plan, { sight, goal }: WayMap, cell: number) {
   }
   return sight[cell] === 1
 }
+
+/** How far one can go from a point some way before there is a wall, up to `far`. The pillars of a hall are too narrow to count. */
+export function inTheWay(area: Area, { x, z }: Vec, way: Vec, far: number) {
+  if (area.shape.kind === 'hall') return far
+  for (let d = 0; d < far; d += 0.2) if (stops(area, { x: x + way.x * d, z: z + way.z * d })) return Math.max(0, d - 0.3)
+  return far
+}

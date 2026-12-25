@@ -373,6 +373,12 @@ export const bodyOf = (f: Foe) => (isBoss(f) ? partsOf(f).filter((p) => p.solid)
 
 /** Where a blow lands on somebody, and what it counts for there. */
 export type Struck = Vec & { worth: number }
+/** How far off the nearest edge of an enemy is from a point, and where whatever crosses that distance to it lands. Of the parts of a boss, only those a blow counts on. */
+export function nearestOf(f: Foe, at: Vec): { d: number; on: Struck } {
+  const all = isBoss(f) ? partsOf(f).filter((p) => p.worth) : [{ x: f.x, z: f.z, r: specOf(f).size }]
+  const d = Math.max(0, Math.min(...all.map((p) => dist(p, at) - p.r)))
+  return { d, on: struckAt(f, (p, size) => dist(p, at) - size <= d)! }
+}
 /** The best part of an enemy that a blow touches, or null when it misses. `meets` is asked about a circle: where its middle is, and how big it is. */
 export function struckAt(f: Foe, meets: (at: Vec, size: number) => boolean): Struck | null {
   if (!isBoss(f)) return meets(f, specOf(f).size) ? { x: f.x, z: f.z, worth: 1 } : null

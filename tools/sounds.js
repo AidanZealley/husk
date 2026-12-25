@@ -174,10 +174,10 @@ export async function fight(canvas, film) {
     run.foes.push(f)
   }
   const many = (kind, n, r, d, more) => { for (let i = 0; i < n; i++) foe(kind, r + (i % 4) * 0.75 - 1.1, d + Math.floor(i / 4) * 0.8 + (i % 2) * 0.3, more) }
-  const swordpistol = { weapon: 'sword', gun: 'pistol', signature: 'line' }
+  const swordpistol = { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' }
   const keep = { attack: false, shoot: false, equip: swordpistol, aim: [3, 0] }
   let hold = { ...keep }
-  const heavy = { weapon: 'heavy', gun: 'mortar', signature: 'upheaval' }
+  const heavy = { weapon: 'heavy', off: { kind: 'gun', gun: 'mortar' }, signature: 'upheaval' }
   const beats = [
     [0, () => { hold = { ...keep, aim: [-3, 0.4] }; many('husk', 3, -2.2, 0.2, { wait: 9, hp: 5 }) }],
     // Quick cuts on a few, and the slam that ends them.
@@ -231,7 +231,7 @@ export async function fight(canvas, film) {
 /** A bot in the thick of it, for what a crowd costs and whether it stays clear. */
 export function crowd(seconds = 40, seed = 5, works = false) {
   const tune = defaultTune()
-  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: 'upheaval' })
+  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', off: { kind: 'gun', gun: 'mortar' }, signature: 'upheaval' })
   run.groups[0].wave = 11
   const bot = makeBot(seed, 1)
   const script = []
@@ -412,7 +412,7 @@ function others(times) {
 function signed(id, power = 1) {
   const weapon = id === 'upheaval' ? 'heavy' : 'sword'
   const tune = defaultTune()
-  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', signature: id })
+  const run = newRun(OPEN, 1, tune, { weapon, off: { kind: 'gun', gun: 'pistol' }, signature: id })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0 })

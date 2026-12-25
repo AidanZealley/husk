@@ -1,6 +1,8 @@
 import type * as THREE from 'three'
 import type { Finish } from '../finish'
 import { type Ink, type Joints, mixPaint, type Paint, type Palette } from '../gear/kit'
+import type { SpellId } from '../../sim/spells'
+import { FOCI } from '../spells/looks'
 import { type Arms, type Hand, HANDS } from './catalogue'
 import { earlier } from './earlier'
 import { guns } from './guns'
@@ -26,14 +28,16 @@ const modelIn = (hand: Hand, arms: Arms) => (MODELS[hand] as Record<string, Mode
 /** The colour of the light each one gives off. */
 export const glowsOf = (arms: Arms) => ({ weapon: modelIn('weapon', arms).colors.glow, gun: modelIn('gun', arms).colors.glow })
 
-/** Where the shots of a gun leave it, in the space of the joint it is built on. */
-export const barrelOf = ({ gun }: Arms) => ({ x: 0, y: MODELS.gun[gun].barrel[0], z: MODELS.gun[gun].barrel[1] })
+/** What is in the other hand: a spell, if there is one, and otherwise the gun. */
+const otherIn = ({ gun }: Arms, spell: SpellId | null) => (spell ? FOCI[spell] : MODELS.gun[gun])
+/** Where a shot or a spell leaves it, in the space of the joint it is built on. */
+export const barrelOf = (arms: Arms, spell: SpellId | null) => { const [y, z] = otherIn(arms, spell).barrel; return { x: 0, y, z } }
 
 const paints = new Map<Model, Paint>()
 /** Puts both in the hero's hands. */
-export function wield(joints: Joints, arms: Arms) {
+export function wield(joints: Joints, arms: Arms, spell: SpellId | null = null) {
   for (const hand of HANDS) {
-    const m = modelIn(hand, arms)
+    const m = hand === 'gun' ? otherIn(arms, spell) : modelIn(hand, arms)
     if (!paints.has(m)) paints.set(m, mixPaint(m.colors, m.finish))
     m.build(hand === 'weapon' ? joints.hand : joints.gun, paints.get(m)!, joints.move)
   }
