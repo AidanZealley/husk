@@ -28,7 +28,7 @@ export type Style = {
   /** What stands on a block with no fire on it. */
   pier(kit: Kit, cells: Spots): void
   /** Built once, into the clearest stretch of wall this many cells wide. */
-  landmark?: { wide: 2 | 4; build(kit: Kit, f: Face): void }
+  landmark?: { wide: 2 | 4; build(kit: Kit, f: Face): void; /** It is taller and wider than its stretch, so it wants rock behind it and to either side more than it wants the middle. */ broad?: true }
   /** The two colours of its stones. */
   tones: readonly [string, string]
   /** How much of its floor is left, set against the rest. */

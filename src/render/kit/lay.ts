@@ -62,7 +62,13 @@ export function lay(area: Area): Kit {
     if (f) part.shrine(kit, f)
   })
   /** The clearest stretch of wall in a chamber: near its middle, and in view of whoever comes through. */
-  const stretch = (c: Chamber, n: number) => {
+  const stretch = (c: Chamber, n: number, broad = false) => {
+    /** How much of the ground behind a stretch, and beside it, is rock. */
+    const rock = (from: number, out: Out) => {
+      let [solids, all] = [0, 0]
+      for (let k = -2; k < n + 2; k++) for (let r = 0; r < 4; r++) { all++; if (solid[from + k * along(out) - r * front(out)] !== false) solids++ }
+      return solids / all
+    }
     const heart = middle(c.heart)
     const walked = c.cells.filter((cell) => trodden.has(cell)).map(middle)
     let best: { from: number; out: Out; worth: number } | undefined
@@ -70,14 +76,14 @@ export function lay(area: Area): Kit {
       const from = cell - front(out)
       if (!clear(from, n, out)) continue
       const f = middle(from + Math.floor(n / 2) * along(out))
-      const worth = -Math.hypot(f.x - heart.x, f.z - heart.z) * 0.5 - Math.min(...walked.map((w) => Math.hypot(w.x - f.x, w.z - f.z)))
+      const worth = -Math.hypot(f.x - heart.x, f.z - heart.z) * 0.5 - Math.min(...walked.map((w) => Math.hypot(w.x - f.x, w.z - f.z))) + (broad ? rock(from, out) * 60 : 0)
       if (!best || worth > best.worth) best = { from, out, worth }
     }
     return best && take(best.from, n, best.out)
   }
   for (const [c, kind] of kinds) {
     const { landmark, ring } = styles[kind]!
-    const f = landmark && stretch(c, landmark.wide)
+    const f = landmark && stretch(c, landmark.wide, landmark.broad)
     if (f) landmark!.build(kit, f)
     if (ring) { const { x, z } = middle(c.heart); part.ring(kit, x, z, ring) }
   }
