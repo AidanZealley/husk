@@ -91,17 +91,18 @@ export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path
 function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
   // The first is there at once, and then it keeps time.
   if (Math.floor((s.t - STEP) / JUMP) === Math.floor(s.t / JUMP) && s.t > STEP * 1.5) return true
-  const zap = (to: Vec, from: Vec, n: number) => emit(run, { type: 'zap', hero: s.by, x: to.x, z: to.z, dx: to.x - from.x, dz: to.z - from.z, n })
+  const zap = (to: Vec, from: Vec, n: number, more: { fork?: true; back?: number } = {}) => emit(run, { type: 'zap', hero: s.by, x: to.x, z: to.z, dx: to.x - from.x, dz: to.z - from.z, n, ...more })
   const strike = (f: Foe, on: Struck, from: Vec) => hurt(run, s.by, f, toward(from, on) ?? { x: 0, z: 1 }, 'zap', spec.damage, 2.5, 0.6, tune, on)
   let went = false
   for (let i = 0; i < spec.ends; i++) {
+    const fork = i ? { fork: true } as const : {}
     if (s.now.kind === 'out') {
       const next = nextJump(run, s, spec)
       if (!next) break
       const from = s.path[next.from] ?? s.hand
       const { foe, on: { x, z } } = next
       s.path.push({ id: foe.id, x, z, from: next.from })
-      zap({ x, z }, from, s.path.length - 1)
+      zap({ x, z }, from, s.path.length - 1, fork)
       strike(foe, next.on, from)
     } else {
       // Back to whoever this one came from, if there is anything left of them.
@@ -113,7 +114,7 @@ function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
       // On a boss, whatever part of it is where it was struck before.
       const on = f && nearestOf(f, to).on
       if (on) Object.assign(to, { x: on.x, z: on.z })
-      zap(to, last, s.path.length + s.now.left)
+      zap(to, last, s.path.length + s.now.left, { ...fork, back: last.from })
       if (f && on) strike(f, on, last)
     }
     went = true
@@ -125,7 +126,10 @@ function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
     return true
   }
   // Back where it began, that is the one it was aimed at.
-  if (spec.stuns) for (const f of s.path.flatMap(({ id }) => run.foes.filter((o) => o.id === id)).slice(0, spec.ends)) daze(run, f, spec.stuns)
+  if (spec.stuns) for (const f of s.path.flatMap(({ id }) => run.foes.filter((o) => o.id === id)).slice(0, spec.ends)) {
+    daze(run, f, spec.stuns)
+    if (f.action.kind === 'daze') emit(run, { type: 'stun', hero: s.by, x: f.x, z: f.z })
+  }
   return false
 }
 
@@ -141,7 +145,7 @@ const GRIP = 13
 function whirl(run: Run, s: At<'gyre'>, spec: Gyre, tune: Tune) {
   if (s.t >= spec.lasts) {
     if (!spec.shuts) return false
-    emit(run, { type: 'blast', hero: s.by, x: s.x, z: s.z, size: spec.shuts, spell: 'gyre' })
+    emit(run, { type: 'blast', hero: s.by, x: s.x, z: s.z, size: spec.shuts, spell: 'gyre', level: s.level })
     for (const { f, on } of around(run, s, spec.shuts)) hurt(run, s.by, f, toward(s, on) ?? { x: 0, z: 1 }, 'blast', spec.damage, 4, 2, tune, on)
     return false
   }
@@ -197,7 +201,7 @@ function fall(run: Run, s: Falling, tune: Tune) {
   const { damage, great } = cinderAt(s.level)
   const falls = fallsOf(s, s.level, run.area)
   for (const f of falls) if (comes(s, f.t)) {
-    emit(run, { type: 'blast', hero: s.by, x: f.x, z: f.z, size: f.wide, spell: 'cinder' })
+    emit(run, { type: 'blast', hero: s.by, x: f.x, z: f.z, size: f.wide, spell: 'cinder', level: s.level })
     for (const { f: o, on } of around(run, f, f.wide)) hurt(run, s.by, o, toward(f, on) ?? { x: 0, z: 1 }, 'blast', damage * (f.great ? great : 1), f.great ? 12 : 8, f.great ? 2.6 : 1.8, tune, on)
   }
   if (Math.floor((s.t - STEP) / SINGES) !== Math.floor(s.t / SINGES)) {

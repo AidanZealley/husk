@@ -174,14 +174,14 @@ const truth = shape<Truth>({
 const SAYS = {
   ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'bolt', 'blast', 'burst', 'zap', 'burn'),
   hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), power: share, part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'tooth'),
-  size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), heat: share, attack, again: one(true), from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
+  size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
 const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const
 /** What each kind of event always says. Anything else it says is optional. */
 const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
   swing: ['weapon', 'n', 'facing', 'hero'], sweep: ['weapon', 'n', 'facing', 'hero'], charge: ['hero'], charged: ['hero'], uncharge: ['hero'],
   signature: ['signature', 'power', 'facing', 'hero'], part: ['signature', 'part', 'n', 'power', 'size', 'facing', 'hero'],
-  spell: ['spell', 'level', 'facing', 'hero'], zap: ['dx', 'dz', 'n', 'hero'],
+  spell: ['spell', 'level', 'facing', 'hero'], zap: ['dx', 'dz', 'n', 'hero'], stun: ['hero'],
   slam: ['size', 'hero'], blast: ['size', 'hero'], shot: ['gun', 'facing', 'hero'],
   hit: struck, kill: [...struck, 'held'], block: struck, break: struck, ward: struck, resist: struck,
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],

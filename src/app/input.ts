@@ -7,6 +7,9 @@ import { ATTACK, type Button, DASH, Pad, padInput, pointed, SHOOT, world } from 
 import { Press } from './press'
 import type { Settings } from './settings'
 
+/** Their bits in `PointerEvent.buttons`. */
+const LEFT = 1, RIGHT = 2
+
 /** Keyboard, mouse and controller, turned into one simulation input per step. */
 export class Controls {
   /** Where the camera leans: toward the cursor, or the way the right stick points. */
@@ -15,7 +18,11 @@ export class Controls {
   /** Whatever was touched last. Only it is listened to, so an idle mouse never pulls a controller's aim away. */
   device: 'keys' | 'pad' = 'keys'
   private keys = new Set<string>()
-  private mouse = { x: innerWidth / 2, y: innerHeight / 2, left: false, right: false }
+  private mouse = { x: innerWidth / 2, y: innerHeight / 2 }
+  /** The mouse's buttons as the browser last gave them, one bit each. A first finger is the left one. */
+  private buttons = 0
+  /** Those of them that were pressed on the game and count until they are let go. */
+  private held = 0
   /** The last press was a finger's, and no key since. A finger has no keys to walk with, so wherever it presses, the hero goes. */
   private finger = false
   /** A second finger, while the first is down. It is the right button: it aims where it is, and casts or stops shooting as it lifts. */
@@ -50,22 +57,18 @@ export class Controls {
       }
       this.point(e)
       this.finger = e.pointerType === 'touch'
-      if (e.button === 0) this.mouse.left = this.tapped.attack = true
-      if (e.button === 2) this.mouse.right = this.tapped.cast = true
     })
-    addEventListener('pointerup', (e) => {
-      if (this.lifts(e)) return
-      if (e.button === 0) this.mouse.left = false
-      if (e.button === 2) this.mouse.right = false
-    })
-    // The browser took a finger over, for a gesture of its own.
-    addEventListener('pointercancel', (e) => { if (!this.lifts(e)) this.mouse.left = this.mouse.right = false })
+    // While one button is down, another going down or up is only told as a move. So every event is asked which are down.
+    // A cancel is the browser taking a finger over, for a gesture of its own.
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) addEventListener(type, (e) => this.hear(e, e.target === canvas))
+    for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, (e) => { if (this.second?.id === e.pointerId) this.second = null })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
   release() {
     this.keys.clear()
-    this.mouse.left = this.mouse.right = this.tapped.attack = this.tapped.cast = this.tapped.dash = false
+    this.held = 0
+    this.tapped = { attack: false, cast: false, dash: false }
     this.second = null
     this.pressing = false
     this.press.forget()
@@ -82,11 +85,15 @@ export class Controls {
     button.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
-  /** Whether it was the second finger that went. */
-  private lifts({ pointerId }: PointerEvent) {
-    if (this.second?.id !== pointerId) return false
-    this.second = null
-    return true
+  /** Takes in which buttons are down. One only counts if it went down on the game. */
+  private hear({ buttons, pointerType, isPrimary }: PointerEvent, here: boolean) {
+    if (pointerType === 'touch' && !isPrimary) return
+    const pressed = here ? buttons & ~this.buttons : 0
+    this.buttons = buttons
+    this.held = (this.held & buttons) | pressed
+    if (pressed) this.use('keys')
+    this.tapped.attack ||= !!(pressed & LEFT)
+    this.tapped.cast ||= !!(pressed & RIGHT)
   }
 
   private use(device: Controls['device']) {
@@ -136,8 +143,8 @@ export class Controls {
       goto: null,
       aim: this.second ? on(this.second) : at,
       attack: tapped.attack,
-      hold: this.mouse.left,
-      shoot: this.mouse.right || !!down('KeyQ') || !!this.second,
+      hold: !!(this.held & LEFT),
+      shoot: !!(this.held & RIGHT) || !!down('KeyQ') || !!this.second,
       cast: tapped.cast,
       dash: tapped.dash,
       use: this.pressing || !!down('KeyF'),
@@ -145,7 +152,7 @@ export class Controls {
     if (scheme === 'mouse' || this.finger) {
       input.move = { x: 0, z: 0 }
       const foe = run.foes.find((f) => dist(f, at) < 1.2)
-      Object.assign(input, this.press.read({ pressed: tapped.attack, held: this.mouse.left, shift: !!down('ShiftLeft'), foe: foe ? dist(foe, hero) : null, at }))
+      Object.assign(input, this.press.read({ pressed: tapped.attack, held: !!(this.held & LEFT), shift: !!down('ShiftLeft'), foe: foe ? dist(foe, hero) : null, at }))
     } else this.press.forget()
     return input
   }

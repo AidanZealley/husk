@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 and 25 December 2026. Those in `clips3` and `clips4` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 and 25 December 2026. Those in `clips3`, `clips4` and `clips5` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -64,6 +64,18 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `clips4/575645` | [large leaves rustle in the wind sound effect](https://freesound.org/s/575645/) | Garuda1982 |
 | `clips4/637563` | [forest boreal light wind breeze through leaves +close loud birds.flac](https://freesound.org/s/637563/) | kyles |
 | `clips4/667598` | [Bushland/Forest Distant Birds and Windy Trees](https://freesound.org/s/667598/) | Yoyodaman234 |
+| `clips5/189630` | [Spark](https://freesound.org/s/189630/) | elliott.klein |
+| `clips5/234856` | [Fire Burning.wav](https://freesound.org/s/234856/) | mlsulli |
+| `clips5/265247` | [Civilian Stun Gun 1/2 second zap](https://freesound.org/s/265247/) | AnthonyChan0 |
+| `clips5/269049` | [BULLROARER(1).mp3](https://freesound.org/s/269049/) | tubbers |
+| `clips5/327986` | [Thunder 1 (No Reverb)](https://freesound.org/s/327986/) | Terry93D |
+| `clips5/403252` | [Taser/High Voltage discharge](https://freesound.org/s/403252/) | The_Chemical_Workshop |
+| `clips5/410404` | [fire crackling, fireplace, BBQ](https://freesound.org/s/410404/) | AlexanderChe |
+| `clips5/420387` | [Bullroarer Field recording with zoom h2n](https://freesound.org/s/420387/) | Garuda1982 |
+| `clips5/853286` | [Tesla Tower Zap - Electric Zap Short - Game SFX](https://freesound.org/s/853286/) | el_boss |
+| `clips5/871766` | [ELECArc_Sparking Electricity Bed](https://freesound.org/s/871766/) | harrisonlace |
+| `clips5/881279` | [Lightning Gun Shot](https://freesound.org/s/881279/) | Qvantor |
+| `clips5/882286` | [Bomb Falling Whistle](https://freesound.org/s/882286/) | Qvantor |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |
