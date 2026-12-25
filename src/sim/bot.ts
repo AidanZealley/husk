@@ -99,8 +99,8 @@ export function heart(run: Run, h: Hero, foes: Foe[]): Foe | null {
   const near = foes.filter((f) => dist(f, h) < far && !specOf(f).blast && !isWarded(run, f))
   return near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = inLine(h, f, near, far); return best && best.n >= n ? best : { f, n } }, null)?.f ?? null
 }
-/** How many a signature has to be good for before it is worth its price, and how near nobody may be for one that has to be stood still for, unless wounds do not stop them. */
-const [MANY, ARM] = [3, 2.8]
+/** How many a signature has to be good for before it is worth its price, and how near nobody may be for one that has to be stood still for. */
+const [MANY, ARM] = [4, 4]
 /**
  * Whether to hold on to the button, for a bot that has just cut or is gathering already. It gathers for a crowd, or for someone cuts
  * would not stop, where there is room to, and lets go when it is full. A run also gets it out of the way of a blow, so that goes early.
@@ -113,8 +113,8 @@ export function holds(run: Run, h: Hero, foes: Foe[]) {
   if (action.kind === 'charge') return action.t < GATHER.full && !(kind === 'through' && threat && action.t > GATHER.least)
   const there = foes.filter((f) => dist(f, h) < far[1] && sees(run.area, h, f))
   const at = heart(run, h, there)
-  if (threat || !at || (kind !== 'through' && there.filter((f) => dist(f, h) < ARM).length > (WEAPONS[loadout.weapon].steady ? 1 : 0))) return false
-  return (kind === 'drag' ? there.length : inLine(h, at, there, far[1])) >= MANY || there.some((f) => dist(f, h) < 4 && (f.elite || specOf(f).guard > 0 || specOf(f).hp > 8))
+  if (threat || !at || (kind !== 'through' && there.some((f) => dist(f, h) < ARM))) return false
+  return (kind === 'drag' ? there.length : inLine(h, at, there, far[1])) >= MANY || there.some((f) => dist(f, h) < ARM + 2 && (f.elite || specOf(f).guard > 0))
 }
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
