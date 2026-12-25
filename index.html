@@ -106,6 +106,7 @@
   <header><h1>Paused</h1><div class="choice"><button class="open-bag big quiet">Bag <b></b></button><button class="home big quiet in-camp">Title</button><button id="resume" class="big">Resume</button></div></header>
   <p class="seed"></p>
   <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
+  <div class="row"><h2>Difficulty</h2><div id="difficulty" class="build"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
   <div class="row"><h2>Body</h2><div id="body" class="build"></div></div>
@@ -126,12 +127,18 @@
   <small>How far down the everyday sword points while you stand still, for B. At 35° the point is almost on the floor.</small>
   <div class="row"><h2>Temper 5</h2><div id="exalted" class="choice"></div></div>
   <small>Two looks for the last temper. A hangs motes in the air, and B draws threads of light behind you as you move.</small>
+  <div id="character">
+    <h2>Your character</h2>
+    <div class="choice"><button id="over" type="button">Start over</button><button id="back" type="button" hidden>Bring back the one before</button></div>
+    <div id="sure" hidden><p>Begin again with nothing but a sword and a pistol? This character is set aside, and you can bring it back until you start over again.</p><div class="choice"><button id="yes" type="button">Yes, start over</button><button id="not" type="button">No, keep playing</button></div></div>
+  </div>
   <h2>For trying dungeons</h2>
   <div class="row"><h2>Grade</h2><div id="grades" class="choice"></div></div>
   <small>For the dungeon in your next dive. The low one is what a first dive has.</small>
   <h2>For judging gear</h2>
   <p id="everything">Own everything at temper <a class="button" href="/?everything=1">1</a> <a class="button" href="/?everything=2">2</a> <a class="button" href="/?everything=3">3</a> <a class="button" href="/?everything=4">4</a> <a class="button" href="/?everything=5">5</a> or <a href="/">play with your own gear</a>. Your own is left alone, and nothing is saved meanwhile. The <a href="/gear.html">gear gallery</a> shows one set at a time.</p>
   <h2>Tuning</h2>
+  <small>Turning Difficulty puts the sliders it governs where it says: how hard enemies hit, how many come and attack at once, how long they warn, how fast they are and how often they leave health. Then move any of them by itself. One that is not where Difficulty has it is marked.</small>
   <div id="tuning"></div>
   <button id="reset">Reset tuning</button>
 </section>

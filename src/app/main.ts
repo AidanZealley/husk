@@ -206,6 +206,11 @@ function cheer(how: 'forged' | 'bought' | 'exalted') {
   if (how === 'exalted') return stage.exalt(() => heard('bell'))
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
 }
+/** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
+function become(before = false) {
+  if (save?.startOver(before)) location.assign(location.pathname)
+  else ui.busy('That could not be saved, so nothing has changed.')
+}
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
   if (partner && profile().dive) record({ type: 'end' })
@@ -214,7 +219,7 @@ addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), tune: movedOf(settings), partner: !!partner, bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
@@ -283,6 +288,8 @@ const ui: UI = new UI(settings, {
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
+  startOver: () => become(),
+  bringBack: () => become(true),
   bag: () => openBag(),
   camp: () => { void goHome(); sound.start() },
   talk,
@@ -320,7 +327,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
 const trade = new Trade(record, () => cheer('bought'))
@@ -347,6 +354,7 @@ function comeBack(dive: Places | null) {
 const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave(comeBack)).then((s) => {
   clearTimeout(locked)
   save = s
+  ui.character(!apart && s.keeping === 'saved', s.before)
   offer()
   // The first button could not take focus while it was off.
   if (mode === 'title') ui.mode(mode, run, canStand(), !!partner)
@@ -445,6 +453,8 @@ function advance(steps: number) {
   }
   stage.show(events)
   if (mode === 'testing') return
+  // Felt as well as seen and heard, because the eyes are on the crowd.
+  if (controls.device === 'pad' && events.some((e) => e.type === 'charged' && e.hero === ME)) controls.pad.knock(0.35, 0.9, 110)
   if (mode === 'title') {
     if (lost(2)) start('title', 0.95)
     return

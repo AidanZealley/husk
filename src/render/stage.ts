@@ -23,6 +23,7 @@ import { mix } from './rig'
 import { lit, newLit } from './temper'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
+import { Reach } from './signatures/reach'
 import { threatTo } from './threat'
 import { F, R } from './view'
 import { WORLDS } from './worlds'
@@ -82,6 +83,7 @@ export class Stage {
   private built
   /** One for each hero, in the run's order. */
   private players: Player[]
+  private reach = new Reach()
   private crowd: Crowd
   private boss: BossView
   private framing = new Framing()
@@ -159,6 +161,7 @@ export class Stage {
       m.renderOrder = 1
       return m
     }
+    this.scene.add(this.reach.group)
     this.players = Array.from({ length: heroes }, (_, i) => {
       const group = new THREE.Group()
       const mark = under(0.85, `uniform vec3 c; void main(){
@@ -607,7 +610,9 @@ export class Stage {
       p.view.blade(p.hilt, p.point)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z })
     })
-    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
+    this.reach.draw(hero, glowsOf(this.players[this.me].kit.arms).weapon)
+    // One area at a time: whoever gathers is not about to shoot.
+    this.sight.draw(run, hero, !stands(hero) || hero.action.kind === 'charge' ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {

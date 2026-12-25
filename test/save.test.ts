@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KEY, openSave, read, Save } from '../src/app/save.ts'
+import { BEFORE, KEY, openSave, read, Save } from '../src/app/save.ts'
 import { apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { begin } from '../src/sim/dive.ts'
 import { defaultTune } from '../src/sim/tune.ts'
@@ -153,4 +153,30 @@ test('without storage or locks the game still has a profile, and nothing is writ
     save.apply(events[0])
     assert.deepEqual([save.keeping, save.profile.dive?.at, s.getItem(KEY)], ['never', dive, null])
   }
+})
+
+test('starting over sets the character aside, and it can come back', () => {
+  const s = shelf()
+  const save = open(s)
+  for (const e of events) save.apply(e)
+  const old = save.profile
+  assert.ok(!save.before)
+  assert.ok(save.startOver())
+  assert.deepEqual(open(s).profile, newProfile())
+  assert.ok(save.before)
+  assert.ok(save.startOver(true))
+  assert.deepEqual(open(s).profile, old)
+  assert.deepEqual(read(s.getItem(BEFORE)!), newProfile())
+})
+
+test('starting over changes nothing when there is no room for it, or nothing is kept', () => {
+  const s = shelf()
+  const save = open(s)
+  for (const e of events) save.apply(e)
+  const was = s.getItem(KEY)
+  s.room = [...s.all.values()].join('').length + 10
+  assert.ok(!save.startOver())
+  assert.equal(s.getItem(KEY), was)
+  assert.equal(s.getItem(BEFORE), null)
+  assert.ok(!new Save(null).startOver())
 })

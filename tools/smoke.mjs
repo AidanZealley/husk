@@ -6,6 +6,8 @@ const home = (process.env.HUSK_HOME = await mkdtemp(join(tmpdir(), 'husk-'))) //
 const { chromium } = await import('playwright-core')
 const { serve } = await import('./server.mjs')
 const out = process.argv[2]
+/** Nothing here takes this long, even with other checks running beside it, so a broken step still fails. */
+const PATIENCE = 20000
 
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
@@ -15,7 +17,7 @@ const server = await serve('dist', 0)
 const url = `http://localhost:${server.address().port}/`
 const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl', '--autoplay-policy=no-user-gesture-required'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-page.setDefaultTimeout(8000) // nothing here takes this long, so a broken step fails quickly
+page.setDefaultTimeout(PATIENCE)
 const errors = []
 const watch = (p) => {
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
@@ -190,6 +192,8 @@ try {
   await two
   await door
   await between
+  // After the rest, because it loads the page four times over.
+  await character()
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {
   ok('completed', false, `${e.stack.split('\n').filter((l) => !l.includes('node_modules')).slice(0, 6).join(' ')} ${errors.slice(0, 3).join(' | ')}`)
@@ -201,9 +205,38 @@ try {
 process.exit(failed ? 1 : 0)
 
 /** A find from the enemy to the floor, the hero, the bag and the hand, with the page closed in between. */
+/** The dial over the sliders, and beginning again with somebody new. */
+async function character() {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
+  page.setDefaultTimeout(PATIENCE)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const load = async () => { await page.goto(url); await page.waitForFunction('window.husk?.save()') }
+  await load()
+  const damage = await get(() => husk.settings.tune.enemyDamage)
+  await page.click('#begin')
+  await page.keyboard.press('Escape')
+  await page.locator('#difficulty input').fill('9')
+  const hard = await get(() => ({ ...husk.settings.tune, says: document.querySelector('#difficulty output').textContent }))
+  ok('one dial makes everything harder', hard.enemyDamage > damage * 1.5 && hard.attackers > 5 && hard.says === 'Brutal', `${hard.enemyDamage} ${hard.attackers} ${hard.says}`)
+  ok('and none of the sliders it moved is marked', (await page.locator('#tuning .changed').count()) === 0)
+  await get(() => { const s = husk.save(); s.profile = { ...s.profile, ore: 77 }; s.apply({ type: 'begin', dive: { ...husk.progress(), seed: 5 } }); s.apply({ type: 'end' }) })
+  await page.click('#over')
+  ok('starting over asks first', await page.locator('#yes').isVisible() && (await get(() => husk.save().profile.ore)) === 77)
+  await Promise.all([page.waitForEvent('load'), page.click('#yes')])
+  await page.waitForFunction('window.husk?.save()')
+  ok('then there is somebody new, and the dial stays', await get(() => husk.save().profile.ore === 0 && husk.settings.difficulty === 9))
+  await page.click('#begin')
+  await page.keyboard.press('Escape')
+  await Promise.all([page.waitForEvent('load'), page.click('#back')])
+  await page.waitForFunction('window.husk?.save()')
+  ok('and the one before can come back', (await get(() => husk.save().profile.ore)) === 77)
+  await page.context().close()
+}
+
 async function finds() {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
@@ -421,7 +454,7 @@ async function dives() {
 async function partner() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, `partner-${name}.png`) })
@@ -529,7 +562,7 @@ async function partner() {
 async function boss() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, `boss-${name}.png`) })
@@ -588,7 +621,7 @@ async function boss() {
 async function dungeon() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true })
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, `dungeon-${name}.png`) })
@@ -688,7 +721,7 @@ async function dungeon() {
 async function camp() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true })
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, `camp-${name}.png`) })
@@ -802,7 +835,7 @@ async function camp() {
 async function gallery() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
   const shot = (name) => out && page.screenshot({ path: join(out, `gallery-${name}.png`) })
