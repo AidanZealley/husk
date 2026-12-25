@@ -78,3 +78,29 @@ test('a careful bot gets out of the way of every creature more often than not', 
     assert.ok(careful < careless * 0.6, `${kind}: ${careful} of ${careless}`)
   }
 })
+
+test('a hound leaps soon at a hero who shows their back, and hardly at one who faces it', () => {
+  /** How long it circles before it leaps, half the time over many tries. */
+  const waits = (facing: (at: number) => number) => {
+    const all = Array.from({ length: 21 }, (_, seed) => {
+      const run = meet(foe('hound', 4.6, 0, { wait: 1, phase: seed }))
+      const [h] = run.heroes
+      while (run.foes[0].action.kind === 'move' && run.time < 20) {
+        h.facing = facing(Math.atan2(run.foes[0].x - h.x, run.foes[0].z - h.z))
+        step(run, [idle()], tune)
+      }
+      return run.time
+    })
+    return all.sort((a, b) => a - b)[10]
+  }
+  const [faced, turned] = [waits((at) => at), waits((at) => at + Math.PI)]
+  assert.ok(turned < 1.5 && faced > turned * 3, `${turned} behind, ${faced} in front`)
+})
+
+test('a pack of hounds spreads out round the hero, so that one is always behind', () => {
+  const run = meet(...[0, 1, 2].map((i) => foe('hound', 8 + i * 0.3, i, { id: i + 1, wait: 1e9, phase: i })))
+  play(run, 6)
+  const at = run.foes.map((f) => Math.atan2(f.x, f.z)).sort((a, b) => a - b)
+  const gaps = at.map((a, i) => (i ? a - at[i - 1] : a - at[2] + Math.PI * 2))
+  assert.ok(Math.max(...gaps) < 3.4, gaps.map((g) => g.toFixed(1)).join())
+})

@@ -83,13 +83,12 @@ export function beast(l: Frame, more?: (p: Pose, b: Body, bones: THREE.Object3D[
     point(neck, from, way + p.az, p.el)
     head.position.copy(from).addScaledVector(B, length)
     head.rotation.set(p.nod, way + p.look, p.cock, 'YXZ')
-    const a = p.yaw - p.twist * 0.8
-    const turn = (x: number, y: number, z: number) => B.set(x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a))
+    const turn = (a: number, x: number, y: number, z: number) => B.set(x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a))
     const { hind, fore } = l
-    reach(thighR, shinR, A.set(-hind.out, hind.drop ?? 0, hind.at).applyMatrix4(rump.matrix), turn(p.frx, p.fry, p.frz), hind.thigh, hind.shin, hind.knee)
-    reach(thighL, shinL, A.set(hind.out, hind.drop ?? 0, hind.at).applyMatrix4(rump.matrix), turn(p.flx, p.fly, p.flz), hind.thigh, hind.shin, hind.knee)
-    reach(armR, foreR, A.set(-fore.out, fore.drop ?? 0, fore.at).applyMatrix4(chest.matrix), B.set(p.rx, p.ry, p.rz), fore.thigh, fore.shin, fore.knee)
-    reach(armL, foreL, A.set(fore.out, fore.drop ?? 0, fore.at).applyMatrix4(chest.matrix), B.set(p.lx, p.ly, p.lz), fore.thigh, fore.shin, fore.knee)
+    reach(thighR, shinR, A.set(-hind.out, hind.drop ?? 0, hind.at).applyMatrix4(rump.matrix), turn(p.yaw - p.twist * 0.8, p.frx, p.fry, p.frz), hind.thigh, hind.shin, hind.knee)
+    reach(thighL, shinL, A.set(hind.out, hind.drop ?? 0, hind.at).applyMatrix4(rump.matrix), turn(p.yaw - p.twist * 0.8, p.flx, p.fly, p.flz), hind.thigh, hind.shin, hind.knee)
+    reach(armR, foreR, A.set(-fore.out, fore.drop ?? 0, fore.at).applyMatrix4(chest.matrix), turn(p.yaw, p.rx, p.ry, p.rz), fore.thigh, fore.shin, fore.knee)
+    reach(armL, foreL, A.set(fore.out, fore.drop ?? 0, fore.at).applyMatrix4(chest.matrix), turn(p.yaw, p.lx, p.ly, p.lz), fore.thigh, fore.shin, fore.knee)
     more?.(p, b, bones)
   }
 }

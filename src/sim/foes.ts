@@ -44,6 +44,8 @@ export type FoeSpec = {
   /** How fast it sends whoever it hits flying, if faster than usual, and how fast it comes after its hero while the warning still follows them. */
   throws: number
   chases: number
+  /** For one that circles whoever it hunts: how fast it loses patience while they face it, as a share of how fast it does behind them. Zero for everyone else. */
+  stalks: number
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
   shock: { rings: number; wait: number; apart: number; speed: number; far: number; gaps: number; gap: number; damage: number } | null
   /** Lets go of a ball of light as its blow lands. */
@@ -58,7 +60,7 @@ export type FoeSpec = {
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
   warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, shock: null, casts: false, heals: false, cost: 1, pack: 1,
+  throws: 0, chases: 0, stalks: 0, shock: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -109,7 +111,11 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   tortoise: { ...ROLES.bulwark, size: 0.75 },
   toad: { ...ROLES.bloat },
   doe: { ...ROLES.choir },
-  hound: { ...ROLES.husk, hp: 5, speed: 5.4, size: 0.5, cost: 1.6, pack: 3 },
+  /** Circles out of reach in a pack, so that one of them is always behind the hero, and hardly dares to leap at anyone who faces it. A leap runs into stone and mire like any charge. */
+  hound: {
+    ...ROLES.husk, hp: 4.5, speed: 5, turn: 9, size: 0.5, damage: 15, range: 6, hold: 4.6, windup: 0.62, strike: 0.36, recover: 1.05, rest: 1.5,
+    warn: 'lane', reach: 0.9, arc: 0.9, lunge: 15.5, locks: 0.6, aims: 8, give: 1.1, stalks: 0.22, cost: 1.5, pack: 3,
+  },
 }
 export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
 /** Whose part each creature plays. The hound's is its own. */
@@ -199,6 +205,11 @@ export const charges = (s: FoeSpec) => s.warn === 'lane' && s.lunge > 0
 
 /** The strip of floor a charge or a whip covers. */
 export const laneOf = (s: FoeSpec) => ({ length: s.lunge * s.strike + s.reach, width: s.wide || s.size * 2 + 0.5 })
+
+/** Half the angle a hero watches: whoever is inside it is being faced. */
+const WATCHED = 1.15
+/** Whether a hero is turned toward an enemy. */
+export const faces = (h: Vec & { facing: number }, f: Vec) => Math.abs(wrap(Math.atan2(f.x - h.x, f.z - h.z) - h.facing)) < WATCHED
 
 /** Where the middle of its blow falls. */
 export const middleOf = (f: Foe, { ahead } = specOf(f)): Vec => ({ x: f.x + Math.sin(f.facing) * ahead, z: f.z + Math.cos(f.facing) * ahead })

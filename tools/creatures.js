@@ -61,6 +61,9 @@ window.creatures = {
     const s = FOES[kind]
     const hero = run.heroes[0]
     const side = from === 'left' ? -1 : 1
+    run.foes = []
+    // The camera takes a moment to get there.
+    for (let i = 0; i < 60; i++) draw(1 / 30, { at: stage.focus.clone().set(middle.x, 0.7, middle.z), height: 4.6 })
     does.forEach((what, row) => {
       const kill = what.startsWith('kill')
       const blow = what.replace('kill-', '')
@@ -70,19 +73,19 @@ window.creatures = {
       run.foes = [f]
       const go = { ...IDLE, aim: { x: f.x, z: f.z } }
       const total = s.windup * tune.warning
-      if (what === 'attack') while (f.action.kind !== 'windup') live(STEP, go)
-      else if (what === 'walk') live(0.4, go)
+      const near = () => ({ at: stage.focus.clone().set((f.x + hero.x) / 2, 0.7, (f.z + hero.z) / 2), height: 4.6 })
+      if (what === 'attack') while (f.action.kind !== 'windup') live(STEP, go, near())
+      else if (what === 'walk') live(0.4, go, near())
       else if (blow !== 'rise' && blow !== 'daze') {
         run.events = []
         hero.combo = { next: ['cut', 'back', 'slam'].indexOf(blow), t: 1 }
-        for (let i = 0, hit = false; i < 120 && !hit; i++) { live(STEP, { ...go, attack: i === 0 }); hit = run.events.some((e) => ['hit', 'kill', 'block'].includes(e.type)) }
+        for (let i = 0, hit = false; i < 120 && !hit; i++) { live(STEP, { ...go, attack: i === 0 }, near()); hit = run.events.some((e) => ['hit', 'kill', 'block'].includes(e.type)) }
       }
       const times = what === 'attack' ? [total * 0.25, total * 0.5, total * 0.88, total + 0.02, total + s.strike, total + s.strike + s.recover * 0.3, total + s.strike + s.recover * 0.6, total + s.strike + s.recover]
         : what === 'rise' ? [0.15, 0.3, 0.45, 0.6, 0.68, 0.76, 0.84, 0.95] : what === 'walk' || what === 'daze' ? Array.from({ length: 8 }, (_, i) => (i + 1) * 0.13) : [0.01, 0.06, 0.12, 0.18, 0.26, 0.36, 0.5, 0.75]
       let t = 0
       times.forEach((at, i) => {
-        const mid = stage.focus.clone().set((f.x + hero.x) / 2, 0.7, (f.z + hero.z) / 2)
-        live(at - t, go, { at: mid, height: what === 'walk' ? 5 : 4.6 })
+        live(at - t, go, near())
         t = at
         g.drawImage(document.querySelector('canvas'), 0, 0, 1200, 900, i * w, row * h, w, 300)
         g.fillStyle = '#fff'

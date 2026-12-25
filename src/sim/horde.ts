@@ -1,9 +1,9 @@
 import { type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { canHit, charges, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
+import { canHit, charges, ELITES, faces, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light } from './harm.ts'
-import { dist, random, turn, type Vec } from './math.ts'
-import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
+import { dist, random, turn, type Vec, wrap } from './math.ts'
+import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
 import { loose } from './shocks.ts'
 import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
@@ -74,6 +74,22 @@ function shelter(run: Run, c: Foe, from: Vec): Vec | null {
   const ward = run.foes.find((o) => c.holds!.includes(o.id) && isGreat(o))
   const away = ward && toward(from, ward)
   return away ? { x: ward.x + away.x * SHELTER, z: ward.z + away.z * SHELTER } : null
+}
+
+/**
+ * Which way round its hero one of a pack goes, from -1 to 1: away from the others on the ring, and otherwise toward the hero's back. So a pack
+ * spreads out until somebody is behind them, whichever way they turn. It is worked out afresh every step, and nobody remembers a place.
+ */
+function prowl(run: Run, f: Foe, h: Hero) {
+  const at = Math.atan2(f.x - h.x, f.z - h.z)
+  const back = wrap(at - h.facing)
+  let way = Math.sign(back || f.phase) * (1 - Math.abs(back) / Math.PI) * 0.4
+  for (const o of run.foes) if (o !== f && o.quarry === f.quarry && specOf(o).stalks && !asleep(run, o)) {
+    const off = wrap(at - Math.atan2(o.x - h.x, o.z - h.z))
+    way += Math.sign(off || f.id - o.id) * Math.max(0, 1 - Math.abs(off) / 2.2)
+  }
+  // Going to its own left turns it the other way round the hero.
+  return Math.max(-1, Math.min(1, -way * 1.6))
 }
 
 /** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
@@ -153,7 +169,9 @@ export function moveFoes(run: Run, tune: Tune) {
         const to = steer(f, behind ?? h, area, spec.size)
         const seen = sees(area, f, h)
         const ahead = !alive ? 0 : behind ? Math.min(1, dist(f, behind)) : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
-        const side = isBoss(f) ? 0 : Math.sin(run.time * 0.8 + f.phase) * 0.35
+        // Its patience only runs once it is circling, and hardly at all while it is being looked at.
+        if (spec.stalks) f.wait += STEP * (d > spec.range ? 1 : faces(h, f) ? 1 - spec.stalks : 0)
+        const side = isBoss(f) ? 0 : spec.stalks ? (d < hold + 3 ? prowl(run, f, h) : 0) : Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
         if (isBoss(f)) {
@@ -211,6 +229,8 @@ export function moveFoes(run: Run, tune: Tune) {
         }
         break
       case 'stuck':
+        // One that ran into something has its patience to find again.
+        if (spec.stalks) f.wait = spec.rest
         if (t >= f.action.time) f.action = isBoss(f) ? { kind: 'recover', t: 0, attack: f.action.attack } : { kind: 'move', t: 0 }
         break
       case 'dying':
