@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { box, cyl, part } from '../../parts'
 import { type Design, key, piece, type Pose, ZERO } from '../kit'
-import { amber, ball, bone_, burnt, cinder, cone, hinge, iron, moss, ring, rust, still, tin } from './kit'
+import { amber, ball, bone_, burnt, cinder, cone, cushion, hinge, iron, rust, still, tin } from './kit'
 
 /** A lantern that learned to fly: two great glass eyes over a caged fire, on wings of torn tin. */
 const REST = key(ZERO, { hipY: 1.5, lean: -0.12, nod: 0.15, swing: 0.12, tip: 0.1 })
@@ -33,15 +33,16 @@ export const owl: Design = {
       }),
       piece(true, (g) => {
         part(g, ball(0.36, 1.2, 0.86, 0.9), rust, 0, 0.06, 0)
-        part(g, ball(0.24, 1.3, 0.4, 1), moss, 0, 0.34, -0.08)
+        // Brows that never lift.
+        for (const s of [-1, 1]) part(g, box(0.44, 0.09, 0.2), burnt, s * 0.2, 0.27, 0.28, [0.2, 0, s * 0.32])
+        cushion(g, 0.16, 0, 0.36, -0.12)
         for (const s of [-1, 1]) {
           part(g, cyl(0.2, 0.2, 0.1, 10).rotateX(Math.PI / 2), iron, s * 0.19, 0.08, 0.28)
           part(g, cyl(0.155, 0.155, 0.12, 10).rotateX(Math.PI / 2), amber, s * 0.19, 0.08, 0.29)
           part(g, cyl(0.06, 0.06, 0.14, 7).rotateX(Math.PI / 2), iron, s * 0.17, 0.08, 0.29)
-          part(g, cone(0.09, 0.34), burnt, s * 0.3, 0.24, 0, [-0.15, 0, -s * 0.55])
+          part(g, cone(0.1, 0.46), rust, s * 0.32, 0.24, 0, [-0.15, 0, -s * 0.6])
         }
         part(g, cone(0.06, 0.2), bone_, 0, 0.02, 0.34, [2.7, 0, 0])
-        part(g, ring(0.1, 0.02, 8), iron, 0, 0.46, -0.05)
       }),
       ...wing(-1),
       ...wing(1),

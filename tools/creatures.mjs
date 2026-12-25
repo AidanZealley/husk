@@ -1,5 +1,5 @@
 // Pictures of a region's creatures, standing in it beside the hero, to judge their models. Draws from the source, so nothing needs building first.
-// Usage: pnpm creatures <folder> [names ...] [sheet] [region=second] [seed=5] [set=warden]
+// Usage: pnpm creatures <folder> [names ...] [sheet] [region=works] [seed=5] [set=warden]
 // One picture for each name, and `all` at the size they have in play. `sheet` joins every picture into one for a phone.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -11,7 +11,7 @@ await mkdir(out, { recursive: true })
 const word = (name, or) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1) ?? or
 /** What each is called, how much of the world its picture shows from top to bottom, and how high off the floor its middle is. */
 const NAMES = {
-  hound: ['Hounds', 4], briarling: ['Briarling', 3.2], wasp: ['Rustwasps', 3.4], owl: ['Lantern owl', 4], bear: ['Root bear', 5], boar: ['Stack boar', 4], tortoise: ['Boiler tortoise', 4.2], toad: ['Spore toad', 3.8], doe: ['Moss doe', 4.8],
+  hound: ['Hounds', 3.7], briarling: ['Briarling', 3.2], wasp: ['Rustwasps', 3.3], owl: ['Lantern owl', 3.6], bear: ['Root bear', 4.6], boar: ['Stack boar', 3.4], tortoise: ['Boiler tortoise', 3.6], toad: ['Spore toad', 3.4], doe: ['Moss doe', 4.2],
 }
 const asked = words.filter((w) => w in NAMES || w === 'all')
 const cache = join(homedir(), '.cache/ms-playwright')
@@ -27,9 +27,9 @@ page.on('pageerror', (e) => console.log('ERROR', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('ERROR', m.text().slice(0, 900)))
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/creatures.html`)
 await page.waitForFunction('window.creatures', null, { timeout: 15_000 })
-console.log(await page.evaluate((o) => creatures.open(o), { region: word('region', 'second'), seed: Number(word('seed', 5)), set: word('set', 'warden'), rows: 450 }))
+await page.evaluate((o) => creatures.open(o), { region: word('region', 'works'), seed: Number(word('seed', 5)), set: word('set', 'warden'), rows: 450 })
 const save = async (name, shot) => writeFile(join(out, `works-${name}.png`), Buffer.from((await page.evaluate((o) => creatures.show(o), shot)).split(',')[1], 'base64'))
-const PACKS = { wasp: [['wasp', 0.5, 0.5, 0.5], ['wasp', 1.7, -0.3, -0.6], ['wasp', 0.4, -0.9, 0.9]], hound: [['hound', 0.5, 0.2, 0.7], ['hound', 2, 0.9, -0.5]], briarling: [['briarling', 0.2, 0, 0.6], ['briarling', 1.4, 0.4, -0.7]] }
+const PACKS = { wasp: [['wasp', 0.4, 0.7, 0.5], ['wasp', 1.4, 0.1, -0.6], ['wasp', 0.3, -0.7, 0.8]], hound: [['hound', 0, -0.5, 0.6], ['hound', 1.6, 0.3, -0.4], ['hound', 0.5, 1.9, 0.3]], briarling: [['briarling', 0.1, -0.2, 0.6], ['briarling', 1.4, 0.3, -0.7]] }
 for (const name of asked.length ? asked : [...Object.keys(NAMES), 'all']) {
   if (name === 'all') {
     // Everyone at once, at the size they are in play.
@@ -41,16 +41,16 @@ for (const name of asked.length ? asked : [...Object.keys(NAMES), 'all']) {
     const height = NAMES[name][1]
     const wide = height * 1.33
     // From the front beside the hero, and once more from the side.
-    await save(name, { height, up: height * 0.2, hero: [-wide * 0.33, 0.2, 0.35], cast: PACKS[name] ?? [[name, wide * 0.1, 0.2, 0.55]] })
+    await save(name, { height, up: height * 0.24, hero: [-wide * 0.35, 0.3, 0.35], cast: PACKS[name] ?? [[name, wide * 0.13, 0.1, 0.45]] })
   }
 }
 if (words.includes('sheet')) {
   const picture = async (name) => `<img src="data:image/png;base64,${(await readFile(join(out, `works-${name}.png`))).toString('base64')}">`
   const tiles = await Promise.all(Object.entries(NAMES).map(async ([name, [title]]) => `<div>${await picture(name)}<p>${title}</p></div>`))
-  const sheet = await browser.newPage({ viewport: { width: 1200, height: 3000 } })
-  await sheet.setContent(`<style>body{margin:0;background:#0b0d10;color:#fff;font:700 46px sans-serif;display:grid;grid-template-columns:1fr 1fr;gap:12px}div{overflow:hidden}div:first-child,div:last-child{grid-column:1/3}
+  const sheet = await browser.newPage({ viewport: { width: 1200, height: 900 } })
+  await sheet.setContent(`<style>body{margin:0;background:#0b0d10;color:#fff;font:700 46px sans-serif;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:12px}div:first-child,div:last-child{grid-column:1/3}
     img{display:block;width:100%}p{margin:0;padding:8px 16px 14px}div:first-child p,div:last-child p{font-size:56px}</style>${tiles.join('')}<div>${await picture('all')}<p>All of them, as big as in play</p></div>`)
-  await sheet.locator('body').screenshot({ path: join(out, 'works-creatures.png') })
+  await sheet.screenshot({ path: join(out, 'works-creatures.png'), fullPage: true })
 }
 await browser.close()
 await server.close()

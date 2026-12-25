@@ -5,16 +5,17 @@ import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { S } from '../src/render/view'
 import { begin, enter } from '../src/sim/dive'
-import { specOf } from '../src/sim/foes'
 import { stops } from '../src/sim/space'
 import { defaultTune } from '../src/sim/tune'
 
 const tune = defaultTune()
 let stage, run, gear, middle
+let next = 900
 
 /** The cell with the most dry floor round it, out of the way of any wall that would hide it. */
-function clearing({ shape: { cols, rows }, ...area }) {
-  const free = (x, z) => !stops({ shape: arguments[0].shape, ...area }, { x, z }) && !arguments[0].plan?.mire?.length
+function clearing(area) {
+  const { cols, rows } = area.shape
+  const free = (x, z) => !stops(area, { x, z })
   let best = { room: -1 }
   for (let i = 4; i < cols - 4; i++) for (let j = 4; j < rows - 4; j++) {
     const [x, z] = [(i + 0.5 - cols / 2) * 1.5, (j + 0.5 - rows / 2) * 1.5]
@@ -46,7 +47,7 @@ window.creatures = {
     const way = (turn) => Math.PI / 4 + (turn * Math.PI) / 2
     Object.assign(run.heroes[0], put(hero[0], hero[1]), { facing: way(hero[2]) })
     run.foes = cast.map(([kind, r, d, turn], i) => ({
-      ...put(r, d), id: 900 + i, group: 0, kind, vx: 0, vz: 0, facing: way(turn), hp: 9, full: 9, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 },
+      ...put(r, d), id: next++, group: 0, kind, vx: 0, vz: 0, facing: way(turn), hp: 9, full: 9, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: i * 1.7, action: { kind: 'move', t: 0 },
     }))
     const c = put(...at)
     const view = height && { at: { x: c.x, y: up, z: c.z }, height }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { box, cyl, part } from '../../parts'
 import { type Design, feet, hands, key, piece, v, ZERO } from '../kit'
-import { amber, ball, beast, bone_, burnt, cone, type Frame, iron, leg, moss, ring, rust, still, tin } from './kit'
+import { amber, ball, beast, bone_, brass, burnt, cone, cushion, type Frame, iron, leg, ring, rust, still, tin } from './kit'
 
 /** A squat copper pot with a mouth as wide as itself, and a garden of pale mushrooms on its back. */
 const FRAME: Frame = {
@@ -19,9 +19,9 @@ export const toad: Design = {
     const pieces = [
       piece(false, (g) => part(g, ball(0.42, 1.1, 0.75, 1), burnt, 0, -0.02, -0.2)),
       piece(true, (g) => {
-        part(g, ball(0.55, 1.08, 0.72, 1), rust, 0, 0.03, 0)
-        part(g, ring(0.56, 0.045, 14).rotateX(Math.PI / 2).scale(1.06, 1, 1), burnt, 0, 0.02, 0)
-        part(g, ball(0.3, 1.4, 0.3, 1.2), moss, 0, 0.36, -0.14)
+        part(g, ball(0.55, 1.08, 0.72, 1), burnt, 0, 0.03, 0)
+        part(g, ring(0.56, 0.05, 14).rotateX(Math.PI / 2).scale(1.06, 1, 1), brass, 0, 0.02, 0)
+        cushion(g, 0.3, 0, 0.42, -0.14)
         for (const [x, y, z, h, r] of CAPS) {
           part(g, cyl(0.05, 0.07, h, 5).translate(0, h / 2, 0), tin, x, y, z, [-0.1, 0, -x * 0.6])
           part(g, new THREE.SphereGeometry(r, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1).translate(0, h - 0.04, 0), bone_, x, y, z, [-0.1, 0, -x * 0.6])
@@ -30,12 +30,13 @@ export const toad: Design = {
       }),
       piece(true, (g) => part(g, box(0.4, 0.2, 0.1), burnt)),
       piece(true, (g) => {
-        part(g, ball(0.42, 1.1, 0.5, 0.85), rust, 0, 0.04, 0.12)
-        part(g, box(0.78, 0.05, 0.3), burnt, 0, -0.05, 0.32)
+        part(g, ball(0.42, 1.1, 0.5, 0.85), burnt, 0, 0.04, 0.12)
+        part(g, ring(0.42, 0.05, 10, Math.PI).rotateX(Math.PI / 2).scale(1.05, 1, 0.95), brass, 0, -0.03, 0.14)
         for (const s of [-1, 1]) {
-          part(g, ball(0.16), burnt, s * 0.3, 0.24, 0.12)
-          part(g, ball(0.12), amber, s * 0.32, 0.27, 0.19)
-          part(g, box(0.05, 0.16, 0.05), iron, s * 0.325, 0.27, 0.3)
+          part(g, ball(0.18), rust, s * 0.3, 0.26, 0.12)
+          part(g, ball(0.13), amber, s * 0.32, 0.29, 0.2)
+          part(g, box(0.05, 0.16, 0.05), iron, s * 0.325, 0.29, 0.32)
+          part(g, box(0.32, 0.07, 0.2), rust, s * 0.31, 0.42, 0.18, [0.3, 0, s * 0.3])
         }
       }),
       leg(FRAME.hind, false, [0.17, 0.1, 0.07], burnt, pad),

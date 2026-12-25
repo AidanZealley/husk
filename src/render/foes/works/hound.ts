@@ -1,6 +1,6 @@
 import { box, part } from '../../parts'
 import { type Design, feet, hands, key, piece, v, ZERO } from '../kit'
-import { amber, ball, beast, bone_, burnt, cinder, cone, type Frame, hinge, iron, leg, moss, ring, rust, still } from './kit'
+import { ball, beast, bone_, burnt, cinder, cone, cushion, type Frame, glare, hinge, iron, leg, ring, rust, soot, still } from './kit'
 
 /** A lean iron wolf, all rib and jaw. */
 const FRAME: Frame = {
@@ -27,17 +27,17 @@ export const hound: Design = {
         for (const [i, z] of [-0.04, 0.12, 0.28].entries()) part(g, ring(0.25 + i * 0.02, 0.032, 10).scale(0.72, 1.12, 1), rust, 0, -0.08, z)
         part(g, ball(0.2, 1.05, 1.2, 0.8), rust, 0, -0.02, 0.44)
         // Hackles.
-        for (const [i, z] of [0.5, 0.36, 0.22, 0.08].entries()) part(g, cone(0.06, 0.34 - i * 0.05), i % 2 ? burnt : rust, 0, 0.16, z, [-0.75, 0, 0])
-        part(g, ball(0.12, 1.2, 0.5, 1.4), moss, 0.1, 0.17, 0.4)
+        for (const [i, z] of [0.5, 0.36, 0.22, 0.08].entries()) part(g, cone(0.06, 0.34 - i * 0.05), i % 2 ? soot : iron, 0, 0.16, z, [-0.75, 0, 0])
+        cushion(g, 0.13, 0.1, 0.2, 0.42)
       }),
       piece(true, (g) => { part(g, box(0.17, 0.22, 0.34), rust, 0, 0, 0.13); part(g, cone(0.06, 0.24), burnt, 0, 0.08, 0.1, [-0.9, 0, 0]) }),
       piece(true, (g) => {
         part(g, box(0.25, 0.2, 0.26), rust, 0, 0.04, 0.06)
         part(g, box(0.14, 0.12, 0.42), iron, 0, 0.02, 0.36)
         part(g, box(0.16, 0.05, 0.34), rust, 0, 0.09, 0.32, [0.12, 0, 0])
+        glare(g, 0.1, 0.1, 0.19, 0.055, burnt)
         for (const s of [-1, 1]) {
           part(g, cone(0.07, 0.36), rust, s * 0.1, 0.1, -0.02, [-0.45, 0, -s * 0.22])
-          part(g, box(0.05, 0.05, 0.1), amber, s * 0.12, 0.09, 0.17, [0, 0, s * 0.3])
           for (const z of [0.3, 0.42, 0.53]) part(g, cone(0.022, 0.11), bone_, s * 0.055, -0.02, z, [Math.PI, 0, 0])
         }
       }),

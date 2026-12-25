@@ -7,23 +7,46 @@ import { A, B, type Body, bone, type Design, piece, point, type Part, type Pose,
 
 const paint = (color: string, glow = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(glow) })
 /** Rust and iron carry the shape, tin and bone its edges. Moss only lies on top, because the floor is moss too. */
-export const rust = paint('#b4602c')
-export const burnt = paint('#6b3219')
+export const rust = paint('#96502d')
+export const burnt = paint('#552a1a')
 export const iron = paint('#39464d')
-export const tin = paint('#b9c4b8')
+/** Each creature is mostly one of these, so that they differ in colour as well as in outline. */
+export const soot = paint('#2c3338')
+export const patina = paint('#6fa08c')
+export const brass = paint('#c39a45')
+export const tin = paint('#aebbb0')
 export const bone_ = paint('#e6d9b0')
-export const moss = paint('#86b03a')
-export const fern = paint('#4f7d2c')
+export const moss = paint('#6d9634')
+export const fern = paint('#3f6627')
 export const amber = paint('#ffae34', 2.6)
 export const cinder = paint('#ff7a1e', 2.2)
 
 export const cone = (r: number, h: number, n = 4) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0)
 export const ball = (r: number, x = 1, y = 1, z = 1, detail = 1) => new THREE.IcosahedronGeometry(r, detail).scale(x, y, z)
 export const ring = (r: number, tube: number, n = 12, arc = Math.PI * 2) => new THREE.TorusGeometry(r, tube, 5, n, arc)
-/** A cushion of moss, lying on whatever faces up. */
-export const cushion = (g: THREE.Object3D, r: number, x: number, y: number, z: number, flat = 0.42) => {
-  part(g, ball(r, 1.15, flat, 1), moss, x, y, z)
-  part(g, ball(r * 0.62, 1, flat * 1.2, 1.1), fern, x + r * 0.7, y - 0.02, z - r * 0.55)
+/** A clump of moss in flat broken pieces, lying on whatever faces up. */
+export const cushion = (g: THREE.Object3D, r: number, x: number, y: number, z: number, flat = 0.34) => {
+  for (const [i, [dx, dz, k]] of ([[0, 0, 1], [0.8, 0.35, 0.62], [-0.7, 0.5, 0.55], [0.25, -0.85, 0.6], [-0.6, -0.6, 0.45]] as const).entries())
+    part(g, ball(r * k, 1.2, flat, 1, 0), i % 2 ? fern : moss, x + dx * r, y - (dx * dx + dz * dz) * r * 0.22, z + dz * r, [dz * 0.3, i * 1.3, -dx * 0.3])
+}
+/** A bar from one place to another, for whatever is bent: a branch, a tusk, a root. */
+export const stick = (g: THREE.Object3D, a: Point, b: Point, r: number, to: number, m: THREE.Material, n = 5) => {
+  const [from, end] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
+  const way = end.clone().sub(from)
+  const mesh = part(g, cyl(to, r, way.length() + r * 0.6, n), m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())
+}
+type Point = [number, number, number]
+/** The same along several places, thinner towards the end. */
+export const crook = (g: THREE.Object3D, at: Point[], r: number, to: number, m: THREE.Material, n = 5) => {
+  for (let i = 1; i < at.length; i++) stick(g, at[i - 1], at[i], r + ((to - r) * (i - 1)) / (at.length - 1), r + ((to - r) * i) / (at.length - 1), m, n)
+}
+/** Two narrow eyes under a slant of plate, `out` from the middle. */
+export const glare = (g: THREE.Object3D, out: number, y: number, z: number, size: number, brow: THREE.Material) => {
+  for (const s of [-1, 1]) {
+    part(g, new THREE.BoxGeometry(size * 1.5, size * 0.8, size), amber, s * out, y, z, [0, s * 0.35, s * 0.3])
+    part(g, new THREE.BoxGeometry(size * 2.5, size * 0.7, size * 1.7), brow, s * out, y + size * 0.85, z, [0.2, s * 0.35, s * 0.42])
+  }
 }
 /** The teeth of a gear, round an axle along X. */
 export const teeth = (g: THREE.Object3D, r: number, n: number, size: [number, number, number], m: THREE.Material) => {
