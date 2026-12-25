@@ -23,6 +23,8 @@ export const MOVES: Record<1 | 2, Move[]> = {
     { does: ['stamp', 'cleave', 'backhand'], to: 3, weight: 2, near: true },
     { does: ['cleave', 'backhand'], to: 7, weight: 2 },
     { does: ['cleave', 'backhand', 'quake'], to: 7, weight: 3 },
+    // For whoever stepped back from the first.
+    { does: ['cleave', 'gore'], to: 7, weight: 2 },
     { does: ['quake'], from: 2.5, to: 8, weight: 2 },
     { does: ['gore'], from: 3.4, to: 14, weight: 2 },
     { does: ['gore', 'quake'], from: 3.4, to: 14, weight: 2 },

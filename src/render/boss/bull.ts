@@ -114,13 +114,13 @@ const COILED = pose(REST, { ...held(1.95, 1.8, 1.3), hipY: 1.2, hipX: 0.14, hipZ
 const SWUNG = pose(REST, { ...held(-1.5, 1.35, 1.5), hipY: 1.14, hipX: -0.12, hipZ: 0.1, lean: 0.52, nod: 0.3, twist: -0.8, ...feet(0.9, 0.16, -0.5, 0.5), heat: 0.6 })
 const SWEEP: Beat[] = [
   [0, REST],
-  [0.38, pose(COILED, { ...held(1.2, 1.5, 1), hipY: 1.36, twist: 0.4 })],
-  [0.74, COILED, slowOut],
-  [0.92, pose(SWUNG, { ...held(0.9, 1.5, 1.5), twist: 0.3 }), slowIn],
-  [1.08, SWUNG, (k) => k],
-  [1.28, pose(SWUNG, { ...held(-1.95, 1.4, 1.5), twist: -1 }), slowOut],
-  [1.62, pose(SWUNG, { ...held(-1.8, 1.2, 1.6), hipY: 1.08, twist: -0.85 })],
-  [2.06, REST],
+  [0.42, pose(COILED, { ...held(1.2, 1.5, 1), hipY: 1.36, twist: 0.4 })],
+  [0.82, COILED, slowOut],
+  [1, pose(SWUNG, { ...held(0.9, 1.5, 1.5), twist: 0.3 }), slowIn],
+  [1.16, SWUNG, (k) => k],
+  [1.36, pose(SWUNG, { ...held(-1.95, 1.4, 1.5), twist: -1 }), slowOut],
+  [1.7, pose(SWUNG, { ...held(-1.8, 1.2, 1.6), hipY: 1.08, twist: -0.85 })],
+  [2.14, REST],
 ]
 
 /** One hoof comes up and goes through the floor. */
@@ -171,23 +171,23 @@ const RIGHT = pose(RAGE, { ...held(-2.15, 1.7, 1.35), hipY: 1.2, hipX: -0.16, hi
 const across = (yaw: number) => pose(RAGE, { ...held(yaw, 1.3, 1.5), hipY: 1.12, hipZ: 0.16, lean: 0.6, nod: 0.24, twist: yaw * 0.5, ...feet(0.92, 0.16, yaw * 0.3, -yaw * 0.3), heat: 1.8 })
 const CLEAVE: Beat[] = [
   [0, RAGE],
-  [0.54, LEFT, slowOut],
-  [0.64, pose(LEFT, { hipY: 1.16, twist: 1.02 })],
-  [0.78, across(1), slowIn],
-  [0.92, across(-1.4), (k) => k],
-  [1.1, pose(RIGHT, { hipY: 1.12, lean: 0.55, dy: 1.4 }), slowOut],
-  [1.42, pose(RIGHT, { hipY: 1.08, lean: 0.62, dy: 1.2 })],
-  [1.87, RAGE],
+  [0.61, LEFT, slowOut],
+  [0.72, pose(LEFT, { hipY: 1.16, twist: 1.02 })],
+  [0.86, across(1), slowIn],
+  [1, across(-1.4), (k) => k],
+  [1.18, pose(RIGHT, { hipY: 1.12, lean: 0.55, dy: 1.4 }), slowOut],
+  [1.5, pose(RIGHT, { hipY: 1.08, lean: 0.62, dy: 1.2 })],
+  [1.95, RAGE],
 ]
 const BACKHAND: Beat[] = [
   [0, across(-1.4)],
-  [0.36, RIGHT, slowOut],
-  [0.48, pose(RIGHT, { hipY: 1.16, twist: -1.02 })],
-  [0.62, across(-1), slowIn],
-  [0.76, across(1.4), (k) => k],
-  [0.96, pose(LEFT, { hipY: 1.1, lean: 0.6, dy: 1.35 }), slowOut],
-  [1.45, pose(LEFT, { hipY: 1.04, lean: 0.7, nod: 0.4, dy: 1.15 })],
-  [1.96, RAGE],
+  [0.39, RIGHT, slowOut],
+  [0.52, pose(RIGHT, { hipY: 1.16, twist: -1.02 })],
+  [0.66, across(-1), slowIn],
+  [0.8, across(1.4), (k) => k],
+  [1, pose(LEFT, { hipY: 1.1, lean: 0.6, dy: 1.35 }), slowOut],
+  [1.49, pose(LEFT, { hipY: 1.04, lean: 0.7, nod: 0.4, dy: 1.15 })],
+  [2, RAGE],
 ]
 const OVER = pose(RAGE, { ...HAFT, hipY: 1.68, hipZ: -0.28, lean: -0.32, nod: 0.05, twist: 0, ...feet(0.86, 0.16, -0.5, 0.4), dx: 0, dy: 3.3, dz: 0.3, dyaw: 0, dpitch: -0.8, heat: 2.2 })
 const BURIED = pose(RAGE, { ...HAFT, hipY: 1, hipZ: 0.24, lean: 0.9, nod: 0.4, twist: 0, ...feet(0.92, 0.16, -0.7, 0.6), dx: 0, dy: 1.45, dz: 0.95, dyaw: 0, dpitch: 2.1, heat: 2.8 })

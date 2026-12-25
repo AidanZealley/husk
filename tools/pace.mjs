@@ -2,7 +2,7 @@
 // `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
 // `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
-// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it.
+// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
@@ -303,7 +303,7 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
   return { ...r, end: run.heroes[0].hp, time: r.time ?? run.time - r.woke }
 }
 
-/** With `quick`, only the everyday sword alone, in the least and the most gear. */
+/** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const kinds = [
     ...['new', 'all 1', 'all 5'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),

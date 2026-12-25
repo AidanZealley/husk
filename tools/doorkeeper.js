@@ -62,8 +62,9 @@ class Fight {
 /** Only the numbers, to pick a fight worth filming. */
 window.score = (words) => {
   const f = new Fight(words)
-  while (!f.over) f.tick()
-  return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0 }
+  const seen = new Set()
+  while (!f.over) { f.tick(); if (f.boss?.action.attack) seen.add(f.boss.action.attack) }
+  return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0, never: Object.keys(ATTACKS).filter((id) => !seen.has(id)).join() }
 }
 
 const V = new THREE.Vector3()
@@ -210,6 +211,8 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
   const film = filmed && new Film(W, H, fps, 3.5e6)
   const cells = {}
   const extra = []
+  /** The whole picture with two shockwaves in it, once the first is well out. */
+  let waves = null
   const once = (name, at) => { if (!extra.some((e) => e[0] === name)) extra.push([name, crop(f, at)]) }
   /** The attack being watched, and what of it has been seen. One that is seen whole is kept. */
   let watch = null
@@ -218,6 +221,7 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
     for (let i = 0; i < Math.round(1 / fps / STEP); i++) { f.tick(); blocked ||= f.run.events.some((e) => e.type === 'block') }
     f.draw(1 / fps)
     const { boss } = f
+    if (!waves && f.run.shocks.length > 1 && f.run.shocks[0].r > 6.4) { waves = Object.assign(document.createElement('canvas'), { width: W, height: H }); waves.getContext('2d').drawImage(game(), 0, 0) }
     if (boss) {
       const { action } = boss
       // One in the middle of a chain goes straight on to the next, and has no opening to show.
@@ -240,7 +244,7 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
   if (off > 0.02) console.log(`The poses are ${off.toFixed(2)} s away from the simulation's timing`)
   const missing = Object.keys(ATTACKS).filter((id) => !cells[id])
   if (missing.length) console.log(`Never seen whole in this fight: ${missing.join(', ')}`)
-  return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0, sheet: layout(cells, extra), film: film && (await film.done()) }
+  return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0, sheet: layout(cells, extra), waves: waves?.toDataURL(), film: film && (await film.done()) }
 }
 
 function layout(cells, extra) {
