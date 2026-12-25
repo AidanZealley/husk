@@ -1,5 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Who you meet changes from dive to dive now, and not only where. One dive has a swarm where another has a line of shields with casters behind it, or rams among pillars. The Doorkeeper\'s hall is always the end of the way.',
+  'Diving no longer freezes the game while the way down is laid out. If it is not ready, the screen stays dark for a moment.',
   'Every attack of the Doorkeeper has its own sound now, with the door and without it, and it is heard breaking the door. A shockwave grows louder as it rolls toward you and is loudest as it arrives, so you can time a dash by ear.',
   'Hold the attack button after a cut and you gather for something bigger. Let go when you flash. Each sword has its own: the Worn sword runs through a whole crowd, Hookfang drags everyone into a heap, the Oathbreaker throws two wings of light, and Houndstooth breaks the floor open. You can be hit out of it, except with the heavy sword. Attack is one cut for each press now. To try any of them with any sword, see Charged attack in the options, and say which you like.',
   'The Doorkeeper fights back. Stand at its feet and it stomps, or sweeps you away with the door, and sometimes one attack follows straight on another, so wait for the last. At half its health it breaks its own door and fights on with the post, faster and angrier, and sends shockwaves across the floor. Dash through them, or stand in a gap. It gives back health only once now.',

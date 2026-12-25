@@ -112,7 +112,7 @@ export class Stage {
 
   /**
    * `me` is which of the run's `heroes` the player is: the one the camera follows and whose blows shake it.
-   * With `later`, nothing is compiled or drawn yet, so that `pipe.compile` can do it without a pause.
+   * With `later`, nothing is compiled or drawn yet, so that `ready` can do it without a pause.
    */
   constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment) => void, { heroes = 1, me = 0, later = false } = {}) {
     this.me = me
@@ -181,10 +181,19 @@ export class Stage {
     this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene)
-    // One frame with everything visible compiles every shader now, not during the first fight.
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
-    if (!later) pipe.render(this.focus, 0)
+    if (!later) this.first()
+  }
+
+  /** One frame with one of everything in it makes every shader now, and not during the first fight. */
+  private first() {
+    this.pipe.render(this.focus, 0)
+  }
+  /** What `later` left out. Most shaders are made without holding up the page, and the frame makes the few for shadows, which only drawing can. */
+  async ready() {
+    await this.pipe.compile()
+    this.first()
   }
 
   /** How many heroes this stage can show. */

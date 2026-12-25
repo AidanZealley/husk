@@ -3,7 +3,7 @@ import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 import { asleep } from './horde.ts'
 import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
-import { type DiveId, DIVES, placesOf } from './places.ts'
+import { type DiveId, DIVES, type Places, placesOf } from './places.ts'
 import { newRun, type Placed, type Run, stands } from './run.ts'
 import { spoilsOf, spoilsOn } from './spoils.ts'
 import type { Tune } from './tune.ts'
@@ -168,9 +168,11 @@ function isSpot({ path, kept }: Spot, places: readonly Area[]) {
   return kept === null || (isVec(kept.at) && kept.clear.every((i) => i in area.groups) && kept.orbs.every(isVec) && kept.lying.every((f) => isVec(f) && f.n < area.finds.length + spoilsOf(area).length))
 }
 
+/** Whether something out of a save says which places a dive goes through. */
+export const isNamed = ({ id, grade, seed }: Places) => DIVES.includes(id) && GRADES.includes(grade) && Number.isFinite(seed)
 /** Whether something out of a save is a dive this build can carry on with. */
 export function isDive({ id, grade, where, seed, hp, ammo, time, kills }: Dive) {
-  if (!DIVES.includes(id) || !GRADES.includes(grade) || ![seed, hp, ammo, time, kills].every(Number.isFinite)) return false
+  if (!isNamed({ id, grade, seed }) || ![hp, ammo, time, kills].every(Number.isFinite)) return false
   const { above, deep } = placesOf({ id, seed, grade })
   return where.kind === 'dungeon' ? isSpot(where, deep) && isSpot(where.above, above) : where.kind === 'delve' && isSpot(where, above)
 }

@@ -14,7 +14,7 @@ import type { World } from './worlds'
 import { PUPPET_STATE, Puppets } from './puppets'
 
 /** The most of each drawn at once, for each hero in the run, because more heroes bring more monsters. ROOM is for bodies of one kind, living and dead. */
-const ROOM = 56
+const ROOM = 72
 const WARNINGS = 48
 const BEAMS = 24
 /** Small health bars at once. Only the wounded have one. */

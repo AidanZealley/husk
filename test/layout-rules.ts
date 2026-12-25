@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { type Area, CELL, cellAt, middle, type Plan } from '../src/sim/area.ts'
+import { type Area, CELL, cellAt, middle, type Part, type Plan } from '../src/sim/area.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { flaws, narrow } from '../src/sim/layout.ts'
+import { PARTS } from '../src/sim/lineups.ts'
 import { dist, type Vec } from '../src/sim/math.ts'
-import { deepFrom, TRIES, ZONE, zoneFrom } from '../src/sim/places.ts'
+import { dealOf, deepFrom, TRIES, ZONE, zoneFrom } from '../src/sim/places.ts'
 
 /** What must hold for every seed. The tests ask it of a few hundred and `pnpm layouts` of thousands. Where it can, it asks in another way than the generator does. */
 
@@ -18,12 +19,20 @@ function reach(plan: Plan, from: Vec) {
   for (const c of queue) for (const n of [1, -1, cols, -cols]) if (fits(c + n) && !been.has(c + n)) { been.add(c + n); queue.push(c + n) }
   return new Set(queue.flatMap((c) => [0, 1, cols, cols + 1].map((n) => c + n)))
 }
+/** The cells of the shortest way from the start to each of these. */
+function ways(plan: Plan, start: Vec, to: Vec[]) {
+  const { cols, solid } = plan
+  const by = new Map([[cellAt(plan, start), -1]])
+  for (const c of by.keys()) for (const n of [1, -1, cols, -cols]) if (solid[c + n] === false && !by.has(c + n)) by.set(c + n, c)
+  return to.map((p) => { const way = []; for (let c = cellAt(plan, p); c >= 0; c = by.get(c)!) way.push(c); return way })
+}
 /** Nothing but floor within this many metres. */
 function open(plan: Plan, { x, z }: Vec, metres: number) {
   for (let a = 0; a < 48; a++) for (let r = 0; r <= metres; r += 0.25) if (plan.solid[cellAt(plan, { x: x + Math.sin((a * Math.PI) / 24) * r, z: z + Math.cos((a * Math.PI) / 24) * r })] !== false) return false
   return true
 }
-const waves = (a: Area) => a.groups.map((g) => JSON.stringify([g.part, g.waves, a.groups[g.after ?? -1]?.waves])).sort()
+/** Who is in the camps of a part, whichever is where. */
+const peopleIn = (a: Area, part: Part) => a.groups.filter((g) => g.part === part && g.after === undefined).map((g) => JSON.stringify(g.waves)).sort()
 
 export function checkZone(seed: number, drawn = zoneFrom(seed)) {
   const { zone, tries } = drawn
@@ -33,13 +42,19 @@ export function checkZone(seed: number, drawn = zoneFrom(seed)) {
   const been = reach(plan, zone.start)
   for (const [name, all] of Object.entries({ camp: zone.groups, find: zone.finds, 'way out': zone.exits, 'way down': [{ at: zone.pit! }], health: zone.orbs.map((at) => ({ at })) }))
     for (const { at } of all) assert.ok(been.has(cellAt(plan, at)), `no way for the widest to a ${name} at ${at.x},${at.z}`)
-  // The same fights as in the hand-drawn zone, so only where they are differs.
-  assert.deepEqual(waves(zone), waves(ZONE))
+  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them.
+  assert.deepEqual(zone.groups.map((g) => [g.part, g.after]), ZONE.groups.map((g) => [g.part, g.after]))
+  const dealt = dealOf(seed)
+  for (const part of PARTS) assert.deepEqual(peopleIn(zone, part), dealt[part].camps.map((c) => JSON.stringify(c.waves)).sort(), part)
   assert.deepEqual(zone.exits[0].needs.map((n) => zone.groups[n].part), ZONE.exits[0].needs.map((n) => ZONE.groups[n].part))
   assert.deepEqual([zone.finds.length, zone.orbs.length > 9], [ZONE.finds.length, true])
   // The boss stands before the way out, wakes once his crowd is beaten, and has to fall. They fight in the middle of his hall.
   const boss = zone.groups.findIndex((g) => g.after !== undefined)
   assert.ok(open(plan, zone.groups[zone.groups[boss].after!].at, 5), 'the boss has 10 m of open floor')
+  // His hall is the end, so the way to anywhere else never leads through it.
+  const crowd = zone.groups[zone.groups[boss].after!]
+  const others = [zone.pit!, ...zone.groups.filter((g) => g.part !== 'doorkeeper').map((g) => g.at), ...zone.finds.filter((f) => f.after !== boss).map((f) => f.at)]
+  assert.ok(ways(plan, zone.start, others).flat().every((c) => dist(middle(plan, c), crowd.at) > 5), 'a way leads through the hall')
   assert.ok(zone.exits[0].needs.includes(boss) && dist(zone.groups[boss].at, zone.exits[0].at) < 6, 'the boss keeps the way out')
 }
 

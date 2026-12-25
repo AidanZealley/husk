@@ -114,10 +114,42 @@ test('when storage fills up the last save stays, and the next change writes ever
   assert.deepEqual([save.keeping, open(s).profile], ['saved', save.profile])
 })
 
+test('a dive from an edition whose places are gone ends as if it was given up, with everything found kept', () => {
+  const at = begin('delve', 5, defaultTune())
+  const old = { ...at, hp: 40, where: { kind: 'delve' as const, path: ['delve-1'], kept: { at: { x: 1, z: 2 }, clear: [0, 19], orbs: [], lying: [{ n: 3, x: 0, z: 0 }] } } }
+  const found = [{ id: '5:delve-1:0', item: 'helm/hound' }, { id: '5:delve-1:ore-0', item: 'ore', n: 2 }]
+  const [helm] = found
+  const deep = { ...old, where: { ...old.where, kind: 'dungeon' as const, path: ['delve-1-low-1'], above: { path: old.where.path, kept: old.where.kept } } }
+  for (const left of [old, deep]) {
+    const s = shelf(JSON.stringify({ version: 4, profile: { ...newProfile(), bag: [helm], ore: 2, dive: { at: left, found } } }))
+    const { profile } = open(s)
+    assert.deepEqual([profile.dive, profile.bag, profile.ore], [null, [helm], 2])
+    // Home from a dive that brought ore, so the trader has new wares.
+    assert.deepEqual(profile.stall, { seed: 5, taken: [] })
+    assert.equal(s.getItem(`${KEY}.aside.1`), null)
+  }
+  const now = JSON.stringify({ version: 4, profile: { ...newProfile(), dive: { at, found: [] } } })
+  assert.deepEqual(open(shelf(now)).profile.dive?.at, at, 'and one from this edition goes on')
+})
+
+test('where a dive was left is told before the save is read, and nothing is read until that is dealt with', async () => {
+  const locks = { request: (_: string, f: () => Promise<never>) => { void f(); return new Promise(() => {}) } } as unknown as LockManager
+  const told = async (s: Shelf) => {
+    const seen: unknown[] = []
+    const save = await openSave(async (left) => { seen.push(left); await null; seen.push('ready') }, s as unknown as Storage, locks)
+    return [...seen, save.profile.dive?.at.seed]
+  }
+  const s = shelf()
+  assert.deepEqual(await told(s), [null, 'ready', undefined])
+  open(s).apply(events[0])
+  assert.deepEqual(await told(s), [dive, 'ready', 7])
+  assert.deepEqual(await told(shelf('{"version":2,"prof')), [null, 'ready', undefined])
+})
+
 test('without storage or locks the game still has a profile, and nothing is written', async () => {
   const s = shelf()
   const refused = { request: () => Promise.reject(new DOMException('no', 'SecurityError')) } as unknown as LockManager
-  for (const save of [new Save(null), await openSave(s as unknown as Storage, refused)]) {
+  for (const save of [new Save(null), await openSave(undefined, s as unknown as Storage, refused)]) {
     save.apply(events[0])
     assert.deepEqual([save.keeping, save.profile.dive?.at, s.getItem(KEY)], ['never', dive, null])
   }

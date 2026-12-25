@@ -1,8 +1,9 @@
-// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [delve|zone|rooms|dungeon|partner|alone|boss] [careless|middling|careful]
+// Plays whole dives with bots, to measure length, danger and breathing space. Usage: pnpm pace [runs] [delve|zone|rooms|dungeon|lineups|partner|alone|boss] [careless|middling|careful]
 // `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
 // `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
 // `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner.
+// `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
@@ -16,6 +17,8 @@ import { equipped, everything, newProfile } from '../src/profile/profile.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { ATTACKS, healthOf, isBoss } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
+import { deal, LINEUPS, PARTS } from '../src/sim/lineups.ts'
+import { learnAreas, zoneFrom } from '../src/sim/places.ts'
 import { isOver, join, newRun, stands, STEP } from '../src/sim/run.ts'
 import { covers } from '../src/sim/shocks.ts'
 import { steer } from '../src/sim/space.ts'
@@ -57,6 +60,7 @@ if (isMainThread) {
   const dungeon = words.includes('dungeon')
   if (words.includes('partner')) { await partners(Number(words.find((w) => /^\d+$/.test(w)) ?? 8)); process.exit() }
   if (words.includes('alone')) { await alone(Number(words.find((w) => /^\d+$/.test(w)) ?? 3)); process.exit() }
+  if (words.includes('lineups')) { await lineups(Number(words.find((w) => /^\d+$/.test(w)) ?? 16)); process.exit() }
   if (words.includes('boss')) { await boss(Number(words.find((w) => /^\d+$/.test(w)) ?? 24)); process.exit() }
   const runs = Number(words.find((w) => /^\d+$/.test(w)) ?? (dungeon ? 90 : 24))
   const wanted = (w, all) => !words.some((x) => all.includes(x)) || words.includes(w)
@@ -74,12 +78,12 @@ if (isMainThread) {
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, work))
   if (dungeon) { dungeons(rows); process.exit() }
   rows.sort((a, b) => a.id.localeCompare(b.id) || a.direct - b.direct || BOTS[a.bot] - BOTS[b.bot])
-  console.log('dive                  bot        median time  for Aidan  quiet  no death  deaths/dive  kills  stuck')
+  console.log('dive                  bot        median time  for Aidan  quiet  no death  deaths/dive  kills  stuck  fights left out')
   for (const { id, direct, bot, all } of rows) {
     const time = mid(all.map((r) => r.time))
     const deaths = all.reduce((n, r) => n + r.deaths.length, 0)
     console.log([`${id}${direct ? ', straight down' : ''}`.padEnd(21), bot.padEnd(10), clock(time).padStart(11), clock(time * AIDAN).padStart(10), `${Math.round(mid(all.map((r) => r.quiet / r.time)) * 100)}%`.padStart(6),
-      `${Math.round((all.filter((r) => !r.deaths.length).length / all.length) * 100)}%`.padStart(9), (deaths / all.length).toFixed(1).padStart(12), String(mid(all.map((r) => r.kills))).padStart(6), String(all.filter((r) => r.stuck).length).padStart(6)].join(' '))
+      `${Math.round((all.filter((r) => !r.deaths.length).length / all.length) * 100)}%`.padStart(9), (deaths / all.length).toFixed(1).padStart(12), String(mid(all.map((r) => r.kills))).padStart(6), String(all.filter((r) => r.stuck).length).padStart(6), String(direct ? '-' : all.filter((r) => r.undone).length).padStart(16)].join(' '))
   }
   console.log('\nwhere, by share of time and of deaths')
   for (const { id, direct, bot, all } of rows) {
@@ -89,6 +93,7 @@ if (isMainThread) {
     console.log(`${id}${direct ? ', straight down' : ''}, ${bot}: ` + Object.entries(spent).map(([k, v]) => `${k} ${clock(v / all.length)}${fell[k] ? ` (${Math.round((fell[k] / deaths) * 100)}% of deaths)` : ''}`).join(', '))
   }
 } else if (workerData.alone) parentPort.postMessage(left(workerData))
+else if (workerData.shift !== undefined) parentPort.postMessage(fought(workerData))
 else if (workerData.boss) parentPort.postMessage(bout(workerData))
 else if (workerData.beside) parentPort.postMessage(beside(workerData))
 else {
@@ -100,7 +105,7 @@ else {
   for (let i = from; i < to; i++) {
     if (id === 'dungeon') { out.push(dare(100 + i)); continue }
     const bot = makeBot(100 + i, BOTS[who], { direct })
-    const r = { time: 0, quiet: 0, kills: 0, deaths: [], spent: {}, fell: {}, stuck: false }
+    const r = { time: 0, quiet: 0, kills: 0, deaths: [], spent: {}, fell: {}, stuck: false, undone: false }
     for (let dive = begin(id, 100 + i, tune); dive;) {
       const run = enter(dive, tune)
       /** In the zone, where means whose enemies were last awake. */
@@ -117,6 +122,7 @@ else {
       }
       r.time = dive.time + run.time
       r.kills = dive.kills + run.kills
+      r.undone ||= run.groups.some((g) => g.kind !== 'clear')
       if (!run.left) { r.stuck = true; console.log(`stuck: ${id}, seed ${100 + i}, ${who}`); break }
       dive = onward(dive, run)
     }
@@ -368,4 +374,51 @@ async function partners(runs) {
       `${per((r) => r.downs[0]).toFixed(1)} / ${per((r) => r.downs[1]).toFixed(1)}`.padStart(18), saved.join(' / ').padStart(18), `${at(took, 0.5)} / ${at(took, 0.9)}`.padStart(16), per((r) => r.deaths[0] + r.deaths[1]).toFixed(1).padStart(7),
       at(rows.flatMap((r) => r.waits), 1).padStart(13), part('both').padStart(16), (per((r) => r.turns) / (per((r) => r.chased) / 60)).toFixed(1).padStart(25), String(Math.max(...rows.map((r) => r.most))).padStart(11), String(rows.filter((r) => r.stuck).length).padStart(6)].join(' '))
   }
+}
+
+/** One dive with each part's line-up moved on by `shift`, so that the same place is fought with all of them. */
+function fought({ seed, bot: who, shift }) {
+  const tune = defaultTune()
+  const { strength } = equipped(newProfile())
+  const dealt = deal((all) => all[(seed + shift) % all.length])
+  const of = { id: 'delve', seed, grade: 'low' }
+  learnAreas('above', of, [zoneFrom(seed, dealt).zone])
+  const run = enter(begin(of.id, seed, tune), tune)
+  const bot = makeBot(seed, BOTS[who])
+  const parts = Object.fromEntries(PARTS.map((part) => [part, { name: dealt[part].name, time: 0, harm: 0, fell: 0 }]))
+  const crowd = {}
+  let part = 'way in'
+  // The boss is the same in every dive, so it is over once he wakes.
+  const met = () => run.left || run.foes.some((f) => isBoss(f) && !asleep(run, f))
+  for (let steps = 0; !met() && run.time < LIMIT / 2; steps++) {
+    const [h] = run.heroes
+    const { hp, action } = h
+    const dead = action.kind === 'dead'
+    step(run, [{ ...bot(run), strength, rise: dead && action.t > 1 }], tune)
+    const first = run.foes.find((f) => !asleep(run, f))
+    if (first && !isBoss(first)) part = run.area.groups[first.group].part
+    parts[part].time += STEP
+    parts[part].harm += Math.max(0, hp - h.hp)
+    if (run.events.some((e) => e.type === 'dead')) parts[part].fell++
+    if (steps % 30) continue
+    // What the renderer has to find a body for: anyone on the screen or just off it.
+    const near = {}
+    for (const f of run.foes) { const [x, z] = [f.x - h.x, f.z - h.z]; if (Math.abs(x - z) * Math.SQRT1_2 < 16 && Math.abs(x + z) * Math.SQRT1_2 < 16) near[f.kind] = (near[f.kind] ?? 0) + 1 }
+    for (const [k, n] of Object.entries(near)) crowd[k] = Math.max(crowd[k] ?? 0, n)
+  }
+  return { parts, crowd, stuck: !met() }
+}
+async function lineups(runs) {
+  const done = await share(Object.keys(BOTS).flatMap((bot) => Array.from({ length: runs * 4 }, (_, i) => ({ bot, seed: 100 + (i >> 2), shift: i & 3 }))))
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length
+  const spread = (l) => { const m = mean(l); return Math.sqrt(mean(l.map((v) => (v - m) ** 2)) / l.length) }
+  console.log(`${done.length} dives, ${done.filter((r) => r.stuck).length} stuck. Health lost and falls in that part, for each dive.\npart         line-up            seconds  health lost  careless middling careful   falls`)
+  for (const part of PARTS) for (const { name } of LINEUPS[part]) {
+    const rows = done.filter((r) => r.parts[part].name === name)
+    const harm = (bot) => mean(rows.filter((r) => r.bot === bot).map((r) => r.parts[part].harm)).toFixed(0)
+    const all = rows.map((r) => r.parts[part].harm)
+    console.log([part.padEnd(12), name.padEnd(18), mean(rows.map((r) => r.parts[part].time)).toFixed(0).padStart(7), `${mean(all).toFixed(0)} ±${spread(all).toFixed(0)}`.padStart(12), ...Object.keys(BOTS).map((b) => harm(b).padStart(8)), mean(rows.map((r) => r.parts[part].fell)).toFixed(2).padStart(7)].join(' '))
+  }
+  const kinds = [...new Set(done.flatMap((r) => Object.keys(r.crowd)))]
+  console.log('most of a kind on the screen or just off it: ' + kinds.map((k) => `${k} ${Math.max(...done.map((r) => r.crowd[k] ?? 0))}`).join(', '))
 }

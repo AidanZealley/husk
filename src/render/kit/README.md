@@ -15,6 +15,7 @@ where each stage only reads the one before it: the simulation's `Plan` → facts
 | The dungeon entrance: its stone | `pit` in `parts.ts`, the same for every grade | `lay.ts` |
 | The dungeon entrance: its light, colour, lanterns, and whether it is spent | `../pit.ts`, from the run | `crypt.ts`, and `lamps.ts` through it |
 | What has been seen, and the dark over the rest | `../fog.ts`, shared with the grey world | Materials, crowd |
+| All of the above for each area, once made, by the page or by a worker ahead of time | `dressed.ts` | `crypt.ts` |
 | Which pieces are near enough to draw | `patches.ts` | `crypt.ts` |
 | Meshes, materials and colours | `crypt.ts` | The stage |
 | The moving lights | `lamps.ts` | The renderer |

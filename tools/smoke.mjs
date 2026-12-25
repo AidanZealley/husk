@@ -26,6 +26,8 @@ let failed = false
 const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name, info); failed ||= !pass }
 const get = (f) => page.evaluate(f)
 const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
+/** Presses something that leads somewhere, and waits in the dark until it is there. */
+const go = async (page, button) => { await page.click(button); await page.waitForFunction(() => husk.mode() === 'playing') }
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
@@ -247,7 +249,7 @@ async function finds() {
   await page.waitForFunction('window.husk?.save()')
   ok('after a reload the find is still in the bag, and the dive can go on', (await owned()).bag.join() === bag.join() && (await page.isVisible('#carry')))
   await shot('title-carry-on')
-  await page.click('#carry')
+  await go(page, '#carry')
   ok('and it is not on the floor again', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in' && (await get(() => husk.run().finds[0].now.kind)) === 'taken')
 
   // With a controller, whose buttons are held for whole frames as well as for a time, because on a busy machine one can take longer than a press: View opens, A keeps and then shows, B closes.
@@ -352,10 +354,13 @@ async function finds() {
 
 /** Both ways down, from the title to the end, with a bot doing the fighting. */
 async function dives() {
-  // Always the same place, because in one zone in fifty a bot meets the boss in passing and is out before it has been down.
+  // Always the same place, so that a failure here can be looked at again.
+  await page.addInitScript(() => { window.drawn = 0; window.Worker = class extends Worker { constructor(...a) { super(...a); this.addEventListener('message', () => window.drawn++) } } })
   await page.goto(`${url}?seed=3`)
   await page.waitForFunction('window.husk')
-  await page.click('[data-dive=rooms]')
+  await page.waitForFunction(() => window.drawn === 2)
+  ok('a worker draws the next dive and its dungeon while the title is up', (await get(() => husk.mode())) === 'title')
+  await go(page, '[data-dive=rooms]')
   ok('Rooms begins a dive', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in')
   const from = await get(() => husk.run().heroes[0].x)
   await page.keyboard.down('a'); await page.waitForTimeout(300); await page.keyboard.up('a')
@@ -402,7 +407,7 @@ async function dives() {
   ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"delve-\d+","dive":\{"id":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   ok('its result is sent', /"kind":"dive","dive":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
 
-  await page.click('#done .again')
+  await go(page, '#done .again')
   await page.waitForTimeout(300)
   await shot('delve-start')
   await get(() => { Object.assign(husk.run().heroes[0], { hp: 0, action: { kind: 'dead', t: 0 } }) })
@@ -422,9 +427,9 @@ async function partner() {
   const shot = (name) => out && page.screenshot({ path: join(out, `partner-${name}.png`) })
   await page.goto(url)
   await page.waitForFunction('window.husk?.save()')
-  await page.click('[data-partner]')
+  await go(page, '[data-partner]')
   await page.waitForTimeout(300)
-  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)) === 'playing delve-1 2')
+  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)).replace(/-\d+/, '') === 'playing delve 2')
   ok('the partner shows their health', await page.locator('#marks > div').nth(0).isHidden() && await page.locator('#marks > div').nth(1).isVisible())
   await shot('start')
   await get(() => {
@@ -501,18 +506,18 @@ async function partner() {
   })
   ok('two go down into a dungeon and come home together', (await get(() => husk.mode())) === 'done' && seen.join() === 'zone 2,dungeon 2', seen.join())
   ok('no shader is made with a partner', (await get(() => window.links)) === 0, String(await get(() => window.links)))
-  await page.click('#done .again')
+  await go(page, '#done .again')
   await page.waitForTimeout(200)
   await get(() => { for (const h of husk.run().heroes) Object.assign(h, { hp: 0, action: { kind: 'dead', t: 0 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await shot('both-down')
   ok('both down is the end, and there is no standing up', (await page.textContent('#dead h1')) === 'You both fell' && await page.locator('#stand').isHidden())
-  await page.click('#dead .again')
+  await go(page, '#dead .again')
   await page.waitForTimeout(200)
   await get(() => { const r = husk.run(); r.lives = 1; r.groups[0] = { kind: 'lull', wave: 1, t: 1e9 }; Object.assign(r.heroes[1], { hp: 0, action: { kind: 'down', t: 19.9, done: 0, need: 100 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   ok('so is the last life, though the player still stands', (await page.textContent('#dead h1')) === 'No lives left')
-  await page.click('#dead .again')
+  await go(page, '#dead .again')
   await page.waitForTimeout(200)
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
@@ -531,7 +536,7 @@ async function boss() {
   await page.goto(`${url}?boss`)
   await page.waitForFunction('window.husk?.save()')
   ok('the title says what this address is for', /before its boss.*nothing is saved/.test(await page.textContent('#keeping')))
-  await page.click('[data-dive=delve]')
+  await go(page, '[data-dive=delve]')
   await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
   await get(() => {
     const p = WebGL2RenderingContext.prototype, link = p.linkProgram
@@ -621,7 +626,7 @@ async function dungeon() {
   await shot('sign')
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
-  await page.click('#carry')
+  await go(page, '#carry')
   ok('a reload in the zone keeps what was beaten, dropped and hurt', await get(() => { const r = husk.run(); return r.area.id === 'zone' && r.groups[0].kind === 'clear' && r.groups.some((g) => g.kind !== 'clear') && r.finds[0].now.kind === 'lying' && r.heroes[0].hp === 70 && Math.abs(r.heroes[0].x - r.area.pit.x - 1) < 0.1 }))
 
   await page.waitForSelector('#pit button:enabled')
@@ -653,7 +658,7 @@ async function dungeon() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('a reload down there offers its room', /^Dungeon, room 1/.test(await page.textContent('#carry small')))
-  await page.click('#carry')
+  await go(page, '#carry')
   ok('and starts it again with the health there was', (await get(() => husk.run().area.id + husk.run().heroes[0].hp)) === 'low-141')
 
   // One thing found above, and then the fall.
@@ -667,6 +672,16 @@ async function dungeon() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('and no reload brings it back', !(await page.isVisible('#carry')) && (await get(() => husk.save().profile.bag.length)) === 1)
+
+  await get(() => {
+    const s = JSON.parse(localStorage.getItem('husk.profile'))
+    s.profile.dive = { at: { id: 'delve', seed: 5, grade: 'low', where: { kind: 'delve', path: ['delve-1'], kept: null }, hp: 50, ammo: 8, time: 60, kills: 9 }, found: [] }
+    localStorage.setItem('husk.profile', JSON.stringify(s))
+  })
+  await page.reload()
+  await page.waitForFunction('window.husk?.save()')
+  await shot('gone')
+  ok('a dive from before the zones changed is over, says so, and costs nothing', !(await page.isVisible('#carry')) && /that dive is over/.test(await page.textContent('#busy')) && (await get(() => husk.save().profile.bag.length)) === 1)
 }
 
 /** Between dives: to the smith by keyboard, the trader by controller, and out by touch, with a fall and an old dive leading there. */
@@ -693,7 +708,7 @@ async function camp() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   ok('the title says that camp gives up a dive left half way', /Gives up/.test(await page.textContent('#title .to-camp')) && await page.isVisible('#carry'))
-  await page.click('#title .to-camp')
+  await go(page, '#title .to-camp')
   await page.waitForTimeout(2200)
   await shot('home')
   ok('camp is home: no dive, and what was found is there', await state().then((s) => s.area === 'camp' && s.mode === 'playing' && !s.dive && s.ore === 200 && s.loose === 1) && await page.isVisible('#hud .purse') && await page.locator('#hp').isHidden())
@@ -759,7 +774,8 @@ async function camp() {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
   for (let i = 0; i < 6 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
-  ok('a finger walks out by the gate, into a new dive', await state().then((s) => s.area === 'delve-1' && s.dive))
+  await page.waitForFunction(() => husk.mode() === 'playing')
+  ok('a finger walks out by the gate, into a new dive', await state().then((s) => /^delve-\d+$/.test(s.area) && s.dive))
   await page.waitForTimeout(300)
   ok('and no shader is made on the way', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.keyboard.press('Escape')
