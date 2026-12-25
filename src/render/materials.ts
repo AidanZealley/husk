@@ -107,6 +107,18 @@ export function decal(fragment: string, uniforms: Record<string, THREE.IUniform>
   return m
 }
 
+/**
+ * What some decals add to the alpha of whatever they lie on, times their own. The whole number there still says what the thing is, and the
+ * fraction says what lies on it. Effects leave alpha alone, so the pipeline still knows a warning under any of them. Five full warnings on
+ * top of each other stay below the edge of one of the player's own areas.
+ */
+export const MARKS = { warning: 0.02, mine: 0.2 }
+export function marked<M extends THREE.Material>(m: M, as: keyof typeof MARKS): M {
+  m.blendSrcAlpha = THREE.ConstantAlphaFactor
+  m.blendAlpha = MARKS[as]
+  return m
+}
+
 /** Additive shader surface that leaves the outline mask (alpha) untouched. */
 export function additive(fragment: string, uniforms: Record<string, THREE.IUniform> = {}, billboard = false) {
   return new THREE.ShaderMaterial({

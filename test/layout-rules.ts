@@ -61,6 +61,29 @@ export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zone
   const boss = zone.groups.find((g) => g.after !== undefined)
   if (region === 'crypt') assert.ok(boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
   if (region === 'crypt') return assert.ok(!plan.mire)
+  // The hall has a wall for its landmark: four cells facing the camera, three of rock behind, two to either side, and none of the gate's three.
+  const { cols, rows } = plan
+  const rock = (i: number, j: number) => i < 0 || j < 0 || i >= cols || j >= rows || plan.solid[j * cols + i]
+  const exit = cellAt(plan, zone.exits[0].at)
+  const [ei, ej] = [exit % cols, Math.floor(exit / cols)]
+  const gate = rock(ei, ej - 1) && [-1, 0, 1].every((n) => !rock(ei + n, ej) && rock(ei + n, ej - 1)) ? [-1, 0, 1].map((n) => [ei + n, ej - 1]) : [-1, 0, 1].map((n) => [ei - 1, ej + n])
+  const heart = cellAt(plan, crowd.at)
+  const [hi, hj] = [heart % cols, Math.floor(heart / cols)]
+  assert.ok(plan.solid.some((_, c) => {
+    const [i, j] = [c % cols, Math.floor(c / cols)]
+    return [false, true].some((side) => {
+      /** `u` along the wall, `n` out of it. */
+      const at = (u: number, n: number) => (side ? [i + n, j + u] : [i + u, j + n]) as [number, number]
+      const [a, b] = at(1.5, 0)
+      // Nearer than any passage or other place has room for one.
+      if (Math.hypot(a - hi, b - hj) > 12) return false
+      for (let u = -2; u < 6; u++) for (let n = -4; n <= 0; n++) {
+        const [a, b] = at(u, n)
+        if (n < 0 ? !rock(a, b) || gate.some(([x, z]) => x === a && z === b) : u >= 0 && u < 4 && rock(a, b)) return false
+      }
+      return true
+    })
+  }), 'no wall for the landmark of the hall')
   // Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
   const { solid, mire } = plan
   assert.ok(mire!.every((m, c) => !m || !solid[c]))

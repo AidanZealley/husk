@@ -31,7 +31,7 @@ export const REGIONS: Record<RegionId, Region> = {
     name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, cast: [], troves: { set: 'leather', arms: 'wornArms' },
     boss: { name: 'the Doorkeeper', temper: 3 }, after: null,
   },
-  /** Dead machinery that the forest has swallowed. It is drawn in a plain world until its own is finished. */
+  /** Dead machinery that the forest has swallowed. */
   works: {
     name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',

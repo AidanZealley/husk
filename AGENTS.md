@@ -23,7 +23,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - `space.ts` answers what walls block: moving, seeing and finding a way round. Low walls block feet and shots exactly as tall ones do.
 - `src/render/` draws a run and never changes it. Attack warnings are drawn from the same numbers in `foes.ts` that land the hit. They are red (`DANGER`) in every world, so nothing else on the floor or around the hero may glow red.
 - `src/render/grey.ts` draws any drawn area in plain grey. It refills fixed meshes when the area changes, so walking through a door compiles nothing. A wall is drawn low wherever a tall one would hide floor from the camera. `src/app/signs.ts` labels doors and finds.
-- `src/render/kit/` dresses any drawn area as the Crypt, by rules from the drawing. Its README says what owns what. The zone and the dungeon's rooms share it, so going between them compiles nothing. Nothing is placed by coordinates: change a drawing and it comes out dressed. `kinds.ts` says what makes an ossuary or a chapel, and an `Area` may ask for one with `kind`. Every piece goes through `put`, which stops it hiding floor.
+- `src/render/kit/` dresses any drawn area as the Crypt, by rules from the drawing. Its README says what owns what. The zone and the dungeon's rooms share it, so going between them compiles nothing. Nothing is placed by coordinates: change a drawing and it comes out dressed. A region is a theme (`themes.ts`) and a surface (`crypt.ts` for the Crypt), and all of them share `zone.ts`. `kinds.ts` says what makes an ossuary or a chapel, and an `Area` may ask for one with `kind`. Every piece goes through `put`, which stops it hiding floor.
 - `src/app/` holds the page: input, sound, interface, settings, notes.
 - **Regions** (`src/sim/regions.ts`) are one table: what each is called and drawn in, what multiplies its enemies, the gear found there, its boss and what opens it. `Dive.region` says which one a dive is in, and `enter` puts its multipliers on the run (`run.harder`). `profile.open` holds which are open, and only `beaten` adds to it, once a region's way home opens. `src/profile/ready.ts` alone says how ready someone is for a boss, for the gate, the bag and the sign before its hall. The model is in `docs/upgrades.md`.
 - A new character has a sword, a gun and nothing on. A bare place shows as `bare` in a look (`src/render/gear/bare.ts`) and `helm/bare` among items, which is never owned. The first piece kept for a place is put on by itself.
@@ -52,6 +52,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Combat
 
 - **Mashing has to lose.** Once an attack shows red only a slam, a signature, a blast or a burst stops it (`STOPS` in `harm.ts`). Any other blow still hurts, but its target carries on. So every fight asks for a dodge or a well-timed slam or signature. The slider `flinch` at 1 brings back the old way.
+- **Health given back is worth the same number of blows** in any armour and any region (`restore` in `harm.ts`), or armour would count twice and mashing would be safe again. Everything that heals goes through it.
 - Ordinary enemies rarely leave health (`healthDrops`). Brutes and elites always do, and so does one attack in four that is stopped.
 - **A bloat has no health.** It is cold, heating or lit. `smoulder` in `horde.ts` is the only writer of `heat`: it rises while a hero is near and falls when they leave. A shot or another blast lights it at once, a blade only knocks it about, and nothing puts it out once lit.
 - **A choir gives its whole song to one great enemy** (`isGreat`) if there is one near, and nothing harms that one until the choir is dead or stunned. It keeps the great one between itself and the hero. With nobody great near it sings to three others, who take half the harm. Who is protected is always worked out from `holds`, never stored.
@@ -69,6 +70,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
 - `sight.ts` draws where a controller aims: a lance for guns, the same lance bent into an arc for mortars. The landing spot comes from `landing()` in `step.ts`, which drops the shell too.
 - What must read first is the hero and attack warnings, then living enemies, then deaths. Judge effects from several busy fights in all three worlds, not from one enemy alone. Death effects ask `Stage.room()` how big they may be.
+- A warning is `marked` in `materials.ts`: it adds a trace to alpha, so the pipeline knows its fill under any light or effect and keeps it one red (`WARNING` in `pipeline.ts`). Anything else drawn over warnings that must keep its own colour is `marked` as `mine`.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
 ## Gear

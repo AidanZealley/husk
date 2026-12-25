@@ -1,29 +1,36 @@
 import * as THREE from 'three'
+import { CELL } from '../../sim/area.ts'
 import { type Survey, SKIRT } from './survey.ts'
 import { rng } from '../view.ts'
 
 /**
  * What a piece is drawn with. `wall` is upright and only has the three sides the camera sees, `stone` may be turned any way,
- * `slab` lies on the floor and `glow` is a small light.
+ * `slab` lies on the floor and `glow` is a small light. A region where things grow has three more: `round` is a drum that may be turned any
+ * way, `leaf` a clump of leaves and `blade` a patch of grass, which people walk through.
  */
-export const LAYERS = ['wall', 'stone', 'slab', 'glow'] as const
+export const LAYERS = ['wall', 'stone', 'slab', 'glow', 'round', 'leaf', 'blade'] as const
 export type Layer = (typeof LAYERS)[number]
 export type Piece = { layer: Layer; at: THREE.Matrix4; color: THREE.Color }
 /** Light that is not a solid thing. `power` scales a flame, and how strongly it lights what is around it. */
 export type Fire = { x: number; y: number; z: number; size: number; color: string; power: number; great?: true }
 /** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run. */
 export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } }
+/** Daylight coming down through leaves onto a point, `w` wide on the screen. */
+export type Shaft = { x: number; z: number; w: number; h: number; power: number }
 export type Turn = [number, number, number]
 
 const [E, Q, P, V] = [new THREE.Euler(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()]
 /** No slab is higher than this, so it can be walked over. */
 export const FLAT = 0.09
+/** What lies on floor instead of standing on wall, and the highest it may reach. Grass hides no more than a boot. */
+export const LYING: Partial<Record<Layer, number>> = { slab: FLAT, blade: 0.45 }
 
 /** Collects pieces. The only way to place one, so everything in the world keeps the rules in the README. */
 export class Kit {
   readonly pieces: Piece[] = []
   readonly fires: Fire[] = []
   readonly beams: Beam[] = []
+  readonly shafts: Shaft[] = []
   /** How deep water stands in each cell of the drawing, up to 255. */
   readonly wet: Uint8Array
   /** Names of parts that lost something because it would have hidden floor or stood on it. */
@@ -43,18 +50,21 @@ export class Kit {
   put(layer: Layer, x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], vary = 0.28): boolean {
     Q.setFromEuler(E.set(turn[0], turn[1], turn[2], 'YXZ'))
     const upright = !turn[0] && !turn[2]
+    const lying = LYING[layer]
     let least = Infinity
     let [over, top] = [false, -Infinity]
-    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of upright ? [1] : [-1, 1]) {
+    // Looked at in enough places that no floor fits between them.
+    const across = layer === 'leaf' && w > CELL ? [-1, -0.7, -0.35, 0, 0.35, 0.7, 1] : [-1, 0, 1]
+    for (const a of across) for (const b of across) for (const c of upright ? [1] : [-1, 1]) {
       V.set((a * w) / 2, (c * h) / 2, (b * d) / 2).applyQuaternion(Q)
       const [px, py, pz] = [V.x + x, V.y + y, V.z + z]
       top = Math.max(top, py)
       // Upright boxes are measured at their top, and tilted ones all over.
-      if (layer !== 'slab') least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py))
-      if (layer !== 'slab') over ||= this.overFloor(px, pz)
+      if (!lying) least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py))
+      if (!lying) over ||= this.overFloor(px, pz)
     }
-    let fits = layer === 'slab' ? top <= FLAT : !over
-    if (fits && layer !== 'slab') {
+    let fits = lying ? top <= lying : !over
+    if (fits && !lying) {
       if (!upright) fits = least >= 0
       else if (top > least) {
         const cut = h - (top - least)
@@ -82,4 +92,5 @@ export class Kit {
   }
   fire(f: Fire) { this.fires.push(f) }
   beam(b: Beam) { this.beams.push(b) }
+  shaft(s: Shaft) { this.shafts.push(s) }
 }

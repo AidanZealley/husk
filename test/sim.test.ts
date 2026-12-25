@@ -3,9 +3,10 @@ import { test } from 'node:test'
 import { arena as hall, type Hall, type Roster } from '../src/sim/area.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES, specOf } from '../src/sim/foes.ts'
-import { hurtFoe, STUCK_HARM } from '../src/sim/harm.ts'
+import { hurtFoe, hurtHero, restore, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type Blow, type CommonKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
+import { REGIONS } from '../src/sim/regions.ts'
 import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type GunId, GUNS, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
@@ -363,4 +364,19 @@ test('however many a swing hits and kills, it holds the hero for one short beat'
     }
     assert.ok(run.kills > 0 && held > 0 && held < tune.hitstop + 2 * STEP, `${weapon} blow ${n + 1} held for ${held.toFixed(2)} s`)
   }
+})
+
+test('health given back is worth the same number of blows in any armour and any region', () => {
+  const blows = (taken: number, region: 'crypt' | 'works') => {
+    const run = duel('husk')
+    const [h] = run.heroes
+    run.harder = REGIONS[region].foes
+    h.strength = { ...h.strength, taken }
+    hurtHero(run, h, { x: 0, z: 0 }, 10, tune)
+    const lost = tune.health - h.hp
+    h.hp = 10
+    restore(run, h, 5, tune)
+    return (h.hp - 10) / lost
+  }
+  for (const region of ['crypt', 'works'] as const) for (const taken of [0.5, 0.25]) assert.ok(Math.abs(blows(taken, region) - blows(1, 'crypt')) < 1e-9, `${region} ${taken}`)
 })

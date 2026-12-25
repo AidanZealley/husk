@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Hero } from '../../sim/run'
 import { between, GATHER, powerAt, type Signature, signatureOf } from '../../sim/weapons'
-import { decal } from '../materials'
+import { decal, marked } from '../materials'
 import { UNREFLECTED } from '../pipeline'
 import { FINISH } from '../sight'
 
@@ -56,6 +56,8 @@ export class Reach {
       hue: { value: new THREE.Color() }, wide: { value: new THREE.Vector2(1, 1) }, now: { value: 1 }, all: { value: 1 }, round_: { value: 0 }, beat: { value: -1 }, kind: { value: 0 },
     }))
     const { mesh } = this
+    // It lies over warnings, and keeps its own colour there.
+    marked(mesh.material, 'mine')
     // Over everything, because the moment it matters is the moment they stand in a crowd.
     mesh.material.depthTest = false
     mesh.renderOrder = 2

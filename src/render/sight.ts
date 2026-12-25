@@ -4,7 +4,7 @@ import type { Vec } from '../sim/math'
 import type { Hero, Run } from '../sim/run'
 import { landing } from '../sim/step'
 import { GUNS } from '../sim/weapons'
-import { decal } from './materials'
+import { decal, marked } from './materials'
 import { UNREFLECTED } from './pipeline'
 import { mix } from './rig'
 import { astray, lobHeight } from './flights'
@@ -32,7 +32,8 @@ export class Sight {
   constructor(c: THREE.IUniform<THREE.Color>) {
     // Drawn over grass and crowds alike, because aim matters most when it is busy, and left out of reflections.
     const add = (g: THREE.BufferGeometry, fragment: string) => {
-      const m = new THREE.Mesh(g, decal(`uniform vec3 c; void main(){ ${fragment} ${FINISH} }`, { c }))
+      // It lies over warnings, and keeps its own colour there.
+      const m = new THREE.Mesh(g, marked(decal(`uniform vec3 c; void main(){ ${fragment} ${FINISH} }`, { c }), 'mine'))
       m.material.depthTest = false
       m.frustumCulled = false
       m.renderOrder = 2

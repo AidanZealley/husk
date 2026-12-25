@@ -568,8 +568,10 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   }
 
   // The hall: its crowd in the middle, the way out in a wall that faces the camera, as far in as can be, and its keeper before that.
+  // In open country a great thing stands against another wall, so the way out only goes where it leaves one for that.
   marks.set(heart, 't')
-  const gate = gates(cells('K'), W, wall, 2).sort((a, b) => steps[b.at] - Math.abs(b.off(heart)) * 2 - steps[a.at] + Math.abs(a.off(heart)) * 2)[0]
+  const backs = chart.open && monuments(cells('K'), W, wall)
+  const gate = gates(cells('K'), W, wall, 2).filter(({ behind }) => !backs || backs.some((rock) => !behind.some((c) => rock.includes(c)))).sort((a, b) => steps[b.at] - Math.abs(b.off(heart)) * 2 - steps[a.at] + Math.abs(a.off(heart)) * 2)[0]
   if (!gate) return null
   marks.set(gate.at, 'X')
   const keeper = gate.at + gate.out * 3
@@ -678,6 +680,8 @@ export function* flaws(area: Area, { room, way: length }: Land = LANDS.crypt): G
   if (plan.mire) {
     const dry = from(area.start, (c) => solid[c] || plan.mire![c])
     if ([exit, ...groups, { at: pit! }, ...finds].some(({ at: p }) => dry[at(p)] < 0)) yield 'a way through mire alone'
+    const pools = floor.filter((c) => plan.mire![c]).map((c) => middle(plan, c))
+    if (groups.filter((g) => pools.some((p) => dist(p, g.at) < 12)).length <= groups.length / 2) yield 'hardly any mire'
   }
 }
 
@@ -755,6 +759,17 @@ const apart = (a: number, b: number) => Math.max(Math.abs((a % W) - (b % W)), Ma
 function gates(cells: number[], cols: number, wall: (c: number) => boolean, wide: number) {
   return cells.flatMap((at) => ([[1, cols], [cols, 1]] as const).flatMap(([out, along]) => {
     for (let n = -wide; n <= wide; n++) if (wall(at + n * along) || !wall(at + n * along - out) || !wall(at + n * along - 2 * out)) return []
-    return [{ at, out, off: (to: number) => (along === 1 ? (at % cols) - (to % cols) : Math.floor(at / cols) - Math.floor(to / cols)) }]
+    return [{ at, out, behind: [-1, 0, 1].map((n) => at + n * along - out), off: (to: number) => (along === 1 ? (at % cols) - (to % cols) : Math.floor(at / cols) - Math.floor(to / cols)) }]
+  }))
+}
+/**
+ * The rock of every place where something great can stand against a wall and face the camera: four cells of straight wall with floor before
+ * them, two more to either side for what reaches wider, and three behind.
+ */
+function monuments(cells: number[], cols: number, wall: (c: number) => boolean) {
+  return cells.flatMap((at) => ([[1, cols], [cols, 1]] as const).flatMap(([out, along]) => {
+    if ([0, 1, 2, 3].some((n) => wall(at + n * along))) return []
+    const rock = Array.from({ length: 32 }, (_, i) => at + ((i % 8) - 2) * along - (1 + (i >> 3)) * out)
+    return rock.every(wall) ? [rock] : []
   }))
 }

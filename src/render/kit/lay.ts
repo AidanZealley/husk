@@ -1,21 +1,24 @@
 import { type Area, CELL, cellAt } from '../../sim/area.ts'
+import type { Face } from './faces.ts'
 import { light } from './fires.ts'
-import { KINDS, kindsOf } from './kinds.ts'
 import { Kit } from './kit.ts'
-import * as part from './parts.ts'
 import { type Chamber, survey } from './survey.ts'
+import { kindsOf } from './theme.ts'
+import { themeOf } from './themes.ts'
 
 type Out = 'x' | 'z'
 
 /** Every piece of scenery in an area, by rules alone, so any drawing comes out dressed. The same area always gives the same pieces. */
 export function lay(area: Area): Kit {
-  const land = survey(area)
+  const theme = themeOf(area)
+  const land = survey(area, theme.place)
   const { floor, middle, near, onWay, trodden, trail, piers, owner, chambers } = land
   const { cols, rows, solid } = land.plan
   const kit = new Kit(land, 7)
-  const kinds = kindsOf(chambers, area.kind)
-  const style = (cell: number) => KINDS[kinds.get(owner[cell] ?? chambers[0])!]
-  const face = (cell: number, out: Out): part.Face => { const { x, z } = middle(cell); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
+  const { parts: part, kinds: styles } = theme
+  const kinds = kindsOf(chambers, theme, area.kind)
+  const style = (cell: number) => styles[kinds.get(owner[cell] ?? chambers[0])!]!
+  const face = (cell: number, out: Out): Face => { const { x, z } = middle(cell); return out === 'x' ? { x: x + CELL / 2, z, out } : { x, z: z + CELL / 2, out } }
   /** One step along a wall that faces this way, and one step out of it. */
   const along = (out: Out) => (out === 'x' ? cols : 1)
   const front = (out: Out) => (out === 'x' ? 1 : cols)
@@ -59,7 +62,13 @@ export function lay(area: Area): Kit {
     if (f) part.shrine(kit, f)
   })
   /** The clearest stretch of wall in a chamber: near its middle, and in view of whoever comes through. */
-  const stretch = (c: Chamber, n: number) => {
+  const stretch = (c: Chamber, n: number, broad = false) => {
+    /** How much of the ground behind a stretch, and beside it, is rock. */
+    const rock = (from: number, out: Out) => {
+      let [solids, all] = [0, 0]
+      for (let k = -2; k < n + 2; k++) for (let r = 0; r < 4; r++) { all++; if (solid[from + k * along(out) - r * front(out)] !== false) solids++ }
+      return solids / all
+    }
     const heart = middle(c.heart)
     const walked = c.cells.filter((cell) => trodden.has(cell)).map(middle)
     let best: { from: number; out: Out; worth: number } | undefined
@@ -67,14 +76,14 @@ export function lay(area: Area): Kit {
       const from = cell - front(out)
       if (!clear(from, n, out)) continue
       const f = middle(from + Math.floor(n / 2) * along(out))
-      const worth = -Math.hypot(f.x - heart.x, f.z - heart.z) * 0.5 - Math.min(...walked.map((w) => Math.hypot(w.x - f.x, w.z - f.z)))
+      const worth = -Math.hypot(f.x - heart.x, f.z - heart.z) * 0.5 - Math.min(...walked.map((w) => Math.hypot(w.x - f.x, w.z - f.z))) + (broad ? rock(from, out) * 60 : 0)
       if (!best || worth > best.worth) best = { from, out, worth }
     }
     return best && take(best.from, n, best.out)
   }
   for (const [c, kind] of kinds) {
-    const { landmark, ring } = KINDS[kind]
-    const f = landmark && stretch(c, landmark.wide)
+    const { landmark, ring } = styles[kind]!
+    const f = landmark && stretch(c, landmark.wide, landmark.broad)
     if (f) landmark!.build(kit, f)
     if (ring) { const { x, z } = middle(c.heart); part.ring(kit, x, z, ring) }
   }
@@ -95,8 +104,9 @@ export function lay(area: Area): Kit {
     const [i, j] = [cell % cols, Math.floor(cell / cols)]
     if (!wall) {
       const { tones, kept, litter, wet } = style(cell)
-      kit.wet[cell] = wet * 255
-      if (taken.has(cell)) return
+      const mire = land.plan.mire?.[cell]
+      kit.wet[cell] = mire ? 255 : wet * 255
+      if (taken.has(cell) || mire) return
       part.ground(kit, x, z, (near(cell, trail, 1) ? 1 : near(cell, trodden, 2) ? 0.85 : 0.6) * kept, tones)
       litter?.(kit, x, z)
       return
@@ -104,7 +114,12 @@ export function lay(area: Area): Kit {
     if (taken.has(cell) || block.has(cell)) return
     let edge = false
     for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) edge ||= floor(i + a, j + b)
-    if (!edge) return
+    if (!edge) {
+      const by = theme.beyond?.cells ?? 0
+      for (let b = -by; b <= by && !edge; b++) for (let a = -by; a <= by && !edge; a++) edge = floor(i + a, j + b)
+      if (edge) theme.beyond!.build(kit, x, z)
+      return
+    }
 
     const outs = (['x', 'z'] as const).filter((o) => (o === 'x' ? floor(i + 1, j) : floor(i, j + 1)))
     if (!outs.length) {
@@ -131,7 +146,7 @@ export function lay(area: Area): Kit {
       if (bay) own.bay(kit, f, height, odd, lively)
       else part.wall(kit, f, height, odd)
       // Its amber beside something with a light of its own would only muddy both.
-      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * along(out))) && !(bay && own.bay !== KINDS.hall.bay)) part.vein(kit, f, lively)
+      if (![-2, -1, 1, 2].some((s) => taken.has(cell + s * along(out))) && !(bay && own.bay !== styles.hall.bay)) part.vein(kit, f, lively)
       if (n % 4 === 0) part.buttress(kit, f, height + 0.3)
       else if (!bay && kit.random() < 0.4) part.rubble(kit, f)
       if (near(cell, trail, 3) && kit.random() < 0.6) part.candles(kit, f.x + (out === 'x' ? 0.12 : 0), f.z + (out === 'z' ? 0.12 : 0), 3, 0, 0.2)

@@ -31,7 +31,8 @@ What must hold, and is held by `flaws` and `test/layout-rules.ts`:
 
 1. There is always a dry way from the start to every camp, find, way down and way out.
 2. The hall at the end has 10 m of bare floor in its middle, with neither stone nor mire.
-3. Everything the Crypt's zones must keep, apart from the size.
+3. That hall has a wall for its landmark, clear of the gate: four cells facing the camera, with rock three deep behind and two cells to either side. The way out is only put where it leaves one, and each side of the hall is ten cells long or more, because the two often have to share it.
+4. Everything the Crypt's zones must keep, apart from the size.
 
 ## A place for a boss
 
@@ -42,3 +43,9 @@ The hall at the end is already built for one. Give the region's marks a `J` grou
 How much harder its enemies are than the Crypt's is one line in `regions.ts`, and what gear is worth is in `docs/upgrades.md`. The two are set so that whoever arrives in Leather tempered to 4 is about where a new character was in the Crypt, and the line-ups are then a little harder. `pnpm survive 48 works` says how that comes out, as the share who beat the whole zone, the last fight too.
 
 Who is in the camps is the Crypt's enemies for now. What creatures of its own have to do in their place is in `docs/layouts.md`, "For whoever gives the Works creatures of its own".
+
+## How it looks
+
+Machines that a forest has swallowed, lit by sun through leaves and by straw-coloured fires, so that it is never taken for the Crypt's amber and violet. Each part has one great thing in it: the stag at the end, a water wheel, a tree grown through a tank, a glasshouse, a hunters' rack, boilers, a sluice. The code is `src/render/kit/works*.ts`, and its README says what a region may ask for.
+
+It was chosen from three sketches. The **Cold Foundry**, blue iron and frost with pale fires, was chosen too, for the third region. Its sketch is kept in `tools/region2/foundry.js` until then.

@@ -1,6 +1,7 @@
 import { canHit, guarding, heldBy, isBoss, isGreat, isLit, isWarded, specOf } from './foes.ts'
 import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
+import { FIRST_REGION, REGIONS } from './regions.ts'
 import { toward } from './space.ts'
 import type { Tune } from './tune.ts'
 import { WEAPONS } from './weapons.ts'
@@ -23,6 +24,14 @@ export function letDrop(run: Run, h: Hero) {
 }
 
 /** `throws` is how fast it sends them flying, whatever they were doing. */
+/**
+ * Gives a hero health back, as much as would undo so much harm to someone with nothing on in the first region. So it is always worth the same number
+ * of blows, however good the armour and wherever they are, and armour does not count twice.
+ */
+export function restore(run: Run, h: Hero, health: number, tune: Tune) {
+  h.hp = Math.min(tune.health, h.hp + health * h.strength.taken * (run.harder.damage / REGIONS[FIRST_REGION].foes.damage))
+}
+
 export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune, { throws = 0 } = {}) {
   if (h.safe > 0 || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
