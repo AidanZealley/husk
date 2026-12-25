@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
-import { ATTACKS, BORROWED, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
+import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
 import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
 import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
@@ -83,9 +83,7 @@ test('every weapon sounds its own way whether it misses or lands', () => {
 test('every attack warns in a voice of its own, and is over before the blow lands', () => {
   const times = [...Object.entries(FOES), ...Object.entries(BLOWN).map(([id, spec]) => [`doorkeeper-${id}`, spec] as const)].map(([by, { windup }]) => [by, windup * defaultTune().warning])
   const lands: Record<string, number> = Object.fromEntries(times)
-  // What the Doorkeeper has no sounds for yet borrows them, and those have to fit too.
-  const lent = Object.keys(BORROWED).map((id) => `doorkeeper-${id}`)
-  assert.deepEqual([...Object.keys(ATTACKS), ...lent].sort(), Object.keys(lands).sort())
+  assert.deepEqual(Object.keys(ATTACKS).sort(), Object.keys(lands).sort())
   for (const by of Object.keys(ATTACKS)) {
     const [foe, attack] = by.split('-')
     const e = (type: 'windup' | 'strike') => ({ ...at, type, foe, attack }) as unknown as RunEvent
@@ -94,13 +92,17 @@ test('every attack warns in a voice of its own, and is over before the blow land
     // Takes are played up to 3% slower.
     for (const [, length] of tape.takes[`warn-${by}`]) assert.ok(length < lands[by] * 0.97, `${by} warns for ${length} s of ${lands[by]}`)
   }
-  for (const [attack, { warn, strike }] of Object.entries(BORROWED)) {
-    const e = (type: 'windup' | 'strike') => ({ ...at, type, foe: 'doorkeeper', attack }) as unknown as RunEvent
-    assert.deepEqual([layers(e('windup')), layers(e('strike'))], [[warn.id], strike.map(({ id }) => id)])
-    for (const { id } of [warn, ...strike]) assert.ok(id in MIXES, `nothing sounds like ${id}`)
-    for (const [, length] of tape.takes[warn.id]) assert.ok(length / warn.pitch < lands[`doorkeeper-${attack}`] * 0.97, `${attack} warns for ${length / warn.pitch} s of ${lands[`doorkeeper-${attack}`]}`)
+})
+
+test('a shockwave is loudest as it reaches whoever hears it', () => {
+  const crests = tape.takes.roll.map(([, , crest]) => crest)
+  for (const [attack, { shock, reach }] of Object.entries(BLOWN)) if (shock) {
+    const heard = (d: number) => notesOf({ ...at, x: 0, z: 0, type: 'shock', foe: 'doorkeeper', attack } as unknown as RunEvent, { ...fighters[0], x: d, z: 0 }, 'stone')!.find(({ id }) => id === 'roll')!
+    assert.ok(Math.abs(heard(reach + 2).crest! - 2 / shock.speed) < 1e-9)
+    assert.equal(heard(reach - 1).crest, 0, 'it has gone by already')
+    // It builds up for long enough to be heard from the instant it sets off, however far away they are.
+    for (const crest of crests) assert.ok(heard(99).crest! < crest * 0.97, `${attack} rolls for ${heard(99).crest} s`)
   }
-  assert.deepEqual(layers({ ...at, type: 'shock', foe: 'doorkeeper', attack: 'quake' } as unknown as RunEvent), SAID.shock!.map(({ id }) => id))
 })
 
 test('whatever else happens has its layers, and finds and health keep their notes', () => {

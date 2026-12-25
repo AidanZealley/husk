@@ -1,4 +1,4 @@
-import { specOf } from '../../../sim/foes.ts'
+import { ATTACKS as BLOWN, specOf } from '../../../sim/foes.ts'
 import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
@@ -74,24 +74,11 @@ export const MADE_OF: Record<FoeKind, Body> = {
 /** A warning is heard from the instant an attack begins. One that can be shrugged off is quiet, and one that cannot pushes the fight down under it. */
 const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip, lane: 'warning' })
 
-/** What the Doorkeeper does that has no sounds of its own yet: the warning and the blow each borrows. Give one a line in `ATTACKS` and takes on the tape, and delete it here. */
-export const BORROWED = {
-  stomp: { warn: { id: 'warn-bulwark', pitch: 1 }, strike: [{ id: 'hit-stone', pitch: 0.8 }] },
-  sweep: { warn: { id: 'warn-ram', pitch: 1 }, strike: [{ id: 'strike-doorkeeper-charge', pitch: 1.15 }] },
-  shatter: { warn: { id: 'warn-doorkeeper-wedge', pitch: 1 }, strike: [{ id: 'door-land' }, { id: 'boom', pitch: 0.8 }, { id: 'shards', loud: 1.4 }] },
-  stamp: { warn: { id: 'warn-bulwark', pitch: 1.1 }, strike: [{ id: 'hit-stone', pitch: 0.75 }] },
-  cleave: { warn: { id: 'warn-bulwark', pitch: 1 }, strike: [{ id: 'strike-doorkeeper-charge', pitch: 1.3 }] },
-  backhand: { warn: { id: 'warn-husk', pitch: 1 }, strike: [{ id: 'strike-doorkeeper-charge', pitch: 1.4 }] },
-  quake: { warn: { id: 'warn-brute', pitch: 1 }, strike: [{ id: 'door-land', pitch: 1.1 }, { id: 'boom', loud: 0.8, pitch: 0.85 }] },
-  gore: { warn: { id: 'warn-ram', pitch: 1 }, strike: [{ id: 'strike-ram', loud: 1.4 }] },
-} satisfies Partial<Record<AttackId, { warn: Note; strike: Note[] }>>
-const borrowed = (attack?: AttackId) => (attack && attack in BORROWED ? BORROWED[attack as keyof typeof BORROWED] : null)
-
 /**
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
  * instant it lands or lets go: a layer of its own, or a list of others.
  */
-export const ATTACKS: Record<CommonKind | `doorkeeper-${Exclude<AttackId, keyof typeof BORROWED>}`, { warn: Mix; strike: Mix | Note[] }> = {
+export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -103,6 +90,16 @@ export const ATTACKS: Record<CommonKind | `doorkeeper-${Exclude<AttackId, keyof 
   'doorkeeper-knock': { warn: warning(1.3, 1), strike: [{ id: 'door-land' }, { id: 'hit-stone', pitch: 0.8 }] },
   'doorkeeper-charge': { warn: warning(1.3, 1), strike: { gain: 0.65, rank: 3, dip: 0.6 } },
   'doorkeeper-wedge': { warn: warning(1.3, 1), strike: [{ id: 'door-land', pitch: 1.15 }, { id: 'hit-iron', loud: 1.2, pitch: 0.7 }] },
+  'doorkeeper-stomp': { warn: warning(1.35, 1), strike: [{ id: 'hoof' }] },
+  'doorkeeper-sweep': { warn: warning(1.3, 1), strike: { gain: 0.8, rank: 3, dip: 0.5 } },
+  // It breaks, the pieces fall, and it roars with its head thrown back, which `crest` puts on the pose.
+  'doorkeeper-shatter': { warn: warning(1.45, 1), strike: [{ id: 'shatter' }, { id: 'rage', crest: 1 }] },
+  // Without the door: the same hoof harder, and a bare post.
+  'doorkeeper-stamp': { warn: warning(1.35, 1), strike: [{ id: 'hoof', loud: 1.15, pitch: 0.86 }, { id: 'hit-stone', loud: 0.6, pitch: 0.9 }] },
+  'doorkeeper-cleave': { warn: warning(1.3, 1), strike: { gain: 0.75, rank: 3, dip: 0.4 } },
+  'doorkeeper-backhand': { warn: warning(1.3, 1), strike: [{ id: 'strike-doorkeeper-cleave', pitch: 1.14 }] },
+  'doorkeeper-quake': { warn: warning(1.4, 1), strike: { gain: 1.1, rank: 3, dip: 1 } },
+  'doorkeeper-gore': { warn: warning(1.35, 1), strike: { gain: 0.75, rank: 3, dip: 0.6 } },
 }
 /** How an enemy dies, if it leaves more than its material does. Not heard with the blow that did it. */
 const DEATHS: Partial<Record<FoeKind, Note[]>> = {
@@ -135,6 +132,12 @@ const OTHERS: Record<string, Mix> = {
   shards: { gain: 0.45, rank: 1 },
   gore: { gain: 0.5, rank: 2 },
   'door-land': { gain: 1.2, rank: 3, dip: 1 },
+  hoof: { gain: 0.95, rank: 3, dip: 0.8 },
+  shatter: { gain: 2, rank: 3, dip: 1 },
+  rage: { gain: 1.05, rank: 3 },
+  /** A shockwave sets off, and rolls in. What the player times a dash by, so it is kept clear of the fight like a warning. */
+  shock: { gain: 0.7, rank: 3, lane: 'warning', dip: 0.7 },
+  roll: { gain: 0.95, rank: 3, lane: 'warning' },
   'kill-doorkeeper': { gain: 1, rank: 3, dip: 1 },
   felled: { gain: 1.1, rank: 3, dip: 1 },
   loosed: { gain: 0.6, rank: 2 },
@@ -182,8 +185,6 @@ export const SAID: Record<string, Note[]> = {
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
   felled: [{ id: 'felled' }],
   loosed: [{ id: 'loosed' }],
-  // Borrowed too.
-  shock: [{ id: 'step', loud: 1.6, pitch: 0.7 }],
   // The strike has said it already.
   cast: [],
   snap: [{ id: 'snap' }],
@@ -231,7 +232,7 @@ const bladeOf = ({ hero = 0 }: { hero?: number }) => `blade ${hero}`
 const bodyOf = ({ id }: { id?: number }) => (id === undefined ? undefined : `foe ${id}`)
 
 /** The layers an event sets off, by the hero who did it, or null if it is not for these to play. */
-export function notesOf(e: Said, { loadout }: Fighter, floor: Floor): Note[] | null {
+export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note[] | null {
   switch (e.type) {
     case 'swing': {
       const { time, active, ground, blow, leap } = WEAPONS[e.weapon].swings[e.n]
@@ -273,11 +274,16 @@ export function notesOf(e: Said, { loadout }: Fighter, floor: Floor): Note[] | n
     case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
     case 'prime': return [{ id: 'prime', from: e.heat, voice: bodyOf(e) }]
     case 'cool': return [{ id: 'cool', from: 1 - e.heat, voice: bodyOf(e) }]
-    case 'windup': return borrowed(e.attack) ? [borrowed(e.attack)!.warn] : [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
+    case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
     case 'strike': {
-      if (borrowed(e.attack)) return borrowed(e.attack)!.strike
       const { strike } = ATTACKS[attackOf(e)]
       return Array.isArray(strike) ? strike : [{ id: `strike-${attackOf(e)}` }]
+    }
+    // It rolls at a steady pace, so when it reaches whoever listens is known as it sets off, and it is loudest just then. For anyone inside it, it only leaves.
+    case 'shock': {
+      const { reach, shock } = BLOWN[e.attack]
+      const off = Math.min(Math.hypot(e.x - x, e.z - z), shock!.far) - reach
+      return [{ id: 'shock' }, { id: 'roll', crest: Math.max(0, off / shock!.speed), loud: off < 0 ? 0.5 : 1 }]
     }
     // Loose grit lies on the zone's stones.
     case 'tread': return floor === 'earth' ? [{ id: 'tread-grit', loud: 1.3 }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]

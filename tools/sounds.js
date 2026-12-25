@@ -6,7 +6,8 @@ import { ARENAS } from '../src/sim/arenas'
 import { CAMP } from '../src/sim/camp'
 import { DEEP, ZONE } from '../src/sim/places'
 import { makeBot } from '../src/sim/bot'
-import { ATTACKS as BLOWN, FOES } from '../src/sim/foes'
+import { atBoss, beforeBoss, enter, halve } from '../src/sim/dive'
+import { ATTACKS as BLOWN, FOES, isBoss } from '../src/sim/foes'
 import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
@@ -240,6 +241,26 @@ export function crowd(seconds = 40, seed = 5) {
   return { script, seconds }
 }
 
+/** A bot against the Doorkeeper, from just before it breaks its door. It cannot die, so that everything is heard. */
+export function boss(seconds = 40, seed = 3) {
+  const tune = defaultTune()
+  const dive = atBoss('zone', seed, tune)
+  const run = enter(dive, tune, STARTER, beforeBoss(dive))
+  const bot = makeBot(seed, 0.8)
+  const script = []
+  let from = null
+  for (let i = 0; i < 120 * 120 && (from === null || run.time < from + seconds); i++) {
+    halve(run)
+    run.heroes[0].hp = 100
+    for (const f of run.foes) if (isBoss(f) && f.stage === 2) f.hp = Math.max(f.hp, 20)
+    step(run, [bot(run)], tune)
+    if (from === null && run.events.some((e) => e.attack === 'shatter')) from = run.time - 0.1
+    const { x, z, loadout } = run.heroes[0]
+    if (from !== null && run.events.length) script.push({ t: run.time - from, events: run.events, hero: { x, z, loadout } })
+  }
+  return { script: script.filter(({ t }) => t < seconds), seconds }
+}
+
 export async function bake(id) {
   // What each sound holds the page up for, seen from outside: how late a timer that should fire at once is.
   let [last, worst, done] = [performance.now(), 0, false]
@@ -283,9 +304,8 @@ export async function cost(id) {
   return { mean: ms.reduce((a, b) => a + b, 0) / ms.length, p95: ms[Math.floor(ms.length * 0.95)], top: ms.at(-1), load: took / seconds / 10 }
 }
 /** Whether the crowd clips, and whether its warnings can still be heard. */
-export async function clarity(id) {
-  const { script, seconds } = crowd()
-  const isWarning = (e) => e.type === 'windup'
+export async function clarity(id, { script, seconds } = crowd()) {
+  const isWarning = (e) => e.type === 'windup' || e.type === 'shock'
   const some = (keep) => script.map((s) => ({ ...s, events: s.events.filter(keep) }))
   const full = await render(id, script, seconds, { air: AIR })
   // The same fight with only its warnings, and with everything but.
@@ -296,6 +316,7 @@ export async function clarity(id) {
   const { peak, low, body } = measure(both)
   return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
 }
+export const bossClarity = () => clarity('layered', boss())
 
 /** What is heard in a place while nothing happens: the drone, with none of the ambience, as much as there is at first, and all of it. */
 export async function quiet(place, gain) {
@@ -355,8 +376,12 @@ function others(times) {
   const repeat = (gap, make) => Array.from({ length: times }, (_, i) => make(0.05 + i * gap)).flat().map((s) => ({ ...s, hero }))
   const attack = (by) => {
     const [foe, attack] = by.split('-')
-    const lands = (attack ? BLOWN[attack] : FOES[foe]).windup * defaultTune().warning
-    const e = { ...HERE, foe, attack }
+    const { windup, reach, shock } = attack ? BLOWN[attack] : FOES[foe]
+    const lands = windup * defaultTune().warning
+    // Two metres outside the blow, so that a shockwave comes past.
+    const e = shock ? { ...HERE, x: (reach + 2) * K, z: -(reach + 2) * K, foe, attack } : { ...HERE, foe, attack }
+    if (shock) return [{ t: 0.05, events: [{ ...e, type: 'windup' }] }, { t: 0.05 + lands, events: [{ ...e, type: 'strike' }] },
+      ...Array.from({ length: shock.rings }, (_, i) => ({ t: 0.05 + lands + (shock.wait + i * shock.apart) / shock.speed, events: [{ ...e, type: 'shock' }] }))].map((s) => ({ ...s, hero }))
     return repeat(lands + 1.1, (t) => [{ t, events: [{ ...e, type: 'windup' }] }, { t: t + lands, events: [FOES[foe]?.blast ? { ...e, type: 'kill', blow: 'burst', hero: undefined } : { ...e, type: 'strike' }] }])
   }
   const run = (more) => Array.from({ length: times * 4 }, (_, i) => ({ t: 0.05 + i * 0.31, events: [{ ...HERE, x: 0, z: 0, type: 'tread', ...more }], hero }))
@@ -422,11 +447,13 @@ function coming() {
 }
 /** Every combination through the game's own code in one place, each on its own. Three blows of each to listen to, or one to measure. */
 export async function layers(place, blows, only = '') {
-  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2), ...coming()].filter(({ by, what }) => `${by} ${what}`.startsWith(only))
-  const APART = blows === 1 ? 4 : 7
-  const script = list.flatMap(({ script }, i) => script.map((s) => ({ ...s, t: s.t + i * APART })))
-  const { left, right, clipped } = await render('layered', script, list.length * APART, { drone: false, place })
-  return { clipped, all: list.map(({ by, what }, i) => ({ by, what, name: NAMES[by] ?? by, channels: [left, right].map((d) => d.slice(Math.round(i * APART * RATE), Math.round((i + 1) * APART * RATE))) })) }
+  const fights = blows === 1 ? [] : [{ by: 'boss', what: 'fight', ...boss(30) }]
+  let end = 0
+  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2), ...coming(), ...fights].filter(({ by, what }) => `${by} ${what}`.startsWith(only))
+    .map((one) => { const from = end; end += one.seconds ? one.seconds + 2 : blows === 1 ? 5 : 7; return { ...one, from, end } })
+  const script = list.flatMap(({ script, from }) => script.map((s) => ({ ...s, t: s.t + from })))
+  const { left, right, clipped } = await render('layered', script, end, { drone: false, place })
+  return { clipped, all: list.map(({ by, what, from, end }) => ({ by, what, name: NAMES[by] ?? by, channels: [left, right].map((d) => d.slice(Math.round(from * RATE), Math.round(end * RATE))) })) }
 }
 const PARTS = [[0, 80], [80, 250], [250, 600], [600, 1200], [1200, 4000], [4000, 0]]
 export async function layerTable(place) {

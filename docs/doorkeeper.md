@@ -104,7 +104,7 @@ Decided: harm is never held back. Someone who could take the second half of its 
 - **It gives health back once**, an orb as it reaches half its health. It gave three before, and a masher in the best gear lived off them.
 - Its health is the large bar for elites at the top, first and a little bigger. Its name shows as it wakes.
 - **Rams get stuck too.** An ordinary or crowned ram that charges into a wall or a pillar goes into the same `stuck` state, for as long and at the same double harm as the boss. `moveFoes` puts them there in one line for everyone who charges.
-- **Eight of its attacks have no sounds of their own yet**, nor has a shockwave. `BORROWED` in `src/app/combat/layered/table.ts` says what each one borrows.
+- **A shockwave is loudest as it reaches you.** It rolls at a steady pace, so `notesOf` in `src/app/combat/layered/table.ts` works out when from where you stand as it sets off. Its build-up always ends the same way, so a dash can be timed by ear. It is right for whoever stands still, and a dash into it meets it about 0.15 seconds sooner.
 - **The room answers** as the door breaks and as the post is buried: `gustOf(run)` in `src/render/boss/view.ts` says how hard the fires are blown down.
 
 ## Keeping it in view
