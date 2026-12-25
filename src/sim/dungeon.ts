@@ -82,28 +82,28 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
 /** Who can be in each room of the second region's dungeons. Everything else about one is the same as above. */
 const OPEN: Record<Grade, Wave[][][]> = {
   low: [
-    [[{ husk: 14, ram: 5, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 3, ram: 2 }], [{ husk: 12, mite: 20, ram: 3 }, { husk: 14, ram: 5, brute: 2 }]],
-    [[{ husk: 12, brute: 3, acolyte: 4 }, { elite: 'ram', husk: 12, choir: 1, ram: 4 }], [{ husk: 14, bloat: 4, ram: 4 }, { elite: 'bulwark', husk: 12, acolyte: 4, brute: 2 }]],
+    [[{ husk: 14, hound: 5, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 3, ram: 2 }], [{ husk: 12, mite: 20, hound: 4 }, { husk: 14, ram: 5, brute: 2 }]],
+    [[{ husk: 12, brute: 3, acolyte: 4 }, { elite: 'ram', husk: 12, choir: 1, hound: 5 }], [{ husk: 14, bloat: 4, ram: 4 }, { elite: 'hound', husk: 12, hound: 5, brute: 2 }]],
     [
-      [{ husk: 14, ram: 5, brute: 2 }, { husk: 12, ram: 4, acolyte: 4 }, { elite: 'brute', husk: 14, mite: 20, choir: 1, ram: 3 }],
-      [{ husk: 14, bulwark: 4, acolyte: 4 }, { husk: 12, brute: 3, bloat: 3 }, { elite: 'ram', husk: 14, ram: 4, acolyte: 4 }],
+      [{ husk: 14, hound: 7, brute: 2 }, { husk: 12, ram: 4, acolyte: 4 }, { elite: 'brute', husk: 14, mite: 20, choir: 1, ram: 3 }],
+      [{ husk: 14, bulwark: 4, acolyte: 4 }, { husk: 12, brute: 3, bloat: 3 }, { elite: 'ram', husk: 14, hound: 6, acolyte: 4 }],
     ],
   ],
   middle: [
-    [[{ husk: 12, ram: 7, brute: 2 }, { elite: 'ram', husk: 12, acolyte: 5, bulwark: 4 }], [{ husk: 14, mite: 25, bulwark: 4 }, { elite: 'brute', husk: 12, ram: 5, acolyte: 2 }]],
-    [[{ husk: 12, brute: 4, acolyte: 5 }, { elite: 'bulwark', husk: 12, choir: 2, ram: 5 }], [{ husk: 14, ram: 5, choir: 1, acolyte: 3 }, { elite: 'ram', husk: 12, brute: 3, bulwark: 4 }]],
+    [[{ husk: 12, ram: 7, brute: 2 }, { elite: 'hound', husk: 12, hound: 6, bulwark: 4 }], [{ husk: 14, mite: 25, bulwark: 4 }, { elite: 'brute', husk: 12, hound: 7, acolyte: 2 }]],
+    [[{ husk: 12, brute: 4, acolyte: 5 }, { elite: 'bulwark', husk: 12, choir: 2, hound: 7 }], [{ husk: 14, ram: 5, choir: 1, acolyte: 3 }, { elite: 'ram', husk: 12, brute: 3, bulwark: 4 }]],
     [
-      [{ elite: 'ram', husk: 14, brute: 3, acolyte: 4 }, { husk: 12, ram: 7, choir: 2, bloat: 3 }, { elite: 'brute', husk: 14, mite: 25, acolyte: 5, ram: 4 }],
-      [{ elite: 'bulwark', husk: 14, ram: 4, bloat: 4 }, { husk: 12, brute: 4, acolyte: 4 }, { elite: 'ram', husk: 14, ram: 5, choir: 2, acolyte: 3 }],
+      [{ elite: 'ram', husk: 14, brute: 3, acolyte: 4 }, { husk: 12, hound: 9, choir: 1, brute: 1 }, { elite: 'brute', husk: 14, mite: 25, acolyte: 5, ram: 4 }],
+      [{ elite: 'bulwark', husk: 14, ram: 4, bloat: 4 }, { husk: 12, brute: 4, acolyte: 4 }, { elite: 'hound', husk: 14, hound: 8, choir: 1, acolyte: 3 }],
     ],
   ],
   high: [
-    [[{ husk: 12, ram: 7, brute: 3 }, { elite: 'ram', husk: 12, acolyte: 5, bulwark: 5 }], [{ husk: 14, bulwark: 6, brute: 3 }, { elite: 'brute', husk: 12, ram: 7, bloat: 3 }]],
-    [[{ husk: 12, brute: 5, acolyte: 5 }, { elite: 'bulwark', husk: 12, choir: 3, ram: 6 }], [{ husk: 14, ram: 6, choir: 2, bloat: 4 }, { elite: 'ram', husk: 12, brute: 4, acolyte: 5 }]],
-    [[{ husk: 14, mite: 25, ram: 6 }, { elite: 'ram', husk: 14, acolyte: 6, bulwark: 5 }], [{ husk: 14, brute: 5, mite: 20 }, { elite: 'bulwark', husk: 14, ram: 6, bloat: 4 }]],
+    [[{ husk: 12, hound: 9, brute: 3 }, { elite: 'ram', husk: 12, acolyte: 5, bulwark: 5 }], [{ husk: 14, bulwark: 6, brute: 3 }, { elite: 'brute', husk: 12, hound: 9, bloat: 3 }]],
+    [[{ husk: 12, brute: 5, acolyte: 5 }, { elite: 'bulwark', husk: 12, choir: 3, ram: 6 }], [{ husk: 14, ram: 6, choir: 2, bloat: 4 }, { elite: 'hound', husk: 12, hound: 8, brute: 4 }]],
+    [[{ husk: 14, mite: 25, ram: 6 }, { elite: 'ram', husk: 14, acolyte: 6, bulwark: 5 }], [{ husk: 14, brute: 5, mite: 20 }, { elite: 'bulwark', husk: 14, hound: 9, bloat: 4 }]],
     [
-      [{ elite: 'ram', husk: 14, brute: 4, acolyte: 5 }, { husk: 12, ram: 8, choir: 3 }, { elite: ['brute', 'ram'], husk: 12, mite: 20, acolyte: 5 }],
-      [{ elite: 'bulwark', husk: 14, brute: 4, bloat: 5 }, { husk: 12, ram: 6, bulwark: 5 }, { elite: ['ram', 'bulwark'], husk: 14, choir: 2, acolyte: 3 }],
+      [{ elite: 'ram', husk: 14, brute: 4, acolyte: 5 }, { husk: 12, hound: 9, ram: 3, choir: 2 }, { elite: ['brute', 'hound'], husk: 12, hound: 5, acolyte: 5 }],
+      [{ elite: 'bulwark', husk: 14, brute: 4, bloat: 5 }, { husk: 12, ram: 6, bulwark: 5 }, { elite: ['ram', 'hound'], husk: 14, choir: 2, hound: 5 }],
     ],
   ],
 }

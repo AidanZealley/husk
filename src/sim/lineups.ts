@@ -79,35 +79,35 @@ export const LINEUPS: Lines = {
  */
 const OPEN: Lines = {
   'way in': [
-    { name: 'husks', camps: [camp({ husk: 8 }), camp({ husk: 12, ram: 1 }), camp({ husk: 12, acolyte: 3 }, { husk: 10, brute: 1, ram: 1 })] },
-    { name: 'vermin', camps: [camp({ husk: 6, mite: 5 }), camp({ husk: 8, mite: 15 }), camp({ husk: 10, mite: 15, acolyte: 2 }, { husk: 8, mite: 10, brute: 1, ram: 1 })] },
-    { name: 'the outriders', camps: [camp({ husk: 7, acolyte: 1 }), camp({ husk: 10, ram: 2 }), camp({ husk: 12, ram: 2 }, { husk: 10, ram: 2, acolyte: 2 })] },
+    { name: 'husks', camps: [camp({ husk: 8 }), camp({ husk: 9, hound: 2 }), camp({ husk: 12, acolyte: 3 }, { husk: 10, brute: 1, hound: 2 })] },
+    { name: 'vermin', camps: [camp({ husk: 6, mite: 5 }), camp({ husk: 8, mite: 15 }), camp({ husk: 10, mite: 15, acolyte: 2 }, { husk: 8, mite: 10, hound: 4 })] },
+    { name: 'the pack', camps: [camp({ husk: 7, acolyte: 1 }), camp({ husk: 8, hound: 3 }), camp({ husk: 10, hound: 3 }, { husk: 8, hound: 4, ram: 1 })] },
   ],
   'first crowd': [
-    { name: 'a bit of all', camps: [camp({ husk: 18, mite: 10, ram: 1 }), camp({ husk: 16, acolyte: 4, brute: 1 }), camp({ husk: 12, mite: 30, acolyte: 1 }), camp({ husk: 16, bloat: 4, ram: 1 }), camp({ husk: 14, brute: 2, ram: 2 }, { husk: 18, brute: 2, ram: 3, acolyte: 2 })] },
-    { name: 'the herd', camps: [camp({ husk: 16, ram: 3 }), camp({ husk: 14, ram: 3, mite: 10 }), camp({ husk: 14, ram: 2, acolyte: 3 }), camp({ husk: 14, mite: 20, ram: 2 }), camp({ husk: 14, ram: 4, mite: 10 }, { husk: 16, ram: 5, brute: 1, acolyte: 1 })] },
-    { name: 'the swarm', camps: [camp({ husk: 14, mite: 20 }), camp({ husk: 12, mite: 25, ram: 1 }), camp({ husk: 10, mite: 30, acolyte: 2 }), camp({ husk: 12, mite: 25, bloat: 3 }), camp({ husk: 12, mite: 20, brute: 2 }, { husk: 16, mite: 25, brute: 1, ram: 3, bloat: 2 })] },
+    { name: 'a bit of all', camps: [camp({ husk: 18, mite: 10, ram: 1 }), camp({ husk: 14, acolyte: 3, hound: 3 }), camp({ husk: 12, mite: 30, acolyte: 1 }), camp({ husk: 16, bloat: 4, ram: 1 }), camp({ husk: 14, brute: 2, ram: 2 }, { husk: 18, brute: 2, hound: 4, acolyte: 2 })] },
+    { name: 'the herd', camps: [camp({ husk: 16, ram: 3 }), camp({ husk: 14, hound: 4, mite: 10 }), camp({ husk: 14, ram: 2, acolyte: 3 }), camp({ husk: 14, mite: 20, ram: 2 }), camp({ husk: 14, ram: 4, mite: 10 }, { husk: 16, ram: 3, hound: 4, acolyte: 1 })] },
+    { name: 'the swarm', camps: [camp({ husk: 14, mite: 20 }), camp({ husk: 12, mite: 25, ram: 1 }), camp({ husk: 10, mite: 20, hound: 4 }), camp({ husk: 12, mite: 25, bloat: 3 }), camp({ husk: 12, mite: 20, brute: 2 }, { husk: 16, mite: 20, brute: 1, hound: 4, bloat: 2 })] },
   ],
   'two ways': [
-    { name: 'a bit of all', camps: [camp({ husk: 12, acolyte: 3, bulwark: 3 }), camp({ husk: 12, ram: 5 }), camp({ husk: 12, choir: 1, brute: 1, mite: 15, acolyte: 2 }), camp({ husk: 12, brute: 3, acolyte: 3 }, { husk: 14, brute: 2, bulwark: 2, ram: 4, acolyte: 2 })] },
-    { name: 'the stampede', camps: [camp({ husk: 12, ram: 4, acolyte: 1 }), camp({ husk: 14, ram: 4, mite: 10 }), camp({ husk: 14, ram: 3, choir: 1, acolyte: 2 }), camp({ husk: 14, ram: 5, acolyte: 2 }, { husk: 14, ram: 5, brute: 2, acolyte: 2 })] },
-    { name: 'the shield wall', camps: [camp({ husk: 14, bulwark: 3, choir: 1, acolyte: 2 }), camp({ husk: 14, bulwark: 3, ram: 2, bloat: 2 }), camp({ husk: 14, brute: 2, choir: 1, acolyte: 2 }), camp({ husk: 14, bulwark: 4, acolyte: 3 }, { husk: 16, bulwark: 3, ram: 3, choir: 1, acolyte: 3 })] },
+    { name: 'a bit of all', camps: [camp({ husk: 12, acolyte: 3, bulwark: 3 }), camp({ husk: 12, ram: 3, hound: 3 }), camp({ husk: 12, choir: 1, brute: 1, mite: 15, acolyte: 2 }), camp({ husk: 12, brute: 3, acolyte: 3 }, { husk: 14, brute: 2, bulwark: 2, hound: 5, acolyte: 2 })] },
+    { name: 'the hunt', camps: [camp({ husk: 12, hound: 6 }), camp({ husk: 14, ram: 4, mite: 10 }), camp({ husk: 12, hound: 5, brute: 1 }), camp({ husk: 14, ram: 3, hound: 4 }, { husk: 14, hound: 7, brute: 2, acolyte: 3 })] },
+    { name: 'the shield wall', camps: [camp({ husk: 14, bulwark: 3, choir: 1, acolyte: 2 }), camp({ husk: 14, bulwark: 3, hound: 4 }), camp({ husk: 14, brute: 2, choir: 1, acolyte: 2 }), camp({ husk: 14, bulwark: 4, acolyte: 3 }, { husk: 16, bulwark: 3, hound: 4, choir: 1, acolyte: 3 })] },
   ],
   safer: [
-    { name: 'husks', camps: [camp({ husk: 16, ram: 1 }), camp({ husk: 12, mite: 20 }), camp({ husk: 14, acolyte: 3, brute: 1 }, { husk: 16, ram: 3 })] },
-    { name: 'vermin', camps: [camp({ husk: 14, mite: 15 }), camp({ husk: 12, mite: 20, acolyte: 2 }), camp({ husk: 14, mite: 15, brute: 1 }, { husk: 14, mite: 15, acolyte: 3, ram: 1 })] },
-    { name: 'the outriders', camps: [camp({ husk: 14, ram: 2 }), camp({ husk: 14, ram: 1, acolyte: 2 }), camp({ husk: 14, ram: 3 }, { husk: 14, ram: 2, brute: 1, acolyte: 1 })] },
+    { name: 'husks', camps: [camp({ husk: 16, ram: 1 }), camp({ husk: 12, mite: 20 }), camp({ husk: 14, acolyte: 3, brute: 1 }, { husk: 14, hound: 5 })] },
+    { name: 'vermin', camps: [camp({ husk: 14, mite: 15 }), camp({ husk: 12, mite: 20, acolyte: 2 }), camp({ husk: 14, mite: 15, brute: 1 }, { husk: 12, mite: 15, hound: 4 })] },
+    { name: 'the pack', camps: [camp({ husk: 14, hound: 3 }), camp({ husk: 14, ram: 1, acolyte: 2 }), camp({ husk: 12, hound: 5 }, { husk: 12, hound: 4, brute: 1 })] },
   ],
   harder: [
-    { name: 'a bit of all', camps: [camp({ husk: 12, ram: 4, brute: 2 }), camp({ husk: 14, choir: 1, bulwark: 3, acolyte: 2 }), camp({ husk: 12, brute: 3, acolyte: 4 }), camp({ elite: 'ram', husk: 14, acolyte: 4, ram: 3 }, { elite: 'brute', husk: 14, bloat: 3, bulwark: 2, ram: 2 })] },
-    { name: 'the stampede', camps: [camp({ husk: 14, ram: 5 }), camp({ husk: 14, ram: 3, acolyte: 3 }), camp({ husk: 14, ram: 3, brute: 2 }), camp({ elite: 'ram', husk: 14, acolyte: 3, ram: 4 }, { elite: 'ram', husk: 14, ram: 4, brute: 1 })] },
-    { name: 'the choir', camps: [camp({ husk: 14, choir: 1, brute: 2, acolyte: 3 }), camp({ husk: 14, choir: 1, ram: 3, acolyte: 2, bloat: 2 }), camp({ husk: 14, choir: 1, brute: 2, ram: 2 }), camp({ elite: 'bulwark', husk: 14, choir: 1, ram: 3, acolyte: 3 }, { elite: 'brute', husk: 14, choir: 1, ram: 3, bloat: 2 })] },
+    { name: 'a bit of all', camps: [camp({ husk: 12, hound: 4, brute: 2 }), camp({ husk: 14, choir: 1, bulwark: 3, acolyte: 2 }), camp({ husk: 12, brute: 3, acolyte: 4 }), camp({ elite: 'ram', husk: 14, acolyte: 4, hound: 5 }, { elite: 'brute', husk: 14, bloat: 3, bulwark: 2, ram: 2 })] },
+    { name: 'the hunt', camps: [camp({ husk: 14, ram: 3, hound: 4 }), camp({ husk: 14, hound: 6, acolyte: 2 }), camp({ husk: 14, ram: 3, brute: 2 }), camp({ elite: 'hound', husk: 14, hound: 5, acolyte: 3 }, { elite: 'ram', husk: 14, hound: 7, brute: 1 })] },
+    { name: 'the choir', camps: [camp({ husk: 14, choir: 1, brute: 2, acolyte: 3 }), camp({ husk: 14, choir: 1, ram: 1, hound: 4, bloat: 2 }), camp({ husk: 14, choir: 1, brute: 2, ram: 2 }), camp({ elite: 'bulwark', husk: 14, choir: 1, hound: 5, acolyte: 3 }, { elite: 'brute', husk: 14, choir: 1, ram: 3, bloat: 2 })] },
   ],
   // The end of the region until it has a boss: two with crowns at once, in the last wave, with the rest of their crowd.
   doorkeeper: [
-    { name: 'the two bulls', camps: [camp({ husk: 16, mite: 15, ram: 3 }, { husk: 14, acolyte: 4, brute: 2, ram: 2 }, { elite: ['ram', 'ram'], husk: 16, acolyte: 4, ram: 2 })] },
-    { name: 'the hammer and the wall', camps: [camp({ husk: 16, bulwark: 3, acolyte: 2 }, { husk: 14, ram: 4, acolyte: 3 }, { elite: ['brute', 'bulwark'], husk: 14, mite: 20, acolyte: 3 })] },
-    { name: 'the bull and the hammer', camps: [camp({ husk: 16, brute: 2, acolyte: 2 }, { husk: 14, ram: 4, mite: 15 }, { elite: ['ram', 'brute'], husk: 16, acolyte: 3, ram: 2 })] },
+    { name: 'the bull and its hound', camps: [camp({ husk: 16, mite: 15, ram: 3 }, { husk: 14, acolyte: 4, brute: 2, hound: 4 }, { elite: ['ram', 'hound'], husk: 16, acolyte: 3, hound: 4 })] },
+    { name: 'the hammer and the wall', camps: [camp({ husk: 16, bulwark: 3, acolyte: 2 }, { husk: 14, ram: 2, hound: 5, acolyte: 2 }, { elite: ['brute', 'bulwark'], husk: 14, mite: 20, hound: 3 })] },
+    { name: 'the bull and the hammer', camps: [camp({ husk: 16, brute: 2, acolyte: 2 }, { husk: 14, hound: 5, mite: 15 }, { elite: ['ram', 'brute'], husk: 16, acolyte: 3, hound: 3 })] },
   ],
 }
 const LINES: Record<RegionId, Lines> = { crypt: LINEUPS, works: OPEN }

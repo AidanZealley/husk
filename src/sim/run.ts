@@ -67,7 +67,11 @@ export type Hero = Vec & {
   combo: { next: number; t: number }
 }
 
-export type CommonKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
+/** The parts there are to play in a fight, by the names of those who play them in the Crypt. */
+export type Role = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
+/** Who lives in the Overgrown Works. */
+export type WorksKind = 'briarling' | 'owl' | 'bear' | 'wasp' | 'boar' | 'tortoise' | 'toad' | 'doe' | 'hound'
+export type CommonKind = Role | WorksKind
 export type FoeKind = CommonKind | 'doorkeeper'
 /** What a boss can do with its door, how it breaks it, and what it can do after that. Everyone else has one attack, so theirs needs no name. */
 export type AttackId = 'knock' | 'charge' | 'wedge' | 'stomp' | 'sweep' | 'shatter' | 'stamp' | 'cleave' | 'backhand' | 'quake' | 'gore'

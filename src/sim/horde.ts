@@ -1,9 +1,10 @@
 import { type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
+import { canHit, charges, ELITES, faces, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light, restore } from './harm.ts'
-import { dist, random, turn, type Vec } from './math.ts'
-import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
+import { dist, random, turn, type Vec, wrap } from './math.ts'
+import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
+import { playerIn } from './regions.ts'
 import { loose } from './shocks.ts'
 import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
@@ -73,6 +74,22 @@ function shelter(run: Run, c: Foe, from: Vec): Vec | null {
   const ward = run.foes.find((o) => c.holds!.includes(o.id) && isGreat(o))
   const away = ward && toward(from, ward)
   return away ? { x: ward.x + away.x * SHELTER, z: ward.z + away.z * SHELTER } : null
+}
+
+/**
+ * Which way round its hero one of a pack goes, from -1 to 1: away from the others on the ring, and otherwise toward the hero's back. So a pack
+ * spreads out until somebody is behind them, whichever way they turn. It is worked out afresh every step, and nobody remembers a place.
+ */
+function prowl(run: Run, f: Foe, h: Hero) {
+  const at = Math.atan2(f.x - h.x, f.z - h.z)
+  const back = wrap(at - h.facing)
+  let way = Math.sign(back || f.phase) * (1 - Math.abs(back) / Math.PI) * 0.4
+  for (const o of run.foes) if (o !== f && o.quarry === f.quarry && specOf(o).stalks && !asleep(run, o)) {
+    const off = wrap(at - Math.atan2(o.x - h.x, o.z - h.z))
+    way += Math.sign(off || f.id - o.id) * Math.max(0, 1 - Math.abs(off) / 2.2)
+  }
+  // Going to its own left turns it the other way round the hero.
+  return Math.max(-1, Math.min(1, -way * 1.6))
 }
 
 /** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
@@ -152,7 +169,9 @@ export function moveFoes(run: Run, tune: Tune) {
         const to = steer(f, behind ?? h, area, spec.size)
         const seen = sees(area, f, h)
         const ahead = !alive ? 0 : behind ? Math.min(1, dist(f, behind)) : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
-        const side = isBoss(f) ? 0 : Math.sin(run.time * 0.8 + f.phase) * 0.35
+        // Its patience only runs once it is circling, and hardly at all while it is being looked at.
+        if (spec.stalks) f.wait += STEP * (d > spec.range ? 1 : faces(h, f) ? 1 - spec.stalks : 0)
+        const side = isBoss(f) ? 0 : spec.stalks ? (d < hold + 3 ? prowl(run, f, h) : 0) : Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
         if (isBoss(f)) {
@@ -162,7 +181,7 @@ export function moveFoes(run: Run, tune: Tune) {
           if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
         // Nobody can charge out of mire either.
-        } else if (!spec.blast && !(mired && spec.warn === 'lane') && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
+        } else if (!spec.blast && !(mired && charges(spec)) && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }
@@ -188,7 +207,7 @@ export function moveFoes(run: Run, tune: Tune) {
           // The only way into the second stage, and there is none back.
           if (attack === 'shatter') f.stage = 2
           loose(run, f)
-          if (f.kind === 'acolyte') cast(run, f)
+          if (spec.casts) cast(run, f)
         }
         break
       }
@@ -210,6 +229,8 @@ export function moveFoes(run: Run, tune: Tune) {
         }
         break
       case 'stuck':
+        // One that ran into something has its patience to find again.
+        if (spec.stalks) f.wait = spec.rest
         if (t >= f.action.time) f.action = isBoss(f) ? { kind: 'recover', t: 0, attack: f.action.attack } : { kind: 'move', t: 0 }
         break
       case 'dying':
@@ -237,7 +258,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.x += f.vx * STEP
     f.z += f.vz * STEP
     contain(f, spec.size, area)
-    if (f.action.kind === 'strike' && spec.warn === 'lane' && (inMire(area, f) || crashes(area, f, spec.size, f.facing))) {
+    if (f.action.kind === 'strike' && charges(spec) && (inMire(area, f) || crashes(area, f, spec.size, f.facing))) {
       const { attack } = f.action
       f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
       f.vx *= -0.25
@@ -382,8 +403,9 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
   }
 }
 
-/** Brings in one enemy, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
-function spawn(run: Run, kind: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
+/** Brings in whoever plays a part here, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
+function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
+  const kind = playerIn(run.area.world, part)
   const spec = specOf({ kind, elite })
   const full = healthOf({ kind, elite }, tune) * run.harder.health
   const { area } = run

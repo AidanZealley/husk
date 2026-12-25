@@ -183,7 +183,7 @@ export const fade = (run: Run, f: Foe) => slay(run, f, { id: f.id, x: f.x, z: f.
 function slay(run: Run, f: Foe, at: Struck, stop: number, drops: number) {
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
-  if (f.kind === 'brute' || f.elite || random(run) < drops) drop(run, f)
+  if (specOf(f).heals || f.elite || random(run) < drops) drop(run, f)
   emit(run, { type: 'kill', ...at, held: stop * 1.5 })
   for (const o of run.foes)
     if (f.holds?.includes(o.id) && o.hp > 0) {
