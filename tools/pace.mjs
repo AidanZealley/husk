@@ -2,7 +2,7 @@
 // `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
 // `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
-// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it.
+// `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
@@ -12,12 +12,14 @@ import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { atBoss, beforeBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
-import { equipped, newProfile } from '../src/profile/profile.ts'
-import { piecesOf } from '../src/profile/items.ts'
+import { equipped, everything, newProfile } from '../src/profile/profile.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
-import { healthOf, isBoss } from '../src/sim/foes.ts'
+import { ATTACKS, healthOf, isBoss } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { isOver, join, newRun, stands, STEP } from '../src/sim/run.ts'
+import { covers } from '../src/sim/shocks.ts'
+import { steer } from '../src/sim/space.ts'
+import { dist } from '../src/sim/math.ts'
 import { step } from '../src/sim/step.ts'
 import { makePartner } from '../src/sim/partner.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
@@ -252,11 +254,20 @@ function left({ seed, skill, elites }) {
   return tries
 }
 
-/** What someone might own when they get there: nothing found yet, a few dives in, and near the end of the first two sets. */
+/** What someone might own when they get there: nothing found yet, or everything there is, at temper 1 and at temper 5. */
 function gearOf(name) {
-  const p = newProfile()
-  const own = (set, level) => Object.fromEntries([...piecesOf(set), ...(set === 'leather' ? ['weapon/worn', 'gun/old'] : ['weapon/houndstooth', 'gun/scent'])].map((i) => [i, level]))
-  return equipped({ ...p, owned: { new: p.owned, usual: { ...own('leather', 2), ...own('hound', 1) }, good: { ...own('leather', 4), ...own('hound', 3) } }[name] }).strength
+  return equipped({ new: newProfile, 'all 1': () => everything(1), 'all 5': () => everything(5) }[name]()).strength
+}
+
+/** Walks up to the boss and holds the button down. It never dodges, never steps back and never looks for an orb. */
+function mash(run) {
+  const [h] = run.heroes
+  const f = run.foes.find(isBoss)
+  const input = still(f ?? h)
+  if (!f) return { ...input, move: steer(h, run.area.groups[run.groups.findIndex(({ kind }) => kind !== 'clear')]?.at ?? h, run.area, 0.4, Infinity) }
+  if (dist(f, h) < 2.6 + (run.groups[f.group].kind === 'awake' ? 0 : -1)) input.attack = true
+  else input.move = steer(h, f, run.area, 0.4, Infinity)
+  return input
 }
 
 /** One fight with the boss, from the moment it wakes to its end or everyone's. */
@@ -265,11 +276,11 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
   const strength = gearOf(gear)
   const dive = atBoss(place, seed, tune)
   const run = enter(dive, tune, loadout, beforeBoss(dive))
-  const plays = [makeBot(seed, BOTS[bot])]
+  const plays = [bot === 'masher' ? mash : makeBot(seed, BOTS[bot])]
   if (skill !== undefined) { join(run, tune, undefined, { gathers: false }); plays.push(makePartner(seed, () => skill)) }
-  const r = { woke: null, won: false, hits: 0, did: {}, crashes: 0, stuck: 0, open: 0, harm: 0, least: 100, turns: [0, 0], left: 1 }
+  const r = { woke: null, won: false, hits: 0, did: {}, crashes: 0, stuck: 0, open: 0, harm: 0, least: 100, half: null, shocked: 0, chained: 0, turns: [0, 0], left: 1 }
   let hp = null
-  while (!isOver(run) && !r.won && run.time < 600) {
+  while (!isOver(run) && !r.won && run.time < 300) {
     step(run, plays.map((f) => ({ ...f(run), strength })), tune)
     const f = run.foes.find(isBoss)
     if (f && run.groups[f.group].kind === 'awake') r.woke ??= run.time
@@ -278,36 +289,38 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
       r.harm += (hp ?? f.hp) - f.hp
       hp = f.hp
       r.left = f.hp / f.full
+      if (f.stage === 2) r.half ??= run.time - r.woke
       r.turns[f.quarry] += STEP
     }
     for (const e of run.events) {
-      if (['hurt', 'dead', 'down'].includes(e.type)) { r.hits++; const a = f.action.attack; (r.did[a] ??= [0, 0])[1]++ }
+      if (['hurt', 'dead', 'down'].includes(e.type)) { r.hits++; const a = f.action.attack; (r.did[a] ??= [0, 0])[1]++; if (run.shocks.some((s) => run.heroes.some((h) => covers(s, h, 1.2)))) r.shocked++ }
       if (e.type === 'windup') (r.did[e.attack] ??= [0, 0])[0]++
       if (e.type === 'crash') r.crashes++
       if (e.type === 'kill' && isBoss({ kind: e.foe })) { r.won = true; r.time = run.time - r.woke }
     }
     r.least = Math.min(r.least, run.heroes[0].hp)
   }
-  return { ...r, time: r.time ?? run.time - r.woke }
+  return { ...r, end: run.heroes[0].hp, time: r.time ?? run.time - r.woke }
 }
 
+/** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const kinds = [
-    ...['new', 'usual', 'good'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),
-    { gear: 'usual', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'mortar' } },
-    { gear: 'usual', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
-    { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
-  ].flatMap((k) => Object.keys(BOTS).map((bot) => ({ ...k, bot })))
+    ...['new', 'all 1', 'all 5'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),
+    { gear: 'all 1', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'mortar' } },
+    { gear: 'all 1', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
+    { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
+  ].filter((k, i) => !words.includes('quick') || i < 3).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot })))
   const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
-  console.log('gear   place  weapon          bot        wins  time to win  for Aidan  hits taken  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
+  console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
   for (const [row, k] of kinds.entries()) {
     const all = done.filter((r) => r.row === row)
     const won = all.filter((r) => r.won)
     const time = won.length ? mid(won.map((r) => r.time)) : null
     const sum = (f) => all.reduce((n, r) => n + f(r), 0)
-    const attacks = ['knock', 'charge', 'wedge'].map((a) => { const n = sum((r) => r.did[a]?.[0] ?? 0); return `${a} ${(n / runs).toFixed(1)}, ${percent(Array(n).fill(0).map((_, i) => i < sum((r) => r.did[a]?.[1] ?? 0)), Boolean)}` })
+    const attacks = Object.keys(ATTACKS).map((a) => { const n = sum((r) => r.did[a]?.[0] ?? 0); return `${a} ${(n / runs).toFixed(1)}, ${percent(Array(n).fill(0).map((_, i) => i < sum((r) => r.did[a]?.[1] ?? 0)), Boolean)}` })
     console.log([k.gear.padEnd(6), k.place.padEnd(6), `${k.loadout.weapon}/${k.loadout.gun}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
-      String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), ` ${attacks.join('; ')}`].join(' '))
+      (won.length ? clock(mid(won.map((r) => r.half ?? r.time)) * AIDAN) : '-').padStart(13), String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), String(won.length ? Math.round(mid(won.map((r) => r.end))) : '-').padStart(18), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), ` ${attacks.join('; ')}`].join(' '))
   }
 }
 

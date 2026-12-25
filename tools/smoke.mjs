@@ -559,8 +559,20 @@ async function boss() {
     husk.settings.tune = tune
     return [...seen]
   })
-  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['knock', 'charge', 'wedge', 'dying'].every((s) => seen.includes(s)), seen.join())
+  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['shatter', 'dying'].every((s) => seen.includes(s)) && [['knock', 'charge', 'wedge', 'stomp', 'sweep'], ['stamp', 'cleave', 'backhand', 'quake', 'gore']].every((stage) => stage.filter((s) => seen.includes(s)).length > 2), seen.join())
   ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.goto(`${url}?boss=2`)
+  await page.waitForFunction('window.husk?.save()')
+  await page.click('[data-dive=delve]')
+  await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
+  const first = await get(() => {
+    const [h] = husk.run().heroes, f = husk.run().foes[0]
+    Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    const did = []
+    for (let i = 0; i < 40 && f.stage === 1; i++) { husk.advance(24); if (f.action.attack && !did.includes(f.action.attack)) did.push(f.action.attack) }
+    return `${did} ${f.stage} ${f.hp / f.full}`
+  })
+  ok('its second stage has an address of its own, where it breaks its door at once', first === 'shatter 2 0.5', first)
   await context.close()
 }
 

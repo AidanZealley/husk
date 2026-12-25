@@ -9,7 +9,7 @@ import { type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { atBoss, beforeBoss, begin, type Dive, enter, isMortal, mark, onward, placeOf } from '../sim/dive'
+import { atBoss, beforeBoss, begin, type Dive, enter, halve, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { beside, CAMP, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
@@ -99,7 +99,7 @@ function record(e: ProfileEvent) {
 function offer() {
   const { dive, bag: loose } = profile()
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
-  const keeping = !save ? '' : apart ? `${bossFirst ? 'Every dive starts before its boss. ' : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
+  const keeping = !save ? '' : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping, purse(profile()))
 }
 
@@ -306,6 +306,8 @@ const query = new URLSearchParams(location.search)
 const showroom = LEVELS.find((level) => query.get('everything') === String(level))
 /** Straight to the boss, from `?boss`. It is no way to earn anything, so it plays apart from the real save too. */
 const bossFirst = query.has('boss')
+/** And as good as straight to its second stage, from `?boss=2`. */
+const halfway = query.get('boss') === '2'
 const apart = showroom ?? (bossFirst ? 1 : null)
 const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave()).then((s) => {
   save = s
@@ -401,6 +403,7 @@ function advance(steps: number) {
     // As strong as the player, so that finding better gear does not leave them behind.
     if (partner) inputs.push({ ...partner(run), strength })
     step(run, inputs, rules())
+    if (halfway) halve(run)
     stand = false
     events.push(...run.events)
   }

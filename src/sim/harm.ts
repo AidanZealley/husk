@@ -12,14 +12,15 @@ const SAFE_TIME = 0.8
 /** Stops one body for a moment on impact, which is what gives a blow its weight. Everyone else carries on. Whoever is struck stops here, and whoever struck stops in `swing`, once for each swing. */
 export const hold = (o: { held: number }, seconds: number) => { o.held = Math.max(o.held, seconds) }
 
-export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune) {
+/** `throws` is how fast it sends them flying, whatever they were doing. */
+export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune, { throws = 0 } = {}) {
   if (h.safe > 0 || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
   h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
-  if (h.hp <= 0 || h.action.kind !== 'swing' || !WEAPONS[h.loadout.weapon].steady) {
-    h.vx = d.x * 9
-    h.vz = d.z * 9
+  if (throws || h.hp <= 0 || h.action.kind !== 'swing' || !WEAPONS[h.loadout.weapon].steady) {
+    h.vx = d.x * (throws || 9)
+    h.vz = d.z * (throws || 9)
     h.buffer = null
     h.action = h.hp > 0 ? { kind: 'hurt', t: 0 } : fallen(run, h, tune)
   }
@@ -40,7 +41,7 @@ const fallen = (run: Run, h: Hero, tune: Tune): Hero['action'] => run.heroes.som
   : { kind: 'dead', t: 0 }
 
 /** A boss gives health back each time it has lost another of this many parts of its own. */
-const PIECES = 4
+const PIECES = 2
 
 /** Takes health from an enemy. What a hero takes also goes towards saving everyone else who is down. */
 function wound(run: Run, f: Foe, damage: number, hero?: number) {

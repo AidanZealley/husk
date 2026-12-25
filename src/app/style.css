@@ -105,6 +105,8 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #elites b { background: #8f5a2c; box-shadow: none; transition: width .5s .25s }
 #elites .boss { font-size: 36px }
 #elites .boss div { height: 26px }
+/* Where something will change. */
+#elites .boss u { position: absolute; inset: -4px auto -4px calc(50% - 2px); width: 4px; background: #0b0814 }
 @keyframes arrive { from { opacity: 0; transform: translateY(-20px) } }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
