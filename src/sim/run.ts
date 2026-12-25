@@ -101,8 +101,10 @@ export type Foe = Vec & {
   elite?: true
   /** 1 while a boss has its door, and 2 once it has broken it. Only a boss has this. */
   stage?: 1 | 2
-  /** The enemies a choir is singing to. Only a choir has this. */
+  /** The enemies a choir is singing to: one great one, or up to three others. Only a choir has this. */
   holds?: number[]
+  /** How near something that can burst is to being lit, from 0 to 1, and whether it is getting nearer. Only `smoulder` writes it. */
+  heat?: { at: number; rises: boolean }
 }
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
 /** A shockwave on the floor. `x` and `z` are where it started, `from` how far out, and `r` how far its front edge has come. `turned` is where its first gap is. What it is like is with its attack. */
@@ -166,6 +168,12 @@ export type RunEvent = Vec &
     | ({ type: 'kill'; held: number } & Struck)
     /** A blow stopped by a shield, and one that knocked it aside. */
     | ({ type: 'block' | 'break' } & Struck)
+    /** A blow that did nothing, because a choir protects whoever it struck. */
+    | ({ type: 'ward' } & Struck)
+    /** Comes with a `hit` that did not stop the attack it landed in. */
+    | ({ type: 'resist' } & Struck)
+    /** Something that can burst begins to heat up because someone is near, or to cool down because they left. */
+    | { type: 'prime' | 'cool'; id: number; foe: FoeKind; /** How hot it is already. */ heat: number }
     /** A blow that fells a hero leaves them `down` or, with nobody to save them, `dead`. `lost` is when nobody did in time, and `up` is back on their feet. */
     | ({ type: 'dash' | 'empty' | 'heal' | 'down' | 'dead' | 'lost' | 'up' } & Who)
     | { type: 'spark' | 'cast' | 'rise' }
@@ -175,7 +183,7 @@ export type RunEvent = Vec &
     | { type: 'omen' }
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
     /** A boss also says which attack it is, and which way it faces. */
-    | { type: 'windup' | 'strike' | 'crash'; foe: FoeKind; attack?: AttackId; facing?: number }
+    | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number }
     /** A shockwave sets off. */
     | { type: 'shock'; foe: FoeKind; attack: AttackId }
     | { type: 'wave'; n: number }

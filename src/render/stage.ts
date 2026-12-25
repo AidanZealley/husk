@@ -284,6 +284,11 @@ export class Stage {
         if (open) { this.ring(x, z, 2.6, '#ffffff'); this.jolt(0.3) }
         else this.slash(x, z, -e.dz, e.dx, 0.5, '#ffffff')
         this.shove(e.dx, e.dz, open ? 0.3 : -0.08)
+      } else if (e.type === 'ward') {
+        // It slides off, and nothing of the body behind answers.
+        this.crowd.ward(e.id)
+        this.burst(e.x - e.dx * 0.9, 1.1, e.z - e.dz * 0.9, 5, foe.glow, 3.4, -e.dx, -e.dz, 0.06)
+        this.shove(e.dx, e.dz, -0.06)
       } else if (e.type === 'hit' || e.type === 'kill') {
         const kill = e.type === 'kill'
         if (kill) this.deaths++

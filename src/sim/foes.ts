@@ -35,7 +35,7 @@ export type FoeSpec = {
   give: number
   /** Half the angle its shield covers while raised. Zero for none. */
   guard: number
-  /** Damage it does to its own side when it bursts. Zero if it does not. */
+  /** Damage it does to its own side when it bursts. Zero if it does not. Whoever can burst has no health to lose: it is lit, or it is not. */
   blast: number
   /** How many others it can strengthen at once. */
   tether: number
@@ -81,12 +81,12 @@ export const FOES: Record<CommonKind, FoeSpec> = {
     ...HUSK, hp: 8, speed: 2.1, turn: 1.9, size: 0.55, damage: 17, range: 2.8, hold: 2, windup: 0.75, strike: 0.16, recover: 1, rest: 1.1,
     reach: 3.3, arc: 0.4, lunge: 4, give: 0.4, guard: 1.25, cost: 2.5,
   },
-  /** Killing it only lights the fuse, and the blast does not care whose side anyone is on. It flies a long way when hit. */
+  /** Lit by a shot, by another blast, or by whoever stays within its `range` for too long. The blast does not care whose side anyone is on. It flies a long way when hit. */
   bloat: {
-    ...HUSK, hp: 4, speed: 2.4, turn: 6, size: 0.6, damage: 24, range: 2, hold: 0.8, windup: 1.15,
+    ...HUSK, hp: 4, speed: 2.4, turn: 6, size: 0.6, damage: 24, range: 2.7, hold: 0.8, windup: 1.15,
     reach: 3, arc: Math.PI, lunge: 0, give: 1.5, blast: 6, cost: 2,
   },
-  /** Stays back and sings to three others, who hurry, take half the harm and cannot be staggered. Killing it stuns them. Alone, it comes for the hero. */
+  /** Sings to one great enemy, whom nothing can harm, and hides behind it. With none near, to three others, who take half the harm. They hurry and cannot be staggered, and killing it stuns them. Alone, it comes for the hero. */
   choir: {
     ...HUSK, hp: 5, speed: 2.7, turn: 5, size: 0.5, damage: 12, range: 2.6, hold: 6.4, windup: 0.85, strike: 0.14, recover: 1.1, rest: 1.4,
     reach: 2.9, arc: Math.PI, lunge: 0, give: 0.9, tether: 3, cost: 3,
@@ -155,6 +155,13 @@ export const canHit = ({ action }: Foe) => action.kind !== 'rise' && action.kind
 
 /** Whether a choir is singing to this enemy. */
 export const heldBy = (run: Run, f: Foe) => run.foes.some((o) => o.holds?.includes(f.id))
+/** Big enough that a choir gives it the whole song. A song to anyone else is shared, and only halves harm. */
+export const isGreat = (f: Foe) => !!f.elite || specOf(f).cost >= 2.5
+/** Whether nothing can harm it until its choir is dealt with. */
+export const isWarded = (run: Run, f: Foe) => isGreat(f) && heldBy(run, f)
+
+/** Whether it is about to burst and nothing can stop it any more. */
+export const isLit = (f: Foe) => specOf(f).blast > 0 && f.action.kind === 'windup'
 
 /** The strip of floor a charge covers. */
 export const laneOf = (s: FoeSpec) => ({ length: s.lunge * s.strike + s.reach, width: s.size * 2 + 0.5 })

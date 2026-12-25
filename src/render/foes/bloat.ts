@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { box, cyl, part } from '../parts'
+import { mix } from '../rig'
 import { arms, bone, type Design, feet, foot, hands, key, legs, type Limbs, piece, slowIn, slowOut, torso, v, ZERO } from './kit'
 
 /** A furnace with nowhere to vent. Almost a ball, on legs that were never meant for it. */
@@ -22,7 +23,20 @@ export const bloat: Design = {
   loose: 1.1,
   stride: 1.25,
   rest: BLOAT,
-  // This is also its death: once it is out of health, all that is left is the fuse.
+  // Its belly swells against its hands in throbs that come faster and faster. The fuse goes on from here.
+  primed(p, heat, time) {
+    const throb = Math.max(0, Math.sin(time * (7 + heat * 16))) * heat
+    p.aura += heat * 0.3 + throb * 0.16
+    p.heat += heat * 2 + throb * 2.6
+    p.hipY -= heat * 0.08
+    p.lean -= heat * 0.22
+    p.nod += heat * 0.55
+    p.rx = mix(p.rx, -0.66, heat); p.lx = mix(p.lx, 0.66, heat)
+    p.ry = mix(p.ry, 0.86, heat); p.ly = mix(p.ly, 0.86, heat)
+    p.rz = mix(p.rz, 0.66, heat); p.lz = mix(p.lz, 0.66, heat)
+    p.hipX += Math.sin(time * 70) * 0.035 * heat * heat
+  },
+  // This is also its death.
   windup: [
     [0, BLOAT],
     // Something gives way inside, and it knows.

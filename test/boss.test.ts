@@ -56,7 +56,7 @@ test('there is one boss at the end of each dive, and it sleeps until its crowd i
     Object.assign(run.heroes[0], { x: f.x, z: f.z + 3, hp: 1e6 })
     go(run, 0.5)
     assert.equal(run.groups[boss].kind, 'asleep')
-    if (struck) hurtFoe(run, f, { x: 0, z: -1 }, 1, 0, 0, 'cut')
+    if (struck) hurtFoe(run, f, { x: 0, z: -1 }, 1, 0, 0, 'cut', tune)
     else run.groups[run.area.groups[boss].after!] = { kind: 'clear' }
     // What was struck between two steps is gone from the list by the next, so the blow has to come from inside one.
     go(run, 0.2, undefined, () => [still({ aim: f, attack: true })])
@@ -110,7 +110,7 @@ test('the door stops blows from the front until it is overhead or stuck, and bei
   const struck = (action: Foe['action'], from: 1 | -1) => {
     const { run, f } = facing(3, action)
     run.events = []
-    hurtFoe(run, f, { x: 0, z: -from }, 1, 0, 0, 'cut')
+    hurtFoe(run, f, { x: 0, z: -from }, 1, 0, 0, 'cut', tune)
     return [run.events[0].type, f.full - f.hp]
   }
   const stuck: Foe['action'] = { kind: 'stuck', t: 0, time: 1, attack: 'wedge' }
@@ -122,7 +122,7 @@ test('the door stops blows from the front until it is overhead or stuck, and bei
   for (const from of [1, -1] as const) assert.deepEqual(struck(stuck, from), ['hit', STUCK_HARM])
   // Nothing knocks it aside either.
   const { run, f } = facing(3)
-  hurtFoe(run, f, { x: 0, z: -1 }, 3, 20, 0, 'slam')
+  hurtFoe(run, f, { x: 0, z: -1 }, 3, 20, 0, 'slam', tune)
   assert.ok(f.action.kind === 'move' && guarding(f) && Math.abs(f.vz) < 3)
 })
 
@@ -161,13 +161,13 @@ test('beaten, it can neither hurt nor be hurt, and the way out opens once it is 
   const { run, f, h } = facing(2, { kind: 'strike', t: 0, attack: 'knock' })
   h.safe = 0.05
   const exit = run.area.exits[0]
-  hurtFoe(run, f, { x: 0, z: 1 }, 1e4, 0, 0, 'cut')
+  hurtFoe(run, f, { x: 0, z: 1 }, 1e4, 0, 0, 'cut', tune)
   assert.equal(f.action.kind, 'dying')
   go(run, 1.5)
   assert.equal(h.hp, 1e6)
   assert.equal(f.hp, 0)
   assert.ok(!isOpen(run, exit))
-  hurtFoe(run, f, { x: 0, z: 1 }, 5, 0, 0, 'cut')
+  hurtFoe(run, f, { x: 0, z: 1 }, 5, 0, 0, 'cut', tune)
   assert.equal(f.action.kind, 'dying')
   go(run, 0.6)
   assert.equal(bossOf(run), undefined)
@@ -349,7 +349,7 @@ test('no shockwave outlives whoever sent it', () => {
   run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, attack: 'quake', from: 2, r: 3, turned: 0 }]
   go(run, 0.05)
   assert.equal(run.shocks.length, 1)
-  hurtFoe(run, f, { x: 0, z: 1 }, 1e4, 0, 0, 'cut')
+  hurtFoe(run, f, { x: 0, z: 1 }, 1e4, 0, 0, 'cut', tune)
   go(run, 0.05)
   assert.deepEqual(run.shocks, [])
 })

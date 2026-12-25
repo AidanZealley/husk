@@ -31,7 +31,7 @@ Times are in seconds from the start of the warning, before the `warning` slider 
 | Cleave | It comes after you with the post drawn back. A red fan, 4.4 m | 0.86 | 16 | Back or behind it, once it has stopped |
 | Backhand | The same from the other side, at once | 0.66 | 16 | The same again |
 | Quake | It lifts the post in both hands and buries it. A red circle, 2.2 m, then two shockwaves | 1.04 | 23 | Step out, get past the waves, then hit it while the post is stuck |
-| Gore | Head down. A red lane, 13 m | 0.92 | 21 | Step sideways |
+| Gore | Head down. A red lane, 13 m. Often straight after a cleave, for whoever stepped back | 0.92 | 21 | Step sideways |
 
 **Shockwaves** are red rings that roll out across the floor from a blow, 14 damage each. They hurt where they are red and only there. Each has three gaps, marked by the red stopping. Dash through one, or stand in a gap. The first sets off a moment after its blow, so whoever dashed out of the blow can dash again, and the gaps of a second one lie between those of the first.
 
@@ -124,12 +124,12 @@ From `pnpm pace 32 boss`, all with nobody standing up again. A bot is about 1.9 
 
 | | Masher wins | Careless | Middling | Careful | Careful takes | Hits it took |
 | --- | --- | --- | --- | --- | --- | --- |
-| Starting gear | 0% | 0% | 3% | 94% | 1:47 | 3 |
-| Everything at temper 1 | 0% | 0% | 53% | 100% | 1:45 | 3 |
-| Everything at temper 5 | 13% | 50% | 100% | 100% | 1:14 | 2 |
-| Heavy sword and piercing gun, temper 1 | 0% | 28% | 81% | 100% | 1:18 | 2 |
-| Everyday sword and mortar, temper 1 | 0% | 0% | 41% | 100% | 1:57 | 3 |
-| In the rooms, temper 1 | 0% | 0% | 31% | 100% | 1:49 | 3 |
-| Two heroes, temper 1, twice the health | | 66% | 78% | 100% | 1:51 | 10 between them |
+| Starting gear | 0% | 0% | 6% | 94% | 1:45 | 3 |
+| Everything at temper 1 | 0% | 0% | 53% | 100% | 1:44 | 3 |
+| Everything at temper 5 | 3% | 41% | 100% | 100% | 1:20 | 2 |
+| Heavy sword and piercing gun, temper 1 | 0% | 28% | 84% | 100% | 1:22 | 2 |
+| Everyday sword and mortar, temper 1 | 0% | 0% | 50% | 100% | 2:04 | 3 |
+| In the rooms, temper 1 | 0% | 3% | 38% | 97% | 1:46 | 3 |
+| Two heroes, temper 1, twice the health | | 69% | 84% | 100% | 1:52 | 10 between them |
 
 It is stuck for about a seventh of the fight, and that is where a third of the harm is done. The second stage begins about two thirds of the way through.

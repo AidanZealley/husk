@@ -33,6 +33,10 @@ export const TUNING = {
     crowd: [1.4, 0.4, 3],
     /** How many may attack one hero at once. */
     attackers: [5, 1, 8],
+    /** How far into its warning a cut can still stop an attack. At 1 it always can, and at 0 only a slam or a blast does. */
+    flinch: [0, 0, 1],
+    /** The chance that an ordinary enemy leaves health behind. Brutes and elites always do. */
+    healthDrops: [0.02, 0, 0.2],
     /** Multiplies the health of elites. */
     eliteHealth: [1, 0.5, 4],
   },

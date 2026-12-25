@@ -1,5 +1,5 @@
 import { type Exit, isEndless, isOpen } from './area.ts'
-import { ATTACKS, isBoss, middleOf, specOf, threatens } from './foes.ts'
+import { ATTACKS, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, type Shock, stands } from './run.ts'
@@ -136,7 +136,8 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const input = still(live[0] ?? { x: 0, z: 0 })
     const escape = dodge(h, live, input, run.shocks)
     if (escape) return escape
-    const near = live[0]
+    // Nothing harms whoever a choir protects, and no blade harms what bursts, so it only turns to those with nobody else left.
+    const near = live.find((f) => !specOf(f).blast && !isWarded(run, f)) ?? live.find((f) => !isLit(f)) ?? live[0]
     // A friend who is down is saved by doing harm, so it fights on, until it is about to fall itself.
     const fallen = run.heroes.find((o) => o !== h && !stands(o))
     if (fallen && h.hp < FAINT && lastOut(run, h, fallen, live, input)) return input
@@ -149,7 +150,9 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
       return input
     }
     const { cost } = GUNS[h.loadout.gun]
-    const target = h.ammo < cost ? null : (caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
+    // One shot into something that bursts is worth most with others around it, and only from out of its reach.
+    const bomb = live.find((f) => specOf(f).blast && !isLit(f) && dist(f, h) > specOf(f).reach + 0.8 && sees(area, f, h) && live.some((o) => o !== f && dist(o, f) < specOf(f).reach))
+    const target = h.ammo < cost ? null : (bomb ?? caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
     const { swings } = WEAPONS[h.loadout.weapon]
     const next = h.action.kind === 'swing' ? h.action.n + 1 : h.combo.t > 0 ? h.combo.next : 0
     if (dist(near, h) < 2.6 * swings[next % swings.length].reach) input.attack = true

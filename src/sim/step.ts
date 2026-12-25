@@ -294,7 +294,7 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
       const tip = spec.tip && d > tune.reach * spec.reach * TIP ? spec.tip : 1
-      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, h.strength.weapon, hero)
+      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, tune, h.strength.weapon, hero)
     }
     // One short beat for the whole swing, as the blade first bites. However many it goes on to hit or kill, the hero is never held again.
     if (missed && s.hit.length) hold(h, tune.hitstop)
@@ -325,7 +325,7 @@ function moveShots(run: Run, tune: Tune) {
         const gun = GUNS[s.from]
         s.hit?.push(f.id)
         if ((s.hit?.length ?? 0) > gun.pierce) s.life = 0
-        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', shotPower(run, f, s.by), s.by)
+        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', tune, shotPower(run, f, s.by), s.by)
       }
     }
   }
@@ -346,7 +346,7 @@ function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune
   emit(run, { type: 'blast', hero, x: at.x, z: at.z, size: blast })
   for (const f of [...run.foes])
     if (canHit(f) && dist(f, at) < blast + specOf(f).size)
-      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', shotPower(run, f, hero), hero)
+      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', tune, shotPower(run, f, hero), hero)
 }
 
 /** What the gear of whoever fired multiplies a shot at this enemy by. */
