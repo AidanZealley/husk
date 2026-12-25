@@ -33,6 +33,8 @@ export type Say = {
   kit: Kit
   equip: Loadout
   strength: Strength
+  /** Milliseconds their machine takes for a fixed calculation, or 0 if nobody asked. */
+  sums: number
   /** The last truth that arrived. */
   heard: number
   /** What was pressed since then, oldest first. */
@@ -197,7 +199,7 @@ const kit = shape<Kit>({
 const world = shape<World>({
   made: tick, tick, run: truth, over: flag, dive, tune, taken: list(name, 300), inputs: pair(input, input), events: list(pair(tick, event), 4000), early: nil(shape({ tick, by: whole })),
 })
-export const readSay = shape<Say>({ n: num(0, 1e15), bye: flag, build: name, here: flag, kit, equip: loadout, strength, heard: int(-1, 1e9), presses: list(pair(tick, input), PRESSES), world: nil(world) })
+export const readSay = shape<Say>({ n: num(0, 1e15), bye: flag, build: name, here: flag, kit, equip: loadout, strength, sums: num(0, 1e5), heard: int(-1, 1e9), presses: list(pair(tick, input), PRESSES), world: nil(world) })
 
 /** The truth as a run to go on from, or nothing if it is not one of this area. */
 export function revive({ left, ...rest }: Truth, area: Area): Run {

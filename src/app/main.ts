@@ -9,16 +9,19 @@ import { type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { atBoss, beforeBoss, begin, type Dive, enter, halve, isMortal, mark, onward, placeOf } from '../sim/dive'
+import { atBoss, beforeBoss, begin, type Dive, enter, halve, isDive, isMortal, mark, onward, placeOf } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { beside, CAMP, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
 import { areasOf, type DiveId, type Places } from '../sim/places'
-import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
+import { carry, type Hero, type Input, isOver, join, newRun, type Placed, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import type { Loadout } from '../sim/weapons'
 import { ready } from './ahead'
+import { Friend, findIn, invitation, invited, newRoom } from './friend'
+import type { Me } from '../net/session'
+import type { Seat, World } from '../net/wire'
 import { Bag, purse } from './bag'
 import { acousticsOf } from './combat/style'
 import { Controls } from './input'
@@ -47,10 +50,14 @@ const log = new FrameLog()
 const portrait = new Portrait(canvas)
 const signs = new Signs(pipe)
 
+/** Someone on another machine, and the link to them. While they and the player are in a run together, `friend.net` alone steps it. */
+let friend: Friend | null = null
+/** That run, if there is one. */
+const shared = () => (friend?.net.run ? friend.net : null)
 /** Which of the run's heroes the player is. The simulation never asks, so only the page and what it draws know. */
-const ME = 0
-const me = () => run.heroes[ME]
-const marks = new Marks(pipe, ME)
+const seat = (): Seat => shared()?.seat ?? 0
+const me = () => run.heroes[seat()]
+const marks = new Marks(pipe)
 /** What the partner wears. Pale steel, against the browns and reds of what is found. */
 const PARTNER = outfit('warden')
 
@@ -79,8 +86,13 @@ let run: Run
 let bot: ReturnType<typeof makeBot> | null = null
 /** Plays the second hero. While there is one, every run of the dive is made for two. */
 let partner: ReturnType<typeof makePartner> | null = null
-/** The numbers this dive is played by. */
-const rules = () => (partner ? together(settings.tune) : settings.tune)
+/** The numbers this dive is played by. With a friend they are those of whoever leads. */
+const rules = () => {
+  const net = shared()
+  return net && !net.leads(performance.now()) ? net.tune! : partner || friend ? together(settings.tune) : settings.tune
+}
+/** Whether the player is in a run with somebody. */
+const paired = () => run.heroes.length > 1
 
 /** The screen that shows the hero off, if one is open. */
 const showing = () => (mode === 'bag' ? bag : mode === 'trade' ? trade : null)
@@ -124,7 +136,7 @@ async function travel(to: Places | null, heroes: number, arrive: () => void) {
   if (mode === 'loading') return
   setMode('loading')
   if (to) await ready(to)
-  await raiseWorld((to ? areasOf('above', to)[0] : CAMP).world, heroes)
+  await raiseWorld((to ? areasOf('above', to)[0] : CAMP).world, heroes, heroes > 1 ? friend?.seat ?? 0 : 0)
   ui.fade()
   arrive()
 }
@@ -132,13 +144,13 @@ async function travel(to: Places | null, heroes: number, arrive: () => void) {
 function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
   if (id === 'delve' && asked === 'drawn') id = 'zone'
   const to: Places = { id, seed: coming, grade: settings.grade }
-  return travel(to, beside ? 2 : 1, () => plunge(to, beside, botSkill, dare))
+  return travel(to, beside || friend ? 2 : 1, () => plunge(to, beside, botSkill, dare))
 }
 function plunge({ id, seed, grade }: Places, beside: boolean, botSkill?: number, dare = false) {
   coming = nextSeed()
   void foresee()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
-  partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
+  partner = beside && !friend ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, 0) : null
   falls = []
   const next = bossFirst ? atBoss(id, seed, rules()) : begin(id, seed, rules(), grade)
   record({ type: 'begin', dive: next })
@@ -146,18 +158,74 @@ function plunge({ id, seed, grade }: Places, beside: boolean, botSkill?: number,
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
 function delve(next: Dive, from?: Run) {
-  const run = enter(next, rules(), loadout(), [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])])
+  const taken = [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])]
+  const tune = rules()
+  const run = enter(next, tune, loadout(), taken)
   // The partner comes along as they are, but what is found is the player's.
   if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
-  if (partner && from) carry(run, from)
+  if (friend) join(run, tune, loadout())
+  if (run.heroes.length > 1 && from) carry(run, from)
+  friend?.net.open(run, next, tune, taken.map(({ id }) => id))
   play(run, next)
-  setMode('playing')
+  if (friend) under = 'playing'
+  setMode(distracted() ? mode : 'playing')
 }
+/** Whether the player is only looking at something else for a moment, while the run goes on without them. */
+const distracted = () => !!friend && (mode === 'paused' || mode === 'bag')
+/** Goes to where the friend is: into their dive, or on with them into its next area. */
+function follow({ dive: { id, seed, grade } }: World) {
+  const [from, was] = [mode, distracted() ? mode : 'playing']
+  under = 'playing'
+  void travel({ id, seed, grade }, 2, () => {
+    // It went on while the place was made ready.
+    const world = friend?.net.calls(performance.now())
+    if (!world || !friend) return setMode(from)
+    bot = hands === null ? null : makePartner(1, () => hands!, friend.seat, friend.seat ? 0 : 1)
+    partner = null
+    try {
+      if (!isDive(world.dive)) throw new Error('No such dive')
+      friend.net.join(world, placeOf(world.dive))
+    } catch {
+      // Asking again would give the same.
+      unfriend()
+      start('title', 0.95)
+      return ui.busy('Your friend is in a place this game does not know. Both of you, load the page again.')
+    }
+    const mine = profile().dive?.at.seed === world.dive.seed
+    if (!mine) falls = []
+    record({ type: mine ? 'enter' : 'begin', dive: world.dive })
+    play(friend.net.run!, world.dive)
+    setMode(was)
+    panel.hide()
+  })
+}
+/** Takes up a seat at a link. */
+function befriend(room: string, at: Seat) {
+  friend?.leave(myself())
+  friend = new Friend(room, at, () => { if (performance.now() - last > 60) beat(performance.now()) })
+}
+function unfriend() {
+  friend?.leave(myself())
+  friend = null
+  panel.hide()
+}
+/** Whether the friend is there and made the link. The two go down together, and only one of them can say when. */
+const second = () => !!friend?.seat && friend.net.where(performance.now()) !== 'gone'
+/** The player as the other side needs to know them. */
+function myself(): Me {
+  const { look, arms, strength } = gear()
+  return { here: mode === 'playing', kit: { look, arms }, equip: loadout(), strength, sums, read: (run) => (bot ? bot(run) : controls.read(run, run.heroes[seat()], stage.focus, settings)) }
+}
+/** How well a bot plays in the player's place at a friend's, for tools. */
+let hands: number | null = null
+/** How long this machine takes for a fixed calculation. Zero until it is asked for. */
+let sums = 0
 /** Home, where there is no dive in progress. One left half way is given up, and what was found on it is long in the bag. */
 const goHome = () => travel(null, 1, () => {
   record({ type: 'end' })
   bot = partner = null
   falls = []
+  friend?.net.part()
   play(newRun(CAMP, freshSeed(), settings.tune, loadout()), null)
   setMode('playing')
 })
@@ -175,7 +243,7 @@ function talk() {
 function carryOn() {
   const at = profile().dive?.at
   if (!at) return
-  void travel(at, 1, () => {
+  void travel(at, friend ? 2 : 1, () => {
     bot = partner = null
     falls = []
     delve(at)
@@ -193,7 +261,7 @@ function play(next: Run, of: Dive | null) {
 }
 /** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. A dive with a partner is not kept. */
 function keep() {
-  if (dive && !partner && !run.left) record({ type: 'enter', dive: mark(dive, run, settings.tune, ME) })
+  if (dive && !partner && !run.left && profile().dive) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
 }
 /**
  * The hero on show just got better: light, sparks and a sound of its own, since the bag is silent otherwise. Something bought has the bell of a
@@ -204,7 +272,7 @@ function cheer(how: 'forged' | 'bought' | 'exalted') {
   const heard = (type: 'forged' | 'bell') => sound.play([type === 'forged' ? { type, ...at } : { type: 'drop', prize: true, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
   heard(how === 'bought' ? 'bell' : 'forged')
   if (how === 'exalted') return stage.exalt(() => heard('bell'))
-  stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
+  stage.show([{ type: 'find', id: '', item: '', prize: true, hero: seat(), ...at }])
 }
 /** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
 function become(before = false) {
@@ -215,17 +283,21 @@ function become(before = false) {
 function abandon() {
   if (partner && profile().dive) record({ type: 'end' })
 }
-addEventListener('pagehide', () => { keep(); abandon() })
+addEventListener('pagehide', () => { keep(); abandon(); friend?.hush(myself()) })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, friend: !!friend, bot: !!bot })
   record({ type: 'end' })
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
 function leave() {
-  if (isCamp(run.area)) return void descend('delve', false)
-  const next = dive && onward(dive, run, ME)
+  if (isCamp(run.area)) {
+    if (!second()) return void descend('delve', false)
+    play(newRun(CAMP, freshSeed(), settings.tune, loadout()), null)
+    return ui.banner('Your friend starts the next dive')
+  }
+  const next = dive && onward(dive, run, seat())
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
     if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
@@ -249,12 +321,12 @@ function haul() {
 }
 const sum = () => ({ ...total(), falls: falls.length, found: haul().gear.map(loot), stuff: haul().stuff })
 /** Falling in the open only costs a walk for now, so that a whole dive can be tried out. */
-const canStand = () => !!dive && !partner && !isMortal(dive)
+const canStand = () => !!dive && !paired() && !isMortal(dive)
 function setMode(next: Mode) {
   mode = next
   controls.release()
   if (next !== 'playing') sound.rest()
-  ui.mode(next, run, canStand(), !!partner)
+  ui.mode(next, run, canStand(), paired())
   ui.seed(dive)
 }
 
@@ -269,24 +341,24 @@ function openBag(smith = false) {
 /** Closes the bag or the trader. */
 const closeBag = () => setMode(under)
 
-function openWorld(id: Run['area']['world'], heroes: number, later = false) {
-  if (stage.id === id && stage.heroes === heroes) return false
+function openWorld(id: Run['area']['world'], heroes: number, me: number = seat(), later = false) {
+  if (stage.id === id && stage.heroes === heroes && stage.me === me) return false
   stage.dispose()
-  stage = new Stage(pipe, id, hear, { heroes, me: ME, later })
+  stage = new Stage(pipe, id, hear, { heroes, me, later })
   return true
 }
 /** The same without holding up the page, as long as nothing is drawn until it is done. */
-async function raiseWorld(id: Run['area']['world'], heroes: number) {
-  if (openWorld(id, heroes, true)) await stage.ready()
+async function raiseWorld(id: Run['area']['world'], heroes: number, me: number) {
+  if (openWorld(id, heroes, me, true)) await stage.ready()
 }
 
 const ui: UI = new UI(settings, {
   carryOn: () => { carryOn(); sound.start() },
-  begin: () => { start('playing'); sound.start() },
+  begin: () => { unfriend(); start('playing'); sound.start() },
   descend: (id, beside) => { void descend(id, beside); sound.start() },
   again: () => (dive ? void descend(dive.id, !!partner) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
-  title: () => { abandon(); start('title', 0.95) },
+  title: () => { keep(); abandon(); unfriend(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
   startOver: () => become(),
   bringBack: () => become(true),
@@ -332,6 +404,14 @@ const ui: UI = new UI(settings, {
 const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
 const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
+// Until it has been played across a real distance.
+$('#friend').hidden = !new URLSearchParams(location.search).has('online')
+const panel: ReturnType<typeof invitation> = invitation({
+  sums: () => (sums ||= arithmetic()),
+  make() { const room = newRoom(); befriend(room, 0); return room },
+  dive: () => { void descend('delve', true); sound.start() },
+  join() { const at = invited(); sums ||= arithmetic(); if (at) { befriend(at.room, at.seat); panel.hide() } sound.start() },
+})
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
 const query = new URLSearchParams(location.search)
@@ -357,7 +437,13 @@ const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : ope
   ui.character(!apart && s.keeping === 'saved', s.before)
   offer()
   // The first button could not take focus while it was off.
-  if (mode === 'title') ui.mode(mode, run, canStand(), !!partner)
+  if (mode === 'title') ui.mode(mode, run, canStand(), paired())
+  // Both ends of a link come back to their seats when the page is loaded again, but only a click takes a seat for the first time.
+  const at = invited()
+  if (at && (at.seat === 0 || sessionStorage.getItem('husk.room') === at.room)) {
+    befriend(at.room, at.seat)
+    if (at.seat === 0) panel.made(at.room)
+  } else if (at) panel.come()
   ui.busy(left && !profile().dive ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
 })
 offer()
@@ -406,39 +492,67 @@ let last = performance.now()
 let owed = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
-  const ms = now - last
+  beat(now)
+}
+/** Goes on by however long it has been. With a friend that is for every frame and also without one, since they may be waiting. */
+function beat(now: number) {
+  const ms = Math.max(0, now - last)
   last = now
-  if (away() || mode === 'loading') return
+  meet()
+  const drawn = !away() && mode !== 'loading'
+  if (!drawn && !shared()) return
   const began = performance.now()
-  usePad(now)
-  const dt = Math.min(0.05, ms / 1000)
+  if (drawn) usePad(now)
+  // Time that is not caught up with is lost to both, so with a friend there is more of it.
+  const dt = Math.min(shared() ? 0.25 : 0.05, ms / 1000)
   // Whole steps only, carrying the remainder, so motion stays even at 60 and 120 Hz alike.
   owed += dt / STEP
   const steps = Math.round(owed)
   owed -= steps
   advance(steps)
+  if (!drawn) return
   draw(dt)
-  ui.hud(run, me(), settings.tune)
+  ui.hud(run, me(), rules())
   log.add(ms, performance.now() - began)
 }
 // A new size clears the picture.
 addEventListener('resize', () => { if (away() && mode !== 'loading') draw(0) })
 
 function draw(dt: number) {
-  const { build, tune } = settings
+  const { build } = settings
+  const tune = shared() ? rules() : settings.tune
   const { look, arms } = gear()
-  const kits: Kit[] = [{ look, arms }, PARTNER]
+  const kits: Kit[] = [{ look, arms }, friend?.net.friend ?? PARTNER]
+  if (seat()) kits.reverse()
   const opts = { kits, build, tune }
   const show = showing()
-  if (show) stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole()) })
+  if (show) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole()) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, on)
   marks.draw(run, stage, tune, on)
 }
 
-function advance(steps: number) {
-  if (mode === 'paused' || mode === 'loading' || showing()) return
+/** What there is to do about the friend, every frame: say what is due, go where they are, and take what the two of them found. */
+function meet() {
+  const line = $('#line')
+  const news = friend?.news(sums) ?? ''
+  if (line.textContent !== news) line.textContent = news
+  document.body.classList.toggle('second', second())
+  if (!friend || !save) return
+  void friend.speak(myself())
+  const world = mode === 'loading' ? null : friend.net.calls(performance.now())
+  if (world) follow(world)
+  const { net } = friend
+  if (!net.dive || profile().dive?.at.seed !== net.dive.seed) return
+  const had = new Set(profile().dive!.found.map((f) => f.id))
+  for (const id of net.taken) if (!had.has(id)) {
+    const find = findIn(net.dive, id)
+    if (find) take(find)
+  }
+}
+/** One step after another of a run nobody else has a part in. */
+function alone(steps: number): RunEvent[] {
   const { strength } = gear()
   const equip = loadout()
   const events: RunEvent[] = []
@@ -451,10 +565,18 @@ function advance(steps: number) {
     stand = false
     events.push(...run.events)
   }
-  stage.show(events)
+  return events
+}
+
+function advance(steps: number) {
+  const net = shared()
+  if (mode === 'loading' || (!net && (mode === 'paused' || showing()))) return
+  const now = performance.now()
+  const events = net ? net.advance(steps, now, myself(), together(settings.tune)) : alone(steps)
+  if (!showing() && !away()) stage.show(events)
   if (mode === 'testing') return
   // Felt as well as seen and heard, because the eyes are on the crowd.
-  if (controls.device === 'pad' && events.some((e) => e.type === 'charged' && e.hero === ME)) controls.pad.knock(0.35, 0.9, 110)
+  if (controls.device === 'pad' && events.some((e) => e.type === 'charged' && e.hero === seat())) controls.pad.knock(0.35, 0.9, 110)
   if (mode === 'title') {
     if (lost(2)) start('title', 0.95)
     return
@@ -462,25 +584,38 @@ function advance(steps: number) {
   hear(...events)
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
-    if (e.type === 'find') {
-      const find = isMaterial(e.item) ? { id: e.id, item: e.item, n: e.n ?? 0 } : isItem(e.item) ? { id: e.id, item: e.item, ...(e.temper && { temper: e.temper }) } : null
-      if (!find) continue
-      const got = isHaul(find) ? find : loot(find)
-      record({ type: 'find', find })
-      if (e.prize) ui.won(got)
-      else ui.found(got)
-    }
-    if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === ME) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
-    if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === ME) ui.hurt()
+    // With a friend, what was found is known from the run and not from what is seen of it.
+    if (e.type === 'find' && !net) take(e)
+    if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === seat()) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
+    if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === seat()) ui.hurt()
     if (e.type === 'lost' && !isOver(run)) ui.banner(`${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }
-  if (isOver(run) && events.some((e) => e.type === 'dead' || e.type === 'lost')) {
-    ui.tell('#dead', run, sum())
-    if (dive && !canStand()) finish('fell')
-  }
+  if (!net && isOver(run) && events.some((e) => e.type === 'dead' || e.type === 'lost')) fell()
   if (events.some((e) => e.type === 'clear' || e.type === 'hurt' || e.type === 'dead')) keep()
-  if (mode === 'playing' && lost(1.1)) setMode('dead')
-  if (mode === 'playing' && run.left) leave()
+  if (mode === 'playing' && !net && lost(1.1)) setMode('dead')
+  // A friend may take the player along, or fall, while they are looking at something else.
+  if (net && (mode === 'playing' || distracted()) && isOver(run) && net.over(now) && lost(1.1)) {
+    meet()
+    fell()
+    setMode('dead')
+  }
+  if ((mode === 'playing' || distracted()) && run.left && (!net || net.leads(now) || net.over(now))) {
+    if (net) meet()
+    leave()
+  }
+}
+function fell() {
+  ui.tell('#dead', run, sum())
+  if (dive && !canStand()) finish('fell')
+}
+/** Something was found. */
+function take({ id, item, n = 0, temper, prize }: Pick<Placed, 'id' | 'item' | 'n' | 'temper' | 'prize'>) {
+  const find = isMaterial(item) ? { id, item, n } : isItem(item) ? { id, item, ...(temper && { temper }) } : null
+  if (!find) return
+  const got = isHaul(find) ? find : loot(find)
+  record({ type: 'find', find })
+  if (prize) ui.won(got)
+  else ui.found(got)
 }
 /** Whether it has been over for this long. Whoever died last ended it. */
 const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
@@ -538,4 +673,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, camp: () => opened.then(goHome), talk, advance, arithmetic } })
+Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, camp: () => opened.then(goHome), talk, advance, arithmetic } })

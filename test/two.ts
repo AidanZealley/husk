@@ -33,7 +33,7 @@ export class Page {
     this.frame = frame
     this.net = new Session(seat, 'x')
   }
-  get me(): Me { return { here: this.here && !!this.net.run, kit, equip, strength: NO_GEAR, read: this.play } }
+  get me(): Me { return { here: this.here && !!this.net.run, kit, equip, strength: NO_GEAR, sums: 0, read: this.play } }
 }
 
 /** The arithmetic of another browser, off in the last few digits. Everything `fn` does is done with it. */

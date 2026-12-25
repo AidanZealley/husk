@@ -33,7 +33,7 @@ const SLIDE = 3
 const EASE = 0.88
 
 /** Whoever is at this page, as they are this frame. */
-export type Me = { here: boolean; kit: Kit; equip: Say['equip']; strength: Say['strength']; read(run: Run): Input }
+export type Me = { here: boolean; kit: Kit; equip: Say['equip']; strength: Say['strength']; sums: number; read(run: Run): Input }
 type Slide = Map<string, Vec>
 
 const held = (i: Input): Input => ({ ...i, attack: false, dash: false, rise: false })
@@ -51,6 +51,8 @@ export class Session {
 
   // What was last heard of the other side.
   private other: { say: Say; at: number } | null = null
+  /** Whether they have another build, which cannot be played with. */
+  stranger = false
 
   // While leading.
   private log: World['events'] = []
@@ -90,6 +92,8 @@ export class Session {
   private heard(now: number) { return this.other && now - this.other.at < QUIET ? this.other.say : null }
   /** What they wear, for as long as anything is known of them. */
   get friend(): Kit | null { return this.other?.say.kit ?? null }
+  /** How long their machine takes for a fixed calculation, in milliseconds, or 0. */
+  get sums() { return this.other?.say.sums ?? 0 }
   /** Whether they are at the keys, somewhere else on their page, or not connected. */
   where(now: number): 'here' | 'busy' | 'gone' {
     const say = this.heard(now)
@@ -99,7 +103,8 @@ export class Session {
   leads(now: number) { return this.seat === 0 || !this.heard(now)?.world }
 
   hear(say: Say, now: number) {
-    if (say.build !== this.build) return
+    this.stranger = say.build !== this.build
+    if (this.stranger) return
     if (this.other && say.n <= this.other.say.n && now - this.other.at < QUIET) return
     if (say.bye) { if (this.other) this.other.at = -Infinity; return }
     this.other = { say, at: now }
@@ -299,9 +304,9 @@ export class Session {
   /** The last word, so that the other side need not wait to be sure. */
   bye(me: Omit<Me, 'read'>, wall = Date.now()): Say { return { ...this.say(me, wall, null), bye: true } }
 
-  private say({ here, kit, equip, strength }: Omit<Me, 'read'>, n: number, world: World | null): Say {
+  private say({ here, kit, equip, strength, sums }: Omit<Me, 'read'>, n: number, world: World | null): Say {
     const presses = !world && this.guess ? this.presses : []
-    return { n, bye: false, build: this.build, here, kit, equip, strength, heard: this.truth?.tick ?? -1, presses, world }
+    return { n, bye: false, build: this.build, here, kit, equip, strength, sums, heard: this.truth?.tick ?? -1, presses, world }
   }
   private world(now: number): World {
     const since = this.heard(now)?.heard ?? this.tick

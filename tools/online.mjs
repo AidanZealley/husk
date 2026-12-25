@@ -1,0 +1,140 @@
+// Two browsers play a dive together through the real server, with bots at the keys: `pnpm online [folder] [there and back in ms] [quick]`, after pnpm build.
+// Each has a profile of its own. The folder receives a picture of what both see at every turn.
+import { mkdir, readdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+import { serve } from './server.mjs'
+
+const [folder, trip = '80', quick] = process.argv.slice(2)
+if (folder) await mkdir(folder, { recursive: true })
+const cache = join(homedir(), '.cache/ms-playwright')
+const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
+const dir = join(cache, shell, 'chrome-headless-shell-linux64')
+const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
+const server = await serve('dist', 0)
+const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
+let failed = false
+const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name, info); failed ||= !pass }
+const home = `http://localhost:${server.address().port}/`
+const bad = `lag=${trip},${Math.round(trip / 5)},0.01`
+const errors = []
+
+/** A person with a browser of their own. */
+async function person(name) {
+  const context = await browser.newContext({ viewport: { width: 800, height: 450 } })
+  context.setDefaultTimeout(20_000)
+  await context.addInitScript(() => { if (!localStorage.getItem('husk.settings')) localStorage.setItem('husk.settings', JSON.stringify({ rows: 216, volume: 0 })) })
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(`${name}: ${m.text()}`) })
+  return page
+}
+const ready = (page) => page.waitForFunction(() => window.husk?.save())
+const state = (page) => page.evaluate(() => {
+  const { net } = husk.friend() ?? {}
+  const run = husk.run()
+  return { mode: husk.mode(), area: run.area.id, seed: run.seed, time: run.time, kills: run.kills, lives: run.lives, foes: run.foes.length, heroes: run.heroes.map(({ x, z, hp, loadout, action }) => ({ x, z, hp, weapon: loadout.weapon, action: action.kind })),
+    taken: net?.taken.length, made: net?.made, found: husk.save().profile.dive?.found.map((f) => f.id), line: document.querySelector('#line').textContent, leads: net?.leads(performance.now()) }
+})
+const both = async () => Promise.all([state(a), state(b)])
+let n = 0
+async function shoot(name) {
+  if (!folder) return
+  for (const [who, page] of [['leader', a], ['friend', b]]) await page.screenshot({ path: join(folder, `${String(n).padStart(2, '0')}-${name}-${who}.png`) })
+  n++
+}
+const until = async (what, seconds = 20) => {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end;) { const got = await what(); if (got) return got; await new Promise((r) => setTimeout(r, 200)) }
+  return null
+}
+
+let [a, b] = [await person('leader'), await person('friend')]
+try {
+  await a.goto(`${home}?online&${bad}`)
+  await ready(a)
+  await a.click('#friend')
+  await a.waitForSelector('#make-link')
+  await shoot('make')
+  await a.click('#make-link')
+  const link = await a.inputValue('#link')
+  ok('the link names a room', /#play=[\w-]{22}$/.test(link))
+  await b.goto(link.replace('/#', `/?${bad}#`))
+  await ready(b)
+  await b.waitForSelector('#join')
+  // Another weapon, so that it can be seen whose is whose.
+  await b.evaluate(() => { husk.settings.tune.moveSpeed = 9.9; husk.wear({ arms: { weapon: 'houndstooth', gun: 'scent' }, look: husk.outfit('hound').look }) })
+  await shoot('invited')
+  await b.click('#join')
+  ok('the leader hears that the friend is there', !!(await until(async () => (await state(a)).line.startsWith('Your friend is here'))), (await state(a)).line)
+  await shoot('waiting')
+
+  // From here on bots play, because nobody else is here.
+  await b.evaluate(() => husk.hand(0.9))
+  await a.evaluate(async (quick) => {
+    Object.assign(husk.settings.tune, { enemyDamage: 0.3, lives: 6 }, quick && { damage: 4, boltDamage: 4, partnerCrowd: 1, crowd: 0.6 })
+    await husk.dive('delve', 0.9, false, true)
+  }, !!quick)
+  ok('both are in the same place', !!(await until(async () => { const [p, q] = await both(); return p.mode === 'playing' && q.mode === 'playing' && p.seed === q.seed && p.area === q.area })), JSON.stringify((await both()).map((s) => [s.mode, s.area])))
+  await a.waitForTimeout(6000)
+  const [p, q] = await both()
+  ok('two heroes, with the weapons of their owners, on both', [p, q].every((s) => s.heroes.length === 2 && s.heroes[1].weapon === 'heavy' && s.heroes[0].weapon === 'sword'))
+  ok('it moves for both', p.time > 4 && Math.abs(p.time - q.time) < 1.5, `${p.time.toFixed(1)} s and ${q.time.toFixed(1)} s`)
+  ok('the sliders are the leader\'s', (await b.evaluate(() => husk.friend().net.tune.moveSpeed)) < 9)
+  await shoot('fight')
+
+  // The friend opens the bag, and the fight goes on.
+  await b.evaluate(() => document.querySelector('#hud .open-bag').click())
+  await b.waitForTimeout(1500)
+  const busy = await state(a)
+  ok('with the bag open a bot plays for them', busy.line.includes('busy') && (await state(b)).mode === 'bag', busy.line)
+  const before = (await state(b)).time
+  await b.waitForTimeout(1000)
+  ok('and the run goes on behind it', (await state(b)).time > before + 0.5)
+  await shoot('bag')
+  await b.evaluate(() => document.querySelector('#bag .leave').click())
+
+  // The friend loads the page again.
+  await b.reload()
+  await ready(b)
+  ok('after a reload the friend is back by themselves', !!(await until(async () => { const [p, q] = await both(); return q.mode === 'playing' && q.made === p.made })), (await state(b)).line)
+  await b.evaluate(() => husk.hand(0.9))
+  await until(async () => (await state(b)).mode === 'playing' && (await state(b)).heroes.length === 2)
+
+  // The leader does, and has to be given the dive by the friend.
+  const then = await state(a)
+  await a.reload()
+  await ready(a)
+  const back = await until(async () => { const s = await state(a); return s.mode === 'playing' && s.made === then.made && s })
+  ok('after a reload the leader has the dive back from the friend', back && back.time >= then.time - 1, back && `${then.time.toFixed(1)} s, then ${back.time.toFixed(1)} s`)
+  await a.waitForTimeout(1500)
+  const [r, s] = await both()
+  ok('and leads again', r.leads && !s.leads && Math.abs(r.time - s.time) < 1.5)
+  await shoot('back')
+  if (!quick) throw null
+
+  // The rest of the dive. The leader's page lost its bot, so the friend's has to do the leading about.
+  await a.evaluate(() => { husk.hand(0.9); Object.assign(husk.settings.tune, { enemyDamage: 0.3, damage: 4, boltDamage: 4, partnerCrowd: 1, crowd: 0.6 }) })
+  const areas = new Set()
+  const end = await until(async () => {
+    const [p, q] = await both()
+    areas.add(p.area)
+    return ['done', 'dead'].includes(p.mode) && ['done', 'dead'].includes(q.mode) && [p, q]
+  }, 240)
+  await shoot('end')
+  const now = await both()
+  ok('both come to the end of the dive', !!end && end[0].mode === end[1].mode, `${now.map((s) => s.mode)} after ${now[0].time.toFixed(0)} s, ${[...areas]}`)
+  ok('both were given the same finds', now[0].taken > 0 && now[0].taken === now[1].taken, `${now.map((s) => s.taken)}`)
+  const bags = await Promise.all([a, b].map((p) => p.evaluate(() => { const { bag, ore } = husk.save().profile; return JSON.stringify([bag.map((f) => f.id), ore]) })))
+  ok('and have them in their own profile', bags[0] === bags[1] && bags[0].length > 10, bags[0].slice(0, 90))
+
+  // The leader leaves, and the friend is told.
+  await a.evaluate(() => document.querySelector('#done .home, #dead .home').click())
+  ok('leaving is heard', !!(await until(async () => (await state(b)).line.includes('gone'))))
+} catch (e) {
+  if (e) { ok('nothing went wrong on the way', false, e.message.split('\n')[0]); console.log(JSON.stringify(await both().catch(() => null))?.slice(0, 1500)); await shoot('wrong').catch(() => {}) }
+}
+ok('no errors on either page', !errors.length, errors.slice(0, 5).join('\n'))
+await browser.close()
+server.close()
+process.exit(failed ? 1 : 0)
