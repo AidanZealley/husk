@@ -25,11 +25,13 @@ export function loadSettings(): Settings {
     return d
   }
 }
-export function saveSettings(s: Settings) {
-  // Only changed tuning is stored, so better defaults in a new build still reach the player.
+/** The sliders that were moved. Only these are stored, so better defaults in a new build still reach the player. */
+export function movedOf({ tune }: Settings) {
   const d = defaultTune()
-  const tune = Object.fromEntries(Object.entries(s.tune).filter(([k, v]) => d[k as keyof Tune] !== v))
+  return Object.fromEntries(Object.entries(tune).filter(([k, v]) => d[k as keyof Tune] !== v))
+}
+export function saveSettings(s: Settings) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...s, tune }))
+    localStorage.setItem(KEY, JSON.stringify({ ...s, tune: movedOf(s) }))
   } catch { /* private window: settings last for this visit */ }
 }

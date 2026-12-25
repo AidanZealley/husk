@@ -52,7 +52,7 @@ const NUMBERS = {
   armour: [2, 1],
   might: [10, 4],
   /** At this much armour, blows hurt half as much. */
-  halved: 100,
+  halved: 220,
   /** Extra damage for each temper past the first. */
   damage: 0.1,
 } as const

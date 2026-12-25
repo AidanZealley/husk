@@ -182,14 +182,14 @@ test('a ram that charges into a pillar is stuck there, and takes twice the harm 
     for (let i = 0; i < 4 / STEP && f.action.kind !== 'stuck'; i++) { step(run, [idle()], tune); events.push(...run.events.map((e) => e.type)) }
     assert.ok(events.includes('crash'))
     // A blow does not shake it loose.
-    hurtFoe(run, f, { x: 1, z: 0 }, 1, 0, 0, 'cut')
+    hurtFoe(run, f, { x: 1, z: 0 }, 1, 0, 0, 'cut', tune)
     assert.equal(f.hp, 1e3 - STUCK_HARM)
     assert.equal(f.action.kind, 'stuck')
     play(run, 2)
     assert.notEqual(f.action.kind, 'stuck')
     const was = f.hp
     f.action = { kind: 'recover', t: 0 }
-    hurtFoe(run, f, { x: 1, z: 0 }, 1, 0, 0, 'cut')
+    hurtFoe(run, f, { x: 1, z: 0 }, 1, 0, 0, 'cut', tune)
     assert.equal(f.hp, was - 1)
   }
 })
@@ -201,7 +201,7 @@ test('mites arrive as a pack', () => {
 })
 
 /** One blow from the hero's side, straight at the enemy. */
-const strike = (run: Run, blow: Blow, from: 1 | -1, damage = 1) => { run.events = []; hurtFoe(run, run.foes[0], { x: from, z: 0 }, damage, 1, 0, blow); return run.events.map((e) => e.type) }
+const strike = (run: Run, blow: Blow, from: 1 | -1, damage = 1) => { run.events = []; hurtFoe(run, run.foes[0], { x: from, z: 0 }, damage, 1, 0, blow, tune); return run.events.map((e) => e.type) }
 
 test('a shield stops light blows from the front, but not from behind and not heavy ones', () => {
   const run = duel('bulwark')
@@ -220,30 +220,81 @@ test('a shield stops light blows from the front, but not from behind and not hea
   }
 })
 
-test('killing a bloat lights its fuse, and the blast hurts its own side', () => {
+test('a blade only knocks a bloat about, a shot lights it, and the blast hurts its own side', () => {
   const run = duel('bloat', 12)
   const near = { ...duel('husk', 13.5).foes[0], id: 100 }
   const far = { ...duel('husk', 25).foes[0], id: 101 }
   run.foes.push(near, far)
-  strike(run, 'cut', 1, 99)
-  assert.equal(run.foes.length, 3, 'still there while the fuse burns')
+  for (const blow of ['cut', 'slam', 'heave'] as const) assert.deepEqual(strike(run, blow, 1, 99), ['hit'], blow)
+  assert.notEqual(run.foes[0].action.kind, 'windup')
+  Object.assign(run.foes[0], { x: 12, vx: 0 })
+  assert.deepEqual(strike(run, 'bolt', 1, 0.1), ['hit', 'windup'])
+  assert.deepEqual(strike(run, 'cut', 1, 99), ['hit'], 'nothing puts it out')
   const events = play(run, FOES.bloat.windup)
   assert.deepEqual(events.filter((e) => e.type === 'kill').map((e) => e.type === 'kill' && e.foe), ['bloat', 'husk'])
   assert.deepEqual(run.foes.map((f) => f.id), [101])
   assert.equal(run.kills, 2)
 })
 
-test('a choir shields three others until it dies, which stuns them', () => {
+test('staying near a bloat lights it, and backing away in time cools it', () => {
+  const close = (seconds: number, then: number) => {
+    const run = duel('bloat', 2)
+    const events = play(run, seconds)
+    run.heroes[0].x -= 12
+    return { bloat: run.foes[0], events: [...events, ...play(run, then)].map((e) => e.type).filter((t) => ['prime', 'cool', 'windup'].includes(t)) }
+  }
+  const left = close(0.7, 2)
+  assert.deepEqual(left.events, ['prime', 'cool'])
+  assert.equal(left.bloat.heat?.at, 0)
+  assert.deepEqual(close(1.3, 0.2).events, ['prime', 'windup'], 'too late')
+})
+
+test('a choir gives one great enemy the whole song, which nothing gets through, and hides behind it', () => {
+  const run = duel('choir', 12)
+  const brute = { ...duel('brute', 14).foes[0], id: 100 }
+  const husk = { ...duel('husk', 13).foes[0], id: 101 }
+  run.foes.push(husk, brute)
+  play(run, 0.1)
+  assert.deepEqual(run.foes[0].holds, [100])
+  for (const blow of ['cut', 'slam', 'burst'] as const) {
+    run.events = []
+    hurtFoe(run, brute, { x: 1, z: 0 }, 9, 9, 0, blow, tune)
+    assert.deepEqual(run.events.map((e) => e.type), ['ward'])
+  }
+  assert.equal(brute.hp, FOES.brute.hp)
+  play(run, 1.5)
+  const [choir] = run.foes
+  assert.ok(dist(choir, run.heroes[0]) > dist(brute, run.heroes[0]) + 1, 'it stands behind')
+  strike(run, 'cut', 1, 99)
+  assert.equal(brute.action.kind, 'daze')
+  hurtFoe(run, brute, { x: 1, z: 0 }, 1, 1, 0, 'cut', tune)
+  assert.equal(brute.hp, FOES.brute.hp - 1)
+})
+
+test('with nobody great near, a choir sings to three others until it dies, which stuns them', () => {
   const run = duel('choir', 12)
   const others = [13, 14, 15, 16].map((x, i) => ({ ...duel('husk', x).foes[0], id: 100 + i }))
   run.foes.push(...others)
   play(run, 0.1)
   assert.deepEqual(run.foes[0].holds, [100, 101, 102])
-  hurtFoe(run, others[0], { x: 1, z: 0 }, 1, 1, 0, 'cut')
+  hurtFoe(run, others[0], { x: 1, z: 0 }, 1, 1, 0, 'cut', tune)
   assert.equal(others[0].hp, FOES.husk.hp - 0.5)
   assert.equal(others[0].action.kind, 'move', 'it does not flinch')
   strike(run, 'cut', 1, 99)
   assert.deepEqual(others.map((f) => f.action.kind), ['daze', 'daze', 'daze', 'move'])
+})
+
+test('once an attack has begun only a slam or a blast stops it, unless the slider says otherwise', () => {
+  const hit = (blow: Blow, flinch = 0) => {
+    const run = duel('husk')
+    const [f] = run.foes
+    f.action = { kind: 'windup', t: 0.1 }
+    hurtFoe(run, f, { x: 1, z: 0 }, 1, 9, 0, blow, { ...tune, flinch })
+    return [f.action.kind, ...run.events.map((e) => e.type)]
+  }
+  for (const blow of ['cut', 'back', 'bolt', 'thrust', 'heave'] as const) assert.deepEqual(hit(blow), ['windup', 'hit', 'resist'], blow)
+  for (const blow of ['slam', 'blast', 'burst'] as const) assert.deepEqual(hit(blow), ['stagger', 'hit'], blow)
+  assert.deepEqual(hit('cut', 1), ['stagger', 'hit'])
 })
 
 test('elites arrive one at a time, and only in later waves', () => {

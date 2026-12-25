@@ -184,11 +184,11 @@ for (const id of DIVES)
 test('gear softens blows and adds to damage, but never changes what a shield stops', () => {
   const strong = { ...NO_GEAR, taken: 0.8, weapon: 1.4, gun: 1.4, gunOnHurt: 1.35 }
   const lost = (strength: typeof NO_GEAR) => { const run = enter(begin('rooms', 1, tune), tune); run.heroes[0].strength = strength; hurtHero(run, run.heroes[0], { x: 0, z: 0 }, 20, tune); return tune.health - run.heroes[0].hp }
-  assert.equal(lost(strong), lost(NO_GEAR) * 0.8)
+  assert.ok(Math.abs(lost(strong) - lost(NO_GEAR) * 0.8) < 1e-9)
   const dealt = (kind: 'brute' | 'bulwark', strength: typeof NO_GEAR) => {
     const run = enter(begin('rooms', 1, tune), tune)
     run.foes = [foe({ kind, hp: FOES[kind].hp, facing: Math.PI })]
-    hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 1.2, 0, 0, 'back', strength.weapon)
+    hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 1.2, 0, 0, 'back', tune, strength.weapon)
     return FOES[kind].hp - (run.foes[0]?.hp ?? 0)
   }
   assert.ok(Math.abs(dealt('brute', strong) - dealt('brute', NO_GEAR) * 1.4) < 1e-9)
