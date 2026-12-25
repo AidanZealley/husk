@@ -65,6 +65,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - Glowing colours go above 1.0 to trigger bloom. Grass, leaves and additive effects must leave alpha alone, because alpha marks which pixels get outlines.
 - `sight.ts` draws where a controller aims: a lance for guns, the same lance bent into an arc for mortars. The landing spot comes from `landing()` in `step.ts`, which drops the shell too.
 - What must read first is the hero and attack warnings, then living enemies, then deaths. Judge effects from several busy fights in all three worlds, not from one enemy alone. Death effects ask `Stage.room()` how big they may be.
+- A warning is `marked` in `materials.ts`: it adds a trace to alpha, so the pipeline knows its fill under any light or effect and keeps it one red (`WARNING` in `pipeline.ts`). Anything else drawn over warnings that must keep its own colour is `marked` as `mine`.
 - Final colours snap to the world's palette, so check new colours in a screenshot.
 
 ## Gear
