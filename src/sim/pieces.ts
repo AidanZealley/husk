@@ -1,4 +1,5 @@
 import type { Vec } from './math.ts'
+import { OPEN_PIECES } from './wilds.ts'
 
 /**
  * The hand-drawn pieces that places made from a seed are put together from. One character is one cell: `#` is rock, `.` floor, `o` where a
@@ -6,9 +7,11 @@ import type { Vec } from './math.ts'
  * draw each one once. Walls inside a piece are at least two cells thick, and camps in sight of each other at least seven cells apart.
  */
 
-export type Size = 'mouth' | 'nook' | 'alcove' | 'small' | 'medium' | 'large' | 'field' | 'vast' | 'hall'
+/** What those of the Crypt are called. The open country's are in `wilds.ts`. */
+type Room = 'mouth' | 'nook' | 'alcove' | 'small' | 'medium' | 'large' | 'field' | 'vast' | 'hall'
+export type Size = Room | keyof typeof OPEN_PIECES
 
-const DRAWN: Record<Size, string[]> = {
+const DRAWN: Record<Room, string[]> = {
   /** Where a zone begins, with its first camp well away from the start. */
   mouth: [`
 ..............
@@ -506,12 +509,12 @@ const DRAWN: Record<Size, string[]> = {
 /** One piece as it is set down. `floor` holds every cell that is not rock, and `spots` where a camp may stand. */
 export type Piece = { cols: number; rows: number; floor: Vec[]; spots: Vec[]; start?: Vec }
 
-function read(drawing: string): Piece {
+export function read(drawing: string): Piece {
   const lines = drawing.slice(1).split('\n')
   const all = (marks: string) => lines.flatMap((l, z) => [...l].flatMap((c, x) => (marks.includes(c) ? [{ x, z }] : [])))
   return { cols: Math.max(...lines.map((l) => l.length)), rows: lines.length, floor: all('.oS'), spots: all('o'), start: all('S')[0] }
 }
-export const PIECES = Object.fromEntries(Object.entries(DRAWN).map(([size, all]) => [size, all.map(read)])) as Record<Size, Piece[]>
+export const PIECES = Object.fromEntries(Object.entries({ ...DRAWN, ...OPEN_PIECES }).map(([size, all]) => [size, all.map(read)])) as Record<Size, Piece[]>
 
 /** A piece turned a quarter as often as `way` says, from 0 to 3, and mirrored as well from 4 on. */
 export function turned({ cols, rows, floor, spots, start }: Piece, way: number): Piece {

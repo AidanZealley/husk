@@ -40,6 +40,10 @@ export const TUNING = {
     /** Multiplies the health of elites. */
     eliteHealth: [1, 0.5, 4],
   },
+  'Ground': {
+    /** How fast anyone walks in mire, as a share of what they do elsewhere. */
+    mire: [0.5, 0.2, 1],
+  },
   'Boss': {
     /** Metres the view shows from top to bottom while a boss is awake. Otherwise it shows 13. */
     bossView: [14.5, 13, 16],

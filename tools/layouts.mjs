@@ -1,9 +1,10 @@
-// Draws the zones and dungeons of thousands of seeds and checks each. Usage: pnpm layouts [how many] [from] [dressed]
-// `test/layout-rules.ts` says what must hold for every seed, and `test/kit-rules.ts` what the dressing needs, which is asked of the first tenth, or of all with `dressed`.
+// Draws the zones and dungeons of thousands of seeds and checks each. Usage: pnpm layouts [how many] [from] [dressed] [second]
+// `test/layout-rules.ts` says what must hold for every seed, and `test/kit-rules.ts` what the dressing needs, which is asked of the first tenth, or of all with `dressed`. With `second` it does the second region.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { GRADES } from '../src/sim/dungeon.ts'
 import { deepFrom, zoneFrom } from '../src/sim/places.ts'
+import { REGION_IDS } from '../src/sim/regions.ts'
 import { kitRules } from '../test/kit-rules.ts'
 import { checkDungeon, checkZone } from '../test/layout-rules.ts'
 
@@ -12,7 +13,8 @@ if (isMainThread) {
   const words = process.argv.slice(2)
   const [many = 5000, from = 1] = words.filter((w) => /^\d+$/.test(w)).map(Number)
   const whole = words.includes('dressed')
-  const batches = Array.from({ length: Math.ceil(many / BATCH) }, (_, i) => ({ from: from + i * BATCH, to: Math.min(from + many, from + (i + 1) * BATCH), dress: whole || i * BATCH < many / 10 }))
+  const region = REGION_IDS.find((r) => words.includes(r)) ?? 'crypt'
+  const batches = Array.from({ length: Math.ceil(many / BATCH) }, (_, i) => ({ from: from + i * BATCH, to: Math.min(from + many, from + (i + 1) * BATCH), region, dress: whole || i * BATCH < many / 10 }))
   const all = []
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, () => new Promise((ok, no) => {
     const worker = new Worker(new URL(import.meta.url))
@@ -34,15 +36,15 @@ if (isMainThread) {
   const dressed = all.filter((r) => r.undressed)
   report('Dressing', dressed.length, dressed.filter((r) => r.undressed.length).map((r) => ({ seed: r.seed, wrong: r.undressed })))
   process.exitCode = broken.length ? 1 : 0
-} else parentPort.on('message', ({ from, to, dress }) => {
+} else parentPort.on('message', ({ from, to, dress, region }) => {
   parentPort.postMessage(Array.from({ length: to - from }, (_, i) => {
     const seed = from + i
     const start = performance.now()
-    const drawn = zoneFrom(seed)
+    const drawn = zoneFrom(seed, region)
     const { zone, tries } = drawn
     const row = { seed, tries, ms: performance.now() - start, name: zone.name, broken: [], undressed: dress && [] }
-    for (const check of [checkZone, checkDungeon]) try { check(seed, drawn) } catch (e) { row.broken.push(e.message.split('\n')[0]) }
-    if (dress) for (const area of [zone, ...GRADES.flatMap((g) => deepFrom(seed, g))]) kitRules(area, (rule, check) => { try { check() } catch { row.undressed.push(`${area === zone ? 'zone' : 'dungeon'}: ${rule}`) } })
+    for (const check of [checkZone, checkDungeon]) try { check(seed, region, drawn) } catch (e) { row.broken.push(e.message.split('\n')[0]) }
+    if (dress) for (const area of [zone, ...GRADES.flatMap((g) => deepFrom(seed, g, region))]) kitRules(area, (rule, check) => { try { check() } catch { row.undressed.push(`${area === zone ? 'zone' : 'dungeon'}: ${rule}`) } })
     return row
   }))
 })

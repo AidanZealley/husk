@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { type Area, CELL, cellAt, middle, type Part, type Plan } from '../src/sim/area.ts'
-import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
-import { flaws, narrow } from '../src/sim/layout.ts'
+import { fightsIn, GRADES } from '../src/sim/dungeon.ts'
+import { flaws, LANDS, narrow } from '../src/sim/layout.ts'
 import { PARTS } from '../src/sim/lineups.ts'
 import { dist, type Vec } from '../src/sim/math.ts'
+import type { RegionId } from '../src/sim/regions.ts'
 import { dealOf, deepFrom, TRIES, ZONE, zoneFrom } from '../src/sim/places.ts'
 
 /** What must hold for every seed. The tests ask it of a few hundred and `pnpm layouts` of thousands. Where it can, it asks in another way than the generator does. */
@@ -34,40 +35,53 @@ function open(plan: Plan, { x, z }: Vec, metres: number) {
 /** Who is in the camps of a part, whichever is where. */
 const peopleIn = (a: Area, part: Part) => a.groups.filter((g) => g.part === part && g.after === undefined).map((g) => JSON.stringify(g.waves)).sort()
 
-export function checkZone(seed: number, drawn = zoneFrom(seed)) {
+export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zoneFrom(seed, region)) {
   const { zone, tries } = drawn
   assert.ok(tries <= TRIES, 'fell back on the hand-drawn zone')
-  assert.deepEqual([...flaws(zone)], [])
+  assert.deepEqual([...flaws(zone, LANDS[region])], [])
   const plan = zone.shape as Plan
   const been = reach(plan, zone.start)
   for (const [name, all] of Object.entries({ camp: zone.groups, find: zone.finds, 'way out': zone.exits, 'way down': [{ at: zone.pit! }], health: zone.orbs.map((at) => ({ at })) }))
     for (const { at } of all) assert.ok(been.has(cellAt(plan, at)), `no way for the widest to a ${name} at ${at.x},${at.z}`)
-  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them.
-  assert.deepEqual(zone.groups.map((g) => [g.part, g.after]), ZONE.groups.map((g) => [g.part, g.after]))
-  const dealt = dealOf(seed)
+  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them. Only the Crypt has a boss.
+  const parts = (a: Area) => a.groups.filter((g) => region === 'crypt' || g.after === undefined).map((g) => g.part)
+  assert.deepEqual(parts(zone), parts(ZONE))
+  const dealt = dealOf(seed, region)
   for (const part of PARTS) assert.deepEqual(peopleIn(zone, part), dealt[part].camps.map((c) => JSON.stringify(c.waves)).sort(), part)
-  assert.deepEqual(zone.exits[0].needs.map((n) => zone.groups[n].part), ZONE.exits[0].needs.map((n) => ZONE.groups[n].part))
   assert.deepEqual([zone.finds.length, zone.orbs.length > 9], [ZONE.finds.length, true])
-  // The boss stands before the way out, wakes once his crowd is beaten, and has to fall. They fight in the middle of his hall.
-  const boss = zone.groups.findIndex((g) => g.after !== undefined)
-  assert.ok(open(plan, zone.groups[zone.groups[boss].after!].at, 5), 'the boss has 10 m of open floor')
-  // His hall is the end, so the way to anywhere else never leads through it.
-  const crowd = zone.groups[zone.groups[boss].after!]
-  const others = [zone.pit!, ...zone.groups.filter((g) => g.part !== 'doorkeeper').map((g) => g.at), ...zone.finds.filter((f) => f.after !== boss).map((f) => f.at)]
+  // The last fight is in the middle of the last hall, has room, and has to be won.
+  const last = zone.groups.flatMap((g, i) => (g.part === 'doorkeeper' ? [i] : []))
+  assert.deepEqual([...zone.exits[0].needs].sort(), last)
+  const crowd = zone.groups[last.find((i) => zone.groups[i].after === undefined)!]
+  assert.ok(open(plan, crowd.at, 5), 'the last fight has 10 m of open floor')
+  // That hall is the end, so the way to anywhere else never leads through it.
+  const others = [zone.pit!, ...zone.groups.filter((g) => g.part !== 'doorkeeper').map((g) => g.at), ...zone.finds.filter((f) => !last.includes(f.after!)).map((f) => f.at)]
   assert.ok(ways(plan, zone.start, others).flat().every((c) => dist(middle(plan, c), crowd.at) > 5), 'a way leads through the hall')
-  assert.ok(zone.exits[0].needs.includes(boss) && dist(zone.groups[boss].at, zone.exits[0].at) < 6, 'the boss keeps the way out')
+  // A boss stands before the way out and wakes once his crowd is beaten.
+  const boss = zone.groups.find((g) => g.after !== undefined)
+  if (region === 'crypt') assert.ok(boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
+  if (region === 'crypt') return assert.ok(!plan.mire)
+  // Open ground, with things to fight around. Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
+  const { solid, mire } = plan
+  assert.ok(mire!.every((m, c) => !m || !solid[c]))
+  for (const { at } of [...zone.groups, ...zone.finds, ...zone.exits, { at: zone.start }, { at: zone.pit! }]) assert.ok(!mire![cellAt(plan, at)], 'something in the mire')
+  const near = (p: Vec) => mire!.some((m, c) => m && dist(middle(plan, c), p) < 12)
+  assert.ok(zone.groups.filter((g) => near(g.at)).length > zone.groups.length / 2, 'hardly any mire')
+  const floor = solid.flatMap((s, c) => (s ? [] : [c]))
+  const roomy = floor.filter((c) => [-2, 0, 2].every((a) => [-2, 0, 2].every((b) => solid[c + a + b * plan.cols] === false)))
+  assert.ok(roomy.length > floor.length * 0.33, 'more like halls than open ground')
 }
 
-export function checkDungeon(seed: number) {
+export function checkDungeon(seed: number, region: RegionId = 'crypt') {
   for (const grade of GRADES) {
-    const rooms = deepFrom(seed, grade)
-    const { rooms: table } = DUNGEONS[grade]
+    const rooms = deepFrom(seed, grade, region)
+    const table = fightsIn(region, grade)
     assert.equal(rooms.length, table.length)
     assert.equal(new Set(rooms.map((r) => (r.shape as Plan).solid.map(Number).join(''))).size, rooms.length, 'no shape comes twice')
     for (const [i, r] of rooms.entries()) {
       const plan = r.shape as Plan
       const [fight] = r.groups
-      assert.ok(table[i].fights.some((f) => f === fight.waves), 'a fight from the table')
+      assert.ok(table[i].some((f) => f === fight.waves), 'a fight from the table')
       assert.deepEqual(narrow(plan), [], 'too narrow')
       const been = reach(plan, r.start)
       for (const at of [fight.at, r.exits[0].at]) assert.ok(been.has(cellAt(plan, at)), 'no way through')
