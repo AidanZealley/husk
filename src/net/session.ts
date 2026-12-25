@@ -18,6 +18,8 @@ import { EVENTS, type Kit, PRESSES, type Press, revive, type Say, type Seat, sen
 export const QUIET = 4000
 /** Milliseconds between two truths, and between two messages when there is nothing new. */
 const TRUTH = 1000 / 12
+/** Milliseconds between two messages of presses: every frame, but no more often on a quicker screen. */
+const PRESS = 15
 const BEAT = 400
 /** How many steps early the follower's presses should come, at the latest of the last few times. */
 const EARLY = 3
@@ -316,7 +318,7 @@ export class Session {
   tell(now: number, me: Omit<Me, 'read'>, wall = Date.now()): Say | null {
     const leading = !!this.run && this.leads(now)
     const following = !!this.guess && !leading
-    const every = leading ? TRUTH : following ? 0 : BEAT
+    const every = leading ? TRUTH : following ? PRESS : BEAT
     if (now - this.spoke < every) return null
     this.spoke = now
     return this.say(me, wall, leading ? this.world(now) : null)

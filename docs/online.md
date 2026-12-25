@@ -9,7 +9,7 @@ What it should be: "Play with a friend" gives a link. The friend opens it in a b
 Problem class: a fixed-step simulation shared by two machines that cannot trust their arithmetic to agree. Pattern: **one authority, with prediction and replay on the other side** (Source and Overwatch call it client-side prediction with reconciliation). Here the friend predicts the whole run and not only their own hero, because a whole run is small and `step` is fast.
 
 - One page **leads**. It calls `step` and never waits for the other. Its run is the truth.
-- The other **follows**. It calls the same `step`, a little ahead of the leader, so that its inputs arrive just before the leader needs them. Twelve times a second it is sent the whole truth. It replaces its run with that and plays its own inputs since then again.
+- The other **follows**. It calls the same `step`, a little ahead of the leader, so that its inputs arrive just before the leader needs them. Twelve times a second it is sent the whole truth. It plays its own inputs since then again on top of that, over a few frames if there is much of it, and puts the result in place of its guess.
 - A wrong guess, a browser that rounds `Math.sin` differently, a lost message and coming back after a minute away are all put right by the same thing: the next truth. There is no other repair, so there is nothing else to get wrong.
 - **A seat with nobody at it is played by the bot.** That is one rule for a friend who has not come yet, has dropped, has left, is loading, has paused, or has the bag open.
 
@@ -37,14 +37,15 @@ Lockstep and rollback also need our own `sin` and `atan2` in some fifty places, 
 | State | Only writer | Readers |
 | --- | --- | --- |
 | The truth: a run and its tick | `step`, on the page that leads | Its own screen, and the page that follows |
-| The guess: the follower's run | `Session` in `src/net/session.ts`: replaces it with the truth, then calls `step` | `Session` |
+| The guess: the follower's run | `Session` in `src/net/session.ts`: the truth with its own inputs played again, then `step` | `Session` |
+| A truth being brought up to date, `Session.fresh` | `Session`. One at a time: the next is only taken up when this one has replaced the guess | `Session` |
 | What the follower draws, `Session.run` | `Session`, from the guess, sliding over small jumps. One object for as long as an area lasts, because the renderer remembers bodies by it | Renderer, interface, sound |
 | Which page leads | Nobody. It is worked out, see below | Both |
 | Who is at a seat | Nobody. Worked out from whether their messages are recent and say they are there | The leader, which has the bot play the other seats |
 | The dive, the sliders, the finds already taken | The leader. They travel with every truth | `enter`, `step` on both |
 | Inputs, gear, strength and looks | Each page for its own hero. They travel with every message | `step`, renderer |
 | How early the friend's inputs come | The leader measures it and sends it back | `Session` on the other side, which runs a little faster or slower |
-| Which finds I have been given | Each page's own profile, through `apply` | |
+| Which finds I have been given | Each page's own profile, through `apply`. It remembers the last 20 dives after they are over, so going home and coming back by the same link gives nothing twice | |
 | Who is in a room | The relay | |
 
 At the same time there run: two pages, each with its own clock, and a relay that knows nothing about the game.
@@ -55,7 +56,7 @@ What must always hold:
 
 1. Only `step` changes a run, on either page. A truth replaces one whole.
 2. The leader never waits for the network. The follower stops 0.6 seconds after the last truth it had.
-3. Nothing is won or lost because of a guess. The follower takes finds, new areas and endings only from the truth. How far a dive has got, which is kept for carrying on alone, may be a moment ahead. A region counts as beaten for the follower when they are on their way home, because the fall of the last enemy may only be a guess.
+3. Nothing is won or lost because of a guess. The follower takes finds, new areas and endings only from the truth, and finds as soon as it is heard. If the leader goes silent, the guess becomes the truth, and what was found in it counts. How far a dive has got, which is kept for carrying on alone, may be a moment ahead. A region counts as beaten for the follower when they are on their way home, because the fall of the last enemy may only be a guess.
 4. Doing anything in a message twice is the same as doing it once.
 5. An event is shown once, when it is first guessed or, if it was not, when the truth has it.
 6. Nothing from the other side is used before it is checked: size, shape, known names, finite numbers in range. A message that fails is dropped whole.
@@ -89,7 +90,7 @@ WebRTC would save the trip through the relay, and one late packet would not hold
 
 | File | What it does |
 | --- | --- |
-| `src/net/session.ts` | The model above. No sockets, clocks or page, so tests run two of them side by side |
+| `src/net/session.ts` | The model above. No sockets or page, and time is handed to it, so tests run two of them side by side |
 | `src/net/wire.ts` | What a message says, how it is checked and how it is packed. **A new field of `Run`, `Dive`, `Hero` or `Foe` does not compile until it is named here** |
 | `src/net/read.ts` | The checks it is made of |
 | `src/net/shown.ts` | Which events have been shown already |
@@ -116,19 +117,64 @@ Of 65 blows that landed on the friend, 60 were on their screen before the truth 
 **What it costs.** Measured on the VM in dives for two.
 
 - **The truth**: 13 to 53 KB as text, 2.5 to 9 KB compressed, 10 KB at worst with 262 enemies. At twelve a second that is at most 1 Mbit/s up from the leader.
-- **Following**: a step takes 0.14 ms at the median in the fullest dive. At 150 ms the friend replays about 24, so 3 ms twelve times a second. With the optimising compilers off, as Aidan's MacBook seems to be, a step is 1.1 ms and a replay 27 ms. That would stutter, so the slower machine should make the link. The page measures its own before the link is made and says so, and says it again if the friend's turns out slower.
+- **Following**, with the optimising compilers off, as Aidan's MacBook seems to be. What keeping the run costs the friend in one frame, at 150 ms between players, in two busy fights:
+
+| | Before | Now |
+| --- | --- | --- |
+| On average | 1.4 and 2.0 ms | 1.2 and 1.8 ms |
+| The worst 1 in 100 | 12.0 and 12.4 ms | 4.7 and 4.4 ms |
+| The worst of all | 12.7 and 16.3 ms | 6.8 and 5.1 ms |
+| 24 steps replayed in the fullest moments of a dive (80 to 92 enemies awake) | 41, 36 and 49 ms, all in one frame | 28, 24 and 24 ms, spread over about eight frames |
+
+A frame has 16.7 ms, and everything else in it takes about 5 of them. Two things changed. Each step costs about a third less, which helps everyone, alone or together. And a truth is brought up to date a little in every frame (`catchUp` in `session.ts`): as much as fits in 3 ms, but always at least two steps more than the game moves on, so it always gets there. The guess stays on screen until then. A slow machine takes fewer truths, not longer frames, and nothing has to know which machines are slow. A quick one still catches up within one frame.
+
+`pnpm online <folder> 150 slow` plays with a friend whose real browser has its optimiser off, and says what a frame costs them. It has only been run while this shared VM was busy, which adds stalls that have nothing to do with the game, so the table above comes from the same sessions run in Node. The MacBook itself has not been tried.
 
 ## Letting a friend in
 
-Every link works only inside Aidan's private network. Nothing has been opened. Aidan decides.
+A plan for Aidan to approve. Nothing has been signed up for, published or opened.
 
-| | Cost | Effort | Safety |
-| --- | --- | --- | --- |
-| **1. Share the machine through Tailscale.** The friend installs Tailscale, signs in and accepts an invitation | Free | Ten minutes for both, once | Nothing becomes public. But a share covers the whole machine, so every port on it, until an access rule allows only the game's. Shared machines cannot start connections to the friend |
-| **2. Tailscale Funnel.** Turns one port into a public `https` link | Free, with a limit on speed that Tailscale does not state | A few minutes for Aidan, nothing for the friend | On the public internet while it is on. The page, the relay and `/notes`, which writes to disk, could be reached by anyone who finds the address |
-| **3. The page on a free static host, and the relay on a small rented server or Cloudflare** | Free to about 5 euros a month | An evening, and an account | The best in the long run: this machine is not involved at all. The relay is public, so its limits matter |
-| **4. No relay: the friend and Aidan paste codes to each other** and connect directly | Free | An evening. Clumsy for every session | Nothing of ours is public but the page. Fails behind some routers, and needs somebody's public server to find the way through |
+**In short:** put the page and the relay in one place, a free Cloudflare Worker. The friend opens a link, and installs nothing. It costs nothing a month. This machine takes no part in it.
 
-**My pick:** 1 for the first evening with one friend, with a rule that allows only the game's port. 3 if it turns out to be worth inviting more people. Not 2 before `/notes` is kept off it.
+### What it would be
 
-Sources: [sharing](https://tailscale.com/docs/features/sharing), [Funnel](https://tailscale.com/docs/features/tailscale-funnel). Current plan limits were not checked.
+| | Where | Cost |
+| --- | --- | --- |
+| The page | The Worker's static files | Free, however many visits |
+| The relay | A Durable Object of the same Worker, one for each room | Free up to about 7 hours of play for two a day |
+
+- **When a day's free share is used up**, the relay stops until midnight UTC. Both players carry on alone with the bot. The free plan has no bill to run up.
+- **How the 7 hours come about:** two players send about 72 messages a second. Cloudflare counts 20 of them as one request and gives 100,000 requests a day. What it sends on is not counted.
+- **Aidan keeps playing at the usual private address, with the same save.** A save belongs to an address, so on the public one Aidan would begin with a new character. Only the relay and the friend's link are public. Both addresses have to hold the same build, so a release would update both.
+
+### What Aidan has to do
+
+1. Sign up at Cloudflare with an email address. I could not confirm that the free plan never asks for a card. If it does, stop and tell me.
+2. Pick the account's `workers.dev` name. It is in the link, so choose one that says nothing about you.
+3. Give me a token that can only change Workers, through the private card for secrets. After that I can publish it.
+
+About ten minutes. On my side: the relay written again for Cloudflare (the present one is 60 lines), a build without the notes box, and a release that updates both. Then a check from outside before anyone gets a link.
+
+### What a stranger who finds the address could do
+
+- Load the game and play it alone. The code is public already.
+- Open rooms of their own and use up the day's free share. Then playing together stops until midnight UTC. This is the one real nuisance, and the way to end it is to turn the relay off.
+- **Not** get into your game. A room's name is 128 random bits, so it cannot be guessed. Whoever is given the link can take a seat and spoil a dive, but not touch a save: everything that arrives is checked, and finds are looked up and never believed.
+- **Not** reach this machine, `/notes`, or anything else on the private network. The public page would have no address of ours in it. Nothing here is opened.
+
+### Turning it off
+
+In Cloudflare's dashboard: the Worker, Settings, Domains & Routes, Disable. From a phone, in under a minute. The next release would turn it on again unless the setting in the project says off as well, so tell me too. Deleting the Worker removes it for good.
+
+### Why not the others
+
+- **GitHub Pages for the page.** It works and is free (about 100 GB a month, and the game is 4 MB). But it cannot pass messages on, so the relay would still need a second place, and its address has the GitHub name in it.
+- **A small rented server.** A few euros a month, and a machine to keep up to date.
+- **A direct connection between the two browsers (WebRTC).** It would let most pairs do without a relay, but not all: one large study found that 70% of attempts to get through home routers work, and video-call companies report sending about a fifth of their traffic through relays. The two pages also need a server to find each other first. So the relay is needed anyway, and this only takes load off it. Each player would also learn the other's internet address. Worth a look only if the relay turns out slow or its free share too small.
+- **Tailscale.** The friend would have to install something, and Funnel would open a port on this machine.
+
+### The question
+
+May I go ahead with the Cloudflare Worker, once you have the account?
+
+Sources, read in December 2026: [what Durable Objects cost](https://developers.cloudflare.com/durable-objects/platform/pricing/), [static files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), [turning the address off](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), [getting through routers](https://arxiv.org/pdf/2510.27500v1), [share of relayed calls](https://groups.google.com/g/discuss-webrtc/c/5d_EJwM6iJM), an informal figure.

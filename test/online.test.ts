@@ -44,11 +44,12 @@ test('online: a friend too slow to catch up in one frame takes fewer truths, and
   let [was, longest, most] = [b.net.run!.time, 0, 0]
   world.after = (p) => {
     if (p === a) return
-    truths.add(b.net.tell(world.now, b.me)?.heard ?? -1)
     longest = Math.max(longest, b.net.run!.time - was)
     was = b.net.run!.time
     most = Math.max(most, a.net.run!.time - was)
   }
+  const send = world.send.bind(world)
+  world.send = (p, say) => { if (p === b) truths.add(say.heard); send(p, say) }
   world.run(20)
   assert.ok(truths.size > 20 * 3, `${truths.size} truths in 20 seconds`)
   assert.ok(longest < 0.2, `it jumped ${longest} s in one frame`)

@@ -19,6 +19,7 @@ const open = (...flags) => chromium.launch({ executablePath: exe, args: ['--igno
 const browser = await open()
 const theirs = slow ? await open('--js-flags=--jitless') : browser
 let failed = false
+let theirLink = ''
 const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name, info); failed ||= !pass }
 const home = `http://localhost:${server.address().port}/`
 const bad = `lag=${trip},${Math.round(trip / 5)},0.01`
@@ -125,10 +126,12 @@ async function wholeDive() {
   const areas = new Set()
   // The friend goes home with what there is so far, and comes back by the same link. At the end both must have the same, and all of it once.
   ok('something is found', !!(await until(async () => (await both()).every((s) => s.taken > 0), 90)))
-  await b.evaluate(() => document.querySelector('#options .home').click())
+  await b.evaluate(() => document.querySelector('#options .to-camp').click())
   ok('the friend is at home', !!(await until(() => b.evaluate(() => !husk.save().profile.dive))))
+  await b.goto(theirLink)
   await b.reload()
   await ready(b)
+  await b.click('#join')
   ok('and is brought back into the dive', !!(await until(async () => { const [p, q] = await both(); return q.mode === 'playing' && q.made === p.made })))
   await b.evaluate(() => husk.hand(0.9))
   const end = await until(async () => {
@@ -167,7 +170,8 @@ try {
   await a.click('#make-link')
   const link = await a.inputValue('#link')
   ok('the link names a room', /#play=[\w-]{22}$/.test(link))
-  await b.goto(link.replace('/#', `/?${bad}#`))
+  theirLink = link.replace('/#', `/?${bad}#`)
+  await b.goto(theirLink)
   await ready(b)
   await b.waitForSelector('#join')
   // Another weapon, so that it can be seen whose is whose.
