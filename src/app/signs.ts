@@ -6,26 +6,35 @@ import { AIR } from '../sim/finds'
 import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
 import { dist } from '../sim/math'
+import { type Ready, warningOf } from '../profile/ready'
+import type { RegionId } from '../sim/regions'
 import { canDescend, HOLD } from '../sim/step'
 import { beside, isCamp, PEOPLE, type Person } from '../sim/camp'
 import { $, el } from './page'
 
 /** How near the hero comes before the way down into a dungeon can be read. */
 const READ = 6
+/** And a gate at the camp. */
+const GATE = 5
+/** How far from the crowd before a boss it is said how ready the hero is, while there is still time to turn round. */
+const AHEAD = 22
 
 const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' } }
 
 /** The words over doors and finds. Real text, because the picture's pixels are too coarse to read. */
 export class Signs {
   private pool: HTMLElement[] = []
-  constructor(private pipe: Pipeline) {}
+  /** `ready` says how ready the player is for the boss of a region, if it has one. */
+  constructor(private pipe: Pipeline, private ready: (region: RegionId) => Ready | null) {}
 
-  draw(run: Run, hero: Hero, stage: Stage, on: boolean) {
+  /** `region` is the one this dive is in, if there is a dive. */
+  draw(run: Run, hero: Hero, stage: Stage, on: boolean, region?: RegionId) {
+    this.ahead(run, hero, on ? region : undefined)
     this.pit(run, hero, stage, on)
     this.talk(run, hero, stage, on)
     const { exits } = run.area
     const all = !on ? [] : [
-      ...exits.map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
+      ...exits.map((e) => ({ at: e.at, text: e.region ? this.gate(e.sign, e.region, dist(e.at, hero) < GATE) : e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
       ...(isCamp(run.area) ? PEOPLE.map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })) : []),
       ...run.finds.flatMap(({ now, item, n }) => (now.kind === 'lying' && now.t > AIR ? [{ at: now, text: isItem(item) ? kindOf(item) : isMaterial(item) ? say({ [item]: n }) : item, kind: 'find' }] : [])),
     ].filter((s) => stage.shows(s.at))
@@ -41,6 +50,32 @@ export class Signs {
       p.style.transform = `translate(${Math.round(x)}px, ${isCamp(run.area) ? Math.max(p.offsetHeight + 8, up) : up}px) translate(-50%, -100%)`
     })
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
+  }
+
+  /** A gate names its region and says whether the hero is ready for its boss, and to whoever comes up to it, what to do about that. */
+  private gate(name: string, region: RegionId, near: boolean) {
+    const ready = this.ready(region)
+    if (!ready) return name
+    if (!near) return `${name}\n${ready.next ? 'Not ready' : 'Ready'} for ${ready.boss}`
+    return `${name}\n${warningOf(ready)} ${ready.next ? `${ready.next}.` : 'You are ready.'}`
+  }
+
+  /** The same before a boss's hall, until the crowd in front of it wakes. Beside it is the way home, so that turning back is as easy as going on. */
+  private ahead(run: Run, hero: Hero, region?: RegionId) {
+    const { groups } = run.area
+    const crowd = groups.find((g) => g.after !== undefined)?.after
+    const near = region && crowd !== undefined && !run.fight && run.groups[crowd].kind === 'asleep' && dist(groups[crowd].at, hero) < AHEAD
+    const ready = near ? this.ready(region) : null
+    const sign = $('#ahead')
+    sign.hidden = !ready
+    if (!ready) return
+    const says = `${warningOf(ready)} ${ready.next ? `${ready.next}.` : 'You are ready.'}`
+    if (sign.dataset.says === says) return
+    sign.dataset.says = says
+    sign.querySelector('strong')!.textContent = `${ready.boss[0].toUpperCase()}${ready.boss.slice(1)} is near`
+    sign.querySelector('p')!.textContent = says
+    // Whoever is ready has no use for it, and it would only be in the way.
+    sign.querySelector('button')!.hidden = !ready.next
   }
 
   /** The button that deals with whoever the hero stands by, over their name. */

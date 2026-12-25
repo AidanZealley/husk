@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KEY, openSave, read, Save } from '../src/app/save.ts'
+import { BEFORE, KEY, openSave, read, Save } from '../src/app/save.ts'
 import { piecesOf } from '../src/profile/items.ts'
 import { apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { begin } from '../src/sim/dive.ts'
@@ -49,7 +49,7 @@ test('loading gives the profile that was saved, after every event', () => {
 
 test('a save that cannot be read is set aside, and each one is kept', () => {
   const good = JSON.stringify({ version: 6, profile: newProfile() })
-  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":6', '"version":99'), good.replace('"helm/leather":1', '"helm/leather":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"leather",', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"hearts":0,', ''), good.replace('"taken":[]', '"taken":[-1]'), good.replace('"open":["crypt"]', '"open":["nowhere"]'), good.replace('"region":"crypt"', '"region":"nowhere"')]
+  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":6', '"version":99'), good.replace('"weapon/worn":1', '"weapon/worn":9'), good.replace('"bag":[]', '"bag":[{}]'), good.replace('"helm":"bare",', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"hearts":0,', ''), good.replace('"taken":[]', '"taken":[-1]'), good.replace('"open":["crypt"]', '"open":["nowhere"]'), good.replace('"region":"crypt"', '"region":"nowhere"')]
   const s = shelf()
   for (const [i, text] of bad.entries()) {
     assert.notEqual(text, good)
@@ -168,4 +168,30 @@ test('without storage or locks the game still has a profile, and nothing is writ
     save.apply(events[0])
     assert.deepEqual([save.keeping, save.profile.dive?.at, s.getItem(KEY)], ['never', dive, null])
   }
+})
+
+test('starting over sets the character aside, and it can come back', () => {
+  const s = shelf()
+  const save = open(s)
+  for (const e of events) save.apply(e)
+  const old = save.profile
+  assert.ok(!save.before)
+  assert.ok(save.startOver())
+  assert.deepEqual(open(s).profile, newProfile())
+  assert.ok(save.before)
+  assert.ok(save.startOver(true))
+  assert.deepEqual(open(s).profile, old)
+  assert.deepEqual(read(s.getItem(BEFORE)!), newProfile())
+})
+
+test('starting over changes nothing when there is no room for it, or nothing is kept', () => {
+  const s = shelf()
+  const save = open(s)
+  for (const e of events) save.apply(e)
+  const was = s.getItem(KEY)
+  s.room = [...s.all.values()].join('').length + 10
+  assert.ok(!save.startOver())
+  assert.equal(s.getItem(KEY), was)
+  assert.equal(s.getItem(BEFORE), null)
+  assert.ok(!new Save(null).startOver())
 })

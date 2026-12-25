@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { read } from '../src/app/save.ts'
-import { apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { equipped, apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { madeFor } from '../src/profile/ready.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, type Dive, enter, findsOf, isDive, isMortal, mark, onward } from '../src/sim/dive.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
@@ -228,6 +229,7 @@ test('a dive out of a save has to fit the places there are', () => {
 
 /** A bot plays a whole dive with its dungeon through the profile, as the page does. With `closing`, the page is closed every so many seconds. */
 function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
+  const { strength } = equipped(madeFor('crypt', 4))
   let p: Profile = newProfile()
   const tell = (e: ProfileEvent) => { p = JSON.parse(JSON.stringify(apply(p, e))) }
   tell({ type: 'begin', dive: begin(id, seed, tune) })
@@ -239,7 +241,7 @@ function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
     if (places.at(-1) !== run.area.id) places.push(run.area.id)
     const bot = makeBot(seed, 0.9, { dare: true })
     while (!run.left && run.time < closing) {
-      step(run, [bot(run)], tune)
+      step(run, [{ ...bot(run), strength }], tune)
       run.heroes[0].hp = Math.max(60, run.heroes[0].hp)
       for (const e of run.events) if (e.type === 'find') tell({ type: 'find', find: { id: e.id, item: e.item as never, ...(e.temper && { temper: e.temper }), ...(e.n && { n: e.n }) } })
       assert.ok(run.time < 900, `${run.area.id} was never finished`)

@@ -42,8 +42,6 @@ export type ProfileEvent =
   | { type: 'end' }
   /** The way home at the end of the region this dive is in has opened, which opens whatever comes after it. */
   | { type: 'beaten' }
-  /** A new character. Everything is gone for good. */
-  | { type: 'restart' }
   | { type: 'find'; find: Find | Haul }
   /** Moves finds out of the bag. The first of a kind is owned from then on. Copies raise its temper to `COPIED`, and melt into ore after that. */
   | { type: 'keep'; ids: readonly string[] }
@@ -68,7 +66,7 @@ export const having = (items: readonly Item[], level: Level): Profile => {
   return { ...p, owned: { ...p.owned, ...Object.fromEntries(items.map((item) => [item, level])) }, shown: { ...p.shown, ...showing(items) } }
 }
 /** Everything there is, for judging sets, and plenty to temper it with. */
-export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 999, cores: 99, hearts: 9, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
+export const everything = (level: Level): Profile => ({ ...having(piecesOf('leather'), level), ore: 999, cores: 99, hearts: 9, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
 
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
@@ -80,7 +78,6 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const next = p.dive ? opensAfter(p.dive.at.region).filter((id) => !p.open.includes(id)) : []
       return next.length ? { ...p, open: [...p.open, ...next] } : p
     }
-    case 'restart': return newProfile()
     case 'find':
       // Ids start with the seed of their dive, so nothing from an earlier one can be handed in again.
       if (!p.dive || !e.find.id.startsWith(`${p.dive.at.seed}:`) || p.dive.found.some((f) => f.id === e.find.id)) return p

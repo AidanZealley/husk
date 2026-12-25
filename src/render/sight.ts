@@ -4,8 +4,7 @@ import type { Vec } from '../sim/math'
 import type { Hero, Run } from '../sim/run'
 import { landing } from '../sim/step'
 import { GUNS } from '../sim/weapons'
-import { decal } from './materials'
-import { UNREFLECTED } from './pipeline'
+import { layer, LINE } from './areas'
 import { mix } from './rig'
 import { astray, lobHeight } from './flights'
 import { MUZZLE } from './swings'
@@ -18,55 +17,35 @@ const HALF = 0.5
 const LANCE = [1, 7.6]
 const BLAST = GUNS.mortar.blast!
 
-/** Turns `f`, the distance inside a bright shape, into light with a dark rim, over the soft glow already in `o`. */
-const FINISH = `if(f>0.) o=vec4(c*1.6+.6,fade); else if(f>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
-  if(o.a<.03) discard; gl_FragColor=o;`
-
-/** Shows where a controller is aiming: a lance of light along a shot, or the same lance bent along a shell's path to where it lands. */
+/** Shows where a controller is aiming, in the look of `areas.ts`: a lane along a shot, or a line bent along a shell's path to the circle where it lands. */
 export class Sight {
   readonly group = new THREE.Group()
   private lance: THREE.Mesh
   private arc: THREE.Mesh
-  private zone: THREE.Mesh
+  private zone = new THREE.Group()
 
   constructor(c: THREE.IUniform<THREE.Color>) {
-    // Drawn over grass and crowds alike, because aim matters most when it is busy, and left out of reflections.
-    const add = (g: THREE.BufferGeometry, fragment: string) => {
-      const m = new THREE.Mesh(g, decal(`uniform vec3 c; void main(){ ${fragment} ${FINISH} }`, { c }))
-      m.material.depthTest = false
-      m.frustumCulled = false
-      m.renderOrder = 2
-      m.layers.set(UNREFLECTED)
-      this.group.add(m)
-      return m
-    }
-    // Both start as a spearhead by the hero and thin to a thread, with pulses running out along it.
-    this.lance = add(new THREE.PlaneGeometry(1.2, 6.6).rotateX(-Math.PI / 2).translate(0, 0, 4.3), `
-      float x=abs(vP.x), k=clamp((vP.z-1.)/6.6,0.,1.);
-      float pulse=pow(max(0.,1.-abs(fract(vP.z*.3-uTime*1.5)-.5)*5.),2.);
-      float head=vP.z<2.3?.27*sin((vP.z-1.)*2.+.2):0.;
-      float f=max(head,(.05+.07*pulse)*(1.-k*.6))-x;
-      float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.-smoothstep(.45,1.,k);
-      vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*fade);`)
+    const head = 'uniform vec3 c;'
+    // A shot goes no further than this, and thins out before it does. Its light is in the air with it, and not on the floor.
+    this.lance = layer(new THREE.PlaneGeometry(1.2, 6.8).rotateX(-Math.PI / 2).translate(0, 0, 4.3), 'edge', `
+      float z=vP.z, inside=min(min(z-1.,7.6-z),.2-abs(vP.x)); o=edge(inside,c*1.1,.035);
+      if(inside>.07) o=fill(inside,c,z*2.,2.6)*vec4(1.,1.,1.,2.); o.a*=1.-smoothstep(.55,1.,(z-1.)/6.6);`, { c }, head)
 
     const strip = new THREE.BufferGeometry()
     strip.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3))
     strip.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: SEGMENTS + 1 }, (_, i) => [i / SEGMENTS, -1, i / SEGMENTS, 1]).flat()), 2))
     strip.setIndex(Array.from({ length: SEGMENTS }, (_, i) => [0, 1, 2, 2, 1, 3].map((n) => n + i * 2)).flat())
-    this.arc = add(strip, `
-      float k=vUv.x, x=abs(vUv.y)*${HALF};
-      float pulse=pow(max(0.,1.-abs(fract(k*2.-uTime*1.4)-.5)*5.),2.);
-      float h=(k-.1)/.2, head=h>0.&&h<1.?.24*sin(h*2.8+.2):0.;
-      float w=max(head,.045+.075*pulse), f=w-x, glow=max(0.,1.-x/(w+.3));
-      float fade=smoothstep(.09,.11,k)*(1.-.55*smoothstep(.3,.6,k)+.55*smoothstep(.7,1.,k));
-      vec4 o=vec4(c*(1.1+pulse),glow*glow*.55*fade);`)
+    // One line and not two, because it has no width to show. The same light runs along it.
+    this.arc = layer(strip, 'edge', `
+      float k=vUv.x, run=smoothstep(.7,1.,fract(k*3.-uTime*1.6));
+      o=edge(${LINE}-abs(vUv.y)*${HALF}+.02*run,c*(.9+.5*run),${LINE}); o.a*=smoothstep(.09,.11,k)*(.55+.45*smoothstep(.6,1.,k));`, { c }, head)
+    this.arc.position.y = 0
 
-    // The blast's true reach, left clear inside so a red warning still shows through.
-    const b = BLAST.toFixed(2)
-    this.zone = add(new THREE.PlaneGeometry(BLAST * 2 + 0.6, BLAST * 2 + 0.6).rotateX(-Math.PI / 2), `
-      float r=length(vP.xz), a=atan(vP.x,vP.z), fade=1.;
-      float f=max(min(min(r-${b}+.11,${b}-r),(abs(fract(a/1.5708)-.5)-.13)*r),.15-r);
-      vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
+    // The blast's true reach.
+    const disc = new THREE.PlaneGeometry(BLAST * 2 + 0.6, BLAST * 2 + 0.6).rotateX(-Math.PI / 2)
+    const inside = `float r=length(vP.xz), inside=${BLAST.toFixed(2)}-r;`
+    this.zone.add(layer(disc, 'fill', `${inside} o=fill(inside,c,r,1.2);`, { c }, head), layer(disc, 'edge', `${inside} o=edge(inside,c*1.1,${LINE});`, { c }, head))
+    this.group.add(this.lance, this.arc, this.zone)
   }
 
   /** For whoever is aiming, which is only ever the player. It starts at `barrel` once the gun is up, and where that would be until then. */
@@ -90,7 +69,7 @@ export class Sight {
 
   private bend(area: Area, hero: Hero, facing: number, aim: Vec, from: THREE.Vector3) {
     const land = landing(hero, facing, aim, area)
-    this.zone.position.set(land.x, 0.2, land.z)
+    this.zone.position.set(land.x, 0, land.z)
     this.zone.rotation.y = facing
     const { muzzle } = GUNS.mortar
     const [x, z] = [hero.x + Math.sin(facing) * muzzle, hero.z + Math.cos(facing) * muzzle]

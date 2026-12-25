@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isItem, isMaterial, TEMPERS } from '../src/profile/items.ts'
 import { apply, equipped, isHaul, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { madeFor } from '../src/profile/ready.ts'
 import type { Wave } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, enter, findsOf, onward } from '../src/sim/dive.ts'
@@ -137,13 +138,14 @@ test('falling or leaving hands over what was won, and nothing else', () => {
 
 /** A bot plays a dive through the profile, as the game does. With `reload`, the tab is closed that many seconds into each area. `won` takes the ids of all that was not left with a camp still standing. */
 function journey(id: DiveId, seed: number, reload?: number, won: string[] = []) {
+  // Nobody gets past the Doorkeeper in nothing.
+  const { strength } = equipped(madeFor('crypt', 4))
   let p = newProfile()
   const tell = (e: ProfileEvent) => { p = JSON.parse(JSON.stringify(apply(p, e))) as Profile }
   tell({ type: 'begin', dive: begin(id, seed, tune) })
   while (p.dive) {
     let left = reload
     for (let playing = true; playing;) {
-      const { strength } = equipped(p)
       const run = enter(p.dive!.at, tune, undefined, p.dive!.found)
       const bot = makeBot(seed, 0.9)
       for (let i = 0; i < (15 * 60) / STEP && !run.left; i++) {
