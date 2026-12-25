@@ -58,6 +58,8 @@ const copyOf = (run) => ({ ...structuredClone({ ...run, area: null }), area: run
 const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
 const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
+const handOf = ({ off }) => (off.kind === 'gun' ? off.gun : `${off.spell}${off.level}`)
+
 const words = process.argv.slice(2)
 const REGION = words.includes('works') ? 'works' : 'crypt'
 const GEAR = words.find((w) => /^(new|(leather|hound)\d)$/.test(w)) ?? (REGION === 'works' ? 'hound1' : 'new')
@@ -318,7 +320,6 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
   return { ...r, end: run.heroes[0].hp, time: r.time ?? run.time - r.woke }
 }
 
-const handOf = ({ off }) => (off.kind === 'gun' ? off.gun : `${off.spell}${off.level}`)
 /** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const GEARS = REGION === 'works' ? ['leather4', 'hound1', 'hound2', 'hound3', 'hound4'] : ['bare', 'set 1', 'set 2', 'set 3', 'set 4']
