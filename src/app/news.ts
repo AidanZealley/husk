@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Play with a friend, for trying out: open the game with ?online at the end of its address, and send them the link it gives you. You keep your own characters, and both of you get everything that is found. If one of you drops out or opens the bag, a bot plays for them.',
   'A charge shows where it will land. Its area grows out over the floor as you hold, inside the outline of all it can be, and turns white when it is full. A controller gives a knock as well. Aiming a gun with the right stick looks the same way now.',
   'One dial for difficulty, in the options. It moves everything that makes the game hard at once, from a stroll to cruel, and each slider under Tuning can still be moved by itself afterwards.',
   'Start over, in the options, gives you a new character. The one you had is set aside, and can come back.',

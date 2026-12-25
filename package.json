@@ -16,6 +16,8 @@
     "stall": "flock /tmp/husk-browser.lock node tools/stall.mjs",
     "pace": "node tools/pace.mjs",
     "survive": "node tools/survive.mjs",
+    "online": "flock /tmp/husk-browser.lock node tools/online.mjs",
+    "lag": "node tools/lag.mjs",
     "income": "node tools/income.mjs",
     "dungeon": "flock /tmp/husk-browser.lock node tools/dungeon.mjs",
     "layouts": "node tools/layouts.mjs",
@@ -31,7 +33,8 @@
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
