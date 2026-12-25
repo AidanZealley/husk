@@ -1,8 +1,50 @@
 # Upgrades
 
-Status: Aidan agreed the pace on 2026-12-24. Steps 1 and 2 are built: ore, cores, hearts and every temper. Wings are not. Where it disagrees with [gear-ladder.md](gear-ladder.md), this is newer.
+Status: Aidan agreed the materials on 2026-12-24, and asked for progress by region on 2026-12-25. Both are built. Wings are not. Where it disagrees with [gear-ladder.md](gear-ladder.md), [camps.md](camps.md) or [PLAN.md](../PLAN.md), this is newer.
 
-The aim: a reason for one more dive, without a grind. Three materials, no recipes, and no failed upgrades.
+The aim: a reason for one more dive, without a grind. You make the set of the region you are in good enough to beat its boss, which opens the next region, which has the next set. Three materials, no recipes, and no failed upgrades.
+
+## Progress by region
+
+Problem class: progression gates. Pattern: **a table of content, and everything about the player worked out from what they own.** The gate is made of numbers: a boss hits as hard as its region's set, well tempered, is meant to take. No door asks for anything.
+
+| | The Crypt | The second region |
+| --- | --- | --- |
+| Set found there | Leather | Hound |
+| Weapon and gun found there | Copies of the Worn sword and Old pistol | Houndstooth and Long scent |
+| Opens | From the start | When the Crypt is beaten, which is when the Doorkeeper falls |
+
+- **A new character has the Worn sword, the Old pistol and no armour.** What shows in a bare place is the arming suit under every set.
+- **Only the region's own things turn up in it**, in finds, dungeons, sealed offers and with the trader. Drake and Wyrm are found nowhere yet. Whoever owns some keeps it.
+- **A region is beaten when its way home opens**, whoever stood in front of it. So a region needs no boss of its own for the next to open.
+
+### What gear is worth
+
+**Your best piece in each place protects you, and every 15 armour halves how hard you are hit.**
+
+- A piece has 1 armour for each temper. One of the next set starts 3 higher, so Hound at temper 1 is as good as Leather at 4.
+- Only the best owned in each place counts in full. Every other piece adds a tenth of its armour, so an old set is a small plus and never a free ride. What shows is still only looks.
+- A weapon does a quarter more damage for each temper, and one of the next set starts 3 tempers higher too.
+- The enemies of a deeper region multiply their damage and health (`foes` in `regions.ts`), so gear that made the last region easy only just does here.
+
+### State
+
+| State | Only writer | Readers |
+| --- | --- | --- |
+| What a region is: name, world, how hard its enemies are, its troves, its boss, what opens it | Nobody. `REGIONS` in `src/sim/regions.ts` is a table | Everything below |
+| `dive.region`, where this dive is | `begin` in `dive.ts`, once | `placesOf`, `findsOf`, `enter`, the page |
+| `run.harder`, what multiplies its enemies | `enter`, once, from the table | `hurtHero`, `spawn` |
+| `profile.open`, the regions that can be gone to. It only grows | `apply`, on `beaten` | The camp's gates, the title |
+| `profile.stall.region`, whose wares the trader has | `apply`, together with the seed | `offersOf` |
+
+Worked out when asked, never stored: armour, what a weapon multiplies, whether a set is whole, which gift is in use, and how ready the player is for a region's boss (`readyFor`).
+
+Must always hold:
+
+1. No event closes a region, or takes away anything owned, except `restart`, which gives a new character.
+2. A dive finds only things of its own region.
+3. Owning more never makes anyone weaker.
+4. The simulation never hears what is owned, only the multipliers.
 
 ## Materials
 

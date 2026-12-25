@@ -9,11 +9,12 @@ import { type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { atBoss, beforeBoss, begin, type Dive, enter, halve, isMortal, mark, onward, placeOf } from '../sim/dive'
+import { atBoss, beforeBoss, begin, type Dive, enter, halve, isBeaten, isMortal, mark, onward, placeOf, type Way as Route } from '../sim/dive'
 import { isEndless } from '../sim/area'
-import { beside, CAMP, isCamp } from '../sim/camp'
+import { beside, campWith, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
-import { areasOf, type DiveId, type Places } from '../sim/places'
+import { areasOf, type DiveId } from '../sim/places'
+import { type RegionId, REGIONS } from '../sim/regions'
 import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
@@ -60,13 +61,20 @@ const asked = new URLSearchParams(location.search).get('seed')
 const nextSeed = () => (asked && Number.isInteger(Number(asked)) ? Number(asked) : freshSeed())
 /** The seed of the next dive. Its places are drawn as soon as it is known, which is long before anyone goes there. */
 let coming = nextSeed()
-const foresee = () => ready({ id: 'delve', seed: coming, grade: settings.grade })
-void foresee()
+const foresee = () => {
+  for (const region of profile().open) {
+    const way: Route = { id: 'delve', region, seed: coming, grade: settings.grade }
+    void ready(way)
+  }
+}
+/** Where someone goes who does not say: the furthest region that is open. The camp has a gate for each. */
+const furthest = () => profile().open.at(-1)!
 let mode: Mode = 'title'
 /** What is owned, and the only thing that writes it down. Null until this tab holds the save, and nothing can be played before that. */
 let save: Save | null = null
 const NOBODY = newProfile()
 const profile = () => save?.profile ?? NOBODY
+foresee()
 let stage = new Stage(pipe, settings.arena, hear)
 /** The dive the current run belongs to, as it was when the run was made, or null in the endless arena. The profile knows how far it has got since. */
 let dive: Dive | null = null
@@ -120,27 +128,27 @@ function start(next: Mode, botSkill?: number) {
   setMode(next)
 }
 /** Goes to a dive, or to the camp. What is not ready there yet is waited for in the dark, and `loading` keeps everything else from happening meanwhile. */
-async function travel(to: Places | null, heroes: number, arrive: () => void) {
+async function travel(to: Route | null, heroes: number, arrive: () => void) {
   if (mode === 'loading') return
   setMode('loading')
   if (to) await ready(to)
-  await raiseWorld((to ? areasOf('above', to)[0] : CAMP).world, heroes)
+  await raiseWorld((to ? areasOf('above', to)[0] : campWith(profile().open)).world, heroes)
   ui.fade()
   arrive()
 }
 /** Starts a new dive, which gives up one still in progress. What was found on it is long in the bag. A bot may `dare` the dungeon. */
-function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
+function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false, region = furthest()) {
   if (id === 'delve' && asked === 'drawn') id = 'zone'
-  const to: Places = { id, seed: coming, grade: settings.grade }
+  const to: Route = { id, region, seed: coming, grade: settings.grade }
   return travel(to, beside ? 2 : 1, () => plunge(to, beside, botSkill, dare))
 }
-function plunge({ id, seed, grade }: Places, beside: boolean, botSkill?: number, dare = false) {
+function plunge({ id, region, seed, grade }: Route, beside: boolean, botSkill?: number, dare = false) {
   coming = nextSeed()
-  void foresee()
+  foresee()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
   partner = beside ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, ME) : null
   falls = []
-  const next = bossFirst ? atBoss(id, seed, rules()) : begin(id, seed, rules(), grade)
+  const next = bossFirst ? atBoss(id, seed, rules(), region) : begin(id, seed, rules(), grade, region)
   record({ type: 'begin', dive: next })
   delve(next)
 }
@@ -158,7 +166,7 @@ const goHome = () => travel(null, 1, () => {
   record({ type: 'end' })
   bot = partner = null
   falls = []
-  play(newRun(CAMP, freshSeed(), settings.tune, loadout()), null)
+  play(newRun(campWith(profile().open), freshSeed(), settings.tune, loadout()), null)
   setMode('playing')
 })
 /** Deals with whoever the hero stands by. */
@@ -219,16 +227,22 @@ addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, region: dive?.region, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
+}
+/** The way home at the end of a region is open, which opens the next one the first time. */
+function beaten(region: RegionId) {
+  const { open } = profile()
+  const [next] = record({ type: 'beaten' }).open.filter((id) => !open.includes(id))
+  if (next) ui.opened(REGIONS[region].name, REGIONS[next].name)
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
 function leave() {
-  if (isCamp(run.area)) return void descend('delve', false)
+  if (isCamp(run.area) && run.left !== 'down') return void descend('delve', false, undefined, false, run.left!.region)
   const next = dive && onward(dive, run, ME)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
-    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
+    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', region: dive.region, grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
     record({ type: 'enter', dive: next })
     ui.fade()
     return delve(next, run)
@@ -284,7 +298,7 @@ const ui: UI = new UI(settings, {
   carryOn: () => { carryOn(); sound.start() },
   begin: () => { start('playing'); sound.start() },
   descend: (id, beside) => { void descend(id, beside); sound.start() },
-  again: () => (dive ? void descend(dive.id, !!partner) : start('playing')),
+  again: () => (dive ? void descend(dive.id, !!partner, undefined, false, dive.region) : start('playing')),
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
@@ -297,7 +311,7 @@ const ui: UI = new UI(settings, {
   change() {
     saveSettings(settings)
     // Another grade has another dungeon.
-    void foresee()
+    foresee()
     Object.assign(motion, { way: settings.motion, low: settings.low })
     exalted.way = settings.exalted
     sound.setVolume(settings.volume)
@@ -343,9 +357,9 @@ const halfway = query.get('boss') === '2'
 const apart = showroom ?? (bossFirst ? 1 : null)
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
 /** The dive in the save, before it is known whether it can go on. */
-let left: Places | null = null
+let left: Route | null = null
 /** The save is this tab's. Reading it asks about the place its dive is in, so that is drawn first. */
-function comeBack(dive: Places | null) {
+function comeBack(dive: Route | null) {
   left = dive
   clearTimeout(locked)
   ui.busy(left ? 'Finding the way back to your dive' : '')
@@ -356,6 +370,7 @@ const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : ope
   save = s
   ui.character(!apart && s.keeping === 'saved', s.before)
   offer()
+  foresee()
   // The first button could not take focus while it was off.
   if (mode === 'title') ui.mode(mode, run, canStand(), !!partner)
   ui.busy(left && !profile().dive ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
@@ -478,6 +493,7 @@ function advance(steps: number) {
     ui.tell('#dead', run, sum())
     if (dive && !canStand()) finish('fell')
   }
+  if (dive && events.some((e) => e.type === 'clear') && isBeaten(dive, run)) beaten(dive.region)
   if (events.some((e) => e.type === 'clear' || e.type === 'hurt' || e.type === 'dead')) keep()
   if (mode === 'playing' && lost(1.1)) setMode('dead')
   if (mode === 'playing' && run.left) leave()
@@ -538,4 +554,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, camp: () => opened.then(goHome), talk, advance, arithmetic } })
+Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false) => opened.then(() => descend(id, beside, skill, dare)), progress: () => dive, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(goHome), talk, advance, arithmetic } })

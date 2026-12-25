@@ -26,7 +26,7 @@ export function letDrop(run: Run, h: Hero) {
 export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune, { throws = 0 } = {}) {
   if (h.safe > 0 || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
-  h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * h.strength.taken)
+  h.hp = Math.max(0, h.hp - damage * run.harder.damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
   if (throws || h.hp <= 0 || !isSteady(h)) {
     // A fall says so itself.
