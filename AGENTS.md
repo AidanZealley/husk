@@ -53,7 +53,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - **A bloat has no health.** It is cold, heating or lit. `smoulder` in `horde.ts` is the only writer of `heat`: it rises while a hero is near and falls when they leave. A shot or another blast lights it at once, a blade only knocks it about, and nothing puts it out once lit.
 - **A choir gives its whole song to one great enemy** (`isGreat`) if there is one near, and nothing harms that one until the choir is dead or stunned. It keeps the great one between itself and the hero. With nobody great near it sings to three others, who take half the harm. Who is protected is always worked out from `holds`, never stored.
 - **One dial for difficulty** (`src/sim/difficulty.ts`) says where the sliders that make the game hard start, from 0 to 10, and the middle is their defaults in `tune.ts`. A new slider of that sort gets its two ends there. Only what differs from the dial is saved.
-- **What a hero gathers for is drawn where it will land** (`src/render/signatures/reach.ts`), from the same numbers the simulation strikes with. Its fill lies under every warning, and only its edge goes over the crowd.
+- **What a hero gathers for is drawn where it will land** (`src/render/signatures/reach.ts`), from the same numbers the simulation strikes with. It is lit like the gun's lance and arc in `sight.ts` (`FINISH`): beams that start as a spearhead and thin to a thread, with pulses along them, and clear inside so that red shows through. Aidan prefers that to flat outlines.
 - Armour adds up over everything a player owns, so four whole sets at temper 1 already count for much. Judge danger by `pnpm survive`, never only in starting gear.
 
 ## Rendering
