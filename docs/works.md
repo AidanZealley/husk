@@ -40,3 +40,5 @@ The hall at the end is already built for one. Give the region's marks a `J` grou
 ## How hard it is
 
 How much harder its enemies are than the Crypt's is one line in `regions.ts`, and what gear is worth is in `docs/upgrades.md`. The two are set so that whoever arrives in Leather tempered to 4 is about where a new character was in the Crypt, and the line-ups are then a little harder. `pnpm survive 48 works` says how that comes out, as the share who beat the whole zone, the last fight too.
+
+Who is in the camps is the Crypt's enemies for now. What creatures of its own have to do in their place is in `docs/layouts.md`, "For whoever gives the Works creatures of its own".
