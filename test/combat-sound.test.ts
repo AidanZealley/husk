@@ -10,8 +10,13 @@ import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { beatOf, blowsBetween } from '../src/render/kit/heart.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
-import type { Blow, CommonKind, FoeKind, Part, RunEvent } from '../src/sim/run.ts'
-import { type SpellId, SPELLS } from '../src/sim/spells.ts'
+import { BEAT, fallsOf, MARCH } from '../src/sim/casting.ts'
+import { hurtHero } from '../src/sim/harm.ts'
+import { type Blow, type CommonKind, type FoeKind, type Input, newRun, type Part, type RunEvent, STEP } from '../src/sim/run.ts'
+import { cinderAt, gyreAt, SPELL_LEVELS, type SpellId, SPELLS } from '../src/sim/spells.ts'
+import { step } from '../src/sim/step.ts'
+import { aiming, aimOf } from '../src/render/spells/aiming.ts'
+import { OPEN } from './open.ts'
 import { gun as gunIn, type GunId, GUNS, type SignatureId, SIGNATURES, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
 
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
@@ -36,7 +41,6 @@ test('every swing, shot, blow and death has a sound, so a new weapon or enemy is
 
 test('gathering, letting go and every part of a signature has a sound of its own', () => {
   const events: RunEvent[] = [
-    ...SPELL_IDS.map((spell): RunEvent => ({ ...at, type: 'spell', spell, level: 1 })), { ...at, type: 'zap', n: 9 },
     ...(['charge', 'charged', 'uncharge'] as const).map((type): RunEvent => ({ ...at, type })),
     ...(Object.keys(SIGNATURES) as SignatureId[]).flatMap((signature): RunEvent[] => [{ ...at, type: 'signature', signature, power: 1 }, ...parts[signature].map((part): RunEvent => ({ ...at, type: 'part', signature, part, n: 0, power: 1, size: 1 }))]),
   ]
@@ -45,6 +49,59 @@ test('gathering, letting go and every part of a signature has a sound of its own
     assert.ok(ids.length, JSON.stringify(e))
     for (const id of ids) assert.ok(tape.takes[id]?.length, `${id} is not on the tape`)
   }
+})
+
+test('every part of every spell has a sound of its own, and what is timed by ear keeps time', () => {
+  const say = (e: Partial<Said> & { type: Said['type'] }) => notesOf({ ...at, ...e } as Said, fighters[0], 'stone')!
+  const only = (e: Parameters<typeof say>[0]) => { const all = say(e); for (const { id } of all) assert.ok(tape.takes[id]?.length, `${id} is not on the tape`); return all.map(({ id }) => id) }
+  const every = SPELL_IDS.flatMap((spell) => [
+    only({ type: 'aim', spell }), ...SPELL_LEVELS.map((level) => only({ type: 'spell', spell, level })),
+    ...(spell === 'lash' ? [] : SPELL_LEVELS.map((level) => only({ type: 'blast', spell, level, size: 2 }))),
+  ])
+  const zaps = [{ n: 3 }, { n: 3, fork: true as const }, { n: 5, back: 3 }].map((more) => say({ type: 'zap', ...more })[0])
+  assert.equal(new Set([...zaps.map(({ id }) => id), ...only({ type: 'stun' })]).size, 4, 'its way back, its fork and its stun differ')
+  assert.ok(new Set(zaps.map(({ pitch }) => pitch)).size === 1, 'and are the same note at the same place')
+  const climb = Array.from({ length: 10 }, (_, n) => say({ type: 'zap', n })[0].pitch!)
+  assert.ok(climb.every((pitch, i) => i === 0 || pitch > climb[i - 1]), 'each jump is higher')
+  // Nothing of a spell is on the tape, or in the table, that is never heard.
+  const said = new Set([...every.flat(), ...zaps.map(({ id }) => id), 'lash-stun'])
+  assert.deepEqual(Object.keys(MIXES).filter((id) => /^(lash|gyre|cinder)-/.test(id) && !said.has(id)), [])
+
+  const crests = tape.takes as Record<string, number[][]>
+  for (const level of SPELL_LEVELS) {
+    const lasts = say({ type: 'spell', spell: 'gyre', level }).map(({ id }) => tape.takes[id].map(([, length]) => length)).flat()
+    for (const length of lasts) assert.ok(Math.abs(length - gyreAt(level).lasts) < 0.05, `a Gyre of ${gyreAt(level).lasts} s turns for ${length} s`)
+    const falls = fallsOf({ x: 0, z: 0, facing: 0 }, level, OPEN)
+    const whistles = say({ type: 'spell', spell: 'cinder', level }).filter(({ crest }) => crest !== undefined)
+    assert.ok(Math.abs(whistles[0].crest! - BEAT) < 1e-9 && Math.abs(whistles.at(-1)!.crest! - (BEAT + (cinderAt(level).falls - 1) * MARCH)) < 1e-9)
+    assert.equal(falls.length, cinderAt(level).falls)
+    for (const { id, crest } of whistles) for (const [, , top] of crests[id]) assert.ok(top <= crest! + 1e-9 && top > (id === 'cinder-march' ? 2 * MARCH : BEAT) - 0.1, `${id} is loudest after ${top} s`)
+  }
+})
+
+test('a hero who aims is heard to, and stops however it ends', () => {
+  const still: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 5 }, attack: false, shoot: false, dash: false }
+  const tune = defaultTune()
+  const ends: Record<string, (run: ReturnType<typeof newRun>, i: number) => Partial<Input>> = {
+    'letting go': (_, i) => ({ shoot: i < 60 }), dash: (_, i) => ({ dash: i === 60 }), cut: (_, i) => ({ attack: i === 60 }),
+    hit: (run, i) => { if (i === 60) hurtHero(run, run.heroes[0], { x: 0, z: 1 }, 5, tune); return {} },
+    death: (run, i) => { if (i === 60) hurtHero(run, run.heroes[0], { x: 0, z: 1 }, 9999, tune); return {} },
+  }
+  for (const spell of SPELL_IDS) for (const [name, end] of Object.entries(ends)) {
+    const run = newRun(OPEN, 1, tune, { weapon: 'sword', off: { kind: 'spell', spell, level: 1 }, signature: 'line' })
+    for (const g of run.groups) Object.assign(g, { t: 1e9 })
+    const told: Said[] = []
+    for (let i = 0, aims: SpellId | null = null; i < 240; i++) {
+      step(run, [{ ...still, cast: i === 0, shoot: true, ...end(run, i) }], tune)
+      const now = aimOf(run.heroes[0])
+      told.push(...aiming(aims, now, { hero: 0, x: 0, z: 0 }))
+      aims = now
+    }
+    assert.deepEqual(told.map(({ type }) => type), ['aim', 'unaim'], `${spell}, ${name}`)
+    const voices = told.map((e) => notesOf(e, fighters[0], 'stone')![0].voice)
+    assert.ok(voices[0] && voices[0] === voices[1], 'the end takes over from the tone')
+  }
+  assert.ok(new Set(SPELL_IDS.map((spell) => notesOf({ ...at, type: 'aim', spell }, fighters[0], 'stone')![0].id)).size === 3)
 })
 
 test('whoever a signature catches is heard under it, without a sword of their own', () => {

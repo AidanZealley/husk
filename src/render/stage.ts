@@ -6,6 +6,7 @@ import { kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Blow, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
 import { inMire } from '../sim/space'
+import type { SpellId } from '../sim/spells'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
@@ -26,6 +27,7 @@ import { lit, newLit } from './temper'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
 import { Reach } from './signatures/reach'
+import { aiming, aimOf } from './spells/aiming'
 import { HUES } from './spells/looks'
 import { Mark } from './spells/mark'
 import { Spells } from './spells/view'
@@ -74,6 +76,8 @@ type Player = {
   signature: SignatureId
   hilt: THREE.Vector3
   point: THREE.Vector3
+  /** The spell they were aiming when they were last drawn. */
+  aims: SpellId | null
 }
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
@@ -184,7 +188,7 @@ export class Stage {
       // Nobody can save someone alone, so a stage for one leaves it out.
       group.add(mark, ...(heroes > 1 ? [clock] : []))
       this.scene.add(group)
-      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3() }
+      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), aims: null }
     })
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
@@ -228,6 +232,8 @@ export class Stage {
     this.flights.clear()
     this.signatures.clear()
     this.spells.clear()
+    // Every held sound is let go of on the way, so whoever still aims is told of again.
+    for (const p of this.players) p.aims = null
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -662,6 +668,8 @@ export class Stage {
       p.view.wear(look, arms, opts.build, off.kind === 'spell' ? off.spell : null)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
       p.view.blade(p.hilt, p.point)
+      for (const m of aiming(p.aims, aimOf(h), { hero: i, x: h.x, z: h.z })) this.tell(m)
+      p.aims = aimOf(h)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
     this.reach.draw(hero, glowsOf(this.players[this.me].kit.arms).weapon)

@@ -93,13 +93,14 @@ Before the code, who owns what. A spell is an **action with a hand in it, and th
 - What has left the hand no longer needs it. It goes on whatever becomes of the hero.
 - A spell hurts through `hurtFoe` alone, so wards, guards, bombs and bosses keep their rules. It gets two blows of its own: `zap`, which is light, and `burn`, which is too slight to make anyone flinch. Whatever bursts is a `blast`, which already stops, breaks and lights.
 
+**What is heard.** `SPELLS` in `src/app/combat/layered/table.ts` has a line for each part. Nothing announces an aim: whoever draws the heroes looks at `action` and tells when one begins and when it is over (`src/render/spells/aiming.ts`), so its tone cannot outlast it, however it ends. A jump says its place in the path, whether it is the other end of a fork, and to whose place it has come back, and that place is its note. A whistle is loudest exactly as what it belongs to comes down, so it can be timed by ear. `pnpm sounds spells` says whether a spell hides any warning.
+
 **Why not...** `charge` for aiming: that one is about power that grows, and hums, glows and is dropped in ways this is not. `run.patches` for the burning floor: those belong to enemies and hurt heroes. It is one more part of the strike that made it, so there is nothing to keep in step.
 
 ## What is left to do
 
 - Staffs have a chain and poses already. They lack a charge of their own, better models and sounds, and what they do to a spell.
 - Finding them: the first staff and spells belong to region 3, whose set would be the first made for magic. Then `loadout.off` comes from the profile, and the part of the options called "For trying spells" goes.
-- Sounds of their own. They borrow the nearest there are.
 
 ## Still open
 

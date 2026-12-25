@@ -1,7 +1,8 @@
 import { specOf } from '../../../sim/foes.ts'
 import { waveOf } from '../../../sim/shocks.ts'
 import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
-import type { SpellId } from '../../../sim/spells.ts'
+import { BEAT, MARCH } from '../../../sim/casting.ts'
+import { cinderAt, gyreAt, type SpellId } from '../../../sim/spells.ts'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
 
@@ -144,6 +145,37 @@ export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, 
   upheaval: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.15, rank: 3, dip: 1 }, tooth: { gain: 0.72, rank: 3, rests: 0.01 } },
 }
 
+/** What each spell sounds like: held while it is aimed, and then what comes of it. All but what must be timed by is low or short, so that a warning is heard through it. */
+export const SPELLS: Record<SpellId, { aim: Mix } & Record<string, Mix>> = {
+  /** Arc Lash: a crack, and a note for each it jumps to. */
+  lash: {
+    aim: { gain: 0.1, rank: 2, held: true, loop: true, tuned: true },
+    go: { gain: 0.6, rank: 3, dip: 0.5 },
+    jump: { gain: 0.4, rank: 2, rests: 0.01, tuned: true },
+    fork: { gain: 0.3, rank: 2, rests: 0.01, tuned: true },
+    back: { gain: 0.32, rank: 2, rests: 0.01, tuned: true },
+    stun: { gain: 0.4, rank: 2 },
+  },
+  /** Gyre: something heavy swung round and round, faster and closer, and hands that shut. */
+  gyre: {
+    aim: { gain: 0.12, rank: 2, held: true, loop: true, tuned: true },
+    pull: { gain: 0.45, rank: 3, tuned: true },
+    long: { gain: 0.45, rank: 3, tuned: true },
+    clap: { gain: 0.9, rank: 3, dip: 0.8 },
+  },
+  /** Cinderfall: a whistle that lands exactly when it does. */
+  cinder: {
+    aim: { gain: 0.08, rank: 2, held: true, loop: true, tuned: true },
+    go: { gain: 0.3, rank: 2 },
+    fall: { gain: 0.2, rank: 3, tuned: true },
+    march: { gain: 0.2, rank: 3, tuned: true },
+    burst: { gain: 0.9, rank: 3, dip: 0.8, rests: 0.05 },
+    burn: { gain: 0.06, rank: 0 },
+  },
+}
+/** The notes lightning climbs by, from the drone's own: E, G, A, B, D and on. */
+const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
+
 /** What belongs to no weapon, body or attack. */
 const OTHERS: Record<string, Mix> = {
   shield: { gain: 0.6, rank: 2, dip: 0.2 },
@@ -186,6 +218,8 @@ const OTHERS: Record<string, Mix> = {
   charged: { gain: 0.55, rank: 3, dip: 0.5, lane: 'warning', tuned: true },
   hum: { gain: 0.14, rank: 3, held: true, loop: true, tuned: true },
   uncharge: { gain: 0.24, rank: 1, held: true, tuned: true },
+  /** A spell is no longer aimed, whether it is cast or not. */
+  unaim: { gain: 0.07, rank: 1 },
   /** Whatever bursts, heating up before it is lit and cooling down again. Never as loud as its fuse. */
   'prime-bloat': { gain: 0.4, rank: 2, lane: 'warning', held: true },
   'cool-bloat': { gain: 0.2, rank: 1, lane: 'warning', held: true },
@@ -250,6 +284,7 @@ export const MIXES: Record<string, Mix> = {
   ...OTHERS,
   ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, hum: __, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
   ...Object.fromEntries(Object.entries(SIGNATURES).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
+  ...Object.fromEntries(Object.entries(SPELLS).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([of, layers]) => Object.entries(layers).map(([layer, mix]) => [`${layer === 'end' ? 'kill' : 'hit'}-${of}`, mix]))),
   ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, again, strike }]) => [[`warn-${by}`, warn], ...(again ? [[`warn-${by}-again`, again]] : []), ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
 }
@@ -265,14 +300,14 @@ const GUARDS: Partial<Record<FoeKind, Note>> = { doorkeeper: { id: 'gate' }, tor
 /** Which line of `ATTACKS` an enemy is on. */
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
-/** What a spell sounds like as it leaves the hand. */
-const SPOKEN: Record<SpellId, Note> = { lash: { id: 'wings-fly', pitch: 1.5, loud: 0.8 }, gyre: { id: 'undertow-pull', pitch: 0.75 }, cinder: { id: 'undertow-go', pitch: 0.8 } }
-/** How loud whoever a signature catches is, beside anyone struck by hand. */
-const CAUGHT = 0.55
+/** How loud whoever is caught by one of these is, beside anyone struck by hand. Each has a sound of its own already. */
+const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, zap: 0.4, burn: 0.2 }
 /** How loud a signature is for how long it was gathered. */
 const strong = (power: number) => 0.6 + 0.4 * power
 /** The voice of a hero's blade, which can only gather, hum, fall silent or swing. */
 const bladeOf = ({ hero = 0 }: { hero?: number }) => `blade ${hero}`
+/** The voice of a hero's other hand, which holds a tone for as long as they aim. */
+const handOf = ({ hero = 0 }: { hero?: number }) => `hand ${hero}`
 /** The voice of one enemy, if it says which it is. */
 const bodyOf = ({ id }: { id?: number }) => (id === undefined ? undefined : `foe ${id}`)
 
@@ -298,10 +333,25 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]
     // The rush of the swing is loudest here already.
     case 'sweep': return []
-    // Borrowed, until spells have sounds of their own.
-    case 'spell': return [SPOKEN[e.spell]]
-    // Higher and higher as it goes.
-    case 'zap': return [{ id: 'spark', pitch: 1 + 0.07 * e.n }]
+    case 'aim': return [{ id: `${e.spell}-aim`, voice: handOf(e) }]
+    case 'unaim': return [{ id: 'unaim', voice: handOf(e) }]
+    case 'spell': {
+      if (e.spell === 'lash') return [{ id: 'lash-go' }]
+      // It tightens for exactly as long as it lasts.
+      if (e.spell === 'gyre') return [{ id: gyreAt(e.level).lasts > 2 ? 'gyre-long' : 'gyre-pull' }]
+      // Each whistle is loudest as what it belongs to comes down.
+      const { falls } = cinderAt(e.level)
+      return [{ id: 'cinder-go' }, { id: 'cinder-fall', crest: BEAT }, ...(falls > 1 ? [{ id: 'cinder-march', crest: BEAT + (falls - 1) * MARCH }] : [])]
+    }
+    // A note higher for each, and down the same notes on its way back.
+    case 'zap': return [{ id: `lash-${e.back !== undefined ? 'back' : e.fork ? 'fork' : 'jump'}`, pitch: CLIMB[Math.min(e.back ?? e.n, CLIMB.length - 1)] }]
+    case 'stun': return [{ id: 'lash-stun' }]
+    case 'blast': {
+      if (e.spell === 'gyre') return [{ id: 'gyre-clap', loud: (e.size / 2.2) ** 0.7, pitch: (2.2 / e.size) ** 0.4 }]
+      if (e.spell !== 'cinder') return SAID.blast
+      // Bigger is lower, and what goes on burning is heard from where it burns.
+      return [{ id: 'cinder-burst', loud: (e.size / 2.6) ** 0.5, pitch: (2.6 / e.size) ** 0.4 }, ...(cinderAt(e.level ?? 1).burns ? [{ id: 'cinder-burn' }] : [])]
+    }
     case 'shot': return [{ id: `${e.gun}-shot` }]
     case 'slam': return [...struck(loadout.weapon, 1), { id: 'hit-stone', loud: e.size, pitch: e.size ** -0.4 }]
     case 'hit':
@@ -313,7 +363,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       const force = arm ? ARMS[arm].force : 0.8
       const pitch = sizeOf(e.foe)
       // Whoever a signature catches is heard under it, so that Undertow's light pull is not as big as its rip.
-      const body: Note = { id: `hit-${MADE_OF[e.foe]}`, loud: e.blow === 'signature' ? CAUGHT : force ** 0.7, pitch: pitch * force ** -0.2 }
+      const body: Note = { id: `hit-${MADE_OF[e.foe]}`, loud: CAUGHT[e.blow] ?? force ** 0.7, pitch: pitch * force ** -0.2 }
       return [...struck(arm, e.blow === 'back' ? 1.06 : 1), body, ...(e.type === 'kill' ? [{ id: `kill-${MADE_OF[e.foe]}`, pitch }] : [])]
     }
     // The blade meets iron and stops there, so nothing of the body is heard.

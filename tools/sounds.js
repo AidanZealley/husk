@@ -2,6 +2,7 @@
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { outfit } from '../src/render/gear'
+import { aiming, aimOf } from '../src/render/spells/aiming'
 import { ARENAS } from '../src/sim/arenas'
 import { REGIONS } from '../src/sim/regions'
 import { CAMP } from '../src/sim/camp'
@@ -10,11 +11,12 @@ import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter, halve } from '../src/sim/dive'
 import { ATTACKS as BLOWN, FOES, isBoss } from '../src/sim/foes'
 import { newRun, STEP } from '../src/sim/run'
+import { SPELLS } from '../src/sim/spells'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
 import { GATHER, GUNS, SIGNATURES, STARTER, WEAPONS } from '../src/sim/weapons'
 import { OPEN } from '../test/open'
-import { ARMS, ATTACKS, SAID, TAKEN } from '../src/app/combat/layered/table'
+import { ARMS, ATTACKS, SAID, SPELLS as CAST, TAKEN } from '../src/app/combat/layered/table'
 import { acousticsOf } from '../src/app/combat/style'
 import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
@@ -229,15 +231,16 @@ export async function fight(canvas, film) {
 }
 
 /** A bot in the thick of it, for what a crowd costs and whether it stays clear. */
-export function crowd(seconds = 40, seed = 5, works = false) {
+export function crowd(seconds = 40, seed = 5, works = false, off = { kind: 'gun', gun: 'mortar' }) {
   const tune = defaultTune()
-  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', off: { kind: 'gun', gun: 'mortar' }, signature: 'upheaval' })
+  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', off, signature: 'upheaval' })
   run.groups[0].wave = 11
   const bot = makeBot(seed, 1)
   const script = []
+  let aims = null
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
-    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; step(run, [bot(run)], tune); all.push(...run.events) }
+    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; step(run, [bot(run)], tune); all.push(...run.events, ...aiming(aims, aims = aimOf(run.heroes[0]), HERE)) }
     if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z, loadout: run.heroes[0].loadout } })
   }
   return { script, seconds }
@@ -319,6 +322,17 @@ export async function clarity(id, { script, seconds } = crowd()) {
   return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
 }
 export const bossClarity = () => clarity('layered', boss())
+/** A crowd with someone who casts this and aims all the while, which nobody could, and that very fight with the spell itself silenced: what it alone hides. */
+export async function spellClarity(spell, seed) {
+  const { script, seconds } = crowd(40, seed, false, { kind: 'spell', spell, level: 5 })
+  const count = script.flatMap((s) => s.events).filter((e) => e.type === 'spell').length
+  const fight = { seconds, script: [{ ...script[0], t: 0.01, events: [{ ...HERE, type: 'aim', spell }] }, ...script.map((s) => ({ ...s, events: s.events.filter((e) => !/aim/.test(e.type)) }))] }
+  const all = await clarity('layered', fight)
+  // Silenced and not left out, so that chance picks the same takes for all the rest.
+  for (const mix of Object.values(CAST[spell])) Object.assign(mix, { gain: 1e-6, dip: 0 })
+  const without = await clarity('layered', fight)
+  return { count, all, without }
+}
 export const worksClarity = () => clarity('layered', crowd(40, 5, true))
 
 /** What is heard in a place while nothing happens: the drone, with none of the ambience, as much as there is at first, and all of it. */
@@ -434,6 +448,27 @@ function signed(id, power = 1) {
   }
   return { by: 'moment', what: power === 1 ? id : `${id}-weak`, script }
 }
+/** Aimed for a second, let go, and all that comes of it, played through the real `step` with nobody fighting back. */
+function spelled(spell, level) {
+  const tune = defaultTune()
+  const run = newRun(OPEN, 1, tune, { weapon: 'sword', off: { kind: 'spell', spell, level }, signature: 'line' })
+  for (const g of run.groups) g.t = 1e9
+  const [h] = run.heroes
+  Object.assign(h, { x: 0, z: 0, facing: 0 })
+  const kinds = ['husk', 'mite', 'husk', 'brute', 'husk', 'husk', 'mite', 'husk']
+  run.foes = kinds.map((kind, i) => {
+    const [x, z] = spell === 'lash' ? [i % 2 ? 1 : -1, 3 + i * 1.6] : [2.4 * Math.sin(i * 0.8), 5 + 2.4 * Math.cos(i * 0.8)]
+    return { id: 900 + i, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp: FOES[kind].hp * 3, full: FOES[kind].hp * 3, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } }
+  })
+  const script = []
+  const seconds = 7
+  for (let i = 0, aims = null; i < seconds / STEP; i++) {
+    step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: spell === 'lash' ? 3 : 5 }, attack: false, cast: i === 6, shoot: i >= 6 && i < 1.1 / STEP, dash: false }], tune)
+    const events = [...run.events, ...aiming(aims, aims = aimOf(h), { hero: 0, x: h.x, z: h.z })]
+    if (events.length) script.push({ t: i * STEP, events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
+  }
+  return { by: 'moment', what: `${spell}-${level}`, script, seconds }
+}
 /** Moments of a fight told by hand, to hear one thing by itself. */
 function moments() {
   const cut = (weapon, t, type, more = {}) => {
@@ -455,6 +490,7 @@ function moments() {
   const din = Array.from({ length: 11 }, (_, i) => ({ t: 0.1 + i * 0.29, events: [{ ...HERE, x: 1 + (i % 3), z: i % 2 ? 1.5 : -1.5, type: i % 4 === 3 ? 'windup' : 'hit', foe: ['husk', 'mite', 'brute', 'acolyte'][i % 4], blow: 'cut', hero: 1 }] }))
   return [
     ...Object.keys(SIGNATURES).flatMap((id) => [signed(id), signed(id, 0.3)]),
+    ...Object.keys(SPELLS).flatMap((id) => [1, 3, 5].map((level) => spelled(id, level))),
     line('charge', gather(0.05, 1.2, 'sword')),
     line('charge-heavy', gather(0.05, 1.2, 'heavy'), 'heavy'),
     line('charge-broken', [say(0.05, 'charge'), say(0.5, 'uncharge'), say(1.6, 'charge'), say(1.6 + GATHER.full, 'charged'), say(3, 'uncharge')]),
