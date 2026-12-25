@@ -1,9 +1,10 @@
 import { type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
+import { canHit, charges, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light } from './harm.ts'
 import { dist, random, turn, type Vec } from './math.ts'
 import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
+import { playerIn } from './regions.ts'
 import { loose } from './shocks.ts'
 import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
@@ -162,7 +163,7 @@ export function moveFoes(run: Run, tune: Tune) {
           if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
         // Nobody can charge out of mire either.
-        } else if (!spec.blast && !(mired && spec.warn === 'lane') && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
+        } else if (!spec.blast && !(mired && charges(spec)) && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }
@@ -188,7 +189,7 @@ export function moveFoes(run: Run, tune: Tune) {
           // The only way into the second stage, and there is none back.
           if (attack === 'shatter') f.stage = 2
           loose(run, f)
-          if (f.kind === 'acolyte') cast(run, f)
+          if (spec.casts) cast(run, f)
         }
         break
       }
@@ -237,7 +238,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.x += f.vx * STEP
     f.z += f.vz * STEP
     contain(f, spec.size, area)
-    if (f.action.kind === 'strike' && spec.warn === 'lane' && (inMire(area, f) || crashes(area, f, spec.size, f.facing))) {
+    if (f.action.kind === 'strike' && charges(spec) && (inMire(area, f) || crashes(area, f, spec.size, f.facing))) {
       const { attack } = f.action
       f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
       f.vx *= -0.25
@@ -382,8 +383,9 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
   }
 }
 
-/** Brings in one enemy, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
-function spawn(run: Run, kind: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
+/** Brings in whoever plays a part here, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
+function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
+  const kind = playerIn(run.area.world, part)
   const spec = specOf({ kind, elite })
   const full = healthOf({ kind, elite }, tune) * run.harder.health
   const { area } = run

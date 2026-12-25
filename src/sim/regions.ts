@@ -16,7 +16,7 @@ export type Region = {
   world: Area['world']
   /** Multiplies the damage and the health of every enemy in it. */
   foes: { damage: number; health: number }
-  /** Who lives there and plays the parts its line-ups name. Whoever is not listed is played by their namesake in the Crypt. */
+  /** Who lives there and plays the parts its line-ups name. A part nobody here plays is played by its namesake from the Crypt. */
   cast: readonly WorksKind[]
   /** What there is to find: its set, and its weapon and gun. A place only says which of the two it holds. */
   troves: { set: TroveId; arms: TroveId }
@@ -35,7 +35,7 @@ export const REGIONS: Record<RegionId, Region> = {
   works: {
     name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',
-    cast: ['briarling', 'wasp', 'owl', 'bear', 'boar', 'tortoise', 'toad', 'doe', 'hound'],
+    cast: ['briarling'],
   },
 }
 export const FIRST_REGION: RegionId = REGION_IDS[0]
@@ -43,10 +43,8 @@ export const FIRST_REGION: RegionId = REGION_IDS[0]
 export const opensAfter = (region: RegionId) => REGION_IDS.filter((id) => REGIONS[id].after === region)
 
 const ROLES = (Object.keys(FOES) as CommonKind[]).filter((k): k is Role => !(k in PLAYS) && k !== 'hound')
-/** Who plays a part in a region. */
-export const playerOf = (region: RegionId, kind: FoeKind): FoeKind => REGIONS[region].cast.find((c) => c !== 'hound' && PLAYS[c] === kind) ?? kind
-/** Everyone who can turn up in one of the renderer's worlds, so that it builds nobody else. */
-export const kindsIn = (world: Area['world']): CommonKind[] => {
-  const here = REGION_IDS.filter((id) => REGIONS[id].world === world)
-  return here.length ? [...new Set(here.flatMap((id) => [...ROLES.map((r) => playerOf(id, r) as CommonKind), ...REGIONS[id].cast]))] : ROLES
-}
+const castIn = (world: Area['world']) => REGION_IDS.flatMap((id) => (REGIONS[id].world === world ? REGIONS[id].cast : []))
+/** Who plays a part in one of the renderer's worlds. */
+export const playerIn = (world: Area['world'], part: FoeKind): FoeKind => castIn(world).find((c) => c !== 'hound' && PLAYS[c] === part) ?? part
+/** Everyone who can turn up in one, so that it builds nobody else. */
+export const kindsIn = (world: Area['world']) => [...new Set([...ROLES.map((r) => playerIn(world, r) as CommonKind), ...castIn(world)])]

@@ -1,5 +1,5 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
-import { ATTACKS, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
+import { ATTACKS, charges, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, type Shock, stands } from './run.ts'
@@ -32,7 +32,7 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
     for (const f of foes) {
       const lane = specOf(f).warn === 'lane'
       // A charge is not over when it sets off, so nobody steps back in front of one.
-      const charging = lane && f.action.kind === 'strike'
+      const charging = charges(specOf(f)) && f.action.kind === 'strike'
       const landing = charging || (isBoss(f) && f.action.kind === 'strike')
       // Too early to tell, and in a chain each attack is judged afresh.
       if (!landing && (f.action.kind !== 'windup' || f.action.t < specOf(f).windup * 0.6)) { judged.delete(f.id); continue }
@@ -182,7 +182,7 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     // A friend who is down is saved by doing harm, so it fights on, until it is about to fall itself.
     const fallen = run.heroes.find((o) => o !== h && !stands(o))
     if (fallen && h.hp < FAINT && lastOut(run, h, fallen, live, input)) return input
-    const caster = live.find((f) => (f.kind === 'acolyte' || f.kind === 'choir') && sees(area, f, h))
+    const caster = live.find((f) => (specOf(f).casts || specOf(f).tether) && sees(area, f, h))
     if (!near) {
       // Waits for a dead friend before it starts anything new.
       const to = isEndless(area) || fallen ? null : errand(run)

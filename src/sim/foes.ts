@@ -22,6 +22,8 @@ export type FoeSpec = {
   /** Danger area in front of the foe: a cone half-angle, or Math.PI for a full circle. */
   reach: number
   arc: number
+  /** How wide its lane is, if that is not as wide as its body. A lane without a lunge is struck all along at once, like a whip. */
+  wide: number
   /** How far ahead of it the middle of that area is. */
   ahead: number
   /** Speed of the lunge during the strike. */
@@ -44,6 +46,10 @@ export type FoeSpec = {
   chases: number
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
   shock: { rings: number; wait: number; apart: number; speed: number; far: number; gaps: number; gap: number; damage: number } | null
+  /** Lets go of a ball of light as its blow lands. */
+  casts: boolean
+  /** Always leaves health behind. */
+  heals: boolean
   /** What each costs to include in a wave, and how many arrive together. */
   cost: number
   pack: number
@@ -51,8 +57,8 @@ export type FoeSpec = {
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
-  warn: 'zone', reach: 2.1, arc: 0.75, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, shock: null, cost: 1, pack: 1,
+  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
+  throws: 0, chases: 0, shock: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -60,11 +66,11 @@ const ROLES: Record<Role, FoeSpec> = {
   husk: HUSK,
   acolyte: {
     ...HUSK, speed: 2.6, damage: 12, range: 8.5, hold: 5.8, windup: 0.8, strike: 0.1, recover: 0.8, rest: 1.6,
-    warn: 'aim', reach: 0, arc: 0, lunge: 0, give: 1.1, cost: 2,
+    warn: 'aim', reach: 0, arc: 0, lunge: 0, give: 1.1, casts: true, cost: 2,
   },
   brute: {
     ...HUSK, hp: 16, speed: 2, size: 0.85, damage: 26, range: 2.4, hold: 1.7, windup: 0.95, strike: 0.12, recover: 1.2, rest: 0.9,
-    reach: 3, arc: Math.PI, lunge: 0, give: 0.22, cost: 5,
+    reach: 3, arc: Math.PI, lunge: 0, give: 0.22, heals: true, cost: 5,
   },
   /** Vermin. One is nothing; the pack is the enemy. */
   mite: {
@@ -94,7 +100,8 @@ const ROLES: Record<Role, FoeSpec> = {
 }
 /** The Overgrown Works. Each is the role it plays, but for what is its own. See `docs/creatures.md`. */
 const WORKS: Record<WorksKind, FoeSpec> = {
-  briarling: { ...ROLES.husk },
+  /** Its whip is twice as long as a husk's reach and hardly wider than the hero. Step aside, because nobody backs out of it in time. */
+  briarling: { ...ROLES.husk, range: 3.3, hold: 2.5, windup: 0.62, recover: 0.75, warn: 'lane', reach: 3.7, wide: 0.7, lunge: 0 },
   wasp: { ...ROLES.mite },
   owl: { ...ROLES.acolyte },
   bear: { ...ROLES.brute, size: 0.95 },
@@ -108,12 +115,12 @@ export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
 /** Whose part each creature plays. The hound's is its own. */
 export const PLAYS: Record<Exclude<WorksKind, 'hound'>, Role> = { briarling: 'husk', wasp: 'mite', owl: 'acolyte', bear: 'brute', boar: 'ram', tortoise: 'bulwark', toad: 'bloat', doe: 'choir' }
 /** Whose sounds an enemy makes until it has its own. */
-export const soundsAs = (kind: FoeKind): Role | 'doorkeeper' => (kind === 'hound' ? 'ram' : kind in PLAYS ? PLAYS[kind as keyof typeof PLAYS] : (kind as Role | 'doorkeeper'))
+export const soundsAs = (kind: FoeKind): Role | 'doorkeeper' => (kind === 'hound' ? 'husk' : kind in PLAYS ? PLAYS[kind as keyof typeof PLAYS] : (kind as Role | 'doorkeeper'))
 
 export const ORB_SPEED = 6.5
 
 const crowned = (s: FoeSpec): FoeSpec => ({
-  ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, lunge: s.lunge * 1.1,
+  ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, wide: s.wide * 1.3, lunge: s.lunge * 1.1,
   give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
 })
 export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
@@ -187,8 +194,11 @@ export const isWarded = (run: Run, f: Foe) => isGreat(f) && heldBy(run, f)
 /** Whether it is about to burst and nothing can stop it any more. */
 export const isLit = (f: Foe) => specOf(f).blast > 0 && f.action.kind === 'windup'
 
-/** The strip of floor a charge covers. */
-export const laneOf = (s: FoeSpec) => ({ length: s.lunge * s.strike + s.reach, width: s.size * 2 + 0.5 })
+/** Whether it runs along its lane. Stone and mire stop it, and nothing stops a whip. */
+export const charges = (s: FoeSpec) => s.warn === 'lane' && s.lunge > 0
+
+/** The strip of floor a charge or a whip covers. */
+export const laneOf = (s: FoeSpec) => ({ length: s.lunge * s.strike + s.reach, width: s.wide || s.size * 2 + 0.5 })
 
 /** Where the middle of its blow falls. */
 export const middleOf = (f: Foe, { ahead } = specOf(f)): Vec => ({ x: f.x + Math.sin(f.facing) * ahead, z: f.z + Math.cos(f.facing) * ahead })

@@ -1,7 +1,10 @@
 // Pictures of a region's creatures, standing in it beside the hero, to judge their models. Draws from the source, so nothing needs building first.
-// Usage: pnpm creatures <folder> [names ...] [sheet] [lost] [region=works] [seed=5] [set=hound]
+// Usage: pnpm creatures <folder> [names ...] [sheet] [lost] [moves] [clip=ffmpeg] [region=works] [seed=5] [set=hound]
 // `lost` crowds them round a hero in what is worn there, on moss and in the bog, to see whether either gets lost in the other.
+// `moves` films everything the named ones do, eight moments in a row for each (do=walk,attack for only some). `clip=<ffmpeg>` films six seconds of them against a bot.
 // One picture for each name, and `all` at the size they have in play. `sheet` joins every picture into one for a phone.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -28,10 +31,28 @@ page.on('pageerror', (e) => console.log('ERROR', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('ERROR', m.text().slice(0, 900)))
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/creatures.html`)
 await page.waitForFunction('window.creatures', null, { timeout: 15_000 })
-await page.evaluate((o) => creatures.open(o), { region: word('region', 'works'), seed: Number(word('seed', 5)), set: word('set', 'hound'), rows: 450 })
+await page.evaluate((o) => creatures.open(o), { region: word('region', 'works'), seed: Number(word('seed', 5)), set: word('set', 'hound'), rows: 450, all: Object.keys(NAMES) })
 const save = async (name, shot) => writeFile(join(out, `works-${name}.png`), Buffer.from((await page.evaluate((o) => creatures.show(o), shot)).split(',')[1], 'base64'))
 const PACKS = { wasp: [['wasp', 0.4, 0.7, 0.5], ['wasp', 1.4, 0.1, -0.6], ['wasp', 0.3, -0.7, 0.8]], hound: [['hound', 0, -0.5, 0.6], ['hound', 1.6, 0.3, -0.4], ['hound', 0.5, 1.9, 0.3]], briarling: [['briarling', 0.1, -0.2, 0.6], ['briarling', 1.4, 0.3, -0.7]] }
-for (const name of asked.length || words.includes('lost') || words.includes('sheet') ? asked : [...Object.keys(NAMES), 'all']) {
+if (words.includes('moves')) {
+  const does = word('do', 'rise,walk,attack,daze,cut,slam,kill-cut,kill-slam').split(',')
+  for (const kind of asked) await writeFile(join(out, `moves-${kind}.png`), Buffer.from((await page.evaluate((o) => creatures.moves(o), { kind, does, from: word('from') })).split(',')[1], 'base64'))
+}
+if (word('clip')) {
+  await page.setViewportSize({ width: 960, height: 540 })
+  const many = { briarling: 7, wasp: 10, hound: 3 }
+  const cast = asked.flatMap((kind) => Array.from({ length: many[kind] ?? 2 }, (_, i) => [kind, Math.sin((i / (many[kind] ?? 2)) * 6.28 + 0.6) * (4 + (i % 3)), Math.cos((i / (many[kind] ?? 2)) * 6.28 + 0.6) * (3.4 + (i % 2)), 0.4 + i * 0.3]))
+  await page.evaluate((o) => creatures.fight(o), { cast, skill: Number(word('skill', 0.9)) })
+  const ff = spawn(word('clip'), ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-b:v', '3600k', '-maxrate', '4200k', '-bufsize', '4M', '-preset', 'slow', '-movflags', '+faststart', join(out, `works-${asked.join('-')}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] })
+  for (let i = 0; i < 180; i++) {
+    const jpg = Buffer.from((await page.evaluate(() => creatures.frame())).split(',')[1], 'base64')
+    if (i % 22 === 11) await writeFile(join(out, `clip-${Math.floor(i / 22)}.jpg`), jpg)
+    if (!ff.stdin.write(jpg)) await once(ff.stdin, 'drain')
+  }
+  ff.stdin.end()
+  await once(ff, 'close')
+}
+for (const name of words.includes('moves') || word('clip') ? [] : asked.length || words.includes('lost') || words.includes('sheet') ? asked : [...Object.keys(NAMES), 'all']) {
   if (name === 'all') {
     // Everyone at once, at the size they are in play.
     await save(name, { hero: [0, 0, 0.3], cast: [
