@@ -1,5 +1,7 @@
 import type { Area } from './area.ts'
+import { FOES, PLAYS } from './foes.ts'
 import type { TroveId } from './loot.ts'
+import type { CommonKind, FoeKind, Role, WorksKind } from './run.ts'
 
 /**
  * The stretches of the ruins, in the order they open. This table is the only place that says what one is. A dive goes to one of them
@@ -14,6 +16,8 @@ export type Region = {
   world: Area['world']
   /** Multiplies the damage and the health of every enemy in it. */
   foes: { damage: number; health: number }
+  /** Who lives there and plays the parts its line-ups name. A part nobody here plays is played by its namesake from the Crypt. */
+  cast: readonly WorksKind[]
   /** What there is to find: its set, and its weapon and gun. A place only says which of the two it holds. */
   troves: { set: TroveId; arms: TroveId }
   /** Who stands before the way out, and how far its set should be tempered to beat them. Null while there is nobody like that yet. */
@@ -24,15 +28,23 @@ export type Region = {
 
 export const REGIONS: Record<RegionId, Region> = {
   crypt: {
-    name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, troves: { set: 'leather', arms: 'wornArms' },
+    name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, cast: [], troves: { set: 'leather', arms: 'wornArms' },
     boss: { name: 'the Doorkeeper', temper: 3 }, after: null,
   },
   /** Dead machinery that the forest has swallowed. */
   works: {
     name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',
+    cast: ['briarling'],
   },
 }
 export const FIRST_REGION: RegionId = REGION_IDS[0]
 /** What beating a region opens. */
 export const opensAfter = (region: RegionId) => REGION_IDS.filter((id) => REGIONS[id].after === region)
+
+const ROLES = (Object.keys(FOES) as CommonKind[]).filter((k): k is Role => !(k in PLAYS) && k !== 'hound')
+const castIn = (world: Area['world']) => REGION_IDS.flatMap((id) => (REGIONS[id].world === world ? REGIONS[id].cast : []))
+/** Who plays a part in one of the renderer's worlds. */
+export const playerIn = (world: Area['world'], part: FoeKind): FoeKind => castIn(world).find((c) => c !== 'hound' && PLAYS[c] === part) ?? part
+/** Everyone who can turn up in one, so that it builds nobody else. */
+export const kindsIn = (world: Area['world']) => [...new Set([...ROLES.map((r) => playerIn(world, r) as CommonKind), ...castIn(world)])]

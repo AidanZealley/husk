@@ -5,7 +5,7 @@ import { CUES, cuesOf } from '../src/app/combat/cues.ts'
 import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
 import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
-import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
+import { ATTACKS as BLOWN, FOES, soundsAs, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
@@ -87,8 +87,11 @@ test('every weapon sounds its own way whether it misses or lands', () => {
 })
 
 test('every attack warns in a voice of its own, and is over before the blow lands', () => {
-  const times = [...Object.entries(FOES), ...Object.entries(BLOWN).map(([id, spec]) => [`doorkeeper-${id}`, spec] as const)].map(([by, { windup }]) => [by, windup * defaultTune().warning])
-  const lands: Record<string, number> = Object.fromEntries(times)
+  // Whoever has no sounds of its own warns with somebody else's, which must be over before its own blow too.
+  const lands: Record<string, number> = {}
+  const least = (by: string, { windup }: { windup: number }) => { lands[by] = Math.min(lands[by] ?? Infinity, windup * defaultTune().warning) }
+  for (const [kind, spec] of Object.entries(FOES)) least(soundsAs(kind as FoeKind), spec)
+  for (const [id, spec] of Object.entries(BLOWN)) least(`doorkeeper-${id}`, spec)
   assert.deepEqual(Object.keys(ATTACKS).sort(), Object.keys(lands).sort())
   for (const by of Object.keys(ATTACKS)) {
     const [foe, attack] = by.split('-')

@@ -29,6 +29,7 @@
     "motion": "flock /tmp/husk-browser.lock node tools/motion.mjs",
     "tape": "node tools/tape.mjs",
     "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs",
+    "creatures": "flock /tmp/husk-browser.lock node tools/creatures.mjs",
     "doorkeeper": "flock /tmp/husk-browser.lock node tools/doorkeeper.mjs"
   },
   "dependencies": {
