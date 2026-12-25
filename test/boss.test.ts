@@ -47,7 +47,7 @@ const middleOfHall = (run: Run): Vec => {
 const wind = (attack: AttackId, t = 0): Foe['action'] => ({ kind: 'windup', t, attack })
 
 test('there is one boss at the end of each dive, and it sleeps until its crowd is beaten or somebody strikes it', () => {
-  for (const areas of DIVES.map((id) => placesOf({ id, seed: 3, grade: 'low' }).above)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
+  for (const areas of DIVES.map((id) => placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above)) assert.equal(areas.flatMap((a) => a.groups).filter(({ waves }) => Array.isArray(waves) && waves.some((w) => w.doorkeeper)).length, 1)
   for (const struck of [false, true]) {
     const run = start('zone', 3, tune)
     const boss = run.area.groups.findIndex((g) => g.after !== undefined)

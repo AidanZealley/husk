@@ -1,7 +1,9 @@
-import { type Area, cellAt, middle, type Part, type Plan } from './area.ts'
+import { type Area, CELL, cellAt, middle, type Part, type Plan } from './area.ts'
 import { dist, random, type Vec } from './math.ts'
-import { type Piece, PIECES, type Size, turned } from './pieces.ts'
+import type { RegionId } from './regions.ts'
+import { type Piece, PIECES, read, type Size, turned } from './pieces.ts'
 import { sees } from './space.ts'
+import { OPEN_CHARTS, STONES } from './wilds.ts'
 
 /**
  * Draws zones and rooms from a seed. A chart says which places there are, what follows what and who camps where. Each place takes a piece from
@@ -24,8 +26,10 @@ type Place = {
   /** Longer the way it was approached than across. */
   long?: true
 }
-type Chart = {
+export type Chart = {
   name: string
+  /** Open country: its outline is worn ragged, stones stand about on it, and mire lies between them. */
+  open?: true
   /** In the order they are set down. Later ones find room around earlier ones. */
   places: Record<string, Place>
   /** Which places a passage joins. One with a `?` closes a loop, and is left out where nothing fits. */
@@ -210,8 +214,14 @@ export function shuffled<T>(s: Rng, all: readonly T[]) {
   return out
 }
 
+/** How many cells of open ground there are for each stone that stands on it, and how many cells of mire lie together. */
+const [BARE, POOL] = [80, [16, 36] as const]
+const ROCKS = STONES.map((drawing) => { const p = read(drawing.replaceAll('.', ' ').replaceAll('#', '.')); return { ...p, spots: [] } })
+
 /** More than any chart needs, with the first place in the middle. */
 const W = 220
+/** The cells between 3.5 and 6 away from one. */
+const ring = Array.from({ length: 121 }, (_, i) => [(i % 11) - 5, Math.floor(i / 11) - 5]).filter(([x, z]) => Math.hypot(x, z) > 3.5 && Math.hypot(x, z) < 6).map(([x, z]) => x + z * W)
 const NEXT = [1, W, -1, -W]
 /** The least rock between two places, so that scenery has a wall to build in. */
 const THICK = 2
@@ -223,18 +233,20 @@ function facing([x, z]: readonly [number, number], way: number): [number, number
   return [x, z]
 }
 
-type Set = Piece & { name: string; x: number; z: number; id: number }
+/** What stones keep away from, and how many cells. */
+type Clear = (readonly [cell: number, cells: number])[]
+type Placed = Piece & { name: string; x: number; z: number; id: number }
 
 /** Rock with floor cut into it. `own` says whose each cell is: 0 for rock, then one number for each place and passage. */
 class Ground {
   own = new Uint8Array(W * W)
-  places: Set[] = []
+  places: Placed[] = []
   /** For each number, the places it touches. */
   private touches: string[] = ['']
 
-  cells = (p: Set) => p.floor.map(({ x, z }) => (p.z + z) * W + p.x + x)
+  cells = (p: Placed) => p.floor.map(({ x, z }) => (p.z + z) * W + p.x + x)
 
-  private fits(p: Set) {
+  private fits(p: Placed) {
     for (const c of this.cells(p)) for (let b = -THICK; b <= THICK; b++) for (let a = -THICK; a <= THICK; a++) if (this.own[c + b * W + a]) return false
     return true
   }
@@ -252,7 +264,7 @@ class Ground {
       // Where a zone begins, its first camp lies toward the rest of it, so that nobody walks past the first fight.
       const { start, spots: [first] } = piece
       if (start && ((first.x - start.x) * dx + (first.z - start.z) * dz) * (by ? -1 : 1) < 5) continue
-      const p: Set = { ...piece, name, id: this.touches.length, x: (W - piece.cols) >> 1, z: (W - piece.rows) >> 1 }
+      const p: Placed = { ...piece, name, id: this.touches.length, x: (W - piece.cols) >> 1, z: (W - piece.rows) >> 1 }
       if (by) {
         const [to, side, gap = [2, 5], slide = [-0.6, 0.6]] = by
         const o = this.places.find((q) => q.name === to)!
@@ -372,6 +384,94 @@ class Ground {
     }
   }
 
+  /** Wears the edge of open ground ragged, except around places that need a straight wall behind them or a way of their own. */
+  wear(s: Rng, spare: string) {
+    const { own } = this
+    const [left, top, right, bottom] = this.edges()
+    const kept = this.touches.map((t) => [...t].some((n) => spare.includes(n)))
+    for (const chance of [0.35, 0.2]) {
+      const gone: [number, number][] = []
+      for (let j = top - 1; j <= bottom + 1; j++) for (let i = left - 1; i <= right + 1; i++) {
+        const c = j * W + i
+        if (own[c]) continue
+        const about = [...NEXT, 1 + W, 1 - W, W - 1, -W - 1].map((n) => own[c + n]).filter((o) => o)
+        if (about.length >= 3 && !about.some((o) => kept[o]) && (about.length > 4 || random(s) < chance)) gone.push([c, about[0]])
+      }
+      for (const [c, o] of gone) own[c] = o
+    }
+  }
+
+  /** Stands stones about on open ground, with room for anyone to go round each, and so far, in cells, from these. */
+  strew(s: Rng, clear: Clear) {
+    const { own } = this
+    const cells = own.reduce<number[]>((all, o, c) => { if (o) all.push(c); return all }, [])
+    let left = Math.round(cells.length / BARE)
+    for (let t = 0; t < 900 && left; t++) {
+      const at = pick(s, cells)
+      const stone = turned(pick(s, ROCKS), roll(s, [0, 7]))
+      const on = stone.floor.map(({ x, z }) => at + x + z * W)
+      // Three cells, so that two can go round it side by side.
+      if (!on.every((c) => { for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (!own[c + a + b * W]) return false; return clear.every(([p, r]) => far(p, c) >= r) })) continue
+      for (const c of on) own[c] = 0
+      left--
+    }
+  }
+
+  /** Stands one more stone wherever the way on would otherwise go dark. Gives up when there is no room for one. */
+  light(froms: number[], exit: number, pit: number, clear: Clear, mire: Set<number>) {
+    const { own } = this
+    const plan: Plan = { kind: 'plan', cols: W, rows: W, solid: Array.from(own, (o) => !o) }
+    const holds = bearers(plan, middle(plan, pit))
+    for (let n = 0; n < 24; n++) {
+      const back = this.steps(exit)
+      const wide = [...this.places.flatMap((p) => this.cells(p))].filter((c) => own[c] && [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => own[c + a + b * W])))
+      const dark = unlit(plan, back, [...froms, ...wide].filter((c) => own[c]), middle(plan, exit), middle(plan, pit), holds)
+      if (dark === undefined) return true
+      // A few steps on, beside the way and not in it.
+      const ahead = [dark]
+      while (ahead.length < 13 && back[ahead.at(-1)!] > 0) ahead.push(NEXT.map((n) => ahead.at(-1)! + n).find((c) => back[c] === back[ahead.at(-1)!] - 1)!)
+      const spot = ahead.slice(2).flatMap((c) => [-3, 2, -4, 3].flatMap((a) => [-3, 2, -4, 3].map((b) => c + a + b * W))).find((at) => {
+        const on = [at, at + 1, at + W, at + W + 1]
+        return on.every((c) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (!own[c + a + b * W]) return false; return !mire.has(c) && clear.every(([p, r]) => far(p, c) >= r) })
+      })
+      if (spot === undefined) return false
+      for (const c of [spot, spot + 1, spot + W, spot + W + 1]) { own[c] = 0; plan.solid[c] = true; holds.push(middle(plan, c)) }
+    }
+    return false
+  }
+
+  /** Lays mire beside most of these camps, and a little anywhere, never close to what must stay dry or between two such places. */
+  flood(s: Rng, camps: number[], dry: number[]) {
+    const mire = new Set<number>()
+    /** 2 where a pool can begin and 1 where it can only reach, by how near what stays dry is. */
+    const wet = Uint8Array.from(this.own, (o) => (o ? 2 : 0))
+    for (const d of dry) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const [c, r] = [d + a + b * W, Math.hypot(a, b)]; wet[c] = r <= 2.2 ? 0 : r <= 3.5 ? Math.min(1, wet[c]) : wet[c] }
+    const cells = this.own.reduce<number[]>((all, o, c) => { if (o) all.push(c); return all }, [])
+    const been = new Uint8Array(W * W)
+    const lay = (from: number[]) => {
+      const fits = from.filter((c) => wet[c] === 2)
+      if (!fits.length) return
+      const mid = pick(s, fits)
+      const [size, long, turn] = [roll(s, POOL), within(s, [0.55, 1]), random(s) * Math.PI]
+      /** How far it is from the middle, as an oval counts it. */
+      const off = (c: number) => {
+        const [x, z] = [(c % W) - (mid % W), Math.floor(c / W) - Math.floor(mid / W)]
+        return Math.hypot(x * Math.cos(turn) + z * Math.sin(turn), (z * Math.cos(turn) - x * Math.sin(turn)) / long)
+      }
+      const pool = new Set([mid])
+      for (const c of pool) for (const n of NEXT) if (wet[c + n] && !pool.has(c + n) && off(c + n) < Math.sqrt(size / long / Math.PI)) pool.add(c + n)
+      // Everything stays within reach of dry feet.
+      const queue = [dry[0]]
+      been.fill(0)
+      for (const c of [...mire, ...pool, dry[0]]) been[c] = 1
+      for (const c of queue) for (const n of NEXT) if (this.own[c + n] && !been[c + n]) { been[c + n] = 1; queue.push(c + n) }
+      if (dry.every((d) => been[d])) for (const c of pool) mire.add(c)
+    }
+    for (const camp of camps) if (random(s) < 0.7) lay(ring.map((by) => camp + by))
+    for (let n = Math.round(cells.length / 700); n > 0; n--) lay(cells)
+    return mire
+  }
+
   /** Whether a place is a dead end: it meets only its own passage, and that only the place it leads from. Tidying can open the rock beside either. */
   ends(name: string) {
     const { own, touches } = this
@@ -423,7 +523,10 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   const way = roll(s, [0, 7])
   const g = new Ground()
   for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
-  for (const [from, to, spare] of chart.links.split(' ')) if (!g.cut(s, from, to, roll(s, chart.wide), 32) && !spare) return null
+  // On open ground only what lies apart has a way of its own that can be told from the ground.
+  const wide = (to: string) => roll(s, chart.open && 'KNV'.includes(to) ? [4, 5] : chart.wide)
+  for (const [from, to, spare] of chart.links.split(' ')) if (!g.cut(s, from, to, wide(to), 32) && !spare) return null
+  if (chart.open) g.wear(s, 'KNV')
   g.tidy()
   if (!g.ends('K')) return null
   const { own } = g
@@ -436,7 +539,11 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   const put = (mark: string, all: number[]) => { const at = all.find((c) => !marks.has(c)); if (at !== undefined) marks.set(at, mark); return at }
 
   // The way down first, because its wall changes the ground.
-  const pit = shuffled(s, cells('V')).find((c) => roomy(c, 3))
+  // On open ground nothing hides it, so it lies as near the camps as it can without waking one, or nobody would see it.
+  const about = g.places.flatMap((p) => p.spots.map(({ x, z }) => (p.z + z) * W + p.x + x))
+  const off = (c: number) => Math.abs(Math.min(...about.map((spot) => far(spot, c))) - (NOTICED + STRAYS) / CELL - 0.3)
+  const holes = shuffled(s, cells('V')).filter((c) => roomy(c, 3))
+  const pit = chart.open ? holes.sort((a, b) => off(a) - off(b))[0] : holes[0]
   if (pit === undefined) return null
   for (const by of PARAPET) own[pit + by] = 0
   marks.set(pit, 'V')
@@ -444,6 +551,10 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   const mouth = place('A')
   const start = (mouth.z + mouth.start!.z) * W + mouth.x + mouth.start!.x
   marks.set(start, 'S')
+  const hall = place('K')
+  const heart = (hall.z + hall.spots[0].z) * W + hall.x + hall.spots[0].x
+  // Before anything is counted in steps, because everyone has to go round them.
+  if (chart.open) g.strew(s, [[pit, 5], [start, 3], [heart, 7], ...g.places.filter((p) => p !== hall).flatMap((p) => p.spots.map(({ x, z }) => [(p.z + z) * W + p.x + x, 3] as const))])
   const steps = g.steps(start)
   const near = (a: number, b: number) => steps[a] - steps[b]
 
@@ -457,8 +568,6 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   }
 
   // The hall: its crowd in the middle, the way out in a wall that faces the camera, as far in as can be, and its keeper before that.
-  const hall = place('K')
-  const heart = (hall.z + hall.spots[0].z) * W + hall.x + hall.spots[0].x
   marks.set(heart, 't')
   const gate = gates(cells('K'), W, wall, 2).sort((a, b) => steps[b.at] - Math.abs(b.off(heart)) * 2 - steps[a.at] + Math.abs(a.off(heart)) * 2)[0]
   if (!gate) return null
@@ -466,9 +575,10 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   const keeper = gate.at + gate.out * 3
   if (!roomy(keeper, 1)) return null
   marks.set(keeper, 'J')
+  const mire = chart.open ? g.flood(s, camps.slice(1), [start, pit, gate.at, keeper, heart, ...camps]) : new Set<number>()
 
   // What a camp drops falls where its last one does, so these only have to lie somewhere sensible.
-  const beside = (mark: string) => { const [at] = [...marks].find(([, m]) => m === mark)!; return shuffled(s, [1, 2, W, 2 * W, -1, -W, W + 1, W - 1].map((n) => at + n)).filter((c) => !wall(c)) }
+  const beside = (mark: string) => { const [at] = [...marks].find(([, m]) => m === mark)!; return shuffled(s, [1, 2, W, 2 * W, -1, -W, W + 1, W - 1].map((n) => at + n)).filter((c) => !wall(c) && !mire.has(c)) }
   for (const [find, camp] of ['Ea', 'Gd', 'Hp', 'Is', 'DJ']) if (put(find, beside(camp)) === undefined) return null
   // The one in plain sight has a wall behind it, for its shrine.
   const trunk = [gate.at]
@@ -481,44 +591,51 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   }
   // From the way on, or from the first camps, which nobody passes by.
   const watched = [...trunk, ...[...marks].filter(([, m]) => 'abc'.includes(m)).map(([c]) => c)]
-  const shrine = gates(cells('N'), W, wall, 1).flatMap(({ at, out }) => [1, 2, 3, 4].map((n) => at + n * out)).filter((c) => !wall(c) && watched.some((w) => far(w, c) < 12 && seen(w, c)))
+  const shrine = gates(cells('N'), W, wall, 1).flatMap(({ at, out }) => [1, 2, 3, 4].map((n) => at + n * out)).filter((c) => !wall(c) && !mire.has(c) && watched.some((w) => far(w, c) < 12 && seen(w, c)))
   if (put('F', shuffled(s, shrine)) === undefined) return null
   for (const p of g.places) {
-    const corners = shuffled(s, g.cells(p)).filter((c) => NEXT.some((n) => wall(c + n)) && steps[c] > 0 && [...marks.keys()].every((m) => apart(m, c) > (p.name === 'N' ? 1 : 2)))
+    const corners = shuffled(s, g.cells(p)).filter((c) => !mire.has(c) && NEXT.some((n) => wall(c + n)) && steps[c] > 0 && [...marks.keys()].every((m) => apart(m, c) > (p.name === 'N' ? 1 : 2)))
     corners.sort((a, b) => NEXT.filter((n) => wall(b + n)).length - NEXT.filter((n) => wall(a + n)).length)
     for (let n = chart.places[p.name].orbs ?? 0; n > 0; n--) if (put('+', corners) === undefined) return null
   }
+  for (const c of mire) marks.set(c, '~')
+  if (chart.open && !g.light([start, pit, ...camps, ...cells('N')], gate.at, pit, [[pit, 5], [heart, 5], ...[...marks.keys()].map((c) => [c, 2.6] as const)], mire)) return null
   return { name: chart.name, drawing: g.text(marks) }
 }
 
 // ------------------------------------------------------------------ checking
 
-/** The least and most of what may differ from one zone to the next, set around the hand-drawn one: its cells of floor, and steps from start to way out. */
-const [ROOM, WAY]: Span[] = [[1450, 2150], [70, 150]]
+/** What a region's zones can be, and what may differ from one to the next: how many cells of floor there are, and how many steps from start to way out. */
+type Land = { charts: Chart[]; room: Span; way: Span }
+export const LANDS: Record<RegionId, Land> = {
+  // Set around the zone drawn by hand.
+  crypt: { charts: CHARTS, room: [1450, 2150], way: [70, 150] },
+  works: { charts: OPEN_CHARTS, room: [2300, 3700], way: [80, 190] },
+}
 /** How near an enemy notices the hero, and how far from the middle of its camp it may stand. */
 const [NOTICED, STRAYS] = [9, 4.75]
 /** Within this far of a camp there has to be this much floor, in cells, to dodge on. */
 const [DODGE, LEAST] = [6.75, 42]
 
 /** Everything that is wrong with a zone, one thing at a time, so the generator can stop at the first. What turns down most, and asks least work, comes early. The tests ask for all of it, of thousands of seeds. */
-export function* flaws(area: Area): Generator<string> {
+export function* flaws(area: Area, { room, way: length }: Land = LANDS.crypt): Generator<string> {
   const plan = area.shape as Plan
   const { cols, solid } = plan
   const floor = solid.flatMap((s, c) => (s ? [] : [c]))
   const at = (p: Vec) => cellAt(plan, p)
-  const from = (p: Vec) => {
+  const from = (p: Vec, shut = (c: number) => solid[c]) => {
     const steps = new Int32Array(solid.length).fill(-1)
     const queue = [at(p)]
     steps[queue[0]] = 0
-    for (let q = 0; q < queue.length; q++) for (const n of [1, cols, -1, -cols]) { const c = queue[q] + n; if (!solid[c] && steps[c] < 0) { steps[c] = steps[queue[q]] + 1; queue.push(c) } }
+    for (let q = 0; q < queue.length; q++) for (const n of [1, cols, -1, -cols]) { const c = queue[q] + n; if (!shut(c) && steps[c] < 0) { steps[c] = steps[queue[q]] + 1; queue.push(c) } }
     return steps
   }
   const steps = from(area.start)
   const { groups, exits: [exit], pit, finds } = area
 
-  if (floor.length < ROOM[0] || floor.length > ROOM[1]) yield 'size'
+  if (floor.length < room[0] || floor.length > room[1]) yield 'size'
   const far = steps[at(exit.at)]
-  if (far < WAY[0] || far > WAY[1]) yield 'length'
+  if (far < length[0] || far > length[1]) yield 'length'
   if (floor.some((c) => steps[c] < 0)) yield 'floor nobody can reach'
 
   // Every part begins, and on the whole lies, further in than the one before.
@@ -535,7 +652,7 @@ export function* flaws(area: Area): Generator<string> {
 
   // From wherever there is something, and from the middle of anywhere wide.
   const wide = floor.filter((c) => [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => solid[c + a + b * cols] === false)))
-  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!)) yield 'nowhere for a fire'
+  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!) !== undefined) yield 'nowhere for a fire'
 
   const quiet = (p: Vec) => groups.every((g) => dist(g.at, p) >= NOTICED + (sees(area, g.at, p) ? STRAYS : 0))
   if (!quiet(area.start)) yield 'a camp at the start'
@@ -557,6 +674,11 @@ export function* flaws(area: Area): Generator<string> {
   const [lying] = finds.filter((f) => f.after === undefined)
   if (![...way.map((c) => middle(plan, c)), ...groups.filter((g) => g.part === 'way in').map((g) => g.at)].some((p) => dist(p, lying.at) < 18 && sees(area, p, lying.at))) yield 'find out of sight'
   if (narrow(plan).length) yield 'too narrow'
+  // Mire is there to be used, never waded through because there is no other way.
+  if (plan.mire) {
+    const dry = from(area.start, (c) => solid[c] || plan.mire![c])
+    if ([exit, ...groups, { at: pit! }, ...finds].some(({ at: p }) => dry[at(p)] < 0)) yield 'a way through mire alone'
+  }
 }
 
 /** Whether a place on the floor is on the screen of somebody standing here, with this much to spare past its edge. Half a screen is 11.5 by 6.5 m, seen from above at a slant. */
@@ -564,14 +686,18 @@ function shows(from: Vec, to: Vec, past: number) {
   const [x, z] = [to.x - from.x, to.z - from.z]
   return Math.abs(x - z) * Math.SQRT1_2 < 11.5 + past && Math.abs(x + z) * Math.SQRT1_2 < (6.5 + past) / Math.sin((35 * Math.PI) / 180)
 }
+/** Every cell of wall that a fire could stand in: beside floor, and clear of a way down. */
+function bearers(plan: Plan, pit: Vec) {
+  const { cols, solid } = plan
+  return solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+}
 /**
  * Fires are how the player finds the way, and stand only on walls and on blocks of four cells or more. So all along every way there must
- * be one of those further on, close to it, and near enough to show. `src/render/kit/fires.ts` lights them.
+ * be one of those further on, close to it, and near enough to show. `src/render/kit/fires.ts` lights them. Gives the first cell where there is none.
  */
-function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Vec): boolean {
-  const { cols, solid } = plan
-  const next = (c: number) => [1, -1, cols, -cols].map((n) => c + n).find((n) => back[n] === back[c] - 1)
-  const holds = solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Vec, holds = bearers(plan, pit)): number | undefined {
+  const beside = [1, -1, plan.cols, -plan.cols]
+  const next = (c: number) => { for (const n of beside) if (back[c + n] === back[c] - 1) return c + n }
   const seen = new Set<number>()
   /** What showed the way a step before mostly still does. */
   let last: Vec | undefined
@@ -583,14 +709,14 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Ve
     const near = (f: Vec) => {
       // Its light shows before it does.
       if (!shows(p, f, 1.4)) return false
-      const least = Math.min(...path.map((q) => dist(q, f)))
+      let least = Infinity
+      for (const q of path) least = Math.min(least, dist(q, f))
       return least < 11 && dist(p, f) - least > 0.6
     }
     if (dist(p, exit) <= 13 || (last && near(last))) continue
     last = holds.find(near)
-    if (!last) return true
+    if (!last) return cell
   }
-  return false
 }
 
 /** Draws a room of a dungeon in one of these sizes, not in a shape already `used`: `S` where the hero comes in, `A` the door out and `1` its fight. */
@@ -621,7 +747,7 @@ export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
   }
 }
 
-const middleOf = (p: Set) => (p.z + (p.rows >> 1)) * W + p.x + (p.cols >> 1)
+const middleOf = (p: Placed) => (p.z + (p.rows >> 1)) * W + p.x + (p.cols >> 1)
 const far = (a: number, b: number) => Math.hypot((a % W) - (b % W), Math.floor(a / W) - Math.floor(b / W))
 const apart = (a: number, b: number) => Math.max(Math.abs((a % W) - (b % W)), Math.abs(Math.floor(a / W) - Math.floor(b / W)))
 

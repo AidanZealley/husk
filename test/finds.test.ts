@@ -22,7 +22,7 @@ import { defaultTune } from '../src/sim/tune.ts'
 const tune = defaultTune()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, full: 3, flash: 0, held: 0, quarry: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
-const items = (id: DiveId, seed: number, region: RegionId = 'crypt') => placesOf({ id, seed, grade: 'low' }).above.flatMap((area) => findsOf({ id, region, seed, grade: 'low' })[area.id])
+const items = (id: DiveId, seed: number, region: RegionId = 'crypt') => placesOf({ id, seed, grade: 'low', region }).above.flatMap((area) => findsOf({ id, region, seed, grade: 'low' })[area.id])
 /** Without the materials. */
 const gear = (id: DiveId, seed: number, region: RegionId = 'crypt') => items(id, seed, region).filter((f) => !f.n)
 type Found = Extract<RunEvent, { type: 'find' }>
@@ -64,13 +64,13 @@ test('the same seed always gives the same finds, and one dive never gives the sa
 })
 
 test('every camp leaves ore, one with an elite or a boss leaves a core too, and a dungeon only its prize', () => {
-  for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low' }).above) {
+  for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
     area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'hearts'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores'] : ['ore']))
   }
   for (const id of ['delve', 'zone'] as const) for (let seed = 1; seed <= 60; seed++) {
-    const { above: [zone], deep } = placesOf({ id, seed, grade: 'high' })
+    const { above: [zone], deep } = placesOf({ id, seed, grade: 'high', region: 'crypt' })
     const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item ? f.n! : 0), 0)
     assert.ok(sum('ore') > 80 && sum('ore') < 100 && sum('cores') === 2, `${id} ${seed}: ${sum('ore')} ore, ${sum('cores')} cores`)
     const camps = spoilsOf(zone).filter((f) => f.item === 'ore').map((f) => f.n!).sort((a, b) => a - b)
@@ -80,7 +80,7 @@ test('every camp leaves ore, one with an elite or a boss leaves a core too, and 
 })
 
 test('a boss leaves a core, and now and then a heart that moves nothing else in the list', () => {
-  const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low' })
+  const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low', region: 'crypt' })
   const rest = spoilsOf(zone).slice(0, -1)
   assert.deepEqual([spoilsOf(zone).at(-1)!.item, rest.some((f) => f.item === 'hearts')], ['hearts', false])
   let hearts = 0

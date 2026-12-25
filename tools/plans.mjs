@@ -2,16 +2,21 @@
 // Usage: pnpm plans <folder>                       both dives drawn by hand
 //        pnpm plans <folder> seeds [seed ...]      the zones of these seeds side by side, or of ten that show every chart
 //        pnpm plans <folder> dungeons [seed ...]   the dungeon rooms of these seeds, one grade to a row
+// With `works` after either, those of the second region.
 import { mkdir, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { CELL } from '../src/sim/area.ts'
 import { GRADES } from '../src/sim/dungeon.ts'
+import { LANDS } from '../src/sim/layout.ts'
 import { placesOf, ROOMS, ZONE } from '../src/sim/places.ts'
+import { REGION_IDS } from '../src/sim/regions.ts'
 import { walk } from '../src/sim/space.ts'
 
-const [out, what, ...rest] = process.argv.slice(2)
+const words = process.argv.slice(2)
+const region = REGION_IDS.find((r) => words.includes(r)) ?? 'crypt'
+const [out, what, ...rest] = words.filter((w) => w !== region)
 await mkdir(out, { recursive: true })
 const K = Math.SQRT1_2
 const STAGES = [
@@ -21,19 +26,20 @@ const STAGES = [
 /** Which of those each part of a dive is. */
 const PARTS = ['way in', 'first crowd', 'two ways', 'safer', 'harder', 'doorkeeper']
 const stageOf = (g) => PARTS.indexOf(g.part)
-const enemies = (g) => g.waves.reduce((n, { elite, ...w }) => n + (elite ? 1 : 0) + Object.values(w).reduce((a, b) => a + b, 0), 0)
+const enemies = (g) => g.waves.reduce((n, { elite, ...w }) => n + (elite ? [elite].flat().length : 0) + Object.values(w).reduce((a, b) => a + b, 0), 0)
 const text = (x, y, s, { size = 26, color = '#f7ecd2', anchor = 'middle', weight = 400 } = {}) =>
   `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${anchor}" font-weight="${weight}" dominant-baseline="middle">${s}</text>`
 
 /** One area around (cx, cy), at `px` pixels a metre. */
 function area(a, cx, cy, px, mark) {
-  const { cols, rows, solid } = a.shape
+  const { cols, rows, solid, mire } = a.shape
   const at = ({ x, z }) => [cx + (x - z) * K * px, cy + (x + z) * K * px]
   const corner = (i, j) => at({ x: (i - cols / 2) * CELL, z: (j - rows / 2) * CELL }).map((n) => n.toFixed(1)).join(',')
   let s = ''
   solid.forEach((wall, c) => {
     const [i, j] = [c % cols, Math.floor(c / cols)]
-    if (!wall) s += `<polygon points="${corner(i, j)} ${corner(i + 1, j)} ${corner(i + 1, j + 1)} ${corner(i, j + 1)}" fill="#4b4560" stroke="#4b4560"/>`
+    const fill = mire?.[c] ? '#1f6f78' : '#4b4560'
+    if (!wall) s += `<polygon points="${corner(i, j)} ${corner(i + 1, j)} ${corner(i + 1, j + 1)} ${corner(i, j + 1)}" fill="${fill}" stroke="${fill}"/>`
   })
   s += '<!--way-->'
   for (const o of a.orbs) { const [x, y] = at(o); s += `<circle cx="${x}" cy="${y}" r="6" fill="#ff4a5a"/>` }
@@ -100,10 +106,10 @@ function wayOut(a, at) {
   return `<polyline points="${path.map((c) => at(middle(c)).map((n) => n.toFixed(0)).join(',')).join(' ')}" fill="none" stroke="#f7ecd2" stroke-opacity=".55" stroke-width="7" stroke-linejoin="round" stroke-dasharray="2 13" stroke-linecap="round"/>`
 }
 function seeds(list) {
-  const [W, H, across] = [760, 860, 5]
+  const [W, H, across] = region === 'crypt' ? [760, 860, 5] : [900, 960, 4]
   let s = ''
   list.forEach((seed, i) => {
-    const [a] = placesOf({ id: 'delve', seed, grade: 'low' }).above
+    const [a] = placesOf({ id: 'delve', seed, grade: 'low', region }).above
     const [x, y] = [W * (i % across) + W / 2, H * Math.floor(i / across) + 60]
     // All to one scale, each in the middle of its space.
     const { cols, solid } = a.shape
@@ -120,7 +126,7 @@ function dungeons(list) {
   const [W, H] = [420, 400]
   let s = '', row = 0, most = 0
   for (const seed of list) for (const grade of GRADES) {
-    const { deep } = placesOf({ id: 'delve', seed, grade })
+    const { deep } = placesOf({ id: 'delve', seed, grade, region })
     s += text(30, row * H + 40, `${grade}, seed ${seed}`, { anchor: 'start', size: 28 })
     deep.forEach((a, i) => { s += area(a, W * i + W / 2, row * H + H / 2 + 20, 8, () => ({ label: String(i + 1), color: STAGES[i + 1].color })).s; most = Math.max(most, i + 1) })
     row++
@@ -137,7 +143,7 @@ const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
 const browser = await chromium.launch({ executablePath: exe })
 /** The first few seeds of every chart. */
-const varied = () => { const many = {}; for (let seed = 1; Object.keys(many).length < 7 || Object.values(many).flat().length < 10; seed++) (many[placesOf({ id: 'delve', seed, grade: 'low' }).above[0].name] ??= []).push(seed); const all = Object.values(many); return [...all.map((l) => l[0]), ...all.flatMap((l) => l.slice(1))].slice(0, 10) }
+const varied = () => { const many = {}; for (let seed = 1; Object.keys(many).length < LANDS[region].charts.length || Object.values(many).flat().length < 10; seed++) (many[placesOf({ id: 'delve', seed, grade: 'low', region }).above[0].name] ??= []).push(seed); const all = Object.values(many); return [...all.map((l) => l[0]), ...all.flatMap((l) => l.slice(1))].slice(0, 10) }
 const wanted = what === 'seeds' ? [['seeds', seeds(rest.length ? rest.map(Number) : varied())]] : what === 'dungeons' ? [['dungeons', dungeons(rest.length ? rest.map(Number) : [1, 2])]] : [['delve-rooms', rooms()], ['delve-zone', zone()]]
 for (const [name, [w, h, body]] of wanted) {
   const p = await browser.newPage({ viewport: { width: w, height: h } })

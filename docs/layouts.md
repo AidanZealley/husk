@@ -92,6 +92,54 @@ The order of fights is designed, and so is everyone in them. What a seed chooses
 - **How hard it should be:** in starting gear about two thirds of careful bots reach the boss, nearly no mashers do, and nobody falls in the first two camps. `pnpm survive` says. What each enemy does to that is not what it costs. Bombs catch whoever mashes and help whoever shoots them. Rams catch both, whoever mashes far more often. More brutes mostly feed a masher, because each leaves health behind.
 - **Rams get the camps with most to run into** (`among: 'pillars'`), counted in the drawing by `coverOf`. That is why several pieces have small blocks of stone in them. About four in five have one within 8 m.
 
+## For whoever gives the Works creatures of its own
+
+The Works' line-ups (`OPEN` in `lineups.ts` and in `dungeon.ts`) are written with the Crypt's enemies, standing in for creatures of its own in the same **roles**. Swap one kind for another and the line-up still works if the new one does this. The numbers are for one wave of a zone. Dungeons go higher for everyone but the crowd, up to 8 chargers and 3 keepers.
+
+| Role | Now | What the line-ups count on |
+| --- | --- | --- |
+| Crowd | `husk` | In every wave, 6 to 18 of them. Weak and slow enough to be cut down in number, and what bombs go off among |
+| Swarm | `mite` | 5 to 30, never more, because no more are drawn. Quick and nearly harmless alone, so a wide swing is the answer |
+| Caster | `acolyte` | 1 to 4. Harmless once reached, so somebody has to be got past. The harder ones each stand behind another role |
+| Charger | `ram` | The Works' own mark: 1 to 5, in two camps out of three. Goes in a straight line, and stone and mire both stop it helpless. That is what the standing stones and pools are for |
+| Heavy | `brute` | 1 to 3. Slow, great blows, and always leaves health, so more of them mostly feed a masher |
+| Shield | `bulwark` | 2 to 4. Has to be got round, and buys time for the casters behind it |
+| Bomb | `bloat` | 2 to 4 among at least 12 of the crowd or swarm. Lit by a shot, never put out |
+| Keeper | `choir` | 1. Only means anything beside a great one (crowned, or `cost` of 2.5 and up, `isGreat`), so never more keepers than those |
+
+What each line-up asks for, which its creatures have to keep true:
+
+- **husks** and **vermin** (way in, safer): crowd, or swarm, with one new role at a time. The first two camps have no keeper and no bomb.
+- **the outriders** (way in, safer), **the herd** (first crowd) and **the stampede** (two ways, harder): chargers. Stand in front of something hard and step aside.
+- **the swarm**: never stand still, cut wide. **the shield wall**: whoever is behind the shields goes first. **the choir**: keeper beside heavies and chargers.
+- **a bit of all**: as many roles as that part can take. Keep it first, because the first of each part is the mixed one.
+- **the last fight**: two crowned at once in the third wave, one from the charger, heavy or shield each. They need to threaten in different ways, or two are only one with more health.
+
+**Some code asks for a kind by name, so a new one is passed over without an error:** `cast` in `horde.ts` (only `acolyte` throws), who always drops health in `harm.ts` (`brute`), whom the bot goes for first in `bot.ts`, `ELITE_KINDS` in `tools/pace.mjs`, and the lists of big ones and crowd in `test/layouts.test.ts`. Better to ask for the role there than to add names.
+
+**How hard it is now** (`pnpm survive 48 works`, the share who beat the whole zone): careful bots 19% in Leather at 3, 69% in Leather at 4, 85% in Hound at 1 and 94% at 2, and mashers 0, 4, 25 and 94%. The aim is about half in Leather at 4 and three quarters in Hound at 1, so there is room for the new creatures to be a little harder. Measure again before touching the numbers in `regions.ts`.
+
+### The pack hunter
+
+**Turning your back is the mistake.** Three to seven circle at about 4.6 m, spread out so that one is always behind, and leap along a red lane. A creature of its own role, not a charger: weaker (4.5 health), quicker to go again, and dangerous only in number. It suits the Hound set found here.
+
+It is built and plays, on the branch **`proto/works-stalker`**: the model, numbers, movement, two tests, and line-ups and dungeon fights with it in them. Take what is of use, and do not merge it whole. What was learned:
+
+- Its patience for a leap runs only within range, and at a fifth of the speed while the hero faces it (`stalks` and `faces` in `foes.ts`). A hero's `facing` changes by moving, striking or shooting, never by aiming alone, so facing one takes a deed.
+- `prowl` in `horde.ts` works out its way round from where the others are, every step, and keeps nothing. Pulling hard to the hero's back bunches them up there, and a weak pull with a strong spread does not.
+- The leap is an ordinary lane charge, so stone and mire stop it for nothing extra.
+- Against bots, 95% of leaps come from behind a hero who stands still and 57% against a careful one, who kills four in about 4 seconds (`node tools/pack.mjs` there). With it in the line-ups the Works came out easier than with rams, by 12 dives for each gear, so it needs more of them or company.
+- **Not done:** its sounds, which are placeholders, so three sound tests fail there, and so does the one that asks for `EDITION` to be raised (528 of 532 pass). It has not been balanced, drawn in a crowd in a browser, or tried online.
+
+### Ground that turns dangerous
+
+**It moves the fight, where mire only shapes it.** Nothing is built. The idea is a sower: an old plough or drill, grown over, that stands off like a caster. It warns with a red lane about 10 m long, then a row of thorns comes up along it and stays for about 5 seconds, red for as long as it hurts, once every half second. A dash goes over, as with mire, and a row stops nobody.
+
+- **Its rows wither when it dies**, so reaching it is the way to win ground back. That should be worked out from the sower being alive, not kept as a flag.
+- `run.rows` would have one owner, a file of its own on the pattern of `shocks.ts`, which hurts through `hurtHero`. It is new in `Run`, so `wire.ts` has to carry it, and it must be drawn from a fixed pool.
+- Bots have to step out of a row and keep off it, or `survive` measures only how blind they are.
+- To start from: health 5, stands 7 m off, warns for 1 second, no more than 2 in a wave. Rows must never close the only dry way through a camp, nor lie under both crowned ones at once, or there is nowhere left to fight.
+
 ## The dungeon
 
 Each room takes the shape of a piece, medium at first and large at the end, never the same twice, and one of the two fights `dungeon.ts` has for it. The kinds of room come in any order. The grades and the order of the rooms stay as designed, so it still gets harder towards the prize.

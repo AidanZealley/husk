@@ -1,4 +1,5 @@
-// Finds the longest the page stands still around a dive, with the JavaScript optimiser off as on Aidan's MacBook. Usage: pnpm stall [folder with a build] [seeds]
+// Finds the longest the page stands still around a dive, with the JavaScript optimiser off as on Aidan's MacBook. Usage: pnpm stall [folder with a build] [seeds] [works]
+// `works` dives into the second region, as someone would who has beaten the first.
 // It opens the title, reads it for a few seconds and dives, then does the same again and dives at once, before the place can be ready. A frame that is only slow is not a stall.
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -8,7 +9,7 @@ import { serve } from './server.mjs'
 
 const words = process.argv.slice(2)
 const seeds = Number(words.find((w) => /^\d+$/.test(w)) ?? 8)
-const server = await serve(words.find((w) => !/^\d+$/.test(w)) ?? 'dist', 0)
+const server = await serve(words.find((w) => !/^\d+$/.test(w) && w !== 'works') ?? 'dist', 0)
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
@@ -17,6 +18,13 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gp
 
 async function visit(seed, reading) {
   const context = await browser.newContext({ viewport: { width: 1512, height: 945 } })
+  if (words.includes('works')) {
+    const first = await context.newPage()
+    await first.goto(`http://localhost:${server.address().port}/?seed=1`)
+    await first.waitForFunction('window.husk?.save()', null, { timeout: 60_000 })
+    await first.evaluate(async () => { await husk.dive('delve'); const s = husk.save(); s.apply({ type: 'beaten' }); s.apply({ type: 'end' }) })
+    await first.close()
+  }
   const page = await context.newPage()
   await page.addInitScript(() => {
     window.tasks = []

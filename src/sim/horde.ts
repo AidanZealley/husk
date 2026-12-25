@@ -5,12 +5,12 @@ import { burst, fade, hurtHero, light } from './harm.ts'
 import { dist, random, turn, type Vec } from './math.ts'
 import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
 import { loose } from './shocks.ts'
-import { contain, crashes, sees, steer, toward } from './space.ts'
+import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
 /** How enemies think, move and arrive. */
 
-/** How long whoever charges into a wall or a pillar is stuck there. */
+/** How long whoever charges into a wall, a pillar or mire is stuck there. */
 const CRASH = 1.9
 /** How long a boss takes to fall. */
 const THROES = 1.9
@@ -134,6 +134,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.flash = Math.max(0, f.flash - STEP)
     f.wait -= STEP
     f.action.t += STEP
+    const mired = inMire(area, f)
     if (spec.blast && canHit(f) && !isLit(f)) smoulder(run, f)
     const t = f.action.t
     let want = { x: 0, z: 0 }
@@ -144,7 +145,7 @@ export function moveFoes(run: Run, tune: Tune) {
         break
       case 'move': {
         // Whatever is about to burst can hardly walk.
-        const speed = spec.speed * tune.enemySpeed * (sung.has(f.id) ? 1.3 : 1) * (1 - 0.7 * (f.heat?.at ?? 0))
+        const speed = spec.speed * tune.enemySpeed * (mired ? tune.mire : 1) * (sung.has(f.id) ? 1.3 : 1) * (1 - 0.7 * (f.heat?.at ?? 0))
         // With no one left to sing to, a choir has to do its own fighting.
         const hold = spec.tether && !f.holds?.length ? 1.6 : spec.hold
         const behind = shelter(run, f, h)
@@ -160,7 +161,8 @@ export function moveFoes(run: Run, tune: Tune) {
           const next = alive && (breaks(f) || (seen && f.wait <= 0)) ? nextMove(run, f, d, nearest, f.action.last) : null
           if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
-        } else if (!spec.blast && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
+        // Nobody can charge out of mire either.
+        } else if (!spec.blast && !(mired && spec.warn === 'lane') && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }
@@ -235,7 +237,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.x += f.vx * STEP
     f.z += f.vz * STEP
     contain(f, spec.size, area)
-    if (f.action.kind === 'strike' && spec.warn === 'lane' && crashes(area, f, spec.size, f.facing)) {
+    if (f.action.kind === 'strike' && spec.warn === 'lane' && (inMire(area, f) || crashes(area, f, spec.size, f.facing))) {
       const { attack } = f.action
       f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
       f.vx *= -0.25
@@ -343,7 +345,7 @@ function send(run: Run, group: number, wave: number, tune: Tune) {
 }
 
 function sendWave(run: Run, group: number, { elite, ...kinds }: Wave, tune: Tune) {
-  if (elite) spawn(run, elite, group, 1, tune, true)
+  for (const kind of [elite ?? []].flat()) spawn(run, kind, group, 1, tune, true)
   for (const [kind, n] of Object.entries(kinds) as [FoeKind, number][]) {
     const { pack } = specOf({ kind })
     // A crowd can be any size, but there is only ever one of a boss.

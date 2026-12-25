@@ -5,20 +5,21 @@
 // `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot everyone else.
 // `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
+// `works` beside `delve`, `dungeon` or `lineups` plays the second region, and a word such as `hound2` says what they wear (`wearing.mjs`).
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
-import { atBoss, beforeBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
+import { atBoss, beforeBoss, begin, enter, isBeaten, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { ATTACKS, healthOf, isBoss } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
-import { deal, LINEUPS, PARTS } from '../src/sim/lineups.ts'
+import { deal, linesOf, PARTS } from '../src/sim/lineups.ts'
 import { learnAreas, zoneFrom } from '../src/sim/places.ts'
 import { isOver, join, newRun, stands, STEP } from '../src/sim/run.ts'
 import { covers } from '../src/sim/shocks.ts'
@@ -27,6 +28,7 @@ import { dist } from '../src/sim/math.ts'
 import { step } from '../src/sim/step.ts'
 import { makePartner } from '../src/sim/partner.ts'
 import { defaultTune, together } from '../src/sim/tune.ts'
+import { strengthOf } from './wearing.mjs'
 
 const AIDAN = 1.9
 const LIMIT = 30 * 60
@@ -56,6 +58,8 @@ const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
 const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
 const words = process.argv.slice(2)
+const REGION = words.includes('works') ? 'works' : 'crypt'
+const GEAR = words.find((w) => /^(new|(leather|hound)\d)$/.test(w)) ?? (REGION === 'works' ? 'hound1' : 'new')
 const OVER = words.includes('drawn') ? 'zone' : 'delve'
 if (isMainThread) {
   const dungeon = words.includes('dungeon')
@@ -100,14 +104,14 @@ else if (workerData.beside) parentPort.postMessage(beside(workerData))
 else {
   const { id, direct, bot: who, from, to } = workerData
   const tune = defaultTune()
-  // What a new player starts with, and nothing found on the way, so this is a dive at its hardest.
-  const { strength } = equipped(madeFor('crypt'))
+  // Unless told otherwise, what a new player starts with, and nothing found on the way, so this is a dive at its hardest.
+  const strength = strengthOf(GEAR)
   const out = []
   for (let i = from; i < to; i++) {
     if (id === 'dungeon') { out.push(dare(100 + i)); continue }
     const bot = makeBot(100 + i, BOTS[who], { direct })
     const r = { time: 0, quiet: 0, kills: 0, deaths: [], spent: {}, fell: {}, stuck: false, undone: false }
-    for (let dive = begin(id, 100 + i, tune); dive;) {
+    for (let dive = begin(id, 100 + i, tune, 'low', REGION); dive;) {
       const run = enter(dive, tune)
       /** In the zone, where means whose enemies were last awake. */
       let where = 'walking in'
@@ -135,7 +139,7 @@ else {
 /** One bot's way to the dungeon, and how each grade goes from there. */
 function dare(seed) {
   const tune = defaultTune()
-  const { strength } = equipped(newProfile())
+  const strength = strengthOf(GEAR)
   const skill = BOTS[workerData.bot]
   const play = (dive, bot) => {
     const run = enter(dive, tune)
@@ -146,7 +150,7 @@ function dare(seed) {
     }
     return run
   }
-  const top = begin(OVER, seed, tune)
+  const top = begin(OVER, seed, tune, 'low', REGION)
   const above = play(top, makeBot(seed, skill, { dare: true }))
   if (above.left !== 'down') return { stuck: true }
   return Object.fromEntries(GRADES.map((grade) => {
@@ -380,17 +384,18 @@ async function partners(runs) {
 /** One dive with each part's line-up moved on by `shift`, so that the same place is fought with all of them. */
 function fought({ seed, bot: who, shift }) {
   const tune = defaultTune()
-  const { strength } = equipped(newProfile())
-  const dealt = deal((all) => all[(seed + shift) % all.length])
-  const of = { id: 'delve', seed, grade: 'low' }
-  learnAreas('above', of, [zoneFrom(seed, dealt).zone])
-  const run = enter(begin(of.id, seed, tune), tune)
+  const strength = strengthOf(GEAR)
+  const dealt = deal((all) => all[(seed + shift) % all.length], REGION)
+  const of = { id: 'delve', region: REGION, seed, grade: 'low' }
+  learnAreas('above', of, [zoneFrom(seed, REGION, dealt).zone])
+  const dive = begin(of.id, seed, tune, of.grade, REGION)
+  const run = enter(dive, tune)
   const bot = makeBot(seed, BOTS[who])
   const parts = Object.fromEntries(PARTS.map((part) => [part, { name: dealt[part].name, time: 0, harm: 0, fell: 0 }]))
   const crowd = {}
   let part = 'way in'
   // The boss is the same in every dive, so it is over once he wakes.
-  const met = () => run.left || run.foes.some((f) => isBoss(f) && !asleep(run, f))
+  const met = () => run.left || isBeaten(dive, run) || run.foes.some((f) => isBoss(f) && !asleep(run, f))
   for (let steps = 0; !met() && run.time < LIMIT / 2; steps++) {
     const [h] = run.heroes
     const { hp, action } = h
@@ -414,7 +419,7 @@ async function lineups(runs) {
   const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length
   const spread = (l) => { const m = mean(l); return Math.sqrt(mean(l.map((v) => (v - m) ** 2)) / l.length) }
   console.log(`${done.length} dives, ${done.filter((r) => r.stuck).length} stuck. Health lost and falls in that part, for each dive.\npart         line-up            seconds  health lost  careless middling careful   falls`)
-  for (const part of PARTS) for (const { name } of LINEUPS[part]) {
+  for (const part of PARTS) for (const { name } of linesOf(REGION)[part]) {
     const rows = done.filter((r) => r.parts[part].name === name)
     const harm = (bot) => mean(rows.filter((r) => r.bot === bot).map((r) => r.parts[part].harm)).toFixed(0)
     const all = rows.map((r) => r.parts[part].harm)

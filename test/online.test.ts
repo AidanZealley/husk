@@ -257,7 +257,7 @@ test('wire: nothing is lost on the way, and a run goes on from it as it would ha
 
 test('wire: every run and event the game makes can be read', () => {
   // Bosses and dungeons too, which the fights above never reach.
-  for (const dive of [begin('rooms', 1, SAFE), begin('delve', 4, SAFE, 'low', 'second'), atBoss('zone', 2, SAFE), atBoss('delve', 3, SAFE)]) {
+  for (const dive of [begin('rooms', 1, SAFE), begin('delve', 4, SAFE, 'low', 'works'), atBoss('zone', 2, SAFE), atBoss('delve', 3, SAFE)]) {
     const { seed } = dive
     const run = join(enter(dive, SAFE, equip), SAFE, equip)
     const [p, q] = [makeBot(seed, 0.9), playerOf(1, seed)]

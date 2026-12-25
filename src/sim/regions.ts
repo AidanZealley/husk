@@ -5,7 +5,7 @@ import type { TroveId } from './loot.ts'
  * The stretches of the ruins, in the order they open. This table is the only place that says what one is. A dive goes to one of them
  * (`Dive.region`), and the profile knows which are open. The reasoning is in `docs/upgrades.md`.
  */
-export const REGION_IDS = ['crypt', 'second'] as const
+export const REGION_IDS = ['crypt', 'works'] as const
 export type RegionId = (typeof REGION_IDS)[number]
 
 export type Region = {
@@ -27,9 +27,9 @@ export const REGIONS: Record<RegionId, Region> = {
     name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, troves: { set: 'leather', arms: 'wornArms' },
     boss: { name: 'the Doorkeeper', temper: 3 }, after: null,
   },
-  /** Its name and its world are still to come. */
-  second: {
-    name: 'The second region', world: 'crypt-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
+  /** Dead machinery that the forest has swallowed. It is drawn in a plain world until its own is finished. */
+  works: {
+    name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',
   },
 }

@@ -411,23 +411,23 @@ async function dives() {
     window.links = 0
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
   })
-  for (const id of ['rooms', 'delve']) {
+  for (const [id, region] of [['rooms', 'crypt'], ['delve', 'works'], ['delve', 'crypt']]) {
     // Drawn every second of play, so that every room and its door has been on the screen.
-    const seen = await page.evaluate(async (id) => {
+    const seen = await page.evaluate(async ([id, region]) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
       // Nobody gets past the Doorkeeper in nothing, and whether they do is not what is asked here.
       const { tune } = husk.settings
       husk.settings.tune = { ...tune, enemyDamage: 0.2 }
       // Its world loads behind the fade, which is not play. The zone and the dungeon under it share one.
       const before = window.links
-      await husk.dive(id, 1, true)
+      await husk.dive(id, 1, true, false, region)
       await drawn(); await drawn()
       window.links = before
       const seen = []
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
-        run.heroes[0].hp = Math.max(80, run.heroes[0].hp)
+        run.heroes[0].hp = Math.max(region === 'works' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found
         const from = performance.now()
         husk.advance(120)
         await drawn()
@@ -435,9 +435,10 @@ async function dives() {
       }
       husk.settings.tune = tune
       return seen
-    }, id)
+    }, [id, region])
     await page.waitForTimeout(100)
-    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
+    if (region === 'works') await shot('works-end')
+    ok(`a bot plays the ${id} of ${region} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)
@@ -716,7 +717,7 @@ async function dungeon() {
 
   await get(() => {
     const s = JSON.parse(localStorage.getItem('husk.profile'))
-    s.profile.dive = { at: { id: 'delve', seed: 5, grade: 'low', where: { kind: 'delve', path: ['delve-1'], kept: null }, hp: 50, ammo: 8, time: 60, kills: 9 }, found: [] }
+    s.profile.dive = { at: { id: 'delve', region: 'crypt', seed: 5, grade: 'low', where: { kind: 'delve', path: ['delve-1'], kept: null }, hp: 50, ammo: 8, time: 60, kills: 9 }, found: [] }
     localStorage.setItem('husk.profile', JSON.stringify(s))
   })
   await page.reload()
