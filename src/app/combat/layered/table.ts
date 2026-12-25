@@ -185,6 +185,7 @@ export const SAID: Record<string, Note[]> = {
   blast: [{ id: 'boom' }, { id: 'shards' }],
   erupt: [{ id: 'boom', pitch: 0.88 }, { id: 'shards', pitch: 0.8 }, { id: 'kill-iron', pitch: 0.8 }],
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
+  sprout: [{ id: 'hit-flesh', loud: 0.7, pitch: 0.8 }, { id: 'hit-stone', loud: 0.35, pitch: 1.3 }],
   felled: [{ id: 'felled' }],
   loosed: [{ id: 'loosed' }],
   // The strike has said it already.

@@ -190,3 +190,32 @@ test('a tortoise is covered all round until it bites, then only its head is open
     assert.equal(struck({ kind: 'recover', t: 0.2 }, way).landed, way === 0)
   }
 })
+
+test('an owl\'s pod lands where the hero stood, so standing still hurts and walking does not', () => {
+  const during = (move: Input['move']) => {
+    const run = meet(foe('owl', 6))
+    let landed = 0
+    play(run, 2.2, () => { landed ||= run.events.some((e) => e.type === 'sprout') ? run.time : 0; return idle({ move }) })
+    return { hurt: hurt(run), landed, run }
+  }
+  const [stood, walked] = [during({ x: 0, z: 0 }), during({ x: 0, z: 1 })]
+  assert.ok(stood.hurt && !walked.hurt)
+  assert.ok(stood.landed > FOES.owl.leaves!.flies + FOES.owl.windup * tune.warning - 0.05, 'and there is time to see it coming')
+})
+
+test('thorns hurt whoever is in them for as long as they are there, and then they are gone', () => {
+  const { flies, lasts, size } = FOES.owl.leaves!
+  const run = meet()
+  const [h] = run.heroes
+  run.patches = [{ x: 0, z: 0, id: 1, kind: 'owl', from: { x: 5, z: 0 }, t: 0 }]
+  play(run, flies - 0.05)
+  assert.ok(!hurt(run), 'nothing hurts while it is in the air')
+  h.x = size + 0.3
+  play(run, 1)
+  assert.ok(!hurt(run), 'nor outside the red')
+  h.x = size - 0.1
+  play(run, 0.1)
+  assert.ok(hurt(run))
+  play(run, lasts)
+  assert.deepEqual(run.patches, [])
+})

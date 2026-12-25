@@ -120,6 +120,8 @@ export type Foe = Vec & {
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
 /** A shockwave on the floor. `x` and `z` are where it started, `from` how far out, and `r` how far its front edge has come. `turned` is where its first gap is. What it is like is with whoever sent it, `by`, and with their attack if they have several: ask `waveOf`. */
 export type Shock = Vec & { id: number; by: number; kind: FoeKind; elite?: true; attack?: AttackId; from: number; r: number; turned: number }
+/** Something a blow left on the floor, or that is still on its way there `from` whoever sent it. `t` is its age. What it is like is with whoever left it: ask `leavesOf`. */
+export type Patch = Vec & { id: number; kind: FoeKind; elite?: true; from: Vec; t: number }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** The part of a signature that lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is and `hit` whom it has reached. */
@@ -216,6 +218,8 @@ export type RunEvent = Vec &
     | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number }
     /** A shockwave sets off, this far out. */
     | { type: 'shock'; foe: FoeKind; attack?: AttackId; from: number }
+    /** What a blow left on the floor begins to hurt, this far around. */
+    | { type: 'sprout'; foe: FoeKind; size: number }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
@@ -250,6 +254,7 @@ export type Run = {
   shots: Shot[]
   strikes: Strike[]
   shocks: Shock[]
+  patches: Patch[]
   orbs: Orb[]
   finds: LyingFind[]
   /** Emitted by the last `step` call. */
@@ -299,7 +304,7 @@ export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, 
     seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
-    foes: [], shots: [], strikes: [], shocks: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
+    foes: [], shots: [], strikes: [], shocks: [], patches: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
     finds: finds.map((f) => ({ ...f, now: f.after === undefined ? { kind: 'lying', ...f.at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } })),
     events: [],
   }

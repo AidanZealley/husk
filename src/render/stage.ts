@@ -434,6 +434,10 @@ export class Stage {
         this.light(e.x, e.z, color, 40)
         this.jolt(0.3)
       }
+      else if (e.type === 'sprout') {
+        this.burst(e.x, 0.2, e.z, 14, this.world.dust, 4, 0, 0, 0.16)
+        this.ring(e.x, e.z, e.size, foe.glow)
+      }
       else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
       else if ((e.type === 'drop' || e.type === 'find') && e.prize) {
         for (const size of [5.5, 3.4]) this.ring(e.x, e.z, size, FOUND)

@@ -18,7 +18,7 @@ const SLAM = key(REST, { hipY: 0.76, hipZ: 0.2, lean: 0.36, nod: 0.3, el: -0.5, 
 const HEAVE = key(SLAM, { hipY: 0.7, hipZ: 0.08, lean: 0.3, nod: 0.6, el: -0.7, tip: 0.3, heat: 0.6 })
 
 export const bear: Design = {
-  size: 1.32, head: 3, loose: 0.45, stride: 2.3, tread: [0.5, 0.5], painted: true, roots: true,
+  size: 1.32, head: 3, loose: 0.45, stride: 2.3, tread: [0.5, 0.5], painted: true, grows: 'roots',
   rest: REST,
   windup: [
     [0, REST],

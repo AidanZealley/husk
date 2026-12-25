@@ -5,6 +5,7 @@ import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
+import { sow } from './patches.ts'
 import { loose } from './shocks.ts'
 import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
@@ -208,6 +209,10 @@ export function moveFoes(run: Run, tune: Tune) {
           if (attack === 'shatter') f.stage = 2
           loose(run, f)
           if (spec.casts) cast(run, f)
+          if (spec.leaves) {
+            sow(run, f, h)
+            emit(run, { type: 'cast', x: f.x, z: f.z })
+          }
         }
         break
       }

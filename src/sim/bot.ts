@@ -1,8 +1,9 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
-import { charges, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
+import { charges, type FoeSpec, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
-import { type Foe, type Hero, type Input, type Run, type Shock, stands } from './run.ts'
+import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
+import { inPatch, landed } from './patches.ts'
 import { inGap, rolls, waveOf } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
@@ -21,7 +22,7 @@ const THROUGH = 0.2
 /** Gets a bot out of the way of attacks. `skill` is the chance it reacts to each one, which is decided once. Gives nothing when there is nothing to dodge. */
 export function makeDodge(rng: { rng: number }, skill: () => number) {
   const judged = new Map<number, boolean>()
-  return (h: Hero, foes: Foe[], input: Input, shocks: Shock[] = []): Input | null => {
+  return (h: Hero, foes: Foe[], input: Input, { shocks, patches }: Pick<Run, 'shocks' | 'patches'> = { shocks: [], patches: [] }): Input | null => {
     // Through a shockwave, not away from it, unless one of its gaps is coming.
     for (const s of shocks) {
       const off = dist(s, h) - s.r
@@ -54,9 +55,18 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       const hold = h.action.kind === 'charge' && signatureOf(h.loadout.signature).kind !== 'through'
       return { ...input, hold, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
     }
+    // Out of whatever lies on the floor or is about to, by the nearest way.
+    for (const p of patches) {
+      if (!inPatch(p, h, 0.45)) continue
+      if (!judged.has(p.id)) judged.set(p.id, random(rng) < skill())
+      if (judged.get(p.id)) return { ...input, attack: false, move: dist(p, h) ? { x: h.x - p.x, z: h.z - p.z } : { x: 1, z: 0 }, dash: landed(p) > 0.8 && inPatch(p, h) && h.dashWait <= 0 }
+    }
     return null
   }
 }
+
+/** Whoever fights from far off, and so is worth going for first. */
+const throws = (s: FoeSpec) => s.casts || !!s.tether || (!!s.leaves && !s.blast)
 
 /** Sixteen ways to run. */
 const WAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 8), z: Math.cos((i * Math.PI) / 8) }))
@@ -175,14 +185,14 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     const h = run.heroes[who]
     const live = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f)).sort((a, b) => dist(a, h) - dist(b, h))
     const input = still(live[0] ?? { x: 0, z: 0 })
-    const escape = dodge(h, live, input, run.shocks)
+    const escape = dodge(h, live, input, run)
     if (escape) return escape
     // Nothing harms whoever a choir protects, and no blade harms what bursts, so it only turns to those with nobody else left.
     const near = live.find((f) => !specOf(f).blast && !isWarded(run, f)) ?? live.find((f) => !isLit(f)) ?? live[0]
     // A friend who is down is saved by doing harm, so it fights on, until it is about to fall itself.
     const fallen = run.heroes.find((o) => o !== h && !stands(o))
     if (fallen && h.hp < FAINT && lastOut(run, h, fallen, live, input)) return input
-    const caster = live.find((f) => (specOf(f).casts || specOf(f).tether) && sees(area, f, h))
+    const caster = live.find((f) => throws(specOf(f)) && sees(area, f, h))
     if (!near) {
       // Waits for a dead friend before it starts anything new.
       const to = isEndless(area) || fallen ? null : errand(run)
