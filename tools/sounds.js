@@ -220,7 +220,7 @@ export async function fight(canvas, film) {
     }
     stage.show(all)
     const arms = { weapon: hold.equip.weapon === 'heavy' ? 'oathbreaker' : 'worn', gun: 'old' }
-    stage.draw(run, 1 / 60, { x: 0, y: 0 }, { kits: [{ look, arms }], build: 6.24, tune: { ...tune, shake: 1 } })
+    stage.draw(run, 1 / 60, { x: 0, y: 0 }, { kits: [{ look, arms }], build: 7.2, tune: { ...tune, shake: 1 } })
     await film?.(canvas, i)
     const heard = [...all, ...events]
     if (heard.length) script.push({ t: i / 60 + 1e-4, events: heard, hero: { x: h.x, z: h.z, loadout: h.loadout } })

@@ -1,5 +1,5 @@
 import { cellOf, SHEET } from '../render/icons'
-import { entry, type KnightId, KNIGHTS } from '../render/gear/catalogue'
+import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
 import { GATHER, TEMPER, TOP } from '../render/temper'
 import { armsOwnable, bareOf, COPIED, damageOf, GIFTS, HEART, heldFor, ideaOf, isArm, isBare, type Item, kindOf, type Material, MATERIALS, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, type Shown, takenWith, wordFor, worthOf } from '../profile/items'
 import { armour, canMakeHeart, canPay, equipped, type Find, type Gain, gainOf, giftOf, heldIn, isHome, isWhole, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
@@ -178,8 +178,14 @@ export class Bag {
       b.setAttribute('aria-label', `${name}${fresh ? ', something new' : ''}`)
       return b
     }
-    const sets = KNIGHTS.map((set) => tab(set, entry(set).name, `helm/${set}`))
-    return [...sets, tab('arms', 'Weapons', heldIn(this.profile, 'weapon'))]
+    const of = (set: KnightId) => tab(set, entry(set).name, `helm/${set}`)
+    const sets = TIERS.map((tier) => {
+      const set = KNIGHTS.find((id) => entry(id).rung?.tier === tier)
+      return set ? of(set) : el('span', { className: 'tile bare', textContent: String(tier) })
+    })
+    // One that has no place on the ladder yet cannot be found, so only whoever has it for trying out hears of it.
+    const loose = KNIGHTS.filter((id) => !entry(id).rung && ownedOf(this.profile, piecesOf(id)).length)
+    return [...sets, ...loose.map(of), tab('arms', 'Weapons', heldIn(this.profile, 'weapon'))]
   }
 
   private strength() {
@@ -215,7 +221,7 @@ export class Bag {
       buttons.push(this.button('show all', { textContent: all ? 'Show whole set' : 'Show all of these', onclick: () => this.do({ type: 'show', items: show }) }))
     return el('section', { className: 'set' },
       el('h2', { textContent: entry(set).name }, el('small', { textContent: ` ${own.length} of ${pieces.length}` })),
-      el('p', { className: all && gives ? 'better' : '', textContent: !text ? 'Practice set. No special ability.' : `${all ? text : `Whole set: ${text[0].toLowerCase()}${text.slice(1)}`}${gives ? '' : ' (not made yet)'}` }),
+      el('p', { className: all && gives ? 'better' : '', textContent: !text ? 'For trying out. It lends nothing yet.' : `${all ? text : `Whole set: ${text[0].toLowerCase()}${text.slice(1)}`}${gives ? '' : ' (not made yet)'}` }),
       ...(buttons.length ? [el('div', { className: 'choice' }, ...buttons)] : []))
   }
 

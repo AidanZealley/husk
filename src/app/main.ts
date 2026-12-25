@@ -1,6 +1,6 @@
 import '@fontsource/jersey-10/latin.css'
-import { piecesOf, isItem, isMaterial, type Item, type Material, MATERIALS } from '../profile/items'
-import { equipped, everything, having, type Find, gainOf, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
+import { isItem, isMaterial, type Item, type Material, MATERIALS, piecesOf } from '../profile/items'
+import { equipped, everything, type Find, gainOf, having, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
@@ -445,7 +445,7 @@ const showroom = LEVELS.find((level) => query.get('everything') === String(level
 const bossFirst = query.has('boss')
 /** And as good as straight to its second stage, from `?boss=2`. */
 const halfway = query.get('boss') === '2'
-// Try a single suit with the starting weapons and no other armour contributing to defence.
+/** One suit by itself, with the first sword and pistol, from `?practice=thorn`. */
 const practice = KNIGHTS.find((id) => query.get('practice') === id)
 const apart = practice ? having(piecesOf(practice), 1) : showroom ? everything(showroom) : bossFirst ? madeFor(FIRST_REGION) : null
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)

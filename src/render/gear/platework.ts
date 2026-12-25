@@ -1,7 +1,12 @@
+import { type Group, Mesh, Vector3 } from 'three'
 import { forge as base } from './forge'
-import { Mesh, Vector3, type Group } from 'three'
 
-// Shape the edge around the circumference of a plate. Coordinates are in the upright pattern.
+/**
+ * Plates sculpted finer than the blocky sets, then cut into facets: curved edges, swept cuffs, scallops, each finger. Aidan picked this look for
+ * Thorn and Kestrel. A set starts here and not in `forge.ts` if it is to look like those two.
+ */
+
+/** Moves every point of a plate, to give its edge a line of its own. Coordinates are in the upright pattern. */
 export function shape(m: Mesh, limb: boolean, deform: (x: number, y: number, z: number) => number[]) {
   const g = m.geometry,
     a = g.attributes.position
@@ -11,8 +16,11 @@ export function shape(m: Mesh, limb: boolean, deform: (x: number, y: number, z: 
   }
   g.computeVertexNormals()
 }
-// Each strip in forge is made from pairs of triangles. Give the pair one plane
-// of light, keeping some of the curve across it so highlights travel as the hero turns.
+
+/**
+ * Cuts metal into facets. Each strip in `forge` is made of pairs of triangles, and a pair gets nearly one plane of light, with some of the
+ * curve left in, so that highlights travel as the hero turns.
+ */
 export function cutMetal(joint: Group) {
   const a = new Vector3(),
     b = new Vector3(),

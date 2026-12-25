@@ -33,7 +33,7 @@ const ROWS: Frame[] = [
   { leg: .74, torso: .85, arm: .87, shoulder: 1.2, elbow: 1.32, hand: 1.55, hip: 1.1, knee: 1.3, foot: 1.42, wide: 1.09, deep: 1.13, head: 1.228, weapon: 1.38, line: 1.8 },
 ]
 /**
- * How the hero is built, in heads tall. This is the `build` setting, which Aidan is choosing with a slider. Once they have, make that
+ * How the hero is built, in heads tall. This is the `build` setting, and Aidan plays at 7.2. Once nobody wants the slider any more, make that
  * one row the table, and remove `frameOf`, the setting, and `buildSlider` in `page.ts`.
  */
 export const BUILD = { base: 7.2, tallest: 7.5, stockiest: 6, step: .02 }

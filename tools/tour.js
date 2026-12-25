@@ -30,7 +30,7 @@ function open(next) {
   stage = new Stage(pipe, world, () => {})
   stage.enter(run.area, run.heroes[0])
 }
-const draw = (dt, view, as = run) => stage.draw(as, dt, { x: 0, y: 0 }, { kits: [gear], build: 6.24, tune: { ...tune, shake: 0.6 }, view })
+const draw = (dt, view, as = run) => stage.draw(as, dt, { x: 0, y: 0 }, { kits: [gear], build: 7.2, tune: { ...tune, shake: 0.6 }, view })
 const place = ([i, j]) => { const { cols, rows } = run.area.shape; return { x: (i + 0.5 - cols / 2) * 1.5, z: (j + 0.5 - rows / 2) * 1.5 } }
 
 window.tour = {

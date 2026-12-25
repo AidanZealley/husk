@@ -24,7 +24,7 @@ const SETS = {
   hits: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-${m}`)).join(),
   kills: FOES.flatMap((f) => ['cut', 'back', 'slam', 'bolt'].map((m) => `${f}-kill-${m}`)).join(),
 }
-const [out, where = 'crypt', which = 'hero', set = 'warden', heads = 6.24] = process.argv.slice(2)
+const [out, where = 'crypt', which = 'hero', set = 'warden', heads = 7.2] = process.argv.slice(2)
 const DOES = ['rise', 'walk', 'attack', 'daze', 'cut', 'back', 'slam', 'bolt', 'kill-cut', 'kill-back', 'kill-slam', 'kill-bolt']
 const names = (SETS[which] ?? which).split(',').flatMap((n) => (FOES.includes(n) ? DOES.map((d) => `${n}-${d}`) : [n]))
 const cache = join(homedir(), '.cache/ms-playwright')
