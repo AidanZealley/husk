@@ -20,7 +20,7 @@ export const STILL = {
   haft: 0,
   /** How far the right hand is on it too. */
   grip: 0,
-  /** 1 once what it carried is broken and it fights with what is left. `view.ts` alone sets this, from the stage, so no pose has to say it. */
+  /** 1 once what it carried is broken and it fights with what is left. `always` alone sets this, from the stage, so no pose has to say it. */
   broken: 0,
 }
 export type Stance = typeof STILL
@@ -63,6 +63,25 @@ export type Look<N extends string = string, P extends Posed = Stance> = {
   attacks: Partial<Record<AttackId, Beat<P>[]>>
   /** How it goes down, in seconds from the last blow. */
   fall: Beat<P>[]
+  /** Changes how it stands while it sleeps, and how it comes to itself. Without `wakes` it is simply awake. */
+  sleeps(p: P): void
+  wakes?: Beat<P>[]
+  /** How far ahead of it what comes down on the floor lands, and how big a show it is. Whatever falls ahead of it lands where it hurts. */
+  lands: Partial<Record<AttackId, [ahead: number, size: number]>>
+  /** Its legs while it runs at somebody, laid over the pose. `t` is how long it has run. */
+  gallop?(p: P, cycle: number, t: number): void
+  /** What it is like after it ran into something. */
+  dazed?(p: P, time: number): void
+  /** What its stage and the time do to whatever pose it is in. `beat` is how strongly its heart beats just now, from 0 to 1, for one that has one. */
+  always?(p: P, stage: 1 | 2, beat: number): void
+  /** How far its head follows its hero, as a share, when it is at ease and when it is attacking. */
+  gaze: [ease: number, attacking: number]
+  /** For one with a heart: when it is heard as it dies, in seconds from the last blow. */
+  heart?: number[]
+  /** It lies where it fell, and does not burn away. */
+  stays?: true
+  /** Bits of light come off it all the time in its second stage. */
+  seethes?: true
 }
 
 /** On its knees, then down, for a look that has no fall of its own yet. */

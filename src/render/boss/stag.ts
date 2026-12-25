@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { v } from '../foes/kit'
+import { slowIn, slowOut, v } from '../foes/kit'
 import { forge } from '../gear/forge'
 import { mix, reach } from '../rig'
-import { type Look, pose } from './figure'
+import { type Beat, type Look, pose } from './figure'
 import { bar } from './shapes'
 
 /**
@@ -65,6 +65,142 @@ const flower = (g: THREE.Object3D, petal: Parameters<typeof bar>[1], eye: Parame
   bar(g, eye, [r * 0.55, r * 0.45, r * 0.55], x, y + r * 0.2, z, [0, turn, 0])
 }
 
+type Moves = Beat<Beast>[]
+const WAKING = pose(ROOTED, { y: 1.75, pitch: -0.35, hx: 0.3, hy: 4.1, hz: 1.7, nod: -0.35, cock: 0.12, jaw: 0.55, frx: -2, frz: 2.7, flx: 1.7, fly: 1.2, flz: 2.3, heat: 1.6 })
+const WAKES: Moves = [
+  [0, LIE],
+  [0.45, pose(LIE, { hy: 1.4, cock: -0.08, heat: 1.2 })],
+  [0.7, pose(LIE, { hy: 1.35, hx: 0.12, cock: 0.05, heat: 0.7 })],
+  [1.15, WAKING, slowOut],
+  [1.55, pose(WAKING, { hx: -0.2, hy: 4.2, cock: -0.1, fly: 0.1 })],
+  [1.9, ROOTED],
+]
+
+const DRAWN = pose(ROOTED, { y: 1.9, pitch: 0, yaw: -0.3, hx: -2.1, hy: 2.8, hz: 2.5, nod: 2, look: -0.75, cock: 0.1 })
+const RAKED = pose(ROOTED, { y: 1.8, pitch: 0.05, yaw: 0.3, hx: 2.1, hy: 2.5, hz: 2.4, nod: 2.05, look: 0.7, cock: 0.28 })
+const TUGS = pose(RAKED, { y: 2, pitch: -0.1, hy: 2.75, hz: 2.2, cock: 0.18, jaw: 0.3 })
+const RAKE: Moves = [
+  [0, ROOTED],
+  [0.6, DRAWN, slowOut],
+  [1.15, pose(DRAWN, { yaw: -0.4, hx: -2.35, look: -0.9 })],
+  [1.3, pose(DRAWN, { yaw: -0.2, hx: -1.7, hz: 2.8, look: -0.5 }), slowIn],
+  [1.6, RAKED, slowOut],
+  [2.1, RAKED], [2.4, TUGS, slowOut], [2.6, RAKED], [3, TUGS, slowOut], [3.25, RAKED],
+  [3.7, pose(TUGS, { y: 1.9 })],
+  [4, pose(ROOTED, { hy: 4, hx: 0.6, cock: -0.15, jaw: 0.2 }), slowOut],
+  [4.6, ROOTED],
+]
+
+const UP = pose(ROOTED, { y: 3.1, z: -0.2, pitch: -0.75, hy: 6, hz: 0.9, nod: -0.35, jaw: 0.4, frx: -2, fry: 4.9, frz: 2.6, flx: 2, fly: 4.9, flz: 2.6, crawl: 0.3, heat: 1.6 })
+const DOWN = pose(ROOTED, { y: 1.6, pitch: 0.04, hy: 2.9, hz: 2.7, nod: 0.5, frx: -1.3, fry: 0, frz: 3.3, flx: 1.3, fly: 0, flz: 3.3, crawl: 0.5 })
+const ROOTS: Moves = [
+  [0, ROOTED],
+  [0.25, pose(ROOTED, { y: 1.7, hy: 3.4 })],
+  [0.8, UP, slowOut],
+  [1.05, pose(UP, { y: 3.2, pitch: -0.8, fry: 5.1, fly: 5.1 })],
+  [1.2, DOWN, slowIn],
+  [1.34, pose(DOWN, { y: 1.75 })],
+  [1.8, DOWN],
+  [2.64, ROOTED],
+]
+const SPROUTS: Moves = [
+  [0, DOWN],
+  [0.55, pose(UP, { hx: 0.4, cock: 0.12 }), slowOut],
+  [0.8, pose(UP, { y: 3.2, pitch: -0.8, fry: 5.1, fly: 5.1 })],
+  [0.95, DOWN, slowIn],
+  [1.09, pose(DOWN, { y: 1.75 })],
+  [1.7, DOWN],
+  [2.59, ROOTED],
+]
+const LIFTED = pose(ROOTED, { y: 2.3, roll: 0.12, pitch: -0.3, hx: 0.7, hy: 4.3, hz: 1.9, nod: 0.35, frx: -0.7, fry: 3, frz: 3, crawl: 0.5 })
+const PAW: Moves = [
+  [0, ROOTED],
+  [0.45, LIFTED, slowOut],
+  [0.66, pose(LIFTED, { fry: 3.4, y: 2.4 })],
+  [0.8, pose(ROOTED, { y: 1.7, roll: -0.05, hx: 0.6, hy: 3.6, nod: 0.5, frx: -0.2, fry: 0, frz: 3, crawl: 0.6 }), slowIn],
+  [1.05, pose(ROOTED, { y: 1.75, hx: 0.5, hy: 3.6, nod: 0.45, frx: -0.2, fry: 0, frz: 3, crawl: 0.6 })],
+  [1.7, ROOTED],
+]
+const CALL: Moves = [
+  [0, ROOTED],
+  [0.5, pose(ROOTED, { hy: 3, hz: 2.7, nod: 0.55 })],
+  [1.15, pose(ROOTED, { y: 2.2, pitch: -0.45, hy: 4.8, hz: 1.1, nod: -0.85, jaw: 0.25, heat: 1.6 }), slowOut],
+  [1.3, pose(ROOTED, { y: 2.3, pitch: -0.5, hy: 5, hz: 1.2, nod: -0.95, jaw: 0.75, heat: 2 })],
+  [1.9, pose(ROOTED, { y: 2.2, pitch: -0.5, hx: 0.3, hy: 4.9, hz: 1.2, nod: -0.85, jaw: 0.7, heat: 2 })],
+  [2.32, ROOTED],
+]
+const STRAINS = pose(ROOTED, { y: 2.7, pitch: -0.55, hy: 5.2, hz: 1.4, nod: -0.4, jaw: 0.5, frz: 3, flz: 2.7, heat: 1.8 })
+const UPROOT: Moves = [
+  [0, ROOTED],
+  [0.35, pose(ROOTED, { y: 1.5, hy: 3, nod: 0.4 })],
+  [0.8, STRAINS, slowOut],
+  [1.05, pose(ROOTED, { y: 1.6, hy: 3.2, hx: 0.4, cock: 0.15, nod: 0.35, frz: 3, flz: 2.7 })],
+  [1.7, pose(UP, { y: 4.2, pitch: -0.9, hy: 7.2, hz: 0.6, jaw: 0.7, crawl: 0.1, bry: 0, bly: 0, brz: -2.6, blz: -3, heat: 2.2 }), slowOut],
+  [1.85, pose(UP, { y: 4.3, pitch: -0.95, hy: 7.3, hz: 0.6, jaw: 0.7, crawl: 0.1, bry: 0, bly: 0, brz: -2.6, blz: -3, heat: 2.4 })],
+  [2, pose(STANDS, { y: 3.6, pitch: 0.12, hy: 4.8, hz: 3.4, nod: 0.5, frz: 2, flz: 1.8, heat: 2.2 }), slowIn],
+  [2.5, pose(STANDS, { y: 3.9, hy: 5.4, hz: 3.2, frz: 1.4 })],
+  [3, pose(STANDS, { hy: 7.1, hz: 2.2, nod: -0.4, jaw: 0.6, heat: 2 })],
+  [3.64, STANDS],
+]
+
+const LOWERED = pose(STANDS, { y: 4.2, pitch: 0.08, hy: 4.2, hz: 3.9, nod: 0.85, heat: 1.6 })
+const RUN: Moves = [
+  [0, STANDS],
+  [0.3, pose(LOWERED, { y: 4.5, fry: 1.3, frz: 1.6 })],
+  [0.5, pose(LOWERED, { y: 4.5, frz: -0.2 }), slowIn],
+  [0.72, pose(LOWERED, { y: 4.5, fry: 1.2, frz: 1.5 })],
+  [0.98, pose(LOWERED, { y: 3.9, z: -0.7, frz: 0.6, flz: 0.9, hz: 3.2 })],
+  [1.15, LOWERED, slowIn],
+  [2.25, LOWERED],
+  [2.7, pose(LOWERED, { y: 4.1, z: -0.4, pitch: -0.12, frz: 2.4, flz: 2, brz: -2.2, blz: -2.6, hy: 5.2, nod: 0.5 }), slowOut],
+  [3.45, STANDS],
+]
+/** Antlers in the wall. */
+const HUNG = pose(STANDS, { y: 4, z: -0.5, pitch: 0.14, hy: 3.7, hz: 2.8, nod: 1.05, frz: 1.7, flx: 1.7, flz: 0.2, brz: -3.6, blx: 1.5, blz: -2.6, heart: 1.25, heat: 1.7 })
+
+const REARED = pose(STANDS, { y: 5.5, z: -1.3, pitch: -1.2, hy: 8, hz: -0.4, nod: -0.7, jaw: 0.5, frx: -2.2, fry: 7.4, frz: 2, flx: 2.2, fly: 8, flz: 1.7, brx: -1.2, brz: -1.3, blx: 1.2, blz: -2.1, heart: 1.4, heat: 2 })
+const REAR: Moves = [
+  [0, STANDS],
+  [0.3, pose(STANDS, { y: 4.2, pitch: 0.1, hy: 5.6, hz: 3 })],
+  [0.8, REARED, slowOut],
+  [1.2, pose(REARED, { fry: 8, fly: 7.3, hx: 0.3, cock: 0.1 })],
+  [1.58, pose(REARED, { y: 5.7, pitch: -1.28, hz: -0.7 })],
+  [1.75, pose(STANDS, { y: 3.8, pitch: 0.14, hy: 4.9, hz: 3.3, nod: 0.5, frz: 2.2, flz: 2, heat: 1.8 }), slowIn],
+  [2.1, pose(STANDS, { y: 3.9, pitch: 0.1, hy: 5, hz: 3.3, nod: 0.45, frz: 2.2, flz: 2 })],
+  [3.07, STANDS],
+]
+const SCOOPS = pose(STANDS, { y: 4, pitch: 0.2, hx: -0.8, hy: 2.9, hz: 3.6, nod: 1.95, look: -0.3, frz: 1.7, flz: 0.2, heat: 1.6 })
+const TOSS: Moves = [
+  [0, STANDS],
+  [0.55, SCOOPS, slowOut],
+  [0.82, pose(SCOOPS, { z: -0.5, hz: 3 })],
+  [0.95, pose(SCOOPS, { z: 0.3, hx: 0, hz: 4.2, nod: 1.7, look: 0 }), slowIn],
+  [1.13, pose(STANDS, { y: 5, z: 0.3, pitch: -0.3, hx: 0.6, hy: 7.4, hz: 2.4, nod: -0.5, look: 0.25, cock: 0.2, frz: 1.7, flz: 0.4 }), slowOut],
+  [1.5, pose(STANDS, { y: 4.9, pitch: -0.2, hx: 0.4, hy: 7.2, hz: 2.4, nod: -0.3, cock: 0.12 })],
+  [2.21, STANDS],
+]
+const KICKS = pose(STANDS, { y: 4.3, z: 0.4, pitch: 0.32, sit: 0.2, hy: 5, hz: 3.4, nod: 0.6, frz: 1.7, flz: 1.4, bry: 1.8, brz: -1.9, bly: 1.8, blz: -2.1 })
+const KICK: Moves = [
+  [0, STANDS],
+  [0.5, KICKS, slowOut],
+  [0.64, pose(KICKS, { bry: 2.1, bly: 2.1 })],
+  [0.75, pose(KICKS, { pitch: 0.4, bry: 2, brz: -6, bly: 1.7, blz: -6.1 }), slowIn],
+  [0.9, pose(KICKS, { pitch: 0.36, bry: 1.8, brz: -5.6, bly: 1.5, blz: -5.7 })],
+  [1.55, STANDS],
+]
+
+const LYING = pose(STANDS, { y: 1.15, pitch: 0.05, roll: 0.3, hx: 0.9, hy: 1.05, hz: 3.4, nod: -0.05, look: 0.4, cock: 0.25, frx: -0.6, frz: 2.6, flx: 2.4, flz: 1.7, brx: -1, brz: -1.4, blx: 2.2, blz: -1.6, crawl: 0.2, heart: 0.9, heat: 0.9 })
+const FALL: Moves = [
+  [0, STANDS],
+  [0.35, pose(STANDS, { y: 4.9, pitch: -0.3, hy: 7.2, hz: 1.8, nod: -0.5, jaw: 0.6, heat: 2.2 }), slowOut],
+  [1.2, pose(STANDS, { y: 2.9, pitch: 0.35, hy: 4, hz: 3.6, nod: 0.4, frz: 1.9, flz: 0.4, crawl: 0.15, heat: 1.6 }), slowIn],
+  [1.6, pose(STANDS, { y: 2.8, pitch: 0.3, roll: 0.05, hy: 3.8, hz: 3.5, nod: 0.45, frz: 1.9, flz: 0.4, crawl: 0.15, heat: 1.4 })],
+  [2.3, LYING, slowIn],
+  [3.7, pose(LYING, { hy: 1.1, heat: 0.6 })],
+  [4.1, pose(LYING, { heat: 0.02, bloom: 0.15 })],
+  [5.2, pose(LYING, { heat: 0.02, bloom: 1 })],
+]
+
 export const stag: Look<J, Beast> = {
   name: 'The Iron Stag',
   size: 1,
@@ -92,9 +228,39 @@ export const stag: Look<J, Beast> = {
     p.hz += Math.sin(cycle * Math.PI * 4) * 0.18 * amount
     p.y += Math.sin(cycle * Math.PI * 4) * 0.07 * amount
   },
-  // Filled in as the fight is built.
-  attacks: {},
-  fall: [[0, STANDS], [1, STANDS]],
+  attacks: { rake: RAKE, roots: ROOTS, sprouts: SPROUTS, paw: PAW, call: CALL, uproot: UPROOT, run: RUN, rear: REAR, toss: TOSS, kick: KICK },
+  fall: FALL,
+  wakes: WAKES,
+  gaze: [0.8, 0.1],
+  lands: { roots: [3.3, 0.9], sprouts: [3.3, 0.8], paw: [2.6, 0.6], uproot: [1.5, 1], rear: [2, 1] },
+  heart: [0.25, 1.15, 2.3, 3.7],
+  stays: true,
+  sleeps(p) { Object.assign(p, LIE) },
+  /** Both forelegs and then both hind ones, with its back going up and down over them. */
+  gallop(p, cycle) {
+    for (const [y, z, off, to] of [['fry', 'frz', 0, 1.7], ['fly', 'flz', 0.12, 1.7], ['bry', 'brz', 0.5, 1.6], ['bly', 'blz', 0.62, 1.6]] as const) {
+      const a = (cycle * 1.4 + off) * Math.PI * 2
+      p[z] += Math.cos(a) * to
+      p[y] += Math.max(0, -Math.sin(a)) * 1.1
+    }
+    const c = cycle * 1.4 * Math.PI * 2
+    p.y += Math.sin(c) * 0.22
+    p.pitch += Math.cos(c) * 0.09
+    p.hy += Math.sin(c + 0.5) * 0.2
+  },
+  /** Its antlers are in the wall and its side is open. */
+  dazed(p, time) {
+    Object.assign(p, HUNG)
+    p.roll = Math.sin(time * 3.1) * 0.05
+    p.hx = Math.sin(time * 7.3) * 0.14
+    p.z = -0.5 + Math.sin(time * 3.7) * 0.12
+  },
+  always(p, stage, beat) {
+    p.heart *= 1 + beat * (stage === 2 ? 0.24 : 0.12)
+    p.heat *= 1 + beat * (stage === 2 ? 0.5 : 0.2)
+    // What held it down is gone the instant it is loose, and never fades.
+    p.roots = stage === 2 ? 0 : 1
+  },
 
   solve(p, j) {
     j.chest.position.set(p.x, p.y, p.z)

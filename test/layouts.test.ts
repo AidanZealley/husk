@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import type { Area, Plan, Wave } from '../src/sim/area.ts'
 import { specOf } from '../src/sim/foes.ts'
-import { coverOf, deal, linesOf, PARTS } from '../src/sim/lineups.ts'
+import { coverOf, deal, KEEPER, linesOf, PARTS } from '../src/sim/lineups.ts'
 import { REGION_IDS } from '../src/sim/regions.ts'
 import type { FoeKind } from '../src/sim/run.ts'
 import { LANDS, narrow } from '../src/sim/layout.ts'
@@ -57,6 +57,7 @@ const worth = (waves: Wave[]) => waves.reduce((sum, { elite, ...kinds }) => sum 
 test('every line-up of a part has as many camps, pays the same and is worth about as much', () => {
   for (const region of REGION_IDS) for (const part of PARTS) {
     const [first, ...others] = linesOf(region)[part]
+    if (first.camps[0].waves === KEEPER) continue
     assert.ok(others.length > 1, part)
     for (const { name, camps } of others) {
       // What a camp leaves goes by its waves and its elites.

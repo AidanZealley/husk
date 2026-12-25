@@ -72,9 +72,14 @@ export type Role = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | '
 /** Who lives in the Overgrown Works. */
 export type WorksKind = 'briarling' | 'owl' | 'bear' | 'wasp' | 'boar' | 'tortoise' | 'toad' | 'doe' | 'hound'
 export type CommonKind = Role | WorksKind
-export type FoeKind = CommonKind | 'doorkeeper'
+export type BossKind = 'doorkeeper' | 'stag'
+export type FoeKind = CommonKind | BossKind
 /** What a boss can do with its door, how it breaks it, and what it can do after that. Everyone else has one attack, so theirs needs no name. */
-export type AttackId = 'knock' | 'charge' | 'wedge' | 'stomp' | 'sweep' | 'shatter' | 'stamp' | 'cleave' | 'backhand' | 'quake' | 'gore'
+export type AttacksOf = {
+  doorkeeper: 'knock' | 'charge' | 'wedge' | 'stomp' | 'sweep' | 'shatter' | 'stamp' | 'cleave' | 'backhand' | 'quake' | 'gore'
+  stag: 'rake' | 'roots' | 'sprouts' | 'paw' | 'call' | 'uproot' | 'run' | 'rear' | 'toss' | 'kick'
+}
+export type AttackId = AttacksOf[BossKind]
 export type FoeAction =
   | { kind: 'rise' | 'stagger'; t: number }
   /** Free to choose. A boss knows which attack it did `last`. */
@@ -177,8 +182,8 @@ export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 
 export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
-/** A blow, by a hero or by an enemy that burst. */
-type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number }
+/** A blow, by a hero or by an enemy that burst. `rich` is one that met a boss where it is hurt most. */
+type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true }
 
 export type RunEvent = Vec &
   (

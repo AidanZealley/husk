@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { isOpen } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { atBoss, beforeBoss, enter, halve } from '../src/sim/dive.ts'
-import { ATTACKS, BOSS, bodyOf, guarding, isBoss, middleOf, threatens } from '../src/sim/foes.ts'
+import { ATTACKS_OF, ATTACKS, BOSS, bodyOf, guarding, isBoss, middleOf, threatens } from '../src/sim/foes.ts'
 import { breaks, MOVES } from '../src/sim/boss.ts'
 import { hurtFoe, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist, type Vec, wrap } from '../src/sim/math.ts'
@@ -17,9 +17,9 @@ import { defaultTune, together, type Tune } from '../src/sim/tune.ts'
 import { STARTER } from '../src/sim/weapons.ts'
 
 const tune = defaultTune()
-const IDS = Object.keys(ATTACKS) as AttackId[]
+const IDS: AttackId[] = ATTACKS_OF.doorkeeper
 /** What it only does once its door is broken. */
-const LATER = MOVES[2].flatMap(({ does }) => does)
+const LATER = MOVES.doorkeeper[2].flatMap(({ does }) => does)
 const still = (more: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...more })
 const bossOf = (run: Run) => run.foes.find(isBoss)!
 const go = (run: Run, seconds: number, each: (f: Foe) => void = () => {}, inputs: () => Input[] = () => run.heroes.map(() => still()), t = tune) => {
@@ -280,12 +280,12 @@ test('whoever is near as the door breaks is thrown clear', () => {
 
 test('a chain ends with it open, and every move has at least two others to follow it wherever it stands', () => {
   for (const stage of [1, 2] as const) {
-    for (const { does } of MOVES[stage]) {
+    for (const { does } of MOVES.doorkeeper[stage]) {
       const last = ATTACKS[does.at(-1)!]
       assert.ok(last.sticks + last.recover > 0.7, does.join())
       does.forEach((id, i) => assert.notEqual(id, does[i - 1]))
     }
-    for (let far = 0.5; far < 12; far += 0.5) assert.ok(new Set(MOVES[stage].filter((m) => far >= (m.from ?? 0) && far < m.to).map((m) => m.does[0])).size >= (far < 7 ? 2 : 1), `stage ${stage} at ${far} m`)
+    for (let far = 0.5; far < 12; far += 0.5) assert.ok(new Set(MOVES.doorkeeper[stage].filter((m) => far >= (m.from ?? 0) && far < m.to).map((m) => m.does[0])).size >= (far < 7 ? 2 : 1), `stage ${stage} at ${far} m`)
   }
   const { run } = facing(3, { kind: 'windup', t: 0, attack: 'cleave', then: ['backhand', 'quake'] })
   const kinds: string[] = []

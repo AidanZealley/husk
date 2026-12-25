@@ -1,6 +1,6 @@
 import { type Area, draw, type Kind, type Marks, type Part, type Wave } from './area.ts'
 import { DUNGEONS, fightsIn, type Grade, GRADES } from './dungeon.ts'
-import { type Deal, deal, LINEUPS, linesOf, type Lines, people } from './lineups.ts'
+import { KEEPER, type Deal, deal, LINEUPS, linesOf, type Lines, people } from './lineups.ts'
 import { drawRoom, drawZone, flaws, LANDS, pick, type Rng, shuffled } from './layout.ts'
 import { type RegionId, REGIONS } from './regions.ts'
 
@@ -12,8 +12,6 @@ import { type RegionId, REGIONS } from './regions.ts'
 
 /** Everyone in a part of the places drawn by hand, one wave after another. In a zone they are spread over its camps instead. */
 const all = (part: Part): Wave[] => LINEUPS[part][0].camps.flatMap((c) => c.waves)
-/** The keeper stands by the way out and lets its crowd do the fighting. It wakes once they are beaten. */
-const KEEPER: Wave[] = [{ doorkeeper: 1 }]
 
 export const ROOMS: Area[] = [
   draw('way-in', 'The way in', `
@@ -159,11 +157,11 @@ export const IN_ZONES: Marks = {
 }
 
 /**
- * The same for the open country of the second region. Nobody keeps its way out yet: whoever is at `t` is the end of it. Its drawings have a `J`
- * all the same, where a boss would stand, so one needs only the two lines for it that the Crypt has above, and `J` among the needs of `X`.
+ * The same for the open country of the second region. Its boss lies in the hill beside the last hall and has no crowd before it, so it is all there is at `t`,
+ * the middle of that hall. Where it lies is `denOf`.
  */
 const IN_THE_OPEN: Marks = {
-  groups: { ...camps(linesOf('works')), t: { part: 'doorkeeper', room: 7, waves: linesOf('works').doorkeeper[0].camps[0].waves } },
+  groups: { ...camps(linesOf('works')), t: { part: 'doorkeeper', room: 7, waves: KEEPER } },
   exits: { X: { to: null, sign: 'The way home', needs: ['t'] } },
   finds: { ...IN_ZONES.finds, D: { holds: ['set'], after: 't' } },
 }

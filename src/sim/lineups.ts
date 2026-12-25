@@ -24,6 +24,9 @@ type Camp = {
 const camp = (...waves: Wave[]): Camp => ({ waves })
 const amongPillars = (...waves: Wave[]): Camp => ({ waves, among: 'pillars' })
 
+/** The boss of a region, alone. It plays the part, as an ordinary enemy of the region plays a husk's. */
+export const KEEPER: Wave[] = [{ doorkeeper: 1 }]
+
 /**
  * A choir keeps one of the big ones from all harm, so there are never more choirs in a wave than big ones. Bombs come with a crowd to knock
  * them into. Neither is in the first two camps. A test holds all three.
@@ -103,11 +106,9 @@ const OPEN: Lines = {
     { name: 'the hunt', camps: [camp({ husk: 14, ram: 3, hound: 4 }), camp({ husk: 14, hound: 6, acolyte: 2 }), camp({ husk: 14, ram: 3, brute: 2 }), camp({ elite: 'hound', husk: 14, hound: 5, acolyte: 3 }, { elite: 'ram', husk: 14, hound: 7, brute: 1 })] },
     { name: 'the choir', camps: [camp({ husk: 14, choir: 1, brute: 2, acolyte: 3 }), camp({ husk: 14, choir: 1, ram: 1, hound: 4, bloat: 2 }), camp({ husk: 14, choir: 1, brute: 2, ram: 2 }), camp({ elite: 'bulwark', husk: 14, choir: 1, hound: 5, acolyte: 3 }, { elite: 'brute', husk: 14, choir: 1, ram: 3, bloat: 2 })] },
   ],
-  // The end of the region until it has a boss: two with crowns at once, in the last wave, with the rest of their crowd.
+  // The stag, and nobody before it. It calls whom it wants.
   doorkeeper: [
-    { name: 'the bull and its hound', camps: [camp({ husk: 16, mite: 15, ram: 3 }, { husk: 14, acolyte: 4, brute: 2, hound: 4 }, { elite: ['ram', 'hound'], husk: 16, acolyte: 3, hound: 4 })] },
-    { name: 'the hammer and the wall', camps: [camp({ husk: 16, bulwark: 3, acolyte: 2 }, { husk: 14, ram: 2, hound: 5, acolyte: 2 }, { elite: ['brute', 'bulwark'], husk: 14, mite: 20, hound: 3 })] },
-    { name: 'the bull and the hammer', camps: [camp({ husk: 16, brute: 2, acolyte: 2 }, { husk: 14, hound: 5, mite: 15 }, { elite: ['ram', 'brute'], husk: 16, acolyte: 3, hound: 3 })] },
+    { name: 'the stag', camps: [{ waves: KEEPER }] },
   ],
 }
 const LINES: Record<RegionId, Lines> = { crypt: LINEUPS, works: OPEN }

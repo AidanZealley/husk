@@ -1,5 +1,5 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
-import { charges, type FoeSpec, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
+import { charges, type FoeSpec, isBoss, isLit, isWarded, laneTo, middleOf, partsOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
@@ -47,10 +47,11 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       const from = middleOf(f)
       const away: Vec = { x: h.x - from.x, z: h.z - from.z }
       const l = Math.hypot(away.x, away.z) || 1
-      // Backs away from most things, but steps out of the side of a lane.
-      const back = lane ? 0 : 1
-      const left = Math.sin(f.facing) * away.z - Math.cos(f.facing) * away.x
-      const side = back ? 0.5 : left > 0 ? -1 : 1
+      const { hole, reach, lanes } = specOf(f)
+      // Backs away from most things, or goes in where the middle is nearer and safe, but steps out of the side of the lane it is in.
+      const back = lane ? 0 : hole && l < (hole + reach) / 2 ? -1 : 1
+      const across = lanes.map((way) => laneTo(f, h, way).across).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a))
+      const side = back ? 0.5 * back : across < 0 ? -1 : 1
       // Until they can dash they walk off with what they have gathered, and only a run is worth letting go for.
       const hold = h.action.kind === 'charge' && signatureOf(h.loadout.signature).kind !== 'through'
       return { ...input, hold, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
@@ -64,6 +65,16 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
     return null
   }
 }
+
+/** What to strike an enemy at: the part of a boss that counts for most, from where the hero stands, or simply where anyone else is. `d` is how far off its edge is, as if it were as big as a husk. */
+function markOf(f: Foe, h: Hero): Vec & { d: number } {
+  if (!isBoss(f)) return { x: f.x, z: f.z, d: dist(f, h) }
+  const off = (p: Vec & { r: number }) => dist(p, h) - p.r + EVERYDAY
+  const [best] = partsOf(f).filter((p) => p.worth > 0).sort((a, b) => b.worth / (3 + off(b)) - a.worth / (3 + off(a)))
+  return { x: best.x, z: best.z, d: off(best) }
+}
+/** How big whoever a blade was measured against is. */
+const EVERYDAY = 1.25
 
 /** Whoever fights from far off, and so is worth going for first. */
 const throws = (s: FoeSpec) => s.casts || !!s.tether || (!!s.leaves && !s.blast)
@@ -208,10 +219,11 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     const target = h.ammo < cost ? null : (bomb ?? caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))
     const { swings } = WEAPONS[h.loadout.weapon]
     const next = h.action.kind === 'swing' ? h.action.n + 1 : h.combo.t > 0 ? h.combo.next : 0
-    if (dist(near, h) < 2.6 * swings[next % swings.length].reach) input.attack = true
+    const mark = markOf(near, h)
+    if (mark.d < 2.6 * swings[next % swings.length].reach) Object.assign(input, { attack: true, aim: mark })
     // Casters first. Otherwise a gun that is nearly full is worth emptying into whatever is on its way.
-    else if (target && dist(target, h) > 2.5 && dist(target, h) < 9 && sees(area, target, h)) { input.aim = target; input.shoot = true }
-    else input.move = steer(h, near, area, 0.4, Infinity)
+    else if (target && dist(target, h) > 2.5 && dist(target, h) < 9 && sees(area, target, h)) { input.aim = isBoss(target) ? markOf(target, h) : target; input.shoot = true }
+    else input.move = steer(h, mark, area, 0.4, Infinity)
     return input
   }
 }

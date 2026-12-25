@@ -60,6 +60,9 @@ export const ferryman: Look<(typeof JOINTS)[number]> = {
   finish: { glass: 'matte', bone: 'matte', cloth: 'matte' },
   rest: REST,
   stride: 3,
+  gaze: [0.8, 0.8],
+  lands: {},
+  sleeps() {},
   attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE },
   fall: slump(REST),
   walk(p, { time, cycle, amount }) {

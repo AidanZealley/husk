@@ -1,9 +1,9 @@
-import { type Group, type Roster, type Wave } from './area.ts'
+import { denOf, type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { canHit, charges, ELITES, faces, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
+import { BOSSES, canHit, charges, ELITES, faces, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
+import { type AttackId, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
 import { sow } from './patches.ts'
 import { loose } from './shocks.ts'
@@ -14,8 +14,6 @@ import { type Tune, TUNING } from './tune.ts'
 
 /** How long whoever charges into a wall, a pillar or mire is stuck there. */
 const CRASH = 1.9
-/** How long a boss takes to fall. */
-const THROES = 1.9
 /** How fast one with a blow that falls ahead of it shuffles to and fro, to keep the mark on its hero. */
 const SHUFFLE = 2.6
 
@@ -198,7 +196,7 @@ export function moveFoes(run: Run, tune: Tune) {
         // Aim locks for the last stretch, which is the window to dodge.
         const follows = t < total * spec.locks
         if (follows) f.facing = turn(f.facing, face, STEP * spec.aims)
-        if (spec.ahead) {
+        if (spec.ahead > 0) {
           grip = 60
           const by = follows ? Math.max(-SHUFFLE, Math.min(SHUFFLE, (d - spec.ahead) * 6)) : 0
           want = { x: Math.sin(f.facing) * by, z: Math.cos(f.facing) * by }
@@ -210,13 +208,14 @@ export function moveFoes(run: Run, tune: Tune) {
           f.action = { kind: 'strike', t: 0, attack, then, again }
           emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind, attack, facing: f.facing })
           // The only way into the second stage, and there is none back.
-          if (attack === 'shatter') f.stage = 2
+          if (isBoss(f) && attack === BOSSES[f.kind].breaks) f.stage = 2
           loose(run, f)
           if (spec.casts) cast(run, f)
           if (spec.leaves) {
             sow(run, f, h)
             emit(run, { type: 'cast', x: f.x, z: f.z })
           }
+          if (spec.calls.length) sendWave(run, f.group, spec.calls[Math.floor(random(run) * spec.calls.length)], tune)
         }
         break
       }
@@ -239,6 +238,7 @@ export function moveFoes(run: Run, tune: Tune) {
         break
       }
       case 'recover':
+        want = { x: Math.sin(f.facing) * spec.steps, z: Math.cos(f.facing) * spec.steps }
         if (t >= spec.recover) {
           f.action = { kind: 'move', t: 0, last: f.action.attack }
           f.wait = spec.rest * (0.6 + random(run) * 0.9)
@@ -251,7 +251,7 @@ export function moveFoes(run: Run, tune: Tune) {
         if (t >= f.action.time) f.action = isBoss(f) ? { kind: 'recover', t: 0, attack: f.action.attack } : { kind: 'move', t: 0 }
         break
       case 'dying':
-        if (t >= THROES) gone.push(f)
+        if (isBoss(f) && t >= BOSSES[f.kind].throes) gone.push(f)
         break
       case 'stagger':
         grip = 5
@@ -274,8 +274,12 @@ export function moveFoes(run: Run, tune: Tune) {
     }
     f.x += f.vx * STEP
     f.z += f.vz * STEP
-    contain(f, spec.size, area)
-    if (f.action.kind === 'strike' && charges(spec) && ((!spec.flies && inMire(area, f)) || crashes(area, f, spec.size, f.facing))) {
+    // What lies in a wall is not pushed out of it, and only turns as far as it is let.
+    if (spec.bound) {
+      const home = denOf(area)?.facing ?? 0
+      f.facing = home + Math.max(-spec.bound, Math.min(spec.bound, wrap(f.facing - home)))
+    } else contain(f, spec.size, area)
+    if (f.action.kind === 'strike' && charges(spec) && ((!spec.flies && inMire(area, f)) || crashes(area, middleOf(f, { ...spec, ahead: spec.nose }), spec.size, f.facing))) {
       const { attack } = f.action
       f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
       f.vx *= -0.25
@@ -319,11 +323,11 @@ const LULL = 1.6
 /** Health for beating a wave. */
 const REST = 10
 
-/** Whoever fell to a boss finds it whole again and back at its place, as if nobody had come yet. */
+/** Whoever fell to a boss finds it whole again and back at its place, as if nobody had come yet. Whoever it called is gone. */
 export function startBossAgain(run: Run) {
   const bosses = run.foes.filter((f) => isBoss(f) && f.action.kind !== 'dying')
   for (const { group } of bosses) run.groups[group] = { kind: 'waiting' }
-  run.foes = run.foes.filter((f) => !bosses.includes(f))
+  run.foes = run.foes.filter((f) => !bosses.some(({ group }) => f.group === group))
 }
 
 /** Moves every group on: places it, wakes it, and sends its next wave. The only writer of `run.groups`, with `startBossAgain`. */
@@ -441,16 +445,17 @@ function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune,
     // Nobody rises at a hero's feet. Those who are there already were there first.
     if ((still || run.heroes.every((h) => dist(home, h) > 4.5)) && sees(area, home, at)) break
   }
+  const den = isBoss({ kind }) ? denOf(area) : undefined
   for (let i = 0; i < pack; i++) {
-    const p = { ...home }
+    const p = den ? { x: den.x, z: den.z } : { ...home }
     if (i) {
       p.x += (random(run) - 0.5) * 3
       p.z += (random(run) - 0.5) * 3
       contain(p, spec.size, area)
     }
     run.foes.push({
-      ...p, id: run.nextId++, group, kind, elite, stage: isBoss({ kind }) ? 1 : undefined, vx: 0, vz: 0, facing: random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
-      wait: 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
+      ...p, id: run.nextId++, group, kind, elite, stage: isBoss({ kind }) ? 1 : undefined, vx: 0, vz: 0, facing: den?.facing ?? random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
+      wait: isBoss({ kind }) ? BOSSES[kind as BossKind].rouses : 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
     })
     if (!still) emit(run, { type: 'rise', ...p })
   }

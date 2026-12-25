@@ -31,8 +31,10 @@ export type Area = {
 }
 
 export type Beast = Vec & { out: 'x' | 'z' }
-/** From the cell its drawing marks. The head is two cells wide, that one and the one before it. */
+/** From the cell its drawing marks. Its head comes out between that one and the one before it. */
 export const beastAt = ({ x, z }: Vec, out: Beast['out']): Beast => (out === 'x' ? { x: x + CELL / 2, z: z - CELL / 2, out } : { x: x - CELL / 2, z: z + CELL / 2, out })
+/** Where a boss lies that has a place of its own in the scenery, and the way it faces: just inside the hall, with the hill over its back. */
+export const denOf = ({ beast }: Area) => beast && { x: beast.x + (beast.out === 'x' ? CELL / 2 : 0), z: beast.z + (beast.out === 'z' ? CELL / 2 : 0), facing: beast.out === 'x' ? Math.PI / 2 : 0 }
 /** Whether a point is in the ground a beast takes: ten cells along that edge and three deep, and its head's side of it. No wall there is a wall like others. */
 export const isBeasts = ({ x, z, out }: Beast, p: Vec) => {
   const [n, u] = out === 'x' ? [p.x - x, p.z - z] : [p.z - z, p.x - x]

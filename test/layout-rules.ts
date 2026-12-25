@@ -43,7 +43,7 @@ export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zone
   const been = reach(plan, zone.start)
   for (const [name, all] of Object.entries({ camp: zone.groups, find: zone.finds, 'way out': zone.exits, 'way down': [{ at: zone.pit! }], health: zone.orbs.map((at) => ({ at })) }))
     for (const { at } of all) assert.ok(been.has(cellAt(plan, at)), `no way for the widest to a ${name} at ${at.x},${at.z}`)
-  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them. Only the Crypt has a boss.
+  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them. The boss of the Works has no crowd before it.
   const parts = (a: Area) => a.groups.filter((g) => region === 'crypt' || g.after === undefined).map((g) => g.part)
   assert.deepEqual(parts(zone), parts(ZONE))
   const dealt = dealOf(seed, region)
@@ -61,12 +61,12 @@ export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zone
   const boss = zone.groups.find((g) => g.after !== undefined)
   if (region === 'crypt') assert.ok(boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
   if (region === 'crypt') return assert.ok(!plan.mire)
-  // The region's beast lies beside the last fight, in ground that is solid all the way to the edge its head comes out of.
+  // The region's boss lies beside the last hall in ground that is solid, and has floor before it for its head and antlers.
   assert.ok(zone.beast, 'no place for the beast')
   const { x, z, out } = zone.beast
   const solidAt = (n: number, u: number) => plan.solid[cellAt(plan, out === 'x' ? { x: x + n * CELL, z: z + u * CELL } : { x: x + u * CELL, z: z + n * CELL })]
-  for (const u of [-0.5, 0.5]) for (let n = -2.5; n < 3; n++) assert.ok(solidAt(n, u), 'floor under the head of the beast')
-  for (let u = -4.5; u < 5; u++) for (let n = -2.5; n < 0; n++) assert.ok(solidAt(n, u), 'floor under the antlers of the beast')
+  for (let u = -2.5; u < 3; u++) for (let n = 0.5; n < 3; n++) assert.ok(!solidAt(n, u), 'a wall under the head of the beast')
+  for (let u = -4.5; u < 5; u++) for (let n = -2.5; n < 0; n++) assert.ok(solidAt(n, u), 'floor under the hill of the beast')
   assert.ok(dist(zone.beast, crowd.at) < 12, 'the beast is out of sight of the last fight')
   // Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
   const { solid, mire } = plan

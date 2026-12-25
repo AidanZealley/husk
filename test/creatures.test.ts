@@ -34,7 +34,7 @@ const hurt = (run: Run) => run.heroes[0].hp < tune.health
 test('a region sends its own creatures for the parts its line-ups name, and the Crypt sends its own kinds', () => {
   assert.equal(playerIn(REGIONS.crypt.world, 'husk'), 'husk')
   for (const c of REGIONS.works.cast) if (c !== 'hound') assert.equal(playerIn(REGIONS.works.world, PLAYS[c]), c)
-  assert.equal(playerIn(REGIONS.works.world, 'doorkeeper'), 'doorkeeper')
+  assert.deepEqual([playerIn(REGIONS.crypt.world, 'doorkeeper'), playerIn(REGIONS.works.world, 'doorkeeper')], ['doorkeeper', 'stag'])
   assert.ok(REGIONS.works.cast.every((c) => kindsIn(REGIONS.works.world).includes(c)))
   assert.ok(!kindsIn(REGIONS.crypt.world).some((k) => k in PLAYS || k === 'hound'), 'the Crypt builds nobody it never sends')
 })
