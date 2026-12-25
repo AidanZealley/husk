@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'With a mouse, both buttons work at once. You can cut while you hold the right button to shoot or aim a spell. Before, the second button was not heard.',
   'A third new suit to try: Rook, in crimson with a silver mask, a blade on each cuff and a tall spike on one shoulder. It cannot be found yet: open the game with ?practice=rook at the end of its address.',
   'Each spell has its own sound now. Arc Lash climbs a note with every enemy it reaches, and comes back down them. Gyre turns faster and closer until it shuts. Cinderfall whistles as it falls, and is loudest just as it lands.',
   'Magic, for trying out. Under For trying spells in the options, put a spell in your other hand in place of your gun, at any level from 1 to 5. Hold the right button to see where it will go and let go to cast it, or just click. Arc Lash jumps from one enemy to the next. Gyre drags a crowd into a heap, ready for a charge. Cinderfall bursts where you marked, a moment later. You can change it in the middle of a dive, and nothing you own is touched. Say which you like, and what each level should add.',
