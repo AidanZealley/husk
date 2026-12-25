@@ -1,10 +1,10 @@
-import { type Arms, FIRST_ARMS } from '../render/arms/catalogue.ts'
+import { type Arms, FIRST_ARMS, type Hand } from '../render/arms/catalogue.ts'
 import { type KnightId, KNIGHTS } from '../render/gear/catalogue.ts'
-import type { Level, Look } from '../render/gear/look.ts'
+import { type Level, type Look, type Slot, SLOTS } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
 import { FIRST_REGION, opensAfter, type RegionId } from '../sim/regions.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
-import { armourOf, BARE, COPIED, type Cost, damageOf, GIFTS, HEART, isArm, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, mightOf, type Place, PLACES, piecesOf, placeOf, takenWith, TEMPERS } from './items.ts'
+import { armourAt, bareOf, COPIED, type Cost, damageOf, GIFTS, HEART, isBare, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, type Place, PLACES, piecesOf, placeOf, type Shown, takenWith, TEMPERS, worthOf } from './items.ts'
 import { offersOf } from './trade.ts'
 
 /** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. */
@@ -16,7 +16,7 @@ export type Haul = { id: string; item: Material; n: number }
 export const isHaul = (f: Find | Haul): f is Haul => isMaterial(f.item)
 /** Names of things may come from another build, so a save can hold some that this one does not know. They are kept, and count for nothing. */
 export type Profile = {
-  /** The temper of everything kept. All of it counts at once. */
+  /** The temper of everything kept. */
   owned: Readonly<Record<string, Level>>
   /** Picked up and not yet kept, oldest first. */
   bag: readonly Find[]
@@ -24,9 +24,9 @@ export type Profile = {
   ore: number
   cores: number
   hearts: number
-  /** What the hero shows in each place, and carries in each hand. For armour this is only looks. */
+  /** What the hero shows in each place, and carries in each hand. For armour this is only looks, and may be `bare`. */
   shown: Readonly<Record<Place, string>>
-  /** The one whole set whose gift is in use. */
+  /** The whole set whose gift the player chose, if they did. `giftOf` says which one is in use. */
   gift: string | null
   /** The dive in progress, as far as it has got, and everything picked up on it. */
   dive: { at: Dive; found: readonly (Find | Haul)[] } | null
@@ -45,9 +45,9 @@ export type ProfileEvent =
   /** A new character. Everything is gone for good. */
   | { type: 'restart' }
   | { type: 'find'; find: Find | Haul }
-  /** Moves finds out of the bag. The first of a kind is owned from then on. Copies raise its temper to 3, and melt into ore after that. */
+  /** Moves finds out of the bag. The first of a kind is owned from then on. Copies raise its temper to `COPIED`, and melt into ore after that. */
   | { type: 'keep'; ids: readonly string[] }
-  | { type: 'show'; items: readonly Item[] }
+  | { type: 'show'; items: readonly Shown[] }
   | { type: 'gift'; set: KnightId }
   /** Raises something owned by one, for materials. It never fails, and is only done at home. */
   | { type: 'temper'; item: Item }
@@ -56,12 +56,17 @@ export type ProfileEvent =
   /** Takes one of the trader's offers, by its id. What it gives is owned at once, and also only at home. */
   | { type: 'buy'; id: string }
 
-const FIRST: readonly Item[] = [...piecesOf('leather'), `weapon/${FIRST_ARMS.weapon}`, `gun/${FIRST_ARMS.gun}`]
-const showing = (items: readonly Item[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
-/** A new player: all of Leather, and the first sword and pistol. */
+const FIRST: readonly Item[] = [`weapon/${FIRST_ARMS.weapon}`, `gun/${FIRST_ARMS.gun}`]
+const showing = (items: readonly Shown[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
+/** A new player: the first sword and pistol, and no armour at all. */
 export const newProfile = (): Profile => ({
-  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null, stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
+  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, ...SLOTS.map(bareOf)]) as Profile['shown'], gift: null, dive: null, stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
+/** Someone who has these and nothing else, all at one temper. */
+export const having = (items: readonly Item[], level: Level): Profile => {
+  const p = newProfile()
+  return { ...p, owned: { ...p.owned, ...Object.fromEntries(items.map((item) => [item, level])) }, shown: { ...p.shown, ...showing(items) } }
+}
 /** Everything there is, for judging sets, and plenty to temper it with. */
 export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 999, cores: 99, hearts: 9, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
 
@@ -90,13 +95,13 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
         owned[item] = gain.to
         ore += gain.ore
       }
-      return { ...p, owned, ...gained(p, { ore }), bag: p.bag.filter((f) => !kept.includes(f)) }
+      return { ...p, owned, shown: { ...p.shown, ...firsts(p, kept.map((f) => f.item)) }, ...gained(p, { ore }), bag: p.bag.filter((f) => !kept.includes(f)) }
     }
     case 'show': {
-      const now = showing(e.items.filter((item) => item === BARE || p.owned[item]))
+      const now = showing(e.items.filter((item) => isBare(item) || p.owned[item]))
       return Object.entries(now).some(([place, id]) => p.shown[place as Place] !== id) ? { ...p, shown: { ...p.shown, ...now } } : p
     }
-    case 'gift': return isWhole(p, e.set) && p.gift !== e.set ? { ...p, gift: e.set } : p
+    case 'gift': return isWhole(p, e.set) && giftOf(p) !== e.set ? { ...p, gift: e.set } : p
     case 'temper': {
       const next = nextTemper(p, e.item)
       return next && isHome(p) && canPay(p, next.cost) ? { ...tempered(p, e.item), ...paid(p, next.cost) } : p
@@ -113,7 +118,7 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const less = { ...p, ...paid(p, offer.cost), stall: { ...p.stall, taken: [...p.stall.taken, offer.n] } }
       if (gives.kind === 'swap') return { ...less, ...gained(less, gives.stuff) }
       const { to, ore } = merged(p.owned[gives.item] ?? 0, gives.kind === 'sealed' ? gives.temper : 1)
-      return { ...less, ...gained(less, { ore }), owned: { ...p.owned, [gives.item]: to } }
+      return { ...less, ...gained(less, { ore }), owned: { ...p.owned, [gives.item]: to }, shown: { ...p.shown, ...firsts(p, [gives.item]) } }
     }
   }
 }
@@ -126,6 +131,13 @@ function home(p: Profile): Profile {
 const change = (p: Profile, cost: Cost, by: 1 | -1) => Object.fromEntries(MATERIALS.map((m) => [m, p[m] + by * (cost[m] ?? 0)])) as Record<Material, number>
 const gained = (p: Profile, more: Cost) => change(p, more, 1)
 const paid = (p: Profile, cost: Cost) => change(p, cost, -1)
+/** The first thing there ever is for a bare place is put on by itself. After that what shows is the player's to choose. */
+function firsts(p: Profile, items: readonly Item[]) {
+  const had = new Set(known(p).map(placeOf))
+  const now: Partial<Record<Place, string>> = {}
+  for (const item of items) { const place = placeOf(item); if (!had.has(place) && isItem(item)) now[place] ??= idOf(item) }
+  return now
+}
 /** Something at temper `from`, or 0 for nothing yet, joined by a find that is worth `copies`. None of them is lost: what does not raise it melts. */
 function merged(from: number, copies: number) {
   const to = Math.max(from, copies, Math.min(COPIED, from + copies)) as Level
@@ -150,8 +162,17 @@ export const tempered = (p: Profile, item: Item): Profile => ({ ...p, owned: { .
 export const ownedOf = (p: Profile, items: readonly Item[]) => items.filter((item) => p.owned[item])
 export const isWhole = (p: Profile, set: KnightId) => piecesOf(set).every((item) => p.owned[item])
 const known = (p: Profile) => ownedOf(p, ITEMS)
-export const might = (p: Profile) => known(p).reduce((sum, item) => sum + mightOf(item, p.owned[item]), 0)
-export const armour = (p: Profile, items = known(p)) => ownedOf(p, items).reduce((sum, item) => sum + armourOf(item, p.owned[item]), 0)
+/** What protects the hero: the best owned in each place, whatever shows, and a little of the rest. */
+export function armour(p: Profile) {
+  const worths: Partial<Record<Place, number[]>> = {}
+  for (const item of known(p)) (worths[placeOf(item)] ??= []).push(worthOf(item, p.owned[item]))
+  return SLOTS.reduce((sum, slot) => sum + armourAt(worths[slot] ?? []), 0)
+}
+/** The set whose gift is in use: the one that was chosen, and until then the highest that is whole. */
+export function giftOf(p: Profile): KnightId | null {
+  const whole = KNIGHTS.filter((set) => GIFTS[set].gives && isWhole(p, set))
+  return whole.find((set) => set === p.gift) ?? whole.at(-1) ?? null
+}
 /** What keeping a find does to its kind, after any copies ahead of it in the bag: the temper before, with 0 for something new, the temper after, and the ore from what melts. */
 export function gainOf(p: Profile, { id, item, temper = 1 }: Find) {
   const ahead = p.bag.findIndex((f) => f.id === id)
@@ -161,28 +182,32 @@ export function gainOf(p: Profile, { id, item, temper = 1 }: Find) {
 export type Gain = ReturnType<typeof gainOf>
 /** Loose copies that are good for nothing but ore: what is owned of their kind is as far as copies can take it. Nothing worn is ever among them, because only what is kept can be worn. */
 export const sparesOf = (p: Profile) => p.bag.filter((f) => { const { from, to } = gainOf({ ...p, bag: [] }, f); return from === to })
-/** What is shown in a place. Something that is gone, or was never owned, is replaced by what a new player has until it returns. */
-export function shownIn(p: Profile, place: Place): Item {
+/** What is shown in a place. Where that is gone, or was never owned, it is what a new player has. */
+export function shownIn(p: Profile, place: Place): Shown {
   const item = `${place}/${p.shown[place]}`
-  return isItem(item) && p.owned[item] ? item : place === 'cloak' ? BARE : FIRST.find((f) => placeOf(f) === place)!
+  return isItem(item) && p.owned[item] ? item : FIRST.find((f) => placeOf(f) === place) ?? bareOf(place as Slot)
 }
+/** What is in a hand, which always has something in it. */
+export const heldIn = (p: Profile, hand: Hand) => shownIn(p, hand) as Item
 
 /** How the hero looks and fights, with one more thing tried on. */
 export function equipped(p: Profile, trying: Item | null = null): { look: Look; arms: Arms; strength: Strength } {
   const items = PLACES.map((place) => (trying && placeOf(trying) === place ? trying : shownIn(p, place)))
   const { weapon, gun, ...worn } = showing(items)
-  const level = (item: Item) => p.owned[item] ?? 1
+  const level = (item: Shown) => p.owned[item] ?? 1
   // The hero has one temper for the whole body so far: the average of all that shows, rounded up, so that the first thing raised past the rest is seen at once.
-  const levels = items.filter((item) => item !== BARE).map(level)
-  const gift = KNIGHTS.find((set) => set === p.gift && isWhole(p, set))
+  // A bare place holds it down, except the back, where nothing is a choice.
+  const levels = items.filter((item) => item !== bareOf('cloak')).map(level)
+  const gift = giftOf(p)
+  const damage = (hand: Hand) => { const item = items[PLACES.indexOf(hand)] as Item; return damageOf(item, level(item)) }
   return {
     look: { ...(worn as Omit<Look, 'level'>), level: Math.ceil(levels.reduce((a, b) => a + b, 0) / levels.length) as Level },
     arms: { weapon, gun } as Arms,
     strength: {
       ...NO_GEAR,
       taken: takenWith(armour(p)),
-      weapon: damageOf(level(items[PLACES.indexOf('weapon')])),
-      gun: damageOf(level(items[PLACES.indexOf('gun')])),
+      weapon: damage('weapon'),
+      gun: damage('gun'),
       ...(gift && GIFTS[gift].gives),
     },
   }
