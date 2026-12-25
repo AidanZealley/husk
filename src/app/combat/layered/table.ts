@@ -1,6 +1,6 @@
-import { soundsAs, specOf } from '../../../sim/foes.ts'
+import { specOf } from '../../../sim/foes.ts'
 import { waveOf } from '../../../sim/shocks.ts'
-import type { AttackId, Blow, FoeKind, Part, Role } from '../../../sim/run'
+import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
 
@@ -62,6 +62,12 @@ export const MATERIALS = {
   bone: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.3, rank: 1, many: true } },
   /** Plate over something heavy. */
   iron: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.45, rank: 2, many: true } },
+  /** Stems and the wire they grew round. */
+  thorn: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.32, rank: 1, many: true } },
+  /** Old copper and tin, beaten thin. */
+  copper: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.34, rank: 1, many: true } },
+  /** Ribs over dark iron. */
+  beast: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.42, rank: 2, many: true } },
   /** The floor, when a blow ends in it. */
   stone: { hit: { gain: 1.15, rank: 3, dip: 1 } },
 } satisfies Record<string, { hit: Mix; end?: Mix }>
@@ -70,7 +76,7 @@ type Body = Exclude<keyof typeof MATERIALS, 'stone'>
 /** What each enemy is made of, and the only place that says so. */
 export const MADE_OF: Record<FoeKind, Body> = {
   husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron',
-  briarling: 'bone', wasp: 'bone', owl: 'bone', bear: 'iron', boar: 'iron', tortoise: 'iron', toad: 'flesh', doe: 'bone', hound: 'iron',
+  briarling: 'thorn', doe: 'thorn', wasp: 'copper', owl: 'copper', toad: 'copper', tortoise: 'copper', hound: 'beast', boar: 'beast', bear: 'beast',
 }
 
 /** A warning is heard from the instant an attack begins. One that can be shrugged off is quiet, and one that cannot pushes the fight down under it. */
@@ -80,7 +86,7 @@ const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip,
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
  * instant it lands or lets go: a layer of its own, or a list of others.
  */
-export const ATTACKS: Record<Role | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
+export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -89,6 +95,17 @@ export const ATTACKS: Record<Role | `doorkeeper-${AttackId}`, { warn: Mix; strik
   ram: { warn: warning(1.0, 1), strike: { gain: 0.42, rank: 2 } },
   bloat: { warn: { ...warning(0.84, 1), held: true }, strike: [] },
   brute: { warn: warning(1.1, 1), strike: [{ id: 'hit-stone', pitch: 0.95 }] },
+  briarling: { warn: warning(0.76), strike: { gain: 0.34, rank: 1 } },
+  wasp: { warn: warning(0.68), strike: { gain: 0.18, rank: 0 } },
+  // Its strike is the pod on its way, and `sprout-owl` is it landing.
+  owl: { warn: warning(0.76), strike: { gain: 0.36, rank: 2, lane: 'warning' } },
+  doe: { warn: warning(0.84, 0.6), strike: { gain: 0.4, rank: 2 } },
+  tortoise: { warn: warning(0.88, 0.6), strike: { gain: 0.6, rank: 2 } },
+  boar: { warn: warning(1.0, 1), strike: { gain: 0.46, rank: 2 } },
+  toad: { warn: { ...warning(0.84, 1), held: true }, strike: [] },
+  bear: { warn: warning(1.1, 1), strike: [{ id: 'hit-stone', pitch: 0.88 }, { id: 'hit-iron', loud: 0.8, pitch: 0.6 }] },
+  // It leaps at a back that is turned, so this is all the warning there is. No other of its size is as loud.
+  hound: { warn: warning(1.0, 1), strike: { gain: 0.34, rank: 1 } },
   'doorkeeper-knock': { warn: warning(1.3, 1), strike: [{ id: 'door-land' }, { id: 'hit-stone', pitch: 0.8 }] },
   'doorkeeper-charge': { warn: warning(1.3, 1), strike: { gain: 0.65, rank: 3, dip: 0.6 } },
   'doorkeeper-wedge': { warn: warning(1.3, 1), strike: [{ id: 'door-land', pitch: 1.15 }, { id: 'hit-iron', loud: 1.2, pitch: 0.7 }] },
@@ -106,6 +123,7 @@ export const ATTACKS: Record<Role | `doorkeeper-${AttackId}`, { warn: Mix; strik
 /** How an enemy dies, if it leaves more than its material does. Not heard with the blow that did it. */
 const DEATHS: Partial<Record<FoeKind, Note[]>> = {
   bloat: [{ id: 'boom', pitch: 1.1, loud: 0.9 }, { id: 'gore' }],
+  toad: [{ id: 'kill-toad' }],
   // Only the end of it. It fell a while before, and bursts now, which `felled` and `erupt` say.
   doorkeeper: [{ id: 'kill-doorkeeper' }],
 }
@@ -128,6 +146,8 @@ export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, 
 /** What belongs to no weapon, body or attack. */
 const OTHERS: Record<string, Mix> = {
   shield: { gain: 0.6, rank: 2, dip: 0.2 },
+  /** A tortoise's, which says that nothing came of it. */
+  shell: { gain: 0.62, rank: 2, dip: 0.2 },
   /** What a sweep through a whole group leaves behind. */
   heap: { gain: 0.95, rank: 2 },
   boom: { gain: 1, rank: 3, dip: 1 },
@@ -138,8 +158,17 @@ const OTHERS: Record<string, Mix> = {
   shatter: { gain: 2, rank: 3, dip: 1 },
   rage: { gain: 1.05, rank: 3 },
   /** A shockwave sets off, and rolls in. What the player times a dash by, so it is kept clear of the fight like a warning. */
-  shock: { gain: 0.7, rank: 3, lane: 'warning', dip: 0.7 },
-  roll: { gain: 0.95, rank: 3, lane: 'warning' },
+  'shock-doorkeeper': { gain: 0.7, rank: 3, lane: 'warning', dip: 0.7 },
+  'roll-doorkeeper': { gain: 0.95, rank: 3, lane: 'warning' },
+  'shock-bear': { gain: 0.6, rank: 3, lane: 'warning', dip: 0.6 },
+  'roll-bear': { gain: 0.85, rank: 3, lane: 'warning' },
+  /** What a blow leaves on the floor, as it begins to hurt. */
+  'sprout-owl': { gain: 0.5, rank: 2 },
+  'sprout-toad': { gain: 0.4, rank: 2 },
+  /** What it is like while it lies there: only just heard, and gone when it is. */
+  'linger-owl': { gain: 0.09, rank: 0 },
+  'linger-toad': { gain: 0.09, rank: 0 },
+  'kill-toad': { gain: 0.8, rank: 3, dip: 0.7 },
   'kill-doorkeeper': { gain: 1, rank: 3, dip: 1 },
   felled: { gain: 1.1, rank: 3, dip: 1 },
   loosed: { gain: 0.6, rank: 2 },
@@ -154,9 +183,11 @@ const OTHERS: Record<string, Mix> = {
   charged: { gain: 0.55, rank: 3, dip: 0.5, lane: 'warning', tuned: true },
   hum: { gain: 0.14, rank: 3, held: true, loop: true, tuned: true },
   uncharge: { gain: 0.24, rank: 1, held: true, tuned: true },
-  /** A bloat heating up before it is lit, and cooling down again. Never as loud as its fuse. */
-  prime: { gain: 0.4, rank: 2, lane: 'warning', held: true },
-  cool: { gain: 0.2, rank: 1, lane: 'warning', held: true },
+  /** Whatever bursts, heating up before it is lit and cooling down again. Never as loud as its fuse. */
+  'prime-bloat': { gain: 0.4, rank: 2, lane: 'warning', held: true },
+  'cool-bloat': { gain: 0.2, rank: 1, lane: 'warning', held: true },
+  'prime-toad': { gain: 0.4, rank: 2, lane: 'warning', held: true },
+  'cool-toad': { gain: 0.2, rank: 1, lane: 'warning', held: true },
   /** A blow that does nothing to someone a choir protects. */
   ward: { gain: 0.34, rank: 1, rests: 0.5, tuned: true },
   /** Under a blow that lands and does not stop them. */
@@ -185,7 +216,6 @@ export const SAID: Record<string, Note[]> = {
   blast: [{ id: 'boom' }, { id: 'shards' }],
   erupt: [{ id: 'boom', pitch: 0.88 }, { id: 'shards', pitch: 0.8 }, { id: 'kill-iron', pitch: 0.8 }],
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
-  sprout: [{ id: 'hit-flesh', loud: 0.7, pitch: 0.8 }, { id: 'hit-stone', loud: 0.35, pitch: 1.3 }],
   felled: [{ id: 'felled' }],
   loosed: [{ id: 'loosed' }],
   // The strike has said it already.
@@ -224,8 +254,10 @@ const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blo
 const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind }).size) ** 0.4
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
 const shieldOf = (kind: FoeKind) => sizeOf(kind) / sizeOf('bulwark')
+/** What stands between a blow and whoever hides behind it. */
+const GUARDS: Partial<Record<FoeKind, Note>> = { doorkeeper: { id: 'gate' }, tortoise: { id: 'shell' } }
 /** Which line of `ATTACKS` an enemy is on. */
-const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : soundsAs(foe)) as keyof typeof ATTACKS
+const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
 /** How loud whoever a signature catches is, beside anyone struck by hand. */
 const CAUGHT = 0.55
@@ -262,7 +294,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'slam': return [...struck(loadout.weapon, 1), { id: 'hit-stone', loud: e.size, pitch: e.size ** -0.4 }]
     case 'hit':
     case 'kill': {
-      const death = e.type === 'kill' && DEATHS[soundsAs(e.foe)]
+      const death = e.type === 'kill' && DEATHS[e.foe]
       // Its fuse goes with it.
       if (death) return death.map((note, i) => (i ? note : { ...note, voice: bodyOf(e) }))
       const arm = armOf(e.blow, loadout)
@@ -273,13 +305,13 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       return [...struck(arm, e.blow === 'back' ? 1.06 : 1), body, ...(e.type === 'kill' ? [{ id: `kill-${MADE_OF[e.foe]}`, pitch }] : [])]
     }
     // The blade meets iron and stops there, so nothing of the body is heard.
-    case 'block': return [...struck(armOf(e.blow, loadout), 1).slice(0, 1), e.foe === 'doorkeeper' ? { id: 'gate' } : { id: 'shield', pitch: shieldOf(e.foe) }]
-    case 'break': return [{ id: 'shield', pitch: 0.7 * shieldOf(e.foe) }, { id: 'kill-iron' }]
+    case 'block': return [...struck(armOf(e.blow, loadout), 1).slice(0, 1).map((note) => ({ ...note, loud: e.foe === 'tortoise' ? 0.45 : 1 })), GUARDS[e.foe] ?? { id: 'shield', pitch: shieldOf(e.foe) }]
+    case 'break': return [{ pitch: 0.7 * shieldOf(e.foe), ...(GUARDS[e.foe] ?? { id: 'shield' }) }, { id: `kill-${MADE_OF[e.foe]}` }]
     // It glances off, so the blade is only just heard, and nothing of the body.
     case 'ward': return [...struck(armOf(e.blow, loadout), 1.1).slice(0, 1).map((note) => ({ ...note, loud: 0.4 })), { id: 'ward' }]
     case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
-    case 'prime': return [{ id: 'prime', from: e.heat, voice: bodyOf(e) }]
-    case 'cool': return [{ id: 'cool', from: 1 - e.heat, voice: bodyOf(e) }]
+    case 'prime': return [{ id: `prime-${e.foe}`, from: e.heat, voice: bodyOf(e) }]
+    case 'cool': return [{ id: `cool-${e.foe}`, from: 1 - e.heat, voice: bodyOf(e) }]
     case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
     case 'strike': {
       const { strike } = ATTACKS[attackOf(e)]
@@ -289,8 +321,9 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'shock': {
       const shock = waveOf({ kind: e.foe, attack: e.attack })
       const off = Math.min(Math.hypot(e.x - x, e.z - z), shock.far) - e.from
-      return [{ id: 'shock' }, { id: 'roll', crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
+      return [{ id: `shock-${e.foe}` }, { id: `roll-${e.foe}`, crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
     }
+    case 'sprout': return [{ id: `sprout-${e.foe}` }, { id: `linger-${e.foe}` }]
     // Loose grit lies on the zone's stones.
     case 'tread': return floor === 'earth' ? [{ id: 'tread-grit', loud: 1.3 }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
     // A whole door runs into the wall, and not only a head.

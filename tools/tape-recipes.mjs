@@ -1,5 +1,5 @@
 // What each layer of combat is made from. tape.mjs says what the options mean, and what a layer is for is in src/app/combat/layered/table.ts.
-const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3'
+const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4'
 const hit = (n) => `${NEW}/punches/hits/hit${String(n).padStart(2, '0')}.mp3.flac`
 const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
 const rattle = (n) => `${NEW}/bones-rattle/${n}.ogg`
@@ -22,6 +22,7 @@ const blades = (f) => `${NEW}/medieval/${f}.wav`
 /** A singing bowl, a cymbal played with a bow, and two wine glasses rubbed at the rim. The bowl and the glasses are given as the note wanted, in hertz. */
 const BOWL = `${RUNG}/202004.mp3`, bowl = (...hz) => hz.map((f) => f / 318), CYMBAL = `${RUNG}/333063.mp3`
 const GLASS = `${RUNG}/256251.mp3`, glass = (hz) => hz / 1478, THIN = `${RUNG}/338730.mp3`, thin = (hz) => hz / 1667
+const wild = (n) => `${WILD}/${n}.mp3`
 const each = (list, make) => list.map(make)
 
 /** The hump that makes a blow sound like wood. Turned down wherever a body is struck. */
@@ -266,6 +267,28 @@ export const RECIPES = {
     [`${OLD}/breaking/bfh1_rock_breaking_0${a}.ogg`, { rate: 0.75 * rate, hp: 300, lp: 8000, len: 0.8, fade: 0.5, db: -4, ms: 25 }],
     [`${OLD}/rpg80/stones_0${b}.ogg`, { rate: 0.8, hp: 500, lp: 7000, len: 0.6, fade: 0.4, db: -13, ms: 280 }],
   ]) },
+  // The Works. Dry stems snapping, and the wire they grew round.
+  'hit-thorn': { len: 0.3, takes: each([[1, 1.15, 0.7, '03'], [2, 1.25, 0.95, '05'], [3, 1.1, 1.25, '07'], [4, 1.3, 0.8, '03']], ([w, rate, from, s], i) => [
+    [iron(`wood_cracking_0${w}`), { rate, hp: 800, lp: 11000, len: 0.12, fade: 0.09, drive: 2 }],
+    [wild(383449), { from: 1, rate: 0.8 + i * 0.07, hp: 900, lp: 10000, len: 0.16, fade: 0.12, db: -3 }],
+    [sfx(`spring_${s}`), { rate: 1.1 * rate, hp: 500, lp: 7000, len: 0.26, fade: 0.22, db: -9 }],
+    [hit(17), { rate: 1.1, hp: 150, lp: 900, len: 0.12, fade: 0.09, db: -5, cut: NO_WOOD }],
+    [wild(538152), { rate: 1.1, hp: 1200, lp: 9000, len: 0.2, fade: 0.16, db: -11, ms: 45 }],
+  ]) },
+  // Thin old copper: a clonk with a dent in it, and hardly any ring.
+  'hit-copper': { len: 0.32, drive: 1.6, takes: each([['01', 1.05, 9], ['02', 1, 10], ['01', 0.92, 11], ['02', 1.12, 12]], ([p, rate, m]) => [
+    [sfx(`pot_${p}`), { rate, hp: 350, lp: 6500, len: 0.28, fade: 0.24, drive: 2 }],
+    [sfx(`metal_${String(m).padStart(2, '0')}`), { rate: 0.9 * rate, hp: 700, lp: 7000, len: 0.18, fade: 0.15, db: -5 }],
+    [iron('metal_sheet_02'), { rate: 1.2 * rate, hp: 900, lp: 6000, len: 0.2, fade: 0.17, db: -9 }],
+    [hit(14), { rate: 1, hp: 130, lp: 800, len: 0.12, fade: 0.09, db: -5, cut: NO_WOOD }],
+  ]) },
+  // Ribs over iron: a crack first, and the frame under it.
+  'hit-beast': { len: 0.4, drive: 1.8, takes: each([[1, 3, 0.85, 2], [3, 4, 0.8, 4], [5, 5, 0.9, 0], [7, 6, 0.78, 6]], ([e, m, rate, r]) => [
+    [`${NEW}/eating/crunch.${e}.ogg`, { rate: 0.75, hp: 600, lp: 8000, len: 0.18, fade: 0.14, drive: 2 }],
+    [metal(m), { rate: rate * 0.85, hp: 280, lp: 5000, len: 0.34, fade: 0.28, db: -3, cut: [700, -4, 0.8] }],
+    [hit(5), { rate: rate, hp: 80, lp: 900, len: 0.2, fade: 0.15, db: -2, cut: NO_WOOD }],
+    [rattle(r), { rate: 0.65, hp: 800, lp: 7000, db: -10, ms: 70 }],
+  ]) },
 
   // ------------------------------------------------------------------ what is left of them
   // A dry throat, then a wet heap in its rags. It starts after the blow's first instant, which has to stay clear.
@@ -286,6 +309,33 @@ export const RECIPES = {
     [`${OLD}/${v}.ogg`, { rate: [rate * 1.1, rate * 0.8], hp: 100, lp: 3000, len: 0.42, fade: 0.25, ms: 30 }],
     [`${OLD}/breaking/bfh1_metal_falling_0${m}.ogg`, { rate: 0.8, hp: 300, lp: 7000, len: 0.32, fade: 0.22, db: -3, ms: 150 }],
     [`${OLD}/metalwood/metal_slam_01.ogg`, { rate: 0.75 + i * 0.05, hp: 85, lp: 2500, len: 0.35, fade: 0.27, db: -1, ms: 190, cut: NO_WOOD }],
+  ]) },
+  // A bush coming down, with a wheel in it.
+  'kill-thorn': { len: 0.62, takes: each([[1, 2, '04'], [2, 4, '06'], [1, 3, '04']], ([w, m, s], i) => [
+    [iron(`wood_breaking_0${w}`), { rate: 1.15, hp: 900, lp: 10000, len: 0.3, fade: 0.2, ms: 25 }],
+    [wild(764900), { from: 2, rate: 1 + i * 0.08, hp: 700, lp: 9000, len: 0.45, fade: 0.3, db: -3, ms: 60 }],
+    [sfx(`spring_${s}`), { rate: [1.1, 0.6], hp: 350, lp: 6000, len: 0.5, fade: 0.35, db: -8, ms: 40 }],
+    [fall(`metal_falling_0${m}`), { rate: 1.05, hp: 500, lp: 7000, len: 0.35, fade: 0.25, db: -7, ms: 210 }],
+  ]) },
+  // A pan dropped, and the last of its steam.
+  'kill-copper': { len: 0.62, drive: 1.5, takes: each([[3, 1.1, '01'], [5, 1, '02'], [4, 1.05, '01']], ([m, rate, p]) => [
+    [fall(`metal_falling_0${m}`), { rate, hp: 450, lp: 8000, len: 0.45, fade: 0.3, ms: 30 }],
+    [sfx(`pot_${p}`), { rate: 0.72 * rate, hp: 300, lp: 5000, len: 0.3, fade: 0.25, db: -3, ms: 150 }],
+    [`${RUNG}/457294.mp3`, { voice: true, rate: [1.5, 0.8], hp: 1200, lp: 7000, len: 0.55, fade: 0.45, db: -8, ms: 40 }],
+  ]) },
+  // A whine cut off, bones, and the frame dropping on them.
+  'kill-beast': { len: 0.68, drive: 1.7, takes: each([['hurt_02', 1, 2, 3], ['hurt_04', 0.9, 3, 1], ['grunt_03', 1.05, 5, 6]], ([v, rate, m, r]) => [
+    [voice(v), { rate: [rate, rate * 0.6], hp: 180, lp: 4000, len: 0.34, fade: 0.2, ms: 25 }],
+    ...[110, 190, 290].map((ms, i) => [rattle((r + i * 3) % 10), { rate: 0.6 + i * 0.08, hp: 600, lp: 7000, db: -4 - i * 2, ms }]),
+    [iron('metal_slam_01'), { rate: 0.8, hp: 90, lp: 2800, len: 0.36, fade: 0.28, db: -1, ms: 170, cut: NO_WOOD }],
+    [fall(`metal_falling_0${m}`), { rate: 0.8, hp: 400, lp: 6000, len: 0.35, fade: 0.25, db: -6, ms: 220 }],
+  ]) },
+  // Something full bursts: small beside a bloat, and wetter.
+  'kill-toad': { len: 0.7, drive: 2, takes: each([[1, 5, 1], [2, 3, 0.92]], ([p, s, rate]) => [
+    [sfx(`plop_0${p}`), { rate: 0.6 * rate, hp: 90, lp: 5000, len: 0.3, fade: 0.2 }],
+    [splat(s), { rate: 0.8 * rate, hp: 120, lp: 6000, len: 0.45, fade: 0.3, db: -1, cut: NO_WOOD }],
+    [hit(26), { rate: 0.7 * rate, hp: 70, lp: 900, len: 0.3, fade: 0.22, drive: 3, cut: NO_WOOD }],
+    [sfx(`pot_0${p}`), { rate: 0.7, hp: 300, lp: 5000, len: 0.35, fade: 0.3, db: -7, ms: 30 }],
   ]) },
   // Everything it wore comes down on top of it. The door is last.
   felled: { len: 1.8, drive: 1.8, takes: [[
@@ -374,15 +424,68 @@ export const RECIPES = {
     [gear('bubble3'), { voice: true, rate: [0.5, 0.95], hp: 200, lp: 4000, len: 1.05, grow: 0.4, fade: 0.05, db: -4 }],
     [`${MORE}/cc0sfx2/sfx100v2_air_01.ogg`, { voice: true, rate: [0.7, 1.6], hp: 1500, lp: 11000, len: 1.1, grow: 0.08, fade: 0.04, db: -5 }],
   ]) },
+  // The Works. A ratchet wound up, and stems drawn tight round it.
+  'warn-briarling': { len: 0.52, takes: each([[0.35, 0.1, 1], [1.4, 2.1, 1.08]], ([from, b, rate]) => [
+    [wild(588466), { voice: true, from, rate: [0.75 * rate, 1.6 * rate], hp: 500, lp: 7000, len: 0.55, grow: 0.35, fade: 0.04 }],
+    [wild(409170), { voice: true, from: b, rate: [0.6, 1.1], hp: 300, lp: 8000, len: 0.55, grow: 0.3, fade: 0.04, db: -2 }],
+    [sfx('spring_02'), { voice: true, rate: [0.7, 1.3], hp: 300, lp: 5000, len: 0.5, grow: 0.3, fade: 0.05, db: -8 }],
+  ]) },
+  // Wings of tin, winding up to a whine.
+  'warn-wasp': { len: 0.41, takes: each([[1, 0], [1.12, 0.1], [0.92, 0.05]], ([rate, from]) => [
+    [wild(519503), { voice: true, from, rate: [1.7 * rate, 3.4 * rate], hp: 700, lp: 11000, len: 0.45, grow: 0.3, fade: 0.03, drive: 4 }],
+    [wild(398487), { voice: true, from: 0.2, rate: [1.1 * rate, 1.9 * rate], hp: 900, lp: 11000, len: 0.45, grow: 0.3, fade: 0.03, db: -2 }],
+  ]) },
+  // It calls, and climbs on two beats of its wings.
+  'warn-owl': { len: 0.67, drive: 1.2, takes: each([[0.25, 1.05], [5.2, 0.95]], ([from, rate]) => [
+    [wild(573771), { voice: true, from, rate: [0.85 * rate, 1.5 * rate], hp: 450, lp: 6000, len: 0.7, grow: 0.35, fade: 0.05 }],
+    [GLASS, { voice: true, from: 1, rate: [glass(900 * rate), glass(1580 * rate)], hp: 500, lp: 7000, len: 0.68, grow: 0.2, fade: 0.05, db: -9 }],
+    ...[0, 300].map((ms, i) => [wild(561364), { rate: 1.5 + i * 0.2, hp: 200, lp: 4000, len: 0.24, fade: 0.15, db: -7, ms }]),
+  ]) },
+  // A boiler rears up: a roar from inside it, and its seams taking the weight.
+  'warn-bear': { len: 0.89, drive: 2, takes: each([[2.2, 0.82, 0.5], [3.05, 0.88, 1.4]], ([from, rate, b]) => [
+    [wild(763026), { voice: true, from, rate: [0.7 * rate, 1.1 * rate], hp: 80, lp: 4000, len: 0.95, grow: 0.4, fade: 0.07, drive: 2 }],
+    [wild(170454), { voice: true, from: b, rate: [0.55, 0.8], hp: 90, lp: 2500, len: 0.95, grow: 0.5, fade: 0.07, db: -4 }],
+    [wild(172411), { voice: true, from: b * 2 + 1, rate: [0.9, 1.7], hp: 400, lp: 6000, len: 0.92, grow: 0.3, fade: 0.08, db: -7 }],
+  ]) },
+  // A grunt, steam through a row of stacks, and a hoof raked back twice.
+  'warn-boar': { len: 0.67, drive: 1.9, takes: each([[0, 0.95, 'stones_02'], [0.85, 0.9, 'stones_04']], ([from, rate, s]) => [
+    [wild(842313), { voice: true, from, rate: [0.8 * rate, 1.25 * rate], hp: 110, lp: 6000, len: 0.68, grow: 0.5, fade: 0.05 }],
+    ...[60, 380].map((ms) => [`${RUNG}/457294.mp3`, { rate: 1.9, hp: 1400, lp: 9000, len: 0.2, fade: 0.14, db: -9, ms }]),
+    ...[170, 480].map((ms) => [rpg(s), { rate: 0.7, hp: 350, lp: 6000, len: 0.22, fade: 0.1, db: -7, ms }]),
+  ]) },
+  // Shut, and then a lid that rattles faster and faster.
+  'warn-tortoise': { len: 0.67, drive: 1.6, takes: each([['metal_close_01', 1], ['metal_slam_01', 1.35]], ([f, rate]) => [
+    [iron(f), { rate: 0.8 * rate, hp: 200, lp: 5000, len: 0.2, fade: 0.15, db: -1 }],
+    ...[170, 270, 355, 425, 485, 535, 580, 620].map((ms, i) => [sfx(`pot_0${(i % 2) + 1}`), { rate: 1.05 + i * 0.05, hp: 600, lp: 7000, len: 0.07, fade: 0.05, db: -8 + i, ms }]),
+    [rpg('chain_02'), { voice: true, rate: [0.8, 1.5], hp: 900, lp: 8000, len: 0.6, grow: 0.2, fade: 0.05, db: -7, ms: 80 }],
+  ]) },
+  // Its throat fills: a croak drawn out, higher and faster. The fuse.
+  'warn-toad': { len: 0.97, drive: 1.5, takes: each([[1, 0.55], [1.1, 0.5]], ([rate, b]) => [
+    [wild(125637), { voice: true, rate: [0.55 * rate, 1.5 * rate], hp: 180, lp: 6000, len: 1, grow: 0.4, fade: 0.04 }],
+    [voice('burble_01'), { voice: true, rate: [b, b * 1.9], hp: 150, lp: 3000, len: 1, grow: 0.35, fade: 0.05, db: -4 }],
+    [wild(502531), { voice: true, from: 0.7, rate: [0.6 * rate, 1.1 * rate], hp: 120, lp: 4000, len: 1, grow: 0.4, fade: 0.05, db: -4 }],
+  ]) },
+  // The bells in its branches, all stirred at once, and a call under them.
+  'warn-doe': { len: 0.71, drive: 1.2, takes: each([[1, 1.189, 1.587], [0.944, 1.26, 1.498]], (chord) => [
+    ...chord.map((k, i) => [THIN, { voice: true, from: 1 + i, rate: [thin(1900 * k), thin(2150 * k)], hp: 900, lp: 10000, len: 0.75, grow: 0.25, fade: 0.05, db: -i, ms: i * 45 }]),
+    [voice('howl'), { voice: true, rate: [0.5, 0.62], hp: 130, lp: 1500, len: 0.72, grow: 0.3, fade: 0.06, db: -1 }],
+    [wild(95263), { from: 0.9, rate: 1.2, hp: 800, lp: 8000, len: 0.6, fade: 0.1, db: -10, grow: 0.3 }],
+  ]) },
+  // Close behind you: a snarl that climbs, and a bark at the instant it has chosen its line.
+  'warn-hound': { len: 0.52, drive: 2, takes: each([[372537, 0.1, 1.05], [829986, 0.05, 1.5], [372537, 0.35, 1.15]], ([n, from, rate], i) => [
+    [wild(n), { voice: true, from, rate: [0.7 * rate, 1.05 * rate], hp: 140, lp: 3200, len: 0.38, grow: 0.35, fade: 0.06, drive: 2.5 }],
+    [voice(`barking_0${(i % 2) + 1}`), { rate: 0.85 + i * 0.05, hp: 200, lp: 7000, len: 0.18, fade: 0.08, db: 7, ms: 325, drive: 2 }],
+    [iron('metal_sheet_03'), { voice: true, rate: [0.8, 1.3], hp: 900, lp: 8000, len: 0.45, grow: 0.3, fade: 0.06, db: -11 }],
+  ]) },
   // Before the fuse: a lid that begins to jump on a pot, faster and faster. Longer than it takes, so that the fuse always cuts it short.
-  prime: { len: 1.25, drive: 1.3, takes: each([[4, 0.6], [16, 0.68]], ([from, rate]) => [
+  'prime-bloat': { len: 1.25, drive: 1.3, takes: each([[4, 0.6], [16, 0.68]], ([from, rate]) => [
     [`${RUNG}/493558.mp3`, { voice: true, from: 1.4, rate: [rate, rate * 2.2], hp: 350, lp: 6000, len: 1.3, grow: 0.03, fade: 0.05, db: -5 }],
     [`${RUNG}/383370.mp3`, { voice: true, from, rate: [0.7, 1.4], hp: 1500, lp: 9000, len: 1.3, grow: 0.1, fade: 0.05, db: -7 }],
     [voice('burble_02'), { voice: true, rate: [0.4, 0.75], hp: 150, lp: 2500, len: 1.3, grow: 0.3, fade: 0.05, db: -3 }],
     ...[90, 330, 530, 690, 815, 915, 1000, 1070, 1130, 1185].map((ms, i) => [gear('metal-small2'), { rate: 0.5 + i * 0.03, hp: 900, lp: 8000, len: 0.06, fade: 0.05, db: -15 + i * 1.2, ms }]),
   ]) },
   // The steam let out of it.
-  cool: { len: 1.8, drive: 1.1, takes: each([[1, 0.9], [2, 0.8]], ([n, rate]) => [
+  'cool-bloat': { len: 1.8, drive: 1.1, takes: each([[1, 0.9], [2, 0.8]], ([n, rate]) => [
     [`${RUNG}/457294.mp3`, { voice: true, rate: [rate, rate * 0.6], hp: 400, lp: 3200, len: 1.8, fade: 1.5 }],
     [voice(`burble_0${n}`), { voice: true, rate: [0.6, 0.3], hp: 120, lp: 1500, len: 1.5, fade: 1.2, db: -5 }],
   ]) },
@@ -503,6 +606,83 @@ export const RECIPES = {
     [voice('scream_02'), { voice: true, rate: 0.8, hp: 500, lp: 7000, len: 0.6, fade: 0.45, db: -11 }],
     [hit(5), { rate: 0.8, hp: 75, lp: 1200, len: 0.3, fade: 0.22, db: -1, cut: NO_WOOD }],
   ]) },
+  // Thorns that go on tightening, for as long as they stand.
+  'linger-owl': { len: 3.6, drive: 1, takes: each([0, 2.3], (from, k) => [
+    ...[250, 620, 900, 1350, 1620, 2050, 2350, 2800, 3150].map((ms, i) => [iron(`wood_cracking_0${((i * 3 + k) % 4) + 1}`), { rate: 0.8 + ((i * 7 + k) % 5) * 0.12, hp: 500, lp: 6000, len: 0.12, fade: 0.1, db: -3 - ((i * 5) % 4) * 2, ms }]),
+    [wild(726921), { voice: true, from, rate: 0.8, hp: 400, lp: 5000, len: 3.6, fade: 1.2, db: -2 }],
+  ]) },
+  // Spores hanging in the air, and seething.
+  'linger-toad': { len: 3.4, drive: 1, takes: each([[4, 0.7], [16, 0.62]], ([from, rate]) => [
+    [`${RUNG}/383370.mp3`, { voice: true, from, rate, hp: 900, lp: 5000, len: 3.4, fade: 1.4 }],
+    [voice('burble_02'), { voice: true, rate: 0.3, hp: 150, lp: 1200, len: 3.4, fade: 1.6, db: -6 }],
+  ]) },
+  // The Works. A whip of thorn cracks.
+  'strike-briarling': { len: 0.26, takes: each([[615761, 0.13, 1], [885624, 0.17, 0.95], [615761, 0.13, 1.12]], ([n, from, rate]) => [
+    [wild(n), { from, rate, hp: 500, lp: 11000, len: 0.22, fade: 0.17, drive: 2 }],
+    [wild(538152), { rate: 1.3, hp: 1000, lp: 9000, len: 0.2, fade: 0.16, db: -8, ms: 15 }],
+  ]) },
+  // It goes by, and its whine falls as it does.
+  'strike-wasp': { len: 0.38, takes: each([[1, 0], [1.1, 0.08]], ([rate, from]) => [
+    [wild(519503), { voice: true, from, rate: [2.8 * rate, 1.5 * rate], hp: 400, lp: 9000, len: 0.4, fade: 0.2, drive: 2 }],
+    [AIR, { voice: true, from: 1, rate: [1.6, 1.1], hp: 900, lp: 9000, len: 0.38, fade: 0.2, db: -6 }],
+  ]) },
+  // A pod let go, and its whistle as it comes down. It lands as this ends.
+  'strike-owl': { len: 0.76, drive: 1.2, takes: each([[1, 1], [1.08, 2]], ([rate, p]) => [
+    [sfx(`plop_0${p}`), { rate: 0.9 * rate, hp: 150, lp: 5000, len: 0.15, fade: 0.12, db: -2 }],
+    [wild(414671), { rate: 1, hp: 300, lp: 6000, len: 0.25, fade: 0.18, db: -7 }],
+    [GLASS, { voice: true, from: 1.5, rate: [glass(2100 * rate), glass(880 * rate)], hp: 500, lp: 8000, len: 0.75, grow: 0.12, fade: 0.03, db: -3 }],
+    [AIR, { voice: true, from: 0.8, rate: [1.3, 0.8], hp: 600, lp: 8000, len: 0.75, grow: 0.1, fade: 0.03, db: -2 }],
+  ]) },
+  // Four hooves, tusks low, and everything loose on it shaking.
+  'strike-boar': { len: 0.72, drive: 1.9, takes: each([[5, 26, 1, 0], [26, 10, 0.93, 1]], ([a, b, rate, from]) => [
+    ...[0, 95, 240, 335, 470, 560].map((ms, i) => [hit(i % 2 ? a : b), { rate: (0.68 + i * 0.03) * rate, hp: 65, lp: 2200, len: 0.18, fade: 0.12, drive: 2, db: i * 0.7 - 4, ms, cut: NO_WOOD }]),
+    [wild(330704), { voice: true, from: 0.5 + from * 0.9, rate: 0.85 * rate, hp: 150, lp: 5000, len: 0.68, fade: 0.2, db: -4 }],
+    [rpg('chain_03'), { voice: true, rate: 0.7, hp: 700, lp: 7000, len: 0.7, fade: 0.2, db: -9 }],
+  ]) },
+  // Iron jaws shut.
+  'strike-tortoise': { len: 0.4, drive: 2, takes: each([[1, 4], [0.92, 3]], ([rate, m]) => [
+    [wild(278203), { rate: 0.7 * rate, hp: 250, lp: 9000, len: 0.35, fade: 0.28 }],
+    [iron('metal_slam_01'), { rate: 1.1 * rate, hp: 90, lp: 3000, len: 0.28, fade: 0.2, db: -1, cut: NO_WOOD }],
+    [metal(m), { rate: 0.6, hp: 300, lp: 5000, len: 0.35, fade: 0.28, db: -7 }],
+  ]) },
+  'strike-doe': { len: 0.75, drive: 1.6, takes: each([[1, 1.06, 1.5], [0.94, 1.33, 1.414]], (chord, i) => [
+    ...chord.map((k, j) => [THIN, { voice: true, from: 1 + j, rate: [thin(1150 * k), thin(950 * k)], hp: 400, lp: 7000, len: 0.7, fade: 0.5, db: -2 }]),
+    [iron(`wood_breaking_0${i + 1}`), { rate: 0.8, hp: 300, lp: 8000, len: 0.4, fade: 0.3 }],
+    [hit(5), { rate: 0.75, hp: 75, lp: 1200, len: 0.3, fade: 0.22, cut: NO_WOOD }],
+  ]) },
+  // A leap: claws leave the ground, and jaws close where you stood.
+  'strike-hound': { len: 0.42, drive: 1.5, takes: each([[1, 1.1], [1.1, 1.2]], ([rate, from]) => [
+    [AIR, { voice: true, from, rate: [1.1 * rate, 1.7 * rate], hp: 500, lp: 8000, len: 0.34, fade: 0.12 }],
+    [rpg('stones_02'), { rate: 1.1, hp: 500, lp: 7000, len: 0.12, fade: 0.09, db: -7 }],
+    [wild(278203), { rate: 1.3 * rate, hp: 900, lp: 9000, len: 0.14, fade: 0.1, db: -3, ms: 285 }],
+  ]) },
+  // Roots split the ground where it struck.
+  'shock-bear': { len: 0.45, drive: 2.1, takes: each([[1, 5, 1], [2, 26, 0.94]], ([w, n, rate]) => [
+    [iron(`wood_breaking_0${w}`), { rate: 0.6 * rate, hp: 250, lp: 7000, len: 0.4, fade: 0.3 }],
+    [hit(n), { rate: 0.6 * rate, hp: 75, lp: 1400, len: 0.35, fade: 0.26, drive: 3, db: -1, cut: NO_WOOD }],
+    [splat(4), { rate: 0.6, hp: 200, lp: 3500, len: 0.35, fade: 0.28, db: -6 }],
+  ]) },
+  // They come up one after another, nearer each time, and break out all round you.
+  'roll-bear': { crest: 1.24, len: 1.7, drive: 1.7, takes: each([[1, 0.1, 0], [0.94, 1.9, 1]], ([rate, from, k]) => [
+    ...[0, 170, 325, 465, 590, 700, 800, 890, 970, 1045, 1115, 1175].map((ms, i) => [iron(`wood_cracking_0${((i + k) % 4) + 1}`), { rate: (0.55 + i * 0.035) * rate, hp: 250, lp: 8000, len: 0.16, fade: 0.12, db: -24 + i * 1.8, ms }]),
+    [wild(409170), { voice: true, from, rate: [0.4, 1.1], hp: 250, lp: 8000, len: 1.24, grow: 0.05, bend: 2.2, fade: 0.03, db: -2 }],
+    [AIR, { voice: true, from: 0.7, rate: [0.35, 1.5], hp: 180, lp: 5000, len: 1.24, grow: 0.01, bend: 2.6, fade: 0.03, db: -2 }],
+    [iron('wood_breaking_02'), { rate: 0.75 * rate, hp: 200, lp: 9000, len: 0.4, fade: 0.3, db: 5, ms: 1215 }],
+    [hit(26), { rate: 0.62 * rate, hp: 80, lp: 1500, len: 0.3, fade: 0.22, drive: 3, db: 4, ms: 1215, cut: NO_WOOD }],
+    [wild(764900), { from: 2, rate: 1.1, hp: 700, lp: 9000, len: 0.45, fade: 0.38, db: -1, ms: 1230 }],
+  ]) },
+  // A pod bursts, and what is in it takes hold of the floor at once.
+  'sprout-owl': { len: 0.55, drive: 1.7, takes: each([[1, 3, 1], [2, 2, 0.93]], ([p, w, rate]) => [
+    [hit(14), { rate: 0.8 * rate, hp: 90, lp: 1200, len: 0.2, fade: 0.15, cut: NO_WOOD }],
+    [sfx(`plop_0${p}`), { rate: 0.7, hp: 200, lp: 4000, len: 0.2, fade: 0.15, db: -4 }],
+    ...[25, 90, 150, 230, 320].map((ms, i) => [iron(`wood_cracking_0${((i + w) % 4) + 1}`), { rate: (1.2 + i * 0.08) * rate, hp: 900, lp: 11000, len: 0.1, fade: 0.08, db: -2 - i * 1.5, ms }]),
+    [wild(538152), { rate: 0.9, hp: 900, lp: 9000, len: 0.45, fade: 0.35, db: -6, ms: 40 }],
+  ]) },
+  // A cloud let out in one breath.
+  'sprout-toad': { len: 0.8, drive: 1.1, takes: each([[1, 1], [1.12, 2]], ([rate, n]) => [
+    [`${MORE}/cc0sfx2/sfx100v2_air_01.ogg`, { voice: true, rate: [1.1 * rate, 0.55 * rate], hp: 500, lp: 6000, len: 0.8, fade: 0.65 }],
+    [voice(`burble_0${n}`), { voice: true, rate: [0.9, 0.5], hp: 200, lp: 2500, len: 0.5, fade: 0.4, db: -8 }],
+  ]) },
   // The door driven into the floor.
   'door-land': { len: 1.1, drive: 2.4, takes: each([[1, 1], [3, 0.94]], ([b, rate]) => [
     [`${OLD}/cannon/cannon.ogg`, { rate: 0.95 * rate, hp: 65, lp: 2000, len: 1, fade: 0.7, drive: 3, db: -5 }],
@@ -575,12 +755,12 @@ export const RECIPES = {
   ]) },
   // A ring of the floor jumps. Then it comes at whoever hears it, louder and higher, and breaks as it passes. The last half second before that
   // is always the same, so it can be learned.
-  shock: { len: 0.45, drive: 2.2, takes: each([[2, 5, 1], [1, 10, 0.94]], ([b, n, rate]) => [
+  'shock-doorkeeper': { len: 0.45, drive: 2.2, takes: each([[2, 5, 1], [1, 10, 0.94]], ([b, n, rate]) => [
     [fall(`rock_breaking_0${b}`), { rate: 0.8 * rate, hp: 350, lp: 9000, len: 0.35, fade: 0.26 }],
     [hit(n), { rate: 0.6 * rate, hp: 80, lp: 1500, len: 0.35, fade: 0.26, drive: 3, db: -2, cut: [NO_WOOD, [220, 4, 0.8]] }],
     [sfx('gong_02'), { rate: 0.8, hp: 200, lp: 4000, len: 0.45, fade: 0.35, db: -7 }],
   ]) },
-  roll: { crest: 1.45, len: 1.95, drive: 1.7, takes: each([[3.4, 1], [6.6, 0.95]], ([from, rate]) => [
+  'roll-doorkeeper': { crest: 1.45, len: 1.95, drive: 1.7, takes: each([[3.4, 1], [6.6, 0.95]], ([from, rate]) => [
     [`${RUNG}/884959.mp3`, { from, rate: [0.55, 1.35], hp: 250, lp: 8000, len: 1.45, grow: 0.05, bend: 2.4, fade: 0.03 }],
     [`${MORE}/stonedoor/stone_door.ogg`, { voice: true, rate: [0.8 * rate, 2.4 * rate], hp: 180, lp: 7000, len: 1.45, grow: 0.04, bend: 2.4, fade: 0.03, db: -1 }],
     [AIR, { voice: true, from: 0.7, rate: [0.35, 1.7], hp: 200, lp: 7000, len: 1.45, grow: 0.01, bend: 2.6, fade: 0.03, db: 1 }],
@@ -594,6 +774,15 @@ export const RECIPES = {
     [sfx('gong_01'), { rate: [rate * 1.05, rate * 0.83], hp: 300, lp: 6000, len: 0.9, fade: 0.6, db: -2 }],
     [voice(`cough_0${c}`), { voice: true, rate: 0.62, hp: 120, lp: 3000, len: 0.5, fade: 0.2, db: -5, ms: 160 }],
     [rpg('stones_04'), { rate: 0.8, hp: 800, lp: 8000, len: 0.3, fade: 0.2, db: -10, ms: 90 }],
+  ]) },
+  // The same of a toad: it swallows air, and gives it back.
+  'prime-toad': { len: 1.25, drive: 1.3, takes: each([[1, 0.4], [1.08, 0.45]], ([rate, b]) => [
+    ...[0, 260, 480, 660, 810, 935, 1040, 1130].map((ms, i) => [wild(251938), { rate: (0.62 + i * 0.05) * rate, hp: 150, lp: 4000, len: 0.13, fade: 0.08, db: -13 + i * 1.5, ms }]),
+    [voice('burble_02'), { voice: true, rate: [b, b * 1.9], hp: 150, lp: 2500, len: 1.3, grow: 0.25, fade: 0.05, db: -3 }],
+  ]) },
+  'cool-toad': { len: 1.2, drive: 1.1, takes: each([[1, 1], [2, 0.9]], ([n, rate]) => [
+    [wild(502531), { voice: true, from: 0.6, rate: [0.9 * rate, 0.45 * rate], hp: 120, lp: 2500, len: 1.1, fade: 0.8 }],
+    [voice(`burble_0${n}`), { voice: true, rate: [0.7, 0.35], hp: 120, lp: 1800, len: 1.2, fade: 0.9, db: -3 }],
   ]) },
   // A string breaks.
   snap: { len: 0.3, takes: each([[1.3, 0.9], [1.45, 0.8]], ([rate, g]) => [
@@ -699,6 +888,13 @@ export const RECIPES = {
     [`${NEW}/medieval/${f}.wav`, { from, rate, hp: 600, lp: 10000, len: 0.5, fade: 0.35 }],
     [`${NEW}/impact/qubodupImpact/qubodupImpactMetal.flac`, { rate, hp: 350, lp: 6000, len: 0.4, fade: 0.3, db: -7 }],
     [`${OLD}/rpg80/metal_02.ogg`, { rate: 0.62 * rate, hp: 700, lp: 8000, len: 0.5, fade: 0.3, db: -7 }],
+  ]) },
+  // Riveted copper as thick as a wall. It is dead under the blow, and what comes off it goes past your ear.
+  shell: { len: 0.46, drive: 1.8, takes: each([[1, 1], [0.94, 2], [1.06, 1]], ([rate, p], i) => [
+    [iron('metal_slam_01'), { rate: 1.25 * rate, hp: 180, lp: 2600, len: 0.14, fade: 0.1, cut: NO_WOOD }],
+    [sfx(`pot_0${p}`), { rate: 0.55 * rate, hp: 200, lp: 3000, len: 0.16, fade: 0.12, db: 1, drive: 3 }],
+    [iron('hammer_02'), { rate: 1.1 * rate, hp: 900, lp: 9000, len: 0.07, fade: 0.05, db: -4 }],
+    [GLASS, { voice: true, from: 1 + i, rate: [glass(3300 * rate), glass(1900 * rate)], hp: 1200, lp: 9000, len: 0.36, fade: 0.33, db: -13, ms: 35 }],
   ]) },
   // Many bodies at once.
   heap: { len: 0.45, drive: 2.4, takes: each([[5, 26, 4], [10, 17, 5]], ([a, b, c]) => [

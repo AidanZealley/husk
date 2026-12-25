@@ -136,7 +136,7 @@ const WORKS: Record<WorksKind, FoeSpec> = {
 export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
 /** Whose part each creature plays. The hound's is its own. */
 export const PLAYS: Record<Exclude<WorksKind, 'hound'>, Role> = { briarling: 'husk', wasp: 'mite', owl: 'acolyte', bear: 'brute', boar: 'ram', tortoise: 'bulwark', toad: 'bloat', doe: 'choir' }
-/** Whose sounds an enemy makes until it has its own. */
+/** Whose sounds an enemy makes in a style that has none for it. */
 export const soundsAs = (kind: FoeKind): Role | 'doorkeeper' => (kind === 'hound' ? 'husk' : kind in PLAYS ? PLAYS[kind as keyof typeof PLAYS] : (kind as Role | 'doorkeeper'))
 
 export const ORB_SPEED = 6.5

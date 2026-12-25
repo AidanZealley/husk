@@ -3,6 +3,7 @@ import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { outfit } from '../src/render/gear'
 import { ARENAS } from '../src/sim/arenas'
+import { REGIONS } from '../src/sim/regions'
 import { CAMP } from '../src/sim/camp'
 import { DEEP, ZONE } from '../src/sim/places'
 import { makeBot } from '../src/sim/bot'
@@ -228,9 +229,9 @@ export async function fight(canvas, film) {
 }
 
 /** A bot in the thick of it, for what a crowd costs and whether it stays clear. */
-export function crowd(seconds = 40, seed = 5) {
+export function crowd(seconds = 40, seed = 5, works = false) {
   const tune = defaultTune()
-  const run = newRun(ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: 'upheaval' })
+  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: 'upheaval' })
   run.groups[0].wave = 11
   const bot = makeBot(seed, 1)
   const script = []
@@ -318,6 +319,7 @@ export async function clarity(id, { script, seconds } = crowd()) {
   return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
 }
 export const bossClarity = () => clarity('layered', boss())
+export const worksClarity = () => clarity('layered', crowd(40, 5, true))
 
 /** What is heard in a place while nothing happens: the drone, with none of the ambience, as much as there is at first, and all of it. */
 export async function quiet(place, gain) {
@@ -335,7 +337,7 @@ export async function quiet(place, gain) {
 
 const NAMES = { sword: 'Everyday sword', heavy: 'Heavy sword', staff: 'Staff', pistol: 'Pistol', piercer: 'Piercing gun', mortar: 'Mortar' }
 /** Someone made of each material, the most common there is. */
-const WHO = { flesh: 'husk', bone: 'mite', iron: 'brute' }
+const WHO = { flesh: 'husk', bone: 'mite', iron: 'brute', thorn: 'briarling', copper: 'wasp', beast: 'boar' }
 const HERE = { x: 1.1, z: -1.1, dx: 1, dz: 0, id: 1, facing: 0, hero: 0 }
 /** Every weapon with everything it can do, as the events the game would send. `beat` is one blow, or three to hear how they vary. */
 function combos(blows) {
@@ -361,6 +363,7 @@ function combos(blows) {
     add('miss', () => [])
     for (const [of, foe] of Object.entries(WHO)) add(of, (at) => [{ ...at, type: 'hit', foe }])
     add('block', (at) => [{ ...at, type: 'block', foe: 'bulwark' }])
+    add('shell', (at) => [{ ...at, type: 'block', foe: 'tortoise' }])
     for (const [of, foe] of Object.entries(WHO)) add(`kill-${of}`, (at) => [{ ...at, type: 'kill', foe }])
     if (gun) continue
     const many = (foes) => (at) => foes.map((foe, i) => ({ ...at, x: 1.5 * Math.cos(i), z: 1.5 * Math.sin(i), type: 'hit', foe }))
@@ -392,6 +395,8 @@ function others(times) {
     // It falls, and bursts when the simulation lets go of it.
     { by: 'said', what: 'end-doorkeeper', script: [{ t: 0.05, events: [{ ...HERE, type: 'felled' }], hero }, { t: 1.95, events: [{ ...HERE, type: 'kill', foe: 'doorkeeper', blow: 'blast', hero: undefined }, { ...HERE, type: 'erupt' }], hero }] },
     { by: 'said', what: 'crash-doorkeeper', script: repeat(1.9, (t) => [{ t, events: [{ ...HERE, type: 'crash', foe: 'doorkeeper', attack: 'charge' }] }]) },
+    ...['owl', 'toad'].map((foe) => ({ by: 'said', what: `sprout-${foe}`, script: repeat(4, (t) => [{ t, events: [{ ...HERE, type: 'sprout', foe, size: 1.5 }] }]) })),
+    { by: 'said', what: 'turned-over', script: repeat(1.4, (t) => [{ t, events: [{ ...HERE, type: 'break', foe: 'tortoise', blow: 'heavy' }] }]) },
     { by: 'said', what: 'gate', script: repeat(0.7, (t) => [{ t, events: [{ ...HERE, type: 'block', foe: 'doorkeeper', blow: 'cut' }] }]) },
     ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
     ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),

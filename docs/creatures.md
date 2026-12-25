@@ -5,7 +5,7 @@ Each region has its own creatures, but the fights are written once. A **role** i
 | What | Only owner | Readers |
 | --- | --- | --- |
 | How a role behaves and its usual numbers | Its row in `FOES` (`src/sim/foes.ts`) | A creature's row, which spreads it and changes what is its own |
-| Whose part a creature plays | `PLAYS` in `foes.ts` | `castOf`, sounds it has none of its own for |
+| Whose part a creature plays | `PLAYS` in `foes.ts` | `castOf`, and the older sound styles. In the one that is played each has its own: `ATTACKS`, `MATERIALS` and `MADE_OF` in `combat/layered/table.ts` |
 | Who lives in a region | `cast` in `regions.ts` | `spawn` in `horde.ts`, once, as a line-up sends somebody in, and the crowd, which only builds these |
 | A creature's twist | A number in `FoeSpec` that any kind could have | The rule for it in `horde.ts`, the warning, the bots |
 | What is left on the floor by a blow | `run.patches`, written by `src/sim/patches.ts` | The renderer, the bots |
