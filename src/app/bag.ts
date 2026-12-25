@@ -1,7 +1,7 @@
 import { cellOf, SHEET } from '../render/icons'
 import { entry, type KnightId, KNIGHTS, TIERS } from '../render/gear/catalogue'
 import { GATHER, TEMPER, TOP } from '../render/temper'
-import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, HEART, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith, wordFor } from '../profile/items'
+import { armourOf, armsOwnable, BARE, damageOf, DEPTHS, GIFTS, HEART, heldFor, ideaOf, isArm, type Item, kindOf, type Material, MATERIALS, mightOf, nameOf, PLACE_NAMES, PLACES, piecesOf, placeOf, say, takenWith, wordFor } from '../profile/items'
 import { armour, canMakeHeart, canPay, equipped, type Find, type Gain, gainOf, isHome, isWhole, might, nextTemper, ownedOf, type Profile, type ProfileEvent, shownIn, tempered } from '../profile/profile'
 import { TROVES } from '../sim/loot'
 import { $, el } from './page'
@@ -252,7 +252,13 @@ export class Bag {
     if (id && worth(next) > (level ? worth(level) : 0)) numbers.append(el('span', { className: 'better', textContent: `+${worth(next) - (level ? worth(level) : 0)}` }))
     if (id && next === level) numbers.append(`Yours is temper ${level} already, and copies only help up to 3.`)
     return box(el('h2', { textContent: nameOf(item) }), el('p', { className: 'kind', textContent: `${kindOf(item)}${level ? `, temper ${level}` : ''}${id && temper > 1 ? `. This one is temper ${temper}` : ''}` }), numbers,
-      ...(ideaOf(item) ? [el('p', { textContent: ideaOf(item) })] : []), ...(id || item === BARE ? [el('div', { className: 'choice' }, main)] : this.forge(item, main)))
+      ...(ideaOf(item) ? [el('p', { textContent: ideaOf(item) })] : []), ...this.signature(item), ...(id || item === BARE ? [el('div', { className: 'choice' }, main)] : this.forge(item, main)))
+  }
+
+  /** What a weapon does when its button is held. */
+  private signature(item: Item) {
+    const held = heldFor(item)
+    return held ? [el('p', { className: 'held' }, el('strong', { textContent: held.name }), ` Hold to gather, let go. ${held.does}`)] : []
   }
 
   /** What the next temper of something owned would change and cost, and the button for it beside the one that shows it. */

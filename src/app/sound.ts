@@ -230,6 +230,7 @@ export class Sound {
           break
         }
         case 'hit-slam':
+        case 'hit-signature':
           this.hiss(0.7, 0.32, 1100 * v, 90, 'lowpass')
           this.tone(1.1, 0.34, 140 * v, 32)
           break

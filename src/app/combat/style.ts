@@ -9,19 +9,8 @@ export type Fighter = Pick<Hero, 'x' | 'z' | 'loadout'>
 /** Everyone who is fighting, in the run's order, and which of them is heard from. That is the player, or whoever they watch once they have fallen. */
 export type Scene = { heroes: Fighter[]; ears: number }
 
-export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
-export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
-/** What the fight is about to say and does not yet, so that its sounds can be made first. Each goes from here once it is in `RunEvent`. */
-export type Coming = Vec &
-  (
-    /** Gathering a weapon's signature, holding it, and giving it up. */
-    | { type: 'charge' | 'charged' | 'uncharge'; hero: number }
-    /** It is let go, and what comes of it: see `SIGNATURES` in the layered table. `n` is how many cuts open, or which tooth of stone it is. */
-    | { type: 'signature'; signature: SignatureId; power: number; hero: number }
-    | { type: 'part'; signature: SignatureId; part: Part; n: number; power: number; hero: number }
-  )
 /** Everything that can be heard. */
-export type Said = RunEvent | Moment | Coming
+export type Said = RunEvent | Moment
 
 /** How a sound sits among everything else that is heard. */
 export type Mix = {

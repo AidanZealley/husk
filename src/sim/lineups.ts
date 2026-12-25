@@ -45,13 +45,13 @@ export const LINEUPS: Record<Part, readonly Lineup[]> = {
     { name: 'the firing line', camps: [camp({ husk: 14, acolyte: 3, mite: 5 }), camp({ husk: 12, acolyte: 3, bulwark: 2, ram: 1 }), camp({ husk: 10, mite: 25, bloat: 3 }), camp({ husk: 12, acolyte: 2, bulwark: 2, bloat: 2 }), camp({ husk: 12, acolyte: 3, bulwark: 2, mite: 10 }, { husk: 16, acolyte: 3, bulwark: 2, ram: 2, bloat: 2 })] },
   ],
   'two ways': [
-    { name: 'a bit of all', camps: [camp({ husk: 10, acolyte: 2, bulwark: 3 }), amongPillars({ husk: 10, ram: 4 }), camp({ husk: 8, acolyte: 2, mite: 15, bulwark: 2, bloat: 3 }), camp({ husk: 10, brute: 3, acolyte: 2 }, { husk: 10, brute: 2, bulwark: 2, ram: 2, acolyte: 2 })] },
+    { name: 'a bit of all', camps: [camp({ husk: 10, acolyte: 2, bulwark: 3 }), amongPillars({ husk: 10, ram: 5 }), camp({ husk: 8, acolyte: 3, mite: 15, bulwark: 2, bloat: 3 }), camp({ husk: 10, brute: 3, acolyte: 2 }, { husk: 12, brute: 2, bulwark: 2, ram: 3, acolyte: 2 })] },
     // Stand in front of something hard and step aside.
-    { name: 'the stampede', camps: [amongPillars({ husk: 10, ram: 3 }), amongPillars({ husk: 10, ram: 4 }), camp({ husk: 14, ram: 1, choir: 1, acolyte: 2 }), camp({ husk: 14, ram: 3 }, { husk: 14, ram: 2, brute: 1, acolyte: 1 })] },
+    { name: 'the stampede', camps: [amongPillars({ husk: 10, ram: 3 }), amongPillars({ husk: 10, ram: 4 }), camp({ husk: 14, ram: 2, choir: 1, acolyte: 2 }), camp({ husk: 14, ram: 3 }, { husk: 14, ram: 2, brute: 1, acolyte: 2 })] },
     // Whoever is behind the shields has to go first.
-    { name: 'the shield wall', camps: [camp({ husk: 12, bulwark: 2, choir: 1, ram: 2, acolyte: 2 }), camp({ husk: 12, bulwark: 4, bloat: 3 }), camp({ husk: 14, brute: 2, choir: 2, acolyte: 2 }), camp({ husk: 12, bulwark: 3, acolyte: 3 }, { husk: 14, bulwark: 2, ram: 2, choir: 1, bloat: 3 })] },
+    { name: 'the shield wall', camps: [camp({ husk: 12, bulwark: 2, choir: 1, ram: 2, acolyte: 2 }), camp({ husk: 12, bulwark: 4, ram: 1, bloat: 3 }), camp({ husk: 14, brute: 2, choir: 2, acolyte: 2 }), camp({ husk: 12, bulwark: 3, acolyte: 3 }, { husk: 14, bulwark: 2, ram: 3, choir: 1, bloat: 3, acolyte: 2 })] },
     // Bombs among a crowd so thick that where one goes off matters more than any blow.
-    { name: 'the fuses', camps: [camp({ husk: 14, bloat: 2, bulwark: 2, acolyte: 2 }), camp({ husk: 12, mite: 25, bloat: 2, brute: 1 }), camp({ husk: 14, bloat: 2, ram: 3, acolyte: 2 }), camp({ husk: 12, brute: 2, bloat: 2, ram: 2 }, { husk: 14, mite: 15, bloat: 2, ram: 2, brute: 2 })] },
+    { name: 'the fuses', camps: [camp({ husk: 14, bloat: 2, bulwark: 2, ram: 1, acolyte: 2 }), camp({ husk: 12, mite: 25, bloat: 2, brute: 1 }), camp({ husk: 14, bloat: 2, ram: 3, acolyte: 2 }), camp({ husk: 12, brute: 2, bloat: 2, ram: 3 }, { husk: 14, mite: 15, bloat: 2, ram: 3, brute: 1, acolyte: 2 })] },
   ],
   safer: [
     { name: 'husks', camps: [camp({ husk: 14 }), camp({ husk: 10, mite: 15 }), camp({ husk: 14, acolyte: 3, brute: 1 }, { husk: 14, ram: 1 })] },
@@ -59,9 +59,9 @@ export const LINEUPS: Record<Part, readonly Lineup[]> = {
     { name: 'powder', camps: [camp({ husk: 14, bloat: 2 }), camp({ husk: 12, bloat: 2, acolyte: 2 }), camp({ husk: 14, bloat: 2, acolyte: 3 }, { husk: 14, bloat: 2, brute: 1, acolyte: 1 })] },
   ],
   harder: [
-    { name: 'a bit of all', camps: [amongPillars({ husk: 10, ram: 4, brute: 1 }), camp({ husk: 12, choir: 1, bulwark: 3 }), camp({ husk: 10, brute: 3, acolyte: 3 }), camp({ elite: 'ram', husk: 12, acolyte: 3, ram: 1 }, { elite: 'bulwark', husk: 14, bloat: 4, brute: 2 })] },
-    { name: 'the stampede', camps: [amongPillars({ husk: 12, ram: 3 }), amongPillars({ husk: 12, ram: 2, acolyte: 2 }), camp({ husk: 12, ram: 1, brute: 2 }), camp({ elite: 'ram', husk: 12, acolyte: 2, ram: 1 }, { elite: 'brute', husk: 14, ram: 1 })] },
-    { name: 'the choir', camps: [camp({ husk: 14, choir: 1, brute: 2, acolyte: 2 }), camp({ husk: 14, choir: 1, ram: 1, acolyte: 1, bloat: 3 }), camp({ husk: 12, choir: 1, brute: 2 }), camp({ elite: 'bulwark', husk: 14, choir: 1, ram: 1, acolyte: 2 }, { elite: 'brute', husk: 14, choir: 1, ram: 2, bloat: 3 })] },
+    { name: 'a bit of all', camps: [amongPillars({ husk: 10, ram: 4, brute: 1 }), camp({ husk: 12, choir: 1, bulwark: 3 }), camp({ husk: 10, brute: 3, acolyte: 3 }), camp({ elite: 'ram', husk: 12, acolyte: 4, ram: 2 }, { elite: 'bulwark', husk: 14, bloat: 3, brute: 2, ram: 2 })] },
+    { name: 'the stampede', camps: [amongPillars({ husk: 12, ram: 4 }), amongPillars({ husk: 12, ram: 2, acolyte: 2 }), camp({ husk: 12, ram: 2, brute: 2 }), camp({ elite: 'ram', husk: 12, acolyte: 3, ram: 2 }, { elite: 'brute', husk: 14, ram: 2 })] },
+    { name: 'the choir', camps: [camp({ husk: 14, choir: 1, brute: 2, acolyte: 2 }), camp({ husk: 14, choir: 1, ram: 2, acolyte: 1, bloat: 3 }), camp({ husk: 12, choir: 1, brute: 2, ram: 1 }), camp({ elite: 'bulwark', husk: 14, choir: 1, ram: 2, acolyte: 3 }, { elite: 'brute', husk: 14, choir: 1, ram: 2, bloat: 3 })] },
   ],
   // The boss sleeps beside them, so nobody in here goes off with a bang.
   doorkeeper: [

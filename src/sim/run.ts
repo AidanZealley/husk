@@ -4,7 +4,7 @@ import { dist, type Vec } from './math.ts'
 import { contain, HERO_SIZE } from './space.ts'
 import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
-import { type GunId, type Loadout, STARTER, type WeaponId } from './weapons.ts'
+import { type GunId, type Loadout, type SignatureId, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
 
@@ -13,7 +13,10 @@ export type Input = {
   /** Click-to-move destination. Used only when `move` is zero. */
   goto: Vec | null
   aim: Vec
+  /** The button went down since the last step, which is one cut. */
   attack: boolean
+  /** The same button is still down, which gathers. */
+  hold?: boolean
   shoot: boolean
   dash: boolean
   /** Held to go down into a dungeon. */
@@ -29,6 +32,10 @@ export type Input = {
 export type HeroAction =
   | { kind: 'free' }
   | { kind: 'swing'; n: number; t: number; hit: number[] }
+  /** Holding back for a signature, for `t` seconds so far. It can be held at full for as long as they like. */
+  | { kind: 'charge'; t: number }
+  /** The signature of what is in hand, `t` seconds after it was let go, as strong as it was gathered: `power` runs from 0 to 1. */
+  | { kind: 'signature'; signature: SignatureId; power: number; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
   | { kind: 'shoot'; t: number; live: boolean }
   | { kind: 'dash'; t: number; dir: Vec }
@@ -111,6 +118,14 @@ export type Shot = Vec & { id: number; vx: number; vz: number; life: number; fro
 export type Shock = Vec & { id: number; by: number; attack: AttackId; from: number; r: number; turned: number }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
+/** The part of a signature that lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is and `hit` whom it has reached. */
+export type Strike = Vec & { signature: SignatureId; by: number; power: number; facing: number; t: number; hit: number[] } & (
+  /** The cuts left by running through people. They follow the hero, whose last place is `x`, `z`, until the run is over, and open together later. */
+  | { kind: 'cuts' }
+  /** Something going out along the floor from `x`, `z`, `gone` metres so far. */
+  | { kind: 'front'; gone: number }
+)
+
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
 export type Find = { id: string; item: string; /** Its temper, if it is not as made. */ temper?: number; /** How much of it there is. Only materials say. */ n?: number }
 /** A find and where it comes from: it lies there from the start, or the last of a group drops it. */
@@ -149,9 +164,11 @@ export type GroupState =
   | { kind: 'lull'; wave: number; t: number }
   | { kind: 'clear' }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a gun bolt, an explosion, or a bloat bursting. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'bolt' | 'blast' | 'burst'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, a gun bolt, an explosion, or a bloat bursting. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst'
 
+/** The moments of a signature after it is let go. */
+export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
 /** A blow, by a hero or by an enemy that burst. */
@@ -161,6 +178,15 @@ export type RunEvent = Vec &
   (
     /** The press, then the moment the weapon comes through. */
     | ({ type: 'swing' | 'sweep'; weapon: WeaponId; n: number; facing: number } & Who)
+    /** They begin to gather, and have gathered all there is. Every `charge` ends in exactly one of `uncharge`, `signature`, `down` or `dead`. */
+    | ({ type: 'charge' | 'charged' | 'uncharge' } & Who)
+    /** It is let go. */
+    | ({ type: 'signature'; signature: SignatureId; power: number; facing: number } & Who)
+    /**
+     * What comes of it. Clean Line: the run ends (`stop`) and `n` cuts `open`. Undertow: `pull`, then `rip`. Oathwings: `fly`.
+     * Upheaval: `land`, then each `tooth`, where `n` counts from 0. `size` is how far to each side it reaches, in metres.
+     */
+    | ({ type: 'part'; signature: SignatureId; part: Part; n: number; power: number; size: number; facing: number } & Who)
     | ({ type: 'slam' | 'blast'; size: number } & Who)
     | ({ type: 'shot'; gun: GunId; facing: number } & Who)
     | ({ type: 'hit' } & Struck)
@@ -216,6 +242,7 @@ export type Run = {
   heroes: Hero[]
   foes: Foe[]
   shots: Shot[]
+  strikes: Strike[]
   shocks: Shock[]
   orbs: Orb[]
   finds: LyingFind[]
@@ -266,7 +293,7 @@ export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, 
     seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
-    foes: [], shots: [], shocks: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
+    foes: [], shots: [], strikes: [], shocks: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
     finds: finds.map((f) => ({ ...f, now: f.after === undefined ? { kind: 'lying', ...f.at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } })),
     events: [],
   }

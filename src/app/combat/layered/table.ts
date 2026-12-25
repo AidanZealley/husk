@@ -1,7 +1,7 @@
 import { ATTACKS as BLOWN, specOf } from '../../../sim/foes.ts'
-import type { AttackId, Blow, CommonKind, FoeKind } from '../../../sim/run'
-import { type GunId, type Loadout, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
-import type { Fighter, Floor, Mix, Note, Part, Said, SignatureId } from '../style'
+import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
+import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
+import type { Fighter, Floor, Mix, Note, Said } from '../style'
 
 /**
  * What the game is made of, in layers. One table says what each weapon adds to a blow, another what each material adds. Neither knows of
