@@ -200,6 +200,9 @@ const OTHERS: Record<string, Mix> = {
   spark: { gain: 0.14, rank: 0 },
   'tread-stone': { gain: 0.1, rank: 0 },
   'tread-grit': { gain: 0.08, rank: 0 },
+  'tread-moss': { gain: 0.1, rank: 0 },
+  /** Louder than dry ground, because whoever is in it is slow and should know. */
+  'tread-bog': { gain: 0.17, rank: 0 },
   door: { gain: 0.7, rank: 3 },
   drop: { gain: 0.3, rank: 2 },
   ore: { gain: 0.22, rank: 2 },
@@ -325,7 +328,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     }
     case 'sprout': return [{ id: `sprout-${e.foe}` }, { id: `linger-${e.foe}` }]
     // Loose grit lies on the zone's stones.
-    case 'tread': return floor === 'earth' ? [{ id: 'tread-grit', loud: 1.3 }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
+    case 'tread': return e.mire ? [{ id: 'tread-bog' }] : floor === 'moss' ? [{ id: 'tread-moss' }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
     // A whole door runs into the wall, and not only a head.
     case 'crash': return e.foe === 'doorkeeper' ? [{ id: 'door-land', loud: 0.9, pitch: 1.1 }, { id: 'stunned', pitch: 0.75 }] : SAID.crash
     // What a dungeon was fought for keeps its chord.

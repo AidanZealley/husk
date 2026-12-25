@@ -119,15 +119,18 @@ test('whatever else happens has its layers, and finds and health keep their note
   // Whatever heats up is heard to, and whatever a blow leaves on the floor.
   for (const [foe, { blast, leaves }] of Object.entries(FOES)) for (const type of [...(blast ? ['prime', 'cool'] : []), ...(leaves ? ['sprout'] : [])])
     for (const id of layers({ ...at, type, id: 1, foe, heat: 0.5, size: 1 } as unknown as RunEvent)!) assert.ok(id in MIXES, `nothing sounds like ${id}`)
-  const tread = { type: 'tread', hero: 0, x: 0, z: 0 } as const
-  assert.deepEqual((['stone', 'grit', 'earth'] as const).map((floor) => layers(tread, undefined, floor)), [['tread-stone'], ['tread-stone', 'tread-grit'], ['tread-grit']])
+  const tread = (mire: boolean) => ({ type: 'tread', hero: 0, x: 0, z: 0, mire }) as const
+  assert.deepEqual((['stone', 'grit', 'moss'] as const).map((floor) => layers(tread(false), undefined, floor)), [['tread-stone'], ['tread-stone', 'tread-grit'], ['tread-moss']])
+  assert.deepEqual(layers(tread(true), undefined, 'moss'), ['tread-bog'])
 })
 
-test('the open zone is open with grit underfoot, and every dungeon is deep stone', () => {
+test('every place has its own echo, floor and bed', () => {
   assert.deepEqual(acousticsOf(ZONE), { hall: 'open', floor: 'grit', bed: 'open' })
   assert.deepEqual(acousticsOf(zoneFrom(1).zone), acousticsOf(ZONE))
   assert.deepEqual(acousticsOf(deepFrom(1, 'low')[0]), acousticsOf(DEEP.low[0]))
   assert.equal(acousticsOf(CAMP).bed, 'camp')
+  assert.deepEqual(acousticsOf(zoneFrom(1, 'works').zone), { hall: 'open', floor: 'moss', bed: 'forest' })
+  assert.deepEqual(acousticsOf(deepFrom(1, 'low', 'works')[0]), { hall: 'deep', floor: 'moss', bed: 'deep' })
   for (const area of Object.values(DEEP).flat()) assert.deepEqual(acousticsOf(area), { hall: 'deep', floor: 'stone', bed: 'deep' })
 })
 

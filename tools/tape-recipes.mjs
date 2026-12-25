@@ -828,9 +828,19 @@ export const RECIPES = {
     [fall(k), { rate: 0.9, hp: 700, lp: 10000, len: 0.1, fade: 0.07 }],
     [iron(m), { rate: 1.2, hp: 2500, len: 0.13, fade: 0.1, db: -5 }],
   ]) },
-  // A sole on stone, and grit under it. Bare earth is the second alone.
+  // A sole on stone, and grit under it.
   'tread-stone': { len: 0.17, drive: 1, takes: each(['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], (n) => [[`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-Stone${n}.flac`, { rate: 0.88, hp: 120, lp: 5000, len: 0.17, fade: 0.1 }]]) },
   'tread-grit': { len: 0.2, drive: 1, takes: each(['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], (n) => [[`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-Sand${n}.flac`, { rate: 0.85, hp: 200, lp: 6000, len: 0.2, fade: 0.12 }]]) },
+  // Moss gives under a foot, and a few dead leaves do not.
+  'tread-moss': { len: 0.22, drive: 1, takes: each([0, 0.65, 1.3, 2.1, 2.9, 3.65], (from, i) => [
+    [wild(521587), { from, rate: 0.9, hp: 90, lp: 2600, len: 0.2, fade: 0.14 }],
+    [wild(538152), { from: (i % 3) * 0.08, rate: 1.2 + (i % 2) * 0.15, hp: 900, lp: 5000, len: 0.12, fade: 0.1, db: -10, ms: 20 }],
+  ]) },
+  // In it goes, and the bog lets go of it again.
+  'tread-bog': { len: 0.34, drive: 1.1, takes: each(['02', '05', '08', '12', '14', '17'], (n, i) => [
+    [`${NEW}/mud/mud_${n}.ogg`, { rate: 0.85 + (i % 3) * 0.08, hp: 130, lp: 4500, len: 0.3, fade: 0.2 }],
+    [sfx(`splash_0${(i % 2) + 1}`), { rate: 1.2 + (i % 3) * 0.1, hp: 500, lp: 6000, len: 0.28, fade: 0.22, db: -6, ms: 15 }],
+  ]) },
 
   // ------------------------------------------------------------------ the place, and what is found in it
   // A slab grinds aside and drops home.
@@ -920,6 +930,15 @@ export const BEDS = {
     [`${MORE}/wind1/wind1.wav`, { from: 4, rate: 0.62, hp: 110, lp: 1500, cut: [[450, -4, 0.8]] }],
     [`${MORE}/wind1/wind2.wav`, { from: 9, rate: 1.25, hp: 900, lp: 5000, db: -15 }],
     [`${MORE}/mildwind/wind-background-2.wav`, { from: 1, hp: 70, lp: 260, db: -6 }],
+  ] },
+  // Under the leaves: wind in the crowns, birds a long way off, water dripping, and something great and rusted leaning in it.
+  forest: { loud: -25, layers: [
+    [wild(637563), { from: 1, hp: 160, lp: 1400, cut: [[450, -3, 0.8]], calm: 1.8 }],
+    [`${MORE}/wind1/wind1.wav`, { from: 32, rate: 0.55, hp: 110, lp: 900, db: -4 }],
+    [wild(575645), { from: 26, rate: 0.9, hp: 1400, lp: 5000, db: -13, calm: 2 }],
+    [wild(667598), { from: 4, hp: 1500, lp: 4200, cut: [[1550, -6, 2]], db: -15, calm: 3 }],
+    [wild(446254), { from: 8, hp: 900, lp: 5000, db: -17, calm: 6 }],
+    [wild(172411), { from: 13, rate: 0.55, hp: 90, lp: 500, db: -13, calm: 2 }],
   ] },
   // Home: a fire close by, and the zone's wind shut out behind the walls.
   camp: { loud: -24, layers: [

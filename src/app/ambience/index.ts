@@ -1,9 +1,10 @@
 import type { Bed } from '../combat/style'
 import camp from './camp.mp3'
 import deep from './deep.mp3'
+import forest from './forest.mp3'
 import open from './open.mp3'
 
-const FILES: Record<Bed, string> = { open, deep, camp }
+const FILES: Record<Bed, string> = { open, deep, camp, forest }
 /** Must match tools/tape.mjs, which makes the files so that any stretch this long inside them goes round without a seam. */
 const LOOP = { from: 0.15, seconds: 24 }
 /** Seconds for one place to give way to the next. */

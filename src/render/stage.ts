@@ -5,6 +5,7 @@ import { ATTACKS, FOES, isBoss, specOf } from '../sim/foes'
 import { kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Blow, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
+import { inMire } from '../sim/space'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
@@ -615,7 +616,7 @@ export class Stage {
       p.view.wear(look, arms, opts.build)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
       p.view.blade(p.hilt, p.point)
-      if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z })
+      if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
     this.reach.draw(hero, glowsOf(this.players[this.me].kit.arms).weapon)
     // One area at a time: whoever gathers is not about to shoot.

@@ -5,7 +5,7 @@ import { outfit } from '../src/render/gear'
 import { ARENAS } from '../src/sim/arenas'
 import { REGIONS } from '../src/sim/regions'
 import { CAMP } from '../src/sim/camp'
-import { DEEP, ZONE } from '../src/sim/places'
+import { DEEP, ZONE, zoneFrom } from '../src/sim/places'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter, halve } from '../src/sim/dive'
 import { ATTACKS as BLOWN, FOES, isBoss } from '../src/sim/foes'
@@ -20,7 +20,7 @@ import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
 
 const RATE = 44100
-const PLACES = { open: acousticsOf(ZONE), deep: acousticsOf(Object.values(DEEP).flat()[0]), camp: acousticsOf(CAMP) }
+const PLACES = { open: acousticsOf(ZONE), deep: acousticsOf(Object.values(DEEP).flat()[0]), camp: acousticsOf(CAMP), forest: acousticsOf(zoneFrom(1, 'works').zone) }
 /** The same randomness every time, so that two sounds can be compared. */
 function reseed(seed = 7) {
   Math.random = () => {
@@ -401,6 +401,7 @@ function others(times) {
     ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
     ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),
     { by: 'said', what: 'tread', script: run() },
+    { by: 'said', what: 'tread-bog', script: run({ mire: true }) },
   ]
 }
 /** The button goes down, a cut comes, and it is held on until the blow is let go. Played through the real `step`, into a group of enemies who stand still and then, if it is a full one, once more into nobody. */
