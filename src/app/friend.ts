@@ -36,7 +36,7 @@ export class Friend {
 
   /** `beat` is called about thirty times a second, whether or not the page is in sight. */
   constructor(readonly room: string, readonly seat: Seat, beat: () => void) {
-    this.net = new Session(seat, __VERSION__)
+    this.net = new Session(seat, __VERSION__, () => performance.now())
     const ends = {
       heard: async (bytes: Uint8Array) => {
         const say = await unpack(bytes)

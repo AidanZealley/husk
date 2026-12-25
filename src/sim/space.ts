@@ -97,7 +97,7 @@ export function contain(o: Vec, size: number, { shape }: Area) {
 const isSolid = (plan: Plan, cell: number) => cell < 0 || plan.solid[cell]
 
 function containInPlan(o: Vec, size: number, plan: Plan) {
-  const { cols, rows } = plan
+  const { cols, rows, solid } = plan
   if (isSolid(plan, cellAt(plan, o))) {
     // Only something thrown over a wall gets here. It lands on the nearest floor.
     const cells = plan.solid.flatMap((s, i) => (s ? [] : [middle(plan, i)]))
@@ -107,21 +107,27 @@ function containInPlan(o: Vec, size: number, plan: Plan) {
   }
   const i = Math.floor(o.x / CELL + cols / 2)
   const j = Math.floor(o.z / CELL + rows / 2)
-  const [left, top] = [(i - cols / 2) * CELL, (j - rows / 2) * CELL]
-  const [right, bottom] = [left + CELL, top + CELL]
-  const wall = (di: number, dj: number) => plan.solid[(j + dj) * cols + i + di]
+  const left = (i - cols / 2) * CELL
+  const top = (j - rows / 2) * CELL
+  const right = left + CELL
+  const bottom = top + CELL
+  const cell = j * cols + i
   // Flat walls first, so that sliding along one never catches on the corners between its cells.
-  if (wall(-1, 0)) o.x = Math.max(o.x, left + size)
-  if (wall(1, 0)) o.x = Math.min(o.x, right - size)
-  if (wall(0, -1)) o.z = Math.max(o.z, top + size)
-  if (wall(0, 1)) o.z = Math.min(o.z, bottom - size)
-  for (const [di, dj, x, z] of [[-1, -1, left, top], [1, -1, right, top], [-1, 1, left, bottom], [1, 1, right, bottom]] as const) {
-    if (!wall(di, dj)) continue
-    const d = Math.hypot(o.x - x, o.z - z) || 1e-3
-    if (d >= size) continue
-    o.x = x + ((o.x - x) / d) * size
-    o.z = z + ((o.z - z) / d) * size
-  }
+  if (solid[cell - 1]) o.x = Math.max(o.x, left + size)
+  if (solid[cell + 1]) o.x = Math.min(o.x, right - size)
+  if (solid[cell - cols]) o.z = Math.max(o.z, top + size)
+  if (solid[cell + cols]) o.z = Math.min(o.z, bottom - size)
+  if (solid[cell - cols - 1]) offCorner(o, size, left, top)
+  if (solid[cell - cols + 1]) offCorner(o, size, right, top)
+  if (solid[cell + cols - 1]) offCorner(o, size, left, bottom)
+  if (solid[cell + cols + 1]) offCorner(o, size, right, bottom)
+}
+
+function offCorner(o: Vec, size: number, x: number, z: number) {
+  const d = Math.hypot(o.x - x, o.z - z) || 1e-3
+  if (d >= size) return
+  o.x = x + ((o.x - x) / d) * size
+  o.z = z + ((o.z - z) / d) * size
 }
 
 /** How many cells away a chase is given up. */
