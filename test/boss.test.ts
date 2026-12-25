@@ -12,6 +12,7 @@ import { type AttackId, type Foe, type Input, join, type Run, STEP } from '../sr
 import { BAND, covers, inGap, rolls } from '../src/sim/shocks.ts'
 import { stops } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
+import { REGIONS } from '../src/sim/regions.ts'
 import { defaultTune, together, type Tune } from '../src/sim/tune.ts'
 import { STARTER } from '../src/sim/weapons.ts'
 
@@ -330,7 +331,7 @@ test('a shockwave hurts whoever it rolls over, once, but not in its gaps, nor an
   }
   assert.equal(met(0), 0)
   assert.equal(met(gap - 0.05), 0)
-  for (const round of [every / 2, gap + 0.08]) assert.ok(Math.abs(met(round) - damage * tune.enemyDamage) < 1e-6)
+  for (const round of [every / 2, gap + 0.08]) assert.ok(Math.abs(met(round) - damage * tune.enemyDamage * REGIONS.crypt.foes.damage) < 1e-6)
   assert.equal(met(every / 2, true), 0)
   assert.ok(BAND < 1 && inGap({ x: 0, z: 0, id: 1, by: 1, attack: 'stamp', from: 0, r: 5, turned: 1 }, { x: Math.sin(1) * 5, z: Math.cos(1) * 5 }))
 })

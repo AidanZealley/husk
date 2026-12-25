@@ -1,4 +1,4 @@
-import { type Exit, isEndless, isOpen } from './area.ts'
+import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
 import { ATTACKS, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
@@ -8,8 +8,8 @@ import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
 import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
 
-/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes. `who` is the hero it plays. */
-type Route = { direct?: boolean; dare?: boolean; who?: number }
+/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes, and `spare` leaves the last crowd and the boss behind it alone. `who` is the hero it plays. */
+type Route = { direct?: boolean; dare?: boolean; spare?: boolean; who?: number }
 /** With less health than this it looks for camps and orbs first. */
 const BOLD = 70
 
@@ -140,7 +140,7 @@ export function holds(run: Run, h: Hero, foes: Foe[]) {
 }
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
-export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: Route = {}) {
+export function makeBot(seed: number, skill: number, { direct, dare, spare, who = 0 }: Route = {}) {
   const s = { rng: seed }
   const dodge = makeDodge(s, () => skill)
   const lastOut = makeLastOut(s, () => skill)
@@ -159,14 +159,11 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
     const up = (i: number) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'
     // A boss comes after the crowd it waits behind, and both come after everyone else, because the fight may end in the open way out.
-    // Where there is no boss, whoever keeps the way home shut takes that place.
-    const keeps = area.exits.flatMap((e) => (e.needs.length < groups.length ? e.needs : []))
-    const last = wanted.flatMap((i) => area.groups[i].after ?? []).concat(wanted.filter((i) => area.groups[i].after !== undefined))
-      .concat(area.groups.some((g) => g.after !== undefined) ? [] : keeps)
+    const last = lastOf(area)
     const first = wanted.filter((i) => up(i) && !last.includes(i))
     // Down in passing, or once there is nothing else to do before the way out opens.
     if (dare && run.pit?.now.kind === 'open' && ((h.hp >= BOLD && walk(area, area.pit!, h) < 14) || !first.length)) return area.pit!
-    const next = near(first, (i) => area.groups[i].at) ?? last.find((i) => up(i)) ?? null
+    const next = near(first, (i) => area.groups[i].at) ?? (spare ? null : last.find((i) => wanted.includes(i) && up(i))) ?? null
     if (next !== null) return run.foes.filter((f) => f.group === next).sort((a, b) => dist(a, h) - dist(b, h))[0] ?? area.groups[next].at
     const open = area.exits.filter((e) => isOpen(run, e))
     if (!chosen || !open.includes(chosen)) chosen = open[Math.floor(random(s) * open.length)]

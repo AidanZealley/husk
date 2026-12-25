@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { equipped } from '../src/profile/profile.ts'
+import { madeFor } from '../src/profile/ready.ts'
 import { type Area, cellAt, middle, type Plan, type Wave } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, enter, onward } from '../src/sim/dive.ts'
@@ -124,12 +126,14 @@ test('the fallen stand up at the start, and the living cannot', () => {
 })
 
 function play(id: DiveId, seed: number) {
+  // Nobody gets past the Doorkeeper in nothing.
+  const { strength } = equipped(madeFor('crypt', 4))
   const bot = makeBot(seed, 0.9)
   const ends = []
   for (let dive = begin(id, seed, tune) as ReturnType<typeof onward>; dive;) {
     const run = enter(dive, tune)
     for (let i = 0; i < (15 * 60) / STEP && !run.left; i++) {
-      step(run, [{ ...bot(run), rise: true }], tune)
+      step(run, [{ ...bot(run), rise: true, strength }], tune)
       if (i % 120 === 0) for (const o of [run.heroes[0], ...run.foes]) assert.ok(!planOf(run.area).solid[cellAt(planOf(run.area), o)], `${run.area.id}: in a wall at ${o.x},${o.z}`)
     }
     assert.ok(run.left, `${run.area.id} was never finished`)

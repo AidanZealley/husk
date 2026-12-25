@@ -1,33 +1,35 @@
-// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [second] [gear ...] [slider=value ...]
+// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [second] [gear ...] [dial=0..10] [slider=value ...]
 // Bots play it up to the boss, a zone from a seed each time, or the one drawn by hand with `drawn`: `mash` walks at whoever is nearest and only ever attacks, and `careful` dodges nine warnings in ten.
-// Each plays in what a new player wears, and as someone who owns everything at temper 1 and at 5. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first.
+// Each plays in nothing, and in the whole set, sword and gun of the Crypt at temper 1 and at 3. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first.
 // `second` plays the second region instead, its last fight as well, in what its players might own (`wearing.mjs`): Leather tempered, and Hound coming together. Name others, such as `leather3 hound2`, to play only those.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { lastOf } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
-import { begin, enter, isBeaten, lastOf } from '../src/sim/dive.ts'
+import { NORMAL, tuneAt } from '../src/sim/difficulty.ts'
+import { begin, enter, isBeaten } from '../src/sim/dive.ts'
 import { isBoss } from '../src/sim/foes.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { dist } from '../src/sim/math.ts'
 import { STEP, stands } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
-import { defaultTune } from '../src/sim/tune.ts'
 import { strengthOf } from './wearing.mjs'
 
 const LONG = 600
-/** What a new player wears, and everything there is at temper 1 and at 5. */
-const GEAR = { crypt: ['new', '1', '5'], second: ['leather3', 'leather4', 'hound1', 'hound2'] }
+/** What they wear, by the names in `wearing.mjs`. */
+const GEAR = { crypt: ['new', 'leather1', 'leather3'], second: ['leather3', 'leather4', 'hound1', 'hound2'] }
 if (isMainThread) {
   const args = process.argv.slice(2)
   const dives = Number(args.find((a) => /^\d+$/.test(a)) ?? 12)
-  const more = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split('=')).map(([k, v]) => [k, Number(v)]))
+  const more = Object.fromEntries(args.filter((a) => a.includes('=') && !a.startsWith('dial=')).map((a) => a.split('=')).map(([k, v]) => [k, Number(v)]))
+  const dial = Number(args.find((a) => a.startsWith('dial='))?.slice(5) ?? NORMAL)
   const region = args.includes('second') ? 'second' : 'crypt'
-  const named = args.filter((a) => /^(new|\d|(leather|hound)\d)$/.test(a) && a !== String(dives))
+  const named = args.filter((a) => /^(new|(leather|hound)\d)$/.test(a))
   const id = args.includes('drawn') ? 'zone' : 'delve'
   // A few dives at a time, so that no worker is left with a long row while the others are done.
   const SHARE = 4
   const rows = (named.length ? named : GEAR[region]).flatMap((gear) => ['mash', 'careful'].map((who) => ({ gear, who, all: [] })))
-  const jobs = rows.flatMap((row) => Array.from({ length: Math.ceil(dives / SHARE) }, (_, i) => ({ row, id, region, more, gear: row.gear, who: row.who, from: i * SHARE, to: Math.min(dives, (i + 1) * SHARE) })))
+  const jobs = rows.flatMap((row) => Array.from({ length: Math.ceil(dives / SHARE) }, (_, i) => ({ row, id, region, dial, more, gear: row.gear, who: row.who, from: i * SHARE, to: Math.min(dives, (i + 1) * SHARE) })))
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { row, ...workerData } = job
@@ -42,14 +44,14 @@ if (isMainThread) {
       (sum('lost') / sum('time')).toFixed(0).padStart(15), (sum('healed') / sum('time')).toFixed(0).padStart(17), share(sum('landed'), sum('warned')).padStart(22)].join(' '))
   }
 } else {
-  const { gear, who, id, region, more, from, to } = workerData
+  const { gear, who, id, region, dial, more, from, to } = workerData
   const strength = strengthOf(gear)
-  const tune = { ...defaultTune(), ...more }
+  const tune = { ...tuneAt(dial), ...more }
   const rows = []
   for (let n = from; n < to; n++) {
     const dive = begin(id, 100 + n, tune, 'low', region)
     const run = enter(dive, tune)
-    const last = lastOf(run.area)
+    const last = lastOf(run.area).at(-1)
     const bot = makeBot(n, who === 'mash' ? 0 : 0.9)
     const [h] = run.heroes
     const r = { lived: 0, met: 0, camps: 0, lost: 0, healed: 0, time: 0, warned: 0, landed: 0 }

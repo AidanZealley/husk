@@ -7,7 +7,8 @@ import { asleep } from '../sim/horde'
 import type { Dive } from '../sim/dive'
 import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
-import { defaultTune, TUNING, type Tune, type TuneKey } from '../sim/tune'
+import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
+import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import { type Low, LOWS, type MotionWay } from '../render/motions'
 import type { ExaltedWay } from '../render/temper'
 import { GUNS } from '../sim/weapons'
@@ -34,7 +35,7 @@ const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
 const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
-type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -72,7 +73,8 @@ export class UI {
     $('#stand').onclick = () => hooks.stand()
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
-    $('#reset').onclick = () => { Object.assign(settings.tune, defaultTune()); this.sliders(); hooks.change() }
+    $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); this.sliders(); hooks.change() }
+    this.startOver()
     for (const form of document.querySelectorAll<HTMLFormElement>('form')) form.onsubmit = async (e) => {
       e.preventDefault()
       const box = form.querySelector('textarea')!
@@ -96,13 +98,49 @@ export class UI {
     mark()
   }
 
+  /** The dial, which says where the sliders start. */
+  private dial() {
+    const { settings } = this
+    const input = el('input', { type: 'range', min: '0', max: String(HARDEST), step: '1' })
+    const out = el('output')
+    input.setAttribute('aria-label', 'Difficulty')
+    input.value = String(settings.difficulty)
+    out.textContent = wordForDial(settings.difficulty)
+    input.setAttribute('aria-valuetext', out.textContent)
+    input.oninput = () => {
+      settings.difficulty = Number(input.value)
+      settings.tune = turned(settings.tune, settings.difficulty)
+      this.sliders()
+      this.hooks.change()
+      // The dial was just drawn again, and is still in the player's hand.
+      $<HTMLInputElement>('#difficulty input').focus()
+    }
+    $('#difficulty').replaceChildren(input, out)
+  }
+
+  /** Asked twice, because it is a whole character. The one before is kept, so that it can come back. */
+  private startOver() {
+    const ask = $('#over'), sure = $('#sure')
+    ask.onclick = () => { ask.hidden = true; sure.hidden = false; $('#not').focus() }
+    $('#not').onclick = () => { ask.hidden = false; sure.hidden = true; ask.focus() }
+    $('#yes').onclick = () => this.hooks.startOver()
+    $('#back').onclick = () => this.hooks.bringBack()
+  }
+  /** Whether there is a character to start over from, and one that was set aside before. */
+  character(own: boolean, before: boolean) {
+    $('#character').hidden = !own
+    $('#back').hidden = !before
+  }
+
   private sliders() {
-    const { tune } = this.settings
+    const { tune, difficulty } = this.settings
+    const starts = tuneAt(difficulty)
+    this.dial()
     $('#tuning').replaceChildren(...Object.entries(TUNING).map(([group, items]) =>
-      el('fieldset', {}, el('legend', { textContent: group }), ...Object.entries(items).map(([k, [base, min, max]]) => {
+      el('fieldset', {}, el('legend', { textContent: group }), ...Object.entries(items).map(([k, [, min, max]]) => {
         const key = k as TuneKey
         const out = el('output')
-        const paint = () => { out.textContent = String(tune[key]); out.className = tune[key] === base ? '' : 'changed' }
+        const paint = () => { out.textContent = String(tune[key]); out.className = tune[key] === starts[key] ? '' : 'changed' }
         const step = max > 20 || key === 'lives' ? 1 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
         const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
         input.value = String(tune[key])
@@ -119,7 +157,8 @@ export class UI {
     document.body.classList.toggle('diving', !arena)
     document.body.classList.toggle('camping', isCamp(run.area))
     $('#stand').hidden = !canStand
-    $('#dead .over').hidden = $('#dead .to-camp').hidden = arena || canStand
+    $('#dead .to-camp').hidden = arena
+    $('#dead .over').hidden = arena || canStand
     $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
     $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()

@@ -1,4 +1,4 @@
-import { type Area, isOpen } from './area.ts'
+import { type Area, isOpen, lastOf } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 import { asleep } from './horde.ts'
 import { PILE, TROVES } from './loot.ts'
@@ -57,17 +57,11 @@ export const placeOf = (dive: Dive): Area => {
   return (dive.where.kind === 'dungeon' ? deep : above).find((a) => a.id === dive.where.path.at(-1))!
 }
 
-/** Whoever has to be beaten last in an area: its boss, or the fight that keeps the way home shut where there is no boss yet. */
-export const lastOf = ({ groups, exits }: Area) => {
-  const boss = groups.findIndex((g) => g.after !== undefined)
-  return boss >= 0 ? boss : exits.find((e) => !e.to)!.needs[0]
-}
-
 /** A dive that has come as far as its last fight, with everyone else beaten, for trying that one by itself. */
 export function atBoss(id: DiveId, seed: number, tune: Tune, region?: RegionId): Dive {
   const dive = begin(id, seed, tune, 'low', region)
   const area = placesOf(dive).above.find((a) => a.exits.some((e) => !e.to))!
-  const boss = lastOf(area)
+  const boss = lastOf(area).at(-1)!
   // From the door in a room. In a zone, where the start is minutes away, from among the crowd it had, or else from the nearest camp.
   const way = area.groups.map(({ at }, i) => (i === boss ? Infinity : walk(area, at, area.groups[boss].at)))
   const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after ?? way.indexOf(Math.min(...way))].at
@@ -83,7 +77,7 @@ export function halve(run: Run) {
 /** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */
 export const beforeBoss = (dive: Dive) => {
   const area = placeOf(dive)
-  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && after !== lastOf(area))
+  return findsOf(dive)[area.id].filter(({ after }) => after !== undefined && after !== lastOf(area).at(-1))
 }
 
 /**

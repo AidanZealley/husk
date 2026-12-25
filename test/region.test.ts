@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Area, Plan } from '../src/sim/area.ts'
-import { atBoss, begin, enter, findsOf, isBeaten, isDive, lastOf, placeOf } from '../src/sim/dive.ts'
+import { type Area, lastOf, type Plan } from '../src/sim/area.ts'
+import { atBoss, begin, enter, findsOf, isBeaten, isDive, placeOf } from '../src/sim/dive.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { type FoeKind, type Input, newRun, STEP } from '../src/sim/run.ts'
 import { inMire } from '../src/sim/space.ts'
@@ -48,7 +48,7 @@ test('the second region ends with two crowned enemies at once, and beating them 
   for (const seed of [1, 2, 3]) {
     const dive = begin('delve', seed, tune, 'low', 'second')
     const run = enter(dive, tune)
-    const last = lastOf(run.area)
+    const last = lastOf(run.area).at(-1)!
     assert.deepEqual(run.area.exits.map((e) => [e.to, e.needs]), [[null, [last]]])
     assert.equal(run.area.groups.at(last)!.after, undefined, 'there is no boss here yet')
     run.groups = run.groups.map((g, i) => (i === last ? g : { kind: 'clear' }))
@@ -70,7 +70,7 @@ test('the last fight can be tried by itself where there is no boss', () => {
   const dive = atBoss('delve', 4, tune, 'second')
   assert.ok(isDive(JSON.parse(JSON.stringify(dive))))
   const run = enter(dive, tune)
-  assert.deepEqual(run.groups.flatMap((g, i) => (g.kind === 'clear' ? [] : [i])), [lastOf(run.area)])
+  assert.deepEqual(run.groups.flatMap((g, i) => (g.kind === 'clear' ? [] : [i])), lastOf(run.area))
   assert.ok(!isBeaten(dive, run))
 })
 

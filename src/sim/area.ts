@@ -65,6 +65,12 @@ export type Plan = {
 /** The width of a cell. */
 export const CELL = 1.5
 
+/** The groups a place ends with, in order: whoever waits for others to fall behind the crowd they wait for, or where there is no boss, whoever keeps the way home shut. The last is the end of it. */
+export const lastOf = ({ groups, exits }: Area) => {
+  const waits = groups.flatMap((g, i) => (g.after === undefined ? [] : [g.after, i]))
+  return waits.length ? waits : exits.flatMap((e) => (!e.to && e.needs.length < groups.length ? e.needs : []))
+}
+
 /** Who lives in an endless place, and the first wave each appears in. */
 export type Roster = Partial<Record<CommonKind, number>>
 export type Wave = Partial<Record<FoeKind, number>> & { /** One of these with a crown, or several. */ elite?: CommonKind | readonly CommonKind[] }

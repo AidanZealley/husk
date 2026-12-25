@@ -1,6 +1,7 @@
 import '@fontsource/jersey-10/latin.css'
 import { isItem, isMaterial, type Item, type Material, MATERIALS } from '../profile/items'
 import { equipped, everything, type Find, gainOf, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
+import { madeFor, readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, LEVELS, type Look, outfit } from '../render/gear'
 import { motion } from '../render/motions'
@@ -14,7 +15,7 @@ import { isEndless } from '../sim/area'
 import { beside, campWith, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
 import { areasOf, type DiveId } from '../sim/places'
-import { type RegionId, REGIONS } from '../sim/regions'
+import { FIRST_REGION, type RegionId, REGIONS } from '../sim/regions'
 import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
@@ -46,7 +47,7 @@ const menu = new Menu()
 const sound = new Sound(settings.volume, settings.blows, settings.ambience)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
-const signs = new Signs(pipe)
+const signs = new Signs(pipe, (region) => readyFor(profile(), region, settings.tune))
 
 /** Which of the run's heroes the player is. The simulation never asks, so only the page and what it draws know. */
 const ME = 0
@@ -110,7 +111,7 @@ function record(e: ProfileEvent) {
 function offer() {
   const { dive, bag: loose } = profile()
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
-  const keeping = !save ? '' : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}Everything is owned at temper ${apart}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
+  const keeping = !save ? '' : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
   ui.offer(!!save, carry, loose.length, keeping, purse(profile()))
 }
 
@@ -214,6 +215,11 @@ function cheer(how: 'forged' | 'bought' | 'exalted') {
   if (how === 'exalted') return stage.exalt(() => heard('bell'))
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: ME, ...at }])
 }
+/** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
+function become(before = false) {
+  if (save?.startOver(before)) location.assign(location.pathname)
+  else ui.busy('That could not be saved, so nothing has changed.')
+}
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
   if (partner && profile().dive) record({ type: 'end' })
@@ -221,8 +227,8 @@ function abandon() {
 addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
-function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, region: dive?.region, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), tune: movedOf(settings), partner: !!partner, bot: !!bot })
+function finish(how: 'home' | 'fell' | 'left') {
+  void post({ kind: 'dive', dive: dive?.id, region: dive?.region, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
 }
 /** The way home at the end of a region is open, which opens the next one the first time. */
@@ -297,8 +303,10 @@ const ui: UI = new UI(settings, {
   stand: () => { stand = true; setMode('playing') },
   title: () => { abandon(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
+  startOver: () => become(),
+  bringBack: () => become(true),
   bag: () => openBag(),
-  camp: () => { void goHome(); sound.start() },
+  camp: () => { if (dive && profile().dive && mode !== 'title') finish('left'); void goHome(); sound.start() },
   talk,
   leave: closeBag,
   change() {
@@ -334,20 +342,20 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'))
+const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'), () => settings.tune)
 const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
 const query = new URLSearchParams(location.search)
 const showroom = LEVELS.find((level) => query.get('everything') === String(level))
-/** Straight to the boss, from `?boss`. It is no way to earn anything, so it plays apart from the real save too. */
+/** Straight to the boss, from `?boss`, in what it asks for. It is no way to earn anything, so it plays apart from the real save too. */
 const bossFirst = query.has('boss')
 /** And as good as straight to its second stage, from `?boss=2`. */
 const halfway = query.get('boss') === '2'
-const apart = showroom ?? (bossFirst ? 1 : null)
+const apart = showroom ? everything(showroom) : bossFirst ? madeFor(FIRST_REGION) : null
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
 /** The dive in the save, before it is known whether it can go on. */
 let left: Route | null = null
@@ -358,9 +366,10 @@ function comeBack(dive: Route | null) {
   ui.busy(left ? 'Finding the way back to your dive' : '')
   return left && ready(left)
 }
-const opened = (apart ? Promise.resolve(new Save(null, everything(apart))) : openSave(comeBack)).then((s) => {
+const opened = (apart ? Promise.resolve(new Save(null, apart)) : openSave(comeBack)).then((s) => {
   clearTimeout(locked)
   save = s
+  ui.character(!apart && s.keeping === 'saved', s.before)
   offer()
   foresee()
   // The first button could not take focus while it was off.
@@ -440,7 +449,7 @@ function draw(dt: number) {
   if (show) stage.draw(portrait.run(run, me(), arms, dt), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole()) })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
-  signs.draw(run, me(), stage, on)
+  signs.draw(run, me(), stage, on, dive?.region)
   marks.draw(run, stage, tune, on)
 }
 
@@ -460,6 +469,8 @@ function advance(steps: number) {
   }
   stage.show(events)
   if (mode === 'testing') return
+  // Felt as well as seen and heard, because the eyes are on the crowd.
+  if (controls.device === 'pad' && events.some((e) => e.type === 'charged' && e.hero === ME)) controls.pad.knock(0.35, 0.9, 110)
   if (mode === 'title') {
     if (lost(2)) start('title', 0.95)
     return

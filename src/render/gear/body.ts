@@ -60,7 +60,7 @@ export function body(j: Joints, p: Paint, hands: 'open' | 'grip' = 'grip') {
   }
 }
 
-/** Padded coif for inspecting the unarmoured figure. */
+/** Padded coif, for a head without a helm. */
 export function coif({ head }: Joints, p: Paint) {
   const { loft } = forge(head)
   loft(p.body, [[-131, 29, 34, 56], [-115, 56, 61, 31], [-86, 72, 87, 8], [-53, 84, 98, -1], [-25, 88, 107, -6], [16, 89, 112, -10], [63, 86, 103, -15], [97, 71, 82, -18], [121, 42, 54, -16], [130, 3, 4, -13]])

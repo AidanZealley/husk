@@ -48,7 +48,7 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 ## Gear
 
 - Slots: weapon, gun, helm, chest, cloak, relic, and late in the game **wings**, which are very rare and made by combining materials and lesser wings, with some luck. All are visible on the hero.
-- **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels: a set asks for **might**, which comes from the gear you own and its temper, and never goes down. Details in [docs/gear-ladder.md](docs/gear-ladder.md).
+- **The ladder:** three paths (Iron, Arcane, Edge) of seven tiers each, 21 sets, all original. Deeper stretches drop higher tiers, and wearing them is what makes the next stretch survivable. No character levels: each region has one set, and its boss asks for that set, well tempered. Details in [docs/upgrades.md](docs/upgrades.md) and [docs/gear-ladder.md](docs/gear-ladder.md).
 - Items roll random properties. Sets give bonuses at 2 and 4 pieces. The top tier's bonus changes how a move works.
 - **Temper**, five levels from 1 to 5, replaces common, rare and legendary. Duplicates, ore and rare cores raise it. There are only four upgrades, so each costs a lot and gives the item a look it did not have before. Hunting for cores is what keeps the late game worth playing. Failing never damages an item.
 - **Looks are separate from stats.** Once you own an item you can wear its look over anything, so the best build never has to be ugly.
@@ -117,10 +117,10 @@ Problem class: durable state with one writer. Pattern: a pure reducer, with a sn
 
 - **Where the hero is, is one value** (`Where` in `src/sim/dive.ts`): on the way down, or in a dungeon together with the place it leads back up to. How an area was left (`Kept`) is a small record: groups beaten, what lies on the floor, where the hero stood. Coming back up and opening the page both make the area again from it.
 - **A find is on the floor or in the profile, never both and never neither.** Its id comes from the dive's seed, so taking it twice changes nothing, and a dive opened again leaves out what was already taken.
-- **Everything kept counts at once.** Keeping a copy raises temper by one, up to 3, and after that a copy melts into 10 ore. A find that is already tempered counts as that many copies. Showing a set is only looks. One whole set lends its gift.
-- **Worked out when asked, never stored:** might, armour, which sets are whole, and the hero's look, arms and strength. The numbers are one table in `src/profile/items.ts`.
+- **The best piece owned for each place counts, and the rest add a tenth.** Keeping a copy raises temper to 2, and after that a copy melts into 10 ore. A find that is already tempered counts as that many copies. Showing a set is only looks. One whole set lends its gift.
+- **Worked out when asked, never stored:** armour, which sets are whole, whose gift is in use, how ready the player is for a boss, and the hero's look, arms and strength. The numbers are one table in `src/profile/items.ts`.
 - **Paying and getting are one event.** `temper` and `buy` check the cost, pay it and hand over in the same step, and are refused during a dive. The trader's offers are worked out from a seed, and never stored. The model is in [docs/camps.md](docs/camps.md).
-- **Might** will open deeper dives. It never limits what can be shown or held. Nothing asks for it yet.
+- **Beating a region opens the next.** The profile holds which are open, and only `beaten` adds to them. The model is in [docs/upgrades.md](docs/upgrades.md).
 - **A tab without the lock has no profile at all**, so it cannot hold a stale one. It waits, and loads the save when the first tab closes.
 - **Storage full:** play goes on, the last good save stays, and the next change writes everything again. The page says so.
 - **Storage or locks blocked:** the game plays with a new profile that lasts for the visit, and says so. Browsers offer locks only on https and localhost.
