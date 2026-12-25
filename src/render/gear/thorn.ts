@@ -101,6 +101,20 @@ export const thorn: KnightSet = {
   },
   chest(j, p) {
     const { loft, sweep, scale } = forge(j.chest)
+    // Faceted spine under the collar, with the ridge facing backwards.
+    loft(p.glass, [
+      [159, 4, 4, -150],
+      [327, 169, 63, -153],
+      [438, 146, 57, -151],
+      [507, 58, 24, -137],
+    ], p.trim, 8)
+    for (const s of SIDES)
+      sweep(p.trim, [
+        [0, 162, -155, 3],
+        [s * 160, 327, -169, 9],
+        [s * 87, 433, -191, 8],
+        [0, 476, -184, 3],
+      ])
     // Stepped black lames visible inside the vaulted silver breastplate.
     for (let i = 0; i < 3; i++)
       loft(
@@ -207,25 +221,33 @@ export const thorn: KnightSet = {
         }
       }
     }
-    for (const d of [-1, 1]) {
-      sweep(
-        p.trim,
-        [
-          [274, 520, -45 + d * 32, 63],
-          [335, 618, -63 + d * 32, 48],
-          [381 + d * 17, 726, -91 + d * 31, 31],
-          [413 + d * 27, 828, -122 + d * 31, 1],
-        ],
-        7,
-      )
-      sweep(p.edge, [
-        [283, 555, 3 + d * 32, 5],
-        [348, 646, -26 + d * 32, 6],
-        [393 + d * 21, 762, -84 + d * 31, 3],
-        [413 + d * 27, 828, -122 + d * 31, 0],
-      ])
+    // Two shallow dishes standing on edge, with their long axes fore to aft.
+    for (const side of SIDES) {
+      const x = 299 + side * 37
+      const fin = loft(p.trim, [
+        [472, 8, 100, -74, x],
+        [554, 13, 151, -86, x],
+        [629, 14, 148, -110, x],
+        [688, 11, 111, -129, x],
+        [721, 7, 63, -141, x],
+        [732, 1, 1, -147, x],
+      ], undefined, 12)
+      shape(fin, false, (u, y, z) => {
+        const bowl = Math.max(0, 1 - ((y - 606) / 126) ** 2 - ((z + 109) / 154) ** 2)
+        return [u + (y - 472) * 0.18 - bowl * 33, y, z]
+      })
+      sweep(p.alloy, [
+        [x + 13, 554, 65, 6],
+        [x + 28, 629, 38, 8],
+        [x + 39, 688, -18, 8],
+        [x + 45, 721, -78, 8],
+        [x + 47, 732, -147, 7],
+        [x + 45, 721, -204, 7],
+        [x + 39, 688, -240, 6],
+        [x + 28, 629, -258, 5],
+        [x + 15, 554, -237, 2],
+      ], 6)
     }
-
     cutMetal(j.chest)
   },
   legs(j, p) {
@@ -243,6 +265,28 @@ export const thorn: KnightSet = {
       [0, 42, 157, 36, 8],
       [0, 65, 149, 22, 7],
     ])
+    // Split tails hang together from the rear flap. Stagger the overlap at the waist.
+    const rear = forge(j.skirt[3], { origin: [0, 22, -54] })
+    for (const s of SIDES) {
+      const z = s * 7
+      rear.scale(p.trim, [
+        [s * 146, -398, 77 + z, 2, 1],
+        [s * 111, -241, 65 + z, 99, 29],
+        [s * 103, -124, 43 + z, 126, 36],
+        [s * 92, -43, 6 + z, 111, 29],
+      ], p.alloy)
+      for (const side of SIDES)
+        rear.sweep(p.alloy, [
+          [s * 146, -398, 77 + z, 3],
+          [s * 111 + side * 99, -241, 36 + z, 8],
+          [s * 103 + side * 126, -124, 7 + z, 5],
+        ])
+    }
+    rear.scale(p.glass, [
+      [0, -171, 66, 1, 1],
+      [0, -103, 56, 158, 39],
+      [0, -38, 21, 174, 38],
+    ], p.trim)
     const panel = forge(j.skirt[0])
     panel.scale(p.body, [
       [0, -305, 4, 88, 16],
@@ -361,6 +405,13 @@ export const thorn: KnightSet = {
           return [x - s * wing * 44, y + wing * 143 - t * s * x * 0.25, z - 23 * wing]
         })
       }
+      for (const side of SIDES)
+        arm.sweep(p.trim, [
+          [-s * 62, -171, side * 32, 14],
+          [-s * 93, -91, side * 47, 29],
+          [-s * 136, -29, side * 57 - 25, 17],
+          [-s * 174, 9, side * 64 - 55, 0],
+        ], 5)
       arm.sweep(
         p.alloy,
         [
@@ -404,8 +455,8 @@ export const thorn: KnightSet = {
         [
           [-443, 48, 56],
           [-354, 54, 65, -6],
-          [-220, 79, 88, -12],
-          [-120, 88, 94, -9],
+          [-220, 73, 76, -6],
+          [-120, 81, 82, -5],
           [-52, 80, 83],
         ],
         p.trim,
@@ -439,7 +490,7 @@ export const thorn: KnightSet = {
         [
           [s * 68, -149, 23, 21],
           [s * 107, -64, 17, 23],
-          [s * 149, 57, 4, 0],
+          [s * 161, 48, -22, 0],
         ],
         5,
       )
