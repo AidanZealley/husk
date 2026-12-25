@@ -79,6 +79,8 @@ export type Design = {
   rest: Pose
   /** Over the whole warning, from 0 to 1. Ends at the instant of contact. */
   windup: Track
+  /** The same for a second charge, which starts out of the run of the first. */
+  again?: Track
   /** In seconds from contact, through the strike and the recovery. */
   after: Track
   rise: Track

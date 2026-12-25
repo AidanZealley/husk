@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { arena as hall } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
-import { FOES, PLAYS, threatens } from '../src/sim/foes.ts'
+import { FOES, laneOf, PLAYS, specOf, threatens } from '../src/sim/foes.ts'
 import { kindsIn, playerIn, REGIONS } from '../src/sim/regions.ts'
 import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
@@ -103,4 +103,41 @@ test('a pack of hounds spreads out round the hero, so that one is always behind'
   const at = run.foes.map((f) => Math.atan2(f.x, f.z)).sort((a, b) => a - b)
   const gaps = at.map((a, i) => (i ? a - at[i - 1] : a - at[2] + Math.PI * 2))
   assert.ok(Math.max(...gaps) < 3.4, gaps.map((g) => g.toFixed(1)).join())
+})
+
+test('a boar turns for one more charge if it hits nobody, and ends its charge at whoever it hits', () => {
+  /** Every warning it gives before it is open again, and where its hero was each time. */
+  const charges = (safe: number) => {
+    const run = meet(foe('boar', 5))
+    const [f] = run.foes
+    const warned: number[] = []
+    let ran = 0
+    for (let i = 0; i < 6 / STEP && f.action.kind !== 'recover'; i++) {
+      run.heroes[0].safe = safe
+      step(run, [idle()], tune)
+      if (run.events.some((e) => e.type === 'windup')) warned.push(f.x)
+      if (f.action.kind === 'strike') ran += STEP
+    }
+    assert.equal(f.action.kind, 'recover')
+    return { warned, ran }
+  }
+  const [missed, hit] = [charges(1), charges(0)]
+  assert.equal(missed.warned.length, 2)
+  assert.ok(missed.warned[1] < -2, 'it has run past them')
+  assert.equal(hit.warned.length, 1)
+  assert.ok(hit.ran < FOES.boar.strike * 0.7, 'it stops at whoever it hits')
+})
+
+test('a boar that has turned aims at its hero again, and its warning shows where it will run', () => {
+  const run = meet(foe('boar', 5))
+  const [f] = run.foes
+  const h = run.heroes[0]
+  const clear = () => { h.safe = 1; step(run, [idle()], tune) }
+  while (!(f.action.kind === 'windup' && f.action.again)) clear()
+  while (f.action.kind === 'windup') clear()
+  assert.ok(threatens(f, h, 0))
+  const [x, z] = [f.x, f.z]
+  while (f.action.kind === 'strike') clear()
+  assert.ok(Math.hypot(f.x - x, f.z - z) < laneOf(specOf(f)).length)
+  assert.equal(f.action.kind, 'recover', 'and never a third time')
 })

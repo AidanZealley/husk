@@ -64,7 +64,7 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
     case 'rise': play(design.rise, clamp01(t / 0.9), want); break
     case 'windup': {
       const k = clamp01(t / (spec.windup * warning))
-      play(design.windup, k, want)
+      play((f!.action as { again?: true }).again ? design.again! : design.windup, k, want)
       // A tremble near the top is the cue to dodge.
       if (k > 0.6 && k < 0.9) want.hipX += Math.sin(time * 90) * 0.03
       break

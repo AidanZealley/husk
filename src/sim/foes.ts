@@ -46,6 +46,8 @@ export type FoeSpec = {
   chases: number
   /** For one that circles whoever it hunts: how fast it loses patience while they face it, as a share of how fast it does behind them. Zero for everyone else. */
   stalks: number
+  /** For a charge that ends at whoever it hits, and turns for one more if it hits nobody: the warning it gives of that one, and how it aims it. */
+  returns: Pick<FoeSpec, 'windup' | 'locks' | 'aims'> | null
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
   shock: { rings: number; wait: number; apart: number; speed: number; far: number; gaps: number; gap: number; damage: number } | null
   /** Lets go of a ball of light as its blow lands. */
@@ -60,7 +62,7 @@ export type FoeSpec = {
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
   warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, stalks: 0, shock: null, casts: false, heals: false, cost: 1, pack: 1,
+  throws: 0, chases: 0, stalks: 0, returns: null, shock: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -107,7 +109,8 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   wasp: { ...ROLES.mite },
   owl: { ...ROLES.acolyte },
   bear: { ...ROLES.brute, size: 0.95 },
-  boar: { ...ROLES.ram },
+  /** Whoever steps aside has only seen half of it. It is slower to gather itself after the second. */
+  boar: { ...ROLES.ram, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
   tortoise: { ...ROLES.bulwark, size: 0.75 },
   toad: { ...ROLES.bloat },
   doe: { ...ROLES.choir },
@@ -130,6 +133,10 @@ const crowned = (s: FoeSpec): FoeSpec => ({
   give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
 })
 export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
+
+/** The numbers of a second charge. */
+const returned = (all: Record<CommonKind, FoeSpec>) => Object.fromEntries(Object.entries(all).map(([kind, s]) => [kind, { ...s, ...s.returns }])) as Record<CommonKind, FoeSpec>
+const AGAIN = { plain: returned(FOES), elite: returned(ELITES) }
 
 /**
  * How much harder the Doorkeeper hits than the numbers below say on their own. The whole region is spent getting ready for it: this and its health are what
@@ -177,7 +184,7 @@ export const isBoss = (f: { kind: FoeKind }) => f.kind === 'doorkeeper'
 type Kind = Pick<Foe, 'kind' | 'elite' | 'stage'> & { action?: FoeAction }
 /** The numbers for one particular enemy and the attack it has in hand. Ask this rather than `FOES`, which only knows the ordinary kinds. */
 export function specOf({ kind, elite, stage, action }: Kind): FoeSpec {
-  if (kind !== 'doorkeeper') return (elite ? ELITES : FOES)[kind]
+  if (kind !== 'doorkeeper') return action && 'again' in action && action.again ? AGAIN[elite ? 'elite' : 'plain'][kind] : (elite ? ELITES : FOES)[kind]
   return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : stage === 2 ? RAGE : BOSS
 }
 

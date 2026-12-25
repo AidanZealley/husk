@@ -79,8 +79,8 @@ export type FoeAction =
   | { kind: 'rise' | 'stagger'; t: number }
   /** Free to choose. A boss knows which attack it did `last`. */
   | { kind: 'move'; t: number; last?: AttackId }
-  /** `then` is what else a boss will do before it leaves itself open. */
-  | { kind: 'windup' | 'strike'; t: number; attack?: AttackId; then?: AttackId[] }
+  /** `then` is what else a boss will do before it leaves itself open. `again` is the second charge of one that hit nobody with its first. */
+  | { kind: 'windup' | 'strike'; t: number; attack?: AttackId; then?: AttackId[]; again?: true }
   | { kind: 'recover'; t: number; attack?: AttackId }
   /** Caught by its own blow: a door wedged in the floor, or a charge into a wall. Helpless, unguarded, and takes more harm. */
   | { kind: 'stuck'; t: number; time: number; attack?: AttackId }
