@@ -69,14 +69,15 @@ function smoulder(run: Run, f: Foe) {
 /** Where a choir wants to be: with the great one it protects between it and the hero. */
 const SHELTER = 2.4
 function shelter(run: Run, c: Foe, from: Vec): Vec | null {
-  const ward = run.foes.find((o) => c.holds?.includes(o.id) && isGreat(o))
+  if (!c.holds?.length) return null
+  const ward = run.foes.find((o) => c.holds!.includes(o.id) && isGreat(o))
   const away = ward && toward(from, ward)
   return away ? { x: ward.x + away.x * SHELTER, z: ward.z + away.z * SHELTER } : null
 }
 
 /** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
 const attacking = (run: Run, hero: number) =>
-  run.foes.reduce((n, o) => n + (o.quarry === hero && !isLit(o) && (o.action.kind === 'windup' || o.action.kind === 'strike') ? Math.min(1, specOf(o).cost) : 0), 0)
+  run.foes.reduce((n, o) => n + (o.quarry === hero && (o.action.kind === 'windup' || o.action.kind === 'strike') && !isLit(o) ? Math.min(1, specOf(o).cost) : 0), 0)
 
 /** The furthest apart two enemies can be and still push each other: the two largest, side by side. */
 const ROOMY = Math.max(BOSS.size, ...Object.values(ELITES).map((s) => s.size)) * 2 + 0.25
