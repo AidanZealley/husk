@@ -237,8 +237,8 @@ test('beating a region opens the next one, once, and only a dive in it can', () 
   assert.equal(apply(later, { type: 'beaten' }), later, 'nothing comes after the last')
 })
 
-test('Thorn and Kestrel mix freely and leave the starter weapons and abilities alone', () => {
-  for (const set of ['thorn', 'kestrel'] as const) {
+test('Thorn, Kestrel and Rook mix freely and leave the starter weapons and abilities alone', () => {
+  for (const set of ['thorn', 'kestrel', 'rook'] as const) {
     const p = having(piecesOf(set), 1)
     const { look, arms } = equipped(p)
     assert.deepEqual(arms, FIRST_ARMS)
@@ -247,8 +247,8 @@ test('Thorn and Kestrel mix freely and leave the starter weapons and abilities a
     for (const slot of SLOTS) assert.equal(look[slot], slot === 'cloak' ? 'bare' : set)
   }
   const full = everything(3)
-  const mixed = apply(full, { type: 'show', items: ['helm/kestrel', 'chest/thorn'] })
-  assert.equal(equipped(mixed).look.helm, 'kestrel')
+  const mixed = apply(full, { type: 'show', items: ['helm/rook', 'chest/thorn'] })
+  assert.equal(equipped(mixed).look.helm, 'rook')
   assert.equal(equipped(mixed).look.chest, 'thorn')
   assert.deepEqual(equipped(mixed).strength, equipped(full).strength)
 })
