@@ -24,24 +24,25 @@ export const STILL = {
   broken: 0,
 }
 export type Stance = typeof STILL
-const KEYS = Object.keys(STILL) as (keyof Stance)[]
-export type Beat = [at: number, pose: Stance, ease?: (k: number) => number]
+/** What every boss can do in a pose, whatever it is shaped like: turn its head after a hero, nod it, roll over, and dim. The rest is its own look's to name. */
+export type Posed = { look: number; nod: number; roll: number; heat: number }
+export type Beat<P extends Posed = Stance> = [at: number, pose: P, ease?: (k: number) => number]
 
-export const pose = (base: Stance, over: Partial<Stance>): Stance => ({ ...base, ...over })
+export const pose = <P extends Posed>(base: P, over: Partial<P>): P => ({ ...base, ...over })
 
 /** Poses at fixed times, in seconds. */
-export function playTrack(track: Beat[], t: number, out: Stance) {
+export function playTrack<P extends Posed>(track: Beat<P>[], t: number, out: P) {
   let i = 1
   while (i < track.length - 1 && t > track[i][0]) i++
   const [from, a] = track[i - 1]
   const [to, b, ease = smooth] = track[i]
   const k = ease(clamp01((t - from) / (to - from || 1)))
-  for (const n of KEYS) out[n] = mix(a[n], b[n], k)
+  for (const n in out) (out as Record<string, number>)[n] = mix((a as Record<string, number>)[n], (b as Record<string, number>)[n], k)
 }
 
 export type Joints<N extends string> = Record<N, THREE.Group>
 export type Walk = { time: number; cycle: number; amount: number }
-export type Look<N extends string = string> = {
+export type Look<N extends string = string, P extends Posed = Stance> = {
   name: string
   size: number
   /** Every joint. Limbs run along +Z, as the hero's do, so `forge` builds them hanging down. */
@@ -51,17 +52,17 @@ export type Look<N extends string = string> = {
   finish?: Partial<Record<Ink, Finish>>
   build(j: Joints<N>, p: Paint): void
   /** Puts the joints where a pose says. */
-  solve(p: Stance, j: Joints<N>): void
-  rest: Stance
+  solve(p: P, j: Joints<N>): void
+  rest: P
   /** How it stands in its second stage. */
-  rage?: Stance
+  rage?: P
   /** Ground covered by one full cycle of steps. */
   stride: number
-  walk(p: Stance, w: Walk): void
+  walk(p: P, w: Walk): void
   /** The attacks it has poses for, in seconds from the start of each. Without one it only stands. */
-  attacks: Partial<Record<AttackId, Beat[]>>
+  attacks: Partial<Record<AttackId, Beat<P>[]>>
   /** How it goes down, in seconds from the last blow. */
-  fall: Beat[]
+  fall: Beat<P>[]
 }
 
 /** On its knees, then down, for a look that has no fall of its own yet. */
@@ -72,15 +73,15 @@ export const slump = (rest: Stance): Beat[] => [
 ]
 
 /** One boss in one skinned mesh, painted with the armour's own materials. */
-export class Figure {
+export class Figure<P extends Posed = Stance> {
   readonly mesh: THREE.SkinnedMesh
   readonly root = new THREE.Group()
   private joints: Joints<string>
-  readonly now: Stance
+  readonly now: P
   /** Its own row of the hero's material, so it needs no shader of its own. 4 marks its pixels, for the outline in `pipeline.ts`. */
   readonly lights = newLit(4)
 
-  constructor(readonly look: Look) {
+  constructor(readonly look: Look<string, P>) {
     this.now = { ...look.rest }
     this.lights.uSeam.value.set(look.colors.glow)
     this.joints = Object.fromEntries(look.joints.map((n) => [n, new THREE.Group()]))

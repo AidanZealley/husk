@@ -286,23 +286,21 @@ function door(kit: Kit, f: Face, exit: number) {
  */
 function stag(kit: Kit, f: Face, group: number) {
   kit.part = 'stag'
+  hill(kit, f)
+  lies(kit, f, group)
+}
+/** The hill it lies in, with the light that falls on it. */
+function hill(kit: Kit, f: Face) {
   const r = kit.random
-  /** It was drawn lying free, from its skull at 0 to its muzzle at 4. */
-  const [size, sunk] = [1.1, 0.5]
-  const b = (u: number, y: number, n: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], layer: 'stone' | 'round' = 'stone') => on(kit, layer, f, u * size, (y - sunk) * size, n * size, w * size, h * size, d * size, color, turn)
-  const [worn, wall, dark, black, horn] = ['#506675', '#3b4e5b', '#25333d', '#0a1214', '#c6bf9a']
-  /** Along its brow and nose, where it is worn bright. */
-  const ridge = '#93a5a6'
-
   // The hill, lower toward the hall, with everything that grows on it.
   for (let u = -4.5; u <= 4.5; u++) for (let n = -2.5; n < 0; n++) {
-    const h = 0.8 - n * 0.55 + r() * 0.5
+    // Heaped over its back, and open in front, where its chest and forelegs come out.
+    const h = Math.abs(u) > 2 ? 0.8 - n * 0.55 + r() * 0.5 : n < -1 ? 1.5 - n * 0.35 + r() * 0.4 : 0.3 + r() * 0.2
     on(kit, 'wall', f, u * CELL, h / 2, n * CELL, CELL, h, CELL, r() < 0.5 ? ROCK.wall : ROCK.plate)
     const [x, z] = spot(f, u * CELL, (n - 0.15) * CELL)
-    if (Math.abs(u) > 1 && r() < 0.5) bush(kit, x, h + 0.1, z, 1.2 + r() * 0.8, 0.9 + r() * 0.4, r() < 0.5 ? LEAF.dark : LEAF.deep)
+    if ((Math.abs(u) > 2 || n < -1) && r() < 0.6) bush(kit, x, h + 0.1, z, 1.2 + r() * 0.8, 0.9 + r() * 0.4, r() < 0.5 ? LEAF.dark : LEAF.deep)
   }
-  // Where it came to rest, and what lies to the side of it that it would hide.
-  on(kit, 'wall', f, 0, 0.16, 1.5 * CELL, 2 * CELL, 0.32, 3 * CELL, ROCK.plate)
+  // What lies to the side of its head, that it would hide.
   const side = f.out === 'x' ? 1 : -1
   for (let u = -2.5; u <= 2.5; u++) for (let n = 0.5; n < 3; n++) {
     const [x, z] = spot(f, u * CELL, n * CELL)
@@ -317,7 +315,21 @@ function stag(kit: Kit, f: Face, group: number) {
     kit.put('wall', x, 0.75, z, 0.9, 1.5, 0.9, ROCK.worn)
     kit.fire({ x, y: 1.55, z, size: 0.8, color: SAP, power: 20 })
   }
+  const [x, z] = spot(f, -side * 2.6, 6)
+  kit.fire({ x, y: 3.2, z, size: 0, color: SUN, power: 11, great: true })
+  for (const [u, n, wide] of [[-4.4, 1, 3], [1, 2.4, 3.4], [5, 1, 2.6]]) { const [p, q] = spot(f, u, n); kit.shaft({ x: p, z: q, w: wide, h: 14, power: 0.8 }) }
+}
+/** The stag itself, in kit pieces. */
+function lies(kit: Kit, f: Face, group: number) {
+  /** It was drawn lying free, from its skull at 0 to its muzzle at 4. */
+  const [size, sunk] = [1.1, 0.5]
+  const b = (u: number, y: number, n: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], layer: 'stone' | 'round' = 'stone') => on(kit, layer, f, u * size, (y - sunk) * size, n * size, w * size, h * size, d * size, color, turn)
+  const [worn, wall, dark, black, horn] = ['#506675', '#3b4e5b', '#25333d', '#0a1214', '#c6bf9a']
+  /** Along its brow and nose, where it is worn bright. */
+  const ridge = '#93a5a6'
 
+  // Where it came to rest.
+  on(kit, 'wall', f, 0, 0.16, 1.5 * CELL, 2 * CELL, 0.32, 3 * CELL, ROCK.plate)
   // Neck and shoulders, half buried.
   b(0, 2, -2, 3.6, 3, 3.6, dark, [Math.PI / 2, 0, 0], 'round')
   for (const n of [-3, -2, -1.1]) b(0, 2, n, 4, 0.3, 4, wall, [Math.PI / 2, 0, 0], 'round')
@@ -351,9 +363,6 @@ function stag(kit: Kit, f: Face, group: number) {
   for (const [u, y, n, w] of [[-0.5, 3.55, -0.3, 1.5], [0.7, 3.5, 0.1, 1.1], [0.55, 2.6, 1.7, 0.9]]) { const [x, z] = spot(f, u * size, n * size); bush(kit, x, (y - sunk) * size, z, w, 0.4, LEAF.mid) }
   // Roots over its neck and past its jaw.
   for (const [s, n] of [[-1, -0.9], [1, -1.6]]) bend(kit, 'round', f, [[s * 2.8, 1.4, n - 0.6], [s * 1.6, 3.2, n - 0.2], [s * 0.2, 3.9, n], [-s * 1.4, 3.1, n + 0.2], [-s * 2.4, 1.2, n]], 0.46, 0.2, BARK.worn)
-  const [x, z] = spot(f, -side * 2.6, 6)
-  kit.fire({ x, y: 3.2, z, size: 0, color: SUN, power: 11, great: true })
-  for (const [u, n, wide] of [[-4.4, 1, 3], [1, 2.4, 3.4], [5, 1, 2.6]]) { const [p, q] = spot(f, u, n); kit.shaft({ x: p, z: q, w: wide, h: 14, power: 0.8 }) }
 }
 
 // ---------------------------------------------------------------- the kinds

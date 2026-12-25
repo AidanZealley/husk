@@ -131,12 +131,13 @@ export class Crowd {
     // Both are one unit in size and scaled to the numbers the simulation uses to land the hit.
     this.zones = warnings(new THREE.CircleGeometry(1, 40), `float p=vI.x, rise=vI.y, arc=vI.z; float r=length(vP.xz), a=abs(atan(vP.x,vP.z));
       if(rise>.0){ if(r>.32||r<.25*rise) discard; gl_FragColor=vec4(col*1.6,.8); return; }
-      if(r>1.||a>arc) discard;
+      float hole=max(0.,-rise);
+      if(r>1.||a>arc||r<hole) discard;
       // What lies there and goes on hurting keeps its edge, and lets the floor and whoever stands on it show through what is inside.
       if(p>1.5){ bool edge=r>1.-max(.05,2.*fwidth(r)); float n=vn(vP.xz*4.5+vI.x)*.65+vn(vP.xz*11.)*.35;
         gl_FragColor=edge?vec4(col*1.9,.95):vec4(col*.5,.14+.3*smoothstep(.46,.6,n)+.24*smoothstep(.7,1.,r)); return; }
-      bool rim=r>1.-max(.045,1.5*fwidth(r)) || (arc<3. && (arc-a)*r<.03);
-      gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.66:.24));`)
+      float px=max(.045,1.5*fwidth(r)); bool rim=r>1.-px || (hole>0.&&r<hole+px) || (arc<3. && (arc-a)*r<.03);
+      gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<mix(hole,1.,p)?.66:.24));`)
     this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x, x=abs(vUv.x*2.-1.), along=1.-vUv.y;
       // A charge fills its lane like any other danger area, with arrows running ahead of it. A line of aim only narrows.
       if(vI.y>.5){ float edge=max(.05,2.*fwidth(vUv.x)); bool rim=x>1.-edge||along>1.-edge*.25;
