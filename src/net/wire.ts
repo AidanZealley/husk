@@ -23,6 +23,8 @@ export type Kit = { look: Look; arms: Arms }
 export type Press = [tick: number, input: Input]
 
 export type Say = {
+  /** Later messages have a higher number, whatever order they arrive in. Milliseconds of the sender's own clock will do. */
+  n: number
   /** The sender is leaving, and this is the last that will be heard of them. */
   bye: boolean
   build: string
@@ -45,6 +47,8 @@ export type World = {
   made: number
   tick: number
   run: Truth
+  /** Whether nothing more will happen in this dive. */
+  over: boolean
   dive: Dive
   tune: Tune
   /** The ids of everything found on this dive. */
@@ -114,7 +118,7 @@ const foeAction = kinds<FoeAction>({
   dying: shape({ t: time }),
   daze: shape({ t: time, time }),
 })
-const kind: Read<FoeKind> = key(FOES)
+const kind: Read<FoeKind> = one('doorkeeper', ...(Object.keys(FOES) as (keyof typeof FOES)[]))
 const foe = shape<Foe>({
   ...at, id: whole, group: nth, kind, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), full: amount, flash: time, held: time, quarry: seat, wait: time, phase: far,
   action: foeAction, elite: may(one(true)), stage: may(one(1, 2)), holds: may(list(whole, 9)), heat: may(shape({ at: share, rises: flag })),
@@ -191,9 +195,9 @@ const kit = shape<Kit>({
   arms: shape<Arms>({ weapon: key(ARSENAL.weapon), gun: key(ARSENAL.gun) }),
 })
 const world = shape<World>({
-  made: tick, tick, run: truth, dive, tune, taken: list(name, 300), inputs: pair(input, input), events: list(pair(tick, event), 4000), early: nil(shape({ tick, by: whole })),
+  made: tick, tick, run: truth, over: flag, dive, tune, taken: list(name, 300), inputs: pair(input, input), events: list(pair(tick, event), 4000), early: nil(shape({ tick, by: whole })),
 })
-export const readSay = shape<Say>({ bye: flag, build: name, here: flag, kit, equip: loadout, strength, heard: int(-1, 1e9), presses: list(pair(tick, input), PRESSES), world: nil(world) })
+export const readSay = shape<Say>({ n: num(0, 1e15), bye: flag, build: name, here: flag, kit, equip: loadout, strength, heard: int(-1, 1e9), presses: list(pair(tick, input), PRESSES), world: nil(world) })
 
 /** The truth as a run to go on from, or nothing if it is not one of this area. */
 export function revive({ left, ...rest }: Truth, area: Area): Run {

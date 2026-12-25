@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { atBoss, begin, enter, findsOf, placeOf } from '../src/sim/dive.ts'
+import { makeBot } from '../src/sim/bot.ts'
+import { type Input, isOver, join, type Run } from '../src/sim/run.ts'
+import { step } from '../src/sim/step.ts'
+import { AHEAD, QUIET, Session } from '../src/net/session.ts'
+import { pack, packNow, PRESSES, readSay, revive, type Say, sent, truthOf, unpack, type World } from '../src/net/wire.ts'
+import { equip, lead, type Line, otherwise, Page, playerOf, TUNE, two } from './two.ts'
+
+const GOOD: Line = { trip: 60, jitter: 5, loss: 0 }
+const BAD: Line = { trip: 150, jitter: 40, loss: 0.05 }
+/** Hard to fall in, so that a test about something else is not about falling. */
+const SAFE = { ...TUNE, enemyDamage: 0 }
+const quiet = (line: Line, more = {}) => two(line, { tune: SAFE, ...more })
+const gap = (a: Run, b: Run, i: number) => Math.hypot(a.heroes[i].x - b.heroes[i].x, a.heroes[i].z - b.heroes[i].z)
+const still: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 9 }, attack: false, shoot: false, dash: false }
+/** Everyone stops, and the last of what is on its way arrives. */
+function settle({ a, b, world }: ReturnType<typeof two>) {
+  a.play = b.play = () => still
+  world.run(2)
+}
+
+test('online: both pages end with the same run, over a slow line that loses messages and a browser that rounds otherwise', () => {
+  for (const [line, seed] of [[GOOD, 5], [BAD, 77]] as const) {
+    const pair = quiet(line, { seed, foreign: true })
+    pair.world.run(25)
+    settle(pair)
+    const { a, b } = pair
+    assert.equal(a.net.run!.kills, b.net.run!.kills)
+    assert.deepEqual(a.net.run!.foes.map((f) => f.id).slice(0, 50), b.net.run!.foes.map((f) => f.id).slice(0, 50))
+    for (const i of [0, 1]) assert.ok(gap(a.net.run!, b.net.run!, i) < 0.1, `hero ${i} is ${gap(a.net.run!, b.net.run!, i)} m apart`)
+  }
+})
+
+test('online: rounding alone drives two copies apart, which is why the truth is sent', () => {
+  const dive = begin('delve', 77, SAFE)
+  const runs = [0, 1].map((n) => {
+    const run = join(enter(dive, SAFE, equip), SAFE, equip)
+    const [p, q] = [makeBot(3, 0.8), playerOf(1, 3)]
+    for (let i = 0; i < 120 * 60 && !run.left; i++) otherwise(n === 1, () => step(run, [p(run), q(run)], SAFE))
+    return run
+  })
+  assert.notDeepEqual(runs[0].heroes, runs[1].heroes)
+})
+
+test('online: a dash is seen at once, and in the truth at the same step', () => {
+  const { a, b, world } = quiet({ trip: 150, jitter: 10, loss: 0 })
+  a.play = () => still
+  b.play = () => still
+  world.run(3)
+  let press = true
+  b.play = () => { const dash = press; press = false; return { ...still, move: { x: 1, z: 0 }, dash } }
+  const started: Record<number, number> = {}
+  world.after = (p) => { const { action } = p.net.run!.heroes[1]; if (action.kind === 'dash') started[p.seat] ??= world.now - action.t * 1000 }
+  const pressed = world.now
+  world.run(1)
+  assert.ok(started[1] - pressed < 25, `on the friend's screen after ${started[1] - pressed} ms`)
+  assert.ok(started[0] - pressed > 60 && started[0] - pressed < 160, `on the leader's after ${started[0] - pressed} ms`)
+})
+
+test('online: a press that comes too late still counts', () => {
+  const { a, b, world } = quiet(GOOD)
+  a.play = b.play = () => still
+  world.run(2)
+  let press = true
+  b.play = () => { const dash = press; press = false; return { ...still, dash } }
+  // Every message is held up for half a second, just as it is pressed.
+  world.line = { trip: 1000, jitter: 0, loss: 0 }
+  world.run(1.5)
+  assert.ok(a.events.some((e) => e.type === 'dash' && e.hero === 1))
+})
+
+test('online: the friend stops soon after the last truth, and the leader never waits', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.run(3)
+  world.line.cut = true
+  const [before, theirs] = [a.net.run!.time, b.net.run!.time]
+  world.run(2)
+  assert.ok(a.net.run!.time - before > 1.9)
+  assert.ok(b.net.run!.time - theirs <= AHEAD / 120)
+})
+
+test('online: when the line breaks each plays on with a bot, and the leader\'s run counts when it mends', () => {
+  const pair = quiet(GOOD, { foreign: true })
+  const { a, b, world } = pair
+  world.run(4)
+  world.line.cut = true
+  world.run(QUIET / 1000 + 6)
+  assert.equal(a.net.where(world.now), 'gone')
+  assert.ok(b.net.leads(world.now))
+  const alone = b.net.run!.time
+  assert.ok(alone > 8, 'the friend plays on')
+  world.line.cut = false
+  world.run(3)
+  assert.ok(!b.net.leads(world.now))
+  settle(pair)
+  assert.ok(gap(a.net.run!, b.net.run!, 0) < 0.1 && gap(a.net.run!, b.net.run!, 1) < 0.1)
+})
+
+test('online: whoever made the link can load the page again and has the dive back', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.run(5)
+  const { time } = a.net.run!
+  world.pages[0] = null
+  world.run(QUIET / 1000 + 3)
+  assert.ok(b.net.run!.time > time + 2)
+  const back = new Page(0, playerOf(0, 1), SAFE)
+  back.next = world.now
+  world.pages[0] = back
+  world.run(2)
+  assert.ok(back.net.run!.time > time + 4)
+  assert.ok(back.net.leads(world.now) && !b.net.leads(world.now))
+})
+
+test('online: the friend can come late, load the page again, and leave', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.pages[1] = null
+  world.run(5)
+  assert.ok(a.net.run!.time > 4.5, 'the bot fights meanwhile')
+  for (const page of [b, new Page(1, playerOf(1, 2), SAFE)]) {
+    page.next = world.now
+    world.pages[1] = page
+    world.run(2)
+    assert.equal(page.net.run?.time.toFixed(0), a.net.run!.time.toFixed(0))
+  }
+  const last = world.pages[1]!
+  world.send(last, last.net.bye(last.me, world.now + 1))
+  world.pages[1] = null
+  world.run(0.3)
+  assert.equal(a.net.where(world.now), 'gone')
+})
+
+test('online: a bot plays for whoever is busy, and nothing moves while both are', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.run(2)
+  b.here = false
+  const from = { ...a.net.run!.heroes[1] }
+  world.run(6)
+  assert.equal(a.net.where(world.now), 'busy')
+  assert.ok(Math.hypot(a.net.run!.heroes[1].x - from.x, a.net.run!.heroes[1].z - from.z) > 1)
+  a.here = false
+  world.run(0.5)
+  const { time } = a.net.run!
+  world.run(3)
+  assert.equal(a.net.run!.time, time)
+  assert.ok(Math.abs(b.net.run!.time - time) < 0.01, 'the friend sees it stand still too')
+})
+
+test('online: what happens is shown once', () => {
+  for (const line of [GOOD, BAD]) {
+    const { a, b, world } = quiet(line, { seed: 77, foreign: true })
+    world.run(30)
+    const count = (p: Page, type: string) => p.events.filter((e) => e.type === type).length
+    assert.ok(count(a, 'kill') > 5)
+    for (const type of ['kill', 'find', 'drop', 'clear', 'wake']) assert.ok(Math.abs(count(a, type) - count(b, type)) <= Math.max(1, count(a, type) * 0.04), `${type}: ${count(a, type)} and ${count(b, type)}`)
+    const kills = b.events.flatMap((e) => (e.type === 'kill' ? [e.id] : []))
+    assert.ok(kills.length === new Set(kills).size)
+    // Swings by the friend's own hand never have to be put right.
+    const swings = (p: Page) => p.events.filter((e) => e.type === 'swing' && e.hero === 1).length
+    assert.ok(Math.abs(swings(a) - swings(b)) <= Math.max(2, swings(a) * 0.05), `${swings(a)} and ${swings(b)} swings`)
+  }
+})
+
+test('online: two play a whole dive, through every area, and both have been given the same finds', () => {
+  const { a, b, world } = quiet(BAD, { seed: 9, foreign: true, tune: { ...SAFE, damage: 4, boltDamage: 4, crowd: 0.4 } })
+  world.run(900, () => b.net.over(world.now))
+  assert.ok(a.net.run!.left && b.net.over(world.now), 'both know it is over')
+  assert.ok(a.net.taken.length > 3)
+  assert.deepEqual(a.net.taken, b.net.taken)
+  const dealt = Object.values(findsOf(a.net.dive!)).flat().map((f) => f.id)
+  for (const id of b.net.taken) assert.ok(dealt.includes(id))
+})
+
+test('online: it is over for both when they fall', () => {
+  const { a, b, world } = two(BAD, { tune: { ...TUNE, enemyDamage: 12, lives: 1 } })
+  world.run(120, () => a.net.over(world.now))
+  world.run(2)
+  assert.ok(isOver(a.net.run!) && b.net.over(world.now) && isOver(b.net.run!))
+  // The next dive takes the friend along.
+  lead(a, begin('delve', 6, TUNE))
+  world.run(1)
+  assert.equal(b.net.run!.seed, a.net.run!.seed)
+})
+
+// ------------------------------------------------------------------ what is sent
+
+/** Messages out of a real fight. */
+function messages() {
+  const { a, b, world } = two(GOOD, { seed: 5 })
+  const said: Say[] = []
+  const send = world.send.bind(world)
+  world.send = (p, say) => { said.push(say); send(p, say) }
+  world.run(20)
+  return said
+}
+
+test('wire: nothing is lost on the way, and a run goes on from it as it would have', async () => {
+  const said = messages()
+  for (const say of said.filter((_, i) => i % 40 === 0)) {
+    assert.deepEqual(await unpack(await pack(say)), readSay(sent(say)))
+    assert.deepEqual(await unpack(packNow(say)), readSay(sent(say)))
+  }
+  const { world } = said.findLast((s) => s.world)!
+  const area = placeOf(world!.dive)
+  const run = revive(world!.run, area)
+  assert.deepEqual(truthOf(run), world!.run)
+  step(run, world!.inputs, world!.tune)
+})
+
+test('wire: every run and event the game makes can be read', () => {
+  // Bosses and dungeons too, which the fights above never reach.
+  for (const dive of [begin('rooms', 1, SAFE), atBoss('zone', 2, SAFE), atBoss('delve', 3, SAFE)]) {
+    const { seed } = dive
+    const run = join(enter(dive, SAFE, equip), SAFE, equip)
+    const [p, q] = [makeBot(seed, 0.9), playerOf(1, seed)]
+    const events: World['events'] = []
+    for (let i = 0; i < 120 * 40 && !run.left; i++) {
+      step(run, [p(run), q(run)], SAFE)
+      for (const e of run.events) events.push([i, e])
+      if (i % 500 && !run.left) continue
+      const say = sent({ ...readSay(sent(messages.sample!)), world: { ...messages.sample!.world!, dive, run: truthOf(run), events: events.splice(0) } })
+      assert.deepEqual(readSay(say), say)
+    }
+  }
+})
+messages.sample = messages().findLast((s) => s.world?.run.foes.length)
+
+test('wire: anything that is not as it should be is refused', async () => {
+  const good = readSay(sent(messages.sample!))
+  const breaks: [string, (s: any) => void][] = [
+    ['a number that is text', (s) => { s.world.tick = '5' }],
+    ['a place off the map', (s) => { s.world.run.heroes[0].x = 1e9 }],
+    ['no number', (s) => { s.world.run.foes[0].x = null }],
+    ['an enemy nobody knows', (s) => { s.world.run.foes[0].kind = 'dragon' }],
+    ['a name every object has', (s) => { s.world.run.foes[0].kind = 'constructor' }],
+    ['a set nobody knows', (s) => { s.kit.look.helm = '__proto__' }],
+    ['gear that is too good', (s) => { s.strength.weapon = 1e6 }],
+    ['too many presses', (s) => { s.presses = Array(PRESSES + 1).fill([1, s.world.inputs[0]]) }],
+    ['too many enemies', (s) => { s.world.run.foes = Array(5000).fill(s.world.run.foes[0]) }],
+    ['a third hero', (s) => { s.world.run.heroes.push(s.world.run.heroes[0], s.world.run.heroes[0]) }],
+    ['a slider off its end', (s) => { s.world.tune.crowd = 1e9 }],
+    ['an event without its hero', (s) => { s.world.events = [[1, { type: 'swing', x: 0, z: 0 }]] }],
+    ['something missing', (s) => { delete s.world.run.orbs }],
+  ]
+  for (const [what, spoil] of breaks) {
+    const say = structuredClone(good)
+    spoil(say)
+    assert.equal(await unpack(packNow(say)), null, what)
+  }
+  assert.ok(await unpack(packNow(good)))
+  assert.ok(!('extra' in (await unpack(packNow({ ...good, extra: 1 } as Say)))!))
+  for (const bytes of [new Uint8Array(), new Uint8Array([1, 2, 3]), new Uint8Array(100_000), new TextEncoder().encode('\0{"n":1')]) assert.equal(await unpack(bytes), null)
+  // A small message that unpacks to a very large one.
+  const bomb = await new Response(new Blob([new Uint8Array(20_000_000)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()
+  assert.ok(bomb.byteLength < 64_000)
+  assert.equal(await unpack(new Uint8Array([1, ...new Uint8Array(bomb)])), null)
+})
+
+test('online: a run of another area, or from another build, is not joined', () => {
+  const say = messages.sample!
+  assert.throws(() => new Session(1, 'x').join(say.world!, placeOf(begin('rooms', 1, TUNE))))
+  const other = new Session(1, 'y')
+  other.hear(say, 0)
+  assert.equal(other.calls(1), null)
+})

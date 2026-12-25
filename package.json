@@ -16,6 +16,7 @@
     "stall": "flock /tmp/husk-browser.lock node tools/stall.mjs",
     "pace": "node tools/pace.mjs",
     "survive": "node tools/survive.mjs",
+    "lag": "node tools/lag.mjs",
     "income": "node tools/income.mjs",
     "dungeon": "flock /tmp/husk-browser.lock node tools/dungeon.mjs",
     "layouts": "node tools/layouts.mjs",
