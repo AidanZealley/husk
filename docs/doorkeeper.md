@@ -128,8 +128,8 @@ From `pnpm pace 32 boss`, all with nobody standing up again. A bot is about 1.9 
 | Everything at temper 1 | 0% | 0% | 53% | 100% | 1:44 | 3 |
 | Everything at temper 5 | 3% | 41% | 100% | 100% | 1:20 | 2 |
 | Heavy sword and piercing gun, temper 1 | 0% | 28% | 84% | 100% | 1:22 | 2 |
-| Everyday sword and mortar, temper 1 | 0% | 0% | 50% | 100% | 2:04 | 3 |
-| In the rooms, temper 1 | 0% | 3% | 38% | 97% | 1:46 | 3 |
-| Two heroes, temper 1, twice the health | | 69% | 84% | 100% | 1:52 | 10 between them |
+| Everyday sword and mortar, temper 1 | 0% | 0% | 47% | 100% | 2:01 | 3 |
+| In the rooms, temper 1 | 0% | 0% | 38% | 100% | 1:47 | 3 |
+| Two heroes, temper 1, twice the health | | 66% | 81% | 100% | 1:50 | 10 between them |
 
 It is stuck for about a seventh of the fight, and that is where a third of the harm is done. The second stage begins about two thirds of the way through.
