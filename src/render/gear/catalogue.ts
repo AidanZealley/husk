@@ -61,6 +61,7 @@ export const CATALOGUE = {
   null: earlier('Null', 'Smooth black ceramic with violet light in the seams.'),
   vesper: earlier('Vesper', 'A moth knight in dusty wings.'),
   fathom: earlier('Fathom', 'A deep-sea diver with a lure.'),
+  thorn: earlier('Thorn', 'Blackened plate with silver edges and a single horn on the left shoulder.'),
   warden: earlier('Warden', 'A plain knight in pale steel.'),
   courier: earlier('Courier', 'A light messenger with a long scarf.'),
   pilgrim: earlier('Pilgrim', 'A robed wanderer with a lantern.'),
