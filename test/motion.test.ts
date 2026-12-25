@@ -11,17 +11,16 @@ const KNIGHTS = [
   { set: 'drake', weapon: 'hookfang', gun: 'firedrake' },
   { set: 'wyrm', weapon: 'oathbreaker', gun: 'spur' },
 ]
-/** A, and B with the blade each way at rest, alone and with an enemy near. */
-const WAYS: Pick<Case, 'way' | 'low' | 'near'>[] = [{ way: 'a' }, ...([15, 25, 35] as const).flatMap((low) => [0, 1].map((near) => ({ way: 'b' as const, low, near })))]
-const EVERY: Case[] = WAYS.flatMap((how) => KNIGHTS.map((k) => ({ ...how, ...k })))
-const named = ({ way, low, near, weapon }: Case) => `${way}${low ?? ''}${near ? ' on guard' : ''} ${weapon}`
+/** Alone, and with an enemy near. */
+const EVERY: Case[] = [0, 1].flatMap((near) => KNIGHTS.map((k) => ({ near, ...k })))
+const named = ({ near, weapon }: Case) => `${weapon}${near ? ' on guard' : ''}`
 const GOING: Record<string, Act[]> = {
   'start and stop': [[1, { move: NORTH }], [1, {}]],
   'a tap': [[.1, { move: NORTH }], [.6, {}]],
   'a turn and back': [[.6, { move: NORTH }], [.5, { move: EAST }], [.5, { move: NORTH }]],
   'right about': [[.6, { move: NORTH }], [.8, { move: SOUTH }]],
 }
-/** What knocks them about. A keeps its old way of taking these. */
+/** What knocks them about. */
 const JOLTS: Record<string, Act[]> = {
   'a dash from a run': [[.5, { move: NORTH }], [.05, { move: NORTH, dash: true }], [.8, { move: NORTH }]],
   'a dash from rest': [[.2, {}], [.05, { move: NORTH, dash: true }], [.8, {}]],
@@ -48,7 +47,7 @@ const [KEEPS, STEADY] = [40, 15]
 const [THROWN, SNAP] = [125, 60]
 
 test('setting off, stopping, turning, dashing and being hurt never turn the blade over in the hand', () => {
-  for (const who of EVERY) for (const [name, acts] of Object.entries(who.way === 'b' ? { ...GOING, ...JOLTS } : GOING)) {
+  for (const who of EVERY) for (const [name, acts] of Object.entries({ ...GOING, ...JOLTS })) {
     const frames = play(who, acts)
     assert.ok(range(frames) <= KEEPS, `${named(who)}, ${name}: ${range(frames).toFixed(0)} degrees in all`)
     assert.ok(jump(frames) <= STEADY, `${named(who)}, ${name}: ${jump(frames).toFixed(0)} degrees in a frame`)
@@ -70,7 +69,7 @@ test('a blow out of a run keeps to what a wrist can do, and the blade comes back
 test('the heavy sword is in what it strikes at the first instant that hurts, and never slips out of the left hand', () => {
   const ahead = 2.4
   for (const set of ['leather', 'wyrm']) {
-    const frames = play({ way: 'b', set, weapon: 'houndstooth' }, [[.2, {}], [2.6, { attack: true }]])
+    const frames = play({ set, weapon: 'houndstooth' }, [[.2, {}], [2.6, { attack: true }]])
     WEAPONS.heavy.swings.forEach(({ active: [from] }, n) => {
       const f = frames.find((o) => o.blow?.n === n && o.blow.t >= from)!
       const [x, z] = [f.tip.x - f.hand.x, f.tip.z - f.hand.z]
@@ -85,13 +84,13 @@ test('the heavy sword is in what it strikes at the first instant that hurts, and
 })
 
 test('a shot out of a blow does not throw the weapon home', () => {
-  for (const low of [15, 25, 35] as const) for (const weapon of ['worn', 'houndstooth']) {
-    const frames = play({ way: 'b', low, weapon }, [[.2, {}], [.05, { attack: true }], [.62, {}], [.8, { shoot: true }]])
+  for (const weapon of ['worn', 'houndstooth']) {
+    const frames = play({ weapon }, [[.2, {}], [.05, { attack: true }], [.62, {}], [.8, { shoot: true }]])
     const from = frames.findIndex((f) => f.act === 'shoot')
     assert.ok(from > 0, 'they shoot')
     const way = (f: Frame) => f.tip.clone().sub(f.hand)
     const turned = frames.slice(from).map((f, i) => way(f).angleTo(way(frames[from + i - 1])) * 57.3)
-    assert.ok(Math.max(...turned) < 25, `${weapon} at ${low}: the blade turns ${Math.max(...turned).toFixed(0)} degrees in a frame`)
+    assert.ok(Math.max(...turned) < 25, `${weapon}: the blade turns ${Math.max(...turned).toFixed(0)} degrees in a frame`)
   }
 })
 
@@ -124,7 +123,7 @@ const HANDLED: Record<string, Act[]> = {
   'a wound, then a shot': [[.2, {}], [.6, { hurt: true }], [.5, { shoot: true }], [.1, { hurt: true }], [.5, { move: EAST }]],
 }
 test('a gun is the right way up in every hand, and never leaves it but for the hip', () => {
-  for (const who of [...KNIGHTS.map((k) => ({ way: 'now' as const, ...k })), ...EVERY]) for (const [name, acts] of Object.entries(HANDLED)) for (const { t, gun } of play(who, acts)) {
+  for (const who of EVERY) for (const [name, acts] of Object.entries(HANDLED)) for (const { t, gun } of play(who, acts)) {
     const label = `${named(who)}, ${name} at ${t.toFixed(2)}`
     assert.ok(gun.top.y > -.02, `${label}: its top faces down, ${gun.top.y.toFixed(2)}`)
     if (gun.way.y < -.95 && !gun.holstered) assert.ok(gun.top.dot(gun.ahead) > .5, `${label}: points at the floor with its top turned away`)
@@ -135,7 +134,7 @@ test('a gun is the right way up in every hand, and never leaves it but for the h
 
 /** Cuts, gathers on the move until it is full and lets go. */
 const HELD: Act[] = [[.3, { move: NORTH }], [1 / 120, { move: NORTH, attack: true, hold: true }], [1.6, { move: EAST, hold: true, aim: NORTH }], [2, {}]]
-const SIGNED: Case[] = (['now', 'b'] as const).flatMap((way) => KNIGHTS.flatMap((k) => (Object.keys(SIGNATURES) as SignatureId[]).map((signature) => ({ way, ...k, signature }))))
+const SIGNED: Case[] = KNIGHTS.flatMap((k) => (Object.keys(SIGNATURES) as SignatureId[]).map((signature) => ({ ...k, signature })))
 
 test('every signature is one a wrist can do, with any sword, and gathering never slides a foot', () => {
   for (const who of SIGNED) {
@@ -151,7 +150,6 @@ test('every signature is one a wrist can do, with any sword, and gathering never
     assert.ok(most.by <= SNAP, `${label}: ${most.by.toFixed(0)} degrees in a frame in ${most.f.act} at ${most.f.held?.toFixed(2)}`)
     // The left hand holds on to the great sword from when it has got there.
     if (who.weapon === 'houndstooth') for (const f of mine) if ((f.act === 'charge' && f.held! > .3) || (f.act === 'signature')) assert.ok(f.slip < .12, `${label}: the left hand is ${f.slip.toFixed(2)} off the hilt in ${f.act} at ${f.held!.toFixed(2)}`)
-    if (who.way === 'now') continue
     const waits = mine.filter((f) => f.act === 'charge')
     const moved = waits.slice(1).flatMap((f, i) => f.feet.flatMap((foot, n) => (foot.down && waits[i].feet[n].down ? [Math.hypot(foot.ball.x - waits[i].feet[n].ball.x, foot.ball.z - waits[i].feet[n].ball.z) * 60] : [])))
     assert.ok(moved.reduce((a, b) => a + b, 0) / moved.length < .15, `${label}: slides at ${(moved.reduce((a, b) => a + b, 0) / moved.length).toFixed(2)}`)
@@ -160,7 +158,7 @@ test('every signature is one a wrist can do, with any sword, and gathering never
 })
 
 test('Upheaval drives the great sword into the floor as the first stone comes up', () => {
-  const frames = play({ way: 'b', set: 'hound', weapon: 'houndstooth' }, HELD)
+  const frames = play({ set: 'hound', weapon: 'houndstooth' }, HELD)
   const f = frames.find((o) => o.act === 'signature' && o.held! >= SIGNATURES.upheaval.at)!
   assert.ok(f.tip.y < .1 && f.tip.y > -1.1, `its point is ${f.tip.y.toFixed(2)} off the floor`)
 })

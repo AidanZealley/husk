@@ -6,7 +6,7 @@ import { ARSENAL, barrelOf, type Case, Flights, play, wield } from './hero.ts'
 
 const NORTH = { x: 0, z: 1 }
 const GUNS = Object.keys(ARSENAL.gun) as (keyof typeof ARSENAL.gun)[]
-const armed = (gun: string, more: Partial<Case> = {}): Case => ({ way: 'b', gun, ...more })
+const armed = (gun: string, more: Partial<Case> = {}): Case => ({ gun, ...more })
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
 
 test('the end of the barrel is at the end of each gun', () => {
@@ -27,8 +27,8 @@ test('the end of the barrel is at the end of each gun', () => {
 })
 
 test('a shot is first seen at the end of the barrel, and is on its true path well before it is far off', () => {
-  for (const gun of GUNS) for (const way of ['now', 'a', 'b'] as const) for (const acts of [[[.8, { shoot: true }]], [[.4, { move: NORTH }], [.8, { shoot: true, move: { x: 1, z: 0 }, aim: NORTH }]]] as Parameters<typeof play>[1][]) {
-    const frames = play({ way, gun }, acts)
+  for (const gun of GUNS) for (const acts of [[[.8, { shoot: true }]], [[.4, { move: NORTH }], [.8, { shoot: true, move: { x: 1, z: 0 }, aim: NORTH }]]] as Parameters<typeof play>[1][]) {
+    const frames = play({ gun }, acts)
     const first = frames.findIndex((f) => f.shots.fired.length)
     const { shots, barrel } = frames[first]
     assert.ok(shots.flights[0].at.distanceTo(barrel) < 1e-6, `${gun}: starts ${shots.flights[0].at.distanceTo(barrel).toFixed(2)} away`)

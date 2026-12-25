@@ -15,19 +15,14 @@ import { Shine } from './shine'
 import { SHOWS } from './signatures/moves'
 import { CASTS } from './spells/moves'
 import { exalted, GATHER, type Lit, newLit, SETTLED, temper, TEMPER } from './temper'
-import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
 import { type Act, AIM, beatAt, type Channel, CHANNELS, HILT, isArms, isGunArm, liftAt, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt, type Trail } from './swings'
 import { HASTE, type Legs, type Place, STEP, Stride } from './stride'
-import type { Way } from './strides'
 import type { Threat } from './threat'
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 const SCALE = 1.16
-const STRIDE = 3.63
-const PLANTED = .34
-const KNEE = v(0, 0.25, 1)
 const ACROSS = v(1, 0, 0)
 const P = v()
 const TURN = new THREE.Quaternion()
@@ -127,14 +122,9 @@ export class HeroView {
   /** How far a turn has left the blade behind. */
   private drag = 0
   private sample: Pose = { ...REST }
-  private phase = 0
   /** Whether a foot came down as they ran, when they were last posed. */
   trod = false
   private heading = 0
-  private bank = 0
-  private speed = 0
-  /** How hard the hero is speeding up (1) or braking (-1). */
-  private rush = 0
   /** How far the left hand is from where it should be holding on, for tools/poses.mjs. */
   slip = 0
   private ghostWait = 0
@@ -322,7 +312,7 @@ export class HeroView {
   }
 
   /** Standing ready at this moment: between at ease and on guard, with the weight wherever it has got to. */
-  private stand({ calm, tense, shift, beat, reach, breath, spare }: Ready, threat: Threat, hero: Hero, t: number, dt: number) {
+  private stand({ calm, tense, shift, beat, reach, breath }: Ready, threat: Threat, hero: Hero, t: number, dt: number) {
     const busy = USES_OTHER.has(hero.action.kind)
     this.tense = mix(this.tense, threat.near, 1 - Math.exp(-dt * 3.5))
     const off = threat.at && !busy ? wrap(Math.atan2(threat.at.x - hero.x, threat.at.z - hero.z) - hero.facing) : 0
@@ -337,7 +327,6 @@ export class HeroView {
     out.twist += this.gaze * .3
     out.hipYaw += this.gaze * .15
     out.az += this.gaze * .4
-    if (busy && spare) for (const c of CHANNELS) if (isArms(c)) out[c] = spare[c] ?? REST[c]
     return out
   }
 
@@ -345,8 +334,7 @@ export class HeroView {
   pose(hero: Hero, t: number, dt: number, reachTo: number, threat = SAFE, gone = false) {
     const act = hero.action
     const { weapon } = hero.loadout
-    const set = motionOf()
-    const stance = (set?.stances ?? STANCES)[weapon]
+    const stance = STANCES[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
     const other = USES_OTHER.has(act.kind)
     const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'charge' || other ? clamp01(speed / 6) : 0
@@ -355,14 +343,8 @@ export class HeroView {
     const c = Math.cos(hero.facing)
     const side = speed > 0.1 ? (hero.vx * c - hero.vz * s) / speed : 0
     const ahead = speed > 0.1 ? (hero.vx * s + hero.vz * c) / speed : 1
-    const was = this.phase
-    this.phase = (this.phase + (speed * dt) / (STRIDE * this.size.f.leg * this.size.scale)) % 1
     const turned = Math.atan2(Math.sin(hero.facing - this.heading), Math.cos(hero.facing - this.heading))
     this.heading = hero.facing
-    if (dt > 0) this.bank = mix(this.bank, THREE.MathUtils.clamp((turned / dt) * 0.035, -0.4, 0.4) * run, 1 - Math.exp(-dt * 10))
-
-    if (dt > 0) this.rush = mix(this.rush, THREE.MathUtils.clamp((speed - this.speed) / dt / 45, -1, 1), 1 - Math.exp(-dt * 22))
-    this.speed = speed
 
     const still = 1 - run
     const free = act.kind === 'free' || other
@@ -371,8 +353,7 @@ export class HeroView {
     // Blows are built on the plain way of standing, so they look the same whatever the hero was doing.
     const idle: Partial<Pose> = ready && free ? ready : stance.idle
     const want: Pose = { ...REST }
-    const carry = (other && stance.ready?.spare) || stance.carry
-    const going = set ? { ...carry, hipY: this.stride.tall, spread: .088 } : stance.run
+    const going: Partial<Pose> = { ...stance.carry, hipY: this.stride.tall, spread: .088 }
     for (const c of CHANNELS) want[c] = mix(idle[c] ?? REST[c], going[c] ?? REST[c], run)
     const { bearing } = this.body
     for (const c in bearing) want[c as Channel] += bearing[c as Channel]!
@@ -396,7 +377,6 @@ export class HeroView {
     want.az += still * drift * .009 * stance.sway
     want.el += still * breath * .003 * stance.sway
     want.offY += still * breath * .004
-    if (!set) this.oldRun(want, stance, run, ahead, side)
 
     // Every other action says for itself what the arms do.
     if (!free) Object.assign(want, SLACK)
@@ -475,21 +455,19 @@ export class HeroView {
     const kArms = 1 - Math.exp(-dt * arms)
     const kGun = gunArm ? 1 - Math.exp(-dt * gunArm) : kArms
     for (const c of CHANNELS) p[c] = mix(p[c], want[c], isGunArm(c) ? kGun : isArms(c) ? kArms : k)
-    if (set) {
-      const leaping = blow && liftAt(blow.move, blow.active, blow.t) > 0
-      // Free, the legs walk by themselves. In a cut they step to where it puts them, and in the air they simply go with the body.
-      const legs = free || act.kind === 'charge' ? 'walk' : blow && !leaping ? blow.legs : 'pose'
-      // A foot takes a moment to get there, so it goes where the cut is about to need it.
-      const feet = this.sample
-      Object.assign(feet, { step: p.step, spread: p.spread })
-      if (blow && legs === 'step') strike(blow.move, blow.active, Math.min(1, blow.t + STEP / HASTE / blow.time), feet, FEET)
-      this.walk(hero, set.stride, legs, feet, turned, stance.swing, dt)
-      this.solve(hero, this.shown, run, ahead, side, stance.point, this.stride, dt)
-    } else this.solve(hero, p, run, ahead, side, stance.point)
+    const leaping = blow && liftAt(blow.move, blow.active, blow.t) > 0
+    // Free, the legs walk by themselves. In a cut they step to where it puts them, and in the air they simply go with the body.
+    const legs = free || act.kind === 'charge' ? 'walk' : blow && !leaping ? blow.legs : 'pose'
+    // A foot takes a moment to get there, so it goes where the cut is about to need it.
+    const feet = this.sample
+    Object.assign(feet, { step: p.step, spread: p.spread })
+    if (blow && legs === 'step') strike(blow.move, blow.active, Math.min(1, blow.t + STEP / HASTE / blow.time), feet, FEET)
+    this.walk(hero, legs, feet, turned, stance.swing, dt)
+    this.solve(hero, run, stance.point, dt)
     // Shuffling on the spot is too soft to hear.
-    this.trod = speed > 1.5 && (set ? this.stride.landed : act.kind === 'free' && Math.floor(this.phase * 2) !== Math.floor(was * 2))
+    this.trod = speed > 1.5 && this.stride.landed
     const m = this.motion
-    Object.assign(m, { t, dt, run, stride: set ? this.stride.phase : this.phase, ahead: (ahead * speed) / 6, side: (side * speed) / 6 })
+    Object.assign(m, { t, dt, run, stride: this.stride.phase, ahead: (ahead * speed) / 6, side: (side * speed) / 6 })
     this.drives.forEach((drive, i) => drive(this.movers[i], m))
     if (blow && !this.drawTrail(blow)) trail = 0
 
@@ -524,26 +502,8 @@ export class HeroView {
   /** The latest streak of light that has begun, or the first. */
   private streak = ({ trails, active, t }: Blow) => trails.findLast(({ from }) => t >= timeAt(from, active)) ?? trails[0]
 
-  /** The run there was, as waves on top of the pose. Goes once Aidan has picked another way to move. */
-  private oldRun(want: Pose, { run: going, sway }: Stance, run: number, ahead: number, side: number) {
-    const c1 = this.phase * Math.PI * 2
-    // Lowest as a foot takes the weight, highest between steps.
-    const beat = -Math.cos((this.phase - 0.17) * Math.PI * 4)
-    want.hipY += run * beat * .055
-    want.hipX += Math.sin(c1) * 0.03 * run
-    want.hipYaw -= Math.cos(c1) * 0.24 * run
-    want.lean += run * (beat * 0.05 * ahead + (going.lean ?? 0) * (ahead - 1)) + this.rush * 0.34
-    want.roll += Math.sin(c1) * 0.06 * run - run * side * 0.22 - this.bank
-    want.twist += Math.cos(c1) * 0.5 * run * sway
-    want.step -= this.rush * 0.3
-    want.az += Math.cos(c1) * 0.14 * run * sway
-    want.el -= beat * 0.09 * run * sway
-    want.offZ -= Math.cos(c1) * 0.42 * run
-    want.offY -= Math.cos(c1) * 0.14 * run
-  }
-
   /** Puts the stride on top of the pose. */
-  private walk(hero: Hero, way: Way, legs: Legs, { step, spread }: Pose, turned: number, swing: number, dt: number) {
+  private walk(hero: Hero, legs: Legs, { step, spread }: Pose, turned: number, swing: number, dt: number) {
     const { pose_: p, shown: q, stride, size: { f, thigh, shin } } = this
     const scale = this.root.scale.x
     const air = Math.max(0, p.hipY - 1.045) * f.leg
@@ -552,7 +512,7 @@ export class HeroView {
       const yaw = sign * .145
       return { x: sign * spread * this.body.broad * f.knee + Math.sin(yaw) * BALL * f.foot, y: air * .85, z: sign * step * .95 * f.leg + Math.cos(yaw) * BALL * f.foot, yaw, heel: heel + air * .7 }
     }
-    stride.update(hero, way, { yaw: hero.facing + p.turn, scale, leg: (thigh + shin) * scale, apart: .075 * this.body.broad * f.knee * scale, places: [place(1), place(-1)] }, legs, dt)
+    stride.update(hero, { yaw: hero.facing + p.turn, scale, leg: (thigh + shin) * scale, apart: .075 * this.body.broad * f.knee * scale, places: [place(1), place(-1)] }, legs, dt)
     const { body: b, thrown } = stride
     // While aiming, the legs keep running and the shoulders hold still.
     const loose = 1 - .65 * p.draw
@@ -612,7 +572,9 @@ export class HeroView {
     }
   }
 
-  private solve(hero: Hero, p: Pose, run: number, ahead: number, side: number, point?: number, stride?: Stride, dt = 0) {
+  /** Puts every joint where the pose and the stride say. */
+  private solve(hero: Hero, run: number, point: number | undefined, dt: number) {
+    const { shown: p, stride } = this
     const L = this.joints
     const { broad } = this.body
     const m = this.size
@@ -623,7 +585,7 @@ export class HeroView {
     this.joints.hips.position.set(p.hipX, m.hips(p.hipY), p.hipZ)
     this.joints.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5 + p.tilt, 'YXZ')
     this.joints.hips.updateMatrix()
-    if (stride) this.sink(stride, dt)
+    this.sink(stride, dt)
     this.joints.chest.position.set(0, m.chest, 0).applyMatrix4(this.joints.hips.matrix)
     this.joints.chest.rotation.set(p.lean, p.hipYaw + p.twist, p.roll, 'YXZ')
     this.joints.chest.updateMatrix()
@@ -632,25 +594,7 @@ export class HeroView {
     this.joints.head.rotation.set(p.lean * 0.45 + p.nod, (p.hipYaw + p.twist) * 0.25 + p.look, p.roll * 0.3, 'YXZ')
     this.skirt.forEach((f, i) => { f.rotation.x = -(0.12 + run * [0.25, 0.3, 0.3, 0.75][i] + Math.abs(p.step) * 0.5) })
 
-    if (stride) this.legs(stride)
-    // Feet: planted for a third of the cycle, moving back exactly as fast as the ground, then swung through.
-    else for (const [i, foot, thigh, shin] of [[0, L.footL, L.thighL, L.shinL], [1, L.footR, L.thighR, L.shinR]] as const) {
-      const sign = i ? -1 : 1
-      const u = (this.phase + i * 0.5) % 1
-      const down = u < PLANTED
-      const k = down ? u / PLANTED : (u - PLANTED) / (1 - PLANTED)
-      const step = STRIDE * f.leg * m.scale * PLANTED / this.root.scale.x
-      const travel = (down ? .5 - k : smooth(k) - .5 - .14 * Math.sin(Math.PI * 2 * k)) * step * run
-      // The heel kicks up behind first, then the knee drives through.
-      const lift = down ? 0 : Math.sin(Math.PI * k ** 0.7) * 0.39 * f.leg * run
-      const air = Math.max(0, p.hipY - 1.045) * f.leg
-      const heel = Math.max(0, p.heel * sign) * (1 - run)
-      const at = v(sign * p.spread * broad * f.knee + travel * side, m.ankle + lift + air * 0.85 + Math.sin(heel) * .13 * f.foot, travel * ahead + sign * p.step * 0.95 * f.leg * (1 - run * 0.6))
-      const hip = v(sign * 0.098 * broad * f.hip, -0.02, 0).applyMatrix4(this.joints.hips.matrix)
-      const end = reach(thigh, shin, hip, at, m.thigh, m.shin, KNEE, .001)
-      foot.position.set(end.x, end.y - m.ankle, end.z)
-      foot.rotation.set((down ? 0 : (1.25 - k * 1.7) * run + air * 0.7) + heel, sign * .145 * (1 - run), 0)
-    }
+    this.legs(stride)
 
     const { gun, hand, chest } = L
     // The weapon leads and the arms follow it, so every swing is a clean arc.
@@ -662,8 +606,8 @@ export class HeroView {
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
     // A sword held low rests its point on the floor, however short the hero is.
-    const floor = stride && (hero.action.kind === 'swing' || hero.action.kind === 'signature') ? -BITE : .012
-    if ((stride || hero.action.kind === 'free') && point && origin.y + point * blade.y < floor) {
+    const floor = hero.action.kind === 'swing' || hero.action.kind === 'signature' ? -BITE : .012
+    if (point && origin.y + point * blade.y < floor) {
       const el = -Math.asin(Math.min(1, (origin.y - floor) / point))
       blade.copy(dir(p.az, el))
     }
@@ -673,11 +617,9 @@ export class HeroView {
     const both = p.both * (1 - p.draw)
     const grip = origin.addScaledVector(blade, p.left)
     const free = v(p.offX * f.wide, L.hips.position.y + (p.offY - 0.94) * f.arm, p.offZ * f.arm)
-    if (stride) {
-      const { handX, handY, handZ } = stride.body
-      const arm = m.upper + m.fore
-      free.lerp(P.set(0.224 * broad * f.wide + handX * arm, 0.46 * f.torso + handY * arm, handZ * arm).applyMatrix4(chest.matrix), stride.weight * (1 - p.draw))
-    }
+    const { handX, handY, handZ } = stride.body
+    const arm = m.upper + m.fore
+    free.lerp(P.set(0.224 * broad * f.wide + handX * arm, 0.46 * f.torso + handY * arm, handZ * arm).applyMatrix4(chest.matrix), stride.weight * (1 - p.draw))
     free.lerp(grip, both)
     const left = reach(L.upperL, L.foreL, v(0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), free, m.upper, m.fore, v(.23, -.56, -.94))
     this.slip = both > 0.99 ? left.distanceTo(free) : 0

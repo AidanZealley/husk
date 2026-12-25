@@ -151,7 +151,7 @@ export type Signature = Through | Drag | Front
 
 /**
  * What a weapon does when it is held back and let go. The class does not decide which: the catalogue names one for each weapon.
- * How each moves is in `render/motions.ts` and how it looks is in `render/signatures.ts`.
+ * How each moves is in `render/signatures/moves.ts` and how it looks is in `view.ts` beside it.
  */
 export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
 export const SIGNATURES = {

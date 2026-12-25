@@ -1,6 +1,6 @@
 // Reads an animation clip into the numbers the hero is posed with, so that nothing of the clip itself is in the game.
 // Usage: node tools/clip.mjs <file.glb> <clip> stride [share of the stride each foot is on the floor], for a `Gait` in `src/render/strides.ts`
-//        node tools/clip.mjs <file.glb> <clip> poses <seconds> ..., for key poses in `src/render/motions.ts`
+//        node tools/clip.mjs <file.glb> <clip> poses <seconds> ..., for key poses in `src/render/swings.ts`
 // Made for the CC0 "Universal Animation Library" 1 and 2 by Quaternius:
 // https://opengameart.org/content/universal-animation-library and https://opengameart.org/content/universal-animation-library-2
 import { readFileSync } from 'node:fs'

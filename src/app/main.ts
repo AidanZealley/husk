@@ -4,7 +4,6 @@ import { equipped, everything, type Find, gainOf, having, isHaul, newProfile, ty
 import { madeFor, readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
-import { motion } from '../render/motions'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
@@ -41,7 +40,6 @@ import { type Mode, UI } from './ui'
 
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
-Object.assign(motion, { way: settings.motion, low: settings.low })
 exalted.way = settings.exalted
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
@@ -399,7 +397,6 @@ const ui: UI = new UI(settings, {
     saveSettings(settings)
     // Another grade has another dungeon.
     foresee()
-    Object.assign(motion, { way: settings.motion, low: settings.low })
     exalted.way = settings.exalted
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
@@ -428,7 +425,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, motion: settings.motion, low: settings.low, exalted: settings.exalted, bag: profile().bag.length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, bag: profile().bag.length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'), () => settings.tune)
 const trade = new Trade(record, () => cheer('bought'))

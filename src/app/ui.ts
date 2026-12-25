@@ -9,7 +9,6 @@ import type { DiveId } from '../sim/places'
 import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
-import { type Low, LOWS, type MotionWay } from '../render/motions'
 import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
 import { costOf } from '../sim/weapons'
@@ -52,8 +51,6 @@ export class UI {
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
-    this.choice<MotionWay>('#motion', [['now', 'Now'], ['a', 'A'], ['b', 'B']], () => settings.motion, (v) => { settings.motion = v })
-    this.choice<Low>('#low', LOWS.map((n) => [n, `${n}°`]), () => settings.low, (v) => { settings.low = v })
     this.choice<Settings['signature']>('#signature', [['own', "The weapon's own"], ...(Object.keys(SIGNATURES) as SignatureId[]).map((id) => [id, SIGNATURES[id].name] as const)], () => settings.signature, (v) => { settings.signature = v })
     this.choice<Settings['off']>('#off', [['own', 'Your own gun'], ...(Object.keys(SPELLS) as SpellId[]).map((id) => [id, SPELLS[id].name] as const)], () => settings.off, (v) => { settings.off = v })
     this.choice<SpellLevel>('#level', SPELL_LEVELS.map((n) => [n, String(n)]), () => settings.level, (v) => { settings.level = v })

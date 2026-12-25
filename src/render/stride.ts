@@ -1,7 +1,7 @@
 import { wrap } from '../sim/math'
 import type { Hero } from '../sim/run'
 import { clamp01, mix, smooth, span } from './rig'
-import type { Gait, Way } from './strides'
+import { GAITS } from './strides'
 
 /**
  * Carries the hero's body over their feet. It owns where in a stride they are, where each foot is, and how far the body is thrown
@@ -54,6 +54,7 @@ const LEFT_BEHIND = 0.45
 const [STIFF, DAMP, THROW] = [13, 0.62, 0.85]
 /** How much of a lean goes round with the hero when they turn. */
 const TURNS_WITH = 0.7
+const { walk, run } = GAITS
 const HALVES = ['hipY', 'lean', 'hipX', 'hipYaw', 'tilt', 'chestYaw', 'chestRoll'] as const
 const HANDS = ['handX', 'handY', 'handZ'] as const
 
@@ -105,7 +106,7 @@ export class Stride {
     this.feet = [foot(), foot()]
   }
 
-  update(hero: Hero, way: Way, g: Ground, legs: Legs, dt: number) {
+  update(hero: Hero, g: Ground, legs: Legs, dt: number) {
     this.landed = false
     const speed = Math.hypot(hero.vx, hero.vz)
     const homes = g.places.map((p) => this.out(p, g)) as [Out, Out]
@@ -123,11 +124,11 @@ export class Stride {
     const { tilt } = this
     Object.assign(tilt, { x: tilt.x * c + tilt.z * s, z: tilt.z * c - tilt.x * s, vx: tilt.vx * c + tilt.vz * s, vz: tilt.vz * c - tilt.vx * s })
     this.at = { x: hero.x, z: hero.z, facing: hero.facing }
-    if (dt > 0) this.move(hero, way, g, legs, speed, homes, dt)
+    if (dt > 0) this.move(hero, g, legs, speed, homes, dt)
     this.feet.forEach((f, i) => this.into(this.places[i], f, hero, g))
   }
 
-  private move(hero: Hero, way: Way, g: Ground, rule: Legs, speed: number, homes: [Out, Out], dt: number) {
+  private move(hero: Hero, g: Ground, rule: Legs, speed: number, homes: [Out, Out], dt: number) {
     const { feet, was, dir } = this
     const own = rule === 'walk'
     const braking = (was.speed - speed) / dt > 8
@@ -147,8 +148,8 @@ export class Stride {
     this.way = mix(this.way, speed < 0.5 || !own ? 0 : backward ? wrap(off + Math.PI) : Math.max(-1.6, Math.min(1.6, off)), settle)
     const legs = facing + this.way
     this.weight = mix(this.weight, own ? span(speed, 0.3, 1.6) : 0, 1 - Math.exp(-dt * (own ? 18 : 30)))
-    this.tall = mix(way.walk.tall, way.run.tall, fast)
-    this.throw(hero, mix(way.walk.into, way.run.into, fast) * span(speed, 0, 1.5) * (own ? (backward ? 0.25 : strafing ? 0.55 : 1) : 0), dt)
+    this.tall = mix(walk.tall, run.tall, fast)
+    this.throw(hero, mix(walk.into, run.into, fast) * span(speed, 0, 1.5) * (own ? (backward ? 0.25 : strafing ? 0.55 : 1) : 0), dt)
 
     const doing = rule !== 'walk' ? (rule === 'pose' ? 'pose' : 'stand') : speed > (this.doing === 'run' ? (braking ? 2 : 0.5) : 0.6) && (this.doing === 'run' || !braking) ? 'run' : 'stand'
     const changed = doing !== this.doing
@@ -166,7 +167,7 @@ export class Stride {
 
     /** Where the swing takes a foot, from the hero. Landing and leaving, it is moving back exactly as fast as the floor. */
     const swing = (i: 0 | 1, k: number): Out => {
-      const read = (key: 'ahead' | 'lift' | 'heelOff', at: number) => mix(along(way.walk[key], at), along(way.run[key], at), fast)
+      const read = (key: 'ahead' | 'lift' | 'heelOff', at: number) => mix(along(walk[key], at), along(run[key], at), fast)
       const b = this.back
       const reach = mix(REACH, 1 - REACH, b)
       const s = sweep * (reach - 1 + mix(read('ahead', k), 1 - read('ahead', 1 - k), b))
@@ -214,10 +215,10 @@ export class Stride {
           this.follow(f, path, 1 - smooth(span(k, f.since, 1)), 0)
         }
         const on = mix(k, 1 - k, this.back)
-        f.heel = mix(f.heel, down ? mix(along(way.walk.heelOn, on), along(way.run.heelOn, on), fast) : swing(i, k).heel, quick)
+        f.heel = mix(f.heel, down ? mix(along(walk.heelOn, on), along(run.heelOn, on), fast) : swing(i, k).heel, quick)
       }
     })
-    this.read(way, fast, dt)
+    this.read(fast, dt)
     Object.assign(was, { x: hero.vx, z: hero.vz, speed })
   }
   /** Sets off from standing. Whichever foot is further ahead pushes, and the other goes through. */
@@ -272,7 +273,7 @@ export class Stride {
     thrown.bend = Math.min(0.5, Math.hypot(tilt.x - dir.x * into, tilt.z - dir.z * into))
   }
 
-  private read({ walk, run }: Way, fast: number, dt: number) {
+  private read(fast: number, dt: number) {
     const { body, phase, weight, fix, skipped } = this
     const both = (key: (typeof HALVES)[number] | (typeof HANDS)[number], at: number, again: 1 | -1) =>
       (fast < 1 ? round(walk[key], at, again) * (1 - fast) : 0) + (fast > 0 ? round(run[key], at, again) * fast : 0)

@@ -11,7 +11,6 @@ import { OPEN } from './open.ts'
 const server = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } })
 const load = <T>(path: string) => server.ssrLoadModule(path) as Promise<T>
 const { HeroView } = await load<typeof import('../src/render/hero.ts')>('/src/render/hero.ts')
-const { motion } = await load<typeof import('../src/render/motions.ts')>('/src/render/motions.ts')
 const { classesOf } = await load<typeof import('../src/render/arms/catalogue.ts')>('/src/render/arms/catalogue.ts')
 const { Flights } = await load<typeof import('../src/render/flights.ts')>('/src/render/flights.ts')
 export const { barrelOf, ARSENAL, wield } = await load<typeof import('../src/render/arms/index.ts')>('/src/render/arms/index.ts')
@@ -25,7 +24,7 @@ await server.close()
 
 export const TUNE = defaultTune()
 export type Act = [seconds: number, input: Partial<Input> & { move?: Vec; /** Struck as it begins. */ hurt?: boolean }]
-export type Case = { way: 'now' | 'a' | 'b'; /** How far down the blade points at rest under B. */ low?: 15 | 25 | 35; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number; /** Another than the weapon's own. */ signature?: SignatureId }
+export type Case = { weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number; /** Another than the weapon's own. */ signature?: SignatureId }
 type V = InstanceType<typeof THREE.Vector3>
 export type Frame = {
   t: number; act: string; /** Which blow, and how far through it. */ blow?: { n: number; t: number }; /** How many seconds into gathering or a signature. */ held?: number; speed: number; hero: Vec & { facing: number }
@@ -37,13 +36,12 @@ export type Frame = {
   gun: { at: V; way: V; top: V; hand: V; ahead: V; holstered: number }
   /** The end of its barrel, the shots as drawn and where they truly are, and the enemy. */
   barrel: V; shots: ReturnType<InstanceType<typeof Flights>['draw']> & { true: Shot[] }; foe?: Vec
-  /** `down` says a foot is standing on the floor, by the hero's own account where they have one. */
+  /** `down` says a foot is standing on the floor, by the hero's own account. */
   feet: { down: boolean; ball: V; ankle: V; knee: V; hip: V }[]
 }
 
 /** Plays what the player does, one act after another, and returns each drawn frame. */
-export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60, foe, signature }: Case, acts: Act[]) {
-  Object.assign(motion, { way, low })
+export function play({ weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60, foe, signature }: Case, acts: Act[]) {
   const arms = { weapon, gun } as Parameters<typeof classesOf>[0]
   const hero = new HeroView(new THREE.Scene())
   hero.wear(outfit(set as Parameters<typeof outfit>[0]).look, arms, heads)
@@ -52,7 +50,7 @@ export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leath
   Object.assign(run.heroes[0], { x: 0, z: 0, facing: 0, hp: 1e6, safe: 0 })
   if (foe !== undefined) run.foes = [{ id: 900, group: 0, kind: 'husk', x: 0, z: foe, vx: 0, vz: 0, facing: Math.PI, hp: 1e6, full: 1e6, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } }]
   const flights = new Flights()
-  const joints = (hero as unknown as { joints: Record<string, InstanceType<typeof THREE.Group>>; root: InstanceType<typeof THREE.Group>; size: { f: { foot: number }; ankle: number; fore: number }; shown: { both: number; draw: number }; pose_: { both: number; draw: number }; stride: { places: { planted?: boolean }[] } })
+  const joints = (hero as unknown as { joints: Record<string, InstanceType<typeof THREE.Group>>; root: InstanceType<typeof THREE.Group>; size: { f: { foot: number }; ankle: number; fore: number }; shown: { both: number; draw: number }; stride: { places: { planted?: boolean }[] } })
   const long = classesOf(arms).weapon === 'heavy' ? 2.15 : 1.9
   const frames: Frame[] = []
   let [t, due] = [0, 0]
@@ -78,10 +76,10 @@ export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leath
         t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, held: h.action.kind === 'charge' || h.action.kind === 'signature' ? h.action.t : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
         wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
         blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
-        gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(way === 'now' ? joints.pose_ : joints.shown) },
+        gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(joints.shown) },
         barrel: hero.barrel(new THREE.Vector3()), shots: { ...shots, true: run.shots.map((s) => ({ ...s })) }, foe: run.foes[0] && { x: run.foes[0].x, z: run.foes[0].z },
         slip: hero.slip, tip, hand, head: at('head'), chest: at('chest'), hips: at('hips'),
-        feet: ['L', 'R'].map((s, i) => ({ down: way === 'now' ? at(`foot${s}`).y < .006 : !!joints.stride.places[i].planted, ball: at(`foot${s}`, 0, 0, .13 * joints.size.f.foot), ankle: at(`foot${s}`, 0, joints.size.ankle, 0), knee: at(`shin${s}`), hip: at(`thigh${s}`) })),
+        feet: ['L', 'R'].map((s, i) => ({ down: !!joints.stride.places[i].planted, ball: at(`foot${s}`, 0, 0, .13 * joints.size.f.foot), ankle: at(`foot${s}`, 0, joints.size.ankle, 0), knee: at(`shin${s}`), hip: at(`thigh${s}`) })),
       })
     }
   return frames.filter((f) => f.t >= 0)
