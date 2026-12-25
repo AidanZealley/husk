@@ -2,14 +2,13 @@ import type { Moment } from '../../render/crowd'
 import type { Area } from '../../sim/area'
 import { isCamp } from '../../sim/camp.ts'
 import type { Vec } from '../../sim/math'
-import type { Blow, FoeKind, Hero, RunEvent } from '../../sim/run'
+import type { Hero, RunEvent } from '../../sim/run'
 
 /** Who is fighting: where they stand, and with what. */
 export type Fighter = Pick<Hero, 'x' | 'z' | 'loadout'>
 /** Everyone who is fighting, in the run's order, and which of them is heard from. That is the player, or whoever they watch once they have fallen. */
 export type Scene = { heroes: Fighter[]; ears: number }
 
-type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number }
 export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
 export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
 /** What the fight is about to say and does not yet, so that its sounds can be made first. Each goes from here once it is in `RunEvent`. */
@@ -20,9 +19,6 @@ export type Coming = Vec &
     /** It is let go, and what comes of it: see `SIGNATURES` in the layered table. `n` is how many cuts open, or which tooth of stone it is. */
     | { type: 'signature'; signature: SignatureId; power: number; hero: number }
     | { type: 'part'; signature: SignatureId; part: Part; n: number; power: number; hero: number }
-    /** A bloat heats up because someone is near, or cools down because they left. `heat` is how far it had got, from 0 to 1. */
-    | { type: 'prime' | 'cool'; id: number; foe: FoeKind; heat?: number }
-    | ({ type: 'ward' | 'resist' } & Struck)
   )
 /** Everything that can be heard. */
 export type Said = RunEvent | Moment | Coming

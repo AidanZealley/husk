@@ -257,8 +257,8 @@ export function notesOf(e: Said, { loadout }: Fighter, floor: Floor): Note[] | n
     case 'ward': return [...struck(armOf(e.blow, loadout), 1.1).slice(0, 1).map((note) => ({ ...note, loud: 0.4 })), { id: 'ward' }]
     case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
     case 'prime': return [{ id: 'prime', from: e.heat, voice: bodyOf(e) }]
-    case 'cool': return [{ id: 'cool', from: 1 - (e.heat ?? 1), voice: bodyOf(e) }]
-    case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e as { id?: number }) }]
+    case 'cool': return [{ id: 'cool', from: 1 - e.heat, voice: bodyOf(e) }]
+    case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
     case 'strike': {
       const { strike } = ATTACKS[attackOf(e)]
       return Array.isArray(strike) ? strike : [{ id: `strike-${attackOf(e)}` }]
