@@ -33,7 +33,7 @@ export const REGIONS: Record<RegionId, Region> = {
   },
   /** Dead machinery that the forest has swallowed. */
   works: {
-    name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
+    name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 1.25, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',
     cast: ['briarling', 'hound', 'boar', 'bear', 'tortoise', 'owl', 'toad', 'wasp', 'doe'],
   },

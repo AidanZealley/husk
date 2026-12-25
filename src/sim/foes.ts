@@ -119,17 +119,17 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   /** Lobs a pod at wherever its hero stands, over anybody's head, and thorns grow there. It never hits whoever keeps moving, but there is less and less floor to move on. */
   owl: { ...ROLES.acolyte, flies: true, rest: 1.9, warn: 'zone', casts: false, leaves: { size: 1.55, flies: 0.75, lasts: 3.6, damage: 11, foes: 0 } },
   /** Dodging the slam is only half of it: roots roll out from there. Through them, or stand in a gap. Whoever stays at its feet has the slam to dash out of first. */
-  bear: { ...ROLES.brute, size: 0.95, windup: 1.05, recover: 1.4, shock: { rings: 1, wait: 2.1, apart: 2.4, speed: 4.4, far: 7.6, gaps: 4, gap: 0.34, damage: 17 } },
+  bear: { ...ROLES.brute, size: 0.95, damage: 36, windup: 1.05, recover: 1.4, shock: { rings: 1, wait: 2.1, apart: 2.4, speed: 4.4, far: 7.6, gaps: 4, gap: 0.34, damage: 17 } },
   /** Whoever steps aside has only seen half of it. It is slower to gather itself after the second. */
-  boar: { ...ROLES.ram, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
+  boar: { ...ROLES.ram, damage: 29, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
   /** Nothing gets through its shell but a heavy blow, which turns it over. It bites wide and hard at whoever stands in front of it, and then its head is out for a while. */
-  tortoise: { ...ROLES.bulwark, hp: 7, speed: 1.9, turn: 2.6, size: 0.75, damage: 22, range: 2.7, hold: 1.9, windup: 0.8, recover: 1.7, reach: 3.2, arc: 0.8, lunge: 0, guard: 4, bare: 1.15 },
+  tortoise: { ...ROLES.bulwark, hp: 7, speed: 1.9, turn: 2.6, size: 0.75, damage: 30, range: 2.7, hold: 1.9, windup: 0.8, recover: 1.7, reach: 3.2, arc: 0.8, lunge: 0, guard: 4, bare: 1.15 },
   /** Bursts smaller than a bloat, and what comes out hangs there and hurts everyone in it, whichever side they are on. */
   toad: { ...ROLES.bloat, damage: 15, reach: 2.7, blast: 3, leaves: { size: 2.7, flies: 0, lasts: 3.4, damage: 10, foes: 1.5 } },
   doe: { ...ROLES.choir },
   /** Circles out of reach in a pack, so that one of them is always behind the hero, and hardly dares to leap at anyone who faces it. A leap runs into stone and mire like any charge. */
   hound: {
-    ...ROLES.husk, hp: 4.5, speed: 5, turn: 9, size: 0.5, damage: 15, range: 6, hold: 4.6, windup: 0.62, strike: 0.36, recover: 1.05, rest: 1.5,
+    ...ROLES.husk, hp: 4.5, speed: 5, turn: 9, size: 0.5, damage: 19, range: 6, hold: 4.6, windup: 0.62, strike: 0.36, recover: 1.05, rest: 1.5,
     warn: 'lane', reach: 0.9, arc: 0.9, lunge: 15.5, locks: 0.6, aims: 8, give: 1.1, stalks: 0.22, cost: 1.5, pack: 3,
   },
 }

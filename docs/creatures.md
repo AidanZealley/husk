@@ -27,11 +27,11 @@ The forest's animals, grown through with the machines that died there. Verdigris
 | Role | Creature | What it does |
 | --- | --- | --- |
 | Crowd | Briarling | A gear with a knot of thorn in it, rolling. Tips over and lashes a long thin whip: step aside, not back |
-| Swarm | Rustwasps | Hang in the air and dive one after another, along a curve |
+| Swarm | Rustwasps | Dive one after another, down through where the hero stands and up again behind them. They fly over bog |
 | Caster | Lantern owl | Lobs a seed pod that leaves thorns where it lands |
 | Heavy | Root bear | Rears up and slams, and roots come up in a ring with gaps |
 | Charger | Stack boar | Charges, and turns once if it hits nothing |
-| Shield | Boiler tortoise | Safe all round but for its head, which comes out to bite |
+| Shield | Boiler tortoise | Covered all round. Its head comes out to bite, and stays out a while. A blow that breaks shields turns it over |
 | Bomb | Spore toad | Hops. Bursts into a cloud that lingers and hurts everyone in it |
-| Protector | Moss doe | Protects through roots in the ground |
+| Protector | Moss doe | Protects through roots in the ground, which close round whoever it is |
 | Hunter, new | Hounds | Circle in a pack, and one leaps when a back is turned |
