@@ -1,9 +1,8 @@
-import type { Moment } from '../../render/crowd'
 import { FOES } from '../../sim/foes.ts'
 import type { AttackId, FoeKind, RunEvent } from '../../sim/run'
 import { WEAPONS } from '../../sim/weapons.ts'
 import type { Kit, Voice } from './layers'
-import type { Mix } from './style'
+import type { Mix, Said } from './style'
 
 /** A sound of combat, said once for every kit. */
 export type Cue = Mix & {
@@ -82,7 +81,7 @@ export const CUES: Record<string, Cue> = {
 export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (foe !== 'doorkeeper' ? foe : attack === 'charge' ? 'ram' : 'brute')
 
 /** Which cues an event sets off, or null if it is not combat's to play. A death is heard on top of the blow that caused it. */
-export function cuesOf(e: RunEvent | Moment): string[] | null {
+export function cuesOf(e: Said): string[] | null {
   switch (e.type) {
     case 'swing': return [`swing-${e.weapon}-${e.n}`]
     // The rush of the swing already crests here.

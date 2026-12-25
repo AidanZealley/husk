@@ -229,6 +229,7 @@ const canStand = () => !!dive && !partner && !isMortal(dive)
 function setMode(next: Mode) {
   mode = next
   controls.release()
+  if (next !== 'playing') sound.rest()
   if (next === 'title' || next === 'dead' || next === 'done') setTimeout(foresee, 300)
   ui.mode(next, run, canStand(), !!partner)
   ui.seed(dive)

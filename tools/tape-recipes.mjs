@@ -1,5 +1,5 @@
 // What each layer of combat is made from. tape.mjs says what the options mean, and what a layer is for is in src/app/combat/layered/table.ts.
-const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2'
+const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3'
 const hit = (n) => `${NEW}/punches/hits/hit${String(n).padStart(2, '0')}.mp3.flac`
 const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
 const rattle = (n) => `${NEW}/bones-rattle/${n}.ogg`
@@ -19,6 +19,9 @@ const fall = (f) => `${OLD}/breaking/bfh1_${f}.ogg`
 const iron = (f) => `${OLD}/metalwood/${f}.ogg`
 const bang = (f) => `${OLD}/bangs/${f}.ogg`
 const blades = (f) => `${NEW}/medieval/${f}.wav`
+/** A singing bowl, a cymbal played with a bow, and two wine glasses rubbed at the rim. The bowl and the glasses are given as the note wanted, in hertz. */
+const BOWL = `${RUNG}/202004.mp3`, bowl = (...hz) => hz.map((f) => f / 318), CYMBAL = `${RUNG}/333063.mp3`
+const GLASS = `${RUNG}/256251.mp3`, glass = (hz) => hz / 1478, THIN = `${RUNG}/338730.mp3`, thin = (hz) => hz / 1667
 const each = (list, make) => list.map(make)
 
 /** The hump that makes a blow sound like wood. Turned down wherever a body is struck. */
@@ -109,6 +112,131 @@ export const RECIPES = {
   ]) },
   'staff-weight': { len: 0.24, takes: each([[14, 0.92], [17, 0.9], [15, 0.88]], ([n, rate]) => [
     [hit(n), { rate, hp: 75, lp: 750, len: 0.24, fade: 0.17, drive: 2.2, cut: [NO_WOOD, [150, 3, 0.8]] }],
+  ]) },
+
+  // ------------------------------------------------------------------ a blow gathered. All of it is in E, like the drone.
+  // A bowl made to sing, an octave up in the time it takes, with a bowed cymbal and the air opening over it.
+  charge: { len: 0.8, drive: 1, takes: each([[9, 0.6, 1.1], [13, 1, 1.2]], ([from, edge, air]) => [
+    [BOWL, { voice: true, from, rate: bowl(165, 330), hp: 100, len: 0.82, grow: 0.05, bend: 1.7, fade: 0.05 }],
+    [BOWL, { voice: true, from: from + 4, rate: bowl(247, 494), hp: 150, len: 0.82, grow: 0, bend: 2, fade: 0.05, db: -5 }],
+    [CYMBAL, { voice: true, from: edge, rate: [0.7, 1.5], hp: 500, lp: 7000, len: 0.82, grow: 0, bend: 1.8, fade: 0.05, db: -4 }],
+    [AIR, { voice: true, from: air, rate: [0.5, 1.6], hp: 500, lp: 8000, len: 0.82, grow: 0, bend: 1.8, fade: 0.05, db: -6 }],
+  ]) },
+  // One clear strike, high over the fight, with a knock under it so that it is felt as well.
+  charged: { len: 0.5, drive: 1.2, takes: each([[5, 4], [6, 5]], ([from, m]) => [
+    [gear('metal-ringing'), { rate: 2637 / 3513, hp: 1200, lp: 12000, len: 0.45, fade: 0.4 }],
+    [THIN, { voice: true, from, rate: thin(1318.5), hp: 600, len: 0.45, fade: 0.42, db: -10 }],
+    [sfx('gong_01'), { rate: 1976 / 1010, hp: 900, lp: 9000, len: 0.35, fade: 0.3, db: -6 }],
+    [metal(m), { rate: 1.5, hp: 3000, lp: 12000, len: 0.06, fade: 0.05, db: -8 }],
+    [hit(16), { rate: 1.1, hp: 110, lp: 900, len: 0.12, fade: 0.09, db: -6, cut: NO_WOOD }],
+  ]) },
+  // The same note and its octaves, held by the one glass that is steady. The bowl beats by itself, about once a second, so it only breathes on top.
+  hum: { len: 3.4, drive: 1, loop: 0.5, takes: [[
+    ...[[330, 1, 0], [165, 3, -4], [659, 5, -11]].map(([hz, from, db]) => [GLASS, { voice: true, from, rate: glass(hz), hp: 80, len: 3.5, fade: 0.01, db }]),
+    [BOWL, { voice: true, from: 10, rate: bowl(330)[0], hp: 100, len: 3.5, fade: 0.01, db: -9 }],
+    [`${RUNG}/511458.mp3`, { voice: true, from: 3, rate: 330 / 336.5, hp: 700, lp: 4000, len: 3.5, fade: 0.01, db: -13 }],
+    [THIN, { voice: true, from: 3, rate: thin(1318.5), hp: 600, len: 3.5, fade: 0.01, db: -20 }],
+  ]] },
+  uncharge: { len: 0.55, drive: 1.1, takes: each([10, 13], (from) => [
+    [BOWL, { voice: true, from, rate: bowl(330, 196), hp: 100, len: 0.5, fade: 0.42 }],
+    [AIR, { voice: true, from: 1.1, rate: [1.2, 0.5], hp: 300, lp: 3500, len: 0.5, fade: 0.4, db: -4 }],
+  ]) },
+
+  // ------------------------------------------------------------------ and let go. The hum is in E, or in B for a heavy sword as Upheaval has, and each of
+  // these begins there. How long they take is in src/sim/weapons.ts
+  // Clean Line. The note is drawn up and out of the way by a blade at a run, a quarter of a second in all.
+  'line-go': { crest: 0.17, len: 0.42, drive: 1.1, takes: each([[29, 1.5, ''], [33, 1.4, '3']], ([a, rate, s]) => [
+    [BOWL, { voice: true, from: 10, rate: bowl(330, 740), hp: 150, len: 0.3, fade: 0.18, db: -5 }],
+    [swish(a), { soft: true, rate: [rate * 1.1, rate * 0.8], hp: 200, fade: 0.16 }],
+    [AIR, { soft: true, from: 1.15, rate: [0.9, 1.6], hp: 600, lp: 8000, len: 0.36, fade: 0.2, db: -2 }],
+    [`${OLD}/rpg/RPG Sound Pack/battle/sword-unsheathe${s}.wav`, { voice: true, rate: [0.9, 1.3], hp: 2200, lp: 11000, len: 0.3, fade: 0.15, grow: 0.3, db: -8 }],
+  ]) },
+  // Everything stands still. A boot on stone, and the thinnest ring, going up.
+  'line-stop': { len: 0.34, drive: 1, takes: each([['L2', 1], ['R1', 0.95]], ([f, rate]) => [
+    [`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-Sand${f}.flac`, { rate: 0.8 * rate, hp: 250, lp: 6000, len: 0.16, fade: 0.1, db: -3 }],
+    [THIN, { voice: true, from: 3, rate: [thin(1976), thin(2637)], hp: 900, len: 0.33, grow: 0.15, fade: 0.03, db: -4 }],
+    [GLASS, { voice: true, from: 2, rate: [glass(988), glass(1318.5)], hp: 500, len: 0.33, grow: 0.1, fade: 0.03, db: -8 }],
+  ]) },
+  // Six cuts inside a tenth of a second, one deep blow under them, and the note of the hum ringing in steel as they fall apart.
+  'line-open': { len: 1.25, drive: 1.9, takes: each([[[4, 6, 3, 2, 5, 4], 5, 1], [[3, 5, 4, 6, 2, 3], 26, 0.96]], ([cuts, low, rate]) => [
+    ...cuts.flatMap((m, i) => [
+      [metal(m), { rate: (1.05 + i * 0.07) * rate, hp: 900, lp: 12000, len: 0.13, fade: 0.1, drive: 1.8, db: -Math.abs(i - 1) * 0.8, ms: [0, 16, 34, 55, 79, 108][i] }],
+      [swish(29 + i), { rate: 2.1 + i * 0.12, hp: 900, lp: 9000, len: 0.09, fade: 0.06, db: -8, ms: [0, 16, 34, 55, 79, 108][i] }],
+    ]),
+    [hit(low), { rate: 0.86, hp: 100, lp: 1600, len: 0.34, fade: 0.25, drive: 3.4, db: -1, cut: [NO_WOOD, [220, 5, 0.8]] }],
+    [splat(4), { rate: 0.7, hp: 150, lp: 5000, len: 0.4, fade: 0.3, db: -7, ms: 60, cut: NO_WOOD }],
+    [gear('metal-ringing'), { rate: 2637 / 3513, hp: 1200, lp: 12000, len: 0.62, fade: 0.55, db: -8, ms: 20 }],
+    [GLASS, { voice: true, from: 4, rate: glass(1318.5), hp: 500, len: 1.15, fade: 1.05, db: -10, ms: 60 }],
+    [BOWL, { voice: true, from: 12, rate: bowl(659)[0], hp: 200, len: 1.15, fade: 1.05, db: -9, ms: 40 }],
+  ]) },
+  // Undertow. The note sinks as the hook goes round, with its chain behind it.
+  'undertow-go': { crest: 0.18, len: 0.42, drive: 1.1, takes: each([[34, 0.95, 1], [37, 0.9, 2]], ([a, rate, c]) => [
+    [BOWL, { voice: true, from: 10, rate: bowl(330, 147), hp: 80, len: 0.4, fade: 0.2, db: -2 }],
+    [swish(a), { soft: true, rate: [rate * 1.1, rate * 0.75], hp: 100, fade: 0.2 }],
+    [rpg(`chain_0${c}`), { rate: 0.9, hp: 900, lp: 8000, len: 0.36, fade: 0.2, db: -7 }],
+  ]) },
+  // The hooks bite, then the whole floor is dragged one way: it swells until the rip cuts it off, 0.46 s later.
+  'undertow-pull': { len: 0.56, drive: 1.5, takes: each([[3, 1.3, 2.4], [5, 1.4, 2.2]], ([m, air, stone]) => [
+    [metal(m), { rate: 0.7, hp: 500, lp: 7000, len: 0.14, fade: 0.11, db: -5 }],
+    [rpg('chain_03'), { rate: 0.8, hp: 700, lp: 8000, len: 0.3, fade: 0.2, db: -7, ms: 30 }],
+    [AIR, { voice: true, from: air, rate: [0.45, 1.5], hp: 120, lp: 5000, len: 0.55, grow: 0.05, bend: 1.8, fade: 0.05, db: 2 }],
+    [`${MORE}/stonedoor/stone_door.ogg`, { voice: true, rate: [stone * 0.6, stone], hp: 180, lp: 6000, len: 0.55, grow: 0.1, bend: 1.5, fade: 0.05, db: -3 }],
+    [CYMBAL, { voice: true, from: 1, rate: [0.5, 1.1], hp: 200, lp: 4000, len: 0.55, grow: 0, bend: 2, fade: 0.05, db: -4 }],
+  ]) },
+  // It breaks: cloth, meat and iron torn across, the weight of a wave under them, and the wash of it running out.
+  'undertow-rip': { len: 1.35, drive: 2.3, takes: each([[4, 6, 5, 1], [5, 3, 26, 0.94]], ([s, m, low, rate]) => [
+    [hit(low), { rate: 0.74 * rate, hp: 90, lp: 1700, len: 0.42, fade: 0.3, drive: 3.8, db: -1, cut: [NO_WOOD, [220, 5, 0.8]] }],
+    [bang('cannon_02'), { rate: 0.8 * rate, hp: 95, lp: 2200, len: 0.55, fade: 0.4, db: -3, cut: [420, -4, 0.8] }],
+    [metal(m), { rate: 0.62 * rate, hp: 500, lp: 8000, len: 0.32, fade: 0.26, drive: 2.4, db: -2 }],
+    ...[0, 45, 95, 150].map((ms, i) => [splat(3 + (s + i) % 6), { rate: 1.25 - i * 0.12, hp: 400, lp: 8000, len: 0.16, fade: 0.1, db: -3 - i, ms, cut: NO_WOOD }]),
+    [swish(38), { rate: [0.9, 0.5], hp: 120, lp: 5000, len: 0.5, fade: 0.35, db: -2, ms: 10 }],
+    [sfx('splash_01'), { rate: [0.62, 0.45], hp: 250, lp: 5000, len: 1, fade: 0.75, db: -7, ms: 120 }],
+    [AIR, { voice: true, from: 1.25, rate: [0.8, 0.35], hp: 150, lp: 3000, len: 1.1, fade: 0.95, db: -8, ms: 150 }],
+  ]) },
+  // Oathwings. The hum climbs an octave, and voices come in on the way.
+  'wings-go': { len: 0.5, drive: 1.1, takes: each([10, 14], (from) => [
+    [BOWL, { voice: true, from, rate: bowl(330, 659), hp: 150, len: 0.42, fade: 0.14 }],
+    [voice('howl'), { voice: true, rate: [0.66, 1.32], hp: 250, lp: 6000, len: 0.42, grow: 0.1, fade: 0.12, db: -4 }],
+    [AIR, { voice: true, from: 0.9, rate: [0.6, 1.5], hp: 400, lp: 7000, len: 0.42, grow: 0.05, fade: 0.12, db: -5 }],
+  ]) },
+  // A chord of gold in E major, struck and sung together, over three beats of something with great wings.
+  'wings-fly': { len: 1.9, drive: 1.6, takes: each([[10, 1], [15, 0.97]], ([from, rate]) => [
+    ...[[659, 0], [831, 1], [988, 2], [1318.5, 3]].flatMap(([hz, i]) => [
+      [sfx('gong_01'), { rate: hz / 1010, hp: 200, lp: 7000, len: 1.3, fade: 1.1, db: -5 - i * 1.5, ms: i * 9 }],
+      [voice('howl'), { voice: true, rate: hz / 500, hp: 250, lp: 6000, len: 0.75, fade: 0.55, db: -8 - i, ms: i * 14 }],
+    ]),
+    [BOWL, { voice: true, from, rate: bowl(330)[0], hp: 100, len: 1.8, fade: 1.6, db: -5 }],
+    [THIN, { voice: true, from: 4, rate: thin(1661), hp: 600, len: 1.7, fade: 1.5, db: -12 }],
+    [sfx('bell_01'), { rate: 1976 / 4709, hp: 700, lp: 9000, len: 1.3, fade: 1.1, db: -9 }],
+    [hit(5), { rate: 0.7 * rate, hp: 65, lp: 1200, len: 0.32, fade: 0.24, drive: 2.6, db: 0, cut: NO_WOOD }],
+    ...[0, 170, 340].flatMap((ms, i) => [
+      [AIR, { from: 1.15, rate: [1.1 * rate, 0.6], hp: 200, lp: 5500, len: 0.2, fade: 0.14, db: -1 - i * 3, ms }],
+      [gear('cloth-heavy'), { rate: 0.6 + i * 0.05, hp: 130, lp: 3000, len: 0.2, fade: 0.13, db: -3 - i * 3, ms, cut: NO_WOOD }],
+    ]),
+  ]) },
+  // Upheaval. The hum is dragged down as the iron goes up, over 0.6 s.
+  'upheaval-go': { len: 0.7, drive: 1.5, takes: each([[0.7, 34], [0.65, 31]], ([rate, a]) => [
+    [BOWL, { voice: true, from: 10, rate: bowl(247, 104), hp: 60, len: 0.62, fade: 0.1 }],
+    [iron('wood_squeak_01'), { voice: true, rate: [0.5, 0.75], hp: 400, lp: 4500, len: 0.4, grow: 0.3, fade: 0.1, db: -9 }],
+    [voice('monster_07'), { voice: true, rate: [rate, rate * 1.35], hp: 90, lp: 2500, len: 0.6, grow: 0.2, fade: 0.06, db: -6 }],
+    [AIR, { voice: true, from: 0.9, rate: [0.4, 1.1], hp: 90, lp: 4000, len: 0.62, grow: 0.02, bend: 2, fade: 0.04, db: 1 }],
+  ]) },
+  // The cleaver goes into the floor and stays there: the deepest blow of all, a crack that runs, and iron still humming in the stone.
+  'upheaval-land': { len: 1.7, drive: 2.5, takes: each([[1, 1], [3, 0.95]], ([b, rate]) => [
+    [`${RUNG}/524312.mp3`, { rate: 1.35 * rate, hp: 75, lp: 3500, len: 0.9, fade: 0.6, drive: 3, db: -4, cut: [240, 5, 0.8] }],
+    [`${OLD}/cannon/cannon.ogg`, { rate: rate, hp: 80, lp: 2200, len: 1.1, fade: 0.8, drive: 3.4, db: -4, cut: [230, 5, 0.8] }],
+    [iron('metal_slam_01'), { rate: 0.62 * rate, hp: 110, lp: 5000, len: 0.8, fade: 0.55, db: 0, cut: NO_WOOD }],
+    [metal(5), { rate: 0.6, hp: 700, lp: 9000, len: 0.25, fade: 0.2, drive: 2, db: -4 }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.62 * rate, hp: 250, lp: 9000, len: 1.2, fade: 0.8, db: -2, ms: 20 }],
+    [`${RUNG}/884959.mp3`, { from: 3.4, rate: 0.7, hp: 150, lp: 6000, len: 1.3, fade: 1.1, db: -9, ms: 60 }],
+    [BOWL, { voice: true, from: 12, rate: bowl(123.5)[0], hp: 60, len: 1.5, fade: 1.3, db: -8 }],
+  ]) },
+  // One tooth: a crack, a slab shoved up through it, and crumbs.
+  'upheaval-tooth': { len: 0.62, drive: 2.1, takes: each([[1, 5, 1.4, 1], [3, 10, 3.6, 0.92], [2, 26, 4.4, 1.06], [1, 14, 5.2, 0.86], [3, 17, 6, 1.1]], ([b, n, from, rate]) => [
+    [fall(`rock_breaking_0${b}`), { rate: rate * (b === 2 ? 0.7 : 0.9), hp: 350, lp: 9000, len: 0.35, fade: 0.25 }],
+    [hit(n), { rate: 0.8 * rate, hp: 105, lp: 1500, len: 0.22, fade: 0.16, drive: 3.4, db: -4, cut: [NO_WOOD, [220, 5, 0.8]] }],
+    [`${RUNG}/884959.mp3`, { from, rate: 0.75 * rate, hp: 200, lp: 7000, len: 0.34, fade: 0.24, db: -1 }],
+    [fall(`rock_falling_0${1 + (n % 8)}`), { rate: 0.9, hp: 500, lp: 9000, len: 0.3, fade: 0.2, db: -10, ms: 190 }],
   ]) },
 
   // ------------------------------------------------------------------ what is struck
@@ -245,6 +373,18 @@ export const RECIPES = {
     [voice(`burble_0${n}`), { voice: true, rate: [rate, rate * 1.9], hp: 200, lp: 6000, len: 1.1, grow: 0.35, fade: 0.05 }],
     [gear('bubble3'), { voice: true, rate: [0.5, 0.95], hp: 200, lp: 4000, len: 1.05, grow: 0.4, fade: 0.05, db: -4 }],
     [`${MORE}/cc0sfx2/sfx100v2_air_01.ogg`, { voice: true, rate: [0.7, 1.6], hp: 1500, lp: 11000, len: 1.1, grow: 0.08, fade: 0.04, db: -5 }],
+  ]) },
+  // Before the fuse: a lid that begins to jump on a pot, faster and faster. Longer than it takes, so that the fuse always cuts it short.
+  prime: { len: 1.25, drive: 1.3, takes: each([[4, 0.6], [16, 0.68]], ([from, rate]) => [
+    [`${RUNG}/493558.mp3`, { voice: true, from: 1.4, rate: [rate, rate * 2.2], hp: 350, lp: 6000, len: 1.3, grow: 0.03, fade: 0.05, db: -5 }],
+    [`${RUNG}/383370.mp3`, { voice: true, from, rate: [0.7, 1.4], hp: 1500, lp: 9000, len: 1.3, grow: 0.1, fade: 0.05, db: -7 }],
+    [voice('burble_02'), { voice: true, rate: [0.4, 0.75], hp: 150, lp: 2500, len: 1.3, grow: 0.3, fade: 0.05, db: -3 }],
+    ...[90, 330, 530, 690, 815, 915, 1000, 1070, 1130, 1185].map((ms, i) => [gear('metal-small2'), { rate: 0.5 + i * 0.03, hp: 900, lp: 8000, len: 0.06, fade: 0.05, db: -15 + i * 1.2, ms }]),
+  ]) },
+  // The steam let out of it.
+  cool: { len: 1.8, drive: 1.1, takes: each([[1, 0.9], [2, 0.8]], ([n, rate]) => [
+    [`${RUNG}/457294.mp3`, { voice: true, rate: [rate, rate * 0.6], hp: 400, lp: 3200, len: 1.8, fade: 1.5 }],
+    [voice(`burble_0${n}`), { voice: true, rate: [0.6, 0.3], hp: 120, lp: 1500, len: 1.5, fade: 1.2, db: -5 }],
   ]) },
   // A chord, sung in and up.
   'warn-choir': { len: 0.73, drive: 1.2, takes: each([[1, 1.189, 1.498], [0.944, 1.189, 1.414]], (chord) => chord.flatMap((k, i) => [
@@ -412,6 +552,17 @@ export const RECIPES = {
   ]] },
 
   // ------------------------------------------------------------------ the rest
+  // A glass note, sung more than struck, each time another of the same five. Rounded at the front, and never high enough to be sharp.
+  ward: { len: 0.36, drive: 1, takes: each([[988, 1], [784, 3], [1175, 5], [880, 7], [659, 9]], ([hz, from]) => [
+    [GLASS, { voice: true, from, rate: glass(hz), hp: 400, len: 0.36, fade: 0.31 }],
+    [THIN, { voice: true, from: 4, rate: thin(hz * 1.5), hp: 600, len: 0.24, fade: 0.21, db: -9 }],
+    [voice('howl'), { voice: true, rate: hz / 500 / (hz > 800 ? 2 : 1), hp: 300, lp: 3500, len: 0.3, fade: 0.25, db: -5 }],
+    [fall('glass_hit_01'), { rate: 0.8, hp: 1800, lp: 6000, len: 0.05, fade: 0.04, db: -11 }],
+  ]) },
+  // Something thick, that does not give.
+  resist: { len: 0.18, drive: 1.6, takes: each([[5, 0.72], [26, 0.75], [10, 0.7]], ([n, rate]) => [
+    [hit(n), { rate, hp: 70, lp: 420, len: 0.18, fade: 0.13, cut: NO_WOOD }],
+  ]) },
   // Steel on steel: bright, ringing, and no body behind it.
   shield: { len: 0.5, takes: each([['Axe Norse Sword Blade on Blade', 0, 0.9], ['Axe Norse Sword Blade on Blade', 2, 0.82], ['Mace Norse Sword Blade', 3.55, 0.78], ['Sabre Norse Sword Blade on Blade', 12.35, 0.75]], ([f, from, rate]) => [
     [`${NEW}/medieval/${f}.wav`, { from, rate, hp: 600, lp: 10000, len: 0.5, fade: 0.35 }],
