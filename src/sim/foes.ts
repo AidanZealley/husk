@@ -48,6 +48,10 @@ export type FoeSpec = {
   chases: number
   /** For one that circles whoever it hunts: how fast it loses patience while they face it, as a share of how fast it does behind them. Zero for everyone else. */
   stalks: number
+  /** Mire neither slows it nor stops it. */
+  flies: boolean
+  /** How long it waits after another of its kind has begun on the same hero, so that they come one after another. */
+  apart: number
   /** For a charge that ends at whoever it hits, and turns for one more if it hits nobody: the warning it gives of that one, and how it aims it. */
   returns: Pick<FoeSpec, 'windup' | 'locks' | 'aims'> | null
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
@@ -66,7 +70,7 @@ export type FoeSpec = {
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
   warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, stalks: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1,
+  throws: 0, chases: 0, stalks: 0, flies: false, apart: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -110,9 +114,10 @@ const ROLES: Record<Role, FoeSpec> = {
 const WORKS: Record<WorksKind, FoeSpec> = {
   /** Its whip is twice as long as a husk's reach and hardly wider than the hero. Step aside, because nobody backs out of it in time. */
   briarling: { ...ROLES.husk, range: 3.3, hold: 2.5, windup: 0.62, recover: 0.75, warn: 'lane', reach: 3.7, wide: 0.7, lunge: 0 },
-  wasp: { ...ROLES.mite },
+  /** One after another they dive right through where the hero stands and up again on the far side. Step out of the first line and there is time for the next. */
+  wasp: { ...ROLES.mite, range: 3.6, hold: 2.7, windup: 0.5, strike: 0.38, recover: 0.6, rest: 1.4, warn: 'lane', reach: 0.6, wide: 0.75, lunge: 11.5, locks: 0.6, flies: true, apart: 0.24 },
   /** Lobs a pod at wherever its hero stands, over anybody's head, and thorns grow there. It never hits whoever keeps moving, but there is less and less floor to move on. */
-  owl: { ...ROLES.acolyte, rest: 1.9, warn: 'zone', casts: false, leaves: { size: 1.55, flies: 0.75, lasts: 3.6, damage: 11, foes: 0 } },
+  owl: { ...ROLES.acolyte, flies: true, rest: 1.9, warn: 'zone', casts: false, leaves: { size: 1.55, flies: 0.75, lasts: 3.6, damage: 11, foes: 0 } },
   /** Dodging the slam is only half of it: roots roll out from there. Through them, or stand in a gap. Whoever stays at its feet has the slam to dash out of first. */
   bear: { ...ROLES.brute, size: 0.95, windup: 1.05, recover: 1.4, shock: { rings: 1, wait: 2.1, apart: 2.4, speed: 4.4, far: 7.6, gaps: 4, gap: 0.34, damage: 17 } },
   /** Whoever steps aside has only seen half of it. It is slower to gather itself after the second. */

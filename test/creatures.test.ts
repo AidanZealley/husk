@@ -235,3 +235,12 @@ test('a toad leaves a cloud where it bursts, and it hurts everyone who walks int
   play(run, 3)
   assert.equal(run.patches.length, 0)
 })
+
+test('rustwasps dive one after another, and bog neither slows nor stops them', () => {
+  const run = meet(...[0, 1, 2, 3, 4].map((i) => foe('wasp', 3, i * 0.4 - 0.8, { id: i + 1 })))
+  const began: number[] = []
+  play(run, 3, () => { if (run.events.some((e) => e.type === 'windup')) began.push(run.time); return idle() })
+  assert.ok(began.length > 4)
+  assert.ok(began.every((t, i) => !i || t - began[i - 1] > FOES.wasp.apart - STEP * 1.5), began.map((t) => t.toFixed(2)).join())
+  assert.ok(Object.values(FOES).every((s) => !s.flies || s.warn !== 'lane' || laneOf(s).length > s.hold + 1), 'it comes out on the far side')
+})

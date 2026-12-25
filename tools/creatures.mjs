@@ -1,7 +1,7 @@
 // Pictures of a region's creatures, standing in it beside the hero, to judge their models. Draws from the source, so nothing needs building first.
 // Usage: pnpm creatures <folder> [names ...] [sheet] [lost] [moves] [clip=ffmpeg] [region=works] [seed=5] [set=hound]
 // `lost` crowds them round a hero in what is worn there, on moss and in the bog, to see whether either gets lost in the other.
-// `moves` films everything the named ones do, eight moments in a row for each (do=walk,attack for only some). `clip=<ffmpeg>` films six seconds of them against a bot.
+// `moves` films everything the named ones do, eight moments in a row for each (do=walk,attack for only some). `clip=<ffmpeg>` films six seconds of them against a bot (tough=4 times the health they have).
 // One picture for each name, and `all` at the size they have in play. `sheet` joins every picture into one for a phone.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -42,7 +42,7 @@ if (word('clip')) {
   await page.setViewportSize({ width: 960, height: 540 })
   const many = { briarling: 7, wasp: 10, hound: 4 }
   const cast = asked.flatMap((kind) => Array.from({ length: many[kind] ?? 2 }, (_, i) => [kind, Math.sin((i / (many[kind] ?? 2)) * 6.28 + 0.6) * (4 + (i % 3)), Math.cos((i / (many[kind] ?? 2)) * 6.28 + 0.6) * (3.4 + (i % 2)), 0.4 + i * 0.3]))
-  await page.evaluate((o) => creatures.fight(o), { cast, skill: Number(word('skill', 0.9)) })
+  await page.evaluate((o) => creatures.fight(o), { cast, skill: Number(word('skill', 0.9)), tough: Number(word('tough', 4)) })
   const ff = spawn(word('clip'), ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-b:v', '3600k', '-maxrate', '4200k', '-bufsize', '4M', '-preset', 'slow', '-movflags', '+faststart', join(out, `works-${asked.join('-')}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] })
   for (let i = 0; i < 180; i++) {
     const jpg = Buffer.from((await page.evaluate(() => creatures.frame())).split(',')[1], 'base64')

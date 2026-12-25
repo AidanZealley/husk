@@ -97,6 +97,10 @@ function prowl(run: Run, f: Foe, h: Hero) {
 const attacking = (run: Run, hero: number) =>
   run.foes.reduce((n, o) => n + (o.quarry === hero && (o.action.kind === 'windup' || o.action.kind === 'strike') && !isLit(o) ? Math.min(1, specOf(o).cost) : 0), 0)
 
+/** Whether another of its kind began on the same hero less than this long ago. */
+const jostled = (run: Run, f: Foe, apart: number) =>
+  apart > 0 && run.foes.some((o) => o.kind === f.kind && o.quarry === f.quarry && o.action.kind === 'windup' && o.action.t < apart)
+
 /** The furthest apart two enemies can be and still push each other, if the larger is this large. */
 const roomy = (size: number) => size * 2 + 0.25
 /** How much nearer to each other two can come in one step, thrown at each other as hard as anything is. */
@@ -152,7 +156,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.flash = Math.max(0, f.flash - STEP)
     f.wait -= STEP
     f.action.t += STEP
-    const mired = inMire(area, f)
+    const mired = !spec.flies && inMire(area, f)
     if (spec.blast && canHit(f) && !isLit(f)) smoulder(run, f)
     const t = f.action.t
     let want = { x: 0, z: 0 }
@@ -182,7 +186,7 @@ export function moveFoes(run: Run, tune: Tune) {
           if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
         // Nobody can charge out of mire either.
-        } else if (!spec.blast && !(mired && charges(spec)) && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
+        } else if (!spec.blast && !(mired && charges(spec)) && alive && seen && d < spec.range && f.wait <= 0 && !jostled(run, f, spec.apart) && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }
@@ -271,7 +275,7 @@ export function moveFoes(run: Run, tune: Tune) {
     f.x += f.vx * STEP
     f.z += f.vz * STEP
     contain(f, spec.size, area)
-    if (f.action.kind === 'strike' && charges(spec) && (inMire(area, f) || crashes(area, f, spec.size, f.facing))) {
+    if (f.action.kind === 'strike' && charges(spec) && ((!spec.flies && inMire(area, f)) || crashes(area, f, spec.size, f.facing))) {
       const { attack } = f.action
       f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
       f.vx *= -0.25
