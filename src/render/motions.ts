@@ -264,7 +264,7 @@ const B: Record<Low, Motion> = {
   35: b(plain(35, { py: -.095, pz: .11 }, { az: .05, el: .3, py: -.26, pz: .37 }, .37)),
 }
 
-/** The one place that says which way is being tried, and how far down the blade points at rest under B. The page sets both from its settings. */
-export const motion: { way: MotionWay; low: Low } = { way: 'now', low: 25 }
+/** The one place that says which way is being tried, and how far down the blade points at rest under B. The game sets both from its settings, and the gallery leaves them. */
+export const motion: { way: MotionWay; low: Low } = { way: 'b', low: 25 }
 /** The set being tried, or nothing for how the hero moved before, which is still in `hero.ts` and `swings.ts`. */
 export const motionOf = (): Motion | null => (motion.way === 'now' ? null : motion.way === 'a' ? A : B[motion.low])
