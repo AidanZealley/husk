@@ -11,7 +11,8 @@ import { ATTACKS as BLOWN, FOES, isBoss } from '../src/sim/foes'
 import { newRun, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
-import { GUNS, STARTER, WEAPONS } from '../src/sim/weapons'
+import { GATHER, GUNS, SIGNATURES, STARTER, WEAPONS } from '../src/sim/weapons'
+import { OPEN } from '../test/open'
 import { ARMS, ATTACKS, SAID, TAKEN } from '../src/app/combat/layered/table'
 import { acousticsOf } from '../src/app/combat/style'
 import { STYLES } from '../src/app/combat'
@@ -397,15 +398,40 @@ function others(times) {
     { by: 'said', what: 'tread', script: run() },
   ]
 }
-/** What the simulation does not say yet, as it is going to. `GATHER` is how long a blow takes to gather. */
-const GATHER = 0.7
-function coming() {
+/** The button goes down, a cut comes, and it is held on until the blow is let go. Played through the real `step`, into a group of enemies who stand still and then, if it is a full one, once more into nobody. */
+function signed(id, power = 1) {
+  const weapon = id === 'upheaval' ? 'heavy' : 'sword'
+  const tune = defaultTune()
+  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', signature: id })
+  for (const g of run.groups) g.t = 1e9
+  const [h] = run.heroes
+  Object.assign(h, { x: 0, z: 0, facing: 0 })
+  const around = [[0.4, 3], [-0.9, 3.8], [0.8, 4.6], [-0.3, 5.4], [0.6, 6.2]].map(([x, z], i) => (id === 'undertow' ? [3.4 * Math.sin(i * 1.25), 3.4 * Math.cos(i * 1.25)] : [x, z]))
+  const group = () => around.map(([x, z], i) => { const kind = ['husk', 'mite', 'husk', 'brute', 'husk'][i]; return { id: 900 + i, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } } })
+  const [first] = WEAPONS[weapon].swings
+  const gathers = GATHER.least + power * (GATHER.full - GATHER.least) + (power === 1 ? 0.35 : 0)
+  const script = []
+  let holds = 0
+  for (let t = 0, i = 0; t < 6.8; i++, t = i * STEP) {
+    const press = i === 6 || (power === 1 && i === Math.round(3.6 / STEP))
+    if (press) holds = first.time * first.chain + gathers
+    // Only once the cut is over, because the signature is what this is about.
+    if (h.action.kind === 'charge' && h.action.t < STEP * 1.5 && t < 3) run.foes = group()
+    if (t > 3.4) run.foes = []
+    step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: h.x, z: h.z + 99 }, attack: press, hold: holds > 0, shoot: false, dash: false }], tune)
+    holds -= STEP
+    if (run.events.length) script.push({ t, events: run.events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
+  }
+  return { by: 'moment', what: power === 1 ? id : `${id}-weak`, script }
+}
+/** Moments of a fight told by hand, to hear one thing by itself. */
+function moments() {
   const cut = (weapon, t, type, more = {}) => {
     const { time, active, blow } = WEAPONS[weapon].swings[0]
     return [{ t, events: [{ ...HERE, type: 'swing', weapon, n: 0 }] }, { t: t + time * active[0], events: type ? [{ ...HERE, type, foe: 'husk', blow, ...more }] : [] }]
   }
   const say = (t, type, more = {}) => ({ t, events: [{ ...HERE, x: 0, z: 0, type, ...more }] })
-  const gather = (t, held, weapon) => [say(t, 'charge'), say(t + GATHER, 'charged'), ...cut(weapon, t + GATHER + held)]
+  const gather = (t, held, weapon) => [say(t, 'charge'), say(t + GATHER.full, 'charged'), say(t + GATHER.full + held, 'signature', { signature: weapon === 'heavy' ? 'upheaval' : 'line', power: 1 })]
   const lit = FOES.bloat.windup * defaultTune().warning
   const bloat = (t, type, more) => ({ t, events: [{ ...HERE, type, foe: 'bloat', ...more }] })
   const line = (what, script, weapon = 'sword') => {
@@ -413,30 +439,15 @@ function coming() {
     // What comes in the same instant is told together, as the game does.
     for (const { t, events } of script.flat()) { const k = Math.round(t * 60); at.set(k, [...(at.get(k) ?? []), ...events]) }
     const hero = { x: 0, z: 0, loadout: { ...STARTER, weapon } }
-    return { by: 'coming', what, script: [...at].sort(([a], [b]) => a - b).map(([k, events]) => ({ t: k / 60, events, heroes: [hero, { ...hero, x: 2 }] })) }
+    return { by: 'moment', what, script: [...at].sort(([a], [b]) => a - b).map(([k, events]) => ({ t: k / 60, events, heroes: [hero, { ...hero, x: 2 }] })) }
   }
-  // Let go after it was held for a moment, into five of them, and once more into nobody. The times are those of the simulation.
-  const signature = (id, weapon, parts, power = 1) => {
-    const heap = ['husk', 'mite', 'husk', 'brute', 'husk']
-    const once = (t, lands) => {
-      const free = t + 0.18 + 0.52 * power
-      const go = free + (power === 1 ? 0.35 : 0)
-      return [say(t, 'charge'), ...(power === 1 ? [say(free, 'charged')] : []), say(go, 'signature', { signature: id, power }),
-        ...parts.filter(([, part]) => lands || part !== 'open').flatMap(([after, part, n = 0, hits = 0]) => [
-          { t: go + after, events: !part ? [] : [{ ...HERE, x: part === 'tooth' ? 1 + n * 0.8 : 0.5, z: part === 'tooth' ? -1 - n * 0.8 : -0.5, type: 'part', signature: id, part, n, power }] },
-          ...(lands ? heap.slice(0, hits).map((foe, i) => ({ t: go + after + 0.001, events: [{ ...HERE, x: 1 + i * 0.5, z: -1 - i * 0.3, type: i % 2 ? 'hit' : 'kill', foe, blow: 'heave' }] })) : [])])]
-    }
-    return line(power === 1 ? id : `${id}-weak`, [once(0.05, true), power === 1 ? once(3.6, false) : []], weapon)
-  }
-  const teeth = Array.from({ length: 7 }, (_, n) => [0.62 + (1.5 + (7 * n) / 6) / 16, 'tooth', n, n > 1 && n < 6 ? 1 : 0])
-  const SIGNED = [['line', 'sword', [[0.26, 'stop'], [0.56, 'open', 5, 5]]], ['undertow', 'sword', [[0.2, 'pull'], [0.66, 'rip', 0, 5]]], ['wings', 'sword', [[0.3, 'fly', 0, 1], [0.42, '', 0, 2], [0.55, '', 0, 2]]], ['upheaval', 'heavy', [[0.62, 'land', 0, 2], ...teeth]]]
   // Someone else's fight close by, with warnings in it.
   const din = Array.from({ length: 11 }, (_, i) => ({ t: 0.1 + i * 0.29, events: [{ ...HERE, x: 1 + (i % 3), z: i % 2 ? 1.5 : -1.5, type: i % 4 === 3 ? 'windup' : 'hit', foe: ['husk', 'mite', 'brute', 'acolyte'][i % 4], blow: 'cut', hero: 1 }] }))
   return [
-    ...SIGNED.flatMap(([id, weapon, parts]) => [signature(id, weapon, parts), signature(id, weapon, parts, 0.3)]),
+    ...Object.keys(SIGNATURES).flatMap((id) => [signed(id), signed(id, 0.3)]),
     line('charge', gather(0.05, 1.2, 'sword')),
     line('charge-heavy', gather(0.05, 1.2, 'heavy'), 'heavy'),
-    line('charge-broken', [say(0.05, 'charge'), say(0.5, 'uncharge'), say(1.6, 'charge'), say(1.6 + GATHER, 'charged'), say(3, 'uncharge')]),
+    line('charge-broken', [say(0.05, 'charge'), say(0.5, 'uncharge'), say(1.6, 'charge'), say(1.6 + GATHER.full, 'charged'), say(3, 'uncharge')]),
     line('charge-crowd', [gather(0.8, 0.9, 'sword'), din]),
     line('prime', [bloat(0.05, 'prime', { heat: 0 }), bloat(1.15, 'windup'), bloat(1.15 + lit, 'kill', { blow: 'burst', hero: undefined })]),
     line('prime-cool', [bloat(0.05, 'prime', { heat: 0 }), bloat(0.8, 'cool', { heat: 0.68 }), bloat(1.7, 'prime', { heat: 0.18 }), bloat(2.1, 'cool', { heat: 0.54 })]),
@@ -449,7 +460,7 @@ function coming() {
 export async function layers(place, blows, only = '') {
   const fights = blows === 1 ? [] : [{ by: 'boss', what: 'fight', ...boss(30) }]
   let end = 0
-  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2), ...coming(), ...fights].filter(({ by, what }) => `${by} ${what}`.startsWith(only))
+  const list = [...combos(blows), ...others(blows === 1 ? 1 : 2), ...moments(), ...fights].filter(({ by, what }) => `${by} ${what}`.startsWith(only))
     .map((one) => { const from = end; end += one.seconds ? one.seconds + 2 : blows === 1 ? 5 : 7; return { ...one, from, end } })
   const script = list.flatMap(({ script, from }) => script.map((s) => ({ ...s, t: s.t + from })))
   const { left, right, clipped } = await render('layered', script, end, { drone: false, place })

@@ -43,6 +43,12 @@ test('gathering, letting go and every part of a signature has a sound of its own
   }
 })
 
+test('whoever a signature catches is heard under it, without a sword of their own', () => {
+  const loud = (blow: Blow) => notesOf({ ...at, type: 'hit', foe: 'husk', blow }, fighters[0], 'stone')!
+  assert.deepEqual(loud('signature').map(({ id }) => id), ['hit-flesh'])
+  assert.ok(loud('signature')[0].loud! < loud('cut').at(-1)!.loud!)
+})
+
 test('a warning and a find are not combat, so they sound as they always did', () => {
   assert.equal(cuesOf({ ...at, type: 'windup', foe: 'brute' }), null)
   assert.equal(cuesOf({ ...at, type: 'drop' }), null)

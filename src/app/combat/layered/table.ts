@@ -215,8 +215,8 @@ export const MIXES: Record<string, Mix> = {
   ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, strike }]) => [[`warn-${by}`, warn], ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
 }
 
-/** What a blow was struck with. The blast of another enemy was not struck with anything. */
-const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
+/** What a blow was struck with. The blast of another enemy was not struck with anything, and a signature is heard striking already, as one of its parts. */
+const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
 /** Anything big sounds lower than something small made of the same. */
 const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind }).size) ** 0.4
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
@@ -224,6 +224,8 @@ const shieldOf = (kind: FoeKind) => sizeOf(kind) / sizeOf('bulwark')
 /** Which line of `ATTACKS` an enemy is on. */
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
+/** How loud whoever a signature catches is, beside anyone struck by hand. */
+const CAUGHT = 0.55
 /** How loud a signature is for how long it was gathered. */
 const strong = (power: number) => 0.6 + 0.4 * power
 /** The voice of a hero's blade, which can only gather, hum, fall silent or swing. */
@@ -263,7 +265,8 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       const arm = armOf(e.blow, loadout)
       const force = arm ? ARMS[arm].force : 0.8
       const pitch = sizeOf(e.foe)
-      const body: Note = { id: `hit-${MADE_OF[e.foe]}`, loud: force ** 0.7, pitch: pitch * force ** -0.2 }
+      // Whoever a signature catches is heard under it, so that Undertow's light pull is not as big as its rip.
+      const body: Note = { id: `hit-${MADE_OF[e.foe]}`, loud: e.blow === 'signature' ? CAUGHT : force ** 0.7, pitch: pitch * force ** -0.2 }
       return [...struck(arm, e.blow === 'back' ? 1.06 : 1), body, ...(e.type === 'kill' ? [{ id: `kill-${MADE_OF[e.foe]}`, pitch }] : [])]
     }
     // The blade meets iron and stops there, so nothing of the body is heard.
