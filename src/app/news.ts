@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Try Rook in the gallery or in practice with everything unlocked. Its silver mask and crimson helm fit any chest piece.',
   'Magic, for trying out. Under For trying spells in the options, put a spell in your other hand in place of your gun, at any level from 1 to 5. Hold the right button to see where it will go and let go to cast it, or just click. Arc Lash jumps from one enemy to the next. Gyre drags a crowd into a heap, ready for a charge. Cinderfall bursts where you marked, a moment later. You can change it in the middle of a dive, and nothing you own is touched. Say which you like, and what each level should add.',
   'Two new suits to try, Thorn in silver and violet and Kestrel in gold and emerald, each in five pieces. They cannot be found yet: open the game with ?practice=thorn or ?practice=kestrel at the end of its address. Your hero is a little taller too, unless you had moved the Body slider.',
   'The Overgrown Works sound like a place too: leaves and far off birds, moss under your feet, and bog that sucks at them. Under it iron breathes, and something beats at the end of it, louder the nearer you come.',

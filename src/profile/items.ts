@@ -36,6 +36,7 @@ export const PLACE_NAMES: Record<Place, string> = { helm: 'Helm', chest: 'Chest'
 const PIECES: Record<KnightId, Record<Slot, string>> = {
   thorn: { helm: 'Spire', chest: 'Twin horn', gloves: 'Swept cuffs', legs: 'Silver tassets', boots: 'Thorn greaves', cloak: '' },
   kestrel: { helm: 'Golden brow', chest: 'Pinions', gloves: 'Emerald cuffs', legs: 'Split mail', boots: 'Talons of gold', cloak: '' },
+  rook: { helm: 'Silver mask', chest: 'Crimson mantle', gloves: 'Bladed cuffs', legs: 'Crimson tassets', boots: 'Pointed greaves', cloak: '' },
   // Its back stays bare.
   leather: { helm: 'War cap', chest: 'Waxed hide', gloves: 'Long cuffs', legs: 'Waxed skirt', boots: 'Tall boots', cloak: '' },
   hound: { helm: 'Snout', chest: 'Collar and shoulder', gloves: 'Forepaws', legs: 'Kennel skirt', boots: 'Runners', cloak: 'Kennel cloth' },
@@ -71,6 +72,7 @@ const NUMBERS = {
 export const GIFTS: Record<KnightId, { text: string; gives?: Partial<Strength> }> = {
   thorn: { text: '' },
   kestrel: { text: '' },
+  rook: { text: '' },
   leather: { text: 'Your dash comes back sooner', gives: { dashWait: 0.6 } },
   hound: { text: 'Hurt enemies take more from your gun', gives: { gunOnHurt: 1.35 } },
   drake: { text: 'The last blow of a chain burns' },
