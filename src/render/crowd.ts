@@ -19,6 +19,8 @@ import { PUPPET_STATE, Puppets } from './puppets'
 const ROOM = 72
 const WARNINGS = 48
 const BEAMS = 24
+/** Tells the shader of a warning that this one has landed and stays. Those still coming run from 0 to 1. */
+const LINGERS = 2
 /** Small health bars at once. Only the wounded have one. */
 const BARS = 64
 const CROWNS = 12
@@ -130,6 +132,9 @@ export class Crowd {
     this.zones = warnings(new THREE.CircleGeometry(1, 40), `float p=vI.x, rise=vI.y, arc=vI.z; float r=length(vP.xz), a=abs(atan(vP.x,vP.z));
       if(rise>.0){ if(r>.32||r<.25*rise) discard; gl_FragColor=vec4(col*1.6,.8); return; }
       if(r>1.||a>arc) discard;
+      // What lies there and goes on hurting keeps its edge, and lets the floor and whoever stands on it show through what is inside.
+      if(p>1.5){ bool edge=r>1.-max(.05,2.*fwidth(r)); float n=vn(vP.xz*4.5+vI.x)*.65+vn(vP.xz*11.)*.35;
+        gl_FragColor=edge?vec4(col*1.9,.95):vec4(col*.5,.14+.3*smoothstep(.46,.6,n)+.24*smoothstep(.7,1.,r)); return; }
       bool rim=r>1.-max(.045,1.5*fwidth(r)) || (arc<3. && (arc-a)*r<.03);
       gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.66:.24));`)
     this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x, x=abs(vUv.x*2.-1.), along=1.-vUv.y;
@@ -237,7 +242,7 @@ export class Crowd {
     }
     for (const p of run.patches) {
       const { size } = leavesOf(p)
-      this.warn(this.zones, M.compose(V.set(p.x, 0.13, p.z), Q.identity(), S.set(size, 1, size)), landed(p), 0, Math.PI)
+      this.warn(this.zones, M.compose(V.set(p.x, 0.13, p.z), Q.identity(), S.set(size, 1, size)), landed(p) < 1 ? landed(p) : LINGERS, 0, Math.PI)
       const grows = growsOf(p)
       if (grows) this.growth!.patch(p, grows, time)
     }

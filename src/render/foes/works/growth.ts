@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { landed, leavesOf } from '../../../sim/patches'
 import { BAND, inGap, waveOf } from '../../../sim/shocks'
 import type { Patch, Shock } from '../../../sim/run'
+import { DANGER } from '../../materials'
 import { Puppets } from '../../puppets'
 import { part } from '../../parts'
 import { type Design, hash, piece } from '../kit'
@@ -25,7 +26,9 @@ const pod = () => piece(true, (g) => {
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; part(g, cone(0.09, 0.5), i % 2 ? hull : tin, Math.sin(a) * 0.17, -0.2, Math.cos(a) * 0.17, [Math.cos(a) * 0.16, 0, -Math.sin(a) * 0.16]) }
 })[0].geometry
 
-const spore = () => piece(true, (g) => { part(g, ball(0.5, 1, 0.8, 1, 0), moss); part(g, ball(0.3, 1, 1, 1, 0), bone_, 0.14, 0.2, 0.1) })[0].geometry
+/** The red of every warning, seen through what drifts over one. */
+const angry = new THREE.MeshBasicMaterial({ color: new THREE.Color(DANGER).multiplyScalar(1.6) })
+const spore = () => piece(true, (g) => { part(g, ball(0.5, 1, 0.8, 1, 0), moss); part(g, ball(0.36, 1, 1, 1, 0), angry, 0.16, 0.2, 0.14); part(g, ball(0.2, 1, 1, 1, 0), bone_, -0.3, 0.26, 0.1) })[0].geometry
 
 /** How far apart the roots of a wave stand, outward and round, and how far behind the band the last of them are still going down. */
 const [OUT, ROUND, BEHIND] = [0.62, 0.85, 0.45]
