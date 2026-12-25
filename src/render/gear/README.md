@@ -15,6 +15,10 @@ Aidan chose it: big plates with a few flat sides.
 - **Fewer, bigger plates.** One plate for a shin, not four. If two neighbours merge at play size, make them one.
 - **The set decides.** Whatever is drawn is in the set's own file. Nothing is dropped behind its back.
 
+### The finer style
+
+Aidan later approved a second way, for Thorn and Kestrel: plates sculpted closely, with swept cuffs, scallops, straps and separate fingers, and then cut into facets so that they still belong beside the others. Use `forge`, `shape` and `cutMetal` from [platework.ts](platework.ts) for it. The first two rules above still hold at play size. Judge it from behind as well, because that is the side the player sees most, and have mail come out from under the belt.
+
 ## Measuring a piece
 
 Work in millimetres, with +X to the knight's left, +Y up and +Z forward. Build a limb hanging down from its own joint. The helper turns it to match the rig. The upper arm ends at −345, the forearm at −375, the thigh at −460 and the shin at −470. Boots start at the floor. The chest origin is 120 above the hips, the shoulders are at (±224, 460, 0) on the chest and the head is at (0, 674, 13).

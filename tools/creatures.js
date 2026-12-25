@@ -40,7 +40,7 @@ function pool(area) {
 }
 
 const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
-const draw = (dt, view, shake = 0) => stage.draw(run, dt, { x: 0, y: 0 }, { kits: [gear], build: 6.24, tune: { ...tune, shake }, view })
+const draw = (dt, view, shake = 0) => stage.draw(run, dt, { x: 0, y: 0 }, { kits: [gear], build: 7.2, tune: { ...tune, shake }, view })
 const put = (r, d) => { const [x, z] = S(r, d); return { x: middle.x + x, z: middle.z + z } }
 const foe = (kind, at, more = {}) => ({ ...at, id: next++, group: 0, kind, vx: 0, vz: 0, facing: Math.atan2(run.heroes[0].x - at.x, run.heroes[0].z - at.z), hp: 1e6, full: 1e6, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 1, action: { kind: 'move', t: 0 }, ...more })
 /** Lets the simulation run, and shows it. */
@@ -145,7 +145,7 @@ window.creatures = {
     const c = put(...at)
     const view = height && { at: { x: c.x, y: up, z: c.z }, height }
     if (view) { view.at = stage.focus.clone().set(c.x, up, c.z) }
-    for (let i = 0; i < 40; i++) stage.draw(run, 1 / 30, { x: 0, y: 0 }, { kits: [gear], build: 6.24, tune: { ...tune, shake: 0 }, view })
+    for (let i = 0; i < 40; i++) stage.draw(run, 1 / 30, { x: 0, y: 0 }, { kits: [gear], build: 7.2, tune: { ...tune, shake: 0 }, view })
     return document.querySelector('canvas').toDataURL('image/png')
   },
 }

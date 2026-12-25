@@ -19,8 +19,8 @@ await page.goto(`http://localhost:${server.address().port}/?film`)
 await page.waitForFunction('window.husk')
 await page.addScriptTag({ content: output[0].code })
 const data = await page.evaluate((LINE) => {
-  husk.settings.build = 6.24
-  detail(LINE, 6.24)
+  husk.settings.build = 7.2
+  detail(LINE, 7.2)
   const g = sheet.getContext('2d')
   g.imageSmoothingEnabled = false
   const game = document.querySelector('canvas')

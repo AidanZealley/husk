@@ -23,7 +23,7 @@ import { step } from '../src/sim/step'
 import { defaultTune, together } from '../src/sim/tune'
 import { Film } from './mp4.js'
 
-const HEADS = 6.24
+const HEADS = 7.2
 const STAGE_TWO = MOVES[2].flatMap(({ does }) => does)
 const DRESS = outfit('hound')
 const FRIEND = outfit('warden')
