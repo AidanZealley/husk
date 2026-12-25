@@ -113,7 +113,10 @@ try {
   await clear()
   const e = await hero()
   await get(() => { pad.buttons[7].pressed = true })
-  await tilt(1, 0, -1, 0); await page.waitForTimeout(300)
+  await tilt(1, 0, -1, 0)
+  // In the game's own time, because a busy machine gets fewer frames into the same wait.
+  const since = await get(() => husk.run().time)
+  await page.waitForFunction((t) => husk.run().time > t + 0.3, since)
   const f = await hero()
   const turned = await get(() => husk.run().heroes[0].facing)
   await shot('aiming')

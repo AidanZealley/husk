@@ -1,4 +1,4 @@
-// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun ...]
+// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun[/signature] ...]
 // "Pace" is seconds of fighting per wave over waves 1 to 8, which is how quickly a class clears. "Hurt" is health lost per wave.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
@@ -16,24 +16,24 @@ if (isMainThread) {
   const pairs = args.filter((a) => a.includes('/'))
   const names = pairs.length ? pairs : [...Object.keys(WEAPONS).map((w) => `${w}/pistol`), ...Object.keys(GUNS).filter((g) => g !== 'pistol').map((g) => `sword/${g}`)]
   const jobs = names.flatMap((name) => [0.25, 0.9].map((skill) => ({ name, skill, runs })))
-  console.log('class'.padEnd(20), 'bot       median wave   pace   hurt')
+  console.log('class'.padEnd(24), 'bot       median wave   pace   hurt')
   const rows = []
   const work = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const r = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: job }).once('message', ok).once('error', no))
-      rows.push(`${job.name.padEnd(20)} ${(job.skill > 0.5 ? 'careful' : 'careless').padEnd(9)} ${String(r.wave).padStart(6)} ${r.pace.toFixed(1).padStart(12)} ${r.hurt.toFixed(0).padStart(6)}`)
+      rows.push(`${job.name.padEnd(24)} ${(job.skill > 0.5 ? 'careful' : 'careless').padEnd(9)} ${String(r.wave).padStart(6)} ${r.pace.toFixed(1).padStart(12)} ${r.hurt.toFixed(0).padStart(6)}`)
     }
   }
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, work))
   console.log(rows.sort().join('\n'))
 } else {
   const { name, skill, runs } = workerData
-  const [weapon, gun] = name.split('/')
+  const [weapon, gun, signature = weapon === 'heavy' ? 'upheaval' : 'line'] = name.split('/')
   const tune = defaultTune()
   const out = []
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
-      const run = newRun(arena, 100 + i, tune, { weapon, gun })
+      const run = newRun(arena, 100 + i, tune, { weapon, gun, signature })
       const bot = makeBot(100 + i, skill)
       let hurt = 0
       let early = 0

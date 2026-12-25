@@ -1,6 +1,7 @@
 import { createServer } from 'vite'
 import type { Vec } from '../src/sim/math.ts'
 import type { Input, Shot } from '../src/sim/run.ts'
+import type { SignatureId } from '../src/sim/weapons.ts'
 import { OPEN } from './open.ts'
 
 /**
@@ -24,10 +25,10 @@ await server.close()
 
 export const TUNE = defaultTune()
 export type Act = [seconds: number, input: Partial<Input> & { move?: Vec; /** Struck as it begins. */ hurt?: boolean }]
-export type Case = { way: 'now' | 'a' | 'b'; /** How far down the blade points at rest under B. */ low?: 15 | 25 | 35; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number }
+export type Case = { way: 'now' | 'a' | 'b'; /** How far down the blade points at rest under B. */ low?: 15 | 25 | 35; weapon?: string; gun?: string; set?: string; heads?: number; near?: number; fps?: number; /** How far ahead an enemy stands that takes a lot of killing. */ foe?: number; /** Another than the weapon's own. */ signature?: SignatureId }
 type V = InstanceType<typeof THREE.Vector3>
 export type Frame = {
-  t: number; act: string; /** Which blow, and how far through it. */ blow?: { n: number; t: number }; speed: number; hero: Vec & { facing: number }
+  t: number; act: string; /** Which blow, and how far through it. */ blow?: { n: number; t: number }; /** How many seconds into gathering or a signature. */ held?: number; speed: number; hero: Vec & { facing: number }
   /** Degrees between the blade and the forearm, and the way the blade points from the chest. */
   wrist: number; blade: V
   /** How far the left hand is from the grip it should have. */ slip: number
@@ -41,12 +42,12 @@ export type Frame = {
 }
 
 /** Plays what the player does, one act after another, and returns each drawn frame. */
-export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60, foe }: Case, acts: Act[]) {
+export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leather', heads = 6.24, near = 0, fps = 60, foe, signature }: Case, acts: Act[]) {
   Object.assign(motion, { way, low })
   const arms = { weapon, gun } as Parameters<typeof classesOf>[0]
   const hero = new HeroView(new THREE.Scene())
   hero.wear(outfit(set as Parameters<typeof outfit>[0]).look, arms, heads)
-  const run = newRun(OPEN, 3, TUNE, classesOf(arms))
+  const run = newRun(OPEN, 3, TUNE, { ...classesOf(arms), ...(signature && { signature }) })
   run.groups.forEach((g) => Object.assign(g, { t: 1e9 }))
   Object.assign(run.heroes[0], { x: 0, z: 0, facing: 0, hp: 1e6, safe: 0 })
   if (foe !== undefined) run.foes = [{ id: 900, group: 0, kind: 'husk', x: 0, z: foe, vx: 0, vz: 0, facing: Math.PI, hp: 1e6, full: 1e6, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } }]
@@ -74,7 +75,7 @@ export function play({ way, low = 25, weapon = 'worn', gun = 'old', set = 'leath
       const [hand, tip] = [at('hand'), at('hand', 0, 0, long)]
       const chest = (joints.joints as Record<string, InstanceType<typeof THREE.Group>>).chest
       frames.push({
-        t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
+        t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, held: h.action.kind === 'charge' || h.action.kind === 'signature' ? h.action.t : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
         wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
         blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
         gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(way === 'now' ? joints.pose_ : joints.shown) },

@@ -72,6 +72,6 @@ export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean;
   }
   return {
     move, goto: null, aim: { x: aim.x, z: aim.z },
-    attack: tapped.attack || pad.held(...ATTACK), shoot: pad.held(...SHOOT), dash: tapped.dash, use: pad.held(...USE),
+    attack: tapped.attack, hold: pad.held(...ATTACK), shoot: pad.held(...SHOOT), dash: tapped.dash, use: pad.held(...USE),
   }
 }

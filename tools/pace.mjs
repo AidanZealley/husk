@@ -306,10 +306,10 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 /** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const kinds = [
-    ...['new', 'all 1', 'all 5'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),
-    { gear: 'all 1', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'mortar' } },
-    { gear: 'all 1', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
-    { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
+    ...['new', 'all 1', 'all 5'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } })),
+    { gear: 'all 1', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval' } }, { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line' } },
+    { gear: 'all 1', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } },
+    { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' }, skill: 0.55 },
   ].filter((k, i) => !words.includes('quick') || i < 3).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot })))
   const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')

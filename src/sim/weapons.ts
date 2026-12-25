@@ -117,8 +117,66 @@ export const GUNS: Record<GunId, Gun> = {
  * The parts of the equipment that change how the hero fights: what left click does, and what right click does. Right click only
  * shoots so far. When it can cast, `gun` becomes a choice of a gun or a spell, and `step` has one place that asks which.
  */
-export type Loadout = { weapon: WeaponId; gun: GunId }
-export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol' }
+export type Loadout = { weapon: WeaponId; gun: GunId; signature: SignatureId }
+export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol', signature: 'line' }
+
+// ------------------------------------------------------------------ signatures
+
+/** A number for the weakest one that comes to anything, and for a full one. */
+type Range = readonly [weak: number, full: number]
+type Common = {
+  name: string
+  /** For the player, in one short line. */
+  does: string
+  /** Seconds from letting go until the hero is free again, and until it goes off. Up to then the player can still turn it. */
+  time: number
+  at: number
+  /** Multiply the sliders in `tune.ts`, as those of a `Swing` do. */
+  damage: Range
+  push: Range
+  stop: number
+  /** How far it goes, in metres. */
+  far: Range
+}
+/** Runs through everyone in the way, and what it cut opens later. */
+export type Through = Common & { kind: 'through'; /** Seconds the run takes. */ runs: number; /** How far to each side it cuts. */ wide: number; /** Seconds from the end of the run until the cuts open. */ opens: number }
+/** One turn drags everyone within `far` into a heap, and the second rips through whoever is within `wide`. */
+export type Drag = Common & { kind: 'drag'; /** When the first turn bites. */ pulls: number; tug: number; /** How far ahead of the hero the heap is. */ heap: number; wide: Range }
+/** Sends something out along the floor that goes through everyone. `wide` is how far to each side it reaches as it sets off and at its end. */
+export type Front = Common & { kind: 'front'; speed: number; wide: Range; /** Whoever is this near as it sets off is struck too, on every side, so that it can be used with someone at their back. */ round: number; /** How many teeth of stone come up on the way, one after another. */ teeth?: number }
+export type Signature = Through | Drag | Front
+
+/**
+ * What a weapon does when it is held back and let go. The class does not decide which: the catalogue names one for each weapon.
+ * How each moves is in `render/motions.ts` and how it looks is in `render/signatures.ts`.
+ */
+export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
+export const SIGNATURES = {
+  line: {
+    name: 'Clean Line', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through',
+    time: 0.66, at: 0.1, damage: [2.4, 6], push: [1.4, 2.2], stop: 2.2, far: [2.5, 7], runs: 0.16, wide: 1.3, opens: 0.3,
+  },
+  undertow: {
+    name: 'Undertow', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag',
+    time: 1.2, at: 0.66, damage: [2.2, 5.8], push: [1.7, 2.6], stop: 3, far: [3.4, 5.4], pulls: 0.2, tug: 0.25, heap: 1.5, wide: [2.7, 3.4],
+  },
+  wings: {
+    name: 'Oathwings', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front',
+    time: 0.8, at: 0.3, damage: [2.4, 6], push: [1.6, 2.4], stop: 1.2, far: [5.5, 9.5], speed: 17, wide: [1.7, 3.6], round: 2,
+  },
+  upheaval: {
+    name: 'Upheaval', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front',
+    time: 1.24, at: 0.62, damage: [5, 12], push: [1.2, 2], stop: 2.6, far: [4.5, 8.5], speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
+  },
+} as const satisfies Record<SignatureId, Signature>
+/** The same numbers, for code that does not care which it has. */
+export const signatureOf = (id: SignatureId): Signature => SIGNATURES[id]
+
+/** Holding on gathers. Anything shorter than `least` comes to nothing, and from `full` on it gets no stronger. The hero walks at `pace` meanwhile. */
+export const GATHER = { least: 0.18, full: 0.7, pace: 0.35 }
+/** How strong it has got after so many seconds, from 0 to 1. */
+export const powerAt = (t: number) => Math.min(1, Math.max(0, (t - GATHER.least) / (GATHER.full - GATHER.least)))
+export const between = ([weak, full]: Range, power: number) => weak + (full - weak) * power
 
 /** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
 const STEP_IN = 0.08

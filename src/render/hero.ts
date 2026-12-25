@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
-import { GUNS, type Swing, WEAPONS } from '../sim/weapons'
+import { GATHER as HOLDING, GUNS, powerAt, SIGNATURES, WEAPONS } from '../sim/weapons'
 import { type Arms, barrelOf, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
@@ -11,10 +11,11 @@ import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Moti
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
+import { SHOWS } from './signatures/moves'
 import { exalted, GATHER, type Lit, newLit, SETTLED, temper, TEMPER } from './temper'
 import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { AIM, beatAt, type Channel, CHANNELS, isArms, isGunArm, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt } from './swings'
+import { type Act, AIM, beatAt, type Channel, CHANNELS, HILT, isArms, isGunArm, liftAt, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt, type Trail } from './swings'
 import { HASTE, type Legs, type Place, STEP, Stride } from './stride'
 import type { Way } from './strides'
 import type { Threat } from './threat'
@@ -42,14 +43,18 @@ const SLACK = Object.fromEntries(CHANNELS.filter(isArms).map((c) => [c, REST[c]]
 /** All a trail needs to know about a swing. */
 const PATH: Channel[] = ['az', 'el', 'turn']
 const FEET: Channel[] = ['step', 'spread']
-const TRAIL = 26
+const TRAIL = 40
 /** Which leg the weight is on, from 1 for the left to -1 for the right, through one sway. It rests on each and passes between them without a hurry. */
 const weight = (u: number) => Math.tanh(1.7 * Math.sin(u * Math.PI * 2)) / Math.tanh(1.7)
 /** How far behind the hips each part follows, as a share of a sway. The arms come last. */
 const LAG: Partial<Record<Channel, number>> = { roll: .05, lean: .05, twist: .08, look: .12, nod: .12 }
 const lagOf = (c: Channel) => (isArms(c) ? .13 : LAG[c] ?? 0)
+/** A blow being drawn, whether it is one of a chain or a signature: `t` is the share of its `time` that has gone by. */
+type Blow = { move: Act; active: readonly [number, number]; t: number; time: number; trails: (Trail & { reach: number })[]; legs: Legs }
 const SAFE: Threat = { near: 0, at: null }
 const GHOSTS = 4
+/** About where a sword ends, from the hand. */
+const LONG = 1.85
 
 /** Additive, and leaves the outline mask alone, like `additive`. */
 const ghostly = () => new THREE.MeshBasicMaterial({
@@ -202,23 +207,36 @@ export class HeroView {
   exalt(burst: () => void) {
     this.show = { t: 0, burst }
   }
-  /** Moves the show on. It only scales what `temper` set, so nothing compiles and it always ends where it began. */
-  private swell(dt: number) {
+  /**
+   * Scales the light `temper` set, for the show and for a signature. Gathering draws it in and lets it build, with a flash as it is full,
+   * and letting go throws it out again. Nothing compiles, and it always ends where it began. Below 0 light is drawn in, and above it thrown out.
+   */
+  private swell(act: Hero['action'], dt: number) {
     const { show, finery, own } = this
-    if (!show) return 0
-    const before = show.t
-    show.t += dt
-    if (before < GATHER && show.t >= GATHER) show.burst()
-    const sunk = span(show.t, 0, GATHER) * (show.t < GATHER ? 1 : 0)
-    const lit = show.t < GATHER ? 0 : 1 - span(show.t, GATHER, SETTLED)
+    let sunk = 0
+    let lit = 0
+    let drawn = 0
+    if (act.kind === 'charge') {
+      const power = powerAt(act.t)
+      drawn = power
+      lit = .16 * power + (act.t >= HOLDING.full ? .5 * Math.exp((HOLDING.full - act.t) * 9) + .12 : 0)
+    } else if (act.kind === 'signature') lit = act.power * Math.max(0, .85 - act.t / SIGNATURES[act.signature].time)
+    if (show) {
+      const before = show.t
+      show.t += dt
+      if (before < GATHER && show.t >= GATHER) show.burst()
+      sunk = span(show.t, 0, GATHER) * (show.t < GATHER ? 1 : 0)
+      if (sunk) drawn = sunk
+      lit = show.t < GATHER ? 0 : 1 - span(show.t, GATHER, SETTLED)
+      if (show.t > SETTLED) this.show = null
+    }
     own.uBright.value = finery.bright * (1 - .55 * sunk + 1.5 * lit ** 4)
     own.uGlow.value = finery.glow * (1 - .4 * sunk + lit)
     own.uSpill.value = finery.spill * (1 - sunk) + 1.9 * lit ** 2
     own.uBurn.value = finery.burn * (1 - sunk) + 1.2 * lit
     own.uPool.value = finery.pool * (1 - sunk) + .5 * lit
     this.light.intensity = finery.lamp * (1 - .6 * sunk + 2.2 * lit ** 2)
-    if (show.t > SETTLED) this.show = null
-    return sunk ? -sunk : lit
+    return drawn ? -drawn : lit
   }
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
@@ -284,6 +302,11 @@ export class HeroView {
     this.joints.gun.updateMatrix()
     return to.copy(this.mouth).applyMatrix4(this.joints.gun.matrix).applyMatrix4(this.root.matrix)
   }
+  /** The hilt and the point of the weapon in the world, as last posed. */
+  blade(hilt: THREE.Vector3, point: THREE.Vector3) {
+    this.joints.hand.updateMatrix()
+    for (const [to, z] of [[hilt, .25], [point, LONG]] as const) to.set(0, 0, z).applyMatrix4(this.joints.hand.matrix).applyMatrix4(this.root.matrix)
+  }
   /** How far the gun is up to fire. */
   get drawn() { return this.pose_.draw }
 
@@ -321,7 +344,7 @@ export class HeroView {
     const set = motionOf()
     const stance = (set?.stances ?? STANCES)[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
-    const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' ? clamp01(speed / 6) : 0
+    const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' || act.kind === 'charge' ? clamp01(speed / 6) : 0
     // Velocity in the hero's own space, so feet step the way the body is really moving.
     const s = Math.sin(hero.facing)
     const c = Math.cos(hero.facing)
@@ -375,19 +398,34 @@ export class HeroView {
     let trail = 0
     /** For the gun arm, where that has something of its own to do. */
     let gunArm: number | undefined
-    if (act.kind === 'swing') {
-      const { active } = WEAPONS[weapon].swings[act.n]
-      const [from, to] = active
-      const move = stance.moves[act.n]
-      ease = arms = act.t < from * 0.8 ? 26 : 60
-      strike(move, active, act.t, want)
-      want.hipY += liftAt(move, active, act.t)
+    const blow = this.blow(hero, stance, reachTo)
+    if (blow) {
+      const { move, active, t: at } = blow
+      ease = arms = at < active[0] * 0.8 ? 26 : 60
+      strike(move, active, at, want)
+      want.hipY += liftAt(move, active, at)
       if (act !== this.from.act) this.from = { act, pose: { ...this.pose_ } }
+      if (act.kind === 'signature' && weapon === 'heavy') Object.assign(want, HILT)
       if (move.exact) {
-        const k = 1 - (1 - span(beatAt(act.t, active), 0, move.exact)) ** 2
+        const k = 1 - (1 - span(beatAt(at, active), 0, move.exact)) ** 2
         for (const c of CHANNELS) this.pose_[c] = want[c] = mix(this.from.pose[c], want[c], k)
       }
-      trail = 1 - span(act.t, to, Math.min(1, to + 0.3))
+      const last = act.kind === 'swing' ? active[1] : timeAt(this.streak(blow).to, active)
+      trail = 1 - span(at, last, Math.min(1, last + (act.kind === 'swing' ? 0.3 : 0.14)))
+      // Too fast to be seen, but for what is left behind.
+      if (act.kind === 'signature' && speed > 20 && (this.ghostWait -= dt) <= 0) { this.leaveGhost(); this.ghostWait = 0.03 }
+    } else if (act.kind === 'charge') {
+      const power = powerAt(act.t)
+      ;[ease, arms] = [12, Math.min(13, stance.heft)]
+      Object.assign(want, SHOWS[hero.loadout.signature].gather, weapon === 'heavy' && HILT)
+      // Winds tighter the whole time, and then can hardly hold it.
+      want.hipY -= .06 * power
+      want.twist *= .85 + .2 * power
+      if (act.t >= HOLDING.full) {
+        want.px += Math.sin(t * 71) * .012
+        want.el += Math.sin(t * 83) * .014
+        want.roll += Math.sin(t * 64) * .008
+      }
     } else if (act.kind === 'dash') {
       ease = arms = 45
       Object.assign(want, stance.dash)
@@ -412,7 +450,7 @@ export class HeroView {
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
       for (const c in kick) want[c as Channel] += kick[c as Channel]! * k
     }
-    if (act.kind !== 'dash') this.ghostWait = 0
+    if (act.kind !== 'dash' && act.kind !== 'signature') this.ghostWait = 0
 
     const p = this.pose_
     // A turn only matters to the nearest whole one, so a spin never has to be undone.
@@ -422,16 +460,13 @@ export class HeroView {
     const kGun = gunArm ? 1 - Math.exp(-dt * gunArm) : kArms
     for (const c of CHANNELS) p[c] = mix(p[c], want[c], isGunArm(c) ? kGun : isArms(c) ? kArms : k)
     if (set) {
-      const leaping = act.kind === 'swing' && liftAt(stance.moves[act.n], WEAPONS[weapon].swings[act.n].active, act.t) > 0
+      const leaping = blow && liftAt(blow.move, blow.active, blow.t) > 0
       // Free, the legs walk by themselves. In a cut they step to where it puts them, and in the air they simply go with the body.
-      const legs = free ? 'walk' : act.kind === 'swing' && !leaping ? 'step' : 'pose'
+      const legs = free || act.kind === 'charge' ? 'walk' : blow && !leaping ? blow.legs : 'pose'
       // A foot takes a moment to get there, so it goes where the cut is about to need it.
       const feet = this.sample
       Object.assign(feet, { step: p.step, spread: p.spread })
-      if (act.kind === 'swing' && legs === 'step') {
-        const { active, time } = WEAPONS[weapon].swings[act.n]
-        strike(stance.moves[act.n], active, Math.min(1, act.t + STEP / HASTE / time), feet, FEET)
-      }
+      if (blow && legs === 'step') strike(blow.move, blow.active, Math.min(1, blow.t + STEP / HASTE / blow.time), feet, FEET)
       this.walk(hero, set.stride, legs, feet, turned, stance.swing, dt)
       this.solve(hero, this.shown, run, ahead, side, stance.point, this.stride, dt)
     } else this.solve(hero, p, run, ahead, side, stance.point)
@@ -440,7 +475,7 @@ export class HeroView {
     const m = this.motion
     Object.assign(m, { t, dt, run, stride: set ? this.stride.phase : this.phase, ahead: (ahead * speed) / 6, side: (side * speed) / 6 })
     this.drives.forEach((drive, i) => drive(this.movers[i], m))
-    if (act.kind === 'swing' && !this.drawTrail(stance.moves[act.n], WEAPONS[weapon].swings[act.n], act.t, reachTo)) trail = 0
+    if (blow && !this.drawTrail(blow)) trail = 0
 
     this.trail.material.uniforms.a.value = trail
     this.trail.visible = trail > 0
@@ -452,12 +487,26 @@ export class HeroView {
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = !gone && (!stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4)
-    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(dt))
+    this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(act, dt))
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()
     const anchor = (x: number) => v(x, 0.5 * this.size.f.torso, -0.2 * this.size.f.deep).applyMatrix4(this.joints.chest.matrix).applyMatrix4(this.root.matrix)
     this.cape.update(anchor(this.shoulders), anchor(-this.shoulders), v(-Math.sin(hero.facing + p.turn), 0, -Math.cos(hero.facing + p.turn)), dt, t)
   }
+
+  /** The blow in hand, if there is one. */
+  private blow({ action: act, loadout }: Hero, stance: Stance, reachTo: number): Blow | null {
+    if (act.kind === 'swing') {
+      const { active, time, reach } = WEAPONS[loadout.weapon].swings[act.n]
+      const move = stance.moves[act.n]
+      return { move, active, time, t: act.t, trails: [{ ...move.trail, reach: reach * reachTo }], legs: 'step' }
+    }
+    if (act.kind !== 'signature') return null
+    const { time } = SIGNATURES[act.signature]
+    return { ...SHOWS[act.signature], time, t: Math.min(1, act.t / time) }
+  }
+  /** The latest streak of light that has begun, or the first. */
+  private streak = ({ trails, active, t }: Blow) => trails.findLast(({ from }) => t >= timeAt(from, active)) ?? trails[0]
 
   /** The run there was, as waves on top of the pose. Goes once Aidan has picked another way to move. */
   private oldRun(want: Pose, { run: going, sway }: Stance, run: number, ahead: number, side: number) {
@@ -597,7 +646,7 @@ export class HeroView {
     // The weapon stays in the right hand even when that cannot quite reach.
     const origin = right.clone().addScaledVector(blade, -p.right)
     // A sword held low rests its point on the floor, however short the hero is.
-    const floor = stride && hero.action.kind === 'swing' ? -BITE : .012
+    const floor = stride && (hero.action.kind === 'swing' || hero.action.kind === 'signature') ? -BITE : .012
     if ((stride || hero.action.kind === 'free') && point && origin.y + point * blade.y < floor) {
       const el = -Math.asin(Math.min(1, (origin.y - floor) / point))
       blade.copy(dir(p.az, el))
@@ -622,15 +671,16 @@ export class HeroView {
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */
-  private drawTrail(move: Move, { active, reach }: Swing, t: number, reachTo: number) {
-    const { trail } = move
+  private drawTrail(blow: Blow) {
+    const { move, active, t } = blow
+    const trail = this.streak(blow)
     const from = timeAt(trail.from, active)
     const to = timeAt(trail.to, active)
     if (t < from) return false
     const head = Math.min(t, to + 0.02)
     const tail = Math.max(from, head - (to - from) * 1.1)
     const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute
-    const outer = (reachTo * reach) / this.root.scale.x
+    const outer = trail.reach / this.root.scale.x
     const p = this.sample
     this.trail.material.uniforms.lance.value = trail.lance ? 1 : 0
     if (trail.lance) {

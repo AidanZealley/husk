@@ -17,6 +17,7 @@ import { type DiveId, placesOf } from '../sim/places'
 import { carry, type Hero, type Input, isOver, join, newRun, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
+import type { Loadout } from '../sim/weapons'
 import { Bag, purse } from './bag'
 import { acousticsOf } from './combat/style'
 import { Controls } from './input'
@@ -107,11 +108,13 @@ function offer() {
 function hear(...heard: Parameters<Sound['play']>[0]) {
   if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
+/** What the player fights with, and the signature being tried in its place, if there is one. */
+const loadout = (): Loadout => ({ ...classesOf(gear().arms), ...(settings.signature !== 'own' && { signature: settings.signature }) })
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
   partner = null
-  play(newRun(ARENAS[settings.arena], seed, settings.tune, classesOf(gear().arms)), null)
+  play(newRun(ARENAS[settings.arena], seed, settings.tune, loadout()), null)
   setMode(next)
 }
 /** Starts a new dive, which gives up one still in progress. What was found on it is long in the bag. A bot may `dare` the dungeon. */
@@ -128,7 +131,7 @@ function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false) {
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
 function delve(next: Dive, from?: Run) {
-  const run = enter(next, rules(), classesOf(gear().arms), [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])])
+  const run = enter(next, rules(), loadout(), [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])])
   // The partner comes along as they are, but what is found is the player's.
   if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
   if (partner && from) carry(run, from)
@@ -140,7 +143,7 @@ function goHome() {
   record({ type: 'end' })
   bot = partner = null
   falls = []
-  play(newRun(CAMP, freshSeed(), settings.tune, classesOf(gear().arms)), null)
+  play(newRun(CAMP, freshSeed(), settings.tune, loadout()), null)
   setMode('playing')
   setTimeout(foresee, 300)
 }
@@ -396,10 +399,11 @@ function draw(dt: number) {
 
 function advance(steps: number) {
   if (mode === 'paused' || showing()) return
-  const { arms, strength } = gear()
+  const { strength } = gear()
+  const equip = loadout()
   const events: RunEvent[] = []
   for (let i = 0; i < steps && !run.left; i++) {
-    const inputs: Input[] = [{ ...(bot ? bot(run) : controls.read(run, me(), stage.focus, settings)), equip: classesOf(arms), strength, rise: stand }]
+    const inputs: Input[] = [{ ...(bot ? bot(run) : controls.read(run, me(), stage.focus, settings)), equip, strength, rise: stand }]
     // As strong as the player, so that finding better gear does not leave them behind.
     if (partner) inputs.push({ ...partner(run), strength })
     step(run, inputs, rules())

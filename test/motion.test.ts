@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { WEAPONS } from '../src/sim/weapons.ts'
+import { type SignatureId, SIGNATURES, WEAPONS } from '../src/sim/weapons.ts'
 import { type Act, type Case, type Frame, play } from './hero.ts'
 
 const [NORTH, SOUTH, EAST] = [{ x: 0, z: 1 }, { x: 0, z: -1 }, { x: 1, z: 0 }]
@@ -131,4 +131,36 @@ test('a gun is the right way up in every hand, and never leaves it but for the h
     // Half a fist, which is what a fully folded arm falls short by.
     if (gun.holstered < .001) assert.ok(gun.at.distanceTo(gun.hand) < .06, `${label}: out of the hand by ${gun.at.distanceTo(gun.hand).toFixed(2)}`)
   }
+})
+
+/** Cuts, gathers on the move until it is full and lets go. */
+const HELD: Act[] = [[.3, { move: NORTH }], [1 / 120, { move: NORTH, attack: true, hold: true }], [1.6, { move: EAST, hold: true, aim: NORTH }], [2, {}]]
+const SIGNED: Case[] = (['now', 'b'] as const).flatMap((way) => KNIGHTS.flatMap((k) => (Object.keys(SIGNATURES) as SignatureId[]).map((signature) => ({ way, ...k, signature }))))
+
+test('every signature is one a wrist can do, with any sword, and gathering never slides a foot', () => {
+  for (const who of SIGNED) {
+    const label = `${named(who)}, ${who.signature}`
+    const frames = play(who, HELD)
+    const from = frames.findIndex((f) => f.act === 'charge')
+    const mine = frames.slice(from, frames.findLastIndex((f) => f.act === 'signature') + 20)
+    assert.ok(from > 0 && mine.some((f) => f.act === 'signature'), label)
+    const worst = mine.reduce((a, b) => (b.wrist > a.wrist ? b : a))
+    assert.ok(worst.wrist <= THROWN, `${label}: bent ${worst.wrist.toFixed(0)} degrees in ${worst.act} at ${worst.held?.toFixed(2)}`)
+    const jumps = mine.slice(1).map((f, i) => ({ by: Math.abs(f.wrist - mine[i].wrist), f }))
+    const most = jumps.reduce((a, b) => (b.by > a.by ? b : a))
+    assert.ok(most.by <= SNAP, `${label}: ${most.by.toFixed(0)} degrees in a frame in ${most.f.act} at ${most.f.held?.toFixed(2)}`)
+    // The left hand holds on to the great sword from when it has got there.
+    if (who.weapon === 'houndstooth') for (const f of mine) if ((f.act === 'charge' && f.held! > .3) || (f.act === 'signature')) assert.ok(f.slip < .12, `${label}: the left hand is ${f.slip.toFixed(2)} off the hilt in ${f.act} at ${f.held!.toFixed(2)}`)
+    if (who.way === 'now') continue
+    const waits = mine.filter((f) => f.act === 'charge')
+    const moved = waits.slice(1).flatMap((f, i) => f.feet.flatMap((foot, n) => (foot.down && waits[i].feet[n].down ? [Math.hypot(foot.ball.x - waits[i].feet[n].ball.x, foot.ball.z - waits[i].feet[n].ball.z) * 60] : [])))
+    assert.ok(moved.reduce((a, b) => a + b, 0) / moved.length < .15, `${label}: slides at ${(moved.reduce((a, b) => a + b, 0) / moved.length).toFixed(2)}`)
+    assert.ok(Math.min(...waits.map((f) => f.tip.y)) > .1, `${label}: its point is ${Math.min(...waits.map((f) => f.tip.y)).toFixed(2)} off the floor`)
+  }
+})
+
+test('Upheaval drives the great sword into the floor as the first stone comes up', () => {
+  const frames = play({ way: 'b', set: 'hound', weapon: 'houndstooth' }, HELD)
+  const f = frames.find((o) => o.act === 'signature' && o.held! >= SIGNATURES.upheaval.at)!
+  assert.ok(f.tip.y < .1 && f.tip.y > -1.1, `its point is ${f.tip.y.toFixed(2)} off the floor`)
 })

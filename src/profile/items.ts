@@ -1,7 +1,7 @@
-import { type Arms, armsIn, ARSENAL, type Hand, HANDS } from '../render/arms/catalogue.ts'
+import { type Arms, armsIn, ARSENAL, type Hand, HANDS, signatureIn } from '../render/arms/catalogue.ts'
 import { entry, KNIGHTS, type KnightId } from '../render/gear/catalogue.ts'
 import { type Level, type Slot, SLOTS } from '../render/gear/look.ts'
-import { GUNS, WEAPONS } from '../sim/weapons.ts'
+import { GUNS, SIGNATURES, WEAPONS } from '../sim/weapons.ts'
 import type { Strength } from '../sim/strength.ts'
 
 /** Everything that can be owned, as plain data: what each thing is called, and what it is worth. */
@@ -44,6 +44,8 @@ export function kindOf(item: Item) {
   return `${entry(idOf(item) as KnightId).name} ${placeOf(item)}`
 }
 export const ideaOf = (item: Item) => (isArm(item) ? armOf(item).idea : '')
+/** What a weapon does when it is held back and let go. */
+export const heldFor = (item: Item) => (placeOf(item) === 'weapon' ? SIGNATURES[signatureIn(idOf(item) as Arms['weapon'])] : null)
 
 // ------------------------------------------------------------------ what it is worth
 
