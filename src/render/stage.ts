@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { isCamp, PEOPLE } from '../sim/camp'
 import { ATTACKS, isBoss, specOf } from '../sim/foes'
+import { kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Blow, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
 import type { Tune } from '../sim/tune'
@@ -122,7 +123,7 @@ export class Stage {
     pipe.setLook(w.look)
     this.built = w.build(this.scene)
     this.scene.add(this.flash)
-    this.crowd = new Crowd(this.scene, w.foe, (m) => this.moment(m), heroes)
+    this.crowd = new Crowd(this.scene, w.foe, kindsIn(id), (m) => this.moment(m), heroes)
     this.boss = new BossView(this.scene, (m) => this.moment(m))
 
     const pool = (n: number, g: THREE.BufferGeometry, fragment: string, make: typeof decal = additive): Fx[] => Array.from({ length: n }, () => {

@@ -1,5 +1,5 @@
-import { ATTACKS as BLOWN, specOf } from '../../../sim/foes.ts'
-import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
+import { ATTACKS as BLOWN, soundsAs, specOf } from '../../../sim/foes.ts'
+import type { AttackId, Blow, FoeKind, Part, Role } from '../../../sim/run'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
 
@@ -69,6 +69,7 @@ type Body = Exclude<keyof typeof MATERIALS, 'stone'>
 /** What each enemy is made of, and the only place that says so. */
 export const MADE_OF: Record<FoeKind, Body> = {
   husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron',
+  briarling: 'bone', wasp: 'bone', owl: 'bone', bear: 'iron', boar: 'iron', tortoise: 'iron', toad: 'flesh', doe: 'bone', hound: 'iron',
 }
 
 /** A warning is heard from the instant an attack begins. One that can be shrugged off is quiet, and one that cannot pushes the fight down under it. */
@@ -78,7 +79,7 @@ const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip,
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
  * instant it lands or lets go: a layer of its own, or a list of others.
  */
-export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
+export const ATTACKS: Record<Role | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -222,7 +223,7 @@ const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
 const shieldOf = (kind: FoeKind) => sizeOf(kind) / sizeOf('bulwark')
 /** Which line of `ATTACKS` an enemy is on. */
-const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
+const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : soundsAs(foe)) as keyof typeof ATTACKS
 
 /** How loud whoever a signature catches is, beside anyone struck by hand. */
 const CAUGHT = 0.55
@@ -259,7 +260,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'slam': return [...struck(loadout.weapon, 1), { id: 'hit-stone', loud: e.size, pitch: e.size ** -0.4 }]
     case 'hit':
     case 'kill': {
-      const death = e.type === 'kill' && DEATHS[e.foe]
+      const death = e.type === 'kill' && DEATHS[soundsAs(e.foe)]
       // Its fuse goes with it.
       if (death) return death.map((note, i) => (i ? note : { ...note, voice: bodyOf(e) }))
       const arm = armOf(e.blow, loadout)

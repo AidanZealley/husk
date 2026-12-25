@@ -1,5 +1,5 @@
 import { dist, type Vec, wrap } from './math.ts'
-import type { AttackId, CommonKind, Foe, FoeAction, FoeKind, Run } from './run.ts'
+import type { AttackId, CommonKind, Foe, FoeAction, FoeKind, Role, Run, WorksKind } from './run.ts'
 import type { Tune } from './tune.ts'
 
 export type FoeSpec = {
@@ -56,7 +56,7 @@ const HUSK: FoeSpec = {
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
-export const FOES: Record<CommonKind, FoeSpec> = {
+const ROLES: Record<Role, FoeSpec> = {
   husk: HUSK,
   acolyte: {
     ...HUSK, speed: 2.6, damage: 12, range: 8.5, hold: 5.8, windup: 0.8, strike: 0.1, recover: 0.8, rest: 1.6,
@@ -92,6 +92,24 @@ export const FOES: Record<CommonKind, FoeSpec> = {
     reach: 2.9, arc: Math.PI, lunge: 0, give: 0.9, tether: 3, cost: 3,
   },
 }
+/** The Overgrown Works. Each is the role it plays, but for what is its own. See `docs/creatures.md`. */
+const WORKS: Record<WorksKind, FoeSpec> = {
+  briarling: { ...ROLES.husk },
+  wasp: { ...ROLES.mite },
+  owl: { ...ROLES.acolyte },
+  bear: { ...ROLES.brute, size: 0.95 },
+  boar: { ...ROLES.ram },
+  tortoise: { ...ROLES.bulwark, size: 0.75 },
+  toad: { ...ROLES.bloat },
+  doe: { ...ROLES.choir },
+  hound: { ...ROLES.husk, hp: 5, speed: 5.4, size: 0.5, cost: 1.6, pack: 3 },
+}
+export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
+/** Whose part each creature plays. The hound's is its own. */
+export const PLAYS: Record<Exclude<WorksKind, 'hound'>, Role> = { briarling: 'husk', wasp: 'mite', owl: 'acolyte', bear: 'brute', boar: 'ram', tortoise: 'bulwark', toad: 'bloat', doe: 'choir' }
+/** Whose sounds an enemy makes until it has its own. */
+export const soundsAs = (kind: FoeKind): Role | 'doorkeeper' => (kind === 'hound' ? 'ram' : kind in PLAYS ? PLAYS[kind as keyof typeof PLAYS] : (kind as Role | 'doorkeeper'))
+
 export const ORB_SPEED = 6.5
 
 const crowned = (s: FoeSpec): FoeSpec => ({

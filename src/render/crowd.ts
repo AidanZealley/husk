@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { ATTACKS, FOES, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
+import { ATTACKS, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { BAND, rolls } from '../sim/shocks'
 import { asleep } from '../sim/horde'
 import type { Blow, CommonKind, Foe, Run } from '../sim/run'
@@ -21,7 +21,6 @@ const BEAMS = 24
 const BARS = 64
 const CROWNS = 12
 const SHELLS = 12
-const KINDS = Object.keys(FOES) as CommonKind[]
 const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
 
@@ -76,10 +75,8 @@ export class Crowd {
   private shells: THREE.InstancedMesh
   private bars: THREE.InstancedMesh
 
-  constructor(scene: THREE.Scene, look: World['foe'], private tell: (m: CrowdMoment) => void, heroes = 1) {
+  constructor(scene: THREE.Scene, look: World['foe'], private readonly kinds: CommonKind[], private tell: (m: CrowdMoment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
-    const own = new THREE.Color(look.color)
-    const hue = glsl(own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)))
     const ember = glsl(new THREE.Color(look.glow).multiplyScalar(2.6))
     const rim = glsl(new THREE.Color(look.glow).lerp(new THREE.Color('#ffffff'), 0.25).multiplyScalar(0.55))
     // Each part carries flash (turns it white), heat (drives its lights) and burn (above zero once dead, and eats it away).
@@ -94,7 +91,7 @@ export class Crowd {
       // Anything still under the floor is cut away, or mirrored floors would show it.
       after: `if(vW.y<0.) discard;
         float lum=dot(o,vec3(.3,.6,.1)); o*=min(1.,mix(lum,.3,smoothstep(.2,.7,lum))/max(lum,.001));
-        o=mix(o,${hue}*dot(o,vec3(.3,.6,.1)),.7);
+        o=mix(o,vColor.rgb*dot(o,vec3(.3,.6,.1))/max(dot(vColor.rgb,vec3(.3,.6,.1)),.001),.7);
         o+=${rim}*pow(1.-abs(normalize(vNormal).z),2.5)*(.35+.65*max(0.,normalize(vNormal).y+.3));
         if(max(vColor.r,max(vColor.g,vColor.b))>1.) o=vColor.rgb*vState.y;
         if(vState.z>0.){ o*=.62; float n=vn(vW.xz*8.+vW.y*6.)-vState.z*1.25+.2; if(n<0.) discard; if(n<.16) o=${ember}; }
@@ -102,8 +99,8 @@ export class Crowd {
         o=mix(o,vec3(.7)+o*.9,vState.x*.45)+${rim}*vState.x*pow(1.-abs(normalize(vNormal).z),1.5);`,
     })
     material.vertexColors = true
-    this.models = buildModels(look)
-    this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
+    this.models = buildModels(look, kinds)
+    this.puppets = Object.fromEntries(kinds.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
       const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), WARNINGS * heroes)
       mesh.setColorAt(0, new THREE.Color())
@@ -163,7 +160,7 @@ export class Crowd {
   prepare() {
     this.clear()
     M.makeTranslation(3, 0, 3)
-    for (const kind of KINDS) {
+    for (const kind of this.kinds) {
       const body = this.puppets[kind].add()
       for (const i of this.models[kind].parts.keys()) this.puppets[kind].set(body, i, M, 0, 1, 0)
     }
@@ -440,11 +437,11 @@ export class Crowd {
 
   private clear() {
     this.zones.count = this.lanes.count = this.shocks.count = this.beams.count = this.crowns.count = this.shells.count = this.bars.count = 0
-    for (const k of KINDS) this.puppets[k].clear()
+    for (const k of this.kinds) this.puppets[k].clear()
   }
 
   private flush() {
-    for (const k of KINDS) this.puppets[k].flush()
+    for (const k of this.kinds) this.puppets[k].flush()
     for (const mesh of [this.zones, this.lanes, this.shocks]) {
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = mesh.visible
