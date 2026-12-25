@@ -4,6 +4,7 @@ import { Ambience } from './ambience'
 import { Combat, roof, sideOf, type StyleId, STYLES } from './combat'
 import { voiceOf } from './combat/cues'
 import { isHeard } from './combat/gather'
+import { standIn } from './combat/stand-ins'
 import type { Place, Scene } from './combat/style'
 
 /** How combat sounds: as it did, or one of the directions to choose between. */
@@ -172,7 +173,7 @@ export class Sound {
   play(events: (RunEvent | Moment)[], scene: Scene) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const style = this.combat === 'now' ? undefined : this.styles.get(this.combat)?.ready
-    const heard = events.filter((e) => isHeard(e, scene.ears))
+    const heard = events.filter((e) => isHeard(e, scene.ears)).flatMap((e) => standIn(e, scene.heroes[('hero' in e ? e.hero : undefined) ?? scene.ears].loadout))
     for (const e of style ? style.play(heard, scene) : heard) {
       // Back on their feet is as good as healed, and a fall sounds the same however it ends.
       const name = e.type === 'forged' ? 'prize-drop' : e.type === 'up' ? 'heal' : e.type === 'down' || e.type === 'lost' ? 'dead' : e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type

@@ -4,17 +4,20 @@ import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
 import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
+import { standIn } from '../src/app/combat/stand-ins.ts'
 import { acousticsOf, type Floor } from '../src/app/combat/style.ts'
 import type { Moment } from '../src/render/crowd.ts'
 import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
-import type { Blow, FoeKind, RunEvent } from '../src/sim/run.ts'
-import { type GunId, GUNS, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
+import type { Blow, FoeKind, Part, RunEvent } from '../src/sim/run.ts'
+import { type GunId, GUNS, type SignatureId, SIGNATURES, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
 
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
-const blows: Record<Blow, true> = { cut: true, back: true, slam: true, heave: true, thrust: true, bolt: true, blast: true, burst: true }
+const blows: Record<Blow, true> = { cut: true, back: true, slam: true, heave: true, thrust: true, signature: true, bolt: true, blast: true, burst: true }
+/** The end of the run has no sound of its own: the cuts are about to open. */
+const parts: Record<Exclude<Part, 'stop'>, true> = { open: true, pull: true, rip: true, fly: true, land: true, tooth: true }
 const BLOWS = Object.keys(blows) as Blow[]
 const KINDS: FoeKind[] = [...(Object.keys(FOES) as FoeKind[]), 'doorkeeper']
 
@@ -23,10 +26,13 @@ test('every swing, shot, blow and death has a sound, so a new weapon or enemy is
     ...(Object.keys(WEAPONS) as WeaponId[]).flatMap((weapon) => WEAPONS[weapon].swings.map((_, n): RunEvent => ({ ...at, type: 'swing', weapon, n }))),
     ...(Object.keys(GUNS) as GunId[]).map((gun): RunEvent => ({ ...at, type: 'shot', gun })),
     ...KINDS.flatMap((foe) => BLOWS.flatMap((blow): RunEvent[] => [{ ...at, type: 'hit', foe, blow }, { ...at, type: 'kill', foe, blow }])),
-  ]
+    ...(['charge', 'charged', 'uncharge'] as const).map((type): RunEvent => ({ ...at, type })),
+    ...(Object.keys(SIGNATURES) as SignatureId[]).map((signature): RunEvent => ({ ...at, type: 'signature', signature, power: 1 })),
+    ...Object.keys(parts).map((part): RunEvent => ({ ...at, type: 'part', signature: 'line', part: part as Part, n: 0, power: 1, size: 1 })),
+  ].flatMap((e) => standIn(e, STARTER) as RunEvent[])
   for (const e of events) {
     const cues = cuesOf(e) ?? []
-    assert.ok(cues.length, JSON.stringify(e))
+    assert.ok(cues.length && notesOf(e, fighters[0], 'stone')?.length, JSON.stringify(e))
     for (const id of cues) assert.ok(id in CUES, `nothing sounds like ${id}`)
   }
 })
@@ -38,7 +44,7 @@ test('a warning and a find are not combat, so they sound as they always did', ()
 })
 
 const tape: { takes: Record<string, number[][]> } = JSON.parse(readFileSync(new URL('../src/app/combat/layered/tape.json', import.meta.url), 'utf8'))
-const fighters = (Object.keys(WEAPONS) as WeaponId[]).flatMap((weapon) => (Object.keys(GUNS) as GunId[]).map((gun) => ({ x: 0, z: 0, loadout: { weapon, gun } })))
+const fighters = (Object.keys(WEAPONS) as WeaponId[]).flatMap((weapon) => (Object.keys(GUNS) as GunId[]).map((gun) => ({ x: 0, z: 0, loadout: { ...STARTER, weapon, gun } })))
 const layers = (e: RunEvent | Moment, hero = fighters[0], floor: Floor = 'stone') => notesOf(e, hero, floor)?.map(({ id }) => id)
 
 test('whatever is struck, with whatever, its layers are on the tape', () => {
@@ -98,7 +104,7 @@ test('the open zone is open with grit underfoot, and every dungeon is deep stone
 })
 
 test("a partner's blow sounds like the partner's weapon, apart from the player's own", () => {
-  const heroes = [{ x: 0, z: 0, loadout: STARTER }, { x: 3, z: 0, loadout: { weapon: 'heavy', gun: 'mortar' } }] as const
+  const heroes = [{ x: 0, z: 0, loadout: STARTER }, { x: 3, z: 0, loadout: { weapon: 'heavy', gun: 'mortar', signature: 'upheaval' } }] as const
   const blow = (hero?: number) => ({ ...at, type: 'hit', foe: 'husk', blow: hero === undefined ? 'burst' : 'cut', hero }) as const
   const heard = (ears: number, ...events: RunEvent[]) => gather(events, { heroes: [...heroes], ears }, { notes: notesOf }, 'stone').heard.map(({ note, theirs }) => `${note.id}${theirs ? ' theirs' : ''}`)
   assert.deepEqual(heard(0, blow(0)), ['sword-edge', 'sword-weight', 'hit-flesh'])

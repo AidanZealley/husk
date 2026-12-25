@@ -293,10 +293,10 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 
 async function boss(runs) {
   const kinds = [
-    ...['new', 'usual', 'good'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),
-    { gear: 'usual', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'mortar' } },
-    { gear: 'usual', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
-    { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
+    ...['new', 'usual', 'good'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } })),
+    { gear: 'usual', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval' } }, { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line' } },
+    { gear: 'usual', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } },
+    { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' }, skill: 0.55 },
   ].flatMap((k) => Object.keys(BOTS).map((bot) => ({ ...k, bot })))
   const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  hits taken  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')

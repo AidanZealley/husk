@@ -7,7 +7,7 @@ import type { Floor, Note, Scene, Style } from './style'
 export type Heard = { note: Note; theirs: boolean; at: Vec[] }
 
 /** What someone else presses or feels is not worth hearing, only what comes of it. */
-const OWN = ['swing', 'empty', 'dash', 'heal', 'hurt']
+const OWN = ['swing', 'charge', 'charged', 'uncharge', 'signature', 'empty', 'dash', 'heal', 'hurt']
 export const isHeard = (e: RunEvent | Moment, ears: number) => !('hero' in e) || e.hero === undefined || e.hero === ears || !OWN.includes(e.type)
 
 /** Works out what an instant sounds like, each blow by the weapon of whoever struck it. `rest` is what the style leaves to others. */

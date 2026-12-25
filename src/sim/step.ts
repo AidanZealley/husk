@@ -1,13 +1,14 @@
 import { bodyOf, canHit, FOES, specOf } from './foes.ts'
-import { clearSpace, hold, hurtFoe, hurtHero } from './harm.ts'
+import { clearSpace, hold, hurtFoe, hurtHero, letDrop } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
+import { letGo, moveStrikes, signature } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, open, sees, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
-import { type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
+import { GATHER, type Gun, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
@@ -41,6 +42,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   returnFallen(run, tune)
   moveFoes(run, tune)
   keepOut(run)
+  moveStrikes(run, tune)
   moveShots(run, tune)
   collectOrbs(run, tune)
   if (isOver(run)) return takeWon(run)
@@ -50,11 +52,13 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   if (descends(run, inputs)) {
     // What lies on the floor stays, because they are coming back.
     run.left = 'down'
+    for (const h of run.heroes) letDrop(run, h)
     return emit(run, { type: 'descend', ...run.area.pit! })
   }
   // One takes everyone along, the dead too. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in.
   if (!run.heroes.some((h) => h.action.kind === 'down')) run.left = run.area.exits.find((e) => run.heroes.some((h) => stands(h) && dist(e.at, h) < DOORWAY) && isOpen(run, e)) ?? null
   if (!run.left) return
+  for (const h of run.heroes) letDrop(run, h)
   takeWon(run)
   emit(run, { type: 'leave', ...(run.left as Exit).at })
 }
@@ -161,18 +165,30 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   }
   const { swings, drift } = WEAPONS[h.loadout.weapon]
   const act = h.action
-  const canAct = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot'
-  if (h.buffer?.want === 'dash' && canAct && h.dashWait <= 0) {
+  const canDash = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' || act.kind === 'charge'
+  /** The cut in hand has come far enough for something else to follow it. */
+  const chains = act.kind === 'swing' && act.t >= swings[act.n].chain
+  if (h.buffer?.want === 'dash' && canDash && h.dashWait <= 0) {
+    letDrop(run, h)
     const d = moving ? unit(want) : aim
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', hero, x: h.x, z: h.z })
-  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || act.kind === 'shoot' || (act.kind === 'swing' && act.t >= swings[act.n].chain))) {
+  // A press comes before a hold, so that pressing fast never gathers by accident.
+  } else if (h.buffer?.want === 'attack' && (act.kind === 'free' || act.kind === 'shoot' || chains)) {
     const n = (act.kind === 'swing' ? act.n + 1 : h.combo.t > 0 ? h.combo.next : 0) % swings.length
     h.action = { kind: 'swing', n, t: 0, hit: [] }
     h.buffer = null
     h.facing = Math.atan2(aim.x, aim.z)
     emit(run, { type: 'swing', hero, x: h.x, z: h.z, weapon: h.loadout.weapon, n, facing: h.facing })
+  } else if (chains && input.hold) {
+    h.combo = { next: act.n + 1, t: COMBO_WINDOW }
+    h.action = { kind: 'charge', t: 0 }
+    emit(run, { type: 'charge', hero, x: h.x, z: h.z })
+  } else if (act.kind === 'charge' && !input.hold) {
+    // Too short to be meant. The chain goes on where it was.
+    if (act.t < GATHER.least) letDrop(run, h)
+    else letGo(run, h, act.t, aim)
   // Right click. Casting will branch off here.
   } else if (input.shoot && (act.kind === 'free' || (act.kind === 'shoot' && act.t >= 1))) raise(run, h, aim)
   else if (act.kind === 'shoot' && act.t >= 1) h.action = { kind: 'free' }
@@ -197,6 +213,17 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       if (!leap || cut.t > active[0]) glide(h, want, tune.moveSpeed * drift)
       break
     }
+    case 'charge': {
+      const before = h.action.t
+      h.action.t += STEP
+      if (before < GATHER.full && h.action.t >= GATHER.full) emit(run, { type: 'charged', hero, x: h.x, z: h.z })
+      h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
+      glide(h, want, tune.moveSpeed * GATHER.pace)
+      break
+    }
+    case 'signature':
+      signature(run, h, h.action, aim, tune)
+      break
     case 'shoot': {
       const gun = GUNS[h.loadout.gun]
       const { action } = h

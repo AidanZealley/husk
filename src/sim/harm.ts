@@ -12,12 +12,24 @@ const SAFE_TIME = 0.8
 /** Stops one body for a moment on impact, which is what gives a blow its weight. Everyone else carries on. Whoever is struck stops here, and whoever struck stops in `swing`, once for each swing. */
 export const hold = (o: { held: number }, seconds: number) => { o.held = Math.max(o.held, seconds) }
 
+/** Whether a wound does not put them out of what they are doing. */
+const isSteady = ({ action: { kind }, loadout }: Hero) => !!WEAPONS[loadout.weapon].steady && (kind === 'swing' || kind === 'charge' || kind === 'signature')
+
+/** Lets what was gathered go to nothing. */
+export function letDrop(run: Run, h: Hero) {
+  if (h.action.kind !== 'charge') return
+  h.action = { kind: 'free' }
+  emit(run, { type: 'uncharge', hero: run.heroes.indexOf(h), x: h.x, z: h.z })
+}
+
 export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune) {
   if (h.safe > 0 || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
   h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
-  if (h.hp <= 0 || h.action.kind !== 'swing' || !WEAPONS[h.loadout.weapon].steady) {
+  if (h.hp <= 0 || !isSteady(h)) {
+    // A fall says so itself.
+    if (h.hp > 0) letDrop(run, h)
     h.vx = d.x * 9
     h.vz = d.z * 9
     h.buffer = null
@@ -55,7 +67,7 @@ function wound(run: Run, f: Foe, damage: number, hero?: number) {
 }
 
 /** Blows heavy enough to knock a shield aside. */
-const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'blast', 'burst']
+const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'signature', 'blast', 'burst']
 /** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a piercing shot, or the far end of a staff. */
 const SOAKS = 1.5
 /** How much more harm someone takes while stuck. */

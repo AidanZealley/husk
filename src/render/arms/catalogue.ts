@@ -1,4 +1,4 @@
-import type { GunId, Loadout, WeaponId } from '../../sim/weapons'
+import type { GunId, Loadout, SignatureId, WeaponId } from '../../sim/weapons'
 
 /**
  * Every weapon and gun, kept apart from armour: any of them goes with any set. This is plain data. How each is drawn is in `index.ts`,
@@ -8,6 +8,8 @@ export type Arm<Class> = {
   name: string
   class: Class
   idea: string
+  /** What a weapon does when it is held back and let go. The Worn sword's, if it does not say. */
+  signature?: SignatureId
   /** Made for one of the earlier themes, before the house style. */
   early?: true
 }
@@ -17,10 +19,10 @@ const pistol = (of: string, name?: string) => early<GunId>(of, 'pistol', name)
 
 export const ARSENAL = {
   weapon: {
-    worn: { name: 'Worn sword', class: 'sword', idea: "A soldier's sword. Plain, straight and well looked after." },
-    houndstooth: { name: 'Houndstooth', class: 'heavy', idea: 'A great cleaver of dark iron, notched into barbs along its back.' },
-    hookfang: { name: 'Hookfang', class: 'sword', idea: "One curved tooth from something that has not finished growing." },
-    oathbreaker: { name: 'Oathbreaker', class: 'sword', idea: "A dragon-god's wings, folded round a blade edged in gold." },
+    worn: { name: 'Worn sword', class: 'sword', idea: "A soldier's sword. Plain, straight and well looked after.", signature: 'line' },
+    houndstooth: { name: 'Houndstooth', class: 'heavy', idea: 'A great cleaver of dark iron, notched into barbs along its back.', signature: 'upheaval' },
+    hookfang: { name: 'Hookfang', class: 'sword', idea: "One curved tooth from something that has not finished growing.", signature: 'undertow' },
+    oathbreaker: { name: 'Oathbreaker', class: 'sword', idea: "A dragon-god's wings, folded round a blade edged in gold.", signature: 'wings' },
     rod: { name: 'Plain staff', class: 'staff', idea: 'It waits for the first spells.' },
     cinder: sword('Cinder'), reliquary: sword('Reliquary'), verdant: sword('Verdant'), null: sword('Null'), vesper: sword('Vesper'), fathom: sword('Fathom'),
     paradox: sword('Paradox', 'Both edges'), warden: sword('Warden'), courier: sword('Courier'), pilgrim: sword('Pilgrim'),
@@ -41,7 +43,8 @@ export type Arms = { [H in Hand]: keyof (typeof ARSENAL)[H] }
 export const FIRST_ARMS: Arms = { weapon: 'worn', gun: 'old' }
 
 /** All the simulation needs to know about them. */
-export const classesOf = ({ weapon, gun }: Arms): Loadout => ({ weapon: ARSENAL.weapon[weapon].class, gun: ARSENAL.gun[gun].class })
+export const classesOf = ({ weapon, gun }: Arms): Loadout => ({ weapon: ARSENAL.weapon[weapon].class, gun: ARSENAL.gun[gun].class, signature: signatureIn(weapon) })
+export const signatureIn = (weapon: Arms['weapon']): SignatureId => (ARSENAL.weapon as Record<string, Arm<WeaponId>>)[weapon].signature ?? 'line'
 /** The same data, for code that only knows it has some weapon or gun. */
 export const armsIn = (hand: Hand) => Object.entries(ARSENAL[hand] as Record<string, Arm<WeaponId | GunId>>)
 /** What the player may pick. Staffs wait for something to cast. */

@@ -5,7 +5,7 @@ import { middleWave } from './bots.ts'
 
 /** Middle wave a careful bot reaches in four minutes, which is mostly how fast the class clears. */
 const pace = (weapon: WeaponId, gun: GunId) =>
-  middleWave(9, { skill: 0.9, id: 'crypt', minutes: 4, loadout: { weapon, gun } })
+  middleWave(9, { skill: 0.9, id: 'crypt', minutes: 4, loadout: { ...STARTER, weapon, gun } })
 
 test('every class clears at a similar pace', async (t) => {
   const others: [WeaponId, GunId][] = [

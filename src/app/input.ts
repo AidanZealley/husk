@@ -4,6 +4,7 @@ import { dist, type Vec } from '../sim/math'
 import type { Hero, Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
 import { ATTACK, type Button, DASH, Pad, padInput, pointed, world } from './pad'
+import { Press } from './press'
 import type { Settings } from './settings'
 
 /** Keyboard, mouse and controller, turned into one simulation input per step. */
@@ -21,7 +22,8 @@ export class Controls {
   private tapped = { attack: false, dash: false }
   /** A pointer is held on the button that goes down into a dungeon. */
   private pressing = false
-  private goto: Input['goto'] = null
+  /** For whoever walks by pressing. */
+  private press = new Press()
   private aim = new THREE.Vector3()
 
   constructor(canvas: HTMLCanvasElement, private pipe: Pipeline) {
@@ -47,6 +49,8 @@ export class Controls {
       if (e.button === 0) this.mouse.left = false
       if (e.button === 2) this.mouse.right = false
     })
+    // The browser took a finger over, for a gesture of its own.
+    addEventListener('pointercancel', () => { this.mouse.left = this.mouse.right = false })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
@@ -54,7 +58,7 @@ export class Controls {
     this.keys.clear()
     this.mouse.left = this.mouse.right = this.tapped.attack = this.tapped.dash = false
     this.pressing = false
-    this.goto = null
+    this.press.forget()
   }
 
   /** Makes a button on the page count for as long as it is held, by a mouse or a finger. */
@@ -71,7 +75,7 @@ export class Controls {
   private use(device: Controls['device']) {
     if (device === this.device) return
     this.device = device
-    this.goto = null
+    this.press.forget()
     document.body.dataset.device = device // shows its controls on the title screen, and hides the cursor
   }
 
@@ -107,28 +111,21 @@ export class Controls {
     if (this.device === 'pad') return padInput(this.pad, run, hero, tapped)
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const aim = this.pipe.ground(this.mouse.x, this.mouse.y, focus, this.aim)
-    const press = this.mouse.left || tapped.attack
     const input: Input = {
       move: world(down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'), down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')),
       goto: null,
       aim: { x: aim.x, z: aim.z },
-      attack: press,
+      attack: tapped.attack,
+      hold: this.mouse.left,
       shoot: this.mouse.right || !!down('KeyQ'),
       dash: tapped.dash,
       use: this.pressing || !!down('KeyF'),
     }
     if (scheme === 'mouse' || this.finger) {
       input.move = { x: 0, z: 0 }
-      input.attack = false
-      if (press) {
-        const foe = run.foes.find((f) => dist(f, input.aim) < 1.2)
-        if (down('ShiftLeft') || (foe && dist(foe, hero) < 2.5)) {
-          input.attack = true
-          this.goto = null
-        } else this.goto = input.aim
-      }
-      input.goto = this.goto
-    } else this.goto = null
+      const foe = run.foes.find((f) => dist(f, input.aim) < 1.2)
+      Object.assign(input, this.press.read({ pressed: tapped.attack, held: this.mouse.left, shift: !!down('ShiftLeft'), foe: foe ? dist(foe, hero) : null, at: input.aim }))
+    } else this.press.forget()
     return input
   }
 }
