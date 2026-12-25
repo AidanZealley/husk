@@ -118,8 +118,8 @@ export type Foe = Vec & {
   heat?: { at: number; rises: boolean }
 }
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
-/** A shockwave on the floor. `x` and `z` are where it started, `from` how far out, and `r` how far its front edge has come. `turned` is where its first gap is. What it is like is with its attack. */
-export type Shock = Vec & { id: number; by: number; attack: AttackId; from: number; r: number; turned: number }
+/** A shockwave on the floor. `x` and `z` are where it started, `from` how far out, and `r` how far its front edge has come. `turned` is where its first gap is. What it is like is with whoever sent it, `by`, and with their attack if they have several: ask `waveOf`. */
+export type Shock = Vec & { id: number; by: number; kind: FoeKind; elite?: true; attack?: AttackId; from: number; r: number; turned: number }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** The part of a signature that lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is and `hit` whom it has reached. */
@@ -214,8 +214,8 @@ export type RunEvent = Vec &
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
     /** A boss also says which attack it is, and which way it faces. */
     | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number }
-    /** A shockwave sets off. */
-    | { type: 'shock'; foe: FoeKind; attack: AttackId }
+    /** A shockwave sets off, this far out. */
+    | { type: 'shock'; foe: FoeKind; attack?: AttackId; from: number }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }

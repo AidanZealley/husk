@@ -100,6 +100,8 @@ export type Design = {
   core?: number
   /** Keeps the colours it is built in, instead of the one its world gives all its enemies. */
   painted?: true
+  /** Its shockwave is roots coming up. */
+  roots?: true
   /** Hangs cloth or cable that trails behind it. */
   trails?: boolean
   build(k: Kit): Pick<Model, 'solve'> & { pieces: Part[][] }

@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { ATTACKS, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
-import { BAND, rolls } from '../sim/shocks'
+import { isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
+import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
 import type { Blow, CommonKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
+import { root, rooted } from './foes/works/roots'
 import { additive, DANGER, decal, marked, neon, toon } from './materials'
 import { impact, newBody, pose } from './moves'
 import { UNREFLECTED } from './pipeline'
@@ -16,6 +17,7 @@ import { PUPPET_STATE, Puppets } from './puppets'
 /** The most of each drawn at once, for each hero in the run, because more heroes bring more monsters. ROOM is for bodies of one kind, living and dead. */
 const ROOM = 72
 const WARNINGS = 48
+const ROOTS = 260
 const BEAMS = 24
 /** Small health bars at once. Only the wounded have one. */
 const BARS = 64
@@ -74,6 +76,8 @@ export class Crowd {
   private crowns: THREE.InstancedMesh
   private shells: THREE.InstancedMesh
   private bars: THREE.InstancedMesh
+  /** For shockwaves that bring roots up. Drawn with what the bodies are, so they cost no shader. */
+  private roots: Puppets | null
 
   constructor(scene: THREE.Scene, look: World['foe'], private readonly kinds: CommonKind[], private tell: (m: CrowdMoment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
@@ -109,6 +113,7 @@ export class Crowd {
     })
     this.models = buildModels(look, kinds)
     this.puppets = Object.fromEntries(kinds.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), (DESIGNS[k].painted ? painted : plain)!, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
+    this.roots = kinds.some((k) => DESIGNS[k].roots) ? new Puppets([root()], painted!, ROOTS * heroes).addTo(scene) : null
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
       const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), marked(decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), 'warning'), WARNINGS * heroes)
       mesh.setColorAt(0, new THREE.Color())
@@ -172,6 +177,7 @@ export class Crowd {
       const body = this.puppets[kind].add()
       for (const i of this.models[kind].parts.keys()) this.puppets[kind].set(body, i, M, 0, 1, 0)
     }
+    this.roots?.set(this.roots.add(), 0, M, 0, 1, 0)
     this.warn(this.zones, M, 0.5, 0, Math.PI)
     this.warn(this.lanes, M, 0.5, 0, 0)
     this.warn(this.shocks, M, 0.5, 3, 0.4)
@@ -220,8 +226,9 @@ export class Crowd {
       this.corpses = []
     }
     for (const s of run.shocks) if (rolls(s)) {
-      const { gaps, gap } = ATTACKS[s.attack].shock!
+      const { gaps, gap } = waveOf(s)
       this.warn(this.shocks, M.compose(V.set(s.x, 0.15, s.z), Q.setFromAxisAngle(UP, s.turned), S.set(s.r, 1, s.r)), Math.max(s.from, s.r - BAND) / s.r, gaps, gap)
+      if (s.kind !== 'doorkeeper' && DESIGNS[s.kind].roots) rooted(s, (at) => { const n = this.roots!.add(); if (n >= 0) this.roots!.set(n, 0, at, 0, 1, 0) })
     }
     const alive = new Set<number>()
     const sung = new Set(run.foes.flatMap((f) => f.holds ?? []))
@@ -446,10 +453,12 @@ export class Crowd {
   private clear() {
     this.zones.count = this.lanes.count = this.shocks.count = this.beams.count = this.crowns.count = this.shells.count = this.bars.count = 0
     for (const k of this.kinds) this.puppets[k].clear()
+    this.roots?.clear()
   }
 
   private flush() {
     for (const k of this.kinds) this.puppets[k].flush()
+    this.roots?.flush()
     for (const mesh of [this.zones, this.lanes, this.shocks]) {
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = mesh.visible

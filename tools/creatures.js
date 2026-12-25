@@ -75,7 +75,7 @@ window.creatures = {
       const total = (what === 'again' ? s.returns.windup : s.windup) * tune.warning
       // Nothing hits them, so that it misses.
       hero.safe = what === 'again' ? 99 : 0
-      const near = () => ({ at: stage.focus.clone().set((f.x + hero.x) / 2, 0.7, (f.z + hero.z) / 2), height: s.returns && (what === 'attack' || what === 'again') ? 8 : 4.6 })
+      const near = () => ({ at: stage.focus.clone().set((f.x + hero.x) / 2, 0.7, (f.z + hero.z) / 2), height: (s.returns || s.shock) && (what === 'attack' || what === 'again') ? 8 : 4.6 })
       if (what === 'attack') while (f.action.kind !== 'windup') live(STEP, go, near())
       else if (what === 'again') while (!f.action.again) live(STEP, go, near())
       else if (what === 'walk') live(0.4, go, near())

@@ -1,9 +1,9 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
-import { ATTACKS, charges, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
+import { charges, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, type Shock, stands } from './run.ts'
-import { inGap, rolls } from './shocks.ts'
+import { inGap, rolls, waveOf } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
 import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
@@ -25,7 +25,7 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
     // Through a shockwave, not away from it, unless one of its gaps is coming.
     for (const s of shocks) {
       const off = dist(s, h) - s.r
-      if (!rolls(s) || off < -0.5 || off > ATTACKS[s.attack].shock!.speed * THROUGH || inGap(s, h)) continue
+      if (!rolls(s) || off < -0.5 || off > waveOf(s).speed * THROUGH || inGap(s, h)) continue
       if (!judged.has(s.id)) judged.set(s.id, random(rng) < skill())
       if (judged.get(s.id) && h.dashWait <= 0) return { ...input, attack: false, move: { x: s.x - h.x, z: s.z - h.z }, dash: true }
     }

@@ -141,3 +141,35 @@ test('a boar that has turned aims at its hero again, and its warning shows where
   assert.ok(Math.hypot(f.x - x, f.z - z) < laneOf(specOf(f)).length)
   assert.equal(f.action.kind, 'recover', 'and never a third time')
 })
+
+/** A bear slams where the hero stood, and they are this far off and this many turns round it when its roots set off. */
+function rooted(far: number, turns: (first: number) => number) {
+  const run = meet(foe('bear', 2))
+  const [f] = run.foes
+  const h = run.heroes[0]
+  while (!run.shocks.length) { h.safe = 1; step(run, [idle()], tune) }
+  h.safe = 0
+  const [s] = run.shocks
+  const a = turns(s.turned)
+  Object.assign(h, { x: s.x + Math.sin(a) * far, z: s.z + Math.cos(a) * far, vx: 0, vz: 0 })
+  return { run, f, h, s }
+}
+
+test('a bear\'s roots roll out from its slam, hurt whoever stands in their way, and leave gaps to stand in', () => {
+  const between = Math.PI / FOES.bear.shock!.gaps
+  const [inWay, inGap] = [rooted(5, (a) => a + between), rooted(5, (a) => a)]
+  play(inWay.run, 2)
+  assert.ok(hurt(inWay.run))
+  play(inGap.run, 1.2)
+  assert.ok(!hurt(inGap.run))
+})
+
+test('a bear\'s roots leave time to dash again after dashing out of its slam, and go when it dies', () => {
+  const { wait, speed, apart } = FOES.bear.shock!
+  assert.ok(wait / speed > (tune.dashTime + tune.dashCooldown - 0.1) * 0.8 && apart / speed > 0.45)
+  const { run, f } = rooted(9, (a) => a)
+  assert.equal(run.shocks.length, 1)
+  run.foes = run.foes.filter((o) => o !== f)
+  play(run, 0.1)
+  assert.deepEqual(run.shocks, [])
+})

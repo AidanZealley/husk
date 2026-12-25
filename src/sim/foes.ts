@@ -108,7 +108,8 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   briarling: { ...ROLES.husk, range: 3.3, hold: 2.5, windup: 0.62, recover: 0.75, warn: 'lane', reach: 3.7, wide: 0.7, lunge: 0 },
   wasp: { ...ROLES.mite },
   owl: { ...ROLES.acolyte },
-  bear: { ...ROLES.brute, size: 0.95 },
+  /** Dodging the slam is only half of it: roots roll out from there. Through them, or stand in a gap. Whoever stays at its feet has the slam to dash out of first. */
+  bear: { ...ROLES.brute, size: 0.95, windup: 1.05, recover: 1.4, shock: { rings: 1, wait: 2.1, apart: 2.4, speed: 4.4, far: 7.6, gaps: 4, gap: 0.34, damage: 17 } },
   /** Whoever steps aside has only seen half of it. It is slower to gather itself after the second. */
   boar: { ...ROLES.ram, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
   tortoise: { ...ROLES.bulwark, size: 0.75 },
@@ -130,7 +131,7 @@ export const ORB_SPEED = 6.5
 
 const crowned = (s: FoeSpec): FoeSpec => ({
   ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, wide: s.wide * 1.3, lunge: s.lunge * 1.1,
-  give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
+  shock: s.shock && { ...s.shock, rings: s.shock.rings + 1, damage: s.shock.damage * 1.25 }, give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
 })
 export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
 
@@ -187,6 +188,9 @@ export function specOf({ kind, elite, stage, action }: Kind): FoeSpec {
   if (kind !== 'doorkeeper') return action && 'again' in action && action.again ? AGAIN[elite ? 'elite' : 'plain'][kind] : (elite ? ELITES : FOES)[kind]
   return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : stage === 2 ? RAGE : BOSS
 }
+
+/** The same for a blow that has left its hand, by whose it was and which. */
+export const blowOf = ({ kind, elite, attack }: Pick<Foe, 'kind' | 'elite'> & { attack?: AttackId }) => specOf({ kind, elite, action: { kind: 'strike', t: 0, attack } })
 
 /** What it starts with. Elites and bosses are given more in a dive with a partner. */
 export const healthOf = (f: Kind, tune: Tune) => specOf(f).hp * (f.elite || isBoss(f) ? tune.eliteHealth : 1)

@@ -231,7 +231,7 @@ test('a lost fight starts again whole, and the same fight always goes the same w
   const { run, f, h } = facing(3)
   f.hp = 40
   f.stage = 2
-  run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, attack: 'quake', from: 2, r: 3, turned: 0 }]
+  run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, kind: f.kind, attack: 'quake', from: 2, r: 3, turned: 0 }]
   h.hp = 1
   h.action = { kind: 'dead', t: 9 }
   go(run, 0.1, undefined, () => [still({ rise: true })])
@@ -316,7 +316,7 @@ test('a shockwave hurts whoever it rolls over, once, but not in its gaps, nor an
   const met = (round: number, dashes = false) => {
     const { run, f, h } = facing(6)
     f.wait = 99
-    run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, attack: 'stamp', from: 3, r: 2.9, turned: 0 }]
+    run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, kind: f.kind, attack: 'stamp', from: 3, r: 2.9, turned: 0 }]
     Object.assign(h, { x: f.x + Math.sin(round) * 6, z: f.z + Math.cos(round) * 6 })
     const s = run.shocks[0]
     // It is not on the floor yet, so nothing is red and nothing hurts.
@@ -333,7 +333,7 @@ test('a shockwave hurts whoever it rolls over, once, but not in its gaps, nor an
   assert.equal(met(gap - 0.05), 0)
   for (const round of [every / 2, gap + 0.08]) assert.ok(Math.abs(met(round) - damage * tune.enemyDamage * REGIONS.crypt.foes.damage) < 1e-6)
   assert.equal(met(every / 2, true), 0)
-  assert.ok(BAND < 1 && inGap({ x: 0, z: 0, id: 1, by: 1, attack: 'stamp', from: 0, r: 5, turned: 1 }, { x: Math.sin(1) * 5, z: Math.cos(1) * 5 }))
+  assert.ok(BAND < 1 && inGap({ x: 0, z: 0, id: 1, by: 1, kind: 'doorkeeper', attack: 'stamp', from: 0, r: 5, turned: 1 }, { x: Math.sin(1) * 5, z: Math.cos(1) * 5 }))
 })
 
 test('the shockwaves of a quake leave time to dash again after dashing out of it', () => {
@@ -347,7 +347,7 @@ test('the shockwaves of a quake leave time to dash again after dashing out of it
 
 test('no shockwave outlives whoever sent it', () => {
   const { run, f } = facing(9, { kind: 'strike', t: 0, attack: 'quake' })
-  run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, attack: 'quake', from: 2, r: 3, turned: 0 }]
+  run.shocks = [{ x: f.x, z: f.z, id: 999, by: f.id, kind: f.kind, attack: 'quake', from: 2, r: 3, turned: 0 }]
   go(run, 0.05)
   assert.equal(run.shocks.length, 1)
   hurtFoe(run, f, { x: 0, z: 1 }, 1e4, 0, 0, 'cut', tune)
