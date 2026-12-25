@@ -1,6 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'Hold the attack button after a cut and you gather for something bigger. Let go when you flash. Each sword has its own: the Worn sword runs through a whole crowd, Hookfang drags everyone into a heap, the Oathbreaker throws two wings of light, and Houndstooth breaks the floor open. You can be hit out of it, except with the heavy sword. Attack is one cut for each press now. To try any of them with any sword, see Charged attack in the options, and say which you like.',
+  'You can hear the new rules. A bomb rattles like the lid of a pot as it heats up, and sighs as it cools. A blow on someone a choir protects only rings, like glass. One that lands without stopping them has a dull thud under it.',
   'Combat bites. Once an enemy shows red, light cuts no longer stop it: dodge, or break it with a slam. Everyone hits harder, armour takes less off, and ordinary enemies rarely leave health. Brutes, elites and attacks you break do.',
   'Bombs are yours to use. A shot sets one off, and so does staying beside it for about a second: it swells and glows first, and cools if you back away. Your sword only knocks it about, so knock it into a crowd.',
   'A choir now protects one big enemy completely, inside a shell of light, and hides behind it. Get past and deal with the choir first, and the big one is left stunned.',

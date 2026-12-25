@@ -1,11 +1,8 @@
-import type { Moment } from '../render/crowd'
-import type { RunEvent } from '../sim/run'
 import { Ambience } from './ambience'
 import { Combat, roof, sideOf, type StyleId, STYLES } from './combat'
 import { voiceOf } from './combat/cues'
 import { isHeard } from './combat/gather'
-import { standIn } from './combat/stand-ins'
-import type { Place, Scene } from './combat/style'
+import type { Place, Said, Scene } from './combat/style'
 
 /** How combat sounds: as it did, or one of the directions to choose between. */
 export type CombatSound = 'now' | StyleId
@@ -80,6 +77,11 @@ export class Sound {
     this.place = place
     for (const { ready } of this.styles.values()) ready?.enter(place)
     void this.ambience?.enter(place.bed)
+  }
+
+  /** The fight has stopped for a while. Whatever was held would go on for as long as that lasts. */
+  rest() {
+    for (const { ready } of this.styles.values()) ready?.hush()
   }
 
   /** Carries on once the browser allows it, if it did not at the start. An iPhone also interrupts sound for a call or another app, which is a state of its own. */
@@ -170,10 +172,10 @@ export class Sound {
   }
 
   /** Moments come from the enemies' bodies, so a footstep or a blast is heard when it is seen. */
-  play(events: (RunEvent | Moment)[], scene: Scene) {
+  play(events: Said[], scene: Scene) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const style = this.combat === 'now' ? undefined : this.styles.get(this.combat)?.ready
-    const heard = events.filter((e) => isHeard(e, scene.ears)).flatMap((e) => standIn(e, scene.heroes[('hero' in e ? e.hero : undefined) ?? scene.ears].loadout))
+    const heard = events.filter((e) => isHeard(e, scene.ears))
     for (const e of style ? style.play(heard, scene) : heard) {
       // Back on their feet is as good as healed, and a fall sounds the same however it ends.
       const name = e.type === 'forged' ? 'prize-drop' : e.type === 'up' ? 'heal' : e.type === 'down' || e.type === 'lost' ? 'dead' : e.type === 'windup' || e.type === 'strike' || e.type === 'kill' ? `${e.type}-${e.foe}` : e.type === 'hit' ? `hit-${e.blow}` : e.type === 'swing' || e.type === 'sweep' ? `${e.type}-${e.weapon}` : e.type === 'shot' ? `shot-${e.gun}` : (e.type === 'drop' || e.type === 'find') && e.prize ? `prize-${e.type}` : e.type
@@ -228,6 +230,7 @@ export class Sound {
           break
         }
         case 'hit-slam':
+        case 'hit-signature':
           this.hiss(0.7, 0.32, 1100 * v, 90, 'lowpass')
           this.tone(1.1, 0.34, 140 * v, 32)
           break
