@@ -128,7 +128,15 @@ Of 65 blows that landed on the friend, 60 were on their screen before the truth 
 
 A frame has 16.7 ms, and everything else in it takes about 5 of them. Two things changed. Each step costs about a third less, which helps everyone, alone or together. And a truth is brought up to date a little in every frame (`catchUp` in `session.ts`): as much as fits in 3 ms, but always at least two steps more than the game moves on, so it always gets there. The guess stays on screen until then. A slow machine takes fewer truths, not longer frames, and nothing has to know which machines are slow. A quick one still catches up within one frame.
 
-`pnpm online <folder> 150 slow` plays with a friend whose real browser has its optimiser off, and says what a frame costs them. It has only been run while this shared VM was busy, which adds stalls that have nothing to do with the game, so the table above comes from the same sessions run in Node. The MacBook itself has not been tried.
+The table is from the same sessions run in Node. `pnpm online <folder> 150 slow` measures it in a real browser with its optimiser off, once each on the quiet VM, though not in the same fight:
+
+| | Before, 40 enemies | Now, 123 enemies |
+| --- | --- | --- |
+| Keeping the run, the worst 1 in 100 frames | 47.7 ms | 6.2 ms |
+| All script in a frame, median and worst 1 in 20 | 7.6 and 26.6 ms | 9.3 and 12.9 ms |
+| Time between frames, the worst 1 in 100 | 61.6 ms | 16.8 ms, so nothing is dropped |
+
+The MacBook itself has not been tried.
 
 ## Letting a friend in
 
