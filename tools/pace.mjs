@@ -101,7 +101,7 @@ else {
   const { id, direct, bot: who, from, to } = workerData
   const tune = defaultTune()
   // What a new player starts with, and nothing found on the way, so this is a dive at its hardest.
-  const { strength } = equipped(newProfile())
+  const { strength } = equipped(madeFor('crypt'))
   const out = []
   for (let i = from; i < to; i++) {
     if (id === 'dungeon') { out.push(dare(100 + i)); continue }
@@ -194,7 +194,7 @@ function circler(armed) {
 /** One dive with a partner, until it is home or lost. */
 function beside({ seed, bot: who, skill }) {
   const tune = together(defaultTune())
-  const strength = equipped(newProfile()).strength
+  const strength = equipped(madeFor('crypt')).strength
   const run = join(enter(begin(OVER, seed, tune), tune), tune, undefined, { gathers: false })
   const inputs = [makeBot(seed, BOTS[who]), makePartner(seed, () => skill)]
   const r = { kills: [0, 0], downs: [0, 0], deaths: [0, 0], saves: [[], []], waits: [], apart: 0, most: 0, turns: 0, chased: 0, both: [0, 0] }

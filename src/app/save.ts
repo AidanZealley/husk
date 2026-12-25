@@ -109,8 +109,8 @@ function storage() {
 /** Where the dive in a save was left, as far as that can be told without reading all of it. */
 function leftIn(store: Storage): Way | null {
   try {
-    // One from before there were regions is from an edition of its places that is gone too, so there is nothing to draw for it.
-    const at = JSON.parse(store.getItem(KEY)!).profile.dive.at
+    // One from before there were regions was in the first.
+    const at = { region: FIRST_REGION, ...JSON.parse(store.getItem(KEY)!).profile.dive.at }
     return isNamed(at) ? at : null
   } catch {
     return null

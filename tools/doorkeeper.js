@@ -10,6 +10,8 @@ import { HeroView } from '../src/render/hero'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { R, U } from '../src/render/view'
+import { equipped } from '../src/profile/profile'
+import { madeFor } from '../src/profile/ready'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter } from '../src/sim/dive'
 import { ATTACKS, isBoss, middleOf } from '../src/sim/foes'
@@ -26,6 +28,8 @@ const STAGE_TWO = MOVES[2].flatMap(({ does }) => does)
 const DRESS = outfit('hound')
 const FRIEND = outfit('warden')
 const BONE = '#ffe3ad'
+/** What the boss asks for, or no fight would last. */
+const STRENGTH = equipped(madeFor('crypt')).strength
 const game = () => document.querySelector('canvas')
 
 /** One whole fight, from the hero's first step to a little after the boss is gone. The same words always give the same fight. */
@@ -49,7 +53,7 @@ class Fight {
   get boss() { return this.run.foes.find(isBoss) }
   get over() { return this.gone > 2.2 || this.run.left || this.run.time > 240 }
   tick() {
-    step(this.run, this.bots.map((b) => b(this.run)), this.tune)
+    step(this.run, this.bots.map((b) => ({ ...b(this.run), strength: STRENGTH })), this.tune)
     this.stage.show(this.run.events)
     this.hits += this.run.events.filter((e) => e.type === 'hurt').length
     if (!this.boss && this.met) this.gone += STEP
