@@ -1,7 +1,7 @@
 import { type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
 import { canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
-import { burst, fade, hurtHero, light } from './harm.ts'
+import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec } from './math.ts'
 import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
 import { loose } from './shocks.ts'
@@ -291,7 +291,7 @@ export function moveGroups(run: Run, tune: Tune) {
   // Whoever is not on their feet wakes nobody.
   const heroes = run.heroes.filter(stands)
   const near = (p: { x: number; z: number }, d: number) => heroes.some((h) => dist(p, h) <= d)
-  const rest = () => { for (const h of heroes) h.hp = Math.min(tune.health, h.hp + REST) }
+  const rest = () => { for (const h of heroes) restore(run, h, REST, tune) }
   const members: Foe[][] = area.groups.map(() => [])
   for (const f of run.foes) members[f.group]?.push(f)
   area.groups.forEach((group, i) => {

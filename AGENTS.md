@@ -52,6 +52,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 ## Combat
 
 - **Mashing has to lose.** Once an attack shows red only a slam, a signature, a blast or a burst stops it (`STOPS` in `harm.ts`). Any other blow still hurts, but its target carries on. So every fight asks for a dodge or a well-timed slam or signature. The slider `flinch` at 1 brings back the old way.
+- **Health given back is worth the same number of blows** in any armour and any region (`restore` in `harm.ts`), or armour would count twice and mashing would be safe again. Everything that heals goes through it.
 - Ordinary enemies rarely leave health (`healthDrops`). Brutes and elites always do, and so does one attack in four that is stopped.
 - **A bloat has no health.** It is cold, heating or lit. `smoulder` in `horde.ts` is the only writer of `heat`: it rises while a hero is near and falls when they leave. A shot or another blast lights it at once, a blade only knocks it about, and nothing puts it out once lit.
 - **A choir gives its whole song to one great enemy** (`isGreat`) if there is one near, and nothing harms that one until the choir is dead or stunned. It keeps the great one between itself and the hero. With nobody great near it sings to three others, who take half the harm. Who is protected is always worked out from `holds`, never stored.

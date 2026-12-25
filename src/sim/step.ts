@@ -1,5 +1,5 @@
 import { bodyOf, canHit, FOES, specOf } from './foes.ts'
-import { clearSpace, hold, hurtFoe, hurtHero, letDrop } from './harm.ts'
+import { clearSpace, hold, hurtFoe, hurtHero, letDrop, restore } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
@@ -394,7 +394,7 @@ function collectOrbs(run: Run, tune: Tune) {
     if (!h || o.t < 0.4 || (o.rests && h.hp >= tune.health)) return true
     const d = dist(o, h)
     if (d < 0.6) {
-      h.hp = Math.min(tune.health, h.hp + HEAL)
+      restore(run, h, HEAL, tune)
       emit(run, { type: 'heal', hero: run.heroes.indexOf(h), x: o.x, z: o.z })
       return false
     }
