@@ -161,7 +161,7 @@ export class Stage {
       m.renderOrder = 1
       return m
     }
-    this.scene.add(this.reach.group)
+    this.scene.add(this.reach.mesh)
     this.players = Array.from({ length: heroes }, (_, i) => {
       const group = new THREE.Group()
       const mark = under(0.85, `uniform vec3 c; void main(){

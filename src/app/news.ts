@@ -1,11 +1,12 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
   'The Overgrown Works look like themselves now: machines a forest has swallowed, with sun through the leaves, roots over the walls and something great to find in every part. Water is always bog. Your camp moves in under the trees once they are open.',
+  'Health you pick up now makes up for the same number of hits whatever you wear, so good armour no longer makes standing in a crowd free.',
   'Beat the Doorkeeper and the Overgrown Works open: wide country, with standing stones to fight around and bog that slows whoever walks in it, you as well as them. A dash goes over it, and whatever charges into it is stuck. Hound is found there, and two crowned enemies stand together at its end.',
   'The road through the ruins has begun. You start with a sword, a pistol and nothing on, and the Crypt gives only Leather. The Doorkeeper now hits so hard that you need the whole set, tempered to about 3, to beat it. Beat it and the camp has a second gate, to where Hound is found. The gate, the bag and a sign before its hall say how ready you are.',
   'Armour is simpler: your best piece in each place protects you, and every 15 armour halves how hard you are hit. Each temper on a sword or gun adds a quarter to its damage. You can go home from any dive whenever you like, from the pause menu, and keep all you found.',
   'Play with a friend, for trying out: open the game with ?online at the end of its address, and send them the link it gives you. You keep your own characters, and both of you get everything that is found. If one of you drops out or opens the bag, a bot plays for them.',
-  'A charge shows where it will land. Its area grows out over the floor as you hold, inside the outline of all it can be, and turns white when it is full. A controller gives a knock as well. Aiming a gun with the right stick looks the same way now.',
+  'A charge shows where it will land, in the same beams of light as aiming a gun. They push out over the floor as you hold, toward the furthest they can go, and turn white when it is full. A controller gives a knock as well.',
   'One dial for difficulty, in the options. It moves everything that makes the game hard at once, from a stroll to cruel, and each slider under Tuning can still be moved by itself afterwards.',
   'Start over, in the options, gives you a new character. The one you had is set aside, and can come back.',
   'Who you meet changes from dive to dive now, and not only where. One dive has a swarm where another has a line of shields with casters behind it, or rams among pillars. The Doorkeeper\'s hall is always the end of the way.',

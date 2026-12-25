@@ -1,7 +1,7 @@
 import { type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { BOSS, canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
-import { burst, fade, hurtHero, light } from './harm.ts'
+import { canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
+import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec } from './math.ts'
 import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
 import { loose } from './shocks.ts'
@@ -79,8 +79,38 @@ function shelter(run: Run, c: Foe, from: Vec): Vec | null {
 const attacking = (run: Run, hero: number) =>
   run.foes.reduce((n, o) => n + (o.quarry === hero && (o.action.kind === 'windup' || o.action.kind === 'strike') && !isLit(o) ? Math.min(1, specOf(o).cost) : 0), 0)
 
-/** The furthest apart two enemies can be and still push each other: the two largest, side by side. */
-const ROOMY = Math.max(BOSS.size, ...Object.values(ELITES).map((s) => s.size)) * 2 + 0.25
+/** The furthest apart two enemies can be and still push each other, if the larger is this large. */
+const roomy = (size: number) => size * 2 + 0.25
+/** How much nearer to each other two can come in one step, thrown at each other as hard as anything is. */
+const CLOSING = 0.5
+
+/**
+ * Whoever may be near enough to push someone, in the order they are in the run. Sorted into squares once a step, because every enemy asks,
+ * and in a crowd of a hundred that is the dearest question in the whole simulation.
+ */
+function neighbours(foes: Foe[]) {
+  let largest = 0
+  for (let i = 0; i < foes.length; i++) largest = Math.max(largest, specOf(foes[i]).size)
+  const wide = roomy(largest) + CLOSING
+  const columns = foes.map((f) => Math.floor(f.x / wide))
+  const rows = foes.map((f) => Math.floor(f.z / wide))
+  const known = new Map<number, Foe[]>()
+  return (i: number) => {
+    const [column, row] = [columns[i], rows[i]]
+    const key = column * 4096 + row
+    let near = known.get(key)
+    if (near) return near
+    near = []
+    for (let o = 0; o < foes.length; o++) {
+      const x = columns[o] - column
+      if (x > 1 || x < -1) continue
+      const z = rows[o] - row
+      if (z <= 1 && z >= -1) near.push(foes[o])
+    }
+    known.set(key, near)
+    return near
+  }
+}
 
 export function moveFoes(run: Run, tune: Tune) {
   const { area } = run
@@ -89,17 +119,19 @@ export function moveFoes(run: Run, tune: Tune) {
   const gone: Foe[] = []
   sing(run)
   const sung = new Set(run.foes.flatMap((o) => o.holds ?? []))
-  for (const f of run.foes) {
+  const near = neighbours(run.foes)
+  for (let i = 0; i < run.foes.length; i++) {
+    const f = run.foes[i]
     if (f.held > 0) { f.held -= STEP; continue }
+    if (asleep(run, f)) { f.flash = Math.max(0, f.flash - STEP); continue }
     const spec = specOf(f)
     // Never in the middle of an attack, so a warning is always meant for whoever it was aimed at.
-    if (f.action.kind === 'move' && !asleep(run, f)) choose(run, f)
+    if (f.action.kind === 'move') choose(run, f)
     const h = run.heroes[f.quarry]
     const alive = stands(h)
     const d = dist(f, h)
     const face = Math.atan2(h.x - f.x, h.z - f.z)
     f.flash = Math.max(0, f.flash - STEP)
-    if (asleep(run, f)) continue
     f.wait -= STEP
     f.action.t += STEP
     const mired = inMire(area, f)
@@ -124,9 +156,9 @@ export function moveFoes(run: Run, tune: Tune) {
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
         if (isBoss(f)) {
-          const near = Math.min(...run.heroes.filter(stands).map((o) => dist(f, o)))
-          if (near < AT_FEET) f.wait -= STEP
-          const next = alive && (breaks(f) || (seen && f.wait <= 0)) ? nextMove(run, f, d, near, f.action.last) : null
+          const nearest = Math.min(...run.heroes.filter(stands).map((o) => dist(f, o)))
+          if (nearest < AT_FEET) f.wait -= STEP
+          const next = alive && (breaks(f) || (seen && f.wait <= 0)) ? nextMove(run, f, d, nearest, f.action.last) : null
           if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
         // Nobody can charge out of mire either.
@@ -193,12 +225,9 @@ export function moveFoes(run: Run, tune: Tune) {
     const k = Math.min(1, STEP * grip)
     f.vx += (want.x - f.vx) * k
     f.vz += (want.z - f.vz) * k
-    // Every enemy asks this of every other, so most are turned away before anything is worked out.
-    if (spec.give) for (const o of run.foes) {
+    if (spec.give) for (const o of near(i)) {
       const x = f.x - o.x
-      if (x > ROOMY || x < -ROOMY) continue
       const z = f.z - o.z
-      if (z > ROOMY || z < -ROOMY) continue
       const { size } = specOf(o)
       const q = Math.hypot(x, z)
       if (o === f || q >= spec.size + size + 0.25 || q === 0) continue
@@ -262,7 +291,9 @@ export function moveGroups(run: Run, tune: Tune) {
   // Whoever is not on their feet wakes nobody.
   const heroes = run.heroes.filter(stands)
   const near = (p: { x: number; z: number }, d: number) => heroes.some((h) => dist(p, h) <= d)
-  const rest = () => { for (const h of heroes) h.hp = Math.min(tune.health, h.hp + REST) }
+  const rest = () => { for (const h of heroes) restore(run, h, REST, tune) }
+  const members: Foe[][] = area.groups.map(() => [])
+  for (const f of run.foes) members[f.group]?.push(f)
   area.groups.forEach((group, i) => {
     const now = run.groups[i]
     if (now.kind === 'clear' || (now.kind === 'waiting' && !near(group.at, PLACED))) return
@@ -275,7 +306,7 @@ export function moveGroups(run: Run, tune: Tune) {
       run.rng = rng
       return
     }
-    const here = run.foes.filter((f) => f.group === i)
+    const here = members[i]
     if (now.kind === 'asleep') {
       const struck = run.events.some((e) => 'id' in e && here.some((f) => f.id === e.id))
       const busy = group.after !== undefined && run.groups[group.after].kind !== 'clear'

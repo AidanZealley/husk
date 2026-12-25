@@ -36,7 +36,7 @@ export class Friend {
 
   /** `beat` is called about thirty times a second, whether or not the page is in sight. */
   constructor(readonly room: string, readonly seat: Seat, beat: () => void) {
-    this.net = new Session(seat, __VERSION__)
+    this.net = new Session(seat, __VERSION__, () => performance.now())
     const ends = {
       heard: async (bytes: Uint8Array) => {
         const say = await unpack(bytes)
@@ -81,7 +81,7 @@ export class Friend {
     // At the end each looks at what they found, and nobody plays for anyone.
     if (where === 'here' || (where === 'busy' && this.net.over(performance.now()))) return ''
     if (where === 'busy' && this.net.run) return 'Your friend is busy, so a bot plays for them.'
-    if (where === 'busy') return !this.seat && sums && this.net.sums > sums * 2 ? 'Your friend is here. Their machine is the slower one, so it would go better if they made the link.' : this.seat ? 'You are there. Your friend starts the dive.' : 'Your friend is here.'
+    if (where === 'busy') return !this.seat && sums && this.net.sums > sums * 2 ? 'Your friend is here. Their machine is the slower one, so it would go a little better if they made the link.' : this.seat ? 'You are there. Your friend starts the dive.' : 'Your friend is here.'
     return this.net.friend ? 'Your friend is gone. A bot plays for them until they are back.' : 'Your friend has not come yet. A bot plays for them until then.'
   }
 }
@@ -107,8 +107,8 @@ export function invitation(hooks: { make(): string; join(): void; dive(): void; 
   $('#friend').onclick = () => {
     const sums = hooks.sums()
     $('#machine').textContent = sums < 20
-      ? `Whoever opens the link has more to work out than whoever makes it. This machine is quick (${sums} ms for our sums), so if your friend's is slower, let them make the link.`
-      : `Whoever opens the link has more to work out than whoever makes it. This machine is slow at it (${sums} ms for our sums, where most take 11), so it is best that you make the link.`
+      ? `Whoever opens the link has more to work out than whoever makes it. This machine is quick (${sums} ms for our sums), so if your friend's is slower, it is a little better if they make the link.`
+      : `Whoever opens the link has more to work out than whoever makes it. This machine is slow at it (${sums} ms for our sums, where most take 11), so it is a little better if you make the link.`
     show('make')
   }
   $('#make-link').onclick = () => {

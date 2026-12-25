@@ -27,12 +27,13 @@ export class Page {
   tune: Tune
   /** Milliseconds between two frames. */
   readonly frame: number
-  constructor(seat: Seat, play: Player, tune: Tune, frame = 1000 / 60) {
+  /** `clock` is how long its work takes, as `Session` has it. */
+  constructor(seat: Seat, play: Player, tune: Tune, frame = 1000 / 60, clock = () => 0) {
     this.seat = seat
     this.play = play
     this.tune = tune
     this.frame = frame
-    this.net = new Session(seat, 'x')
+    this.net = new Session(seat, 'x', clock)
   }
   get me(): Me { return { here: this.here && !!this.net.run, kit, equip, strength: NO_GEAR, sums: 0, read: this.play } }
 }
@@ -104,8 +105,8 @@ export function lead(p: Page, dive: Dive, from?: Run) {
 }
 export const TUNE = together(defaultTune())
 /** Two pages, the first of them leading a dive. */
-export function two(line: Line, { seed = 5, tune = TUNE, foreign = false, skill = 0.8, id = 'delve' as DiveId, dare = false } = {}) {
-  const [a, b] = [new Page(0, makeBot(seed, skill, { dare }), tune), new Page(1, () => { throw new Error('no player') }, defaultTune())]
+export function two(line: Line, { seed = 5, tune = TUNE, foreign = false, skill = 0.8, id = 'delve' as DiveId, dare = false, clock = () => 0 } = {}) {
+  const [a, b] = [new Page(0, makeBot(seed, skill, { dare }), tune), new Page(1, () => { throw new Error('no player') }, defaultTune(), undefined, clock)]
   b.play = playerOf(1, seed, skill)
   lead(a, begin(id, seed, tune))
   return { a, b, world: new World([a, b], line, seed, foreign) }
