@@ -2,11 +2,14 @@ import type { RunEvent } from '../sim/run.ts'
 
 /** How far apart, in steps, a guess and the truth may put the same event. Two blows by one hero on one enemy are further apart. */
 const NEAR = 24
-/** What can happen only once to anyone, so a guess of it counts however far off it was. */
+/** What can happen only once to anyone, so a guess of it counts however far off it was and whoever it says did it. */
 const ONCE: RunEvent['type'][] = ['kill', 'find', 'clear', 'wake']
 const MEMORY = 360
 
-const nameOf = (e: RunEvent) => [e.type, 'id' in e ? e.id : '', 'hero' in e ? e.hero : '', 'n' in e ? e.n : '', 'group' in e ? e.group : '', 'part' in e ? e.part : ''].join()
+const nameOf = (e: RunEvent) => {
+  const which = 'id' in e ? e.id : 'group' in e ? e.group : ''
+  return (ONCE.includes(e.type) ? [e.type, which] : [e.type, which, 'hero' in e ? e.hero : '', 'n' in e ? e.n : '', 'part' in e ? e.part : '']).join()
+}
 
 /** Lets each event through once, though the same step is taken again after every truth. */
 export class Shown {
