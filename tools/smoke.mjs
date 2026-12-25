@@ -77,6 +77,13 @@ try {
 
   await page.click('#options .armoury')
   const seen = await get(() => husk.run().time)
+  for (const name of ['Thorn', 'Kestrel']) {
+    await page.click(`[aria-label="Wear all of ${name}"]`)
+    await page.waitForTimeout(350)
+    const worn = await get(() => { const { helm, chest, cloak } = husk.settings.look; return [helm, chest, cloak] })
+    ok(`the armoury equips ${name}`, worn.every((id) => id === name.toLowerCase()))
+    await shot(name.toLowerCase())
+  }
   await page.click('[aria-label="Wear all of Pilgrim"]')
   await page.selectOption('#mix-helm', 'courier')
   await page.selectOption('#mix-weapon', 'hammer/cinder')

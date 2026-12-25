@@ -1,6 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
-  'Try Thorn in the armoury. Look for the horn on the left shoulder.',
+  'Try the new silver Thorn and gold Kestrel sets under Earlier looks in the armoury.',
   'Husk stops drawing when you switch to another window, so it no longer slows down your other apps.',
   'Attack warnings are red in every world, so danger always looks the same.',
   'Temper has five levels now, and each one looks like something new: as made, polished, shimmering, glowing, and then smoke and sparks curling off your armour. Gear you had tempered keeps its place.',

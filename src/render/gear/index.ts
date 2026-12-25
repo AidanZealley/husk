@@ -11,6 +11,7 @@ import { reliquary } from './reliquary'
 import { starters } from './starters'
 import { stormglass } from './stormglass'
 import { verdant } from './verdant'
+import { kestrel } from './kestrel'
 import { thorn } from './thorn'
 import { vesper } from './vesper'
 
@@ -18,7 +19,7 @@ export * from './catalogue'
 export * from './kit'
 
 /** The sets that have been built. Adding one here is all it takes for the armoury and the gallery to offer it. */
-const MODELS = { bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, thorn, ...starters } satisfies Partial<Record<SetId, GearSet>>
+const MODELS = { bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, thorn, kestrel, ...starters } satisfies Partial<Record<SetId, GearSet>>
 export type BuiltId = keyof typeof MODELS
 export const BUILT = Object.keys(MODELS) as BuiltId[]
 export const built = (id: string): id is BuiltId => id in MODELS
