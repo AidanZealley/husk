@@ -141,7 +141,7 @@ try {
     await shot(id)
     if (i === 0) {
       const bars = () => get(() => [...document.querySelectorAll('#elites li')].map((b) => `${b.ariaLabel} ${b.ariaValueNow}`).join())
-      await get(() => { const { foes } = husk.run(); for (const f of foes) delete f.elite; Object.assign(foes[0], { elite: true, hp: 1e6, full: 2e6 }) })
+      await get(() => { const { foes } = husk.run(); for (const f of foes) delete f.elite; Object.assign(foes.find((f) => f.kind !== 'bloat' && f.kind !== 'mite'), { elite: true, hp: 1e6, full: 2e6 }) })
       await page.waitForTimeout(150)
       ok('an elite has a large health bar', /^Crowned \w+ 50$/.test(await bars()), await bars())
       await get(() => { const r = husk.run(); r.foes = r.foes.filter((f) => !f.elite) })
