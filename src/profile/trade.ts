@@ -1,7 +1,9 @@
+import { entry } from '../render/gear/catalogue.ts'
 import type { Level } from '../render/gear/look.ts'
 import { TROVES } from '../sim/loot.ts'
+import { REGIONS } from '../sim/regions.ts'
 import { random } from '../sim/math.ts'
-import { type Cost, type Item, type Material, MATERIALS } from './items.ts'
+import { type Cost, type Item, type Material, MATERIALS, setOf } from './items.ts'
 import type { Profile } from './profile.ts'
 
 /** What the trader has. It is worked out from the profile whenever it is asked for, and never stored. */
@@ -28,8 +30,6 @@ const PRICES = {
 } as const
 /** A sealed find is a little better than one off the floor, because nobody can choose it. */
 const SEALED: Level = 2
-/** What this region has. */
-const [SETS, ARMS] = [[...TROVES.hound, ...TROVES.drake] as Item[], [...TROVES.houndArms, 'weapon/worn', 'gun/old'] as Item[]]
 
 function shuffled<T>(s: { rng: number }, all: readonly T[]) {
   const out = [...all]
@@ -38,21 +38,23 @@ function shuffled<T>(s: { rng: number }, all: readonly T[]) {
 }
 
 /**
- * The three offers. A piece of this region's sets that the player does not have yet, while there is one, so bad luck has an end. A sealed
+ * The three offers, all of the region the last dive was in. A piece of its set that the player does not have yet, while there is one, so bad luck has an end. A sealed
  * find. And one material for the other. Only what the player has can change them, and only for the better: a piece found since makes room for one that was not.
  */
 export function offersOf({ stall, owned, bag }: Pick<Profile, 'stall' | 'owned' | 'bag'>): Offer[] {
   const s = { rng: stall.seed ^ 0x7ade }
-  const [pieces, arms, hides] = [shuffled(s, SETS), random(s) < 0.4, random(s)]
+  const { set, arms: held } = REGIONS[stall.region].troves
+  const [SET, ARMS] = [TROVES[set], TROVES[held]] as unknown as [Item[], Item[]]
+  const [pieces, arms, hides] = [shuffled(s, SET), random(s) < 0.4, random(s)]
   const [from, to] = PRICES.swaps[random(s) < 0.65 ? 0 : 1]
   const piece = pieces.find((item) => !owned[item] && !bag.some((f) => f.item === item))
-  const inside = arms ? ARMS : SETS
+  const inside = arms ? ARMS : SET
   // Of a kind that can still be raised, while there is one.
   const useful = inside.filter((item) => (owned[item] ?? 0) <= SEALED)
   const pool = useful.length ? useful : inside
   const all: (Omit<Offer, 'n' | 'id'> | null)[] = [
     piece ? { cost: PRICES.piece, gives: { kind: 'piece', item: piece } } : null,
-    { cost: PRICES.sealed, gives: { kind: 'sealed', item: pool[Math.floor(hides * pool.length)], temper: SEALED, holds: arms ? 'A sword or a gun' : 'A piece of Hound or Drake' } },
+    { cost: PRICES.sealed, gives: { kind: 'sealed', item: pool[Math.floor(hides * pool.length)], temper: SEALED, holds: arms ? 'A sword or a gun' : `A piece of ${entry(setOf(SET[0])).name}` } },
     { cost: from, gives: { kind: 'swap', stuff: to } },
   ]
   return all.flatMap((offer, n) => (offer && !stall.taken.includes(n) ? [{ ...offer, n, id: `${stall.seed}:${n}:${'item' in offer.gives ? offer.gives.item : MATERIALS.filter((m: Material) => m in from).join()}` }] : []))

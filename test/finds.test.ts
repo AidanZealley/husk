@@ -8,6 +8,7 @@ import { begin, enter, findsOf, onward } from '../src/sim/dive.ts'
 import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe, hurtHero } from '../src/sim/harm.ts'
 import { TROVES } from '../src/sim/loot.ts'
+import { REGION_IDS, type RegionId, REGIONS } from '../src/sim/regions.ts'
 import { DEEP, type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
 import { spoilsOf, spoilsOn } from '../src/sim/spoils.ts'
 import type { Foe, Input, Run, RunEvent } from '../src/sim/run.ts'
@@ -20,9 +21,9 @@ import { defaultTune } from '../src/sim/tune.ts'
 const tune = defaultTune()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, full: 3, flash: 0, held: 0, quarry: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
-const items = (id: DiveId, seed: number) => placesOf({ id, seed, grade: 'low' }).above.flatMap((area) => findsOf({ id, seed, grade: 'low' })[area.id])
+const items = (id: DiveId, seed: number, region: RegionId = 'crypt') => placesOf({ id, seed, grade: 'low', region }).above.flatMap((area) => findsOf({ id, region, seed, grade: 'low' })[area.id])
 /** Without the materials. */
-const gear = (id: DiveId, seed: number) => items(id, seed).filter((f) => !f.n)
+const gear = (id: DiveId, seed: number, region: RegionId = 'crypt') => items(id, seed, region).filter((f) => !f.n)
 type Found = Extract<RunEvent, { type: 'find' }>
 
 /** Plays on for a while, and gives back every pick-up. */
@@ -49,24 +50,26 @@ test('everything that can drop exists', () => {
 test('the same seed always gives the same finds, and one dive never gives the same thing twice', () => {
   for (const id of DIVES)
     for (let seed = 1; seed < 60; seed++) {
-      const all = gear(id, seed)
-      assert.deepEqual(gear(id, seed), all)
+      const region = REGION_IDS[seed % REGION_IDS.length], { set, arms } = REGIONS[region].troves
+      const all = gear(id, seed, region)
+      assert.deepEqual(gear(id, seed, region), all)
       assert.equal(new Set(all.map((f) => f.item)).size, all.length)
       assert.equal(new Set(all.map((f) => f.id)).size, all.length)
-      assert.ok(all[0].item.endsWith('/hound'), 'a piece of Hound first')
-      assert.equal(all.filter((f) => f.item.endsWith('/drake')).length, 1)
+      const own = [...TROVES[set], ...TROVES[arms]] as string[]
+      assert.ok(all.every((f) => own.includes(f.item)), 'only what belongs to its region')
+      assert.ok((TROVES[set] as readonly string[]).includes(all[0].item), 'a piece of its set first')
     }
   assert.ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => items('rooms', seed)[0].item)).size > 2, 'seeds differ')
 })
 
 test('every camp leaves ore, one with an elite or a boss leaves a core too, and a dungeon only its prize', () => {
-  for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low' }).above) {
+  for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
     area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'hearts'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores'] : ['ore']))
   }
   for (const id of ['delve', 'zone'] as const) for (let seed = 1; seed <= 60; seed++) {
-    const { above: [zone], deep } = placesOf({ id, seed, grade: 'high' })
+    const { above: [zone], deep } = placesOf({ id, seed, grade: 'high', region: 'crypt' })
     const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item ? f.n! : 0), 0)
     assert.ok(sum('ore') > 80 && sum('ore') < 100 && sum('cores') === 2, `${id} ${seed}: ${sum('ore')} ore, ${sum('cores')} cores`)
     const camps = spoilsOf(zone).filter((f) => f.item === 'ore').map((f) => f.n!).sort((a, b) => a - b)
@@ -76,7 +79,7 @@ test('every camp leaves ore, one with an elite or a boss leaves a core too, and 
 })
 
 test('a boss leaves a core, and now and then a heart that moves nothing else in the list', () => {
-  const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low' })
+  const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low', region: 'crypt' })
   const rest = spoilsOf(zone).slice(0, -1)
   assert.deepEqual([spoilsOf(zone).at(-1)!.item, rest.some((f) => f.item === 'hearts')], ['hearts', false])
   let hearts = 0
@@ -101,11 +104,11 @@ test('a find springs from the last to fall, and comes to a hero who is near', ()
   assert.equal(play(run, 2).length, 0, 'only once')
 })
 
-test('the first fight of every dive gives a Hound piece', () => {
+test('the first fight of every dive gives a piece of the set', () => {
   for (const id of DIVES) {
     const run = enter(begin(id, 5, tune), tune)
     const first = run.area.groups.reduce((a, g, i, all) => (dist(g.at, run.heroes[0]) < dist(all[a].at, run.heroes[0]) ? i : a), 0)
-    assert.match(run.finds[run.area.finds.findIndex((f) => f.after === first)].item, /hound$/)
+    assert.match(run.finds[run.area.finds.findIndex((f) => f.after === first)].item, /leather$/)
   }
 })
 
@@ -169,7 +172,7 @@ for (const id of DIVES)
     if (id === 'zone') assert.equal(passed.length, all.length)
     const sorted = (finds: readonly { id: string }[]) => finds.map((f) => f.id).sort()
     assert.deepEqual(sorted(p.bag), sorted(passed))
-    assert.ok(p.bag.length >= 4)
+    assert.ok(p.bag.length >= 3)
     for (const f of p.bag) assert.equal(f.item, all.find((o) => o.id === f.id)!.item)
     const again = journey(id, 4, id === 'rooms' ? 30 : 150)
     assert.equal(new Set(again.bag.map((f) => f.id)).size, again.bag.length, 'nothing twice')

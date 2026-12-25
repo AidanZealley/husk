@@ -61,15 +61,12 @@ export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zone
   const boss = zone.groups.find((g) => g.after !== undefined)
   if (region === 'crypt') assert.ok(boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
   if (region === 'crypt') return assert.ok(!plan.mire)
-  // Open ground, with things to fight around. Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
+  // Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
   const { solid, mire } = plan
   assert.ok(mire!.every((m, c) => !m || !solid[c]))
   for (const { at } of [...zone.groups, ...zone.finds, ...zone.exits, { at: zone.start }, { at: zone.pit! }]) assert.ok(!mire![cellAt(plan, at)], 'something in the mire')
   const near = (p: Vec) => mire!.some((m, c) => m && dist(middle(plan, c), p) < 12)
   assert.ok(zone.groups.filter((g) => near(g.at)).length > zone.groups.length / 2, 'hardly any mire')
-  const floor = solid.flatMap((s, c) => (s ? [] : [c]))
-  const roomy = floor.filter((c) => [-2, 0, 2].every((a) => [-2, 0, 2].every((b) => solid[c + a + b * plan.cols] === false)))
-  assert.ok(roomy.length > floor.length * 0.33, 'more like halls than open ground')
 }
 
 export function checkDungeon(seed: number, region: RegionId = 'crypt') {

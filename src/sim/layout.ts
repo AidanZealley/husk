@@ -215,11 +215,13 @@ export function shuffled<T>(s: Rng, all: readonly T[]) {
 }
 
 /** How many cells of open ground there are for each stone that stands on it, and how many cells of mire lie together. */
-const [BARE, POOL] = [62, [16, 36] as const]
+const [BARE, POOL] = [80, [16, 36] as const]
 const ROCKS = STONES.map((drawing) => { const p = read(drawing.replaceAll('.', ' ').replaceAll('#', '.')); return { ...p, spots: [] } })
 
 /** More than any chart needs, with the first place in the middle. */
 const W = 220
+/** The cells between 3.5 and 6 away from one. */
+const ring = Array.from({ length: 121 }, (_, i) => [(i % 11) - 5, Math.floor(i / 11) - 5]).filter(([x, z]) => Math.hypot(x, z) > 3.5 && Math.hypot(x, z) < 6).map(([x, z]) => x + z * W)
 const NEXT = [1, W, -1, -W]
 /** The least rock between two places, so that scenery has a wall to build in. */
 const THICK = 2
@@ -418,11 +420,12 @@ class Ground {
   /** Stands one more stone wherever the way on would otherwise go dark. Gives up when there is no room for one. */
   light(froms: number[], exit: number, pit: number, clear: Clear, mire: Set<number>) {
     const { own } = this
+    const plan: Plan = { kind: 'plan', cols: W, rows: W, solid: Array.from(own, (o) => !o) }
+    const holds = bearers(plan, middle(plan, pit))
     for (let n = 0; n < 24; n++) {
-      const plan: Plan = { kind: 'plan', cols: W, rows: W, solid: Array.from(own, (o) => !o) }
       const back = this.steps(exit)
       const wide = [...this.places.flatMap((p) => this.cells(p))].filter((c) => own[c] && [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => own[c + a + b * W])))
-      const dark = unlit(plan, back, [...froms, ...wide].filter((c) => own[c]), middle(plan, exit), middle(plan, pit))
+      const dark = unlit(plan, back, [...froms, ...wide].filter((c) => own[c]), middle(plan, exit), middle(plan, pit), holds)
       if (dark === undefined) return true
       // A few steps on, beside the way and not in it.
       const ahead = [dark]
@@ -432,7 +435,7 @@ class Ground {
         return on.every((c) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (!own[c + a + b * W]) return false; return !mire.has(c) && clear.every(([p, r]) => far(p, c) >= r) })
       })
       if (spot === undefined) return false
-      for (const c of [spot, spot + 1, spot + W, spot + W + 1]) own[c] = 0
+      for (const c of [spot, spot + 1, spot + W, spot + W + 1]) { own[c] = 0; plan.solid[c] = true; holds.push(middle(plan, c)) }
     }
     return false
   }
@@ -440,10 +443,15 @@ class Ground {
   /** Lays mire beside most of these camps, and a little anywhere, never close to what must stay dry or between two such places. */
   flood(s: Rng, camps: number[], dry: number[]) {
     const mire = new Set<number>()
+    /** 2 where a pool can begin and 1 where it can only reach, by how near what stays dry is. */
+    const wet = Uint8Array.from(this.own, (o) => (o ? 2 : 0))
+    for (const d of dry) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const [c, r] = [d + a + b * W, Math.hypot(a, b)]; wet[c] = r <= 2.2 ? 0 : r <= 3.5 ? Math.min(1, wet[c]) : wet[c] }
     const cells = this.own.reduce<number[]>((all, o, c) => { if (o) all.push(c); return all }, [])
+    const been = new Uint8Array(W * W)
     const lay = (from: number[]) => {
-      const mid = shuffled(s, from).find((c) => dry.every((d) => far(d, c) > 3.5))
-      if (mid === undefined) return
+      const fits = from.filter((c) => wet[c] === 2)
+      if (!fits.length) return
+      const mid = pick(s, fits)
       const [size, long, turn] = [roll(s, POOL), within(s, [0.55, 1]), random(s) * Math.PI]
       /** How far it is from the middle, as an oval counts it. */
       const off = (c: number) => {
@@ -451,14 +459,15 @@ class Ground {
         return Math.hypot(x * Math.cos(turn) + z * Math.sin(turn), (z * Math.cos(turn) - x * Math.sin(turn)) / long)
       }
       const pool = new Set([mid])
-      for (const c of pool) for (const n of NEXT) if (this.own[c + n] && off(c + n) < Math.sqrt(size / long / Math.PI) && dry.every((d) => far(d, c + n) > 2.2)) pool.add(c + n)
+      for (const c of pool) for (const n of NEXT) if (wet[c + n] && !pool.has(c + n) && off(c + n) < Math.sqrt(size / long / Math.PI)) pool.add(c + n)
       // Everything stays within reach of dry feet.
       const queue = [dry[0]]
-      const been = new Set(queue)
-      for (const c of queue) for (const n of NEXT) if (this.own[c + n] && !been.has(c + n) && !mire.has(c + n) && !pool.has(c + n)) { been.add(c + n); queue.push(c + n) }
-      if (dry.every((d) => been.has(d))) for (const c of pool) mire.add(c)
+      been.fill(0)
+      for (const c of [...mire, ...pool, dry[0]]) been[c] = 1
+      for (const c of queue) for (const n of NEXT) if (this.own[c + n] && !been[c + n]) { been[c + n] = 1; queue.push(c + n) }
+      if (dry.every((d) => been[d])) for (const c of pool) mire.add(c)
     }
-    for (const camp of camps) if (random(s) < 0.7) lay(cells.filter((c) => far(c, camp) > 3.5 && far(c, camp) < 6))
+    for (const camp of camps) if (random(s) < 0.7) lay(ring.map((by) => camp + by))
     for (let n = Math.round(cells.length / 700); n > 0; n--) lay(cells)
     return mire
   }
@@ -545,8 +554,7 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   const hall = place('K')
   const heart = (hall.z + hall.spots[0].z) * W + hall.x + hall.spots[0].x
   // Before anything is counted in steps, because everyone has to go round them.
-  const clear: Clear = [[pit, 5], [start, 3], [heart, 7]]
-  if (chart.open) g.strew(s, [...clear, ...g.places.filter((p) => p !== hall).flatMap((p) => p.spots.map(({ x, z }) => [(p.z + z) * W + p.x + x, 3] as const))])
+  if (chart.open) g.strew(s, [[pit, 5], [start, 3], [heart, 7], ...g.places.filter((p) => p !== hall).flatMap((p) => p.spots.map(({ x, z }) => [(p.z + z) * W + p.x + x, 3] as const))])
   const steps = g.steps(start)
   const near = (a: number, b: number) => steps[a] - steps[b]
 
@@ -591,7 +599,7 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
     for (let n = chart.places[p.name].orbs ?? 0; n > 0; n--) if (put('+', corners) === undefined) return null
   }
   for (const c of mire) marks.set(c, '~')
-  if (chart.open && !g.light([start, pit, ...camps, ...cells('N')], gate.at, pit, [...clear, ...[...marks.keys()].map((c) => [c, 2.6] as const)], mire)) return null
+  if (chart.open && !g.light([start, pit, ...camps, ...cells('N')], gate.at, pit, [[pit, 5], [heart, 5], ...[...marks.keys()].map((c) => [c, 2.6] as const)], mire)) return null
   return { name: chart.name, drawing: g.text(marks) }
 }
 
@@ -678,14 +686,18 @@ function shows(from: Vec, to: Vec, past: number) {
   const [x, z] = [to.x - from.x, to.z - from.z]
   return Math.abs(x - z) * Math.SQRT1_2 < 11.5 + past && Math.abs(x + z) * Math.SQRT1_2 < (6.5 + past) / Math.sin((35 * Math.PI) / 180)
 }
+/** Every cell of wall that a fire could stand in: beside floor, and clear of a way down. */
+function bearers(plan: Plan, pit: Vec) {
+  const { cols, solid } = plan
+  return solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+}
 /**
  * Fires are how the player finds the way, and stand only on walls and on blocks of four cells or more. So all along every way there must
  * be one of those further on, close to it, and near enough to show. `src/render/kit/fires.ts` lights them. Gives the first cell where there is none.
  */
-function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Vec): number | undefined {
-  const { cols, solid } = plan
-  const next = (c: number) => [1, -1, cols, -cols].map((n) => c + n).find((n) => back[n] === back[c] - 1)
-  const holds = solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Vec, holds = bearers(plan, pit)): number | undefined {
+  const beside = [1, -1, plan.cols, -plan.cols]
+  const next = (c: number) => { for (const n of beside) if (back[c + n] === back[c] - 1) return c + n }
   const seen = new Set<number>()
   /** What showed the way a step before mostly still does. */
   let last: Vec | undefined
@@ -697,7 +709,8 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Ve
     const near = (f: Vec) => {
       // Its light shows before it does.
       if (!shows(p, f, 1.4)) return false
-      const least = Math.min(...path.map((q) => dist(q, f)))
+      let least = Infinity
+      for (const q of path) least = Math.min(least, dist(q, f))
       return least < 11 && dist(p, f) - least > 0.6
     }
     if (dist(p, exit) <= 13 || (last && near(last))) continue

@@ -3,9 +3,10 @@ import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import type { Area, Plan, Wave } from '../src/sim/area.ts'
 import { specOf } from '../src/sim/foes.ts'
-import { coverOf, deal, LINEUPS, PARTS } from '../src/sim/lineups.ts'
+import { coverOf, deal, linesOf, PARTS } from '../src/sim/lineups.ts'
+import { REGION_IDS } from '../src/sim/regions.ts'
 import type { FoeKind } from '../src/sim/run.ts'
-import { CHARTS, narrow } from '../src/sim/layout.ts'
+import { LANDS, narrow } from '../src/sim/layout.ts'
 import { areasOf, dealOf, DEEP, deepFrom, knownOf, learnAreas, LEVELS, type Places, ROOMS, ZONE, zoneFrom } from '../src/sim/places.ts'
 import { dressed, isDressed, learnDressing } from '../src/render/kit/dressed.ts'
 import { checkDungeon, checkZone } from './layout-rules.ts'
@@ -14,11 +15,13 @@ const seeds = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 const each = (n: number, check: (seed: number) => unknown) => () => { for (const seed of seeds(n)) try { check(seed) } catch (e) { (e as Error).message = `seed ${seed}: ${(e as Error).message}`; throw e } }
 
 // `pnpm layouts` asks the same of thousands.
-test('every zone from a seed keeps the rules', each(200, checkZone))
-test('every dungeon from a seed keeps the rules', each(200, checkDungeon))
+for (const [region, many] of [['crypt', 200], ['second', 60]] as const) {
+  test(`every zone from a seed keeps the rules: ${region}`, each(many, (seed) => checkZone(seed, region)))
+  test(`every dungeon from a seed keeps the rules: ${region}`, each(many, (seed) => checkDungeon(seed, region)))
+}
 
 test('in every chart one passage leads to the hall, and none through it', () => {
-  for (const { name, links } of CHARTS) assert.equal(links.split(' ').filter((l) => l.includes('K')).length, 1, name)
+  for (const { name, links } of Object.values(LANDS).flatMap((l) => l.charts)) assert.equal(links.split(' ').filter((l) => l.includes('K')).length, 1, name)
 })
 
 test('no way in a drawing is too narrow for the widest', () => {
@@ -32,7 +35,7 @@ test('the same seed always gives the same zone, and others differ', () => {
 })
 
 test('what a worker drew is what the page would have, and never takes the place of an area in use', () => {
-  const of: Places = { id: 'delve', seed: 777, grade: 'middle' }
+  const of: Places = { id: 'delve', seed: 777, grade: 'middle', region: 'crypt' }
   for (const level of LEVELS) {
     assert.equal(knownOf(level, of), undefined)
     const own = level === 'above' ? [zoneFrom(of.seed).zone] : deepFrom(of.seed, of.grade)
@@ -49,11 +52,11 @@ test('what a worker drew is what the page would have, and never takes the place 
 })
 
 /** What the enemies of a camp are worth together, as the endless arenas count it. That is a rough measure of how hard they are: `pnpm pace lineups` is the real one. */
-const worth = (waves: Wave[]) => waves.reduce((sum, { elite, ...kinds }) => sum + (elite ? specOf({ kind: elite, elite: true }).cost : 0) + (Object.entries(kinds) as [FoeKind, number][]).reduce((n, [kind, many]) => n + many * specOf({ kind }).cost, 0), 0)
+const worth = (waves: Wave[]) => waves.reduce((sum, { elite, ...kinds }) => sum + [elite ?? []].flat().reduce((n, kind) => n + specOf({ kind, elite: true }).cost, 0) + (Object.entries(kinds) as [FoeKind, number][]).reduce((n, [kind, many]) => n + many * specOf({ kind }).cost, 0), 0)
 
 test('every line-up of a part has as many camps, pays the same and is worth about as much', () => {
-  for (const part of PARTS) {
-    const [first, ...others] = LINEUPS[part]
+  for (const region of REGION_IDS) for (const part of PARTS) {
+    const [first, ...others] = linesOf(region)[part]
     assert.ok(others.length > 1, part)
     for (const { name, camps } of others) {
       // What a camp leaves goes by its waves and its elites.
@@ -67,9 +70,9 @@ test('every line-up of a part has as many camps, pays the same and is worth abou
 })
 
 test('a choir always has somebody big to keep, a bomb a crowd to go off in, and neither is met first', () => {
-  for (const part of PARTS) for (const { name, camps } of LINEUPS[part]) for (const [i, { waves }] of camps.entries()) for (const w of waves) {
-    const where = `${part}, ${name}, camp ${i + 1}`
-    const big = (w.elite ? 1 : 0) + (w.brute ?? 0) + (w.ram ?? 0) + (w.bulwark ?? 0)
+  for (const region of REGION_IDS) for (const part of PARTS) for (const { name, camps } of linesOf(region)[part]) for (const [i, { waves }] of camps.entries()) for (const w of waves) {
+    const where = `${region}, ${part}, ${name}, camp ${i + 1}`
+    const big = [w.elite ?? []].flat().length + (w.brute ?? 0) + (w.ram ?? 0) + (w.bulwark ?? 0)
     assert.ok((w.choir ?? 0) <= big, where)
     assert.ok(!w.bloat || (w.husk ?? 0) + (w.mite ?? 0) >= 12, where)
     assert.ok(part !== 'way in' || i > 1 || !(w.choir || w.bloat), where)
@@ -77,15 +80,17 @@ test('a choir always has somebody big to keep, a bomb a crowd to go off in, and 
 })
 
 test('seeds deal every line-up, and the easiest camp is always the first', () => {
-  const dealt = seeds(60).map(dealOf)
-  for (const part of PARTS) assert.equal(new Set(dealt.map((d) => d[part])).size, LINEUPS[part].length, part)
+  for (const region of REGION_IDS) {
+    const dealt = seeds(60).map((seed) => dealOf(seed, region))
+    for (const part of PARTS) assert.equal(new Set(dealt.map((d) => d[part])).size, linesOf(region)[part].length, part)
+  }
   for (const seed of seeds(20)) assert.equal(zoneFrom(seed).zone.groups[0].waves, dealOf(seed)['way in'].camps[0].waves)
 })
 
 test('camps that charge stand where there is most to run into', () => {
   const charge = deal((all) => all.find((l) => l.name === 'the stampede') ?? all[0])
   for (const seed of seeds(10)) {
-    const { zone } = zoneFrom(seed, charge)
+    const { zone } = zoneFrom(seed, 'crypt', charge)
     const cover = coverOf(zone)
     const own = zone.groups.flatMap((g, i) => (g.part === 'two ways' ? [{ stone: cover[i], among: !!charge['two ways'].camps.find((c) => c.waves === g.waves)!.among }] : [])).slice(0, -1)
     assert.deepEqual(own.map((c) => c.among).sort(), [false, true, true])
@@ -94,10 +99,10 @@ test('camps that charge stand where there is most to run into', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 2, sum: '5683433691b8' }
+const LAST = { edition: 3, sum: '7c0b3ab6bf71' }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
-  const all: Area[] = seeds(12).flatMap((seed) => [zoneFrom(seed).zone, ...deepFrom(seed, 'high')])
-  const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, groups.map((g) => g.waves), [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit]))).digest('hex').slice(0, 12)
+  const all: Area[] = REGION_IDS.flatMap((region) => seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [zoneFrom(seed, region).zone, ...deepFrom(seed, 'high', region)]))
+  const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, groups.map((g) => g.waves), [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit, (shape as Plan).mire]))).digest('hex').slice(0, 12)
   assert.ok(all[0].id.endsWith(`-${LAST.edition}`), 'write the new edition and sum here')
   assert.equal(sum, LAST.sum, 'seeds give something else than before: raise EDITION in places.ts, and write it and the new sum here')
 })

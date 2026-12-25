@@ -1,5 +1,6 @@
 import type { Vec } from './math.ts'
-import type { Trove } from './loot.ts'
+import type { Hoard } from './loot.ts'
+import type { RegionId } from './regions.ts'
 import type { CommonKind, FoeKind, Run } from './run.ts'
 
 /**
@@ -19,7 +20,7 @@ export type Area = {
   start: Vec
   groups: Group[]
   exits: Exit[]
-  /** What there is to find, and out of which trove. */
+  /** What there is to find. */
   finds: Lair[]
   /** Where a way down into a dungeon lies, if there is one. */
   pit?: Vec
@@ -31,7 +32,7 @@ export type Area = {
 export type Kind = 'hall' | 'god' | 'chapel' | 'ossuary' | 'engine' | 'flooded' | 'threshold'
 
 export type Lair = {
-  trove: Trove
+  hoard: Hoard
   /** Where it lies from the start, unless a group has it. A prize rises here. */
   at: Vec
   /** The group that drops it, where the last of them falls. */
@@ -84,6 +85,8 @@ export type Exit = {
   at: Vec
   /** The area behind it, or null for the way home. */
   to: string | null
+  /** The region behind it, for a gate of the camp. */
+  region?: RegionId
   /** What a door says about what is behind it. */
   sign: string
   /** The groups that must be dead before it opens. */
@@ -103,7 +106,7 @@ export type Marks = {
   /** What stands at each letter or digit in the drawing. */
   groups: Record<string, { waves: Wave[]; room?: number; part?: Part; after?: string }>
   exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
-  finds?: Record<string, { holds: Trove[]; after?: string }>
+  finds?: Record<string, { holds: Hoard[]; after?: string }>
 }
 
 /**
@@ -129,7 +132,7 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
     id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }),
     groups: names.map((m) => { const { after, ...g } = marks.groups[m]; return { room: 5, ...g, at: at(m), ...(after && { after: names.indexOf(after) }) } }),
     exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
-    finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((trove) => ({ trove, at: at(m), after: after ? names.indexOf(after) : undefined }))),
+    finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((hoard) => ({ hoard, at: at(m), after: after ? names.indexOf(after) : undefined }))),
   }
 }
 

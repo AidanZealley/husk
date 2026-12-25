@@ -1,5 +1,4 @@
 import type { Wave } from './area.ts'
-import type { Trove } from './loot.ts'
 import type { RegionId } from './regions.ts'
 
 /**
@@ -14,8 +13,7 @@ type Dungeon = {
   /** What the entrance tells of the prize and of the danger. It never says which piece. */
   prize: string
   danger: string
-  /** Where the prize comes from, and the least and most temper it can have. */
-  trove: Trove
+  /** The least and most temper the prize can have, which is a piece of the region's set. */
   temper: readonly [number, number]
   /** Half the time it pays in materials instead, and this is what the entrance tells of them. */
   stuff?: { item: string; n: number; prize: string }
@@ -25,7 +23,7 @@ type Dungeon = {
 
 export const DUNGEONS: Record<Grade, Dungeon> = {
   low: {
-    prize: 'A piece of gear', danger: 'Hard', trove: 'hound', temper: [1, 1], stuff: { item: 'ore', n: 40, prize: 'A load of ore' },
+    prize: 'A piece of gear', danger: 'Hard', temper: [1, 1], stuff: { item: 'ore', n: 40, prize: 'A load of ore' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 12, ram: 4, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 2, ram: 2 }],
@@ -42,7 +40,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   middle: {
-    prize: 'Gear already tempered', danger: 'Harder', trove: 'hound', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Cores' },
+    prize: 'Gear already tempered', danger: 'Harder', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Cores' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 6, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
@@ -59,7 +57,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   high: {
-    prize: 'Gear from the next set up', danger: 'Brutal', trove: 'drake', temper: [1, 1], stuff: { item: 'hearts', n: 1, prize: 'A heart' },
+    prize: 'Gear that glows already', danger: 'Brutal', temper: [4, 4], stuff: { item: 'hearts', n: 1, prize: 'A heart' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 6, brute: 3 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
