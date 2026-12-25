@@ -74,11 +74,24 @@ export const MADE_OF: Record<FoeKind, Body> = {
 /** A warning is heard from the instant an attack begins. One that can be shrugged off is quiet, and one that cannot pushes the fight down under it. */
 const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip, lane: 'warning' })
 
+/** What the Doorkeeper does that has no sounds of its own yet: the warning and the blow each borrows. Give one a line in `ATTACKS` and takes on the tape, and delete it here. */
+export const BORROWED = {
+  stomp: { warn: { id: 'warn-bulwark', pitch: 1 }, strike: [{ id: 'hit-stone', pitch: 0.8 }] },
+  sweep: { warn: { id: 'warn-ram', pitch: 1 }, strike: [{ id: 'strike-doorkeeper-charge', pitch: 1.15 }] },
+  shatter: { warn: { id: 'warn-doorkeeper-wedge', pitch: 1 }, strike: [{ id: 'door-land' }, { id: 'boom', pitch: 0.8 }, { id: 'shards', loud: 1.4 }] },
+  stamp: { warn: { id: 'warn-bulwark', pitch: 1.1 }, strike: [{ id: 'hit-stone', pitch: 0.75 }] },
+  cleave: { warn: { id: 'warn-bulwark', pitch: 1 }, strike: [{ id: 'strike-doorkeeper-charge', pitch: 1.3 }] },
+  backhand: { warn: { id: 'warn-husk', pitch: 1 }, strike: [{ id: 'strike-doorkeeper-charge', pitch: 1.4 }] },
+  quake: { warn: { id: 'warn-brute', pitch: 1 }, strike: [{ id: 'door-land', pitch: 1.1 }, { id: 'boom', loud: 0.8, pitch: 0.85 }] },
+  gore: { warn: { id: 'warn-ram', pitch: 1 }, strike: [{ id: 'strike-ram', loud: 1.4 }] },
+} satisfies Partial<Record<AttackId, { warn: Note; strike: Note[] }>>
+const borrowed = (attack?: AttackId) => (attack && attack in BORROWED ? BORROWED[attack as keyof typeof BORROWED] : null)
+
 /**
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
  * instant it lands or lets go: a layer of its own, or a list of others.
  */
-export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; strike: Mix | Note[] }> = {
+export const ATTACKS: Record<CommonKind | `doorkeeper-${Exclude<AttackId, keyof typeof BORROWED>}`, { warn: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -169,6 +182,8 @@ export const SAID: Record<string, Note[]> = {
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
   felled: [{ id: 'felled' }],
   loosed: [{ id: 'loosed' }],
+  // Borrowed too.
+  shock: [{ id: 'step', loud: 1.6, pitch: 0.7 }],
   // The strike has said it already.
   cast: [],
   snap: [{ id: 'snap' }],
@@ -258,8 +273,9 @@ export function notesOf(e: Said, { loadout }: Fighter, floor: Floor): Note[] | n
     case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
     case 'prime': return [{ id: 'prime', from: e.heat, voice: bodyOf(e) }]
     case 'cool': return [{ id: 'cool', from: 1 - e.heat, voice: bodyOf(e) }]
-    case 'windup': return [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
+    case 'windup': return borrowed(e.attack) ? [borrowed(e.attack)!.warn] : [{ id: `warn-${attackOf(e)}`, voice: bodyOf(e) }]
     case 'strike': {
+      if (borrowed(e.attack)) return borrowed(e.attack)!.strike
       const { strike } = ATTACKS[attackOf(e)]
       return Array.isArray(strike) ? strike : [{ id: `strike-${attackOf(e)}` }]
     }

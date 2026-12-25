@@ -191,7 +191,7 @@ export class UI {
       if (!bar) {
         const name = isBoss(f) ? FOE_NAMES[f.kind] : `Crowned ${FOE_NAMES[f.kind]}`
         if (isBoss(f)) this.banner(name)
-        bar = el('li', { className: isBoss(f) ? 'boss' : '' }, el('span', { textContent: name }), el('div', {}, el('b'), el('i')))
+        bar = el('li', { className: isBoss(f) ? 'boss' : '' }, el('span', { textContent: name }), el('div', {}, el('b'), el('i'), ...(isBoss(f) ? [el('u')] : [])))
         bar.role = 'progressbar'
         bar.ariaLabel = name
         $('#elites').append(bar)

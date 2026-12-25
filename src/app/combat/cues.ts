@@ -80,7 +80,7 @@ export const CUES: Record<string, Cue> = {
 CUES['hit-signature'] = CUES['hit-slam']
 
 /** Whose sounds an enemy makes. The Doorkeeper has none of its own yet, so it borrows a ram's for its charge and a brute's for the rest. */
-export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (foe !== 'doorkeeper' ? foe : attack === 'charge' ? 'ram' : 'brute')
+export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (foe !== 'doorkeeper' ? foe : attack === 'charge' || attack === 'gore' ? 'ram' : 'brute')
 
 /** Which cues an event sets off, or null if it is not combat's to play. A death is heard on top of the blow that caused it. */
 export function cuesOf(e: Said): string[] | null {

@@ -1,8 +1,9 @@
 import { type Exit, isEndless, isOpen } from './area.ts'
-import { isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
+import { ATTACKS, isBoss, isLit, isWarded, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
-import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
+import { type Foe, type Hero, type Input, type Run, type Shock, stands } from './run.ts'
+import { inGap, rolls } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
 import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
@@ -14,17 +15,33 @@ const BOLD = 70
 
 export const still = (aim: Vec): Input => ({ move: { x: 0, z: 0 }, goto: null, aim, attack: false, shoot: false, dash: false })
 
+/** How long before a shockwave reaches it a bot dashes, in seconds. */
+const THROUGH = 0.2
+
 /** Gets a bot out of the way of attacks. `skill` is the chance it reacts to each one, which is decided once. Gives nothing when there is nothing to dodge. */
-export function makeDodge(s: { rng: number }, skill: () => number) {
+export function makeDodge(rng: { rng: number }, skill: () => number) {
   const judged = new Map<number, boolean>()
-  return (h: Hero, foes: Foe[], input: Input): Input | null => {
+  return (h: Hero, foes: Foe[], input: Input, shocks: Shock[] = []): Input | null => {
+    // Through a shockwave, not away from it, unless one of its gaps is coming.
+    for (const s of shocks) {
+      const off = dist(s, h) - s.r
+      if (!rolls(s) || off < -0.5 || off > ATTACKS[s.attack].shock!.speed * THROUGH || inGap(s, h)) continue
+      if (!judged.has(s.id)) judged.set(s.id, random(rng) < skill())
+      if (judged.get(s.id) && h.dashWait <= 0) return { ...input, attack: false, move: { x: s.x - h.x, z: s.z - h.z }, dash: true }
+    }
     for (const f of foes) {
       const lane = specOf(f).warn === 'lane'
       // A charge is not over when it sets off, so nobody steps back in front of one.
       const charging = lane && f.action.kind === 'strike'
-      if (f.action.kind !== 'windup' && !charging) { judged.delete(f.id); continue }
-      if (!threatens(f, h, 0.6) || (!charging && f.action.t < specOf(f).windup * 0.6)) continue
-      if (!judged.has(f.id)) judged.set(f.id, random(s) < skill())
+      const landing = charging || (isBoss(f) && f.action.kind === 'strike')
+      // Too early to tell, and in a chain each attack is judged afresh.
+      if (!landing && (f.action.kind !== 'windup' || f.action.t < specOf(f).windup * 0.6)) { judged.delete(f.id); continue }
+      if (!threatens(f, h, 0.6)) {
+        // Clear of a boss, it lets the blow land before it goes back in.
+        if (isBoss(f) && judged.get(f.id) && threatens(f, h, 1.6)) return input
+        continue
+      }
+      if (!judged.has(f.id)) judged.set(f.id, random(rng) < skill())
       if (!judged.get(f.id)) continue
       const from = middleOf(f)
       const away: Vec = { x: h.x - from.x, z: h.z - from.z }
@@ -101,6 +118,8 @@ export function heart(run: Run, h: Hero, foes: Foe[]): Foe | null {
 }
 /** How many a signature has to be good for before it is worth its price, and how near nobody may be for one that has to be stood still for. */
 const [MANY, ARM] = [4, 4]
+/** How long after it is let go even the slowest has landed, and how near a boss it is sure to. */
+const [LANDS, BESIDE] = [0.65, 4]
 /**
  * Whether to hold on to the button, for a bot that has just cut or is gathering already. It gathers for a crowd, or for someone cuts
  * would not stop, where there is room to, and lets go when it is full. A run also gets it out of the way of a blow, so that goes early.
@@ -113,6 +132,9 @@ export function holds(run: Run, h: Hero, foes: Foe[]) {
   if (action.kind === 'charge') return action.t < GATHER.full && !(kind === 'through' && threat && action.t > GATHER.least)
   const there = foes.filter((f) => dist(f, h) < far[1] && sees(run.area, h, f))
   const at = heart(run, h, there)
+  // A boss leaves no time for it except while it is stuck.
+  const boss = foes.find(isBoss)
+  if (boss) return boss.action.kind === 'stuck' && boss.action.time - boss.action.t > GATHER.full + LANDS && dist(boss, h) < BESIDE
   if (threat || !at || (kind !== 'through' && there.some((f) => dist(f, h) < ARM))) return false
   return (kind === 'drag' ? there.length : inLine(h, at, there, far[1])) >= MANY || there.some((f) => dist(f, h) < ARM + 2 && (f.elite || specOf(f).guard > 0))
 }
@@ -153,7 +175,7 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const h = run.heroes[who]
     const live = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f)).sort((a, b) => dist(a, h) - dist(b, h))
     const input = still(live[0] ?? { x: 0, z: 0 })
-    const escape = dodge(h, live, input)
+    const escape = dodge(h, live, input, run.shocks)
     if (escape) return escape
     // Nothing harms whoever a choir protects, and no blade harms what bursts, so it only turns to those with nobody else left.
     const near = live.find((f) => !specOf(f).blast && !isWarded(run, f)) ?? live.find((f) => !isLit(f)) ?? live[0]

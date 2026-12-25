@@ -5,6 +5,7 @@ import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
+import { moveShocks } from './shocks.ts'
 import { letGo, moveStrikes, signature } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, open, sees, steer, stops, toward, unit } from './space.ts'
 import type { Tune } from './tune.ts'
@@ -43,6 +44,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   moveFoes(run, tune)
   keepOut(run)
   moveStrikes(run, tune)
+  moveShocks(run, tune)
   moveShots(run, tune)
   collectOrbs(run, tune)
   if (isOver(run)) return takeWon(run)
