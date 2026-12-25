@@ -78,7 +78,8 @@ export class Friend {
     if (this.line === 'joining') return 'The line is down. Trying again.'
     if (this.net.stranger) return 'Your friend has another version of the game. Both of you, load the page again.'
     const where = this.net.where(performance.now())
-    if (where === 'here') return ''
+    // At the end each looks at what they found, and nobody plays for anyone.
+    if (where === 'here' || (where === 'busy' && this.net.over(performance.now()))) return ''
     if (where === 'busy' && this.net.run) return 'Your friend is busy, so a bot plays for them.'
     if (where === 'busy') return !this.seat && sums && this.net.sums > sums * 2 ? 'Your friend is here. Their machine is the slower one, so it would go better if they made the link.' : this.seat ? 'You are there. Your friend starts the dive.' : 'Your friend is here.'
     return this.net.friend ? 'Your friend is gone. A bot plays for them until they are back.' : 'Your friend has not come yet. A bot plays for them until then.'
