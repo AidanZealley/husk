@@ -1,4 +1,4 @@
-// Pictures of the three directions for region 2, in the game's own renderer. Usage: node tools/region2.mjs <folder> [a|b|c ...] [set=hound] [moment=0.9]
+// Pictures of the three directions for region 2, in the game's own renderer. Usage: node tools/region2.mjs <folder> [a|b|c ...] [set=hound] [moment=0.5]
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -23,7 +23,7 @@ await Promise.all((ids.length ? ids : ['a', 'b', 'c']).map(async (id) => {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/region2.html`)
   await page.waitForFunction('window.sketch')
   const set = word('set', 'hound')
-  const url = await page.evaluate((o) => sketch.show(o), { id, set, moment: Number(word('moment', 0.9)) })
+  const url = await page.evaluate((o) => sketch.show(o), { id, set, moment: Number(word('moment', 0.5)) })
   await writeFile(join(out, `${id}-${set}.png`), Buffer.from(url.split(',')[1], 'base64'))
 }))
 await browser.close()

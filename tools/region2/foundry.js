@@ -35,7 +35,7 @@ export const foundry = {
     const HOT = `float s=seams(vW.xz)+(vn(vW.xz*6.)-.5)*.05; float k=beat(vW.xz);
       if(s<.1){ float crust=step(.34,vn(vW.xz*2.6+vec2(uTime*.12,0.))); o=mix(vec3(.10,.22,.32),mix(vec3(.9,2.1,2.9),vec3(3.6,3.9,4.),smoothstep(.09,.02,s)),crust)*k; }
       else if(s<.24) o=vec3(.012,.018,.026); else o+=vec3(.10,.24,.34)*k*.5*exp(-(s-.24)*2.2);`
-    const FROSTED = `float fr=smoothstep(.5,.62,fbm(vW.xz*.42+vec2(2.,7.))+(vn(vW.xz*7.)-.5)*.16); c=mix(c,vec3(.34,.43,.48),fr*.8);`
+    const FROSTED = `float fr=smoothstep(.5,.62,fbm(vW.xz*.42+vec2(2.,7.))+(vn(vW.xz*7.)-.5)*.16); c=mix(c,vec3(.34,.43,.48),fr*.38);`
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
       fragmentHead: SEAM,
       color: '#222d38', grime: 0.4,
@@ -72,7 +72,7 @@ export const foundry = {
       for (let u = -1; u < 14; u += 1.1) { const l = 0.4 + random() * 1.2; const p = to(u + random(), 4.4 - l / 2, 0.8); b.spike(p.x, p.y, p.z, 0.18, l, 0.18, '#c3dfe8', [Math.PI, 0, 0]) }
     })
     // ---- the hound: jaws open on the channel that leads out of it
-    const beast = [-4.5, 0, -4.5, Math.PI / 4, 0, 0, 1.12]
+    const beast = [-4, 0, -4, Math.PI / 4, 0, 0, 0.86]
     b.at(...beast)
     b.box(0, 2.6, -1.9, 4.6, 5.2, 1.6, IRON.dark)
     // Skull, brow and muzzle.
@@ -96,7 +96,7 @@ export const foundry = {
     b.box(0, 1.9, -0.95, 2.4, 2.6, 0.3, '#070b10')
     // What is left of the fire, far down its throat.
     g.at(...beast)
-    for (let i = 0; i < 16; i++) g.box((random() - 0.5) * 1.7, 0.85 + random() * 0.5, -0.6 + random() * 1.6, 0.34, 0.2, 0.34, random() < 0.4 ? '#ffffff' : '#9fe2ff', [random(), random() * 3, 0])
+    for (let i = 0; i < 9; i++) g.box((random() - 0.5) * 1.7, 0.85 + random() * 0.5, -0.6 + random() * 1.6, 0.34, 0.2, 0.34, random() < 0.4 ? '#ffffff' : '#9fe2ff', [random(), random() * 3, 0])
     g.box(0, 0.74, 1.1, 0.34, 0.06, 2.6, '#ffffff', [0, 0, 0], 0).box(0, 0.4, 2.36, 0.3, 0.7, 0.1, '#ffffff', [0, 0, 0], 0).at()
     b.at()
     // ---- moulds the channels feed, a ladle on its chain, and drifts of frost
@@ -110,11 +110,11 @@ export const foundry = {
     for (const [x, z, s] of [[-6, 1.6, 0.7], [-6, 6.9, 0.8], [1.1, -6, 0.6], [7.2, -6, 0.8], [-2.6, 7.4, 0.35], [11, -5.6, 0.8]]) drift(x, z, s)
     // An anvil block the size of a cart.
     for (const [x, z] of [[-2.2, 7.3], [7.4, -1.7]]) b.box(x, 0.25, z, 1.7, 0.6, 1.7, IRON.dark).box(x, 0.75, z, 1, 0.5, 1, IRON.wall).box(x, 1.14, z, 2, 0.4, 1.1, IRON.edge, [0, 0.3, 0])
-    b.into(scene, toon({ grime: 0.4, albedo: 'float fr=step(.6,vn(vW.xz*1.6+vW.y*.8)+(vn(vW.xz*9.+vW.y*9.)-.5)*.2); c=mix(c,vec3(.36,.45,.50),fr*.5);' }))
+    b.into(scene, toon({ grime: 0.4, albedo: 'float fr=step(.6,vn(vW.xz*1.6+vW.y*.8)+(vn(vW.xz*9.+vW.y*9.)-.5)*.2); c=mix(c,vec3(.36,.45,.50),fr*.32);' }))
     g.into(scene, glowing(2.4), false)
 
-    steam(scene, [[-1.9, 2.6, -1.9, 3.4, 5, -0.2], [-2.2, 3, -2.7, 2.8, 4.6, 0.25], [5.25, 0.3, -4.6, 2, 3.6, 0.1], [-4.6, 0.3, 5.25, 2, 3.6, 0.1], [9, 0.3, -4.4, 2, 3.4, 0], [2.4, 0, 2.2, 1.6, 2.2, 0.1], [-5.3, 6.4, -6.6, 3, 4, 0.2]], '#8fcdf0', 0.3)
-    lamp(scene, '#a8e6ff', 46, -2.6, 1.5, -2.6, 12)
+    steam(scene, [[-6.2, 5.6, -4.2, 2, 3, -0.2], [-4.2, 5.6, -6.2, 2, 3, 0.25], [5.25, 0.3, -4.6, 2, 3.6, 0.1], [-4.6, 0.3, 5.25, 2, 3.6, 0.1], [9, 0.3, -4.4, 2, 3.4, 0], [2.4, 0, 2.2, 1.6, 2.2, 0.1], [-5.3, 6.4, -6.6, 3, 4, 0.2]], '#8fcdf0', 0.3)
+    lamp(scene, '#a8e6ff', 13, -2.2, 0.9, -2.2, 9)
     lamp(scene, '#8fdcff', 15, 5.2, 0.8, -1.8, 8)
     lamp(scene, '#8fdcff', 15, -1.8, 0.8, 5.2, 8)
     return { unmirrored: [floor], tick() {} }

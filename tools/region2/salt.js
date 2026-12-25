@@ -27,15 +27,15 @@ export const salt = {
   build(scene) {
     const random = rng(52)
     scene.add(new THREE.HemisphereLight('#a4d4e4', '#5d6a70', 1.05))
-    sun(scene, '#eefaf4', 1.75, [-0.62, 0.8, -0.34])
+    sun(scene, '#eefaf4', 2.3, [0.5, 1, 0.12])
 
     // A crust of salt that has dried and cracked into plates, with brine in the lowest parts.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
       fragmentHead: `vec3 cells(vec2 p){ vec2 n=floor(p),f=fract(p); float a=9.,b=9.; vec2 id=vec2(0.);
           for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j),q=n+g; vec2 o=vec2(h21(q),h21(q+31.7)); float d=length(g+o-f); if(d<a){b=a;a=d;id=q;} else if(d<b) b=d; }
           return vec3(b-a,h21(id+3.),0.); } float low(vec2 p){ return fbm(p*.2+vec2(3.1,9.4)); }`,
-      albedo: `vec3 k=cells(vW.xz*.62); float l=low(vW.xz); c=mix(vec3(.40,.46,.46),vec3(.60,.61,.54),k.y*.7+.3*vn(vW.xz*.8)); if(k.x<.055) c=vec3(.74,.77,.70); else if(k.x<.09) c*=.72;
-        if(l<.4) c=vec3(.13,.29,.34);`,
+      albedo: `vec3 k=cells(vW.xz*.62); float l=low(vW.xz); c=mix(vec3(.22,.29,.32),vec3(.36,.42,.42),k.y*.7+.3*vn(vW.xz*.8)); if(k.x<.055) c=vec3(.66,.71,.67); else if(k.x<.09) c*=.72;
+        if(l<.4) c=vec3(.05,.17,.22);`,
       after: `float l=low(vW.xz); if(l<.4){ vec2 wob=(vec2(vn(vW.xz*3.+uTime*.4),vn(vW.zx*3.-uTime*.3))-.5)*.012; o=o*.55+mirror(wob)*.6; } else if(l<.415) o+=vec3(.3,.33,.3);`,
     }))
     floor.receiveShadow = true
@@ -86,7 +86,7 @@ export const salt = {
       g.at(-6.5, 0, -6.5, Math.PI / 4).box(x, 2.5 + a * 0.1, z + 0.24, 0.2, 0.1, 0.06, '#8ff2fa', [0, 0, 0], 0).at()
     }
     // ---- the skull, jaws down on the floor, looking down the nave
-    const beast = [-4.35, 0, -4.35, Math.PI / 4, 0.04, 0, 1.06]
+    const beast = [-2.7, -0.1, -4.4, -0.12, 0.02, 0, 0.95]
     b.at(...beast)
     b.box(0, 2.25, -1.1, 3.1, 1.7, 1.9, SALT.bone).box(0, 3.2, -1, 2.3, 0.5, 1.8, SALT.pale).box(0, 3.45, -1.4, 0.5, 0.5, 2, SALT.bone)
     for (let i = 0; i < 5; i++) b.box(0, 2 - i * 0.2, 0.15 + i * 0.62, 2.35 - i * 0.24, 1.1 - i * 0.07, 0.68, i % 2 ? SALT.bone : '#cbc19f', [0.2, 0, 0])

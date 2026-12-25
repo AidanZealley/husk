@@ -16,11 +16,11 @@ import { salt } from './salt'
 const SKETCHES = { a: overgrown, b: salt, c: foundry }
 const tune = defaultTune()
 /** Where the enemies stand to begin with: across the screen and away from the camera, and what they are. */
-const CROWD = [[-2.6, 1.6, 'husk'], [-1.4, 2.6, 'husk'], [0.3, 2.9, 'husk'], [2.2, 2, 'husk'], [3.1, 0.6, 'husk'], [-3.6, 0.2, 'mite'], [-3.2, -1.6, 'mite'], [2.9, -1.8, 'mite'], [5.6, 2.2, 'brute'], [-6, 2.2, 'acolyte'], [6.6, -1.8, 'husk'], [-5.6, -2.6, 'bulwark'], [-1, -3.4, 'husk']]
+const CROWD = [[-3.3, 1.3, 'husk'], [-2.3, -0.9, 'husk'], [3.3, 1.5, 'husk'], [2.5, -0.5, 'husk'], [1.8, -5.2, 'husk'], [-1.7, 1.5, 'mite'], [-4.8, -0.8, 'mite'], [4.4, -4.6, 'mite'], [5.3, 2.3, 'brute'], [-5.8, 2.4, 'acolyte'], [7.4, -3, 'husk'], [-5.4, -4.4, 'bulwark'], [-1.6, -6.6, 'husk']]
 
 window.sketch = {
   /** `moment` is how long the fight has gone on, and `x`, `z` where the hero stands. */
-  show({ id, set, moment = 0.9, at = [1.2, 1.2], facing = 3.9 }) {
+  show({ id, set, moment = 0.5, at = [-0.3, -0.3], facing = 3.9 }) {
     WORLDS.wilds = SKETCHES[id]
     document.querySelector('canvas')?.remove()
     const pipe = new Pipeline(document.body.appendChild(document.createElement('canvas')))
