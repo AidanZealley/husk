@@ -17,7 +17,7 @@ Aidan chose it: big plates with a few flat sides.
 
 ### The finer style
 
-Aidan later approved a second way, for Thorn and Kestrel: plates sculpted closely, with swept cuffs, scallops, straps and separate fingers, and then cut into facets so that they still belong beside the others. Use `forge`, `shape` and `cutMetal` from [platework.ts](platework.ts) for it. The first two rules above still hold at play size. Judge it from behind as well, because that is the side the player sees most, and have mail come out from under the belt.
+Aidan later approved a second way, for Thorn, Kestrel and Rook: plates sculpted closely, with swept cuffs, scallops, straps and separate fingers, and then cut into facets so that they still belong beside the others. Use `forge`, `shape` and `cutMetal` from [platework.ts](platework.ts) for it. The first two rules above still hold at play size. Judge it from behind as well, because that is the side the player sees most, and have mail come out from under the belt.
 
 ## Measuring a piece
 

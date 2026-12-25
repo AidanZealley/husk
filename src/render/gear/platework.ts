@@ -3,7 +3,7 @@ import { forge as base } from './forge'
 
 /**
  * Plates sculpted finer than the blocky sets, then cut into facets: curved edges, swept cuffs, scallops, each finger. Aidan picked this look for
- * Thorn and Kestrel. A set starts here and not in `forge.ts` if it is to look like those two.
+ * Thorn, Kestrel and Rook. A set starts here and not in `forge.ts` if it is to look like those.
  */
 
 /** Moves every point of a plate, to give its edge a line of its own. Coordinates are in the upright pattern. */
