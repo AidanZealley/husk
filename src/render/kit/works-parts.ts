@@ -162,7 +162,7 @@ export function wood(kit: Kit, x: number, z: number) {
     const [h, w] = [Math.min(room - 0.2, 8 + r() * 3), 0.8 + r() * 0.7]
     kit.put('round', x, h / 2, z, w, h, w, BARK.dark)
     for (let i = 0; i < 3; i++) bush(kit, x + (r() - 0.5) * 3, h * (0.62 + r() * 0.2), z + (r() - 0.5) * 3, 3 + r() * 1.8, 2.4, r() < 0.6 ? LEAF.dark : LEAF.deep)
-  } else if (r() < 0.32) bush(kit, x + (r() - 0.5), Math.min(room * 0.45, 0.6 + r() * 1.4), z + (r() - 0.5), 2.2 + r() * 1.6, 1.6 + r(), r() < 0.6 ? LEAF.dark : LEAF.deep)
+  } else if (r() < 0.36) bush(kit, x + (r() - 0.5), Math.min(room * 0.45, 0.6 + r() * 1.8), z + (r() - 0.5), 1.8 + r() * 2.4, 1.6 + r(), [LEAF.dark, LEAF.dark, LEAF.deep, LEAF.mid][Math.floor(r() * 4)])
 }
 
 /**

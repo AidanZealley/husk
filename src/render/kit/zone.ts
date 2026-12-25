@@ -56,7 +56,7 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
   /** GLSL for light that moves over everything that stands still. `after` changes `o`, and `uOpen` is 1 above ground and 0 below it. */
   shade?: { head: string; after: string }
   /** Only where things grow: GLSL for the colour of the grass, which is best that of the floor, and the light that falls between the leaves. */
-  growth?: { blade: string; shaft: string }
+  growth?: { blade: string; shaft: string; haze: string }
   /** The heart of a flame, brighter than its own colour. */
   flame: string
 }
@@ -130,12 +130,12 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
         uniforms: { ...fog.uniforms, uTime: shared.uTime },
         vertexShader: 'varying vec3 vC,vW; void main(){ vC=instanceColor; vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
         fragmentShader: `varying vec3 vC,vW; uniform float uTime; ${NOISE} ${Fog.HEAD} void main(){
-          gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*2.2-(vW.x+vW.z)*.8)),1.); }`,
+          gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*${growth ? '5.+vW.y*6.' : '2.2'}-(vW.x+vW.z)*.8)),1.); }`,
       }), MOST.glow),
     }
     if (growth) {
       // Trees nobody has walked up to are only dim, so that there is forest before the view and not a hole.
-      const dim = { ...unseen, after: `${moving} o = mix(vec3(${dark}), o, max(seen(vW), .34*smoothstep(.5,2.,vW.y)));` }
+      const dim = { ...unseen, after: `${moving} o = mix(mix(vec3(${dark}), o*.5+vec3(${growth.haze}), smoothstep(.2,1.6,vW.y)), o, seen(vW));` }
       meshes.round = pool(new THREE.CylinderGeometry(0.5, 0.5, 1, 8), toon({ grime: 0.4, ...dim, albedo: stone }, still), MOST.round)
       meshes.leaf = pool(...leaves(dim, still), MOST.leaf)
       meshes.blade = pool(...blades(growth.blade, unseen, still), MOST.blade)

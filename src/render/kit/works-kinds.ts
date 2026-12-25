@@ -18,9 +18,15 @@ const HORN = '#9c987a'
 /** Places pieces on a face by how far along it, how high, and how far back. */
 const builder = (kit: Kit, f: Face, layer: 'stone' | 'round' = 'stone') => (u: number, y: number, back: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0]) => on(kit, layer, f, u, y, -back, w, h, d, color, turn)
 const upright = (kit: Kit, f: Face) => (u: number, y: number, back: number, w: number, h: number, d: number, color: string) => on(kit, 'wall', f, u, y, -back, w, h, d, color)
-/** Water falling down a face from `y`, in strands. */
+/** Water falling down a face from `y`: a dim sheet, a few bright threads broken on the way down, and foam where it lands. */
 function fall(kit: Kit, f: Face, u: number, y: number, wide: number, out = 0.2) {
-  for (let n = 0; n < 4; n++) lit(kit, f, u + (n - 1.5) * wide * 0.25, y / 2, out + (n % 2) * 0.03, wide * 0.21, y - kit.random() * 0.25, 0.05, n % 2 ? '#a5e8d8' : TEAL, 0.62)
+  const r = kit.random
+  lit(kit, f, u, y / 2, out, wide, y, 0.03, '#1d6466', 0.5)
+  for (let n = 0; n < 5; n++) {
+    const at = u + ((n + 0.2 + r() * 0.6) / 5 - 0.5) * wide
+    for (let top = y - r() * 0.3; top > 0.4; ) { const long = Math.min(top, 0.4 + r() * y * 0.5); lit(kit, f, at, top - long / 2, out + 0.03, 0.04 + r() * 0.07, long, 0.03, r() < 0.4 ? '#c8efd6' : TEAL, 0.55); top -= long + 0.15 + r() * 0.4 }
+  }
+  for (let n = 0; n < 4; n++) lit(kit, f, u + (r() - 0.5) * wide * 1.3, 0.06 + r() * 0.1, out + 0.05, 0.16 + r() * 0.2, 0.1 + r() * 0.08, 0.05, '#c8efd6', 0.6)
 }
 /** Antlers springing from a point on a face to both sides, `size` metres across to each. */
 function antlers(kit: Kit, f: Face, u: number, y: number, back: number, size: number, color: string) {
