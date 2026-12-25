@@ -9,8 +9,9 @@ const PALETTE = `04100f 08201f 0d3231 14484a 1d6466 2f8683 55aba0 8fd0bd c8efd6 
 
 /** Short moss, a little worn down to earth where feet go. Nothing in it is lighter or darker than its neighbour by much. */
 const MOSS = `{ float m=fbm(vW.xz*.3+2.3)+(vn(vW.xz*2.3)-.5)*.1; c=m>.6?vec3(.05,.098,.054):m>.44?vec3(.038,.078,.047):vec3(.03,.06,.044); c*=.93+.14*step(.5,h21(floor(vW.xz*7.))); }`
-/** Moss on whatever faces the sky, and in patches down the sides. */
+/** Moss on whatever faces the sky, and in patches down the sides. It keeps off horn and pale metal, and out of what is black. */
 const GROWN = `{ float up=normalize(cross(dFdx(vW),dFdy(vW))).y; float m=smoothstep(.55,.62,fbm(vW.xz*.55+vW.y*.45+4.)+max(up,0.)*.16);
+  m*=smoothstep(.02,.03,c.g)*(1.-smoothstep(.22,.3,c.g));
   c=mix(c,vn(vW.xz*5.+vW.y*5.)>.55?vec3(.085,.2,.07):vec3(.045,.13,.055),m*.9); }`
 
 /** The Overgrown Works: sun through leaves, moss over iron, and teal water wherever there is mire. */

@@ -31,6 +31,8 @@ export type Style = {
   pier(kit: Kit, cells: Spots): void
   /** Built once, into the clearest stretch of wall this many cells wide. */
   landmark?: { wide: 2 | 4; build(kit: Kit, f: Face): void; /** It is taller and wider than its stretch, so it wants rock behind it and to either side more than it wants the middle. */ broad?: true }
+  /** What its way out goes through above ground, if not the region's usual gate. As wide as that one, though it may reach over the walls beside it. */
+  gate?(kit: Kit, f: Face, exit: number): void
   /** The two colours of its stones. */
   tones: readonly [string, string]
   /** How much of its floor is left, set against the rest. */
