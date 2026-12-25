@@ -151,7 +151,7 @@ function remember(h: Hero, input: Input) {
   if (input.dash) h.buffer = { want: 'dash', t: BUFFER }
   else if (input.attack && h.buffer?.want !== 'dash') h.buffer = { want: 'attack', t: BUFFER }
   // Still down, it is still wanted, however long the cut in hand takes.
-  else if ((input.cast && h.buffer?.want !== 'dash' && h.loadout.off.kind === 'spell') || (input.shoot && h.buffer?.want === 'cast')) h.buffer = { want: 'cast', t: BUFFER }
+  else if ((input.cast && h.buffer?.want !== 'dash' && (input.equip ?? h.loadout).off.kind === 'spell') || (input.shoot && h.buffer?.want === 'cast')) h.buffer = { want: 'cast', t: BUFFER }
 }
 
 // ------------------------------------------------------------------ hero

@@ -82,6 +82,13 @@ test('a spell in the hand is taken up in the middle of anything, once the hero i
   assert.deepEqual(run.heroes[0].loadout.off, equip.off)
 })
 
+test('a press in the same step as the hand takes up a spell still casts it', () => {
+  const run = alone('gyre')
+  const equip = run.heroes[0].loadout
+  run.heroes[0].loadout = { ...equip, off: { kind: 'gun', gun: 'pistol' } }
+  assert.equal(cast(play(run, 1, (i) => ({ ...tap(i), equip }))), 1)
+})
+
 test('Arc Lash goes from one to the next, comes back, and stuns the one it was aimed at', () => {
   const line = () => [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', 0, 4 + i * 2.5, { action: { kind: 'move', t: 0 } }))
   const seen = SPELL_LEVELS.map((level) => {
