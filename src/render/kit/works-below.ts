@@ -251,15 +251,15 @@ function heart(kit: Kit, f: Face) {
 
 // ---------------------------------------------------------------- the kinds
 
-const cave = { bay: hollow, pier: knuckle, wet: 0, kept: 1.7, tones: ['#2c3c44', '#25343b'] } satisfies Style
+const cave = { bay: hollow, pier: knuckle, wet: 0, kept: 1.7, tones: ['#3d3f52', '#343647'] } satisfies Style
 export const BELOW: Pick<Theme, 'parts' | 'kinds' | 'beyond'> = {
   parts: { ...above, wall, gate, buttress: rib, mass, ledge, rubble, ground: above.paved },
   beyond: { cells: 6, build: cage },
   kinds: {
     hall: { ...cave, bay: hollow },
     ossuary: { ...cave, landmark: { wide: 4, broad: true, build: spine } },
-    engine: { ...cave, tones: ['#36393a', '#2b3032'], bay: bellows, pier: pump, landmark: { wide: 4, broad: true, build: lungs } },
-    flooded: { ...cave, tones: ['#29403f', '#223536'], bay: drain, pier: basin, landmark: { wide: 4, broad: true, build: gut } },
-    threshold: { ...cave, tones: ['#33424a', '#2a3840'], bay: vessel, landmark: { wide: 4, broad: true, build: heart }, ring: 4.6, bright: true },
+    engine: { ...cave, tones: ['#43404a', '#38363f'], bay: bellows, pier: pump, landmark: { wide: 4, broad: true, build: lungs } },
+    flooded: { ...cave, tones: ['#34424f', '#2c3845'], bay: drain, pier: basin, landmark: { wide: 4, broad: true, build: gut } },
+    threshold: { ...cave, tones: ['#434558', '#393b4c'], bay: vessel, landmark: { wide: 4, broad: true, build: heart }, ring: 4.6, bright: true },
   },
 }

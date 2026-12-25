@@ -27,7 +27,7 @@ export const works = zoneWorld({
   carried: '#fff0cf',
   floor: {
     color: '#ffffff',
-    albedo: `${MOSS} c=mix(vec3(.03,.047,.056)*(.85+.3*step(.52,fbm(vW.xz*.5))),c,uOpen); c=mix(c,vec3(.078,.08,.06),dust(vW)*.6);`,
+    albedo: `${MOSS} c=mix(vec3(.042,.043,.062)*(.85+.3*step(.52,fbm(vW.xz*.5))),c,uOpen); c=mix(c,vec3(.078,.08,.06),dust(vW)*.6);`,
     // Water lies only where there is mire, so whatever looks wet is slow. Its edge is pale and it always moves.
     water: `float deep=wet+(vn(vW.xz*1.7)-.5)*.34; float pool=smoothstep(.44,.5,deep); if(pool>0.){
       vec2 wob=(vec2(vn(vW.xz*3.+uTime*.5),vn(vW.zx*3.-uTime*.4))-.5)*.018; o=mix(o,o*.2+vec3(.008,.085,.09)+mirror(wob)*.55,pool);
