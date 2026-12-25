@@ -1,0 +1,38 @@
+import * as THREE from 'three'
+import { roots } from '../foes/dress'
+import { zoneWorld } from './zone'
+
+/** Greens and teal, with bone and bark for warmth. What burns is as pale as spring. */
+const PALETTE = `04100f 08201f 0d3231 14484a 1d6466 2f8683 55aba0 8fd0bd c8efd6 0c1d12 143019 1f4a20 2f6a2a 4a8c34 78b045 aed266 e2f2a0
+  141a1b 232d2e 364443 4d5f5b 6d827a 96aa9c c3d0ba eef4d8 2a2418 463b26 6a5a3a 94835a c0b083`.trim().split(/\s+/)
+
+/** Short moss, a little worn down to earth where feet go. Nothing in it is lighter or darker than its neighbour by much. */
+const MOSS = `{ float m=fbm(vW.xz*.3+2.3)+(vn(vW.xz*2.3)-.5)*.1; c=m>.57?vec3(.056,.118,.058):m>.42?vec3(.045,.1,.056):vec3(.038,.082,.056); }`
+/** Moss on whatever faces the sky, and in patches down the sides. */
+const GROWN = `{ float up=normalize(cross(dFdx(vW),dFdy(vW))).y; float m=smoothstep(.5,.58,fbm(vW.xz*.55+vW.y*.45+4.)+max(up,0.)*.16);
+  c=mix(c,vn(vW.xz*5.+vW.y*5.)>.55?vec3(.085,.2,.07):vec3(.045,.13,.055),m*.9); }`
+
+/** The Overgrown Works: sun through leaves, moss over iron, and teal water wherever there is mire. */
+export const works = zoneWorld({
+  look: { palette: PALETTE, sky: '#1d5a55', exposure: 1.35, bloom: 0.75, dither: 0.03, vignette: 0.5, rays: { color: '#8fd8a8', strength: 0.16 }, rim: '#fff3d0' },
+  foe: { color: '#d3c9ae', glow: '#a6d048', outfit: roots },
+  motes: { color: '#e8ffb0', rise: 0.15 },
+  dust: '#6f8a58',
+  dark: '.006,.022,.02',
+  sky: { above: '#7fd0c4', below: '#1c3a30', power: { open: 1, deep: 0.55 } },
+  sun: { color: '#eaffd0', from: new THREE.Vector3(0.7, 1, 0.25).normalize().multiplyScalar(40), power: { open: 2.4, deep: 0.5 } },
+  carried: '#fff0cf',
+  floor: {
+    color: '#ffffff',
+    albedo: `${MOSS} c=mix(c,vec3(.088,.1,.07),dust(vW)*.55);`,
+    // Water lies only where there is mire, so whatever looks wet is slow. Its edge is pale and it always moves.
+    water: `float deep=wet+(vn(vW.xz*1.7)-.5)*.34; float pool=smoothstep(.44,.5,deep); if(pool>0.){
+      vec2 wob=(vec2(vn(vW.xz*3.+uTime*.5),vn(vW.zx*3.-uTime*.4))-.5)*.018; o=mix(o,o*.2+vec3(.008,.085,.09)+mirror(wob)*.55,pool);
+      o+=vec3(.2,.42,.35)*pool*(1.-smoothstep(.5,.58,deep+.025*sin(uTime*1.1+vW.x))); if(vn(vW.xz*vec2(2.,5.)+vec2(uTime*.3,0.))>.86) o+=vec3(.14,.3,.27)*pool; }`,
+    mist: '.008,.03,.022',
+  },
+  slab: 'float m=smoothstep(.46,.56,fbm(vW.xz*.6+4.)); c=mix(c,vec3(.047,.104,.056),m*.85);',
+  stone: GROWN,
+  growth: { blade: `${MOSS} c*=1.35;`, shaft: '.14,.2,.09' },
+  flame: '2.6,2.6,1.7',
+})

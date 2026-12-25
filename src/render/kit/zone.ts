@@ -8,9 +8,11 @@ import { additive, NOISE, shared, toon } from '../materials'
 import { UNREFLECTED } from '../pipeline'
 import { lightOf, PitMark } from '../pit'
 import { Fog } from '../fog'
+import { F, R, U } from '../view'
 import type { World } from '../worlds'
 import { dressed } from './dressed'
-import { type Beam, type Layer, LAYERS } from './kit'
+import { blades, leaves } from './growth'
+import { type Beam, type Layer, LAYERS, type Shaft } from './kit'
 import { Lamps } from './lamps'
 import { LANTERN, POST } from './faces'
 import { isNear, MOST, type Patch, WIDEST } from './patches'
@@ -20,9 +22,12 @@ import { isNear, MOST, type Patch, WIDEST } from './patches'
  * materials are made once. Moving about and entering an area only refill them, so neither ever compiles a shader.
  */
 
-const [MOST_FIRES, MOST_BEAMS] = [96, 24]
+const [MOST_FIRES, MOST_BEAMS, MOST_SHAFTS] = [96, 24, 16]
 /** How far from the middle of the view the sun casts shadows. */
 const REACH = 22
+/** How far a shaft of light leans across the screen for each metre up it. */
+const SLANT = 0.28
+const [AX, AY] = [new THREE.Vector3(), new THREE.Vector3()]
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
 /** A box without the three sides the camera never sees, which halves what every pass has to draw. */
@@ -44,16 +49,19 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
   /** What the hero carries, so that nobody ever fights in the dark. */
   carried: string
   /** What lies under the slabs. GLSL may use `worn(vW)`, from 0 to 1, and `dust(vW)`. `water` changes `o` by how much `w` of it stands there, and `wet` is how deep, both from 0 to 1. */
-  floor: { color: string; albedo: string; water: string; /** Added to `dark` as slow mist. */ mist: string }
-  /** GLSL for the slabs. */
+  floor: { color: string; /** Functions the rest may use. */ head?: string; albedo: string; water: string; /** Added to `dark` as slow mist. */ mist: string }
+  /** GLSL for the slabs, and for walls and everything else that stands. */
   slab: string
+  stone?: string
+  /** Only where things grow: GLSL for the colour of the grass, which is best that of the floor, and the light that falls between the leaves. */
+  growth?: { blade: string; shaft: string }
   /** The heart of a flame, brighter than its own colour. */
   flame: string
 }
 type Power = { open: number; deep: number }
 
 /** The world of a region. */
-export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, flame, ...world }: Surface): World => ({
+export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, stone, growth, flame, ...world }: Surface): World => ({
   ...world,
   mirrorY: 0,
   build(scene) {
@@ -86,7 +94,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
     }
     const unseen = { fragmentHead: Fog.HEAD, after: `o = mix(vec3(${dark}), o, seen(vW));` }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: ground.color, grime: 0.5, fragmentHead: `${Fog.HEAD + WORN} uniform sampler2D uWet;`,
+      color: ground.color, grime: 0.5, fragmentHead: `${Fog.HEAD + WORN} uniform sampler2D uWet; ${ground.head ?? ''}`,
       albedo: ground.albedo,
       // Standing water, and slow mist over whatever has not been seen.
       after: `{ float wet=texture2D(uWet,vW.xz/uSize+.5).r; float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)+wet*.3)*(1.-worn(vW)*(1.-wet)); ${ground.water}
@@ -105,9 +113,9 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
       return mesh
     }
     const box = openBox()
-    const meshes: Record<Layer, THREE.InstancedMesh> = {
-      wall: pool(box, toon({ grime: 0.45, ...unseen }, fog.uniforms), MOST.wall),
-      stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen }, fog.uniforms), MOST.stone),
+    const meshes: Partial<Record<Layer, THREE.InstancedMesh>> & Record<'wall' | 'stone' | 'slab', THREE.InstancedMesh> = {
+      wall: pool(box, toon({ grime: 0.45, ...unseen, albedo: stone }, fog.uniforms), MOST.wall),
+      stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen, albedo: stone }, fog.uniforms), MOST.stone),
       slab: pool(box, toon({
         grime: 0.5, ...unseen, fragmentHead: Fog.HEAD + WORN,
         albedo: slab,
@@ -120,8 +128,14 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
           gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*2.2-(vW.x+vW.z)*.8)),1.); }`,
       }), MOST.glow),
     }
-    for (const l of ['wall', 'stone'] as const) meshes[l].castShadow = true
-    for (const l of ['wall', 'stone', 'slab'] as const) meshes[l].receiveShadow = true
+    if (growth) {
+      meshes.round = pool(new THREE.CylinderGeometry(0.5, 0.5, 1, 8), meshes.stone.material as THREE.Material, MOST.round)
+      meshes.leaf = pool(...leaves(unseen, fog.uniforms), MOST.leaf)
+      meshes.blade = pool(...blades(growth.blade, unseen, fog.uniforms), MOST.blade)
+      meshes.blade.renderOrder = 3 // After the outline of a hidden hero, so that grass never sets it off.
+    }
+    for (const l of ['wall', 'stone', 'round', 'leaf'] as const) if (meshes[l]) meshes[l].castShadow = true
+    for (const l of ['wall', 'stone', 'slab', 'round', 'blade'] as const) if (meshes[l]) meshes[l].receiveShadow = true
 
     // Fires are few, so those of a whole area are drawn at once. Each has a flame, and a warm pool on the floor that stays when its lamp is needed elsewhere.
     const flames = pool(new THREE.PlaneGeometry(1, 1.9).translate(0, 0.8, 0), new THREE.ShaderMaterial({
@@ -137,14 +151,19 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
       'void main(){ float r=length(vP.xz); gl_FragColor=vec4(vI,(1.-r)*(1.-r)*(.9+.1*sin(uTime*9.+vI.x*40.))); }'), MOST_FIRES)
     const beams = pool(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), additive(
       `void main(){ float x=1.-abs(vUv.x*2.-1.); float dust=.75+.5*vn(vec2(vUv.x*7.,vUv.y*9.-uTime*.35)); gl_FragColor=vec4(vI*dust,smoothstep(0.,.55,x)*(1.-vUv.y)*(1.-vUv.y*.5)); }`), MOST_BEAMS)
-    for (const m of [pools, beams]) m.layers.set(UNREFLECTED)
+    /** Light that comes down through leaves, leaning the way the sun does. Nothing hides it, and it is only ever put behind where people walk. */
+    const shafts = growth && pool(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), additive(
+      `void main(){ float x=1.-abs(vUv.x*2.-1.); float d=.7+.6*vn(vec2(vUv.x*6.+vI.z*9.,vUv.y*5.-uTime*.2)); gl_FragColor=vec4(vec3(${growth.shaft})*d*vI.x,smoothstep(0.,.6,x)*smoothstep(0.,.14,vUv.y)*(.35+.65*vUv.y)); }`), MOST_SHAFTS)
+    if (shafts) { (shafts.material as THREE.Material).depthTest = false; shafts.renderOrder = 5 }
+    for (const m of [pools, beams, ...(shafts ? [shafts] : [])]) m.layers.set(UNREFLECTED)
 
     const pit = new PitMark(scene, { x: POST, y: LANTERN, z: POST, size: 0.3 })
     const camp = new CampMark(scene)
 
     let near: Patch[] = []
     let all: Patch[] = []
-    let shafts: Beam[] = []
+    let sheets: Beam[] = []
+    let falls: Shaft[] = []
     /** Where the view was when pieces were last copied, and in `y` how much it showed. */
     const filled = new THREE.Vector3(Infinity, 0, 0)
     function fill(focus: THREE.Vector3, height: number) {
@@ -156,14 +175,16 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
       if (now.length === near.length && now.every((p, i) => p === near[i])) return
       near = now
       for (const l of LAYERS) {
-        const { instanceMatrix: at, instanceColor: color } = meshes[l]
+        const mesh = meshes[l]
+        if (!mesh) continue
+        const { instanceMatrix: at, instanceColor: color } = mesh
         let n = 0
         for (const p of near) {
           at.array.set(p.at[l], n * 16)
           color!.array.set(p.color[l], n * 3)
           n += p.at[l].length / 16
         }
-        meshes[l].count = n
+        mesh.count = n
         for (const a of [at, color!]) {
           a.clearUpdateRanges()
           a.addUpdateRange(0, n * a.itemSize)
@@ -174,7 +195,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
 
     let time = 0
     return {
-      unmirrored: [floor, meshes.slab, pit.group],
+      unmirrored: [floor, meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
       tick(t) { time = t; camp.tick(t) },
       shift: {
         enter(area) {
@@ -192,7 +213,8 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
           sky.intensity = area.deep ? air.power.deep : air.power.open
           near = []
           filled.x = Infinity
-          shafts = kit.beams
+          sheets = kit.beams
+          falls = kit.shafts
           lamps.enter(kit.fires)
           flames.count = pools.count = 0
           for (const f of kit.fires) {
@@ -217,13 +239,22 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, f
           shine.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           shine.position.copy(sun.from).add(shine.target.position)
           beams.count = 0
-          for (const b of shafts) {
+          for (const b of sheets) {
             const on = !b.when ? 1 : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
             if (!on) continue
             beams.setMatrixAt(beams.count, M.makeRotationY(b.yaw).scale(new THREE.Vector3(b.w, b.h, 1)).setPosition(b.x, b.y, b.z))
             beams.setColorAt(beams.count++, C.set(b.color).multiplyScalar(b.power * on))
           }
           beams.instanceMatrix.needsUpdate = beams.instanceColor!.needsUpdate = true
+          if (shafts) {
+            shafts.count = 0
+            for (const s of falls) {
+              if (shafts.count === MOST_SHAFTS || Math.abs(s.x - focus.x) + Math.abs(s.z - focus.z) > 26 || !fog.shows(s)) continue
+              shafts.setMatrixAt(shafts.count, M.makeBasis(AX.copy(R).multiplyScalar(s.w), AY.copy(U).addScaledVector(R, SLANT).multiplyScalar(s.h), F).setPosition(s.x, 0.1, s.z))
+              shafts.setColorAt(shafts.count++, C.setRGB(s.power, 0, (s.x * 0.37 + s.z * 0.11) % 1))
+            }
+            shafts.instanceMatrix.needsUpdate = shafts.instanceColor!.needsUpdate = true
+          }
         },
         shows: fog.shows,
       },

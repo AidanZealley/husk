@@ -17,6 +17,21 @@ export const lit = (kit: Kit, f: Face, u: number, y: number, n: number, w: numbe
   const [x, z] = spot(f, u, n)
   kit.glow(x, y, z, w, h, d, color, power, [0, yawOf(f), lean])
 }
+/** A pointed arch lying flat on a face, `w` wide and `h` high. */
+export function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: number, color: string, glow = 0) {
+  const spring = h - w * 0.87
+  const bit = (u: number, y: number, long: number, lean: number) => {
+    if (glow) lit(kit, f, u, y, n, thick, long, thick, color, glow, lean)
+    else on(kit, 'stone', f, u, y, n, thick, long, thick * 1.2, color, [0, 0, lean])
+  }
+  for (const s of [-1, 1]) {
+    bit((s * w) / 2, spring / 2, spring, 0)
+    for (let i = 0; i < 4; i++) {
+      const a = ((i + 0.5) / 4) * (Math.PI / 3)
+      bit(s * (w * Math.cos(a) - w / 2), spring + w * Math.sin(a), (w * Math.PI) / 12 + 0.05, s * a)
+    }
+  }
+}
 
 /** The middles of the cells of a block that stands free in a room. */
 export type Spots = { x: number; z: number }[]

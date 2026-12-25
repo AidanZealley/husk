@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CELL } from '../../sim/area.ts'
-import { type Face, front, lit, on, POST, right, type Spots, spot, yawOf } from './faces.ts'
+import { arch, type Face, front, lit, on, POST, right, type Spots, spot, yawOf } from './faces.ts'
 import type { Kit, Turn } from './kit.ts'
 
 /** The parts of the Crypt that all its chambers share. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
@@ -219,22 +219,6 @@ export function ring(kit: Kit, x: number, z: number, radius: number) {
     const [px, pz] = [x + Math.sin(a) * radius, z + Math.cos(a) * radius]
     if (kit.random() < 0.14 || !kit.land.isFloor(px, pz)) continue
     kit.put('slab', px, 0.02, pz, 0.98, 0.13, 0.3, STONE.trim, [0, a, 0])
-  }
-}
-
-/** A pointed arch lying flat on a face, `w` wide and `h` high. */
-export function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: number, color: string, glow = 0) {
-  const spring = h - w * 0.87
-  const bit = (u: number, y: number, long: number, lean: number) => {
-    if (glow) lit(kit, f, u, y, n, thick, long, thick, color, glow, lean)
-    else on(kit, 'stone', f, u, y, n, thick, long, thick * 1.2, color, [0, 0, lean])
-  }
-  for (const s of [-1, 1]) {
-    bit((s * w) / 2, spring / 2, spring, 0)
-    for (let i = 0; i < 4; i++) {
-      const a = ((i + 0.5) / 4) * (Math.PI / 3)
-      bit(s * (w * Math.cos(a) - w / 2), spring + w * Math.sin(a), (w * Math.PI) / 12 + 0.05, s * a)
-    }
   }
 }
 

@@ -98,8 +98,9 @@ export function lay(area: Area): Kit {
     const [i, j] = [cell % cols, Math.floor(cell / cols)]
     if (!wall) {
       const { tones, kept, litter, wet } = style(cell)
-      kit.wet[cell] = wet * 255
-      if (taken.has(cell)) return
+      const mire = land.plan.mire?.[cell]
+      kit.wet[cell] = mire ? 255 : wet * 255
+      if (taken.has(cell) || mire) return
       part.ground(kit, x, z, (near(cell, trail, 1) ? 1 : near(cell, trodden, 2) ? 0.85 : 0.6) * kept, tones)
       litter?.(kit, x, z)
       return

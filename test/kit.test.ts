@@ -15,6 +15,8 @@ const AREAS: Record<string, Area> = {
   ...Object.fromEntries([...ROOMS, ...Object.values(DEEP).flat()].map((a) => [a.id, a])),
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => [`seed ${seed}`, zoneFrom(seed).zone])),
   ...Object.fromEntries(GRADES.flatMap((grade) => deepFrom(1, grade).map((a) => [a.id, a]))),
+  ...Object.fromEntries([1, 2, 3, 4, 101].map((seed) => [`works ${seed}`, zoneFrom(seed, 'second').zone])),
+  ...Object.fromEntries(GRADES.flatMap((grade) => deepFrom(1, grade, 'second').map((a) => [a.id, a]))),
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => [`invented ${seed}`, invent(seed)])),
 }
 

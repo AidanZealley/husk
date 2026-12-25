@@ -1,6 +1,6 @@
 import { CELL } from '../../sim/area.ts'
 import type { Kit } from './kit.ts'
-import { type Face, front, lit, on, right, type Spots, spot } from './faces.ts'
+import { arch, type Face, front, lit, on, right, type Spots, spot } from './faces.ts'
 import * as part from './parts.ts'
 import { METAL, STONE } from './parts.ts'
 import type { Style, Theme } from './theme.ts'
@@ -84,7 +84,7 @@ function lancet(kit: Kit, f: Face, height: number, odd: boolean) {
   const h = Math.min(3.2, height - 0.2)
   if (h < 2.4) return
   on(kit, 'wall', f, 0, 0.75 + (h - 1.7) / 2, 0.02, 1.06, h - 1.7, 0.04, STONE.dark)
-  part.arch(kit, f, 1.3, h, 0.2, 0.08, STONE.trim)
+  arch(kit, f, 1.3, h, 0.2, 0.08, STONE.trim)
   on(kit, 'wall', f, 0, 0.7, 0.08, 1.6, 0.16, 0.26, STONE.trim)
   for (let row = 0; row < 4; row++) for (const s of [-1, 1]) {
     const y = 1.02 + row * 0.46
