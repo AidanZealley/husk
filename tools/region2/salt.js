@@ -34,8 +34,8 @@ export const salt = {
       fragmentHead: `vec3 cells(vec2 p){ vec2 n=floor(p),f=fract(p); float a=9.,b=9.; vec2 id=vec2(0.);
           for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j),q=n+g; vec2 o=vec2(h21(q),h21(q+31.7)); float d=length(g+o-f); if(d<a){b=a;a=d;id=q;} else if(d<b) b=d; }
           return vec3(b-a,h21(id+3.),0.); } float low(vec2 p){ return fbm(p*.2+vec2(3.1,9.4)); }`,
-      albedo: `vec3 k=cells(vW.xz*.62); float l=low(vW.xz); c=mix(vec3(.22,.29,.32),vec3(.36,.42,.42),k.y*.7+.3*vn(vW.xz*.8)); if(k.x<.055) c=vec3(.66,.71,.67); else if(k.x<.09) c*=.72;
-        if(l<.4) c=vec3(.05,.17,.22);`,
+      albedo: `vec3 k=cells(vW.xz*.62); float l=low(vW.xz); c=mix(vec3(.075,.115,.14),vec3(.125,.175,.195),k.y*.7+.3*vn(vW.xz*.8)); if(k.x<.055) c=vec3(.27,.33,.34); else if(k.x<.09) c*=.72;
+        if(l<.4) c=vec3(.02,.075,.10);`,
       after: `float l=low(vW.xz); if(l<.4){ vec2 wob=(vec2(vn(vW.xz*3.+uTime*.4),vn(vW.zx*3.-uTime*.3))-.5)*.012; o=o*.55+mirror(wob)*.6; } else if(l<.415) o+=vec3(.3,.33,.3);`,
     }))
     floor.receiveShadow = true
