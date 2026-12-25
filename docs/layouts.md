@@ -86,9 +86,10 @@ A dive is either drawn by hand (`zone`, `rooms`) or made from its seed (`delve`)
 The order of fights is designed, and so is everyone in them. What a seed chooses is one of three or four **line-ups** for each part, made by hand in `lineups.ts`. Each asks for something: reach the casters past their shields, cut wide, stand in front of something hard and step aside.
 
 - **Line-ups of a part are equals.** They have as many camps with as many waves and the same elites, so they pay the same, and a test holds that. `pnpm pace lineups` has bots play the same zones with each of them, and says what each costs the hero.
-- **The first of each part is the original one.** The places drawn by hand have those, so they never change.
+- **The first of each part mixes everything.** The places drawn by hand have those, so tests play the same enemies every time.
 - **The last camp of a part is the hardest and is come to last.** The easiest camp of the way in is always the first of a dive.
 - **A choir has somebody to keep.** There are never more choirs in a wave than big ones (a brute, ram, bulwark or elite), and bombs come among at least a dozen husks or mites. Neither is in the first two camps. A test holds all three.
+- **How hard it should be:** in starting gear about two thirds of careful bots reach the boss, nearly no mashers do, and nobody falls in the first two camps. `pnpm survive` says. What each enemy does to that is not what it costs. Bombs catch whoever mashes and help whoever shoots them. Rams catch both, whoever mashes far more often. More brutes mostly feed a masher, because each leaves health behind.
 - **Rams get the camps with most to run into** (`among: 'pillars'`), counted in the drawing by `coverOf`. That is why several pieces have small blocks of stone in them. About four in five have one within 8 m.
 
 ## The dungeon

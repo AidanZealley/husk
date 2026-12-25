@@ -375,15 +375,15 @@ function fought({ seed, bot: who, shift }) {
   const parts = Object.fromEntries(PARTS.map((part) => [part, { name: dealt[part].name, time: 0, harm: 0, fell: 0 }]))
   const crowd = {}
   let part = 'way in'
-  for (let steps = 0; !run.left && run.time < LIMIT / 2; steps++) {
+  // The boss is the same in every dive, so it is over once he wakes.
+  const met = () => run.left || run.foes.some((f) => isBoss(f) && !asleep(run, f))
+  for (let steps = 0; !met() && run.time < LIMIT / 2; steps++) {
     const [h] = run.heroes
     const { hp, action } = h
     const dead = action.kind === 'dead'
     step(run, [{ ...bot(run), strength, rise: dead && action.t > 1 }], tune)
     const first = run.foes.find((f) => !asleep(run, f))
     if (first && !isBoss(first)) part = run.area.groups[first.group].part
-    // The boss is the same in every dive.
-    if (run.foes.some((f) => isBoss(f) && !asleep(run, f))) continue
     parts[part].time += STEP
     parts[part].harm += Math.max(0, hp - h.hp)
     if (run.events.some((e) => e.type === 'dead')) parts[part].fell++
@@ -393,7 +393,7 @@ function fought({ seed, bot: who, shift }) {
     for (const f of run.foes) { const [x, z] = [f.x - h.x, f.z - h.z]; if (Math.abs(x - z) * Math.SQRT1_2 < 16 && Math.abs(x + z) * Math.SQRT1_2 < 16) near[f.kind] = (near[f.kind] ?? 0) + 1 }
     for (const [k, n] of Object.entries(near)) crowd[k] = Math.max(crowd[k] ?? 0, n)
   }
-  return { parts, crowd, stuck: !run.left }
+  return { parts, crowd, stuck: !met() }
 }
 async function lineups(runs) {
   const done = await share(Object.keys(BOTS).flatMap((bot) => Array.from({ length: runs * 4 }, (_, i) => ({ bot, seed: 100 + (i >> 2), shift: i & 3 }))))

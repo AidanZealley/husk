@@ -2,7 +2,7 @@ import type { Moment } from '../../../render/crowd'
 import { specOf } from '../../../sim/foes.ts'
 import type { AttackId, Blow, CommonKind, FoeKind, RunEvent } from '../../../sim/run'
 import { type GunId, type Loadout, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
-import type { Fighter, Floor, Miss, Mix, Note } from '../style'
+import type { Fighter, Floor, Mix, Note } from '../style'
 
 /**
  * What the game is made of, in layers. One table says what each weapon adds to a blow, another what each material adds. Neither knows of
@@ -165,12 +165,8 @@ export const SAID: Record<string, Note[]> = {
 /** What is picked up and is not gear. */
 export const TAKEN: Partial<Record<string, Note[]>> = { ore: [{ id: 'ore' }], cores: [{ id: 'core' }] }
 
-/** The other ways for the everyday sword to miss, beside A, which is in `ARMS`. To choose one, give its recipes A's names and delete this, `Miss` and the setting. */
-const MISSES = Object.fromEntries((['b', 'c', 'd'] as const).flatMap((miss) => (['air', 'back', 'leap'] as const).map((own) => [`sword-${own}-${miss}`, (ARMS.sword as Record<string, Mix | number>)[own] as Mix])))
-
 /** Every layer there is, by its id on the tape. */
 export const MIXES: Record<string, Mix> = {
-  ...MISSES,
   ...OTHERS,
   ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
   ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([of, layers]) => Object.entries(layers).map(([layer, mix]) => [`${layer === 'end' ? 'kill' : 'hit'}-${of}`, mix]))),
@@ -187,15 +183,14 @@ const shieldOf = (kind: FoeKind) => sizeOf(kind) / sizeOf('bulwark')
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
 /** The layers an event sets off, by the hero who did it, or null if it is not for these to play. */
-export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor, miss: Miss = 'a'): Note[] | null {
+export function notesOf(e: RunEvent | Moment, { loadout }: Fighter, floor: Floor): Note[] | null {
   switch (e.type) {
     case 'swing': {
       const { time, active, ground, blow, leap } = WEAPONS[e.weapon].swings[e.n]
       const arm = ARMS[e.weapon]
       const own = leap && 'leap' in arm ? 'leap' : blow === 'back' && 'back' in arm ? 'back' : 'air'
-      const tried = e.weapon === 'sword' && miss !== 'a' ? `-${miss}` : ''
       // Loudest at the instant it starts to hurt. Without layers of their own the return cut is a little higher, and the blow that ends in the floor lower.
-      return [{ id: `${e.weapon}-${own}${tried}`, crest: time * active[0], pitch: own !== 'air' ? 1 : ground ? 0.85 : 1 + (e.n % 2) * 0.08 }]
+      return [{ id: `${e.weapon}-${own}`, crest: time * active[0], pitch: own !== 'air' ? 1 : ground ? 0.85 : 1 + (e.n % 2) * 0.08 }]
     }
     // The rush of the swing is loudest here already.
     case 'sweep': return []
