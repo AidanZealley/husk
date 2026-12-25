@@ -1,4 +1,4 @@
-# The second region: open country
+# The Overgrown Works: open country
 
 The Crypt is a line of halls with doorways. Here a dive crosses wide ground with things standing in it, and what is underfoot matters. Everything else is the Crypt's machinery: the same steps draw a zone from its seed, the same parts follow each other, the same finds and dungeons.
 
@@ -39,4 +39,4 @@ The hall at the end is already built for one. Give the region's marks a `J` grou
 
 ## How hard it is
 
-How much harder its enemies are than the Crypt's is one line in `regions.ts`, and what gear is worth is in `docs/upgrades.md`. The two are set so that whoever arrives in Leather tempered to 4 is about where a new character was in the Crypt, and the line-ups are then a little harder. `pnpm survive 48 second` says how that comes out, as the share who beat the whole zone, the last fight too.
+How much harder its enemies are than the Crypt's is one line in `regions.ts`, and what gear is worth is in `docs/upgrades.md`. The two are set so that whoever arrives in Leather tempered to 4 is about where a new character was in the Crypt, and the line-ups are then a little harder. `pnpm survive 48 works` says how that comes out, as the share who beat the whole zone, the last fight too.

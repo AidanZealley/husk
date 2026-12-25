@@ -27,5 +27,5 @@ test('it says what to do next until there is nothing left to do, and more gear n
 test('a harder setting is said, and a region without a boss says nothing', () => {
   const p = madeFor('crypt')
   assert.ok(readyFor(p, 'crypt', { ...tune, enemyDamage: 3 })!.blows < readyFor(p, 'crypt', tune)!.blows)
-  assert.equal(readyFor(apply(p, { type: 'end' }), 'second', tune) === null, !REGIONS.second.boss)
+  assert.equal(readyFor(apply(p, { type: 'end' }), 'works', tune) === null, !REGIONS.works.boss)
 })

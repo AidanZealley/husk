@@ -39,6 +39,7 @@
 <p id="update" hidden>New build ready. Refresh when you like.</p>
 
 <p id="busy" role="status"></p>
+<p id="line" role="status"></p>
 <p id="keeping" role="status"></p>
 
 <main id="title">
@@ -49,7 +50,24 @@
     <button data-dive="delve" class="big needs-save">Dive<small>One large place, laid out anew every time</small></button>
     <button class="to-camp big quiet needs-save">Camp<small></small></button>
     <button data-dive="delve" data-partner class="big quiet needs-save">With a partner<small>Another such place, twice the monsters, and a friend</small></button>
+    <button id="friend" class="big quiet needs-save" hidden>Play with a friend<small>Somebody real, from a link you send them</small></button>
   </div>
+  <section id="with-friend" hidden>
+    <div data-part="make">
+      <p>You get a link to send to your friend. They open it in a browser, and you dive together. Each of you keeps your own character, and both of you get everything that is found.</p>
+      <p id="machine"></p>
+      <button id="make-link" class="big needs-save">Make the link</button>
+    </div>
+    <div data-part="made">
+      <label for="link">Send this to your friend. Whoever has it can play with you.</label>
+      <div class="choice"><input id="link" readonly><button id="copy-link">Copy</button></div>
+      <button id="dive-two" class="big needs-save">Dive together</button>
+    </div>
+    <div data-part="come">
+      <p>Your friend wants you down there with them. You keep your own character, and everything the two of you find. A dive you left half way is given up.</p>
+      <button id="join" class="big needs-save">Join them</button>
+    </div>
+  </section>
   <div class="choice"><button class="open-bag needs-save">Bag <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd class="keys">WASD</dd><dd class="pad">Left stick</dd></div>

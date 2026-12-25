@@ -206,11 +206,11 @@ test('no sequence of events loses a find or material, or lowers temper or armour
 
 test('beating a region opens the next one, once, and only a dive in it can', () => {
   const p = after({ type: 'beaten' })
-  assert.deepEqual(p.open, ['crypt', 'second'])
+  assert.deepEqual(p.open, ['crypt', 'works'])
   assert.equal(apply(p, { type: 'beaten' }), p)
   const home = apply(p, { type: 'end' })
-  assert.deepEqual(home.open, ['crypt', 'second'], 'and it stays open')
+  assert.deepEqual(home.open, ['crypt', 'works'], 'and it stays open')
   assert.equal(apply(home, { type: 'beaten' }), home)
-  const later = apply(home, { type: 'begin', dive: { ...dive(8), region: 'second' } })
+  const later = apply(home, { type: 'begin', dive: { ...dive(8), region: 'works' } })
   assert.equal(apply(later, { type: 'beaten' }), later, 'nothing comes after the last')
 })

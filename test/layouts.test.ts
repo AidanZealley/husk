@@ -15,7 +15,7 @@ const seeds = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 const each = (n: number, check: (seed: number) => unknown) => () => { for (const seed of seeds(n)) try { check(seed) } catch (e) { (e as Error).message = `seed ${seed}: ${(e as Error).message}`; throw e } }
 
 // `pnpm layouts` asks the same of thousands.
-for (const [region, many] of [['crypt', 200], ['second', 60]] as const) {
+for (const [region, many] of [['crypt', 200], ['works', 60]] as const) {
   test(`every zone from a seed keeps the rules: ${region}`, each(many, (seed) => checkZone(seed, region)))
   test(`every dungeon from a seed keeps the rules: ${region}`, each(many, (seed) => checkDungeon(seed, region)))
 }
@@ -99,7 +99,7 @@ test('camps that charge stand where there is most to run into', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 3, sums: { crypt: '7c0b3ab6bf71', second: '8f2bcbae818b' } }
+const LAST = { edition: 4, sums: { crypt: '7c0b3ab6bf71', works: '8f2bcbae818b' } }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
   for (const region of REGION_IDS) {
     const all: Area[] = seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [zoneFrom(seed, region).zone, ...deepFrom(seed, 'high', region)])

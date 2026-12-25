@@ -12,14 +12,16 @@ const [STANDING, LYING] = [0.185, 0.11]
 /** What is said over each hero: the health of everyone but the player. Over anyone down, the time left is a number and what has been done to save them is a bar. */
 export class Marks {
   private pool: HTMLElement[] = []
-  constructor(private pipe: Pipeline, private me: number) {}
+  constructor(private pipe: Pipeline) {}
 
   draw(run: Run, stage: Stage, tune: Tune, on: boolean) {
+    const { me } = stage
     run.heroes.forEach((h, i) => {
       const down = !stands(h)
-      const mark = (this.pool[i] ??= this.make(i))
+      const mark = (this.pool[i] ??= this.make())
+      mark.style.setProperty('--of', i === me ? 'var(--ink)' : FRIEND)
       // The dead are nowhere. How long they are gone is on the health display.
-      mark.hidden = !on || isOver(run) || h.action.kind === 'dead' || (i === this.me && !down)
+      mark.hidden = !on || isOver(run) || h.action.kind === 'dead' || (i === me && !down)
       if (mark.hidden) return
       const [x, y] = this.pipe.locate(h.x, h.z, stage.focus)
       const top = y - this.pipe.rise(down ? LYING : STANDING)
@@ -27,7 +29,7 @@ export class Marks {
       const away = x < 0 || x > innerWidth || y < 0 || top > innerHeight
       const [words, time, bar] = [mark.querySelector('p')!, mark.querySelector('strong')!, mark.querySelector('i')!]
       const say = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text }
-      say(words, down ? (i === this.me ? 'Hold on' : 'Fight to save them') : '')
+      say(words, down ? (i === me ? 'Hold on' : 'Fight to save them') : '')
       say(time, down ? String(Math.ceil(secondsLeft(h, tune))) : '')
       mark.className = `${away ? 'away' : ''} ${down ? 'down' : ''}`
       bar.style.width = `${(h.action.kind === 'down' ? Math.min(1, h.action.done / h.action.need) : Math.max(0, h.hp / tune.health)) * 100}%`
@@ -37,9 +39,7 @@ export class Marks {
     for (let i = run.heroes.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
 
-  private make(i: number) {
-    const mark = $('#marks').appendChild(el('div', {}, el('p'), el('strong'), el('span', {}, el('i')), el('b')))
-    mark.style.setProperty('--of', i === this.me ? 'var(--ink)' : FRIEND)
-    return mark
+  private make() {
+    return $('#marks').appendChild(el('div', {}, el('p'), el('strong'), el('span', {}, el('i')), el('b')))
   }
 }

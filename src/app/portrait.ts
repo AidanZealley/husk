@@ -25,10 +25,13 @@ export class Portrait {
   }
 
   /** The hero's own run with everything else taken out, which is all the stage needs to draw them. */
-  run({ area, groups }: Run, hero: Vec, arms: Arms, dt: number): Run {
+  run({ area, groups }: Run, hero: Vec, arms: Arms, dt: number, me = 0): Run {
     this.spot = area.shape.kind === 'plan' ? { x: hero.x, z: hero.z } : SPOT
     if (!this.held) this.facing += dt * 0.5
-    return { ...EMPTY, area, groups, heroes: [{ ...EMPTY.heroes[0], ...this.spot, facing: this.facing, loadout: classesOf(arms) }] }
+    // In their own place, because the stage knows them by it. Any before them are left out.
+    const heroes: Run['heroes'] = []
+    heroes[me] = { ...EMPTY.heroes[0], ...this.spot, facing: this.facing, loadout: classesOf(arms) }
+    return { ...EMPTY, area, groups, heroes }
   }
 
   /** Seen from `height` world units, or from however far fits the hero in one part of the window, and centred there. */

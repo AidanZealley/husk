@@ -108,8 +108,8 @@ test('a save from before there were regions keeps everything, and has the second
   const { 'cloak/hound': __, ...most } = hound
   const { region: ___, ...at } = dive
   for (const [owned, bag, regions] of [
-    [{}, [], ['crypt']], [most, [], ['crypt']], [most, [{ id: '1:a:0', item: 'cloak/hound' }], ['crypt', 'second']], [hound, [], ['crypt', 'second']],
-    [{ 'gloves/drake': 2 }, [], ['crypt', 'second']], [{}, [{ id: '1:a:0', item: 'weapon/hookfang' }], ['crypt', 'second']],
+    [{}, [], ['crypt']], [most, [], ['crypt']], [most, [{ id: '1:a:0', item: 'cloak/hound' }], ['crypt', 'works']], [hound, [], ['crypt', 'works']],
+    [{ 'gloves/drake': 2 }, [], ['crypt', 'works']], [{}, [{ id: '1:a:0', item: 'weapon/hookfang' }], ['crypt', 'works']],
   ] as const) {
     const old = { ...before, owned: { ...before.owned, ...owned }, bag, stall: { seed: 4, taken: [2] }, dive: { at, found: [] } }
     assert.deepEqual(read(JSON.stringify({ version: 5, profile: old })), { ...old, open: regions, stall: { seed: 4, region: 'crypt', taken: [2] }, dive: before.dive })

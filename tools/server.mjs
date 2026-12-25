@@ -1,8 +1,9 @@
-// Serves the live build and collects notes from the game. `live` is a symlink that release.mjs moves.
+// Serves the live build, collects notes from the game and passes messages between two players. `live` is a symlink that release.mjs moves.
 import { appendFile, mkdir, readFile, realpath } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { extname, join, normalize, sep } from 'node:path'
+import { relay } from './relay.mjs'
 
 export const HOME = process.env.HUSK_HOME || join(homedir(), '.local/share/husk')
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff' }
@@ -36,6 +37,7 @@ export function serve(root, port) {
         res.writeHead(404).end('Not found')
       }
     }))
+    relay(s)
     s.listen(port, () => ready(s))
   })
 }

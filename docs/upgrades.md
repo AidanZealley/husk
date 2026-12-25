@@ -8,7 +8,7 @@ The aim: a reason for one more dive, without a grind. You make the set of the re
 
 Problem class: progression gates. Pattern: **a table of content, and everything about the player worked out from what they own.** The gate is made of numbers: a boss hits as hard as its region's set, well tempered, is meant to take. No door asks for anything.
 
-| | The Crypt | The second region |
+| | The Crypt | The Overgrown Works |
 | --- | --- | --- |
 | Set found there | Leather | Hound |
 | Weapon and gun found there | Copies of the Worn sword and Old pistol | Houndstooth and Long scent |
@@ -112,8 +112,8 @@ How dangerous the camps are, up to the boss's hall, with one life (`pnpm survive
 | --- | --- | --- |
 | The Crypt, in nothing | 6% live | 69% |
 | The Crypt, whole Leather at 3 | About 98% | 100% |
-| The second region, in what beat the Crypt | 3% | About a third |
-| The second region, whole Hound at 1 | About half | About nine in ten |
+| The second region, in what beat the Crypt | None | 3 in 10 |
+| The second region, whole Hound at 1 | A third | 9 in 10 |
 
 **So the Crypt's camps can be mashed once Leather is at 3.** That is what the tempering bought, and only the boss is left there by then. The next region takes it away again.
 

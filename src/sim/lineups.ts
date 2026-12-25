@@ -110,7 +110,7 @@ const OPEN: Lines = {
     { name: 'the bull and the hammer', camps: [camp({ husk: 16, brute: 2, acolyte: 2 }, { husk: 14, ram: 4, mite: 15 }, { elite: ['ram', 'brute'], husk: 16, acolyte: 3, ram: 2 })] },
   ],
 }
-const LINES: Record<RegionId, Lines> = { crypt: LINEUPS, second: OPEN }
+const LINES: Record<RegionId, Lines> = { crypt: LINEUPS, works: OPEN }
 export const linesOf = (region: RegionId) => LINES[region]
 
 /** Which line-up each part of a dive has. */

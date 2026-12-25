@@ -5,7 +5,7 @@
 // `boss` plays only the fight with the Doorkeeper, in both places, with several kinds of gear, alone and with a partner. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot everyone else.
 // `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
-// `second` beside `delve`, `dungeon` or `lineups` plays the second region, and a word such as `hound2` says what they wear (`wearing.mjs`).
+// `works` beside `delve`, `dungeon` or `lineups` plays the second region, and a word such as `hound2` says what they wear (`wearing.mjs`).
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
 import { availableParallelism } from 'node:os'
@@ -58,8 +58,8 @@ const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
 const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
 const words = process.argv.slice(2)
-const REGION = words.includes('second') ? 'second' : 'crypt'
-const GEAR = words.find((w) => /^(new|(leather|hound)\d)$/.test(w)) ?? (REGION === 'second' ? 'hound1' : 'new')
+const REGION = words.includes('works') ? 'works' : 'crypt'
+const GEAR = words.find((w) => /^(new|(leather|hound)\d)$/.test(w)) ?? (REGION === 'works' ? 'hound1' : 'new')
 const OVER = words.includes('drawn') ? 'zone' : 'delve'
 if (isMainThread) {
   const dungeon = words.includes('dungeon')
@@ -198,7 +198,7 @@ function circler(armed) {
 /** One dive with a partner, until it is home or lost. */
 function beside({ seed, bot: who, skill }) {
   const tune = together(defaultTune())
-  const strength = equipped(newProfile()).strength
+  const strength = equipped(madeFor('crypt')).strength
   const run = join(enter(begin(OVER, seed, tune), tune), tune, undefined, { gathers: false })
   const inputs = [makeBot(seed, BOTS[who]), makePartner(seed, () => skill)]
   const r = { kills: [0, 0], downs: [0, 0], deaths: [0, 0], saves: [[], []], waits: [], apart: 0, most: 0, turns: 0, chased: 0, both: [0, 0] }
