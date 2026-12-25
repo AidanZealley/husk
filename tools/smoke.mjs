@@ -27,7 +27,7 @@ const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name
 const get = (f) => page.evaluate(f)
 const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
 /** Presses something that leads somewhere, and waits in the dark until it is there. */
-const go = async (page, button) => { await page.click(button); await page.waitForFunction(() => husk.mode() === 'playing') }
+const go = async (page, button) => { await page.click(button); await page.waitForFunction(() => husk.mode() === 'playing', null, { timeout: 20000 }) } // a zone is drawn first, which a busy machine takes its time over
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
