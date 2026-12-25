@@ -12,11 +12,11 @@ const SAFE_TIME = 0.8
 /** Stops one body for a moment on impact, which is what gives a blow its weight. Everyone else carries on. Whoever is struck stops here, and whoever struck stops in `swing`, once for each swing. */
 export const hold = (o: { held: number }, seconds: number) => { o.held = Math.max(o.held, seconds) }
 
-/** `pierces` is the share of a blow that no armour stops, and `throws` how fast it sends them flying, whatever they were doing. */
-export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune, { pierces = 0, throws = 0 } = {}) {
+/** `throws` is how fast it sends them flying, whatever they were doing. */
+export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune, { throws = 0 } = {}) {
   if (h.safe > 0 || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
-  h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * (pierces + (1 - pierces) * h.strength.taken))
+  h.hp = Math.max(0, h.hp - damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
   if (throws || h.hp <= 0 || h.action.kind !== 'swing' || !WEAPONS[h.loadout.weapon].steady) {
     h.vx = d.x * (throws || 9)

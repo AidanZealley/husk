@@ -1,5 +1,5 @@
 import { type Exit, isEndless, isOpen } from './area.ts'
-import { ATTACKS, middleOf, specOf, threatens } from './foes.ts'
+import { ATTACKS, isBoss, middleOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Foe, type Hero, type Input, type Run, type Shock, stands } from './run.ts'
@@ -33,8 +33,14 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       const lane = specOf(f).warn === 'lane'
       // A charge is not over when it sets off, so nobody steps back in front of one.
       const charging = lane && f.action.kind === 'strike'
-      if (f.action.kind !== 'windup' && !charging) { judged.delete(f.id); continue }
-      if (!threatens(f, h, 0.6) || (!charging && f.action.t < specOf(f).windup * 0.6)) continue
+      const landing = charging || (isBoss(f) && f.action.kind === 'strike')
+      // Too early to tell, and in a chain each attack is judged afresh.
+      if (!landing && (f.action.kind !== 'windup' || f.action.t < specOf(f).windup * 0.6)) { judged.delete(f.id); continue }
+      if (!threatens(f, h, 0.6)) {
+        // Clear of a boss, it lets the blow land before it goes back in.
+        if (isBoss(f) && judged.get(f.id) && threatens(f, h, 1.6)) return input
+        continue
+      }
       if (!judged.has(f.id)) judged.set(f.id, random(rng) < skill())
       if (!judged.get(f.id)) continue
       const from = middleOf(f)

@@ -24,8 +24,8 @@ export const MOVES: Record<1 | 2, Move[]> = {
     { does: ['cleave', 'backhand'], to: 7, weight: 2 },
     { does: ['cleave', 'backhand', 'quake'], to: 7, weight: 3 },
     { does: ['quake'], from: 2.5, to: 8, weight: 2 },
-    { does: ['gore'], from: 4, to: 14, weight: 1 },
-    { does: ['gore', 'quake'], from: 4, to: 14, weight: 2 },
+    { does: ['gore'], from: 3.4, to: 14, weight: 2 },
+    { does: ['gore', 'quake'], from: 3.4, to: 14, weight: 2 },
   ],
 }
 /** How near counts as standing at its feet. Its patience there runs out twice as fast. */

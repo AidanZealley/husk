@@ -40,12 +40,12 @@ export function moveShocks(run: Run, tune: Tune) {
   if (!run.shocks.length) return
   run.shocks = run.shocks.filter((s) => {
     const by = run.foes.find((f) => f.id === s.by)
-    const { shock, pierces } = ATTACKS[s.attack]
+    const { shock } = ATTACKS[s.attack]
     if (!by || by.action.kind === 'dying' || !shock) return false
     const waited = !rolls(s)
     s.r += shock.speed * STEP
     if (waited && rolls(s)) emit(run, { type: 'shock', x: s.x, z: s.z, foe: by.kind, attack: s.attack })
-    for (const h of run.heroes) if (h.action.kind !== 'dash' && covers(s, h, 0.1)) hurtHero(run, h, s, shock.damage, tune, { pierces })
+    for (const h of run.heroes) if (h.action.kind !== 'dash' && covers(s, h, 0.1)) hurtHero(run, h, s, shock.damage, tune)
     return s.r - BAND < shock.far
   })
 }

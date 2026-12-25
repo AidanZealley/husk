@@ -39,8 +39,7 @@ export type FoeSpec = {
   blast: number
   /** How many others it can strengthen at once. */
   tether: number
-  /** The share of its blow that no armour stops, how fast it sends whoever it hits flying, if faster than usual, and how fast it comes after its hero while the warning still follows them. */
-  pierces: number
+  /** How fast it sends whoever it hits flying, if faster than usual, and how fast it comes after its hero while the warning still follows them. */
   throws: number
   chases: number
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
@@ -53,7 +52,7 @@ export type FoeSpec = {
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
   warn: 'zone', reach: 2.1, arc: 0.75, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
-  pierces: 0, throws: 0, chases: 0, shock: null, cost: 1, pack: 1,
+  throws: 0, chases: 0, shock: null, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -103,7 +102,7 @@ export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) =>
 
 /** The Doorkeeper between attacks. Nothing pushes it, so nothing knocks its door aside either. */
 export const BOSS: FoeSpec = {
-  ...HUSK, hp: 200, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5, pierces: 0.75,
+  ...HUSK, hp: 200, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5,
 }
 /** The same once its door is broken: nothing to hide behind, and nothing to slow it down. */
 export const RAGE: FoeSpec = { ...BOSS, speed: 3.7, turn: 4, rest: 0.55, guard: 0 }
@@ -119,18 +118,18 @@ export const ATTACKS: Record<AttackId, FoeSpec> = {
   /** Follows the hero, stops, then falls there and sticks. Step out, then strike. */
   wedge: { ...BOSS, damage: 23, windup: 1.36, strike: 0.12, sticks: 2.05, recover: 0.87, reach: 2.1, arc: Math.PI, ahead: 4.1, locks: 0.59, aims: 3.4, guard: 0 },
   /** One hoof, for whoever stands at its feet. Quick, small, and it throws them clear. */
-  stomp: { ...BOSS, damage: 14, windup: 0.74, strike: 0.1, recover: 0.76, reach: 3.1, arc: Math.PI, locks: 0.3, aims: 2, throws: 17 },
+  stomp: { ...BOSS, damage: 17, windup: 0.74, strike: 0.1, recover: 0.76, reach: 3.1, arc: Math.PI, locks: 0.3, aims: 2, throws: 17 },
   /** Swings the door flat across everything ahead of it. Step back, or round behind. */
-  sweep: { ...BOSS, damage: 17, windup: 0.92, strike: 0.16, recover: 0.98, reach: 4.4, arc: 1.3, locks: 0.6, aims: 4, guard: 0, throws: 14 },
+  sweep: { ...BOSS, damage: 16, windup: 1, strike: 0.16, recover: 0.98, reach: 4.2, arc: 1.3, locks: 0.6, aims: 4, guard: 0, throws: 14 },
 
   /** Breaks its own door on the floor. Everyone near is thrown clear, and the first shockwave rolls out. */
   shatter: { ...BOSS, damage: 18, windup: 1.8, strike: 0.12, recover: 1.4, reach: 5.2, arc: Math.PI, locks: 0.2, aims: 1, guard: 0, throws: 22, shock: { rings: 1, wait: 3, apart: 0, speed: 6, far: 12, gaps: 3, gap: 0.42, damage: 14 } },
 
   /** The same hoof, harder: it sends a shockwave out. */
-  stamp: { ...RAGE, damage: 16, windup: 0.7, strike: 0.1, recover: 0.8, reach: 3.1, arc: Math.PI, locks: 0.3, aims: 2, throws: 17, shock: { rings: 1, wait: 3, apart: 0, speed: 6.5, far: 8.5, gaps: 3, gap: 0.4, damage: 14 } },
+  stamp: { ...RAGE, damage: 17, windup: 0.7, strike: 0.1, recover: 0.8, reach: 3.1, arc: Math.PI, locks: 0.3, aims: 2, throws: 17, shock: { rings: 1, wait: 3, apart: 0, speed: 6.5, far: 8.5, gaps: 3, gap: 0.4, damage: 14 } },
   /** Comes after the hero and swings the post across, then back. */
-  cleave: { ...RAGE, damage: 17, windup: 0.78, strike: 0.14, recover: 0.95, reach: 4.6, arc: 1.35, locks: 0.62, aims: 6, chases: 5.6 },
-  backhand: { ...RAGE, damage: 17, windup: 0.62, strike: 0.14, recover: 1.2, reach: 4.6, arc: 1.35, locks: 0.55, aims: 7, chases: 5.6 },
+  cleave: { ...RAGE, damage: 16, windup: 0.86, strike: 0.14, recover: 0.95, reach: 4.4, arc: 1.35, locks: 0.52, aims: 6, chases: 5.6 },
+  backhand: { ...RAGE, damage: 16, windup: 0.66, strike: 0.14, recover: 1.2, reach: 4.4, arc: 1.35, locks: 0.46, aims: 7, chases: 5.6 },
   /** Buries the post in the floor and is stuck there, with two shockwaves rolling out. Through them is the way in. */
   quake: { ...RAGE, damage: 23, windup: 1.04, strike: 0.12, sticks: 2, recover: 0.8, reach: 2.2, arc: Math.PI, ahead: 3.5, locks: 0.6, aims: 5, shock: { rings: 2, wait: 3, apart: 3.4, speed: 6.5, far: 11, gaps: 3, gap: 0.4, damage: 14 } },
   /** Drops its head and runs, further and faster than behind the door. */

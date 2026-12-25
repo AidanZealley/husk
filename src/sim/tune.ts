@@ -29,10 +29,10 @@ export const TUNING = {
     startingWave: [1, 1, 25],
     enemySpeed: [1, 0.4, 2],
     warning: [0.9, 0.5, 2],
-    enemyDamage: [1, 0, 3],
+    enemyDamage: [1.3, 0, 4],
     crowd: [1.4, 0.4, 3],
     /** How many may attack one hero at once. */
-    attackers: [4, 1, 8],
+    attackers: [5, 1, 8],
     /** Multiplies the health of elites. */
     eliteHealth: [1, 0.5, 4],
   },

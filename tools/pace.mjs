@@ -13,7 +13,6 @@ import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { atBoss, beforeBoss, begin, enter, isMortal, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, everything, newProfile } from '../src/profile/profile.ts'
-import { piecesOf } from '../src/profile/items.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { ATTACKS, healthOf, isBoss } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
@@ -255,12 +254,9 @@ function left({ seed, skill, elites }) {
   return tries
 }
 
-/** What someone might own when they get there: nothing found yet, a few dives in, near the end of the first two sets, and everything there is at temper 5. */
+/** What someone might own when they get there: nothing found yet, or everything there is, at temper 1 and at temper 5. */
 function gearOf(name) {
-  if (name === 'full') return equipped(everything(5)).strength
-  const p = newProfile()
-  const own = (set, level) => Object.fromEntries([...piecesOf(set), ...(set === 'leather' ? ['weapon/worn', 'gun/old'] : ['weapon/houndstooth', 'gun/scent'])].map((i) => [i, level]))
-  return equipped({ ...p, owned: { new: p.owned, usual: { ...own('leather', 2), ...own('hound', 1) }, good: { ...own('leather', 4), ...own('hound', 3) } }[name] }).strength
+  return equipped({ new: newProfile, 'all 1': () => everything(1), 'all 5': () => everything(5) }[name]()).strength
 }
 
 /** Walks up to the boss and holds the button down. It never dodges, never steps back and never looks for an orb. */
@@ -310,11 +306,11 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 /** With `quick`, only the everyday sword alone, in the least and the most gear. */
 async function boss(runs) {
   const kinds = [
-    ...['new', 'usual', 'good', 'full'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),
-    { gear: 'usual', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'mortar' } },
-    { gear: 'usual', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
-    { gear: 'usual', place: OVER, loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
-  ].filter((k, i) => !words.includes('quick') || i === 0 || i === 3).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot })))
+    ...['new', 'all 1', 'all 5'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol' } })),
+    { gear: 'all 1', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer' } }, { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'mortar' } },
+    { gear: 'all 1', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol' } },
+    { gear: 'all 1', place: OVER, loadout: { weapon: 'sword', gun: 'pistol' }, skill: 0.55 },
+  ].filter((k, i) => !words.includes('quick') || i < 3).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot })))
   const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
   for (const [row, k] of kinds.entries()) {

@@ -116,6 +116,7 @@ export function moveFoes(run: Run, tune: Tune) {
           const by = follows ? Math.max(-SHUFFLE, Math.min(SHUFFLE, (d - spec.ahead) * 6)) : 0
           want = { x: Math.sin(f.facing) * by, z: Math.cos(f.facing) * by }
         }
+        if (spec.chases) grip = 30
         if (spec.chases && follows && d > spec.hold) want = { x: Math.sin(f.facing) * spec.chases, z: Math.cos(f.facing) * spec.chases }
         if (t >= total && spec.blast) bursting.push(f)
         else if (t >= total) {
