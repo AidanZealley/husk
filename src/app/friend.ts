@@ -80,7 +80,7 @@ export class Friend {
     const where = this.net.where(performance.now())
     if (where === 'here') return ''
     if (where === 'busy' && this.net.run) return 'Your friend is busy, so a bot plays for them.'
-    if (where === 'busy') return !this.seat && sums && this.net.sums > sums * 1.6 ? 'Your friend is here. Their machine is the slower one, so it would go better if they made the link.' : this.seat ? 'You are there. Your friend starts the dive.' : 'Your friend is here.'
+    if (where === 'busy') return !this.seat && sums && this.net.sums > sums * 2 ? 'Your friend is here. Their machine is the slower one, so it would go better if they made the link.' : this.seat ? 'You are there. Your friend starts the dive.' : 'Your friend is here.'
     return this.net.friend ? 'Your friend is gone. A bot plays for them until they are back.' : 'Your friend has not come yet. A bot plays for them until then.'
   }
 }

@@ -69,6 +69,8 @@ The details:
 
 ## What rollback would trip over
 
+Playing online was built since, in another way: see [online.md](online.md). It sends the whole run instead of relying on both machines agreeing, so most of this list no longer matters.
+
 Nothing here is fixed. It is a list for whoever adds the network.
 
 1. **Arithmetic that browsers may round differently.** `Math.sin`, `cos`, `atan2`, `asin` and `hypot` are used in some fifty places in `src/sim/`, and the standard lets each engine round them its own way. Chrome and Safari could drift apart within seconds. Either everyone uses the same engine, or these need versions of our own in `math.ts`, where plain arithmetic and `Math.sqrt` are exact everywhere.

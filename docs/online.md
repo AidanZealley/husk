@@ -1,6 +1,6 @@
 # Two players online
 
-Status: the model, written before the code. The rules of fighting side by side are in [partner.md](partner.md) and do not change.
+Status: works between two browsers over our own server, behind `?online`. Nobody has played it across a real distance yet. The rules of fighting side by side are in [partner.md](partner.md) and do not change.
 
 What it should be: "Play with a friend" gives a link. The friend opens it in a browser and they dive together. No accounts. Each keeps their own profile on their own machine. If one leaves or drops, the other plays on.
 
@@ -26,7 +26,7 @@ Each page sends one kind of message, which says everything that page owns. Nothi
 | **Rollback** on both pages | Instant. Enemies jump by 20 ms now and then | 40 ms | 75 ms, on both pages | Must agree exactly, or there must be an authority | Needs one of its own |
 | **Chosen:** the leader never waits, the friend predicts everything | Leader: nothing at all. Friend: instant, and what the other player just did is up to 60 ms late | 100 ms | 170 ms | Harmless | The next truth |
 
-These are sums, not measurements: half the round trip for each way, 25 ms of safety against uneven delivery, and in the second row 25 ms between states. What was measured is under "What it costs".
+These are sums, not measurements: half the round trip for each way, 25 ms of safety against uneven delivery, and in the second row 25 ms between states. What was measured is under "What bots measured".
 
 **A friend dashing out of a red warning.** On their screen the enemy stands at the moment at which their input will reach the leader. So a dash that is in time on their screen is in time in the truth, at any delay. What they guess wrong is what the *other* player did in the last moments: an enemy the leader just struck keeps coming for a tenth of a second, then jumps back. A warning that begins because of something the leader did shows up that much late, already partly full. The shortest ordinary warning is a mite's, about 0.32 s, and most are 0.45 s or longer. So at 150 ms a few warnings are half gone when they appear, and the rest are whole. If a message arrives after its moment, the leader uses it at the next step, so a press is late but never lost.
 
@@ -37,13 +37,13 @@ Lockstep and rollback also need our own `sin` and `atan2` in some fifty places, 
 | State | Only writer | Readers |
 | --- | --- | --- |
 | The truth: a run and its tick | `step`, on the page that leads | Its own screen, and the page that follows |
-| The guess: the follower's run | `Follower` in `src/net/`: replaces it with the truth, then calls `step` | `Follower` |
-| What the follower draws | `Follower`, from the guess, sliding over small jumps. One object for as long as an area lasts, because the renderer remembers bodies by it | Renderer, interface, sound |
+| The guess: the follower's run | `Session` in `src/net/session.ts`: replaces it with the truth, then calls `step` | `Session` |
+| What the follower draws, `Session.run` | `Session`, from the guess, sliding over small jumps. One object for as long as an area lasts, because the renderer remembers bodies by it | Renderer, interface, sound |
 | Which page leads | Nobody. It is worked out, see below | Both |
 | Who is at a seat | Nobody. Worked out from whether their messages are recent and say they are there | The leader, which has the bot play the other seats |
 | The dive, the sliders, the finds already taken | The leader. They travel with every truth | `enter`, `step` on both |
 | Inputs, gear, strength and looks | Each page for its own hero. They travel with every message | `step`, renderer |
-| How early the friend's inputs come | The leader measures it and sends it back | `Follower`, which runs a little faster or slower |
+| How early the friend's inputs come | The leader measures it and sends it back | `Session` on the other side, which runs a little faster or slower |
 | Which finds I have been given | Each page's own profile, through `apply` | |
 | Who is in a room | The relay | |
 
@@ -54,8 +54,8 @@ At the same time there run: two pages, each with its own clock, and a relay that
 What must always hold:
 
 1. Only `step` changes a run, on either page. A truth replaces one whole.
-2. The leader never waits for the network. The follower stops half a second after the last truth it had.
-3. Nothing is written to a profile because of a guess. The follower takes finds, new areas and endings only from the truth.
+2. The leader never waits for the network. The follower stops 0.6 seconds after the last truth it had.
+3. Nothing is won or lost because of a guess. The follower takes finds, new areas and endings only from the truth. How far a dive has got, which is kept for carrying on alone, may be a moment ahead.
 4. Doing anything in a message twice is the same as doing it once.
 5. An event is shown once, when it is first guessed or, if it was not, when the truth has it.
 6. Nothing from the other side is used before it is checked: size, shape, known names, finite numbers in range. A message that fails is dropped whole.
@@ -80,16 +80,42 @@ connect({ heard(bytes), changed(state) }): Link
 
 A link may lose, delay and reorder messages. It never alters them. It may throw away a message rather than queue it, since the next one says everything again. A relay and a direct connection between browsers (WebRTC) both fit behind this, and so does the one in the tests that is slow and loses things on purpose.
 
-The relay is part of `tools/server.mjs`, at `/play/<room>/<seat>`. It passes messages between two seats and never reads them. It limits their size and rate and the number of rooms, and keeps nothing. The room is a long random name, so the link is the key: whoever has it can take the friend's seat.
+The relay is part of `tools/server.mjs`, at `/play/<room>/<seat>`. It passes messages between two seats and never reads them. It limits their size and rate and the number of rooms, and keeps nothing. The room is a long random name, so the link is the key: whoever has it can take either seat. That could spoil a dive, and nothing more.
 
-WebRTC would save the trip through the relay, and one late packet would not hold up the ones behind it. It needs the relay anyway to introduce the two.
+WebRTC would save the trip through the relay, and one late packet would not hold up the ones behind it. It needs the relay anyway to introduce the two. It is not built.
 
-## What it costs
+## Where it is
 
-Measured on the VM in two dives for two with bots, five minutes each.
+| File | What it does |
+| --- | --- |
+| `src/net/session.ts` | The model above. No sockets, clocks or page, so tests run two of them side by side |
+| `src/net/wire.ts` | What a message says, how it is checked and how it is packed. **A new field of `Run`, `Dive`, `Hero` or `Foe` does not compile until it is named here** |
+| `src/net/read.ts` | The checks it is made of |
+| `src/net/shown.ts` | Which events have been shown already |
+| `src/net/link.ts`, `tools/relay.mjs` | The line, and our server's side of it |
+| `src/app/friend.ts` | The button, the link and what is said about the other side |
+
+`?lag=80,20,0.01` makes a page hear everything 40 ms late (80 there and back if both have it), up to 20 ms uneven, with one message in a hundred lost. `pnpm online` plays with two real browsers, and `pnpm lag` measures what a friend sees.
+
+## What bots measured
+
+December 2026, `pnpm lag 45 4`: three minutes of fighting for each row, two sessions that round differently, uneven delivery and up to one message in twenty lost.
+
+| There and back | The friend's own hero is moved by | The other hero is moved by | An enemy is moved by | Warnings the friend sees from their start | Half gone when they appear |
+| --- | --- | --- | --- | --- | --- |
+| 40 ms | 0 | 54 cm | 0 | 96% | 1% |
+| 80 ms | 1 cm | 97 cm | 1 cm | 94% | 2% |
+| 150 ms | 0 | 144 cm | 5 cm | 88% | 6% |
+| 300 ms | 3 cm | 292 cm | 32 cm | 80% | 7% |
+
+Each is what 19 in 20 corrections stay under, twelve times a second. For half of them it is nothing at all, for everyone. Bots turn about more than people do. Corrections are eased over about a tenth of a second, so the other hero seems to swerve and not to jump.
+
+Three in 47 blows reached the friend's screen only with the truth. The friend also saw about one in five blows that then did not count, because the other player had just killed or stopped whoever struck.
+
+**What it costs.** Measured on the VM in dives for two.
 
 - **The truth**: 13 to 53 KB as text, 2.5 to 9 KB compressed, 10 KB at worst with 262 enemies. At twelve a second that is at most 1 Mbit/s up from the leader.
-- **Following**: a step takes 0.14 ms at the median in the fullest dive. At 150 ms the friend replays about 24, so 3 ms twelve times a second. With the optimising compilers off, as Aidan's MacBook seems to be, a step is 1.1 ms and a replay 27 ms. That would stutter, so the MacBook should make the link, not open it. Leading costs almost nothing.
+- **Following**: a step takes 0.14 ms at the median in the fullest dive. At 150 ms the friend replays about 24, so 3 ms twelve times a second. With the optimising compilers off, as Aidan's MacBook seems to be, a step is 1.1 ms and a replay 27 ms. That would stutter, so the slower machine should make the link. The page measures its own before the link is made and says so, and says it again if the friend's turns out slower.
 
 ## Letting a friend in
 
