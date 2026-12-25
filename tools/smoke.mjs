@@ -387,7 +387,7 @@ async function dives() {
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
-        run.heroes[0].hp = Math.max(80, run.heroes[0].hp)
+        run.heroes[0].hp = Math.max(region === 'second' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found
         const from = performance.now()
         husk.advance(120)
         await drawn()
