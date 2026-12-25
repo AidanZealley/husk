@@ -1,5 +1,8 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Combat bites. Once an enemy shows red, light cuts no longer stop it: dodge, or break it with a slam. Everyone hits harder, armour takes less off, and ordinary enemies rarely leave health. Brutes, elites and attacks you break do.',
+  'Bombs are yours to use. A shot sets one off, and so does staying beside it for about a second: it swells and glows first, and cools if you back away. Your sword only knocks it about, so knock it into a crowd.',
+  'A choir now protects one big enemy completely, inside a shell of light, and hides behind it. Get past and deal with the choir first, and the big one is left stunned.',
   'The everyday sword cuts the air properly when it misses: lower and rounder, like a quick heavy sword, and the way back and the leap each sound their own way.',
   'The heavy sword has a new way of its own. It rests on your shoulder, every blow is thrown with the whole body, and it drags you along after it.',
   'Your own blows no longer freeze you. A swing holds you for one short beat as it bites, however many it hits or kills. Whoever you hit still feels all of it.',

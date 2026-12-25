@@ -25,7 +25,7 @@ import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { openSave, Save } from './save'
 import { Marks } from './marks'
-import { loadSettings, saveSettings } from './settings'
+import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
@@ -195,7 +195,7 @@ addEventListener('pagehide', () => { keep(); abandon() })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell') {
-  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), partner: !!partner, bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), tune: movedOf(settings), partner: !!partner, bot: !!bot })
   record({ type: 'end' })
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */

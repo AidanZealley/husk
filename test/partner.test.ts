@@ -153,7 +153,7 @@ test('down: harm done from the other end of the map gets them up where they fell
 test('only harm there was health for counts, from anyone but the fallen, and an elite is worth more', () => {
   const filled = (more: Partial<Foe>, hero: number) => {
     const run = rescue(more)
-    hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 1e4, 0, 0, 'heave', 1, hero)
+    hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 1e4, 0, 0, 'heave', tune, 1, hero)
     const { action } = run.heroes[0]
     return action.kind === 'down' ? action.done : null
   }

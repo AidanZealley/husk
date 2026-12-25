@@ -42,6 +42,14 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - The older directions (`thick.ts`, `crunch.ts`, `huge.ts`, with `cues.ts`, `layers.ts` and `synth.ts`) are made by code and only there to compare. Once Aidan settles on Layered, delete those six files, the setting, and the combat cases in `sound.ts` that Layered covers.
 - Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
 
+## Combat
+
+- **Mashing has to lose.** Once an attack shows red only a slam, a blast or a burst stops it (`STOPS` in `harm.ts`). Any other blow still hurts, but its target carries on. So every fight asks for a dodge or a well-timed slam. The slider `flinch` at 1 brings back the old way.
+- Ordinary enemies rarely leave health (`healthDrops`). Brutes and elites always do, and so does one attack in four that is stopped.
+- **A bloat has no health.** It is cold, heating or lit. `smoulder` in `horde.ts` is the only writer of `heat`: it rises while a hero is near and falls when they leave. A shot or another blast lights it at once, a blade only knocks it about, and nothing puts it out once lit.
+- **A choir gives its whole song to one great enemy** (`isGreat`) if there is one near, and nothing harms that one until the choir is dead or stunned. It keeps the great one between itself and the hero. With nobody great near it sings to three others, who take half the harm. Who is protected is always worked out from `holds`, never stored.
+- Armour adds up over everything a player owns, so four whole sets at temper 1 already count for much. Judge danger by `pnpm survive`, never only in starting gear.
+
 ## Rendering
 
 - Keep the number of lights in a scene constant. Adding one recompiles every material and stutters.
@@ -97,6 +105,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 
 - `pnpm check`, `pnpm test`, then `pnpm build && pnpm smoke [folder]`. The folder receives screenshots: look at them after any visual change.
 - `pnpm poses <folder> [arena|all] [hero|moves|hits|kills] [set] [heads]` films moves frame by frame into one sheet per arena. It also takes single names such as `brute-attack,heavy/swing1`, or everything one enemy or class does, such as `ram` or `heavy`, listed at the top of the file. It reports a left hand that comes off its weapon. Use it to judge any animation change.
+- `pnpm survive [dives] [slider=value ...]` says whether the zone can be won by mashing, in three states of gear, in about 20 seconds. Run it after any change to how hard anything hits, heals or is stopped.
 - `pnpm balance [runs] [weapon/gun ...]` compares classes with bots in about ten seconds. No class should be simply better.
 - `pnpm pace [runs] [delve|zone|rooms] [careless|middling|careful]` has bots play whole dives and reports time, falls and where they happen. Aidan takes about twice as long as a bot. Bots do not measure fun. `delve` is a zone from each seed and `zone` the one drawn by hand. The other kinds below use the first, or the second with `drawn`.
 - `pnpm pace dungeon` has them play as far as the way down and then all three grades from there. Judge a change to `dungeon.ts` by it, and look at `pnpm dungeon <folder>` (after a build), which draws one from its entrance to coming back up.
