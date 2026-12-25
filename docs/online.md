@@ -99,18 +99,18 @@ WebRTC would save the trip through the relay, and one late packet would not hold
 
 ## What bots measured
 
-December 2026, `pnpm lag 45 4`: three minutes of fighting for each row, two sessions that round differently, uneven delivery and up to one message in twenty lost.
+December 2026, `pnpm lag 45 4` and `pnpm lag 30 4` together: up to five minutes of fighting for each row, two sessions that round differently, uneven delivery and up to one message in twenty lost.
 
 | There and back | The friend's own hero is moved by | The other hero is moved by | An enemy is moved by | Warnings the friend sees from their start | Half gone when they appear |
 | --- | --- | --- | --- | --- | --- |
 | 40 ms | 0 | 54 cm | 0 | 96% | 1% |
-| 80 ms | 1 cm | 97 cm | 1 cm | 94% | 2% |
-| 150 ms | 0 | 144 cm | 5 cm | 88% | 6% |
-| 300 ms | 3 cm | 292 cm | 32 cm | 80% | 7% |
+| 80 ms | 1 cm | 102 cm | 1 cm | 94% | 2% |
+| 150 ms | 0 | 144 cm | 5 cm | 90% | 5% |
+| 300 ms | 7 cm | 292 cm | 32 cm | 83% | 6% |
 
-Each is what 19 in 20 corrections stay under, twelve times a second. For half of them it is nothing at all, for everyone. Bots turn about more than people do. Corrections are eased over about a tenth of a second, so the other hero seems to swerve and not to jump.
+19 in 20 corrections are smaller than this, and more than half are nothing at all. Bots turn about more than people do. Corrections are eased over about a tenth of a second, so the other hero seems to swerve and not to jump.
 
-Three in 47 blows reached the friend's screen only with the truth. The friend also saw about one in five blows that then did not count, because the other player had just killed or stopped whoever struck.
+Of 65 blows that landed on the friend, 60 were on their screen before the truth came. They also saw 18 that did not count in the end, because the guess about the other player was wrong. The screen flashes red, and no health is gone.
 
 **What it costs.** Measured on the VM in dives for two.
 
