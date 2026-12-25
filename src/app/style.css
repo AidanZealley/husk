@@ -146,6 +146,8 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #notes { margin: 22px 0 }
 #notes div { display: flex; gap: 14px; align-items: center }
 small { font-size: 18px; color: var(--dim) }
+#spell ol { margin: 4px 0 10px }
+#spell .has { color: var(--ink) }
 fieldset { border: 0; padding: 0; margin: 10px 0 14px }
 legend { color: var(--dim); padding: 0 }
 fieldset label { display: grid; grid-template-columns: 150px 1fr 60px; gap: 12px; align-items: center }

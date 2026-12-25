@@ -7,7 +7,7 @@ import { newRun } from '../src/sim/run.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
 const tune = defaultTune()
-const none = { attack: false, dash: false }
+const none = { attack: false, cast: false, dash: false }
 function hold(axes: number[], down: number[] = [], mapping = 'standard') {
   const pad = { connected: true, mapping, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) }
   Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad], configurable: true })
@@ -68,7 +68,7 @@ test('the attack button cuts once and then is held, on a controller too', () => 
   const run = newRun(ARENAS.crypt, 1, tune)
   hold([0, 0, 0, 0], [2])
   const pressed = pad.poll(0.15).includes('x')
-  const read = (attack: boolean) => { const i = padInput(pad, run, run.heroes[0], { attack, dash: false }); return [i.attack, i.hold] }
+  const read = (attack: boolean) => { const i = padInput(pad, run, run.heroes[0], { ...none, attack }); return [i.attack, i.hold] }
   assert.deepEqual([read(pressed), read(false)], [[true, true], [false, true]])
   hold([0, 0, 0, 0])
   pad.poll(0.15)

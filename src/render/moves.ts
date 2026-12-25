@@ -20,7 +20,7 @@ export function newBody(f: Foe, kind: CommonKind, parts: number): Body {
 }
 
 /** Any blow not listed lands like a cut. */
-const POWER: Partial<Record<Blow, number>> = { cut: 1, back: 1.1, slam: 1.9, heave: 1.7, signature: 2, thrust: 1.2, blast: 1.8, bolt: 0.55, burst: 1.9 }
+const POWER: Partial<Record<Blow, number>> = { cut: 1, back: 1.1, slam: 1.9, heave: 1.7, signature: 2, thrust: 1.2, blast: 1.8, bolt: 0.55, burst: 1.9, zap: 0.9, burn: 0.12 }
 
 /** Knocks a body in the direction of a blow. */
 export function impact(b: Body, blow: Blow, dx: number, dz: number) {
@@ -28,14 +28,14 @@ export function impact(b: Body, blow: Blow, dx: number, dz: number) {
   const c = Math.cos(b.facing)
   const ahead = dx * s + dz * c
   const side = dx * c - dz * s
-  const spin = blow === 'cut' ? -1 : blow === 'back' ? 1 : blow === 'bolt' ? side * 0.8 + (b.seed > 3 ? 0.5 : -0.5) : 0
+  const spin = blow === 'cut' ? -1 : blow === 'back' ? 1 : blow === 'zap' ? (b.seed > 3 ? 1.2 : -1.2) : blow === 'bolt' ? side * 0.8 + (b.seed > 3 ? 0.5 : -0.5) : 0
   const power = POWER[blow] ?? 1
   b.blow = { ahead, side, spin, power }
   const k = DESIGNS[b.kind].loose * power
   b.shock[0].v += ahead * 15 * k
   b.shock[1].v -= side * 15 * k
   b.shock[2].v += spin * 14 * k
-  b.shock[3].v -= blow === 'slam' || blow === 'signature' ? 7 : blow === 'bolt' ? 0 : 1.5
+  b.shock[3].v -= blow === 'slam' || blow === 'signature' ? 7 : blow === 'bolt' || blow === 'burn' ? 0 : 1.5
 }
 
 const FADE: Record<NonNullable<Body['doing']>, number> = { rise: 0.01, move: 0.22, windup: 0.14, strike: 0.03, recover: 0.05, stagger: 0.035, daze: 0.12, stuck: 0.12, dying: 0.12, throes: 0.08 }

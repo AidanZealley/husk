@@ -1,6 +1,7 @@
 import { specOf } from '../../../sim/foes.ts'
 import { waveOf } from '../../../sim/shocks.ts'
 import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
+import type { SpellId } from '../../../sim/spells.ts'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
 
@@ -253,8 +254,8 @@ export const MIXES: Record<string, Mix> = {
   ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, again, strike }]) => [[`warn-${by}`, warn], ...(again ? [[`warn-${by}-again`, again]] : []), ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
 }
 
-/** What a blow was struck with. The blast of another enemy was not struck with anything, and a signature is heard striking already, as one of its parts. */
-const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
+/** What a blow was struck with. The blast of another enemy was not struck with anything, a spell is not either, and a signature is heard striking already, as one of its parts. */
+const armOf = (blow: Blow, { weapon, off }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? (off.kind === 'gun' ? off.gun : 'pistol') : weapon)
 /** Anything big sounds lower than something small made of the same. */
 const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind }).size) ** 0.4
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
@@ -264,6 +265,8 @@ const GUARDS: Partial<Record<FoeKind, Note>> = { doorkeeper: { id: 'gate' }, tor
 /** Which line of `ATTACKS` an enemy is on. */
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
+/** What a spell sounds like as it leaves the hand. */
+const SPOKEN: Record<SpellId, Note> = { lash: { id: 'wings-fly', pitch: 1.5, loud: 0.8 }, gyre: { id: 'undertow-pull', pitch: 0.75 }, cinder: { id: 'undertow-go', pitch: 0.8 } }
 /** How loud whoever a signature catches is, beside anyone struck by hand. */
 const CAUGHT = 0.55
 /** How loud a signature is for how long it was gathered. */
@@ -295,6 +298,10 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]
     // The rush of the swing is loudest here already.
     case 'sweep': return []
+    // Borrowed, until spells have sounds of their own.
+    case 'spell': return [SPOKEN[e.spell]]
+    // Higher and higher as it goes.
+    case 'zap': return [{ id: 'spark', pitch: 1 + 0.07 * e.n }]
     case 'shot': return [{ id: `${e.gun}-shot` }]
     case 'slam': return [...struck(loadout.weapon, 1), { id: 'hit-stone', loud: e.size, pitch: e.size ** -0.4 }]
     case 'hit':

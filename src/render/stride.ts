@@ -140,7 +140,7 @@ export class Stride {
     // Past the side, the legs run backwards instead of turning further than hips can.
     const facing = hero.facing
     const off = wrap(Math.atan2(dir.x, dir.z) - facing)
-    const strafing = own && hero.action.kind === 'shoot'
+    const strafing = own && (hero.action.kind === 'shoot' || hero.action.kind === 'aim')
     const backward = strafing && Math.abs(off) > 1.9
     const settle = 1 - Math.exp(-dt * 14)
     this.back = mix(this.back, backward ? 1 : 0, settle)
@@ -254,7 +254,7 @@ export class Stride {
     const { tilt, was, dir, thrown } = this
     const push = (v: number) => Math.max(-9, Math.min(9, v)) * THROW
     // A lunge or a dash is the blow's to show.
-    const free = hero.action.kind === 'free' || hero.action.kind === 'shoot'
+    const free = ['free', 'shoot', 'aim', 'cast'].includes(hero.action.kind)
     if (free) {
       tilt.vx += push(hero.vx - was.x)
       tilt.vz += push(hero.vz - was.z)

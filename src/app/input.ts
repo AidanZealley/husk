@@ -3,7 +3,7 @@ import type { Pipeline } from '../render/pipeline'
 import { dist, type Vec } from '../sim/math'
 import type { Hero, Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
-import { ATTACK, type Button, DASH, Pad, padInput, pointed, world } from './pad'
+import { ATTACK, type Button, DASH, Pad, padInput, pointed, SHOOT, world } from './pad'
 import { Press } from './press'
 import type { Settings } from './settings'
 
@@ -18,8 +18,10 @@ export class Controls {
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, left: false, right: false }
   /** The last press was a finger's, and no key since. A finger has no keys to walk with, so wherever it presses, the hero goes. */
   private finger = false
+  /** A second finger, while the first is down. It is the right button: it aims where it is, and casts or stops shooting as it lifts. */
+  private second: { id: number; x: number; y: number } | null = null
   /** Presses since the last step, so a tap shorter than a frame still counts. */
-  private tapped = { attack: false, dash: false }
+  private tapped = { attack: false, cast: false, dash: false }
   /** A pointer is held on the button that goes down into a dungeon. */
   private pressing = false
   /** For whoever walks by pressing. */
@@ -35,28 +37,36 @@ export class Controls {
       this.keys.add(e.code)
       this.finger = false
       if (e.code === 'Space') this.tapped.dash = true
+      if (e.code === 'KeyQ') this.tapped.cast = true
     })
     addEventListener('keyup', (e) => this.keys.delete(e.code))
     addEventListener('blur', () => this.release())
     addEventListener('pointermove', (e) => this.point(e))
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' && !e.isPrimary) {
+        this.second ??= { id: e.pointerId, x: e.clientX, y: e.clientY }
+        this.tapped.cast = true
+        return
+      }
       this.point(e)
       this.finger = e.pointerType === 'touch'
       if (e.button === 0) this.mouse.left = this.tapped.attack = true
-      if (e.button === 2) this.mouse.right = true
+      if (e.button === 2) this.mouse.right = this.tapped.cast = true
     })
     addEventListener('pointerup', (e) => {
+      if (this.lifts(e)) return
       if (e.button === 0) this.mouse.left = false
       if (e.button === 2) this.mouse.right = false
     })
     // The browser took a finger over, for a gesture of its own.
-    addEventListener('pointercancel', () => { this.mouse.left = this.mouse.right = false })
+    addEventListener('pointercancel', (e) => { if (!this.lifts(e)) this.mouse.left = this.mouse.right = false })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
   release() {
     this.keys.clear()
-    this.mouse.left = this.mouse.right = this.tapped.attack = this.tapped.dash = false
+    this.mouse.left = this.mouse.right = this.tapped.attack = this.tapped.cast = this.tapped.dash = false
+    this.second = null
     this.pressing = false
     this.press.forget()
   }
@@ -70,6 +80,13 @@ export class Controls {
     })
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, () => { this.pressing = false })
     button.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+
+  /** Whether it was the second finger that went. */
+  private lifts({ pointerId }: PointerEvent) {
+    if (this.second?.id !== pointerId) return false
+    this.second = null
+    return true
   }
 
   private use(device: Controls['device']) {
@@ -86,6 +103,7 @@ export class Controls {
     if (this.device === 'pad') this.look = this.pad.aim
     // Kept until the next step, because a frame may pass without one.
     this.tapped.attack ||= pressed.some((b) => ATTACK.includes(b))
+    this.tapped.cast ||= pressed.some((b) => SHOOT.includes(b))
     this.tapped.dash ||= pressed.some((b) => DASH.includes(b))
     return pressed
   }
@@ -96,6 +114,7 @@ export class Controls {
   }
 
   private point(e: PointerEvent) {
+    if (this.second?.id === e.pointerId) return void Object.assign(this.second, { x: e.clientX, y: e.clientY })
     // Browsers also report a still cursor when the page changes under it.
     if (e.type === 'pointermove' && !e.movementX && !e.movementY) return
     this.use('keys')
@@ -107,24 +126,26 @@ export class Controls {
   /** What the player asks of `hero`, who is theirs. */
   read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme }: Settings): Input {
     const { tapped } = this
-    this.tapped = { attack: false, dash: false }
+    this.tapped = { attack: false, cast: false, dash: false }
     if (this.device === 'pad') return padInput(this.pad, run, hero, tapped)
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
-    const aim = this.pipe.ground(this.mouse.x, this.mouse.y, focus, this.aim)
+    const on = ({ x, y }: { x: number; y: number }) => { const at = this.pipe.ground(x, y, focus, this.aim); return { x: at.x, z: at.z } }
+    const at = on(this.mouse)
     const input: Input = {
       move: world(down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'), down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')),
       goto: null,
-      aim: { x: aim.x, z: aim.z },
+      aim: this.second ? on(this.second) : at,
       attack: tapped.attack,
       hold: this.mouse.left,
-      shoot: this.mouse.right || !!down('KeyQ'),
+      shoot: this.mouse.right || !!down('KeyQ') || !!this.second,
+      cast: tapped.cast,
       dash: tapped.dash,
       use: this.pressing || !!down('KeyF'),
     }
     if (scheme === 'mouse' || this.finger) {
       input.move = { x: 0, z: 0 }
-      const foe = run.foes.find((f) => dist(f, input.aim) < 1.2)
-      Object.assign(input, this.press.read({ pressed: tapped.attack, held: this.mouse.left, shift: !!down('ShiftLeft'), foe: foe ? dist(foe, hero) : null, at: input.aim }))
+      const foe = run.foes.find((f) => dist(f, at) < 1.2)
+      Object.assign(input, this.press.read({ pressed: tapped.attack, held: this.mouse.left, shift: !!down('ShiftLeft'), foe: foe ? dist(foe, hero) : null, at }))
     } else this.press.forget()
     return input
   }

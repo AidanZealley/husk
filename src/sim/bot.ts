@@ -7,6 +7,7 @@ import { inPatch, landed } from './patches.ts'
 import { inGap, rolls, waveOf } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
+import { cinderAt, gyreAt, lashAt, spellOf } from './spells.ts'
 import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
 
 /** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes, and `spare` leaves the last crowd and the boss behind it alone. `who` is the hero it plays. */
@@ -65,6 +66,23 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
   }
 }
 
+/** The pips it takes to pull the trigger, if there is one. */
+export const shotCost = ({ loadout: { off } }: Hero) => (off.kind === 'gun' ? GUNS[off.gun].cost : Infinity)
+
+/** How many a spell has to be good for. With every pip there is, fewer will do. */
+const [WORTH, SPARE] = [3, 8]
+/** At whom a bot casts what it has, or nobody if it is not worth the pips. It never holds one to aim, because it knows where it wants it. */
+export function mark(run: Run, h: Hero, foes: Foe[]): Foe | null {
+  const { loadout: { off }, action } = h
+  if (off.kind !== 'spell' || h.ammo < spellOf(off.spell).cost || (action.kind !== 'free' && action.kind !== 'swing')) return null
+  // One at a time.
+  if (run.strikes.some((s) => s.kind === off.spell && run.heroes[s.by] === h)) return null
+  const near = foes.filter((f) => !specOf(f).blast && !isWarded(run, f) && !isBoss(f) && dist(f, h) < spellOf(off.spell).range && sees(run.area, f, h))
+  const wide = off.spell === 'lash' ? lashAt(off.level).leap : off.spell === 'gyre' ? gyreAt(off.level).wide * 0.8 : cinderAt(off.level).wide
+  const best = near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = near.filter((o) => dist(o, f) < wide).length; return best && best.n >= n ? best : { f, n } }, null)
+  return best && best.n >= (h.ammo >= SPARE && off.spell !== 'gyre' ? WORTH - 1 : WORTH) ? best.f : null
+}
+
 /** Whoever fights from far off, and so is worth going for first. */
 const throws = (s: FoeSpec) => s.casts || !!s.tether || (!!s.leaves && !s.blast)
 
@@ -103,7 +121,7 @@ export function makeLastOut(s: { rng: number }, skill: () => number) {
       way = WAYS[costs.indexOf(Math.min(...costs))]
     }
     input.move = way
-    if (!close && h.ammo >= GUNS[h.loadout.gun].cost) Object.assign(input, { aim: first, shoot: true })
+    if (!close && h.ammo >= shotCost(h)) Object.assign(input, { aim: first, shoot: true })
     // Out of a ring that is closing, before it has closed.
     else if (close > 2 && dash && h.dashWait <= 0) { input.dash = true; dash = false }
     return input
@@ -202,7 +220,9 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     }
     if (holds(run, h, live)) return { ...input, aim: heart(run, h, live) ?? near, hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
     if (h.action.kind === 'charge') return { ...input, aim: heart(run, h, live) ?? near }
-    const { cost } = GUNS[h.loadout.gun]
+    const cost = shotCost(h)
+    const spot = mark(run, h, live)
+    if (spot) return { ...input, aim: spot, cast: true }
     // One shot into something that bursts is worth most with others around it, and only from out of its reach.
     const bomb = live.find((f) => specOf(f).blast && !isLit(f) && dist(f, h) > specOf(f).reach + 0.8 && sees(area, f, h) && live.some((o) => o !== f && dist(o, f) < specOf(f).reach))
     const target = h.ammo < cost ? null : (bomb ?? caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))

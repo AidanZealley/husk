@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
+import { type SpellId, spellOf } from '../sim/spells'
 import { GATHER as HOLDING, GUNS, powerAt, SIGNATURES, WEAPONS } from '../sim/weapons'
 import { type Arms, barrelOf, FIRST_ARMS, glowsOf, wield } from './arms'
 import { Cape, tailor } from './cape'
@@ -12,6 +13,7 @@ import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
 import { SHOWS } from './signatures/moves'
+import { CASTS } from './spells/moves'
 import { exalted, GATHER, type Lit, newLit, SETTLED, temper, TEMPER } from './temper'
 import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
@@ -49,6 +51,8 @@ const weight = (u: number) => Math.tanh(1.7 * Math.sin(u * Math.PI * 2)) / Math.
 /** How far behind the hips each part follows, as a share of a sway. The arms come last. */
 const LAG: Partial<Record<Channel, number>> = { roll: .05, lean: .05, twist: .08, look: .12, nod: .12 }
 const lagOf = (c: Channel) => (isArms(c) ? .13 : LAG[c] ?? 0)
+/** What is done with the other hand, while the legs walk and the sword waits. */
+const USES_OTHER = new Set<Hero['action']['kind']>(['shoot', 'aim', 'cast'])
 /** A blow being drawn, whether it is one of a chain or a signature: `t` is the share of its `time` that has gone by. */
 type Blow = { move: Act; active: readonly [number, number]; t: number; time: number; trails: (Trail & { reach: number })[]; legs: Legs }
 const SAFE: Threat = { near: 0, at: null }
@@ -240,8 +244,8 @@ export class HeroView {
   }
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
-  wear(look: Look, arms: Arms, build = BUILD.base) {
-    const key = JSON.stringify([look, arms, build, exalted.way])
+  wear(look: Look, arms: Arms, build = BUILD.base, spell: SpellId | null = null) {
+    const key = JSON.stringify([look, arms, build, spell, exalted.way])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -271,8 +275,8 @@ export class HeroView {
     }
     const joints = { ...this.joints, skirt: this.skirt, move }
     const colors = dress(joints, look)
-    wield(joints, arms)
-    place(size.f, 'gun', this.mouth.copy(barrelOf(arms)))
+    wield(joints, arms, spell)
+    place(size.f, 'gun', this.mouth.copy(barrelOf(arms, spell)))
     this.body = colors.body
     this.root.scale.setScalar(SCALE * this.body.size * size.scale)
     const cloak = { ...colors.cloak, width: colors.cloak.width * size.f.wide, length: colors.cloak.length * mix(size.f.leg, size.f.torso, .4) * size.scale }
@@ -297,7 +301,7 @@ export class HeroView {
     this.shoulders = cloak.width
   }
 
-  /** The end of the gun's barrel in the world, as last posed. */
+  /** The end of the gun's barrel in the world, or of what a spell is cast with, as last posed. */
   barrel(to: THREE.Vector3) {
     this.joints.gun.updateMatrix()
     return to.copy(this.mouth).applyMatrix4(this.joints.gun.matrix).applyMatrix4(this.root.matrix)
@@ -319,7 +323,7 @@ export class HeroView {
 
   /** Standing ready at this moment: between at ease and on guard, with the weight wherever it has got to. */
   private stand({ calm, tense, shift, beat, reach, breath, spare }: Ready, threat: Threat, hero: Hero, t: number, dt: number) {
-    const busy = hero.action.kind === 'shoot'
+    const busy = USES_OTHER.has(hero.action.kind)
     this.tense = mix(this.tense, threat.near, 1 - Math.exp(-dt * 3.5))
     const off = threat.at && !busy ? wrap(Math.atan2(threat.at.x - hero.x, threat.at.z - hero.z) - hero.facing) : 0
     // Nobody can look straight behind them, so past the shoulder they face ahead again.
@@ -344,7 +348,8 @@ export class HeroView {
     const set = motionOf()
     const stance = (set?.stances ?? STANCES)[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
-    const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' || act.kind === 'charge' ? clamp01(speed / 6) : 0
+    const other = USES_OTHER.has(act.kind)
+    const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'charge' || other ? clamp01(speed / 6) : 0
     // Velocity in the hero's own space, so feet step the way the body is really moving.
     const s = Math.sin(hero.facing)
     const c = Math.cos(hero.facing)
@@ -360,13 +365,13 @@ export class HeroView {
     this.speed = speed
 
     const still = 1 - run
-    const free = act.kind === 'free' || act.kind === 'shoot'
+    const free = act.kind === 'free' || other
     this.rested = free ? this.rested + dt : 0
     const ready = stance.ready && this.stand(stance.ready, threat, hero, t, dt)
     // Blows are built on the plain way of standing, so they look the same whatever the hero was doing.
     const idle: Partial<Pose> = ready && free ? ready : stance.idle
     const want: Pose = { ...REST }
-    const carry = (act.kind === 'shoot' && stance.ready?.spare) || stance.carry
+    const carry = (other && stance.ready?.spare) || stance.carry
     const going = set ? { ...carry, hipY: this.stride.tall, spread: .088 } : stance.run
     for (const c of CHANNELS) want[c] = mix(idle[c] ?? REST[c], going[c] ?? REST[c], run)
     const { bearing } = this.body
@@ -394,7 +399,7 @@ export class HeroView {
     if (!set) this.oldRun(want, stance, run, ahead, side)
 
     // Every other action says for itself what the arms do.
-    if (act.kind !== 'free' && act.kind !== 'shoot') Object.assign(want, SLACK)
+    if (!free) Object.assign(want, SLACK)
     let trail = 0
     /** For the gun arm, where that has something of its own to do. */
     let gunArm: number | undefined
@@ -439,7 +444,7 @@ export class HeroView {
       const kneel = smooth(span(act.t, 0, 0.35))
       Object.assign(want, { hipY: mix(0.94, 0.5, kneel), lean: 0.35, nod: 0.6, az: -0.5, el: -0.5, step: 0.1, fall: smooth(span(act.t, 0.55, 1)) })
     } else if (act.kind === 'shoot') {
-      const { gun } = hero.loadout
+      const { gun } = act
       const { fires } = GUNS[gun]
       const { pitch, kick, fade } = RECOIL[gun]
       const fired = act.live && act.t >= fires
@@ -449,6 +454,17 @@ export class HeroView {
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
       for (const c in kick) want[c as Channel] += kick[c as Channel]! * k
+    } else if (act.kind === 'aim') {
+      ;[ease, gunArm] = [20, 24]
+      Object.assign(want, CASTS[act.spell].aim)
+      // It strains in the hand, as if it wanted to go.
+      want.offY += Math.sin(t * 37) * .008
+      want.offX += Math.sin(t * 29) * .008
+    } else if (act.kind === 'cast') {
+      const { move, active } = CASTS[act.spell]
+      const at = Math.min(1, act.t / spellOf(act.spell).time)
+      ;[ease, gunArm] = at < active[1] ? [55, 70] : [22, 26]
+      strike(move, active, at, want)
     }
     if (act.kind !== 'dash' && act.kind !== 'signature') this.ghostWait = 0
 

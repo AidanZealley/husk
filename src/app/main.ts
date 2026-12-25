@@ -131,8 +131,12 @@ function offer() {
 function hear(...heard: Parameters<Sound['play']>[0]) {
   if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
-/** What the player fights with, and the signature being tried in its place, if there is one. */
-const loadout = (): Loadout => ({ ...classesOf(gear().arms), ...(settings.signature !== 'own' && { signature: settings.signature }) })
+/** What the player fights with, and the signature and the spell being tried in their place, if there are any. */
+const loadout = (): Loadout => ({
+  ...classesOf(gear().arms),
+  ...(settings.signature !== 'own' && { signature: settings.signature }),
+  ...(settings.off !== 'own' && { off: { kind: 'spell', spell: settings.off, level: settings.level } }),
+})
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)

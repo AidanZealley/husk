@@ -78,6 +78,8 @@ export const CUES: Record<string, Cue> = {
 }
 // Signatures came after these, so in them one lands like a slam.
 CUES['hit-signature'] = CUES['hit-slam']
+CUES['hit-zap'] = CUES['hit-burn'] = CUES['hit-bolt']
+CUES.zap = CUES.spark
 
 /** Whose sounds an enemy makes. The Doorkeeper has none of its own yet, so it borrows a ram's for its charge and a brute's for the rest. */
 export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (foe !== 'doorkeeper' ? soundsAs(foe) as Role : attack === 'charge' || attack === 'gore' ? 'ram' : 'brute')

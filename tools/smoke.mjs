@@ -79,6 +79,8 @@ try {
   await page.waitForFunction(() => document.querySelector('#sent').textContent.startsWith('Saved'), null, { timeout: 3000 })
   ok('note is saved with the seed', /"text":"smoke test".*"seed":\d+/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   await shot('options')
+  await page.click('#off button:has-text("Gyre")')
+  await page.click('#level button:has-text("3")')
 
   // A controller, as the browser would report it. The page looks once per frame.
   await get(() => {
@@ -101,6 +103,15 @@ try {
   ok('B goes back to the run', (await get(() => husk.mode())) === 'playing')
   // Open floor and nobody near, so neither a pillar nor a blow gets in the way.
   const clear = () => get(() => { const r = husk.run(); r.foes = []; r.shots = []; Object.assign(r.heroes[0], { hp: 1e6, x: 4.4, z: 4.4, vx: 0, vz: 0, action: { kind: 'free' }, buffer: null }) })
+  await clear()
+  await get(() => { husk.run().heroes[0].ammo = 8; pad.buttons[7].pressed = true })
+  await page.waitForFunction(() => husk.run().heroes[0].action.kind === 'aim')
+  const held = await get(() => husk.run().heroes[0].ammo)
+  await shot('spell')
+  await get(() => { pad.buttons[7].pressed = false })
+  await page.waitForFunction(() => husk.run().strikes.some((s) => s.kind === 'gyre' && s.level === 3))
+  ok('a spell from the options is aimed while held and cast when let go', held === 8 && (await get(() => husk.run().heroes[0].ammo)) === 5)
+  await get(() => { document.querySelector('#off button').click(); husk.run().strikes = [] })
   await clear()
   const c = await hero()
   await tilt(1, 0, 0, 0); await page.waitForTimeout(300); await tilt(0, 0, 0, 0)

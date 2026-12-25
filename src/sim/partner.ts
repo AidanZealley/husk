@@ -1,11 +1,11 @@
 import { isOpen } from './area.ts'
-import { FAINT, heart, holds, makeDodge, makeLastOut, still } from './bot.ts'
+import { FAINT, heart, holds, makeDodge, makeLastOut, mark as spotOf, shotCost, still } from './bot.ts'
 import { isLit, isWarded, specOf } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random } from './math.ts'
 import { type Foe, type Input, nearest, type Run, stands } from './run.ts'
 import { sees, steer, toward } from './space.ts'
-import { GUNS, WEAPONS } from './weapons.ts'
+import { WEAPONS } from './weapons.ts'
 
 /** It fights only what is this near to its friend. */
 const LEASH = 9
@@ -62,6 +62,9 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     const holding = holds(run, h, foes)
     if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(run, h, foes) ?? input.aim, hold: holding })
 
+    const spot = spotOf(run, h, foes)
+    if (spot && (alone || dist(spot, pal) < LEASH)) return Object.assign(input, { aim: spot, cast: true })
+
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE
       // Leaves its friend whatever they already have their hands on, and stays with what it has begun.
@@ -77,7 +80,7 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
         if (!input.attack && off && dist(mark, h) < 2 + specOf(mark).size) input.move = off
         return input
       }
-      const { cost } = GUNS[h.loadout.gun]
+      const cost = shotCost(h)
       const d = dist(mark, h)
       if (d > 3 && d < 8 && h.ammo >= (h.action.kind === 'shoot' ? cost : Math.max(6, cost))) Object.assign(input, { aim: mark, shoot: true })
       else input.move = steer(h, mark, area, 0.4)

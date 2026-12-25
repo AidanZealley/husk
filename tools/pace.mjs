@@ -317,10 +317,10 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 /** With `quick`, only the everyday sword alone, in each set of gear. */
 async function boss(runs) {
   const kinds = [
-    ...['bare', 'set 1', 'set 2', 'set 3', 'set 4'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } })),
-    { gear: 'set 3', place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval' } }, { gear: 'set 3', place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line' } },
-    { gear: 'set 3', place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' } },
-    { gear: 'set 3', place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line' }, skill: 0.55 },
+    ...['bare', 'set 1', 'set 2', 'set 3', 'set 4'].map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' } })),
+    { gear: 'set 3', place: OVER, loadout: { weapon: 'heavy', off: { kind: 'gun', gun: 'piercer' }, signature: 'upheaval' } }, { gear: 'set 3', place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'mortar' }, signature: 'line' } },
+    { gear: 'set 3', place: 'rooms', loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' } },
+    { gear: 'set 3', place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' }, skill: 0.55 },
   ].filter((k, i) => !words.includes('quick') || i < 5).flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot }) => !Object.keys(BOTS).some((b) => words.includes(b)) || words.includes(bot))
   const done = await share(kinds.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
