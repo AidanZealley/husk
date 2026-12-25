@@ -54,9 +54,9 @@ export class Signatures {
     const quad = new THREE.PlaneGeometry(1, 1)
     this.gleams = Array.from({ length: heroes }, () => add(new THREE.Mesh(quad, additive(`uniform vec3 c; uniform float p,q; void main(){
         float along=vUv.y, off=abs(vUv.x*2.-1.); float run=vn(vec2(along*5.-uTime*9.,off*2.+uTime))*.6+vn(vec2(along*13.-uTime*17.,4.))*.4;
-        float wide=(.16+.5*p*run+.35*q)*smoothstep(0.,.1,along)*smoothstep(1.,.86,along);
+        float wide=(.1+.42*p*run+.4*q)*smoothstep(0.,.1,along)*(1.-.75*smoothstep(.45,1.,along))*smoothstep(1.,.95,along);
         float f=1.-off/max(.001,wide); if(f<0.) discard;
-        gl_FragColor=vec4(mix(c*(1.2+p),vec3(2.6),smoothstep(.45,.9,f+q*.5)),min(1.,.25+f)*min(1.,p*1.4+q)); }`, colored()))))
+        gl_FragColor=vec4(mix(c*(1.2+p),vec3(2.6),smoothstep(.6,1.,f+q*.6)),(.2+.6*f+.4*q)*min(1.,p*1.4+q)); }`, colored()))))
 
     // A hair of light at the height of the cut, and a wider one on the floor under it. `vI.x` is what is left of it, and `vI.y` how open.
     this.lines = this.many(quad, additive(`void main(){ float off=abs(vUv.x*2.-1.), f=1.-off/(.12+.88*vI.y); if(f<0.||vI.x<=0.) discard;
@@ -73,20 +73,21 @@ export class Signatures {
         float rim=smoothstep(.05,.0,abs(r-edge)); float f=max(arm*band,rim*.8)*(1.-p*p); if(f<.05) discard;
         gl_FragColor=vec4(mix(c*1.7,vec3(2.2),step(.82,f)),f); }`, colored()))))
 
-    // Two wings seen from above, flying forward: a bright bone along the front, fingers back from the wrist, and skin hung between them.
+    // Two wings seen from above, flying forward: a bright bone along the front, and two rows of feathers swept back from it.
     const wing = new THREE.PlaneGeometry(2, 1.5, 24, 6).rotateX(-Math.PI / 2)
     const at = wing.attributes.position
     for (let i = 0; i < at.count; i++) at.setY(i, Math.abs(at.getX(i)) ** 1.6 * 0.34)
     this.wings = Array.from({ length: 2 * heroes }, () => add(new THREE.Mesh(wing, additive(`uniform vec3 c; uniform float p,q; void main(){
         float u=abs(vP.x), z=vP.z;
         float front=u<.42?mix(.1,.62,sin(u/.42*1.5708)):mix(.62,-.28,pow((u-.42)/.58,1.5));
-        float back=front-(1.-u)*(.62+.42*smoothstep(.0,.5,u))-.03; float n=fract(u*4.2-.1); back+=.17*(1.-u)*sin(n*3.1416);
-        if(z>front||z<back) discard;
-        float deep=(front-z)/max(.02,front-back);
-        vec2 w=vec2(.42,.6), d=vec2(u,z)-w; float a=atan(d.x,-d.y); float bone=smoothstep(.93,1.,cos(a*7.5))*step(.08,length(d))*step(deep,.97);
-        float shimmer=.75+.5*vn(vec2(u*7.,z*7.+uTime*7.));
-        float hot=max(smoothstep(.13,.02,front-z),bone*.8);
-        gl_FragColor=vec4(mix(c*(.55+.6*(1.-deep))*shimmer,vec3(2.7,2.45,1.9),hot),(max(hot,.62*(1.-deep*.75)))*q); }`, colored()))))
+        // Each feather is widest near its end and comes to a point, and the long ones are out by the hand.
+        float slant=u+(front-z)*.22, n=fract(slant*7.), side=abs(n-.5)*2.;
+        float reach=mix(.5,.98,smoothstep(.05,.5,u))*(1.-smoothstep(.6,1.05,u)*.75);
+        float deep=(front-z)/(reach*(1.-.3*side*side)); if(deep<0.||deep>1.) discard;
+        float quill=smoothstep(.16,.0,side), gap=smoothstep(1.,.8,side), under=step(deep,.42)*smoothstep(.3,.42,deep);
+        float shimmer=.8+.4*vn(vec2(u*9.,z*5.+uTime*8.));
+        float hot=max(smoothstep(.11,.03,deep),max(quill*(1.-deep)*.7,under*gap*.5));
+        gl_FragColor=vec4(mix(c*(1.25-.75*deep)*shimmer,vec3(2.7,2.45,1.9),hot),max(hot,(.35+.6*gap)*(1.-.6*deep))*q); }`, colored()))))
 
     // Iron-dark stone, with the heat it was broken by still at its foot.
     const stone = new THREE.ConeGeometry(0.5, 1, 5, 3).translate(0, 0.5, 0)
@@ -174,7 +175,7 @@ export class Signatures {
       const long = V.length() * 1.12
       V.normalize()
       W.crossVectors(V, F).normalize()
-      M.makeBasis(W, V, S.crossVectors(W, V)).scale(S.set(1.15, long, 1)).setPosition(W.addVectors(hilt, point).multiplyScalar(0.5).addScaledVector(F, -0.35))
+      M.makeBasis(W, V, S.crossVectors(W, V)).scale(S.set(0.95, long, 1)).setPosition(W.addVectors(hilt, point).multiplyScalar(0.5).addScaledVector(F, -0.35))
       m.matrix.copy(M)
       m.matrixWorldNeedsUpdate = true
     })

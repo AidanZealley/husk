@@ -15,7 +15,7 @@ import { SHOWS } from './signatures/moves'
 import { exalted, GATHER, type Lit, newLit, SETTLED, temper, TEMPER } from './temper'
 import { motionOf } from './motions'
 import { aim, clamp01, mix, reach, smooth, span } from './rig'
-import { AIM, beatAt, type Channel, CHANNELS, HILT, isArms, isGunArm, liftAt, type Move, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt, type Trail } from './swings'
+import { type Act, AIM, beatAt, type Channel, CHANNELS, HILT, isArms, isGunArm, liftAt, type Pose, type Ready, RECOIL, REST, type Stance, STANCES, strike, timeAt, type Trail } from './swings'
 import { HASTE, type Legs, type Place, STEP, Stride } from './stride'
 import type { Way } from './strides'
 import type { Threat } from './threat'
@@ -43,14 +43,14 @@ const SLACK = Object.fromEntries(CHANNELS.filter(isArms).map((c) => [c, REST[c]]
 /** All a trail needs to know about a swing. */
 const PATH: Channel[] = ['az', 'el', 'turn']
 const FEET: Channel[] = ['step', 'spread']
-const TRAIL = 26
+const TRAIL = 40
 /** Which leg the weight is on, from 1 for the left to -1 for the right, through one sway. It rests on each and passes between them without a hurry. */
 const weight = (u: number) => Math.tanh(1.7 * Math.sin(u * Math.PI * 2)) / Math.tanh(1.7)
 /** How far behind the hips each part follows, as a share of a sway. The arms come last. */
 const LAG: Partial<Record<Channel, number>> = { roll: .05, lean: .05, twist: .08, look: .12, nod: .12 }
 const lagOf = (c: Channel) => (isArms(c) ? .13 : LAG[c] ?? 0)
 /** A blow being drawn, whether it is one of a chain or a signature: `t` is the share of its `time` that has gone by. */
-type Blow = { move: Move; active: readonly [number, number]; t: number; time: number; trails: (Trail & { reach: number })[]; legs: Legs }
+type Blow = { move: Act; active: readonly [number, number]; t: number; time: number; trails: (Trail & { reach: number })[]; legs: Legs }
 const SAFE: Threat = { near: 0, at: null }
 const GHOSTS = 4
 /** About where a sword ends, from the hand. */
@@ -410,8 +410,8 @@ export class HeroView {
         const k = 1 - (1 - span(beatAt(at, active), 0, move.exact)) ** 2
         for (const c of CHANNELS) this.pose_[c] = want[c] = mix(this.from.pose[c], want[c], k)
       }
-      const { to } = this.streak(blow)
-      trail = 1 - span(at, timeAt(to, active), Math.min(1, timeAt(to, active) + 0.3))
+      const last = act.kind === 'swing' ? active[1] : timeAt(this.streak(blow).to, active)
+      trail = 1 - span(at, last, Math.min(1, last + (act.kind === 'swing' ? 0.3 : 0.14)))
       // Too fast to be seen, but for what is left behind.
       if (act.kind === 'signature' && speed > 20 && (this.ghostWait -= dt) <= 0) { this.leaveGhost(); this.ghostWait = 0.03 }
     } else if (act.kind === 'charge') {

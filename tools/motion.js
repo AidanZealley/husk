@@ -72,7 +72,7 @@ class Take {
   }
   draw(dt) {
     choose(this.way)
-    this.stage.draw(this.run, dt, { x: 0, y: 0 }, { kits: [{ look: this.look, arms: this.arms }], build: this.heads, tune: { ...TUNE, warning: 1, shake: this.shake ?? 0 }, view: this.view, sight: this.sight ? { x: this.run.heroes[0].x + TO[this.aim][0] * this.sight, z: this.run.heroes[0].z + TO[this.aim][1] * this.sight } : null })
+    this.stage.draw(this.run, dt, { x: 0, y: 0 }, { kits: [{ look: this.look, arms: this.arms }], build: this.heads, tune: { ...TUNE, ...(!this.loose && { warning: 1 }), shake: this.shake ?? 0 }, view: this.view, sight: this.sight ? { x: this.run.heroes[0].x + TO[this.aim][0] * this.sight, z: this.run.heroes[0].z + TO[this.aim][1] * this.sight } : null })
   }
   play(input, seconds) {
     for (let i = 1, n = Math.round(seconds / STEP); i <= n; i++) { this.step(input); if (i % 4 === 0) this.draw(STEP * 4) }
@@ -243,6 +243,50 @@ window.heavy = (seconds = 4) => nine(SETS.flatMap(([set, name, sword]) => {
   const others = [does[4], does[5], does[7], does[2], does[3], does[8]].map((p) => ({ ...p, note: `${p.note}, at half speed` }))
   return [...sides(`${name}, the heavy sword`, dressed, seconds), [`${name}, as large as in the game`, 3.8, does, NINTH], [`${name}, close up`, 3.6, [...blows, ...others], 4.2, 2]]
 }))
+
+/**
+ * One sword's held attack: against a crowd just as the game shows it, let go early and then in full, and close up at a third of the speed.
+ * Its enemies come at the hero by themselves, with one that is about to strike.
+ */
+const PRESS = [STEP, { attack: true, hold: true }]
+const hold = (s) => [PRESS, [s, { hold: true }]]
+const HELD = {
+  line: { weapon: 'worn', set: 'leather', full: 1.05, foes: [[3.4, 0], [4.6, -.8], [5.4, .9], [6.6, .1], [7.6, -.9], [8.4, .7], [5.8, 3.6], [6.2, -3.8]] },
+  undertow: { weapon: 'hookfang', set: 'drake', full: 1.05, foes: [[4.4, .4], [3.2, 3.6], [.4, 4.8], [-3.4, 3], [-4.6, -.4], [-2.6, -3.8], [1.2, -4.6], [4, -2.6], [5.4, 1.6, 'bloat']] },
+  wings: { weapon: 'oathbreaker', set: 'wyrm', full: 1.05, foes: [[4.4, 0], [5.4, -1.2], [5.8, 1.4], [6.8, .2], [7.6, -2], [7.9, 1.8], [9.2, 0, 'choir']] },
+  upheaval: { weapon: 'houndstooth', set: 'hound', full: 1.45, hp: 9, foes: [[3.6, .4, 'brute'], [4.2, -1.4], [5, 1.6], [5.8, -.4], [6.6, 1.2], [7.2, -1.4], [8, .3], [3.8, 2.6], [2.8, -2.4]] },
+}
+window.held = async (id) => {
+  const [W, H, FPS] = [1280, 720, 60]
+  const { full, foes, ...dressed } = HELD[id]
+  const film = new Film(W, H, FPS, 8e6)
+  const [canvas, g] = board(W, H)
+  const t = new Take('b', [W, H], 'crypt')
+  const like = { hp: 3, ...dressed, foes, loose: true, from: [-4.5, -4.6], wait: .4 }
+  for (const [title, acts, close, slow] of [
+    ['Let go in full', [[.5, {}], ...hold(full), [2.2, {}]]],
+    ['Walking, turning, held at full', [[.3, {}], [.3, { move: 'right' }], PRESS, [.7, { hold: true, move: 'up' }], [.9, { hold: true, move: 'down', aim: 'right' }], [2.2, { aim: 'right' }]]],
+    ['Let go early', [[.5, {}], ...hold(full - .4), [1.6, {}]]],
+    ['Close up, at a third of the speed', [[.1, {}], ...hold(full), [1.5, {}]], 6.4, 3],
+  ]) {
+    t.shake = 1
+    t.begin({ ...like, height: close ?? 13 })
+    const long = acts.reduce((n, [s]) => n + s, 0)
+    const steps = 1 / FPS / STEP / (slow ?? 1)
+    if (!close) t.view = undefined
+    for (let f = 0, n = 0; f < long * FPS * (slow ?? 1); f++) {
+      const due = Math.floor((f + 1) * steps + 1e-6)
+      for (let k = n; k < due; k++) t.step(at(acts, k * STEP))
+      if (close) t.view.at.lerp(new THREE.Vector3(t.run.heroes[0].x + 1.2, 1, t.run.heroes[0].z - 1.2), .06)
+      t.draw((due - n) * STEP)
+      n = due
+      copy(g, t, 0, 0, W, H, t.canvas.width / W)
+      label(g, title, 24, 44, 28)
+      await film.add(canvas)
+    }
+  }
+  return film.done()
+}
 
 /** The same in still frames, now, A and B under each other. */
 window.sheet = () => {

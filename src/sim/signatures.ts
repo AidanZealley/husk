@@ -104,6 +104,9 @@ export function moveStrikes(run: Run, tune: Tune) {
   })
 }
 
+/** How far ahead of the hero the blade goes, so that one who runs into a boss and gets no further still cuts it. */
+const BLADE = 1
+
 /** Cuts everyone the hero runs past, who then hang there until it opens. Says whether there is any more to come. */
 function follow(run: Run, s: Strike, spec: Through, tune: Tune) {
   const h = run.heroes[s.by]
@@ -112,7 +115,7 @@ function follow(run: Run, s: Strike, spec: Through, tune: Tune) {
     const way = dist(s, h)
     const passed = (p: Vec, size: number) => {
       const { along, across } = seenFrom(s, s.facing, p)
-      return along > -size - 0.3 && along < way + size && Math.abs(across) < spec.wide + size
+      return along > -size - 0.3 && along < way + BLADE + size && Math.abs(across) < spec.wide + size
     }
     for (const f of run.foes) if (!s.hit.includes(f.id) && canHit(f) && passed(f, specOf(f).size) && sees(run.area, h, f)) {
       s.hit.push(f.id)

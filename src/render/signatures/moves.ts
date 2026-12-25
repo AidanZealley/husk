@@ -1,6 +1,6 @@
 import { type SignatureId, SIGNATURES } from '../../sim/weapons'
 import type { Legs } from '../stride'
-import { all, FLAT, HILT, lead, type Move, type Pose, slowOut, type Trail } from '../swings'
+import { type Act, all, FLAT, HILT, lead, type Pose, slowOut, type Trail } from '../swings'
 
 /**
  * How the hero moves through each signature, whichever sword it is and whichever way they stand. Beats are counted as in `swings.ts`:
@@ -9,7 +9,7 @@ import { all, FLAT, HILT, lead, type Move, type Pose, slowOut, type Trail } from
 export type Show = {
   /** Holding back for it. */
   gather: Partial<Pose>
-  move: Move
+  move: Act
   active: readonly [number, number]
   /** More than one streak of light, each on its own beats. How far out they reach, in metres. */
   trails: (Trail & { reach: number })[]
@@ -22,7 +22,7 @@ const even = all((k: number) => k)
 
 /** Low, with the blade drawn back along the hip and the free hand out ahead: whoever stands there is already behind them. */
 const DRAWN: Partial<Pose> = {
-  az: -2.45, el: -.02, edge: FLAT, grip: .12, px: -.2, py: -.32, pz: .02, both: 0, offX: .16, offY: 1.1, offZ: .56,
+  az: -2.55, el: .04, edge: FLAT, grip: .2, px: -.2, py: -.32, pz: .02, both: 0, offX: .16, offY: 1.1, offZ: .56,
   hipX: 0, hipY: .8, hipZ: -.06, hipYaw: -.62, twist: -.5, lean: .34, roll: -.04, look: .62, nod: -.16, step: .3, spread: .22, tilt: 0, heel: -.2,
 }
 /** Raised over the shoulder with the point hanging, like a hook about to be cast. */
@@ -50,7 +50,7 @@ export const SHOWS: Record<SignatureId, Show> = {
       keys: [
         [0, DRAWN],
         // Falls forward off the front foot.
-        [.9, { hipY: .68, hipZ: .12, lean: .8, nod: -.45, step: .56, heel: -.6, az: -2.6 }, slowOut],
+        [.9, { hipY: .68, hipZ: .12, lean: .6, nod: -.45, step: .56, heel: -.6, az: -2.6 }, slowOut],
         [1.3, { az: -1.5, grip: .3, py: -.12, hipYaw: -.1, twist: -.2, look: .1 }, even],
         // Out at arm's length the whole way, edge first.
         [2, { az: 1.45, el: -.04, grip: .62, px: 0, py: -.04, hipY: .6, hipZ: .2, hipYaw: .75, twist: .55, lean: .5, roll: -.16, look: -.5, nod: 0, step: -.62, spread: .26, heel: .7, offX: .5, offY: 1.05, offZ: -.4 }, even],
@@ -61,7 +61,6 @@ export const SHOWS: Record<SignatureId, Show> = {
         [2.8, { az: 2.05, el: -.42, grip: .58, twist: .74, hipY: .6 }, slowOut],
         [3, { az: 2, el: -.4, hipY: .66, lean: .4 }],
       ],
-      trail: { from: 1, to: 2, inner: .8, rise: .5 },
     },
     trails: [{ from: 1.1, to: 2.05, inner: .8, rise: .5, reach: 3.1 }],
   },
@@ -84,7 +83,6 @@ export const SHOWS: Record<SignatureId, Show> = {
         [2.5, { turn: Math.PI * 4, az: 1.75, el: .5, hipY: .78, twist: .66, step: -.4 }, slowOut],
         [3, { az: 1.7, el: .3, hipY: .78, hipYaw: .4, twist: .6, lean: .14, offX: .5, offY: 1.1, offZ: 0 }],
       ],
-      trail: { from: .5, to: 1.4, inner: .8, rise: .5 },
     },
     trails: [{ from: .5, to: 1.3, inner: 1.1, rise: .4, reach: 3.3 }, { from: 1.86, to: 2.4, inner: .8, rise: .7, reach: 3.7 }],
   },
@@ -104,7 +102,6 @@ export const SHOWS: Record<SignatureId, Show> = {
         [2.3, { az: 1.85, el: .62, hipY: .88, twist: .66, lean: -.1 }, slowOut],
         [3, { az: 1.8, el: .4, hipY: .84, twist: .55, lean: .06, offX: .6, offY: 1.1, offZ: -.1 }],
       ],
-      trail: { from: .7, to: 2, inner: .8, rise: .7 },
     },
     trails: [{ from: .7, to: 2, inner: .8, rise: .7, reach: 3 }],
   },
@@ -127,7 +124,6 @@ export const SHOWS: Record<SignatureId, Show> = {
         [2.55, { el: -.78, hipY: .5, nod: .05 }],
         [3, { el: -.5, grip: .5, py: 0, pz: 0, hipY: .76, hipZ: -.02, lean: .5, nod: 0, step: -.4, heel: .3 }],
       ],
-      trail: { from: .84, to: 1.05, inner: .9, rise: .85 },
     },
     trails: [{ from: .84, to: 1.05, inner: .9, rise: .85, reach: 3.2 }],
   },

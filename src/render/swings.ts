@@ -52,7 +52,8 @@ type Key = [at: number, pose: Partial<Pose>, ease?: Ease]
 /** The streak of light: which beats it covers, how far out it starts, and how much a steep swing is flattened. */
 export type Trail = { from: number; to: number; inner: number; rise: number; /** A straight streak along the shaft, for a thrust. `inner` is then a place on the weapon. */ lance?: boolean }
 type Active = readonly [number, number]
-export type Move = {
+/** What the body does in a blow. */
+export type Act = {
   keys: Key[]
   /**
    * The body is exactly where the keys say from this beat on, instead of easing after them. The hit-stop then holds the very frame
@@ -60,8 +61,8 @@ export type Move = {
    */
   exact?: number
   /** How high the hero leaves the floor, and the beat they are back on it. */ leap?: { height: number; land: number }
-  trail: Trail
 }
+export type Move = Act & { trail: Trail }
 /** Standing ready: a pose at ease, one with enemies near, and what passing the weight from leg to leg does to both. */
 export type Ready = {
   calm: Partial<Pose>
@@ -295,8 +296,8 @@ export const RECOIL: Record<GunId, { pitch: number; kick: Partial<Pose>; fade: n
 
 type Track = { at: number; pose: Partial<Pose>; ease: Ease }[]
 /** Each move with what every key left out filled in, so reading one never has to look further back. */
-const TRACKS = new Map<Move, Track>()
-function trackOf(move: Move) {
+const TRACKS = new Map<Act, Track>()
+function trackOf(move: Act) {
   let track = TRACKS.get(move)
   if (track) return track
   let pose = Object.assign({}, ...[...move.keys].reverse().map((k) => k[1])) as Partial<Pose>
@@ -309,7 +310,7 @@ export const beatAt = (t: number, [from, to]: Active) => (t < from ? t / from : 
 export const timeAt = (beat: number, [from, to]: Active) => (beat < 1 ? beat * from : beat < 2 ? from + (beat - 1) * (to - from) : to + (beat - 2) * (1 - to))
 
 /** Writes the pose at one moment of a swing over `out`, touching only what the move has a say in. */
-export function strike(move: Move, active: Active, t: number, out: Pose, only = CHANNELS) {
+export function strike(move: Act, active: Active, t: number, out: Pose, only = CHANNELS) {
   const keys = trackOf(move)
   const beat = beatAt(t, active)
   let i = 1
@@ -324,5 +325,5 @@ export function strike(move: Move, active: Active, t: number, out: Pose, only = 
   }
 }
 /** How high a leap has lifted the hero. */
-export const liftAt = ({ leap }: Move, active: Active, t: number) =>
+export const liftAt = ({ leap }: Act, active: Active, t: number) =>
   leap ? Math.sin(Math.PI * clamp01(t / timeAt(leap.land, active))) * leap.height : 0

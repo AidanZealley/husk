@@ -198,6 +198,16 @@ test('Clean Line goes through everyone in the way and out on the other side, and
   assert.equal(run.strikes.length, 0)
 })
 
+test('a boss is solid: a Clean Line that sets off right against one goes no further, but still cuts it', () => {
+  const run = alone()
+  const boss = { ...foe('husk', 0, 1.8), kind: 'doorkeeper', hp: 200, full: 200, action: { kind: 'stuck', t: 0, time: 1e9, attack: 'wedge' } } as Foe
+  run.foes = [boss]
+  const events = release(run, 1)
+  assert.deepEqual(partsOf(events), ['stop', 'open'])
+  assert.equal(struck(events).length, 1)
+  assert.ok(run.heroes[0].z < boss.z)
+})
+
 test('the cuts of a Clean Line open even if the hero is put out of it', () => {
   const run = alone('line')
   run.foes = [foe('husk', 0, 1.5)]
