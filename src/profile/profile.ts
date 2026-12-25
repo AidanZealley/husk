@@ -2,6 +2,7 @@ import { type Arms, FIRST_ARMS } from '../render/arms/catalogue.ts'
 import { type KnightId, KNIGHTS } from '../render/gear/catalogue.ts'
 import type { Level, Look } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
+import { FIRST_REGION, opensAfter, type RegionId } from '../sim/regions.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
 import { armourOf, BARE, COPIED, type Cost, damageOf, GIFTS, HEART, isArm, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, mightOf, type Place, PLACES, piecesOf, placeOf, takenWith, TEMPERS } from './items.ts'
 import { offersOf } from './trade.ts'
@@ -29,14 +30,20 @@ export type Profile = {
   gift: string | null
   /** The dive in progress, as far as it has got, and everything picked up on it. */
   dive: { at: Dive; found: readonly (Find | Haul)[] } | null
-  /** What the trader deals from: a seed, and the places on the counter that are empty since. One value, so new wares can never come with old gaps. */
-  stall: { seed: number; taken: readonly number[] }
+  /** What the trader deals from: a seed, the region whose things they are, and the places on the counter that are empty since. One value, so new wares can never come with old gaps. */
+  stall: { seed: number; region: RegionId; taken: readonly number[] }
+  /** The regions that can be gone to, in the order they opened. It only grows. */
+  open: readonly RegionId[]
 }
 
 export type ProfileEvent =
   /** `enter` is for every step on the way: another area, or more of the same one. */
   | { type: 'begin' | 'enter'; dive: Dive }
   | { type: 'end' }
+  /** The way home at the end of the region this dive is in has opened, which opens whatever comes after it. */
+  | { type: 'beaten' }
+  /** A new character. Everything is gone for good. */
+  | { type: 'restart' }
   | { type: 'find'; find: Find | Haul }
   /** Moves finds out of the bag. The first of a kind is owned from then on. Copies raise its temper to 3, and melt into ore after that. */
   | { type: 'keep'; ids: readonly string[] }
@@ -53,7 +60,7 @@ const FIRST: readonly Item[] = [...piecesOf('leather'), `weapon/${FIRST_ARMS.wea
 const showing = (items: readonly Item[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
 /** A new player: all of Leather, and the first sword and pistol. */
 export const newProfile = (): Profile => ({
-  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null, stall: { seed: 0, taken: [] },
+  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), bag: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, BARE]) as Profile['shown'], gift: 'leather', dive: null, stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
 /** Everything there is, for judging sets, and plenty to temper it with. */
 export const everything = (level: Level): Profile => ({ ...newProfile(), ore: 999, cores: 99, hearts: 9, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
@@ -64,6 +71,11 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
     case 'begin': return { ...home(p), dive: { at: e.dive, found: [] } }
     case 'enter': return p.dive?.at.seed === e.dive.seed ? { ...p, dive: { ...p.dive, at: e.dive } } : p
     case 'end': return home(p)
+    case 'beaten': {
+      const next = p.dive ? opensAfter(p.dive.at.region).filter((id) => !p.open.includes(id)) : []
+      return next.length ? { ...p, open: [...p.open, ...next] } : p
+    }
+    case 'restart': return newProfile()
     case 'find':
       // Ids start with the seed of their dive, so nothing from an earlier one can be handed in again.
       if (!p.dive || !e.find.id.startsWith(`${p.dive.at.seed}:`) || p.dive.found.some((f) => f.id === e.find.id)) return p
@@ -109,7 +121,7 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
 /** Back from a dive, if there was one. The trader has new wares if it brought any materials, which is to say if any camp was beaten. */
 function home(p: Profile): Profile {
   if (!p.dive) return p
-  return { ...p, dive: null, stall: p.dive.found.some(isHaul) ? { seed: p.dive.at.seed, taken: [] } : p.stall }
+  return { ...p, dive: null, stall: p.dive.found.some(isHaul) ? { seed: p.dive.at.seed, region: p.dive.at.region, taken: [] } : p.stall }
 }
 const change = (p: Profile, cost: Cost, by: 1 | -1) => Object.fromEntries(MATERIALS.map((m) => [m, p[m] + by * (cost[m] ?? 0)])) as Record<Material, number>
 const gained = (p: Profile, more: Cost) => change(p, more, 1)

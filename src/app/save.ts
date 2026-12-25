@@ -1,8 +1,8 @@
-import { isMaterial, MATERIALS, PLACES } from '../profile/items.ts'
+import { isMaterial, MATERIALS, PLACES, piecesOf } from '../profile/items.ts'
 import { apply, type Find, type Haul, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
 import { type Level, LEVELS } from '../render/gear/look.ts'
-import { type Dive, isDive, isNamed } from '../sim/dive.ts'
-import type { Places } from '../sim/places.ts'
+import { type Dive, isDive, isNamed, type Way } from '../sim/dive.ts'
+import { FIRST_REGION, REGION_IDS } from '../sim/regions.ts'
 
 /**
  * Keeps the profile in browser storage, and is the only thing that writes it there. A `Save` exists only in the tab that holds the
@@ -56,7 +56,7 @@ export class Save {
  * for the first to close. Without locks, which browsers only offer on https and localhost, nothing can be saved safely.
  * Reading a save means knowing the place its dive is in, so `before` hears of that first, and may take its time to have it drawn.
  */
-export const openSave = (before: (left: Places | null) => unknown = () => {}, store = storage(), locks: Pick<LockManager, 'request'> | undefined = navigator.locks) =>
+export const openSave = (before: (left: Way | null) => unknown = () => {}, store = storage(), locks: Pick<LockManager, 'request'> | undefined = navigator.locks) =>
   new Promise<Save>((ready) => {
     const unsaved = () => ready(new Save(null))
     if (!locks) return unsaved()
@@ -77,8 +77,9 @@ function storage() {
 }
 
 /** Where the dive in a save was left, as far as that can be told without reading all of it. */
-function leftIn(store: Storage): Places | null {
+function leftIn(store: Storage): Way | null {
   try {
+    // One from before there were regions is from an edition of its places that is gone too, so there is nothing to draw for it.
     const at = JSON.parse(store.getItem(KEY)!).profile.dive.at
     return isNamed(at) ? at : null
   } catch {
@@ -128,6 +129,7 @@ const SINCE: readonly ((p: Profile) => Profile)[] = [
   (p) => ({ ...p, stall: newProfile().stall }),
   // There were no hearts.
   (p) => ({ ...p, hearts: 0 }),
+  fromBeforeRegions,
 ]
 const VERSION = SINCE.length + 1
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
@@ -136,11 +138,24 @@ function fromFirst(profile: Profile): Profile {
   const { path, ...at } = profile.dive.at as Dive & { path: string[] }
   return { ...profile, dive: { ...profile.dive, at: { ...at, grade: 'low', where: { kind: 'delve', path, kept: null } } } }
 }
+/**
+ * Version 5 had one region, and nothing said whether its boss had been beaten. Only the Doorkeeper, the hardest dungeon and the trader gave
+ * anything of Drake, so whoever has some is taken to have beaten it, and so is whoever has all of Hound. Everything they had is still theirs.
+ */
+function fromBeforeRegions(p: Profile): Profile {
+  const has = [...Object.keys(p.owned), ...p.bag.map((f) => f.item)]
+  const beaten = has.some((item) => /\/(drake|hookfang|firedrake)$/.test(item)) || piecesOf('hound').every((item) => has.includes(item))
+  return {
+    ...p, open: beaten ? [...REGION_IDS] : [FIRST_REGION], stall: { ...p.stall, region: FIRST_REGION },
+    dive: p.dive && { ...p.dive, at: { ...p.dive.at, region: FIRST_REGION } },
+  }
+}
 const isText = (s: unknown) => typeof s === 'string'
 const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
 const isFind = (f: Find) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level))
 const areFinds = (all: readonly (Find | Haul)[]) => Array.isArray(all) && all.every((f) => isFind(f as Find) && (!isMaterial(f.item) || isCount((f as Haul).n)))
-const sound = ({ owned, bag, shown, gift, stall, ...counts }: Profile) =>
-  Number.isSafeInteger(stall.seed) && Array.isArray(stall.taken) && stall.taken.every(isCount) &&
+const isRegion = (id: unknown) => (REGION_IDS as readonly unknown[]).includes(id)
+const sound = ({ owned, bag, shown, gift, stall, open, ...counts }: Profile) =>
+  Array.isArray(open) && open.every(isRegion) && open.includes(FIRST_REGION) && isRegion(stall.region) && Number.isSafeInteger(stall.seed) && Array.isArray(stall.taken) && stall.taken.every(isCount) &&
   MATERIALS.every((m) => isCount(counts[m])) && !bag.some((f) => isMaterial(f.item)) && Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
   (gift === null || isText(gift))

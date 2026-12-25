@@ -227,6 +227,8 @@ export type Run = {
   area: Area
   rng: number
   time: number
+  /** What multiplies the damage and the health of its enemies, from the region it is in. It never changes. */
+  harder: { damage: number; health: number }
   /** One for each of the area's groups, in the same order. */
   groups: GroupState[]
   /** Null while nobody is after anyone. */
@@ -290,7 +292,7 @@ export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean
 
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Placed[] = []): Run {
   return {
-    seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
+    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
     foes: [], shots: [], strikes: [], shocks: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),

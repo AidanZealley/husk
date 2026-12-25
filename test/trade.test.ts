@@ -7,7 +7,8 @@ import { begin } from '../src/sim/dive.ts'
 import { random } from '../src/sim/math.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
-const at = (seed: number): Profile => ({ ...newProfile(), ore: 500, cores: 50, stall: { seed, taken: [] } })
+/** Someone who has only what everyone begins with, and plenty to pay with. */
+const at = (seed: number): Profile => ({ ...newProfile(), owned: { 'weapon/worn': 1, 'gun/old': 1 }, ore: 500, cores: 50, stall: { seed, region: 'crypt', taken: [] } })
 const buy = (p: Profile, o: Offer) => apply(p, { type: 'buy', id: o.id })
 const of = <K extends Offer['gives']['kind']>(p: Profile, kind: K) => offersOf(p).find((o) => o.gives.kind === kind) as (Offer & { gives: Extract<Offer['gives'], { kind: K }> }) | undefined
 
@@ -44,7 +45,7 @@ test('nothing is sold to someone who cannot pay, is on a dive, or saw another of
     assert.equal(buy(poor, o), poor)
     const away = apply(p, { type: 'begin', dive: begin('zone', 9, defaultTune()) })
     assert.equal(buy(away, o), away)
-    const later = { ...p, stall: { seed: 6, taken: [] } }
+    const later = { ...p, stall: { seed: 6, region: 'crypt' as const, taken: [] } }
     assert.equal(buy(later, o), later)
   }
 })
@@ -55,8 +56,8 @@ test('new wares come only with a dive that brought materials, however it ended',
   const ore = { type: 'find', find: { id: '9:zone:ore-1', item: 'ore', n: 4 } } as const
   const empty = dive(9, { type: 'find', find: { id: '9:zone:0', item: 'helm/hound' } })
   assert.equal(apply(empty, { type: 'end' }).stall, p.stall)
-  assert.deepEqual(apply(dive(9, ore), { type: 'end' }).stall, { seed: 9, taken: [] })
-  assert.deepEqual(apply(dive(9, ore), { type: 'begin', dive: begin('zone', 10, defaultTune()) }).stall, { seed: 9, taken: [] })
+  assert.deepEqual(apply(dive(9, ore), { type: 'end' }).stall, { seed: 9, region: 'crypt', taken: [] })
+  assert.deepEqual(apply(dive(9, ore), { type: 'begin', dive: begin('zone', 10, defaultTune()) }).stall, { seed: 9, region: 'crypt', taken: [] })
 })
 
 test('the piece on offer is always one the player lacks, and it stops once there is none', () => {
@@ -66,7 +67,7 @@ test('the piece on offer is always one the player lacks, and it stops once there
     assert.ok(!p.owned[o.gives.item])
     const found: Profile = { ...p, bag: [{ id: 'x', item: o.gives.item }] }
     assert.notEqual(of(found, 'piece')?.gives.item, o.gives.item, 'nor one that waits in the bag')
-    p = { ...buy(p, o), stall: { seed, taken: [] } }
+    p = { ...buy(p, o), stall: { seed, region: 'crypt', taken: [] } }
     assert.ok(seed < 12, 'all of Hound and Drake in twelve')
   }
   assert.equal(offersOf(everything(3)).length, 2)

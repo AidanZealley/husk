@@ -186,3 +186,18 @@ test('no sequence of events loses a find or material, or lowers temper, armour o
     if (p.dive) assert.equal(new Set(p.dive.found.map((f) => f.id)).size, p.dive.found.length)
   }
 })
+
+test('beating a region opens the next one, once, and only a dive in it can', () => {
+  const p = after({ type: 'beaten' })
+  assert.deepEqual(p.open, ['crypt', 'second'])
+  assert.equal(apply(p, { type: 'beaten' }), p)
+  const home = apply(p, { type: 'end' })
+  assert.deepEqual(home.open, ['crypt', 'second'], 'and it stays open')
+  assert.equal(apply(home, { type: 'beaten' }), home)
+  const later = apply(home, { type: 'begin', dive: { ...dive(8), region: 'second' } })
+  assert.equal(apply(later, { type: 'beaten' }), later, 'nothing comes after the last')
+})
+
+test('starting over leaves nothing behind', () => {
+  assert.deepEqual(apply(after({ type: 'find', find: { id: '7:hall:0', item: 'helm/hound' } }, { type: 'beaten' }), { type: 'restart' }), newProfile())
+})
