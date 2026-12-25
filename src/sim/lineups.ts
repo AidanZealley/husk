@@ -105,9 +105,9 @@ const OPEN: Lines = {
   ],
   // The end of the region until it has a boss: two with crowns at once, in the last wave, with the rest of their crowd.
   doorkeeper: [
-    { name: 'the two bulls', camps: [camp({ husk: 14, mite: 10, ram: 2 }, { husk: 14, acolyte: 3, brute: 1 }, { elite: ['ram', 'ram'], husk: 12, acolyte: 2 })] },
-    { name: 'the hammer and the wall', camps: [camp({ husk: 14, bulwark: 2 }, { husk: 14, ram: 3, acolyte: 2 }, { elite: ['brute', 'bulwark'], husk: 12, mite: 10 })] },
-    { name: 'the bull and the hammer', camps: [camp({ husk: 14, brute: 1 }, { husk: 14, ram: 2, mite: 15 }, { elite: ['ram', 'brute'], husk: 12, acolyte: 1 })] },
+    { name: 'the two bulls', camps: [camp({ husk: 16, mite: 15, ram: 3 }, { husk: 14, acolyte: 4, brute: 2, ram: 2 }, { elite: ['ram', 'ram'], husk: 16, acolyte: 4, ram: 2 })] },
+    { name: 'the hammer and the wall', camps: [camp({ husk: 16, bulwark: 3, acolyte: 2 }, { husk: 14, ram: 4, acolyte: 3 }, { elite: ['brute', 'bulwark'], husk: 14, mite: 20, acolyte: 3 })] },
+    { name: 'the bull and the hammer', camps: [camp({ husk: 16, brute: 2, acolyte: 2 }, { husk: 14, ram: 4, mite: 15 }, { elite: ['ram', 'brute'], husk: 16, acolyte: 3, ram: 2 })] },
   ],
 }
 const LINES: Record<RegionId, Lines> = { crypt: LINEUPS, second: OPEN }

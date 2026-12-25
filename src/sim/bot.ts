@@ -159,7 +159,10 @@ export function makeBot(seed: number, skill: number, { direct, dare, who = 0 }: 
     const wanted = direct ? area.exits.flatMap((e) => e.needs) : groups.map((_, i) => i)
     const up = (i: number) => groups[i].kind === 'waiting' || groups[i].kind === 'asleep'
     // A boss comes after the crowd it waits behind, and both come after everyone else, because the fight may end in the open way out.
+    // Where there is no boss, whoever keeps the way home shut takes that place.
+    const keeps = area.exits.flatMap((e) => (e.needs.length < groups.length ? e.needs : []))
     const last = wanted.flatMap((i) => area.groups[i].after ?? []).concat(wanted.filter((i) => area.groups[i].after !== undefined))
+      .concat(area.groups.some((g) => g.after !== undefined) ? [] : keeps)
     const first = wanted.filter((i) => up(i) && !last.includes(i))
     // Down in passing, or once there is nothing else to do before the way out opens.
     if (dare && run.pit?.now.kind === 'open' && ((h.hp >= BOLD && walk(area, area.pit!, h) < 14) || !first.length)) return area.pit!

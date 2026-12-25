@@ -374,13 +374,13 @@ async function dives() {
     window.links = 0
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
   })
-  for (const id of ['rooms', 'delve']) {
+  for (const [id, region] of [['rooms', 'crypt'], ['delve', 'second'], ['delve', 'crypt']]) {
     // Drawn every second of play, so that every room and its door has been on the screen.
-    const seen = await page.evaluate(async (id) => {
+    const seen = await page.evaluate(async ([id, region]) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
       // Its world loads behind the fade, which is not play. The zone and the dungeon under it share one.
       const before = window.links
-      await husk.dive(id, 1, true)
+      await husk.dive(id, 1, true, false, region)
       await drawn(); await drawn()
       window.links = before
       const seen = []
@@ -394,9 +394,10 @@ async function dives() {
         if (id === 'delve' && husk.run().area !== run.area) window.loads = [...(window.loads ?? []), Math.round(performance.now() - from)]
       }
       return seen
-    }, id)
+    }, [id, region])
     await page.waitForTimeout(100)
-    ok(`a bot plays the ${id} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
+    if (region === 'second') await shot('second-end')
+    ok(`a bot plays the ${id} of ${region} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.dive)) === null, `${await page.locator('#done .found li').count()} finds, ${await get(() => husk.save().profile.bag.length)} in the bag`)

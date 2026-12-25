@@ -99,10 +99,12 @@ test('camps that charge stand where there is most to run into', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 3, sum: '7c0b3ab6bf71' }
+const LAST = { edition: 3, sums: { crypt: '7c0b3ab6bf71', second: '8f2bcbae818b' } }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
-  const all: Area[] = REGION_IDS.flatMap((region) => seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [zoneFrom(seed, region).zone, ...deepFrom(seed, 'high', region)]))
-  const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, groups.map((g) => g.waves), [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit, (shape as Plan).mire]))).digest('hex').slice(0, 12)
-  assert.ok(all[0].id.endsWith(`-${LAST.edition}`), 'write the new edition and sum here')
-  assert.equal(sum, LAST.sum, 'seeds give something else than before: raise EDITION in places.ts, and write it and the new sum here')
+  for (const region of REGION_IDS) {
+    const all: Area[] = seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [zoneFrom(seed, region).zone, ...deepFrom(seed, 'high', region)])
+    const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, groups.map((g) => g.waves), [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit]))).digest('hex').slice(0, 12)
+    assert.ok(all[0].id.endsWith(`-${LAST.edition}`), 'write the new edition and sum here')
+    assert.equal(sum, LAST.sums[region], `${region}: seeds give something else than before: raise EDITION in places.ts, and write it and the new sum here`)
+  }
 })

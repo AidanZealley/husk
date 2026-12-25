@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Beat the Doorkeeper and a second region opens: open country, with standing stones to fight around and mire that slows whoever walks in it, you as well as them. A dash goes over it, and whatever charges into it is stuck. Hound is found there, and two crowned enemies stand together at its end.',
   'Who you meet changes from dive to dive now, and not only where. One dive has a swarm where another has a line of shields with casters behind it, or rams among pillars. The Doorkeeper\'s hall is always the end of the way.',
   'Diving no longer freezes the game while the way down is laid out. If it is not ready, the screen stays dark for a moment.',
   'Every attack of the Doorkeeper has its own sound now, with the door and without it, and it is heard breaking the door. A shockwave grows louder as it rolls toward you and is loudest as it arrives, so you can time a dash by ear.',
