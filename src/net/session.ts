@@ -118,6 +118,8 @@ export class Session {
     if (this.other && say.n <= this.other.say.n && now - this.other.at < QUIET) return
     if (say.bye) { if (this.other) this.other.at = -Infinity; return }
     this.other = { say, at: now }
+    // Finds are certain, so they don't wait for the rest to catch up, or for a leader who may be about to go.
+    if (say.world?.made === this.made && !this.leads(now)) this.taken = say.world.taken
     for (const [tick, input] of say.presses) if (tick > this.used && tick <= this.tick + PRESSES) this.coming.set(tick, input)
   }
 
@@ -163,6 +165,8 @@ export class Session {
     if (this.guess) {
       Object.assign(this.run, this.guess.run)
       this.tick = this.guess.tick
+      // What was only guessed to have been found has now been found.
+      for (const { id, now } of this.run.finds) if (now.kind === 'taken' && !this.taken.includes(id)) this.taken = [...this.taken, id]
       this.anew()
     }
     return this.lead(steps, now, me, tune)
@@ -273,7 +277,7 @@ export class Session {
     this.slide = old ? between(placesIn(old.run, this.slide), placesIn(run)) : new Map()
     if (old && jump !== null) this.jumped = Math.max(old.tick, tick)
     this.presses = this.presses.filter(([t]) => t > world.tick && t <= tick)
-    Object.assign(this, { guess: { world, run, tick, still }, fresh: null, dive: world.dive, tune: world.tune, taken: world.taken })
+    Object.assign(this, { guess: { world, run, tick, still }, fresh: null, dive: world.dive, tune: world.tune })
     return this.shown.fresh(events, old?.world.tick ?? world.tick)
   }
   /** How many steps to jump so that presses reach the leader just in time, or null when running a little faster or slower is enough. */

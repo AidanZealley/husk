@@ -157,6 +157,20 @@ test('online: the friend can come late, load the page again, and leave', () => {
   assert.equal(a.net.where(world.now), 'gone')
 })
 
+test('online: what was found just before the leader goes is not lost, however little of it was heard', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.run(2)
+  // Heard, but not yet caught up with.
+  const say = a.net.tell(world.now + 100, a.me, world.now)!
+  b.net.hear(readSay(sent({ ...say, n: say.n + 1, world: { ...say.world!, taken: ['5:x:0'] } })), world.now)
+  b.net.hear(readSay(sent({ ...a.net.bye(a.me, say.n + 2) })), world.now)
+  // Only guessed so far.
+  const [find] = b.net.run!.finds
+  find.now = { kind: 'taken' }
+  b.net.advance(2, world.now, b.me, b.tune)
+  assert.deepEqual([...b.net.taken].sort(), ['5:x:0', find.id].sort())
+})
+
 test('online: a bot plays for whoever is busy, and nothing moves while both are', () => {
   const { a, b, world } = quiet(GOOD)
   world.run(2)

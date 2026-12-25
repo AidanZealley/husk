@@ -123,6 +123,14 @@ async function weigh() {
 /** From the way in to the way out, and into the next. It takes about two minutes. */
 async function wholeDive() {
   const areas = new Set()
+  // The friend goes home with what there is so far, and comes back by the same link. At the end both must have the same, and all of it once.
+  ok('something is found', !!(await until(async () => (await both()).every((s) => s.taken > 0), 90)))
+  await b.evaluate(() => document.querySelector('#options .home').click())
+  ok('the friend is at home', !!(await until(() => b.evaluate(() => !husk.save().profile.dive))))
+  await b.reload()
+  await ready(b)
+  ok('and is brought back into the dive', !!(await until(async () => { const [p, q] = await both(); return q.mode === 'playing' && q.made === p.made })))
+  await b.evaluate(() => husk.hand(0.9))
   const end = await until(async () => {
     const [p, q] = await both()
     areas.add(p.area)
