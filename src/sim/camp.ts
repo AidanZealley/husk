@@ -31,7 +31,7 @@ const PLANS: Record<RegionId, string> = {
 ####.............####
 #####################
 #####################`,
-  second: `
+  works: `
 ###############################
 ###############################
 ###############################
@@ -39,8 +39,8 @@ const PLANS: Record<RegionId, string> = {
 ####.s.##.2.##.t.##############
 #########...###################
 ####..............#############
-###....................########
-###.......S..............######
+###.......S............########
+###......................######
 ###1......................#####
 ###........................####
 ###......###......###......####
@@ -66,7 +66,7 @@ function pitch(open: readonly RegionId[]): Camp {
   const gates = Object.fromEntries(open.map((region) => [String(REGION_IDS.indexOf(region) + 1), { to: null, region, sign: REGIONS[region].name }]))
   const plan = PLANS[home].replace(/\d/g, (n) => (n in gates ? n : '.'))
   // The people are no part of an area, so their marks come out before it is read.
-  const area: Area = { ...draw('camp', 'The camp', plan.replace(/[st]/g, '.'), { groups: {}, exits: gates }), world: REGIONS[home].world, kind: home === 'crypt' ? 'hall' : 'god' }
+  const area: Area = { ...draw('camp', 'The camp', plan.replace(/[st]/g, '.'), { groups: {}, exits: gates }), world: REGIONS[home].world, kind: 'hall' }
   const marked = (mark: string) => middle(area.shape as Plan, plan.replace(/\s/g, '').indexOf(mark))
   return { area, people: [{ id: 'smith', at: marked('s') }, { id: 'trader', at: marked('t') }] }
 }

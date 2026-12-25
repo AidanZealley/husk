@@ -411,7 +411,7 @@ async function dives() {
     window.links = 0
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
   })
-  for (const [id, region] of [['rooms', 'crypt'], ['delve', 'second'], ['delve', 'crypt']]) {
+  for (const [id, region] of [['rooms', 'crypt'], ['delve', 'works'], ['delve', 'crypt']]) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async ([id, region]) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
@@ -427,7 +427,7 @@ async function dives() {
       for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
-        run.heroes[0].hp = Math.max(region === 'second' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found
+        run.heroes[0].hp = Math.max(region === 'works' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found
         const from = performance.now()
         husk.advance(120)
         await drawn()
@@ -437,7 +437,7 @@ async function dives() {
       return seen
     }, [id, region])
     await page.waitForTimeout(100)
-    if (region === 'second') await shot('second-end')
+    if (region === 'works') await shot('works-end')
     ok(`a bot plays the ${id} of ${region} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')

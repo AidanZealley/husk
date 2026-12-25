@@ -1,5 +1,5 @@
-// Draws the zones and dungeons of thousands of seeds and checks each. Usage: pnpm layouts [how many] [from] [dressed] [second]
-// `test/layout-rules.ts` says what must hold for every seed, and `test/kit-rules.ts` what the dressing needs, which is asked of the first tenth, or of all with `dressed`. With `second` it does the second region.
+// Draws the zones and dungeons of thousands of seeds and checks each. Usage: pnpm layouts [how many] [from] [dressed] [works]
+// `test/layout-rules.ts` says what must hold for every seed, and `test/kit-rules.ts` what the dressing needs, which is asked of the first tenth, or of all with `dressed`. With `works` it does the second region.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { GRADES } from '../src/sim/dungeon.ts'

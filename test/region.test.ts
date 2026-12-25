@@ -46,7 +46,7 @@ test('a charge that runs into mire sticks there, and none begins in it', () => {
 
 test('the second region ends with two crowned enemies at once, and beating them opens the way home', () => {
   for (const seed of [1, 2, 3]) {
-    const dive = begin('delve', seed, tune, 'low', 'second')
+    const dive = begin('delve', seed, tune, 'low', 'works')
     const run = enter(dive, tune)
     const last = lastOf(run.area).at(-1)!
     assert.deepEqual(run.area.exits.map((e) => [e.to, e.needs]), [[null, [last]]])
@@ -67,7 +67,7 @@ test('the second region ends with two crowned enemies at once, and beating them 
 })
 
 test('the last fight can be tried by itself where there is no boss', () => {
-  const dive = atBoss('delve', 4, tune, 'second')
+  const dive = atBoss('delve', 4, tune, 'works')
   assert.ok(isDive(JSON.parse(JSON.stringify(dive))))
   const run = enter(dive, tune)
   assert.deepEqual(run.groups.flatMap((g, i) => (g.kind === 'clear' ? [] : [i])), lastOf(run.area))
@@ -75,7 +75,7 @@ test('the last fight can be tried by itself where there is no boss', () => {
 })
 
 test('the second region holds its own things and is drawn as its own place, above and below', () => {
-  const dive = begin('delve', 5, tune, 'middle', 'second')
+  const dive = begin('delve', 5, tune, 'middle', 'works')
   assert.equal(placeOf(dive).world, 'wilds-zone')
   const own: string[] = [...TROVES.hound, ...TROVES.houndArms, 'ore', 'cores', 'hearts']
   const all = Object.values(findsOf(dive)).flat()

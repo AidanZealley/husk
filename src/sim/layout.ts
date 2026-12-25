@@ -610,7 +610,7 @@ type Land = { charts: Chart[]; room: Span; way: Span }
 export const LANDS: Record<RegionId, Land> = {
   // Set around the zone drawn by hand.
   crypt: { charts: CHARTS, room: [1450, 2150], way: [70, 150] },
-  second: { charts: OPEN_CHARTS, room: [2300, 3700], way: [80, 190] },
+  works: { charts: OPEN_CHARTS, room: [2300, 3700], way: [80, 190] },
 }
 /** How near an enemy notices the hero, and how far from the middle of its camp it may stand. */
 const [NOTICED, STRAYS] = [9, 4.75]

@@ -230,7 +230,8 @@ export class Crowd {
       if (!near(f) && !f.holds?.length) continue
       alive.add(f.id)
       let b = this.bodies.get(f.id)
-      if (!b) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length)))
+      // Online, a guess of who comes next can turn out to be somebody else.
+      if (b?.kind !== kind) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length)))
       const foot = pose(b, f, this.models[kind], time, f.held > 0 ? 0 : dt, warning)
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
       const white = f.flash > 0.03 || (isLit(f) && this.fuse(f.action.t / (specOf(f).windup * warning)))

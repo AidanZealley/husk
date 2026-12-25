@@ -1,7 +1,7 @@
-// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [second] [gear ...] [dial=0..10] [slider=value ...]
+// Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [works] [gear ...] [dial=0..10] [slider=value ...]
 // Bots play it up to the boss, a zone from a seed each time, or the one drawn by hand with `drawn`: `mash` walks at whoever is nearest and only ever attacks, and `careful` dodges nine warnings in ten.
 // Each plays in nothing, and in the whole set, sword and gun of the Crypt at temper 1 and at 3. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first.
-// `second` plays the second region instead, its last fight as well, in what its players might own (`wearing.mjs`): Leather tempered, and Hound coming together. Name others, such as `leather3 hound2`, to play only those.
+// `works` plays the second region instead, its last fight as well, in what its players might own (`wearing.mjs`): Leather tempered, and Hound coming together. Name others, such as `leather3 hound2`, to play only those.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { lastOf } from '../src/sim/area.ts'
@@ -17,13 +17,13 @@ import { strengthOf } from './wearing.mjs'
 
 const LONG = 600
 /** What they wear, by the names in `wearing.mjs`. */
-const GEAR = { crypt: ['new', 'leather1', 'leather3'], second: ['leather3', 'leather4', 'hound1', 'hound2'] }
+const GEAR = { crypt: ['new', 'leather1', 'leather3'], works: ['leather3', 'leather4', 'hound1', 'hound2'] }
 if (isMainThread) {
   const args = process.argv.slice(2)
   const dives = Number(args.find((a) => /^\d+$/.test(a)) ?? 12)
   const more = Object.fromEntries(args.filter((a) => a.includes('=') && !a.startsWith('dial=')).map((a) => a.split('=')).map(([k, v]) => [k, Number(v)]))
   const dial = Number(args.find((a) => a.startsWith('dial='))?.slice(5) ?? NORMAL)
-  const region = args.includes('second') ? 'second' : 'crypt'
+  const region = args.includes('works') ? 'works' : 'crypt'
   const named = args.filter((a) => /^(new|(leather|hound)\d)$/.test(a))
   const id = args.includes('drawn') ? 'zone' : 'delve'
   // A few dives at a time, so that no worker is left with a long row while the others are done.

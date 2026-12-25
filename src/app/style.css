@@ -129,10 +129,17 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 @keyframes low { 50% { box-shadow: 0 0 0 4px var(--blood) } }
 #busy { position: fixed; right: 24px; top: 20px; font-size: 26px; text-shadow: 0 3px 0 var(--night); display: none }
 [data-mode=title] #busy, [data-mode=testing] #busy { display: block }
+#line { position: fixed; left: 24px; right: 24px; top: 64px; text-align: center; font-size: 24px; color: var(--gold); text-shadow: 0 3px 0 var(--night); pointer-events: none }
+[data-mode=title] #line { text-align: right; top: 52px }
+.second .again, .second [data-dive] { display: none }
+#with-friend { font-size: 22px }
+#title #with-friend { color: var(--ink) }
+#with-friend p, #with-friend .choice { margin-bottom: 10px }
+#link { flex: 1; min-width: 0; padding: 6px 10px; font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--line) }
 #update { position: fixed; right: 24px; bottom: 24px; padding: 6px 14px; background: var(--panel); color: var(--gold) }
 
 .panel { position: fixed; inset: 0 0 0 auto; width: min(560px, 100%); overflow-y: auto; padding: 24px; background: var(--panel) }
-.panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px }
+.panel header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px }
 .panel header .choice { flex-wrap: nowrap }
 .panel header .big { padding: 8px 16px; white-space: nowrap }
 .row { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 10px }

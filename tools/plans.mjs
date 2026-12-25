@@ -2,7 +2,7 @@
 // Usage: pnpm plans <folder>                       both dives drawn by hand
 //        pnpm plans <folder> seeds [seed ...]      the zones of these seeds side by side, or of ten that show every chart
 //        pnpm plans <folder> dungeons [seed ...]   the dungeon rooms of these seeds, one grade to a row
-// With `second` after either, those of the second region.
+// With `works` after either, those of the second region.
 import { mkdir, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

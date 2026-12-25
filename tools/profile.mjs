@@ -1,7 +1,7 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|second|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss] [seed=123]
+// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [partner] [boss] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
-// `delve` is a zone from a seed, and `zone` the one drawn by hand. `second` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
+// `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
 // `top` lists where the script time goes.
 import { execFileSync } from 'node:child_process'
@@ -10,7 +10,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
-const DIVES = ['rooms', 'delve', 'second', 'zone']
+const DIVES = ['rooms', 'delve', 'works', 'zone']
 const ALL = ['crypt', 'reliquary', 'wilds', ...DIVES]
 const words = process.argv.slice(2)
 const jitless = words.includes('jitless')
@@ -61,7 +61,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.fight = async () => {
       c.seed = 7
       if (dives) {
-        await husk.dive(arena === 'second' ? 'delve' : arena, 1, false, partner, arena === 'second' ? 'second' : 'crypt')
+        await husk.dive(arena === 'works' ? 'delve' : arena, 1, false, partner, arena === 'works' ? 'works' : 'crypt')
         // On to the first real crowd that is awake.
         const awake = () => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length }
         for (let i = 0; i < 400 && awake() < (boss ? 1 : partner ? 48 : 24); i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); await c.play(1) }
@@ -87,7 +87,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
   const loading = await page.evaluate(async ({ dive, partner }) => {
     if (!dive) return 0
     bench.links = 0
-    await husk.dive(dive === 'second' ? 'delve' : dive, 1, false, partner, dive === 'second' ? 'second' : 'crypt')
+    await husk.dive(dive === 'works' ? 'delve' : dive, 1, false, partner, dive === 'works' ? 'works' : 'crypt')
     await bench.play(2)
     const { links } = bench
     bench.links = 0
