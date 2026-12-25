@@ -335,7 +335,8 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
   for (const k of kinds) if (wave > 1 && roster[k] === wave) send(k)
   // At most one elite a wave, and never for certain.
   if (random(run) < Math.min(0.75, (wave - ELITE_WAVE + 1) * 0.2)) {
-    const worthy = kinds.filter((k) => FOES[k].pack === 1 && ELITES[k].cost <= budget * 0.6)
+    // Nothing that bursts, because it has no health to be tougher with.
+    const worthy = kinds.filter((k) => FOES[k].pack === 1 && !FOES[k].blast && ELITES[k].cost <= budget * 0.6)
     if (worthy.length) {
       send(worthy[Math.floor(random(run) * worthy.length)], true)
       emit(run, { type: 'omen', ...run.area.groups[group].at })
