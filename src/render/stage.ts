@@ -78,7 +78,7 @@ export type View = { at: THREE.Vector3; height: number }
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
   private scene = new THREE.Scene()
-  private me: number
+  readonly me: number
   private world
   private built
   /** One for each hero, in the run's order. */
