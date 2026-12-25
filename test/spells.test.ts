@@ -103,6 +103,21 @@ test('Arc Lash goes from one to the next, comes back, and stuns the one it was a
   assert.deepEqual(seen.map((s) => s.stunned), [false, false, false, true, true])
 })
 
+test('Arc Lash says which of its jumps go back, which are its other end, and whom it stuns', () => {
+  const run = alone('lash', 5)
+  run.foes = [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', i % 2, 4 + i * 2, { action: { kind: 'move', t: 0 } }))
+  const events = play(run, 1.6, held(STEP, { aim: { x: 0, z: 4 } }))
+  const zaps = events.flatMap((e) => (e.type === 'zap' ? [e] : []))
+  const [out, back] = [zaps.filter((e) => e.back === undefined), zaps.filter((e) => e.back !== undefined)]
+  assert.deepEqual(out.map(({ n }) => n), [0, 1, 2, 3, 4, 5, 6])
+  assert.ok(out.some((e) => e.fork) && !out[0].fork)
+  for (const fork of [undefined, true] as const) {
+    const places = back.filter((e) => e.fork === fork).map((e) => e.back!)
+    assert.ok(places.every((n, i) => n >= 0 && (i === 0 || n < places[i - 1])), 'it only ever goes back')
+  }
+  assert.equal(events.filter((e) => e.type === 'stun').length, run.foes.filter((f) => f.action.kind === 'daze').length)
+})
+
 test('Arc Lash reaches a choir through whoever it protects, and does them no harm', () => {
   const run = alone('lash')
   const [brute, choir] = [foe('brute', 0, 4), foe('choir', 0, 7, { hp: FOES.choir.hp, action: { kind: 'move', t: 0 } })]

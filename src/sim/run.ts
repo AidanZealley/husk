@@ -216,9 +216,11 @@ export type RunEvent = Vec &
     /** A spell leaves the hand. */
     | ({ type: 'spell'; spell: SpellId; level: SpellLevel; facing: number } & Who)
     /** Lightning reaches its `n`th here, from as far off as `dx`, `dz` says. */
-    | ({ type: 'zap'; dx: number; dz: number; n: number } & Who)
+    | ({ type: 'zap'; dx: number; dz: number; n: number; /** The second of two that run at once. */ fork?: true; /** On its way back, and whose place in the path it has come back to. */ back?: number } & Who)
+    /** The lightning leaves someone standing there, unable to move. */
+    | ({ type: 'stun' } & Who)
     /** Of a mortar's shell, unless it says which spell. */
-    | ({ type: 'slam' | 'blast'; size: number; spell?: SpellId } & Who)
+    | ({ type: 'slam' | 'blast'; size: number; spell?: SpellId; level?: SpellLevel } & Who)
     | ({ type: 'shot'; gun: GunId; facing: number } & Who)
     | ({ type: 'hit' } & Struck)
     /** `held` is how long the body hangs in its hit pause, since it is no longer in the run to count that itself. */

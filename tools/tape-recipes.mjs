@@ -1,5 +1,5 @@
 // What each layer of combat is made from. tape.mjs says what the options mean, and what a layer is for is in src/app/combat/layered/table.ts.
-const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4'
+const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4', CAST = 'sound-sources-layered/clips5'
 const hit = (n) => `${NEW}/punches/hits/hit${String(n).padStart(2, '0')}.mp3.flac`
 const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
 const rattle = (n) => `${NEW}/bones-rattle/${n}.ogg`
@@ -23,6 +23,7 @@ const blades = (f) => `${NEW}/medieval/${f}.wav`
 const BOWL = `${RUNG}/202004.mp3`, bowl = (...hz) => hz.map((f) => f / 318), CYMBAL = `${RUNG}/333063.mp3`
 const GLASS = `${RUNG}/256251.mp3`, glass = (hz) => hz / 1478, THIN = `${RUNG}/338730.mp3`, thin = (hz) => hz / 1667
 const wild = (n) => `${WILD}/${n}.mp3`
+const cast = (n) => `${CAST}/${n}.mp3`
 const each = (list, make) => list.map(make)
 
 /** The hump that makes a blow sound like wood. Turned down wherever a body is struck. */
@@ -918,6 +919,96 @@ export const RECIPES = {
     [sfx(`pot_0${p}`), { rate: 0.55 * rate, hp: 200, lp: 3000, len: 0.16, fade: 0.12, db: 1, drive: 3 }],
     [iron('hammer_02'), { rate: 1.1 * rate, hp: 900, lp: 9000, len: 0.07, fade: 0.05, db: -4 }],
     [GLASS, { voice: true, from: 1 + i, rate: [glass(3300 * rate), glass(1900 * rate)], hp: 1200, lp: 9000, len: 0.36, fade: 0.33, db: -13, ms: 35 }],
+  ]) },
+  // ------------------------------------------------------------------ spells
+  // Aiming. Three hums that nobody could take for a gathered blade, or for each other: a thin high buzz, a deep hollow round, and embers.
+  'lash-aim': { len: 3, drive: 1, loop: 0.5, takes: [[
+    [THIN, { voice: true, from: 2, rate: thin(1976), hp: 900, len: 3.1, fade: 0.01 }],
+    [GLASS, { voice: true, from: 1, rate: glass(988), hp: 500, len: 3.1, fade: 0.01, db: -5 }],
+    [cast(871766), { voice: true, from: 3, rate: 0.7, hp: 900, lp: 4500, len: 3.1, fade: 0.01, db: -5 }],
+  ]] },
+  'gyre-aim': { len: 3, drive: 1, loop: 0.5, takes: [[
+    [BOWL, { voice: true, from: 8, rate: bowl(123.5)[0], hp: 60, len: 3.1, fade: 0.01 }],
+    [GLASS, { voice: true, from: 3, rate: glass(247), hp: 120, len: 3.1, fade: 0.01, db: -4 }],
+    [`${MORE}/wind1/wind1.wav`, { voice: true, from: 12, rate: 0.7, hp: 120, lp: 700, len: 3.1, fade: 0.01, db: -5 }],
+  ]] },
+  'cinder-aim': { len: 3, drive: 1, loop: 0.5, takes: [[
+    [GLASS, { voice: true, from: 2, rate: glass(392), hp: 150, len: 3.1, fade: 0.01 }],
+    [GLASS, { voice: true, from: 4, rate: glass(494), hp: 150, len: 3.1, fade: 0.01, db: -5 }],
+    [cast(410404), { voice: true, from: 2, rate: 0.8, hp: 600, lp: 2500, len: 3.1, fade: 0.01, db: -8 }],
+  ]] },
+  unaim: { len: 0.22, drive: 1, takes: each([1.15, 1.25], (from) => [[AIR, { voice: true, from, rate: [1.1, 0.5], hp: 250, lp: 3000, len: 0.22, fade: 0.18 }]]) },
+  // Air split open, with a little thunder under it.
+  'lash-go': { len: 0.55, drive: 2, takes: each([[1, 0.7, 5], [0.92, 1.6, 26], [1.06, 2.15, 10]], ([rate, from, n]) => [
+    [cast(189630), { rate: 0.8 * rate, hp: 250, lp: 11000, len: 0.2, fade: 0.15, drive: 3 }],
+    [cast(403252), { from, rate: 0.75 * rate, hp: 400, lp: 9000, len: 0.22, fade: 0.17, db: -2 }],
+    [cast(881279), { rate: 0.8 * rate, hp: 300, lp: 8000, len: 0.45, fade: 0.35, db: -5 }],
+    [hit(n), { rate: 0.7 * rate, hp: 90, lp: 1200, len: 0.2, fade: 0.15, db: -2, cut: NO_WOOD }],
+    [cast(327986), { rate: 1.5 * rate, hp: 120, lp: 1800, len: 0.55, fade: 0.45, db: -9 }],
+  ]) },
+  // One jump: a snap, and the note of it. Recorded low, because it is played higher and higher.
+  'lash-jump': { len: 0.24, drive: 1.3, takes: each([[1, 0.7], [0.94, 1.6], [1.05, 2.15]], ([rate, from]) => [
+    [cast(189630), { rate: 0.7 * rate, hp: 500, lp: 7000, len: 0.07, fade: 0.05 }],
+    [cast(403252), { from, rate: 0.6 * rate, hp: 600, lp: 6000, len: 0.09, fade: 0.07, db: -4 }],
+    ['tone', { hz: 330, len: 0.24, db: -3 }],
+    ['tone', { hz: 660, len: 0.16, wave: 'sine', db: -9 }],
+  ]) },
+  // The other end of a fork: thinner, and only its note stands out.
+  'lash-fork': { len: 0.24, drive: 1, takes: each([[1, 0.2], [0.93, 0.6]], ([rate, from]) => [
+    [cast(853286), { voice: true, from, rate: 0.55 * rate, hp: 700, lp: 6000, len: 0.08, fade: 0.06, db: -3 }],
+    ['tone', { hz: 330, len: 0.24, wave: 'sine' }],
+    ['tone', { hz: 990, len: 0.12, wave: 'sine', db: -10 }],
+  ]) },
+  // On its way back it is pulled and not thrown: no snap, a note that sinks, and a breath of the buzz.
+  'lash-back': { len: 0.26, drive: 1, takes: each([[1, 0.3], [0.94, 0.8]], ([rate, from]) => [
+    ['tone', { hz: [350, 320], len: 0.26, wave: 'sine' }],
+    ['tone', { hz: [175, 160], len: 0.22, db: -5 }],
+    [cast(853286), { voice: true, from, rate: [0.8 * rate, 0.4 * rate], hp: 500, lp: 4000, len: 0.14, fade: 0.11, db: -6 }],
+  ]) },
+  // It stays in them, and shakes.
+  'lash-stun': { len: 0.9, drive: 1.3, takes: each([[1, 0.42], [0.93, 1.4]], ([rate, from]) => [
+    [cast(265247), { voice: true, from, rate: [0.4 * rate, 0.25 * rate], hp: 250, lp: 3500, len: 0.8, fade: 0.65 }],
+    [sfx('gong_01'), { rate: [0.8 * rate, 0.7 * rate], hp: 300, lp: 4000, len: 0.9, fade: 0.7, db: -4 }],
+    [cast(189630), { rate: 0.6, hp: 300, lp: 6000, len: 0.1, fade: 0.08, db: -2 }],
+  ]) },
+  // A bullroarer: a blade of wood on a cord, swung faster and closer until it shuts.
+  ...Object.fromEntries([['pull', 2], ['long', 3]].map(([id, len]) => [`gyre-${id}`, { len, drive: 1.5, takes: each([[1.2, 1], [5, 0.95]], ([from, rate]) => [
+    [cast(269049), { voice: true, from, rate: [0.5 * rate, 2.2 * rate], hp: 60, lp: 1100, len, grow: 0.35, bend: 1.3, fade: 0.05, drive: 2 }],
+    [cast(420387), { voice: true, from: from + 4, rate: [0.6 * rate, 2.2 * rate], hp: 90, lp: 900, len, grow: 0.15, bend: 1.5, fade: 0.05, db: -5 }],
+    [AIR, { voice: true, from: 0.4, rate: [0.25, 1.1 - len * 0.15], hp: 120, lp: 1000, len, grow: 0.03, bend: 2, fade: 0.05, db: -4 }],
+  ]) }])),
+  // Everything in it meets in the middle.
+  'gyre-clap': { len: 0.9, drive: 2.3, takes: each([[1, 5], [0.94, 26]], ([rate, n]) => [
+    [sfx('slam_07'), { rate: 0.85 * rate, hp: 90, lp: 3000, len: 0.34, fade: 0.26 }],
+    [`${OLD}/bangs/cannon_02.ogg`, { rate: 0.95 * rate, hp: 70, lp: 2600, len: 0.5, fade: 0.38, drive: 2, cut: [480, -5, 0.8] }],
+    [hit(n), { rate: 0.75 * rate, hp: 80, lp: 2500, len: 0.25, fade: 0.18, drive: 3, cut: NO_WOOD }],
+    [cast(269049), { voice: true, from: 3, rate: [1.6, 0.5], hp: 70, lp: 900, len: 0.8, fade: 0.65, db: -6, ms: 40 }],
+  ]) },
+  // It leaves the hand upwards.
+  'cinder-go': { len: 0.34, drive: 1.2, takes: each([[1.1, 1], [1.2, 0.93]], ([from, rate]) => [
+    [AIR, { voice: true, from, rate: [0.9 * rate, 1.6 * rate], hp: 250, lp: 5000, len: 0.3, fade: 0.2 }],
+    [rpg('spell_fire_02'), { rate: 1.1 * rate, hp: 200, lp: 5000, len: 0.32, fade: 0.24, db: -3 }],
+  ]) },
+  // It comes down for as long as this lasts. Those that follow each have a shorter one, a little lower, and the last is the loudest, because that is the one they are timed by.
+  'cinder-fall': { crest: 0.78, len: 0.8, drive: 1, takes: each([[1.2, 1], [1.35, 0.95]], ([from, rate]) => [
+    [cast(882286), { voice: true, from, rate: [2 * rate, 0.8 * rate], hp: 500, lp: 5000, len: 0.8, grow: 0.12, bend: 1.4, fade: 0.015 }],
+    [AIR, { voice: true, from: 0.7, rate: [0.7, 1.3], hp: 300, lp: 4000, len: 0.8, grow: 0.03, bend: 2, fade: 0.015, db: -3 }],
+  ]) },
+  'cinder-march': { crest: 0.52, len: 0.54, drive: 1, takes: each([1.5, 1.42], (rate) => [0, 270].flatMap((ms, i) => [
+    [cast(882286), { voice: true, from: 2.2, rate: [1.25 * rate * (1 - i * 0.12), 0.7 * rate * (1 - i * 0.12)], hp: 450, lp: 5000, len: 0.265, grow: 0.15, fade: 0.012, db: i * 5 - 5, ms }],
+    [AIR, { voice: true, from: 1, rate: [0.9, 1.4], hp: 300, lp: 4000, len: 0.265, grow: 0.05, fade: 0.012, db: i * 5 - 9, ms }],
+  ])) },
+  // Heavy first and hot after: the floor takes it, and then the fire gets out.
+  'cinder-burst': { len: 1.15, drive: 2.4, takes: each([[1, 1, 5], [0.94, 3, 26], [1.05, 2, 10]], ([rate, b, n]) => [
+    [`${OLD}/bangs/cannon_02.ogg`, { rate: 0.75 * rate, hp: 62, lp: 2600, len: 0.7, fade: 0.5, drive: 2.5, cut: [480, -5, 0.8] }],
+    [hit(n), { rate: 0.6 * rate, hp: 70, lp: 1500, len: 0.3, fade: 0.22, drive: 3, cut: NO_WOOD }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.75 * rate, hp: 300, lp: 3000, len: 0.5, fade: 0.38, db: -7, ms: 20 }],
+    [rpg('spell_fire_04'), { rate: 0.7 * rate, hp: 180, lp: 1700, len: 0.95, fade: 0.75, db: -5, ms: 50 }],
+  ]) },
+  // What it leaves burning. Only just there.
+  'cinder-burn': { len: 3, drive: 1, takes: each([[410404, 1], [234856, 3]], ([n, from]) => [
+    [cast(n), { voice: true, from, rate: 0.85, hp: 250, lp: 3000, len: 3, fade: 1.1 }],
+    [`${MORE}/fire/fire.wav`, { voice: true, from: from + 2, rate: 0.8, hp: 120, lp: 2500, len: 3, fade: 1.3, db: -3 }],
   ]) },
   // Many bodies at once.
   heap: { len: 0.45, drive: 2.4, takes: each([[5, 26, 4], [10, 17, 5]], ([a, b, c]) => [
