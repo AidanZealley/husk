@@ -1,4 +1,6 @@
-// Pictures of the three directions for region 2, in the game's own renderer. Usage: node tools/region2.mjs <folder> [a|b|c ...] [set=hound] [moment=0.5]
+// Pictures of the three directions for region 2, in the game's own renderer. Usage: node tools/region2.mjs <folder> [a|b|c ...] [set=hound] [moment=0.5] [film=path/to/ffmpeg]
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -23,6 +25,15 @@ await Promise.all((ids.length ? ids : ['a', 'b', 'c']).map(async (id) => {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/region2.html`)
   await page.waitForFunction('window.sketch')
   const set = word('set', 'hound')
+  if (word('film')) {
+    await page.setViewportSize({ width: 960, height: 540 })
+    await page.evaluate((o) => sketch.begin(o), { id, set })
+    const ff = spawn(word('film'), ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-b:v', '3600k', '-maxrate', '4200k', '-bufsize', '4M', '-preset', 'slow', '-movflags', '+faststart', join(out, `region2-${id}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] })
+    for (let i = 0; i < 168; i++) if (!ff.stdin.write(Buffer.from((await page.evaluate(() => sketch.frame())).split(',')[1], 'base64'))) await once(ff.stdin, 'drain')
+    ff.stdin.end()
+    await once(ff, 'close')
+    return
+  }
   const url = await page.evaluate((o) => sketch.show(o), { id, set, marks: words.includes('marks'), moment: Number(word('moment', 0.5)) })
   await writeFile(join(out, `${id}-${words.includes('marks') ? 'marks' : set}.png`), Buffer.from(url.split(',')[1], 'base64'))
 }))
