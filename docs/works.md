@@ -31,7 +31,8 @@ What must hold, and is held by `flaws` and `test/layout-rules.ts`:
 
 1. There is always a dry way from the start to every camp, find, way down and way out.
 2. The hall at the end has 10 m of bare floor in its middle, with neither stone nor mire.
-3. Everything the Crypt's zones must keep, apart from the size.
+3. That hall has a wall for its landmark, clear of the gate: four cells facing the camera, with rock three deep behind and two cells to either side. The way out is only put where it leaves one, and each side of the hall is ten cells long or more, because the two often have to share it.
+4. Everything the Crypt's zones must keep, apart from the size.
 
 ## A place for a boss
 
