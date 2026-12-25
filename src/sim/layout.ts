@@ -1,4 +1,4 @@
-import { type Area, CELL, cellAt, middle, type Part, type Plan } from './area.ts'
+import { beastAt, beastFires, isBeasts, type Beast, type Area, CELL, cellAt, middle, type Part, type Plan } from './area.ts'
 import { dist, random, type Vec } from './math.ts'
 import type { RegionId } from './regions.ts'
 import { type Piece, PIECES, read, type Size, turned } from './pieces.ts'
@@ -418,14 +418,14 @@ class Ground {
   }
 
   /** Stands one more stone wherever the way on would otherwise go dark. Gives up when there is no room for one. */
-  light(froms: number[], exit: number, pit: number, clear: Clear, mire: Set<number>) {
+  light(froms: number[], exit: number, pit: number, clear: Clear, mire: Set<number>, beast: (plan: Plan) => Beast) {
     const { own } = this
     const plan: Plan = { kind: 'plan', cols: W, rows: W, solid: Array.from(own, (o) => !o) }
-    const holds = bearers(plan, middle(plan, pit))
+    const holds = bearers(plan, middle(plan, pit), beast(plan))
     for (let n = 0; n < 24; n++) {
       const back = this.steps(exit)
       const wide = [...this.places.flatMap((p) => this.cells(p))].filter((c) => own[c] && [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => own[c + a + b * W])))
-      const dark = unlit(plan, back, [...froms, ...wide].filter((c) => own[c]), middle(plan, exit), middle(plan, pit), holds)
+      const dark = unlit(plan, back, [...froms, ...wide].filter((c) => own[c]), middle(plan, exit), holds)
       if (dark === undefined) return true
       // A few steps on, beside the way and not in it.
       const ahead = [dark]
@@ -553,8 +553,12 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   marks.set(start, 'S')
   const hall = place('K')
   const heart = (hall.z + hall.spots[0].z) * W + hall.x + hall.spots[0].x
+  // The region's great beast lies in from one side of the hall, in ground that nobody can walk.
+  const lair = chart.open ? shuffled(s, dens(cells('K'), heart, wall))[0] : undefined
+  if (chart.open && !lair) return null
+  if (lair) { for (const c of lair.ground) own[c] = 0; marks.set(lair.at, lair.out === 'x' ? '>' : 'v') }
   // Before anything is counted in steps, because everyone has to go round them.
-  if (chart.open) g.strew(s, [[pit, 5], [start, 3], [heart, 7], ...g.places.filter((p) => p !== hall).flatMap((p) => p.spots.map(({ x, z }) => [(p.z + z) * W + p.x + x, 3] as const))])
+  if (lair) g.strew(s, [[pit, 5], [start, 3], [heart, 7], [lair.at, 6], ...g.places.filter((p) => p !== hall).flatMap((p) => p.spots.map(({ x, z }) => [(p.z + z) * W + p.x + x, 3] as const))])
   const steps = g.steps(start)
   const near = (a: number, b: number) => steps[a] - steps[b]
 
@@ -568,10 +572,8 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   }
 
   // The hall: its crowd in the middle, the way out in a wall that faces the camera, as far in as can be, and its keeper before that.
-  // In open country a great thing stands against another wall, so the way out only goes where it leaves one for that.
   marks.set(heart, 't')
-  const backs = chart.open && monuments(cells('K'), W, wall)
-  const gate = gates(cells('K'), W, wall, 2).filter(({ behind }) => !backs || backs.some((rock) => !behind.some((c) => rock.includes(c)))).sort((a, b) => steps[b.at] - Math.abs(b.off(heart)) * 2 - steps[a.at] + Math.abs(a.off(heart)) * 2)[0]
+  const gate = gates(cells('K'), W, wall, 2).filter(({ behind }) => !behind.some((c) => lair?.ground.has(c))).sort((a, b) => steps[b.at] - Math.abs(b.off(heart)) * 2 - steps[a.at] + Math.abs(a.off(heart)) * 2)[0]
   if (!gate) return null
   marks.set(gate.at, 'X')
   const keeper = gate.at + gate.out * 3
@@ -601,7 +603,7 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
     for (let n = chart.places[p.name].orbs ?? 0; n > 0; n--) if (put('+', corners) === undefined) return null
   }
   for (const c of mire) marks.set(c, '~')
-  if (chart.open && !g.light([start, pit, ...camps, ...cells('N')], gate.at, pit, [[pit, 5], [heart, 5], ...[...marks.keys()].map((c) => [c, 2.6] as const)], mire)) return null
+  if (lair && !g.light([start, pit, ...camps, ...cells('N')], gate.at, pit, [[pit, 5], [heart, 4.2], [lair.at, 6], ...[...marks.keys()].map((c) => [c, 2.6] as const)], mire, (plan) => beastAt(middle(plan, lair.at), lair.out))) return null
   return { name: chart.name, drawing: g.text(marks) }
 }
 
@@ -654,7 +656,7 @@ export function* flaws(area: Area, { room, way: length }: Land = LANDS.crypt): G
 
   // From wherever there is something, and from the middle of anywhere wide.
   const wide = floor.filter((c) => [-3, 0, 3].every((a) => [-3, 0, 3].every((b) => solid[c + a + b * cols] === false)))
-  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, pit!) !== undefined) yield 'nowhere for a fire'
+  if (unlit(plan, back, [...[area.start, pit!, ...groups.map((g) => g.at), ...finds.map((f) => f.at)].map(at), ...wide], exit.at, bearers(plan, pit!, area.beast)) !== undefined) yield 'nowhere for a fire'
 
   const quiet = (p: Vec) => groups.every((g) => dist(g.at, p) >= NOTICED + (sees(area, g.at, p) ? STRAYS : 0))
   if (!quiet(area.start)) yield 'a camp at the start'
@@ -690,16 +692,17 @@ function shows(from: Vec, to: Vec, past: number) {
   const [x, z] = [to.x - from.x, to.z - from.z]
   return Math.abs(x - z) * Math.SQRT1_2 < 11.5 + past && Math.abs(x + z) * Math.SQRT1_2 < (6.5 + past) / Math.sin((35 * Math.PI) / 180)
 }
-/** Every cell of wall that a fire could stand in: beside floor, and clear of a way down. */
-function bearers(plan: Plan, pit: Vec) {
+/** Every place where a fire could stand: in a cell of wall beside floor, and clear of a way down. A beast's ground has two of its own. */
+function bearers(plan: Plan, pit: Vec, beast?: Beast) {
   const { cols, solid } = plan
-  return solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+  const walls = solid.flatMap((s, c) => (s && [1, cols, -1, -cols].some((n) => solid[c + n] === false) ? [middle(plan, c)] : [])).filter((f) => dist(f, pit) > 3)
+  return beast ? [...walls.filter((p) => !isBeasts(beast, p)), ...beastFires(beast)] : walls
 }
 /**
  * Fires are how the player finds the way, and stand only on walls and on blocks of four cells or more. So all along every way there must
  * be one of those further on, close to it, and near enough to show. `src/render/kit/fires.ts` lights them. Gives the first cell where there is none.
  */
-function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, pit: Vec, holds = bearers(plan, pit)): number | undefined {
+function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, holds: Vec[]): number | undefined {
   const beside = [1, -1, plan.cols, -plan.cols]
   const next = (c: number) => { for (const n of beside) if (back[c + n] === back[c] - 1) return c + n }
   const seen = new Set<number>()
@@ -763,13 +766,22 @@ function gates(cells: number[], cols: number, wall: (c: number) => boolean, wide
   }))
 }
 /**
- * The rock of every place where something great can stand against a wall and face the camera: four cells of straight wall with floor before
- * them, two more to either side for what reaches wider, and three behind.
+ * Where the great beast of an open region can lie: a hill that takes the left or the far side of the hall, and two cells of head, three long,
+ * from there toward the middle. All of it is solid, and so is whatever it would hide from the camera. 10 m in the middle stay bare.
  */
-function monuments(cells: number[], cols: number, wall: (c: number) => boolean) {
-  return cells.flatMap((at) => ([[1, cols], [cols, 1]] as const).flatMap(([out, along]) => {
-    if ([0, 1, 2, 3].some((n) => wall(at + n * along))) return []
-    const rock = Array.from({ length: 32 }, (_, i) => at + ((i % 8) - 2) * along - (1 + (i >> 3)) * out)
-    return rock.every(wall) ? [rock] : []
-  }))
+function dens(cells: number[], heart: number, wall: (c: number) => boolean) {
+  const floor = new Set(cells)
+  return ([['x', 1, W], ['z', W, 1]] as const).flatMap(([out, on, along]) => {
+    // A little down the screen from the middle of the fight, so that more of it is in view from there.
+    const middle = heart + 2 * along
+    const ground = new Set<number>()
+    /** A cell and what is up the screen from it, as far as something four metres high can hide. */
+    const fill = (n: number, u: number) => { for (let k = 0; k < 4; k++) { const c = middle + (n - k) * on + (u - k) * along; if (floor.has(c)) ground.add(c); else if (!wall(c)) return false } return true }
+    for (let n = -11; n <= -7; n++) for (let u = -5; u <= 4; u++) if (!fill(n, u)) return []
+    for (let n = -6; n <= -4; n++) for (let u = -1; u <= 0; u++) if (!fill(n, u)) return []
+    // The hall ends there in one line, or thin strips of floor would be left beside the hill.
+    const row = (c: number) => (out === 'x' ? c % W : Math.floor(c / W))
+    for (const c of cells) if (row(c) <= row(heart) - 7) ground.add(c)
+    return [{ at: middle - 7 * on, out, ground }]
+  })
 }

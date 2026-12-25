@@ -46,6 +46,8 @@ What a region may ask for beyond what the Crypt does, all optional, and nothing 
 | `beyond` | Theme | What stands further out than the walls, for so many cells, so that a forest has depth |
 | `place` | Theme | How many cells a chamber may have before it is shared out between several kinds. Open country is one ground from end to end |
 | `broad` | A landmark | It wants four cells with rock behind each, and is moved along the wall to find them |
+| `gate` | A kind | Its own doorway above ground, in place of the kit's |
+| `beast` | Theme | What lies in front of a wall of the last hall. The layout marks where (`Area.beast`), makes it solid, and keeps a fire at either side. Beams with `when` light once that group is up |
 
 **The Overgrown Works** (`works*.ts`): quiet moss, stone and iron plates where people fight, and all that is lush at the edges and overhead. Only mire looks wet there, so that it always means ground that slows you. Its floor stays darker and greyer than its leaves, because enemies are pale and the hero is brown.
 

@@ -14,7 +14,7 @@ export type Piece = { layer: Layer; at: THREE.Matrix4; color: THREE.Color }
 /** Light that is not a solid thing. `power` scales a flame, and how strongly it lights what is around it. */
 export type Fire = { x: number; y: number; z: number; size: number; color: string; power: number; great?: true }
 /** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run. */
-export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } }
+export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } | { roused: number } }
 /** Daylight coming down through leaves onto a point, `w` wide on the screen. */
 export type Shaft = { x: number; z: number; w: number; h: number; power: number }
 export type Turn = [number, number, number]
@@ -54,13 +54,13 @@ export class Kit {
     let least = Infinity
     let [over, top] = [false, -Infinity]
     // Looked at in enough places that no floor fits between them.
-    const across = layer === 'leaf' && w > CELL ? [-1, -0.7, -0.35, 0, 0.35, 0.7, 1] : [-1, 0, 1]
+    const across = layer === 'leaf' && Math.max(w, d) > 0.8 ? [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1] : [-1, 0, 1]
     for (const a of across) for (const b of across) for (const c of upright ? [1] : [-1, 1]) {
       V.set((a * w) / 2, (c * h) / 2, (b * d) / 2).applyQuaternion(Q)
       const [px, py, pz] = [V.x + x, V.y + y, V.z + z]
       top = Math.max(top, py)
       // Upright boxes are measured at their top, and tilted ones all over.
-      if (!lying) least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py))
+      if (!lying) least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py) - (layer === 'leaf' ? 0.08 : 0))
       if (!lying) over ||= this.overFloor(px, pz)
     }
     let fits = lying ? top <= lying : !over

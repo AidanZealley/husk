@@ -12,6 +12,8 @@ export type Theme = {
   parts: Parts
   /** What stands further out than any wall, up to this many cells from the floor. Without it there is only the dark. */
   beyond?: { cells: number; build(kit: Kit, x: number, z: number): void }
+  /** The great beast an area may have a place for: a hill ten cells long behind `f`, and two cells of ground before it, three deep. `group` is the fight before it. */
+  beast?(kit: Kit, f: Face, group: number): void
   /** Every kind a chamber can be. A theme leaves out those that are not its own, and always has the two that every map needs. */
   kinds: Partial<Record<Kind, Style>> & Record<'hall' | 'threshold', Style>
   /** Those dealt to chambers the way on runs through, and to those beside it. */

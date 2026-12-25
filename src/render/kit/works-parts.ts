@@ -23,7 +23,7 @@ export function bend(kit: Kit, layer: Layer, f: Face, line: readonly (readonly [
     const w = thick + ((thin - thick) * (i - 0.5)) / (line.length - 1)
     const [u, y, n] = [u1 - u0, y1 - y0, n1 - n0]
     const long = Math.hypot(u, y, n)
-    on(kit, layer, f, (u0 + u1) / 2, (y0 + y1) / 2, (n0 + n1) / 2, w, long + w * 0.4, w, color, [Math.atan2(n, Math.hypot(u, y)), 0, -Math.atan2(u, y)])
+    on(kit, layer, f, (u0 + u1) / 2, (y0 + y1) / 2, (n0 + n1) / 2, w, long + w * 0.4, w, color, [Math.atan2(n, y), 0, -Math.asin(u / long)])
   }
 }
 /** A drum lying along a face. */

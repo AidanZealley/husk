@@ -1,4 +1,4 @@
-import { type Area, CELL, cellAt } from '../../sim/area.ts'
+import { type Area, CELL, cellAt, isBeasts } from '../../sim/area.ts'
 import type { Face } from './faces.ts'
 import { light } from './fires.ts'
 import { Kit } from './kit.ts'
@@ -53,6 +53,10 @@ export function lay(area: Area): Kit {
     const c = cellAt(land.plan, area.pit)
     part.pit(kit, area.pit.x, area.pit.z, piers.flat().filter((p) => near(p, new Set([c]), 1)).map(middle))
     for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) taken.add(c + a + b * cols)
+  }
+  if (area.beast && theme.beast) {
+    solid.forEach((wall, cell) => { if (wall && isBeasts(area.beast!, middle(cell))) taken.add(cell) })
+    theme.beast(kit, area.beast, area.groups.findIndex((g) => g.part === 'doorkeeper'))
   }
   area.exits.forEach((exit, n) => {
     const cell = cellAt(land.plan, exit.at)
