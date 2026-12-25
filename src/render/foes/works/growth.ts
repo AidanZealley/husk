@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { landed, leavesOf } from '../../../sim/patches'
 import { BAND, inGap, waveOf } from '../../../sim/shocks'
 import type { Patch, Shock } from '../../../sim/run'
+import { DANGER } from '../../materials'
 import { Puppets } from '../../puppets'
 import { part } from '../../parts'
 import { type Design, hash, piece } from '../kit'
@@ -25,7 +26,9 @@ const pod = () => piece(true, (g) => {
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; part(g, cone(0.09, 0.5), i % 2 ? hull : tin, Math.sin(a) * 0.17, -0.2, Math.cos(a) * 0.17, [Math.cos(a) * 0.16, 0, -Math.sin(a) * 0.16]) }
 })[0].geometry
 
-const spore = () => piece(true, (g) => { part(g, ball(0.5, 1, 0.8, 1, 0), moss); part(g, ball(0.3, 1, 1, 1, 0), bone_, 0.14, 0.2, 0.1) })[0].geometry
+/** The red of every warning, seen through what drifts over one. */
+const angry = new THREE.MeshBasicMaterial({ color: new THREE.Color(DANGER).multiplyScalar(1.6) })
+const spore = () => piece(true, (g) => { part(g, ball(0.5, 1, 0.8, 1, 0), moss); part(g, ball(0.36, 1, 1, 1, 0), angry, 0.16, 0.2, 0.14); part(g, ball(0.2, 1, 1, 1, 0), bone_, -0.3, 0.26, 0.1) })[0].geometry
 
 /** How far apart the roots of a wave stand, outward and round, and how far behind the band the last of them are still going down. */
 const [OUT, ROUND, BEHIND] = [0.62, 0.85, 0.45]
@@ -74,6 +77,27 @@ export class Growth {
         const out = Math.sin(Math.PI * Math.min(1, (s.r - r) / (BAND + BEHIND))) ** 0.6
         this.put(this.roots, a + seed * 0.9, 0.25 + seed * 0.2, 1, out * (1 + seed * 0.3))
       }
+    }
+  }
+
+  /** What one protects another by: a line of roots that ripples toward them, and a cage of them round where they stand, `on` how far it has closed. */
+  tether(from: { x: number; z: number }, to: { x: number; z: number }, wide: number, on: number, time: number) {
+    const [dx, dz] = [to.x - from.x, to.z - from.z]
+    const long = Math.hypot(dx, dz) || 1
+    const way = Math.atan2(dx, dz)
+    for (let k = 0.7; k < long - wide; k += 0.42) {
+      const seed = hash(Math.round(k / 0.42))
+      const off = Math.sin(k * 1.7) * 0.22 + seed * 0.1
+      at.set(from.x + (dx * k + dz * off) / long, 0, from.z + (dz * k - dx * off) / long)
+      const beat = Math.max(0, Math.sin(k * 1.5 - time * 6)) ** 2
+      this.put(this.roots, way + seed * 0.7, 0.95 - beat * 0.35, 0.62, on * (0.5 + beat * 0.5), 1 + beat)
+    }
+    const n = Math.round(6 + wide * 4)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.3
+      at.set(to.x + Math.sin(a) * wide * 1.35, 0, to.z + Math.cos(a) * wide * 1.35)
+      // They lean in over whoever it is, and breathe with the ripple.
+      this.put(this.roots, a + Math.PI + hash(i) * 0.3, 0.12 + Math.sin(time * 3 + i) * 0.05, 1.05, on * (0.95 + wide * 0.8 + hash(i + 9) * 0.25))
     }
   }
 

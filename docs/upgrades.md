@@ -22,7 +22,7 @@ Problem class: progression gates. Pattern: **a table of content, and everything 
 
 **Your best piece in each place protects you, and every 15 armour halves how hard you are hit.**
 
-- A piece has 1 armour for each temper. One of the next set starts 3 higher, so Hound at temper 1 is as good as Leather at 4.
+- A piece has 1 armour for each temper. One of the next set starts 4 higher, so Hound at temper 1 is a step up from Leather at 4, which is what most have when they find it.
 - Only the best owned in each place counts in full. Every other piece adds a tenth of its armour, so an old set is a small plus and never a free ride. What shows is still only looks.
 - A weapon does a quarter more damage for each temper, and one of the next set starts 3 tempers higher too. It counts while it is in hand.
 - Whole Leather takes off 21% at temper 1, half at 3 and 69% at 5.

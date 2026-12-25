@@ -129,7 +129,7 @@ test('nothing can be tempered with a dive in progress', () => {
 test('the best piece owned for each place protects, whatever is shown, and the rest add a tenth', () => {
   const p = apply({ ...having(piecesOf('leather'), 1), dive: { at: dive(7), found: [] }, bag: [{ id: id(0), item: 'helm/drake' }] }, { type: 'keep', ids: [id(0)] })
   assert.ok(Math.abs(armour(p) - (4 + worthOf('helm/drake', 1) + 0.1)) < 1e-9)
-  assert.deepEqual([worthOf('helm/leather', 4), worthOf('helm/hound', 1)], [4, 4], 'a set starts where three tempers of the one before end')
+  assert.deepEqual([worthOf('helm/leather', 4), worthOf('helm/hound', 1)], [4, 5], 'a new set is a step up from the one before at temper 4')
   assert.equal(equipped(p).look.helm, 'leather')
   const shown = apply(p, { type: 'show', items: ['helm/drake'] })
   assert.equal(equipped(shown).look.helm, 'drake')

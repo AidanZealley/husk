@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
+import { FOES, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
@@ -19,6 +19,8 @@ import { PUPPET_STATE, Puppets } from './puppets'
 const ROOM = 72
 const WARNINGS = 48
 const BEAMS = 24
+/** Tells the shader of a warning that this one has landed and stays. Those still coming run from 0 to 1. */
+const LINGERS = 2
 /** Small health bars at once. Only the wounded have one. */
 const BARS = 64
 const CROWNS = 12
@@ -80,6 +82,8 @@ export class Crowd {
   private bars: THREE.InstancedMesh
   /** What comes up out of the floor, or lands on it. */
   private growth: Growth | null
+  /** Whether those who protect others here do it with roots. */
+  private readonly caged: boolean
 
   constructor(scene: THREE.Scene, look: World['foe'], private readonly kinds: CommonKind[], private tell: (m: CrowdMoment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
@@ -115,6 +119,7 @@ export class Crowd {
     })
     this.models = buildModels(look, kinds)
     this.puppets = Object.fromEntries(kinds.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), (DESIGNS[k].painted ? painted : plain)!, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
+    this.caged = kinds.some((k) => FOES[k].tether > 0 && DESIGNS[k].grows === 'roots')
     this.growth = kinds.some((k) => DESIGNS[k].grows) ? new Growth(scene, painted!, heroes) : null
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
       const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), marked(decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), 'warning'), WARNINGS * heroes)
@@ -127,6 +132,9 @@ export class Crowd {
     this.zones = warnings(new THREE.CircleGeometry(1, 40), `float p=vI.x, rise=vI.y, arc=vI.z; float r=length(vP.xz), a=abs(atan(vP.x,vP.z));
       if(rise>.0){ if(r>.32||r<.25*rise) discard; gl_FragColor=vec4(col*1.6,.8); return; }
       if(r>1.||a>arc) discard;
+      // What lies there and goes on hurting keeps its edge, and lets the floor and whoever stands on it show through what is inside.
+      if(p>1.5){ bool edge=r>1.-max(.05,2.*fwidth(r)); float n=vn(vP.xz*4.5+vI.x)*.65+vn(vP.xz*11.)*.35;
+        gl_FragColor=edge?vec4(col*1.9,.95):vec4(col*.5,.14+.3*smoothstep(.46,.6,n)+.24*smoothstep(.7,1.,r)); return; }
       bool rim=r>1.-max(.045,1.5*fwidth(r)) || (arc<3. && (arc-a)*r<.03);
       gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.66:.24));`)
     this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x, x=abs(vUv.x*2.-1.), along=1.-vUv.y;
@@ -234,7 +242,7 @@ export class Crowd {
     }
     for (const p of run.patches) {
       const { size } = leavesOf(p)
-      this.warn(this.zones, M.compose(V.set(p.x, 0.13, p.z), Q.identity(), S.set(size, 1, size)), landed(p), 0, Math.PI)
+      this.warn(this.zones, M.compose(V.set(p.x, 0.13, p.z), Q.identity(), S.set(size, 1, size)), landed(p) < 1 ? landed(p) : LINGERS, 0, Math.PI)
       const grows = growsOf(p)
       if (grows) this.growth!.patch(p, grows, time)
     }
@@ -262,7 +270,11 @@ export class Crowd {
       else if (f.hp > 0 && f.hp < f.full) this.bar(b, f)
       this.shell(b, isGreat(f) && sung.has(f.id), dt)
     }
-    for (const f of run.foes) for (const id of f.holds ?? []) this.beam(this.bodies.get(f.id), this.bodies.get(id))
+    for (const f of run.foes) for (const id of f.holds ?? []) {
+      const [from, to] = [this.bodies.get(f.id), this.bodies.get(id)]
+      if (growsOf(f) !== 'roots') this.beam(from, to)
+      else if (from && to) this.growth!.tether(from, to, FOES[to.kind].size * to.grown, isGreat(run.foes.find((o) => o.id === id)!) ? to.shell.on : 0.7, time)
+    }
     for (const id of this.bodies.keys()) if (!alive.has(id)) this.bodies.delete(id)
 
     this.dying = this.dying.filter((d) => {
@@ -319,7 +331,8 @@ export class Crowd {
     shell.hit = Math.max(0, shell.hit - dt * 5)
     if (shell.on < 0.02 || this.shells.count >= this.shells.instanceMatrix.count) return
     const size = DESIGNS[kind].size * grown
-    this.shells.instanceColor!.setXYZ(this.shells.count, shell.on, shell.hit, 0)
+    // Where roots close round them, those say it, and the glass only shows when it is struck.
+    this.shells.instanceColor!.setXYZ(this.shells.count, shell.on * (this.caged ? 0.22 : 1), shell.hit, 0)
     // It closes in from outside as it forms, and bulges where it is struck.
     M.compose(V.set(x, size * 0.95, z), Q.identity(), S.set(1, 1.15, 1).multiplyScalar(size * (1.5 - 0.35 * shell.on + 0.06 * shell.hit)))
     this.shells.setMatrixAt(this.shells.count++, M)
