@@ -206,9 +206,9 @@ const DOORS: Record<AttacksOf['doorkeeper'], FoeSpec> = {
 }
 
 /** The same for the stag. Not every blow counts in full on it, so it has less health than it seems to. */
-const WEIGHTY = 5.9
+const WEIGHTY = 6.1
 /** The Iron Stag while the hill holds it: it only turns, and not far. */
-const HELD: FoeSpec = { ...HUSK, hp: 510, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.55, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5 }
+const HELD: FoeSpec = { ...HUSK, hp: 580, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.55, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5 }
 /** On its feet. */
 const LOOSE: FoeSpec = { ...HELD, speed: 3.3, turn: 1.9, size: 1.7, hold: 4.4, rest: 0.5, bound: 0, nose: 2.4 }
 const ANTLERS: Record<AttacksOf['stag'], FoeSpec> = {

@@ -113,11 +113,11 @@ What each line-up asks for, which its creatures have to keep true:
 - **the outriders** (way in, safer), **the herd** (first crowd) and **the stampede** (two ways, harder): chargers. Stand in front of something hard and step aside.
 - **the swarm**: never stand still, cut wide. **the shield wall**: whoever is behind the shields goes first. **the choir**: keeper beside heavies and chargers.
 - **a bit of all**: as many roles as that part can take. Keep it first, because the first of each part is the mixed one.
-- **the last fight**: two crowned at once in the third wave, one from the charger, heavy or shield each. They need to threaten in different ways, or two are only one with more health.
+- **the last fight**: the Iron Stag alone ([stag.md](stag.md)). It calls hounds or briarlings when it wants them.
 
 **Some code asks for a kind by name, so a new one is passed over without an error:** `cast` in `horde.ts` (only `acolyte` throws), who always drops health in `harm.ts` (`brute`), whom the bot goes for first in `bot.ts`, `ELITE_KINDS` in `tools/pace.mjs`, and the lists of big ones and crowd in `test/layouts.test.ts`. Better to ask for the role there than to add names.
 
-**How hard it is now** (`pnpm survive 48 works`, the share who beat the whole zone): careful bots 19% in Leather at 3, 69% in Leather at 4, 85% in Hound at 1 and 94% at 2, and mashers 0, 4, 25 and 94%. The aim is about half in Leather at 4 and three quarters in Hound at 1, so there is room for the new creatures to be a little harder. Measure again before touching the numbers in `regions.ts`.
+**How hard it is now** (`pnpm survive 48 works`, the share who beat the whole zone, when it still ended with two crowned enemies. Now it counts who comes as far as the stag: 54% of careful bots in Leather at 4 and 96% in Hound at 1, from 24 dives): careful bots 19% in Leather at 3, 69% in Leather at 4, 85% in Hound at 1 and 94% at 2, and mashers 0, 4, 25 and 94%. The aim is about half in Leather at 4 and three quarters in Hound at 1, so there is room for the new creatures to be a little harder. Measure again before touching the numbers in `regions.ts`.
 
 ### The pack hunter
 
@@ -138,7 +138,7 @@ It is built and plays, on the branch **`proto/works-stalker`**: the model, numbe
 - **Its rows wither when it dies**, so reaching it is the way to win ground back. That should be worked out from the sower being alive, not kept as a flag.
 - `run.rows` would have one owner, a file of its own on the pattern of `shocks.ts`, which hurts through `hurtHero`. It is new in `Run`, so `wire.ts` has to carry it, and it must be drawn from a fixed pool.
 - Bots have to step out of a row and keep off it, or `survive` measures only how blind they are.
-- To start from: health 5, stands 7 m off, warns for 1 second, no more than 2 in a wave. Rows must never close the only dry way through a camp, nor lie under both crowned ones at once, or there is nowhere left to fight.
+- To start from: health 5, stands 7 m off, warns for 1 second, no more than 2 in a wave. Rows must never close the only dry way through a camp, or there is nowhere left to fight.
 
 ## The dungeon
 

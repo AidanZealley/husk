@@ -43,6 +43,15 @@ Problem class: progression gates. Pattern: **a table of content, and everything 
 
 The middling column is from a check with slightly weaker blows. A bot that only strikes never wins.
 
+The Iron Stag asks for Hound in the same way, through `WEIGHTY` and the health of `HELD`. `pnpm pace boss quick works`, 64 fights each, with Leather at 4 owned beside the Hound:
+
+| Owned | Careful bot wins | For Aidan |
+| --- | --- | --- |
+| Hound at 1 | 6% | 2:48 |
+| At 3 | 64% | 1:44 |
+
+A bot that only strikes never wins in Hound at 3, and one time in sixteen at 4.
+
 `readyFor` in `src/profile/ready.ts` puts that into words: how many of its blows fell you, and what to do next. The gate at the camp, the bag and a sign before the boss's hall all say it, and all ask that one function. Whoever is not ready can still go in. Beside the sign, and in the pause menu, is **Go home**, which ends the dive with everything found on it. Without that, a dive that is only for gathering would have no end but a fall.
 
 ### State

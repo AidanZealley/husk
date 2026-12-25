@@ -28,6 +28,12 @@ The Doorkeeper asks **when** to strike. The stag asks **where**.
 
 **The end.** Its heart slows and stops, its eyes go out, it lies down and stays there, and flowers open on it. Whoever it called goes with it.
 
+## Trying it
+
+- `/?region=works&boss` starts every dive in the middle of its hall, in Hound at 3, and saves nothing. `/?region=works&boss=2` has it tear itself out at once. Add `&everything=5` for other gear.
+- `pnpm pace boss quick works` has bots fight it, `pnpm doorkeeper <folder> works` films a fight, and `sheet`, `moves`, `framing` and `pick` take `works` too. `test/stag.test.ts` holds what must always be true.
+- It has no sounds of its own yet. `table.ts` in `layered/` borrows the nearest.
+
 ## State model
 
 Problem class: a second boss. Pattern: the same **state machine and tables of data** as the Doorkeeper. What differs from boss to boss is one row of `BOSSES` in `foes.ts`, its rows of `ATTACKS`, and its rows of `MOVES` in `boss.ts`. The simulation never asks which boss it is.
@@ -47,3 +53,11 @@ What must always hold, besides the Doorkeeper's list:
 2. The way out opens only when it and everyone it called are gone, because they are one group, and they go when it does.
 3. A lost fight takes back whoever it called as well.
 4. Only while it rears, or hangs in a wall, does its heart count.
+
+## How it is drawn
+
+`src/render/boss/stag.ts` has its joints, its key poses and one track of poses for each attack, with the times of `ANTLERS`. `drift` says when they part. `BossView` plays them, and asks its `Look` for all that is its own: how it sleeps and wakes, how it gallops, how it hangs in a wall, how far its head follows a hero, and that it stays where it fell.
+
+Its heart keeps the time of the heart under the Works (`kit/heart.ts`), slow while the hill holds it and fast once it is loose. How big and bright it is and when it is heard are read from the same blows. As it dies its last blows are written out in the look (`heart`), further and further apart.
+
+The roots along its lines come out of `growth.ts`, as a root bear's do, worked out from how long ago its blow landed.

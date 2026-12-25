@@ -1,7 +1,7 @@
 // Whether the zone can be won by mashing. Usage: pnpm survive [dives] [new] [drawn] [works] [gear ...] [dial=0..10] [slider=value ...]
 // Bots play it up to the boss, a zone from a seed each time, or the one drawn by hand with `drawn`: `mash` walks at whoever is nearest and only ever attacks, and `careful` dodges nine warnings in ten.
 // Each plays in nothing, and in the whole set, sword and gun of the Crypt at temper 1 and at 3. A masher should rarely live in the first, and a careful one should mostly. `new` plays only the first.
-// `works` plays the second region instead, its last fight as well, in what its players might own (`wearing.mjs`): Leather tempered, and Hound coming together. Name others, such as `leather3 hound2`, to play only those.
+// `works` plays the second region instead as far as its boss, in what its players might own (`wearing.mjs`): Leather tempered, and Hound coming together. Name others, such as `leather3 hound2`, to play only those.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { lastOf } from '../src/sim/area.ts'
