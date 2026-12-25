@@ -9,7 +9,8 @@
 //   hp, lp nothing below, nothing above, in hertz   cut    [hertz, dB, width] turns one region up or down
 //   drive  how hard it is pushed, which thickens    ms     later than the instant by this much
 //   voice  keeps the whole of a sound that swells, from where it can first be heard
-//   grow   how loud it is at its start beside its end, for what builds up to something
+//   (a whole sound with loop: seconds goes round, and that long of its end is laid under its start)
+//   grow   how loud it is at its start beside its end, for what builds up to something. bend above 1 keeps most of that for the end
 // The file 'tone' is a plain note like the ones finds have always had: hz is its pitch, and a pair glides.
 import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -69,7 +70,7 @@ function swell(x) {
 }
 /** A layer, cut so that it starts where its blow does. */
 function layer([f, o = {}], crest) {
-  const { rate = 1, from = 0, len = 9, fade = 0.08, hp, lp, cut, drive, db = 0, ms = 0, soft, voice, grow = 1 } = o
+  const { rate = 1, from = 0, len = 9, fade = 0.08, hp, lp, cut, drive, db = 0, ms = 0, soft, voice, grow = 1, bend = 1 } = o
   const [slow, fast] = [rate].flat().length > 1 ? rate : [rate, rate]
   if (f === 'tone') { const x = tone(o); return { at: Math.round((ms / 1000) * R), x: x.map((v) => v * 10 ** (db / 20)) } }
   const s = load(f)
@@ -99,17 +100,28 @@ function layer([f, o = {}], crest) {
   // Wind has no edge, so what is heard of it rises all the way to its loudest moment.
   const rise = soft ? Math.max(400, Math.min(peak, crest * R) * 0.8) : voice ? 400 : 30
   const begin = Math.max(0, -lead)
-  return { at: lead + Math.round((ms / 1000) * R), x: x.map((v, i) => v * g * (grow + ((1 - grow) * i) / n) * Math.min(1, Math.max(0, i + 1 - begin) / rise, (n - i) / end)) }
+  return { at: lead + Math.round((ms / 1000) * R), x: x.map((v, i) => v * g * (grow + (1 - grow) * (i / n) ** bend) * Math.min(1, Math.max(0, i + 1 - begin) / rise, (n - i) / end)) }
 }
 /** Layers together, pushed into each other a little and made as loud as every other take. */
-function take(layers, { len = 9, drive = 1.4, crest }) {
+function take(layers, { len = 9, drive = 1.4, crest, loop }) {
   const parts = layers.map((l) => layer(l, crest))
   const n = Math.min(Math.round(len * R), Math.max(...parts.map(({ at, x }) => at + x.length)))
   let y = new Float32Array(n)
   for (const { at, x } of parts) for (let i = Math.max(0, -at); i < x.length && at + i < n; i++) y[at + i] += x[i]
   y = filter(y, 'hp', 40)
   const [p] = top(y)
-  y = y.map((v, i) => (Math.tanh((v / p) * drive) / Math.tanh(drive)) * Math.min(1, (n - i) / (0.05 * R)))
+  y = y.map((v, i) => (Math.tanh((v / p) * drive) / Math.tanh(drive)) * (loop ? 1 : Math.min(1, (n - i) / (0.05 * R))))
+  if (loop) {
+    // Notes that ring together beat, and something held should not seem to come and go. What is left of it is a breath.
+    const w = Math.round(0.06 * R), sums = new Float64Array(n + 1)
+    for (let i = 0; i < n; i++) sums[i + 1] = sums[i] + y[i] ** 2
+    y = y.map((v, i) => { const [a, b] = [Math.max(0, i - w), Math.min(n, i + w)]; return v * ((sums[b] - sums[a]) / (b - a) + 1e-9) ** -0.42 })
+    // Its end fades out under its start, so going round is never heard. It is as long as makes the two move together, or a note would sag there.
+    const over = Math.round(loop * R)
+    let body = 0, best = -Infinity
+    for (let b = n - over - 400; b <= n - over; b++) { let c = 0; for (let i = 0; i < over; i += 7) c += y[i] * y[b + i]; if (c > best) { best = c; body = b } }
+    y = Float32Array.from({ length: body }, (_, i) => (i < over ? (y[i] * i + y[body + i] * (over - i)) / over : y[i]))
+  }
   const gain = 10 ** ((-16 - punch(y)) / 20)
   const [q] = top(y)
   return y.map((v) => v * Math.min(gain, 0.95 / q))
@@ -170,7 +182,11 @@ for (const [id, { takes: list, echo: place, ...rest }] of Object.entries(RECIPES
     if (x.some(Number.isNaN)) throw new Error(`${id} ${i + 1} came out broken`)
     takes[id].push([end / R, x.length / R, ...(rest.crest ? [swell(x) / R] : [])].map((v) => Math.round(v * 1e5) / 1e5))
     // Room between them, because an mp3 smears a little to either side.
-    parts.push(x, new Float32Array(Math.round(0.05 * R)))
+    // What goes round has a little of its end before it and of its start after it, so that the smear is of itself.
+    const gap = Math.round(0.05 * R)
+    if (rest.loop) parts.at(-1).set(x.subarray(-gap))
+    parts.push(x, new Float32Array(gap))
+    if (rest.loop) parts.at(-1).set(x.subarray(0, gap))
     end += x.length + Math.round(0.05 * R)
     if (folder) { await mkdir(folder, { recursive: true }); execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(R), '-ac', '1', '-i', '-', join(folder, `${id}-${i + 1}.wav`)], { input: Buffer.from(x.buffer) }) }
   }

@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 December 2026. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 and 25 December 2026. Those in `clips3` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -23,6 +23,16 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `clips2/mildwind` | [Mild Wind Background Noise](https://opengameart.org/content/mild-wind-background-noise) | Bashar3A |
 | `clips2/fire` | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev |
 | `clips2/dungeon` | [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone |
+| `clips3/202004` | [singing bowl sing](https://freesound.org/people/ryancacophony/sounds/202004/) | ryancacophony |
+| `clips3/333063` | [BowedCymbal_2](https://freesound.org/people/ceich93/sounds/333063/) | ceich93 |
+| `clips3/256251` | [Wine Glass Sustained Note F#6](https://freesound.org/people/spectral9/sounds/256251/) | spectral9 |
+| `clips3/338730` | [Wine glass hum](https://freesound.org/people/omnomducks/sounds/338730/) | omnomducks |
+| `clips3/511458` | [Wine glass rubbing](https://freesound.org/people/cribbler/sounds/511458/) | cribbler |
+| `clips3/493558` | [steam_safety_valve](https://freesound.org/people/Engineer_815/sounds/493558/) | Engineer_815 |
+| `clips3/383370` | [PressureCooker_Variations](https://freesound.org/people/eduardogon/sounds/383370/) | eduardogon |
+| `clips3/457294` | [Air (or steam) pressure release](https://freesound.org/people/brunoboselli/sounds/457294/) | brunoboselli |
+| `clips3/524312` | [Rock destroy](https://freesound.org/people/Bertsz/sounds/524312/) | Bertsz |
+| `clips3/884959` | [STONE BREAKING](https://freesound.org/people/jsabcyan/sounds/884959/) | jsabcyan |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |
