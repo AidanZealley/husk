@@ -1,7 +1,7 @@
 // Runs in the page, for doorkeeper.mjs. A bot fights the Doorkeeper through the game's own simulation and stage, in the hall before the way down.
 import * as THREE from 'three'
 import { classesOf } from '../src/render/arms'
-import { Figure, LOOKS } from '../src/render/boss'
+import { Figure, LOOKS, SHOWN } from '../src/render/boss'
 import { playTrack } from '../src/render/boss/figure'
 import { drift } from '../src/render/boss/view'
 import { outfit } from '../src/render/gear'
@@ -14,6 +14,7 @@ import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter } from '../src/sim/dive'
 import { ATTACKS, isBoss, middleOf } from '../src/sim/foes'
 import { asleep } from '../src/sim/horde'
+import { MOVES } from '../src/sim/boss'
 import { makePartner } from '../src/sim/partner'
 import { join, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
@@ -21,6 +22,7 @@ import { defaultTune, together } from '../src/sim/tune'
 import { Film } from './mp4.js'
 
 const HEADS = 6.24
+const STAGE_TWO = MOVES[2].flatMap(({ does }) => does)
 const DRESS = outfit('hound')
 const FRIEND = outfit('warden')
 const BONE = '#ffe3ad'
@@ -218,9 +220,10 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
     const { boss } = f
     if (boss) {
       const { action } = boss
-      if (action.kind === 'move') watch = null
-      else if (action.attack && !cells[action.attack]) {
-        if (action.kind === 'windup' && !watch) watch = { shots: [] }
+      // One in the middle of a chain goes straight on to the next, and has no opening to show.
+      if (watch && action.attack !== watch.attack) { if (watch.shots.length > 2) cells[watch.attack] ??= watch.shots; watch = null }
+      if (action.attack && !cells[action.attack]) {
+        if (action.kind === 'windup' && !watch) watch = { attack: action.attack, shots: [] }
         const next = watch && PHASES[watch.shots.length]
         if (next?.[1](action, ATTACKS[action.attack].windup * f.tune.warning) && watch.shots.push(crop(f, between(boss, middleOf(boss)))) === PHASES.length) cells[action.attack] = watch.shots
       }
@@ -253,6 +256,43 @@ function layout(cells, extra) {
     g.fillText(text, x + 8, y + 24)
     g.drawImage(c, x, y + line)
   }))
+  return canvas.toDataURL()
+}
+
+/** Every attack of the look the game draws, frame by frame from its warning to its end, without pixels. */
+window.moves = (ids, W, H, frames) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: W * frames, height: H * ids.length })
+  const g = canvas.getContext('2d')
+  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  renderer.setSize(W, H)
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color('#2a3442')
+  const key = new THREE.DirectionalLight(0xffffff, 2.3)
+  key.position.set(3, 5, 4)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb3caff, 1.6), key, new THREE.GridHelper(20, 20, '#667', '#445'))
+  const tall = 9.5
+  const camera = new THREE.OrthographicCamera((-tall * W) / H / 2, (tall * W) / H / 2, tall / 2, -tall / 2, 0.1, 60)
+  const boss = new Figure(SHOWN).addTo(scene)
+  g.font = '15px sans-serif'; g.fillStyle = BONE
+  ids.forEach((id, row) => {
+    const { windup, strike } = ATTACKS[id]
+    const track = SHOWN.attacks[id]
+    const end = track.at(-1)[0]
+    // Mostly the warning and the blow, and less of what comes after.
+    const times = Array.from({ length: frames }, (_, i) => { const k = i / (frames - 1); return k < 0.7 ? (k / 0.7) * (windup + strike) : windup + strike + ((k - 0.7) / 0.3) * (end - windup - strike) })
+    times.forEach((t, i) => {
+      playTrack(track, t, boss.now)
+      boss.now.broken = STAGE_TWO.includes(id) || (id === 'shatter' && t >= windup) ? 1 : 0
+      boss.place(0, 0, 0.5)
+      camera.position.copy(R).multiplyScalar(0).addScaledVector(U, 1.6).add(new THREE.Vector3(0.58, 0.57, 0.58).multiplyScalar(25))
+      camera.lookAt(U.x * 1.6, U.y * 1.6, U.z * 1.6)
+      camera.updateProjectionMatrix()
+      renderer.render(scene, camera)
+      g.drawImage(renderer.domElement, i * W, row * H)
+      g.fillText(`${id} ${t.toFixed(2)}${t >= windup && t <= windup + strike ? ' HURTS' : ''}`, i * W + 6, row * H + 18)
+    })
+  })
+  renderer.dispose()
   return canvas.toDataURL()
 }
 

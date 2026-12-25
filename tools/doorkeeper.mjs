@@ -4,6 +4,7 @@
 //        pnpm doorkeeper <folder> pick                           how long a few fights take and how often they hurt, to choose a seed by
 //        pnpm doorkeeper <folder> framing [pair] [was]           how well the view holds the boss and the hero through four fights. `was` is without framing
 //        pnpm doorkeeper <folder> compare [seed=4]                boss-framing.png, the same moments without framing and with it
+//        pnpm doorkeeper <folder> moves [stomp,quake]            every attack frame by frame, close up and without pixels, to judge a pose by in seconds
 //        pnpm doorkeeper <folder> looks                          the three looks beside each other, close up
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -28,6 +29,9 @@ await page.addScriptTag({ content: output[0].code })
 const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
 if (words[0] === 'looks') {
   await save('doorkeeper-looks.png', await page.evaluate(() => looks(['A', 'B', 'C'], 664, 640, [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }])))
+} else if (words[0] === 'moves') {
+  const all = ['knock', 'charge', 'wedge', 'stomp', 'sweep', 'shatter', 'stamp', 'cleave', 'backhand', 'quake', 'gore']
+  await save('doorkeeper-moves.png', await page.evaluate((ids) => moves(ids, 220, 220, 9), words[1] ? words[1].split(',') : all))
 } else if (words[0] === 'framing') {
   for (const seed of [1, 2, 3, 4]) {
     const { reach, ...r } = await page.evaluate((how) => framing(how), { ...how, seed })

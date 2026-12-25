@@ -40,6 +40,8 @@ const C = new THREE.Color()
 
 /** From the middle of a boss to where a blow meets it. */
 const SKIN = 1.1
+/** How far ahead of a boss what comes down on the floor lands, and how big a show it is. Whatever falls ahead of it lands where it hurts. */
+const LANDS: Partial<Record<AttackId, [ahead: number, size: number]>> = { knock: [1.9, 1], wedge: [4.4, 0.8], stomp: [0.8, 0.6], stamp: [0.8, 0.7], shatter: [2.4, 1] }
 /** Bright dust, for the marks a boss leaves. It must never be near the red of a warning. */
 const BONE = '#ffe3ad'
 
@@ -230,7 +232,8 @@ export class Stage {
       this.jolt(0.045)
     } else if (m.type === 'land') {
       this.burst(m.x, 0.12, m.z, 6 * this.room(), dust, 2.4, m.dx * 0.1, m.dz * 0.1, 0.17)
-    } else this.blast(m.x, m.z, 4, m.dx, m.dz)
+    } else if (m.type === 'seethe') this.burst(m.x, 2.6, m.z, 1, SHOWN.colors.glow, 1.6, 0, 0, 0.09)
+    else this.blast(m.x, m.z, 4, m.dx, m.dz)
   }
 
   /** Something bursting open. `size` is how far it reaches. */
@@ -348,6 +351,11 @@ export class Stage {
         this.next(this.scars, e.x, 0.12, e.z, 3, foe.glow, Math.random() * 6)
         this.jolt(0.32)
       } else if (e.type === 'strike' && e.attack) this.pound(e, e.attack)
+      else if (e.type === 'shock') {
+        const { reach } = ATTACKS[e.attack]
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; this.burst(e.x + Math.sin(a) * reach, 0.15, e.z + Math.cos(a) * reach, 2, this.world.dust, 4, Math.sin(a), Math.cos(a), 0.18) }
+        this.jolt(0.16)
+      }
       else if (e.type === 'strike' && e.foe === 'choir') {
         this.ring(e.x, e.z, 3.2, foe.glow)
         this.burst(e.x, 1.4, e.z, 18, foe.glow, 6)
@@ -409,21 +417,35 @@ export class Stage {
 
   /** A boss's blow meets the floor. */
   private pound({ x, z, facing = 0 }: Vec & { facing?: number }, attack: AttackId) {
-    if (attack === 'charge') return
     const { dust } = this.world
-    const [s, c] = [Math.sin(facing), Math.cos(facing)]
     const { glow } = SHOWN.colors
-    const [ahead, size] = attack === 'knock' ? [1.9, 1] : [4.4, 0.8]
+    const [s, c] = [Math.sin(facing), Math.cos(facing)]
+    const spec = ATTACKS[attack]
+    // Everything it swings throws up dust along the way, as far as it reaches.
+    if (spec.arc < Math.PI) {
+      if (spec.warn === 'zone') for (let i = -3; i <= 3; i++) { const a = facing + (i / 3) * spec.arc; this.burst(x + Math.sin(a) * spec.reach * 0.8, 0.2, z + Math.cos(a) * spec.reach * 0.8, 4, dust, 3.6, Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.2) }
+      this.jolt(0.2)
+      return
+    }
+    const [ahead, size] = LANDS[attack] ?? [spec.ahead, 0.8]
     const [px, pz] = [x + s * ahead, z + c * ahead]
     this.next(this.scars, px, 0.12, pz, 3.6 * size, glow, 1)
     this.burst(px, 0.2, pz, 40 * size, dust, 7, 0, 0, 0.26)
     this.burst(px, 0.2, pz, 16 * size, BONE, 6, 0, 0, 0.12)
     this.light(px, pz, BONE, 50 * size)
     this.jolt(0.62 * size)
-    if (attack === 'wedge') { this.ring(px, pz, 2.4, BONE); return }
+    if (spec.ahead) { this.ring(px, pz, 2.4, BONE); return }
     // As far as it hurts, and no further.
-    this.ring(x, z, ATTACKS.knock.reach * 1.1, BONE)
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; this.burst(x + Math.sin(a) * 4, 0.15, z + Math.cos(a) * 4, 4, dust, 3.4, Math.sin(a), Math.cos(a), 0.22) }
+    this.ring(x, z, spec.reach * 1.1, BONE)
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, r = spec.reach * 0.87; this.burst(x + Math.sin(a) * r, 0.15, z + Math.cos(a) * r, 4 * size, dust, 3.4, Math.sin(a), Math.cos(a), 0.22) }
+    if (attack !== 'shatter') return
+    // The door comes apart: old wood and bronze over everything, and what the roof had left to drop.
+    this.burst(px, 1.4, pz, 46, SHOWN.colors.glass ?? BONE, 9, 0, 0, 0.42)
+    this.burst(px, 1.2, pz, 22, BONE, 8, 0, 0, 0.24)
+    for (const r of [7.5, 4.6]) this.ring(px, pz, r, glow)
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 2.5 + (i % 5) * 1.7; this.burst(x + Math.sin(a) * r, 3.4 + (i % 3), z + Math.cos(a) * r, 3, dust, 0.6, 0, 0, 0.24) }
+    this.light(px, pz, glow, 110)
+    this.jolt(1.1)
   }
 
   /** The player's hero has something that reached the last temper. `then` is called as the light comes, which is a moment after. */

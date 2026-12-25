@@ -38,17 +38,17 @@ export class Lamps {
     this.fires = { great: fires.filter((f) => f.great), small: fires.filter((f) => !f.great) }
   }
 
-  /** `also` is a small fire that comes and goes with the run. */
-  follow(focus: Vec, heroes: readonly Vec[], time: number, also: Fire[]) {
-    this.share(this.great, this.fires.great, focus, FAR + 8, time)
-    this.share(this.small, [...this.fires.small, ...also], focus, FAR, time)
+  /** `also` is a small fire that comes and goes with the run, and `gust` how far they are all blown down, from 0 to 1. */
+  follow(focus: Vec, heroes: readonly Vec[], time: number, also: Fire[], gust = 0) {
+    this.share(this.great, this.fires.great, focus, FAR + 8, time, 1 - gust * 0.85)
+    this.share(this.small, [...this.fires.small, ...also], focus, FAR, time, 1 - gust * 0.85)
     // Whoever the view is with. When two are as near as each other, it does not matter which.
     const hero = heroes.reduce((a, b) => (dist(b, focus) < dist(a, focus) ? b : a))
     this.carried.position.set(hero.x + 0.5, 2.6, hero.z + 0.5)
     this.carried.intensity = 8
   }
 
-  private share(lamps: THREE.PointLight[], fires: Fire[], focus: Vec, far: number, time: number) {
+  private share(lamps: THREE.PointLight[], fires: Fire[], focus: Vec, far: number, time: number, bright: number) {
     const near: { f: Fire; i: number; d: number }[] = []
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i]
@@ -65,7 +65,7 @@ export class Lamps {
       // Out in front of the flame, so the stone it stands on is not burnt white.
       l.position.set(f.x + f.size * 0.7, f.y + f.size * 1.3, f.z + f.size * 0.7)
       l.color.set(f.color)
-      l.intensity = f.power * THREE.MathUtils.smoothstep(next - d, 0, 3) * (0.88 + 0.1 * Math.sin(time * 9 + i * 3) + 0.08 * Math.sin(time * 23 + i))
+      l.intensity = bright * f.power * THREE.MathUtils.smoothstep(next - d, 0, 3) * (0.88 + 0.1 * Math.sin(time * 9 + i * 3) + 0.08 * Math.sin(time * 23 + i))
     })
   }
 }

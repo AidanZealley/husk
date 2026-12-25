@@ -20,6 +20,8 @@ export const STILL = {
   haft: 0,
   /** How far the right hand is on it too. */
   grip: 0,
+  /** 1 once what it carried is broken and it fights with what is left. `view.ts` alone sets this, from the stage, so no pose has to say it. */
+  broken: 0,
 }
 export type Stance = typeof STILL
 const KEYS = Object.keys(STILL) as (keyof Stance)[]
@@ -51,11 +53,13 @@ export type Look<N extends string = string> = {
   /** Puts the joints where a pose says. */
   solve(p: Stance, j: Joints<N>): void
   rest: Stance
+  /** How it stands in its second stage. */
+  rage?: Stance
   /** Ground covered by one full cycle of steps. */
   stride: number
   walk(p: Stance, w: Walk): void
-  /** The three attacks, in seconds from the start of each. */
-  attacks: Record<AttackId, Beat[]>
+  /** The attacks it has poses for, in seconds from the start of each. Without one it only stands. */
+  attacks: Partial<Record<AttackId, Beat[]>>
   /** How it goes down, in seconds from the last blow. */
   fall: Beat[]
 }

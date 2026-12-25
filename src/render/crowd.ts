@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { FOES, laneOf, middleOf, specOf } from '../sim/foes'
+import { ATTACKS, FOES, laneOf, middleOf, specOf } from '../sim/foes'
+import { BAND, rolls } from '../sim/shocks'
 import { asleep } from '../sim/horde'
 import type { Blow, CommonKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
@@ -23,8 +24,8 @@ const KINDS = Object.keys(FOES) as CommonKind[]
 const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
 
-/** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
-export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed'; x: number; z: number; dx: number; dz: number }
+/** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss `seethe`s all through its second stage, is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
+export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed' | 'seethe'; x: number; z: number; dx: number; dz: number }
 /** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, `smith` is the hammer on the anvil, and gear is `forged` when it is made better. */
 export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
 
@@ -68,6 +69,7 @@ export class Crowd {
   private corpses: Corpse[] = []
   private zones: THREE.InstancedMesh
   private lanes: THREE.InstancedMesh
+  private shocks: THREE.InstancedMesh
   private beams: THREE.InstancedMesh
   private crowns: THREE.InstancedMesh
   private bars: THREE.InstancedMesh
@@ -120,6 +122,12 @@ export class Crowd {
         gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(along<p?.66:.22)+(arrow?.2:0.)); return; }
       if(x>.9-.55*p) discard;
       gl_FragColor=vec4(col*1.5, vUv.y*(.25+.6*p)*step(.35,fract((1.-vUv.y)*9.-uTime*3.)));`)
+    // A shockwave: a band with a hard bright front and gaps in it. Its size is where the front has come to.
+    this.shocks = warnings(new THREE.CircleGeometry(1, 72), `float r=length(vP.xz), a=atan(vP.x,vP.z), every=6.28318/vI.y;
+      float off=abs(mod(a+every*.5,every)-every*.5)-vI.z; if(r<vI.x||off<0.) discard;
+      float k=(r-vI.x)/(1.-vI.x), px=1.5*fwidth(r)/(1.-vI.x); bool rim=k>.78||k<px||off*r<.018;
+      gl_FragColor=vec4(col*(k>.78?2.3:rim?1.7:1.2), rim?1.:.5+.3*k);`)
+    this.shocks.renderOrder = 1
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
       const mesh = new THREE.InstancedMesh(g, m, n)
       mesh.frustumCulled = false
@@ -154,6 +162,7 @@ export class Crowd {
     }
     this.warn(this.zones, M, 0.5, 0, Math.PI)
     this.warn(this.lanes, M, 0.5, 0, 0)
+    this.warn(this.shocks, M, 0.5, 3, 0.4)
     this.beams.setMatrixAt(this.beams.count++, M)
     this.crowns.setMatrixAt(this.crowns.count++, M)
     this.bars.setMatrixAt(this.bars.count++, M)
@@ -190,6 +199,10 @@ export class Crowd {
       this.bodies.clear()
       this.dying = []
       this.corpses = []
+    }
+    for (const s of run.shocks) if (rolls(s)) {
+      const { gaps, gap } = ATTACKS[s.attack].shock!
+      this.warn(this.shocks, M.compose(V.set(s.x, 0.15, s.z), Q.setFromAxisAngle(UP, s.turned), S.set(s.r, 1, s.r)), Math.max(s.from, s.r - BAND) / s.r, gaps, gap)
     }
     const alive = new Set<number>()
     for (const f of run.foes) {
@@ -396,13 +409,13 @@ export class Crowd {
   }
 
   private clear() {
-    this.zones.count = this.lanes.count = this.beams.count = this.crowns.count = this.bars.count = 0
+    this.zones.count = this.lanes.count = this.shocks.count = this.beams.count = this.crowns.count = this.bars.count = 0
     for (const k of KINDS) this.puppets[k].clear()
   }
 
   private flush() {
     for (const k of KINDS) this.puppets[k].flush()
-    for (const mesh of [this.zones, this.lanes]) {
+    for (const mesh of [this.zones, this.lanes, this.shocks]) {
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = mesh.visible
     }

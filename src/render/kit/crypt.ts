@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { type Area, isOpen, type Plan } from '../../sim/area'
 import { isCamp } from '../../sim/camp'
 import { candles } from '../foes/dress'
+import { gustOf } from '../boss/view'
 import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
 import { additive, NOISE, shared, toon } from '../materials'
@@ -213,7 +214,7 @@ export const crypt: World = {
           const way = run.area.pit
           pit.draw(run, !!way && fog.shows(way))
           const light = way && lightOf(run)
-          lamps.follow(focus, run.heroes, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [])
+          lamps.follow(focus, run.heroes, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [], gustOf(run))
           // Whole steps, so the edges of shadows do not crawl.
           moon.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           moon.position.copy(MOONSHINE).add(moon.target.position)
