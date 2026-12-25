@@ -1,6 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
-  'The Overgrown Works have animals of their own. Briarlings lash a long thin whip, so step aside and not back. Hounds circle you in a pack and leap at a turned back. A stack boar that misses comes round for one more run. A root bear rears up and slams, and roots roll out from it: dash through them or stand in a gap.',
+  'The Overgrown Works have animals of their own. Briarlings lash a long thin whip, so step aside and not back. Hounds circle you in a pack and leap at a turned back. A stack boar that misses comes round for one more run. A root bear rears up and slams, and roots roll out from it: dash through them or stand in a gap. A boiler tortoise is safe in its shell until it bites, so get to its head while that is out, or turn it over with a heavy blow.',
   'The Overgrown Works look like themselves now: machines a forest has swallowed, with sun through the leaves, roots over the walls and something great to find in every part. Water is always bog. Your camp moves in under the trees once they are open.',
   'Health you pick up now makes up for the same number of hits whatever you wear, so good armour no longer makes standing in a crowd free.',
   'Beat the Doorkeeper and the Overgrown Works open: wide country, with standing stones to fight around and bog that slows whoever walks in it, you as well as them. A dash goes over it, and whatever charges into it is stuck. Hound is found there, and two crowned enemies stand together at its end.',

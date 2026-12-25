@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { arena as hall } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { FOES, laneOf, PLAYS, specOf, threatens } from '../src/sim/foes.ts'
+import { hurtFoe } from '../src/sim/harm.ts'
 import { kindsIn, playerIn, REGIONS } from '../src/sim/regions.ts'
 import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
@@ -172,4 +173,20 @@ test('a bear\'s roots leave time to dash again after dashing out of its slam, an
   run.foes = run.foes.filter((o) => o !== f)
   play(run, 0.1)
   assert.deepEqual(run.shocks, [])
+})
+
+test('a tortoise is covered all round until it bites, then only its head is open, and a heavy blow turns it over', () => {
+  /** What a blow does that comes from this way round it, measured from where it faces. */
+  const struck = (action: Foe['action'], way: number, blow: 'cut' | 'slam' = 'cut') => {
+    const run = meet(foe('tortoise', 0, 9, { facing: 0, action }))
+    const [f] = run.foes
+    hurtFoe(run, f, { x: -Math.sin(way), z: -Math.cos(way) }, 1, 0, 0, blow, tune)
+    return { landed: f.hp < 1e6, now: f.action.kind }
+  }
+  for (const way of [0, 1.5, 3]) {
+    assert.ok(!struck({ kind: 'move', t: 0 }, way).landed && !struck({ kind: 'windup', t: 0.1 }, way).landed)
+    assert.equal(struck({ kind: 'move', t: 0 }, way, 'slam').now, 'daze')
+    assert.ok(struck({ kind: 'daze', t: 0, time: 1 }, way).landed)
+    assert.equal(struck({ kind: 'recover', t: 0.2 }, way).landed, way === 0)
+  }
 })

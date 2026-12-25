@@ -1,4 +1,4 @@
-import { canHit, guarding, heldBy, isBoss, isGreat, isLit, isWarded, specOf } from './foes.ts'
+import { canHit, covered, heldBy, isBoss, isGreat, isLit, isWarded, specOf } from './foes.ts'
 import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
 import { FIRST_REGION, REGIONS } from './regions.ts'
@@ -133,7 +133,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     else if (!isLit(f) && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
     return
   }
-  const shielded = guarding(f) && Math.abs(wrap(Math.atan2(-dir.x, -dir.z) - f.facing)) < spec.guard
+  const shielded = covered(f, wrap(Math.atan2(-dir.x, -dir.z) - f.facing))
   // What nothing can push, nothing can knock aside.
   if (shielded && !(spec.give && BREAKS_GUARD.includes(blow))) {
     f.vx += dir.x * push * 0.12

@@ -35,7 +35,7 @@ export const REGIONS: Record<RegionId, Region> = {
   works: {
     name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 2.2, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
     boss: null, after: 'crypt',
-    cast: ['briarling', 'hound', 'boar', 'bear'],
+    cast: ['briarling', 'hound', 'boar', 'bear', 'tortoise'],
   },
 }
 export const FIRST_REGION: RegionId = REGION_IDS[0]

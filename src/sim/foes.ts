@@ -37,6 +37,8 @@ export type FoeSpec = {
   give: number
   /** Half the angle its shield covers while raised. Zero for none. */
   guard: number
+  /** For one in a shell: half the angle its head leaves open while it is out, from its bite until it is back in. Its back stays covered. Zero for everyone else. */
+  bare: number
   /** Damage it does to its own side when it bursts. Zero if it does not. Whoever can burst has no health to lose: it is lit, or it is not. */
   blast: number
   /** How many others it can strengthen at once. */
@@ -61,7 +63,7 @@ export type FoeSpec = {
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
-  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
+  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
   throws: 0, chases: 0, stalks: 0, returns: null, shock: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
@@ -112,7 +114,8 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   bear: { ...ROLES.brute, size: 0.95, windup: 1.05, recover: 1.4, shock: { rings: 1, wait: 2.1, apart: 2.4, speed: 4.4, far: 7.6, gaps: 4, gap: 0.34, damage: 17 } },
   /** Whoever steps aside has only seen half of it. It is slower to gather itself after the second. */
   boar: { ...ROLES.ram, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
-  tortoise: { ...ROLES.bulwark, size: 0.75 },
+  /** Nothing gets through its shell but a heavy blow, which turns it over. It bites wide and hard at whoever stands in front of it, and then its head is out for a while. */
+  tortoise: { ...ROLES.bulwark, hp: 7, speed: 1.9, turn: 2.6, size: 0.75, damage: 22, range: 2.7, hold: 1.9, windup: 0.8, recover: 1.7, reach: 3.2, arc: 0.8, lunge: 0, guard: 4, bare: 1.15 },
   toad: { ...ROLES.bloat },
   doe: { ...ROLES.choir },
   /** Circles out of reach in a pack, so that one of them is always behind the hero, and hardly dares to leap at anyone who faces it. A leap runs into stone and mire like any charge. */
@@ -197,6 +200,13 @@ export const healthOf = (f: Kind, tune: Tune) => specOf(f).hp * (f.elite || isBo
 
 /** Whether its shield is up. A door is too big to get past until it is stuck. */
 export const guarding = (f: Foe) => specOf(f).guard > 0 && (isBoss(f) ? f.action.kind !== 'stuck' : f.action.kind === 'move' || f.action.kind === 'windup')
+
+/** Whether what comes from this way, measured from where it faces, lands on a shield or a shell. */
+export function covered(f: Foe, way: number) {
+  const { guard, bare } = specOf(f)
+  const out = bare > 0 && (f.action.kind === 'strike' || f.action.kind === 'recover')
+  return out ? Math.abs(way) > bare : guarding(f) && Math.abs(way) < guard
+}
 
 /** Whether blows and shots find anything to hit. */
 export const canHit = ({ action }: Foe) => action.kind !== 'rise' && action.kind !== 'dying'
