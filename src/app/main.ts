@@ -15,7 +15,7 @@ import { isEndless } from '../sim/area'
 import { beside, campWith, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
 import { areasOf, type DiveId } from '../sim/places'
-import { FIRST_REGION, type RegionId, REGIONS } from '../sim/regions'
+import { FIRST_REGION, REGION_IDS, type RegionId, REGIONS } from '../sim/regions'
 import { carry, type Hero, type Input, isOver, join, newRun, type Placed, type Run, type RunEvent, STEP } from '../sim/run'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
@@ -441,13 +441,14 @@ const panel: ReturnType<typeof invitation> = invitation({
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
 const query = new URLSearchParams(location.search)
 const showroom = LEVELS.find((level) => query.get('everything') === String(level))
-/** Straight to the boss, from `?boss`, in what it asks for. It is no way to earn anything, so it plays apart from the real save too. */
+/** Straight to the boss, from `?boss`, in what it asks for. `?boss&region=works` goes to that region's. It is no way to earn anything, so it plays apart from the real save too. */
 const bossFirst = query.has('boss')
+const lair = REGION_IDS.find((id) => query.get('region') === id) ?? FIRST_REGION
 /** And as good as straight to its second stage, from `?boss=2`. */
 const halfway = query.get('boss') === '2'
 /** One suit by itself, with the first sword and pistol, from `?practice=thorn`. */
 const practice = KNIGHTS.find((id) => query.get('practice') === id)
-const apart = practice ? having(piecesOf(practice), 1) : showroom ? everything(showroom) : bossFirst ? madeFor(FIRST_REGION) : null
+const apart = practice ? having(piecesOf(practice), 1) : showroom ? everything(showroom) : bossFirst ? { ...madeFor(lair), open: REGION_IDS.slice(0, REGION_IDS.indexOf(lair) + 1) } : null
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
 /** The dive in the save, before it is known whether it can go on. */
 let left: Route | null = null

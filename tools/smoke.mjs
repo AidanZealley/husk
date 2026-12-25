@@ -569,23 +569,27 @@ async function partner() {
 
 /** Straight to the boss, from its address to the way out. */
 async function boss() {
+  await lord('?boss', { kind: 'doorkeeper', name: 'The Doorkeeper', breaks: 'shatter', stages: [['knock', 'charge', 'wedge', 'stomp', 'sweep'], ['stamp', 'cleave', 'backhand', 'quake', 'gore']] })
+  await lord('?region=works&boss', { kind: 'stag', name: 'The Iron Stag', breaks: 'uproot', stages: [['rake', 'roots', 'sprouts', 'paw', 'call'], ['run', 'rear', 'toss', 'kick']] })
+}
+async function lord(address, { kind, name, breaks, stages }) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await context.newPage()
   page.setDefaultTimeout(PATIENCE)
   watch(page)
   const get = (f, a) => page.evaluate(f, a)
-  const shot = (name) => out && page.screenshot({ path: join(out, `boss-${name}.png`) })
-  await page.goto(`${url}?boss`)
+  const shot = (what) => out && page.screenshot({ path: join(out, `boss-${kind}-${what}.png`) })
+  await page.goto(`${url}${address}`)
   await page.waitForFunction('window.husk?.save()')
   ok('the title says what this address is for', /before its boss.*nothing is saved/.test(await page.textContent('#keeping')))
   await go(page, '[data-dive=delve]')
-  await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
+  await page.waitForFunction((kind) => husk.run().foes.some((f) => f.kind === kind), kind)
   await get(() => {
     const p = WebGL2RenderingContext.prototype, link = p.linkProgram
     window.links = 0
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
     const [h] = husk.run().heroes, f = husk.run().foes[0]
-    Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    Object.assign(h, { x: f.x + Math.sin(f.facing) * 5, z: f.z + Math.cos(f.facing) * 5, hp: 1e6 })
     // It wakes in the simulation, however few pictures there are.
     husk.advance(24)
   })
@@ -594,35 +598,35 @@ async function boss() {
   await page.waitForSelector('#elites .boss', { timeout: 60_000 })
   await page.waitForTimeout(500)
   await shot('awake')
-  ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === 'The Doorkeeper' && (await page.textContent('#banner')) === 'The Doorkeeper')
-  const seen = await get(async () => {
+  ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === name && (await page.textContent('#banner')) === name)
+  const seen = await get(async (kind) => {
     const { tune } = husk.settings
     husk.settings.tune = { ...tune, enemyDamage: 0 }
     await husk.dive('delve', 1)
     const seen = new Set()
     for (let i = 0; i < 3000 && husk.mode() === 'playing'; i++) {
-      const f = husk.run().foes.find((o) => o.kind === 'doorkeeper')
+      const f = husk.run().foes.find((o) => o.kind === kind)
       if (f) seen.add(f.action.attack ?? f.action.kind)
       husk.advance(24)
       await new Promise((done) => requestAnimationFrame(done))
     }
     husk.settings.tune = tune
     return [...seen]
-  })
-  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['shatter', 'dying'].every((s) => seen.includes(s)) && [['knock', 'charge', 'wedge', 'stomp', 'sweep'], ['stamp', 'cleave', 'backhand', 'quake', 'gore']].every((stage) => stage.filter((s) => seen.includes(s)).length > 2), seen.join())
+  }, kind)
+  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && [breaks, 'dying'].every((s) => seen.includes(s)) && stages.every((stage) => stage.filter((s) => seen.includes(s)).length >= stage.length - 2), seen.join())
   ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
-  await page.goto(`${url}?boss=2`)
+  await page.goto(`${url}${address}=2`)
   await page.waitForFunction('window.husk?.save()')
   await page.click('[data-dive=delve]')
-  await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
+  await page.waitForFunction((kind) => husk.run().foes.some((f) => f.kind === kind), kind)
   const first = await get(() => {
     const [h] = husk.run().heroes, f = husk.run().foes[0]
-    Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    Object.assign(h, { x: f.x + Math.sin(f.facing) * 5, z: f.z + Math.cos(f.facing) * 5, hp: 1e6 })
     const did = []
     for (let i = 0; i < 40 && f.stage === 1; i++) { husk.advance(24); if (f.action.attack && !did.includes(f.action.attack)) did.push(f.action.attack) }
     return `${did} ${f.stage} ${f.hp / f.full}`
   })
-  ok('its second stage has an address of its own, where it breaks its door at once', first === 'shatter 2 0.5', first)
+  ok('its second stage has an address of its own, where it breaks loose at once', first === `${breaks} 2 0.5`, first)
   await context.close()
 }
 

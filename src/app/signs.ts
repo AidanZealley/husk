@@ -1,7 +1,7 @@
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
 import { isItem, isMaterial, kindOf, say } from '../profile/items'
-import { isOpen } from '../sim/area'
+import { isOpen, lastOf } from '../sim/area'
 import { AIR } from '../sim/finds'
 import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
@@ -60,11 +60,11 @@ export class Signs {
     return `${name}\n${warningOf(ready)}\n${ready.next ? `${ready.next}.` : 'You are ready.'}`
   }
 
-  /** The same before a boss's hall, until the crowd in front of it wakes. Beside it is the way home, so that turning back is as easy as going on. */
+  /** The same before a boss's hall, until whoever is met there first wakes: the crowd in front of it, or the boss. Beside it is the way home, so that turning back is as easy as going on. */
   private ahead(run: Run, hero: Hero, region?: RegionId) {
     const { groups } = run.area
-    const crowd = groups.find((g) => g.after !== undefined)?.after
-    const near = region && crowd !== undefined && !run.fight && run.groups[crowd].kind === 'asleep' && dist(groups[crowd].at, hero) < AHEAD
+    const [first] = lastOf(run.area)
+    const near = region && first !== undefined && !run.fight && run.groups[first].kind === 'asleep' && dist(groups[first].at, hero) < AHEAD
     const ready = near ? this.ready(region) : null
     const sign = $('#ahead')
     sign.hidden = !ready

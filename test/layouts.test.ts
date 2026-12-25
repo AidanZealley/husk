@@ -100,7 +100,7 @@ test('camps that charge stand where there is most to run into', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 7, sums: { crypt: '7c0b3ab6bf71', works: '0a919d1bdfb2' } }
+const LAST = { edition: 8, sums: { crypt: '7c0b3ab6bf71', works: '36e7e022c3e0' } }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
   for (const region of REGION_IDS) {
     const all: Area[] = seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [zoneFrom(seed, region).zone, ...deepFrom(seed, 'high', region)])
