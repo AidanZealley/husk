@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 and 25 December 2026. Those in `clips3` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 and 25 December 2026. Those in `clips3` and `clips4` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -33,6 +33,31 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `clips3/457294` | [Air (or steam) pressure release](https://freesound.org/people/brunoboselli/sounds/457294/) | brunoboselli |
 | `clips3/524312` | [Rock destroy](https://freesound.org/people/Bertsz/sounds/524312/) | Bertsz |
 | `clips3/884959` | [STONE BREAKING](https://freesound.org/people/jsabcyan/sounds/884959/) | jsabcyan |
+| `clips4/125637` | [croak_001.wav](https://freesound.org/s/125637/) | tec_studio |
+| `clips4/170454` | [Angry Beast.wav](https://freesound.org/s/170454/) | husky70 |
+| `clips4/172411` | [Creaking Metal - Slow](https://freesound.org/s/172411/) | EagleStealthTeam |
+| `clips4/251938` | [frog.mp3](https://freesound.org/s/251938/) | BinaryMonkFlint |
+| `clips4/278203` | [Bear Trap](https://freesound.org/s/278203/) | ThePriest909 |
+| `clips4/330704` | [wild pig cartoon](https://freesound.org/s/330704/) | mr_marcello |
+| `clips4/372537` | [Dog Shih Tzu Growling 03.wav](https://freesound.org/s/372537/) | Glitchedtones |
+| `clips4/383449` | [Cutting Clipping Wire Copper](https://freesound.org/s/383449/) | deleted_user_7146007 |
+| `clips4/398487` | [Wasp Wings 2](https://freesound.org/s/398487/) | Wakerone |
+| `clips4/409170` | [branches creak2.wav](https://freesound.org/s/409170/) | alisss77 |
+| `clips4/414671` | [short pigeon wing flap](https://freesound.org/s/414671/) | zouzmusic |
+| `clips4/502531` | [Croak Sound Effect](https://freesound.org/s/502531/) | mdfrenchij |
+| `clips4/519503` | [FXSaSc Bee Wasp Passing on Field](https://freesound.org/s/519503/) | Profispiesser |
+| `clips4/538152` | [Game Rustle Leaves](https://freesound.org/s/538152/) | Fupicat |
+| `clips4/561364` | [Wing Flap Heavy (prototype).mp3](https://freesound.org/s/561364/) | GearArcanaNo37 |
+| `clips4/573771` | [screech_owl.wav](https://freesound.org/s/573771/) | mael46 |
+| `clips4/588466` | [creaky ratchet.aiff](https://freesound.org/s/588466/) | cartoonrob |
+| `clips4/615761` | [whip and crack sound](https://freesound.org/s/615761/) | JayRom01 |
+| `clips4/726921` | [Creaking02](https://freesound.org/s/726921/) | LudPos |
+| `clips4/763026` | [Bear Angry Growl](https://freesound.org/s/763026/) | celldroid |
+| `clips4/764900` | [VEGEMisc-Ext._Bush Rustle_JvZ_OwSFX](https://freesound.org/s/764900/) | Joshua_van_Zyl |
+| `clips4/829986` | [Low dog growl](https://freesound.org/s/829986/) | randbsoundbites |
+| `clips4/842313` | [Swine - Pig; Dinosaur-like Grunt](https://freesound.org/s/842313/) | TheKingOfGeeks360 |
+| `clips4/885624` | [WhipCrack](https://freesound.org/s/885624/) | mat_cook |
+| `clips4/95263` | [tree_creak_05.wav](https://freesound.org/s/95263/) | Department64 |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |

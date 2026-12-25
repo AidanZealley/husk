@@ -5,7 +5,7 @@ import { CUES, cuesOf } from '../src/app/combat/cues.ts'
 import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
 import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
-import { ATTACKS as BLOWN, FOES, soundsAs, specOf } from '../src/sim/foes.ts'
+import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
@@ -66,11 +66,11 @@ test('whatever is struck, with whatever, its layers are on the tape', () => {
   for (const hero of fighters) for (const foe of KINDS) for (const blow of BLOWS) {
     const [hit, block, broken] = (['hit', 'block', 'break'] as const).map((type) => layers({ ...at, type, foe, blow }, hero))
     assert.ok(hit!.includes(`hit-${MADE_OF[foe]}`), `${foe} is not heard being hit`)
-    assert.ok(block!.includes(foe === 'doorkeeper' ? 'gate' : 'shield') && !block!.some((id) => id.startsWith('hit')), 'a blocked blow never reaches the body')
+    assert.ok(block!.includes(foe === 'doorkeeper' ? 'gate' : foe === 'tortoise' ? 'shell' : 'shield') && !block!.some((id) => id.startsWith('hit')), 'a blocked blow never reaches the body')
     const kill = layers({ ...at, type: 'kill', foe, blow }, hero)
     // One that dies by exploding is heard to, and a boss bursts some time after the blow that felled it.
     if (foe === 'doorkeeper') assert.deepEqual(kill, ['kill-doorkeeper'])
-    else if (FOES[foe].blast) assert.deepEqual(kill, ['boom', 'gore'])
+    else if (FOES[foe].blast) assert.deepEqual(kill, foe === 'toad' ? ['kill-toad'] : ['boom', 'gore'])
     else assert.deepEqual(kill, [...hit!, `kill-${MADE_OF[foe]}`])
     for (const id of [...hit!, ...block!, ...broken!, ...(kill ?? [])]) assert.ok(id in MIXES, `nothing sounds like ${id}`)
   }
@@ -87,11 +87,9 @@ test('every weapon sounds its own way whether it misses or lands', () => {
 })
 
 test('every attack warns in a voice of its own, and is over before the blow lands', () => {
-  // Whoever has no sounds of its own warns with somebody else's, which must be over before its own blow too.
+  // One that comes round again gives the same warning, which must be over in time for both.
   const lands: Record<string, number> = {}
-  const least = (by: string, { windup }: { windup: number }) => { lands[by] = Math.min(lands[by] ?? Infinity, windup * defaultTune().warning) }
-  for (const [kind, spec] of Object.entries(FOES)) least(soundsAs(kind as FoeKind), spec)
-  for (const [id, spec] of Object.entries(BLOWN)) least(`doorkeeper-${id}`, spec)
+  for (const [by, { windup, returns }] of [...Object.entries(FOES), ...Object.entries(BLOWN).map(([id, spec]) => [`doorkeeper-${id}`, spec] as const)]) lands[by] = Math.min(windup, returns?.windup ?? Infinity) * defaultTune().warning
   assert.deepEqual(Object.keys(ATTACKS).sort(), Object.keys(lands).sort())
   for (const by of Object.keys(ATTACKS)) {
     const [foe, attack] = by.split('-')
@@ -104,19 +102,23 @@ test('every attack warns in a voice of its own, and is over before the blow land
 })
 
 test('a shockwave is loudest as it reaches whoever hears it', () => {
-  const crests = tape.takes.roll.map(([, , crest]) => crest)
-  for (const [attack, { shock, reach }] of Object.entries(BLOWN)) if (shock) {
-    const heard = (d: number) => notesOf({ ...at, x: 0, z: 0, type: 'shock', foe: 'doorkeeper', attack, from: reach } as unknown as RunEvent, { ...fighters[0], x: d, z: 0 }, 'stone')!.find(({ id }) => id === 'roll')!
+  const all = [...Object.entries(FOES).map(([foe, spec]) => ({ foe, attack: undefined, ...spec })), ...Object.entries(BLOWN).map(([attack, spec]) => ({ foe: 'doorkeeper', attack, ...spec }))]
+  for (const { foe, attack, shock, reach } of all) if (shock) {
+    const crests = (tape.takes as Record<string, number[][]>)[`roll-${foe}`].map(([, , crest]) => crest)
+    const heard = (d: number) => notesOf({ ...at, x: 0, z: 0, type: 'shock', foe, attack, from: reach } as unknown as RunEvent, { ...fighters[0], x: d, z: 0 }, 'stone')!.find(({ id }) => id.startsWith('roll'))!
     assert.ok(Math.abs(heard(reach + 2).crest! - 2 / shock.speed) < 1e-9)
     assert.equal(heard(reach - 1).crest, 0, 'it has gone by already')
     // It builds up for long enough to be heard from the instant it sets off, however far away they are.
-    for (const crest of crests) assert.ok(heard(99).crest! < crest * 0.97, `${attack} rolls for ${heard(99).crest} s`)
+    for (const crest of crests) assert.ok(heard(99).crest! < crest * 0.97, `${foe} ${attack} rolls for ${heard(99).crest} s`)
   }
 })
 
 test('whatever else happens has its layers, and finds and health keep their notes', () => {
   for (const [name, notes] of Object.entries({ ...SAID, ...TAKEN })) for (const { id } of notes!) assert.ok(id in MIXES, `${name} needs ${id}`)
   for (const e of [{ x: 0, z: 0, type: 'heal', hero: 0 }, { x: 0, z: 0, type: 'drop', prize: true }, { x: 0, z: 0, type: 'find', id: '', item: '', hero: 0 }, { x: 0, z: 0, type: 'find', id: '', item: 'cores', prize: true, hero: 0 }] as const) assert.equal(layers(e), undefined)
+  // Whatever heats up is heard to, and whatever a blow leaves on the floor.
+  for (const [foe, { blast, leaves }] of Object.entries(FOES)) for (const type of [...(blast ? ['prime', 'cool'] : []), ...(leaves ? ['sprout'] : [])])
+    for (const id of layers({ ...at, type, id: 1, foe, heat: 0.5, size: 1 } as unknown as RunEvent)!) assert.ok(id in MIXES, `nothing sounds like ${id}`)
   const tread = { type: 'tread', hero: 0, x: 0, z: 0 } as const
   assert.deepEqual((['stone', 'grit', 'earth'] as const).map((floor) => layers(tread, undefined, floor)), [['tread-stone'], ['tread-stone', 'tread-grit'], ['tread-grit']])
 })
