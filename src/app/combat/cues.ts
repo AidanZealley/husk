@@ -1,4 +1,4 @@
-import { FOES, soundsAs } from '../../sim/foes.ts'
+import { ATTACKS as BLOWN, charges, FOES, isBoss, soundsAs } from '../../sim/foes.ts'
 import type { AttackId, FoeKind, Role, RunEvent } from '../../sim/run'
 import { WEAPONS } from '../../sim/weapons.ts'
 import type { Kit, Voice } from './layers'
@@ -82,7 +82,7 @@ CUES['hit-zap'] = CUES['hit-burn'] = CUES['hit-bolt']
 CUES.zap = CUES.spark
 
 /** Whose sounds an enemy makes. The Doorkeeper has none of its own yet, so it borrows a ram's for its charge and a brute's for the rest. */
-export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (foe !== 'doorkeeper' ? soundsAs(foe) as Role : attack === 'charge' || attack === 'gore' ? 'ram' : 'brute')
+export const voiceOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (!isBoss({ kind: foe }) ? soundsAs(foe) as Role : attack && charges(BLOWN[attack]) ? 'ram' : 'brute')
 
 /** Which cues an event sets off, or null if it is not combat's to play. A death is heard on top of the blow that caused it. */
 export function cuesOf(e: Said): string[] | null {

@@ -553,7 +553,7 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   marks.set(start, 'S')
   const hall = place('K')
   const heart = (hall.z + hall.spots[0].z) * W + hall.x + hall.spots[0].x
-  // The region's great beast lies in from one side of the hall, in ground that nobody can walk.
+  // The region's great beast lies in a hill at one side of the hall, which nobody can walk.
   const lair = chart.open ? shuffled(s, dens(cells('K'), heart, wall))[0] : undefined
   if (chart.open && !lair) return null
   if (lair) { for (const c of lair.ground) own[c] = 0; marks.set(lair.at, lair.out === 'x' ? '>' : 'v') }
@@ -766,8 +766,8 @@ function gates(cells: number[], cols: number, wall: (c: number) => boolean, wide
   }))
 }
 /**
- * Where the great beast of an open region can lie: a hill that takes the left or the far side of the hall, and two cells of head, three long,
- * from there toward the middle. All of it is solid, and so is whatever it would hide from the camera. 10 m in the middle stay bare.
+ * Where the great beast of an open region can lie: a hill that takes the left or the far side of the hall, with floor before it where its head comes out,
+ * six cells wide and three deep. The hill is solid, and so is whatever it would hide from the camera. 10 m in the middle stay bare.
  */
 function dens(cells: number[], heart: number, wall: (c: number) => boolean) {
   const floor = new Set(cells)
@@ -778,7 +778,7 @@ function dens(cells: number[], heart: number, wall: (c: number) => boolean) {
     /** A cell and what is up the screen from it, as far as something four metres high can hide. */
     const fill = (n: number, u: number) => { for (let k = 0; k < 4; k++) { const c = middle + (n - k) * on + (u - k) * along; if (floor.has(c)) ground.add(c); else if (!wall(c)) return false } return true }
     for (let n = -11; n <= -7; n++) for (let u = -5; u <= 4; u++) if (!fill(n, u)) return []
-    for (let n = -6; n <= -4; n++) for (let u = -1; u <= 0; u++) if (!fill(n, u)) return []
+    for (let n = -6; n <= -4; n++) for (let u = -3; u <= 2; u++) if (!floor.has(middle + n * on + u * along)) return []
     // The hall ends there in one line, or thin strips of floor would be left beside the hill.
     const row = (c: number) => (out === 'x' ? c % W : Math.floor(c / W))
     for (const c of cells) if (row(c) <= row(heart) - 7) ground.add(c)

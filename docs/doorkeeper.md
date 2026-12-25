@@ -2,7 +2,7 @@
 
 The boss at the end of a dive. Aidan picked the Doorkeeper. It wears look A, the Gatebull, until he confirms one.
 
-- Looks: `src/render/boss/`, one file each. A is the Gatebull, B the Knocker, C the Turnkey. `SHOWN` in `index.ts` says which one the game draws. Only A has finished attack poses.
+- Looks: `src/render/boss/`, one file each. A is the Gatebull, B the Knocker, C the Turnkey. `SHOWN` in `index.ts` says which one the game draws, beside the stag's. Only A has finished attack poses.
 - Numbers: `BOSS` and `ATTACKS` in `src/sim/foes.ts`. How it chooses: `src/sim/boss.ts`. Its warnings and poses take their timing from there.
 - To fight it at once, open the game with `/?boss` and start either dive, alone or with a partner. Its crowd is already beaten. You own everything at temper 1, or at another with `/?boss&everything=3`, and nothing is saved. `/?boss=2` starts with it at half its health, so the first thing it does is break its door.
 - `pnpm pace boss` has bots fight it, and `pnpm pace boss quick` only with the everyday sword. `pnpm doorkeeper <folder>` films a whole fight and lays out each attack, `pnpm doorkeeper <folder> moves [attack,attack]` draws attacks frame by frame, and `pnpm doorkeeper <folder> looks` puts the three looks side by side. None needs playing by hand or a build. `test/boss.test.ts` holds what must always be true.
@@ -113,10 +113,10 @@ The raised door is 7 m up the screen from its feet, which is over half of what p
 
 - **It widens once**, from 13 m to 14.5 (`bossView` in `tune.ts`), over 1.6 seconds, and comes back the same way. It stays at that one height for the whole fight, because any change of height draws every pixel afresh and blurs the edges for as long as it lasts.
 - **It leans** a third of the way to the boss, by 2.5 m at most. The lean comes round slowly, so a charge past the hero does not swing the view.
-- **Then it slides** the least it takes to have the whole boss in view, under its health bar. How much room it asks for (`BOSS_COVER`) covers every attack from every side, so the view does not move with each swing. It asks for less height in a charge and from far off, where the door stays down.
+- **Then it slides** the least it takes to have the whole boss in view, under its health bar. How much room it asks for (`COVERS`) covers every attack from every side, so the view does not move with each swing. It asks for less height in a charge and from far off, where the door stays down.
 - **The player's own hero comes last, and so always wins**: standing or down, they are in view wherever the boss or a partner is. Someone who runs 18 m away gets the ordinary view back.
 
-`pnpm doorkeeper <folder> framing` plays four fights and says how often anything is cut off. Add `was` for how it was before, and `pair` for two heroes. `compare` draws both beside each other. After a change to the boss's poses, look at the reach it prints against `BOSS_COVER`.
+`pnpm doorkeeper <folder> framing` plays four fights and says how often anything is cut off. Add `was` for how it was before, and `pair` for two heroes. `compare` draws both beside each other. After a change to the boss's poses, look at the reach it prints against `COVERS`.
 
 ## How hard it is
 

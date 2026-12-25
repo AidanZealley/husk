@@ -255,7 +255,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           for (const b of sheets) {
             const fast = !!b.when && 'beats' in b.when && ['awake', 'lull'].includes(run.groups[b.when.beats].kind)
             if (b.when && 'beats' in b.when) for (const power of blowsBetween(beaten, time, fast)) tell({ type: 'beat', x: b.x, z: b.z, power })
-            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(time, fast) : 'roused' in b.when ? (['waiting', 'asleep'].includes(run.groups[b.when.roused].kind) ? 0 : 1) : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
+            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(time, fast) : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
             if (!on) continue
             beams.setMatrixAt(beams.count, M.makeRotationY(b.yaw).scale(new THREE.Vector3(b.w, b.h, 1)).setPosition(b.x, b.y, b.z))
             beams.setColorAt(beams.count++, C.set(b.color).multiplyScalar(b.power * on))

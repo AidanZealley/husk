@@ -1,4 +1,4 @@
-import { canHit, covered, heldBy, isBoss, isGreat, isLit, isWarded, specOf } from './foes.ts'
+import { canHit, covered, heldBy, isBoss, isGreat, isLit, isWarded, specOf, struckAt, type Struck as Place } from './foes.ts'
 import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
 import { FIRST_REGION, REGIONS } from './regions.ts'
@@ -110,11 +110,11 @@ export function light(run: Run, f: Foe) {
 
 const drop = (run: Run, { x, z }: Vec) => run.orbs.push({ id: run.nextId++, x, z, t: 0 })
 
-/** `hero` is who struck, and nobody when another enemy burst. `power` is what gear multiplies the damage by. A shield doesn't care for it, so tempering never changes which blows get through. */
-export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, tune: Tune, power = 1, hero?: number) {
+/** `hero` is who struck, and nobody when another enemy burst. `power` is what gear multiplies the damage by. A shield doesn't care for it, so tempering never changes which blows get through. `on` is where on it the blow landed. */
+export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, tune: Tune, power = 1, hero?: number, on: Place = { x: f.x, z: f.z, worth: 1 }) {
   if (!canHit(f)) return
   const spec = specOf(f)
-  const at = { id: f.id, x: f.x, z: f.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero }
+  const at = { id: f.id, x: on.x, z: on.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero, ...(on.worth > 1 && { rich: true as const }) }
   const stops = STOPS.includes(blow)
   const shove = (share: number) => {
     f.vx = f.vx * (1 - share) + dir.x * push * spec.give * share
@@ -143,7 +143,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     hold(f, stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
-      wound(run, f, (damage * power) / 2, hero)
+      wound(run, f, (damage * power * on.worth) / 2, hero)
       f.flash = 0.09
       if (f.hp <= 0) fell(run, f, at, stop, tune)
     }
@@ -152,7 +152,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   const held = heldBy(run, f)
   const set = isSet(f, tune)
   const braced = set && !stops
-  wound(run, f, damage * power * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), hero)
+  wound(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), hero)
   f.flash = 0.09
   shove(braced ? BRACED : 1)
   hold(f, stop)
@@ -175,7 +175,7 @@ export function daze(run: Run, f: Foe, time: number) {
   f.action = { kind: 'daze', t: 0, time }
 }
 
-type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number }
+type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true }
 
 /** What the last blow does: most are gone at once, and a boss takes its time. */
 function fell(run: Run, f: Foe, at: Struck, stop: number, tune: Tune) {
@@ -183,6 +183,8 @@ function fell(run: Run, f: Foe, at: Struck, stop: number, tune: Tune) {
   f.action = { kind: 'dying', t: 0 }
   hold(f, stop * 3)
   emit(run, { type: 'hit', ...at })
+  // Whoever it called goes with it.
+  for (const o of run.foes) if (o !== f && o.group === f.group) slay(run, o, { ...at, id: o.id, x: o.x, z: o.z, foe: o.kind }, 0, 0)
 }
 
 /** The end of a boss that was dying. */
@@ -220,5 +222,8 @@ export function burst(run: Run, f: Foe, tune: Tune) {
   slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04, tune.healthDrops)
   for (const h of run.heroes) if (dist(f, h) < spec.reach) hurtHero(run, h, f, spec.damage, tune)
   for (const o of [...run.foes])
-    if (canHit(o) && dist(f, o) < spec.reach + specOf(o).size) hurtFoe(run, o, toward(f, o) ?? { x: 0, z: 1 }, spec.blast, 11, 0, 'burst', tune)
+    if (canHit(o)) {
+      const on = struckAt(o, (at, size) => dist(f, at) < spec.reach + size)
+      if (on) hurtFoe(run, o, toward(f, o) ?? { x: 0, z: 1 }, spec.blast, 11, 0, 'burst', tune, 1, undefined, on)
+    }
 }

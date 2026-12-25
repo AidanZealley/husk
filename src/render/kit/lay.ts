@@ -56,7 +56,7 @@ export function lay(area: Area): Kit {
   }
   if (area.beast && theme.beast) {
     solid.forEach((wall, cell) => { if (wall && isBeasts(area.beast!, middle(cell))) taken.add(cell) })
-    theme.beast(kit, area.beast, area.groups.findIndex((g) => g.part === 'doorkeeper'))
+    theme.beast(kit, area.beast)
   }
   area.exits.forEach((exit, n) => {
     const cell = cellAt(land.plan, exit.at)

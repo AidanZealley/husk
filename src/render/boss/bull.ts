@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { arms, foot, hands, feet, legs, type Limbs, slowIn, slowOut, torso, v } from '../foes/kit'
 import { forge } from '../gear/forge'
 import { SIDES } from '../gear/kit'
-import { mix, smooth } from '../rig'
+import { clamp01, mix, smooth } from '../rig'
 import { type Beat, type Look, pose, type Stance, STILL } from './figure'
 import { bar, hoop, slab } from './shapes'
 
@@ -239,6 +239,34 @@ export const bull: Look<(typeof JOINTS)[number]> = {
   rage: RAGE,
   attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE, stomp: stomp(REST, 0.74, 1.6), sweep: SWEEP, shatter: SHATTER, stamp: stomp(RAGE, 0.7, 1.6), cleave: CLEAVE, backhand: BACKHAND, quake: QUAKE, gore: GORE },
   fall: FALL,
+  gaze: [0.8, 0.8],
+  lands: { knock: [1.9, 1], wedge: [4.4, 0.8], stomp: [0.8, 0.6], stamp: [0.8, 0.7], shatter: [2.4, 1] },
+  seethes: true,
+  sleeps(p) { p.heat *= 0.3; p.nod += 0.35 },
+  /** Long bounding strides under the leaning door, until it digs its feet in. */
+  gallop(p, cycle, t) {
+    const w = 1 - clamp01((t - 0.62) / 0.12)
+    for (const [y, z, off] of [['fry', 'frz', 0], ['fly', 'flz', 0.5]] as const) {
+      const u = (cycle + off) % 1
+      const down = u < 0.42
+      const k = down ? u / 0.42 : (u - 0.42) / 0.58
+      p[z] += (down ? mix(0.85, -1.05, k) : mix(-1.05, 0.85, smooth(k))) * w
+      p[y] += down ? 0 : Math.sin(Math.PI * k) * 0.5 * w
+    }
+    const c = cycle * Math.PI * 4
+    p.hipY += Math.sin(c) * 0.09 * w
+    p.lean += Math.sin(c + 1) * 0.05 * w
+    p.dy += (Math.sin(c + 0.6) * 0.07 + 0.08) * w
+    p.roll += Math.sin(c / 2) * 0.07 * w
+  },
+  /** It hangs on the door with its head ringing. */
+  dazed(p, time) {
+    p.roll += Math.sin(time * 4.2) * 0.1
+    p.nod += Math.sin(time * 5.7) * 0.12
+    p.heat = 2.2
+  },
+  // What it holds is there or it is not.
+  always(p, stage) { p.broken = stage === 2 ? 1 : 0 },
   walk(p, { time, cycle, amount }) {
     const c = cycle * Math.PI * 2
     const since = (cycle * 2) % 1

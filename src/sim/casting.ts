@@ -1,5 +1,5 @@
 import type { Area } from './area.ts'
-import { canHit, isBoss, isLit, isWarded, specOf } from './foes.ts'
+import { canHit, isBoss, isLit, isWarded, nearestOf, specOf, type Struck } from './foes.ts'
 import { daze, hold, hurtFoe } from './harm.ts'
 import { dist, type Vec } from './math.ts'
 import { emit, type Foe, type Hero, type HeroAction, type Jump, type Run, STEP, type Strike } from './run.ts'
@@ -57,8 +57,8 @@ export function moveSpell(run: Run, s: Lashing | At<'gyre'> | Falling, tune: Tun
 
 /** Whether this is the step on which something so old is `t` seconds old. */
 const comes = (s: { t: number }, t: number) => s.t - STEP < t && s.t >= t
-const hurt = (run: Run, by: number, f: Foe, dir: Vec, blow: 'zap' | 'blast' | 'burn', damage: number, push: number, stop: number, tune: Tune) =>
-  hurtFoe(run, f, dir, damage * tune.damage, push, stop * tune.hitstop, blow, tune, 1, by)
+const hurt = (run: Run, by: number, f: Foe, dir: Vec, blow: 'zap' | 'blast' | 'burn', damage: number, push: number, stop: number, tune: Tune, on: Struck) =>
+  hurtFoe(run, f, dir, damage * tune.damage, push, stop * tune.hitstop, blow, tune, 1, by, on)
 
 // ------------------------------------------------------------------ Arc Lash
 
@@ -67,20 +67,20 @@ export const JUMP = 0.07
 /** How far from the spot that was marked it finds its first. */
 export const CATCH = 2.6
 
-/** Whom it goes to next, and from whom. Null when nobody is near enough. The mark on the floor asks this over and over to show the whole way. */
-export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path: readonly Jump[] }, { jumps, leap, ends }: Lash): { foe: Foe; from: number } | null {
+/** Whom it goes to next, where on them it lands, and from whom. Null when nobody is near enough. The mark on the floor asks this over and over to show the whole way. */
+export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path: readonly Jump[] }, { jumps, leap, ends }: Lash): { foe: Foe; on: Struck; from: number } | null {
   if (path.length >= jumps) return null
   // Through those a choir protects too, because that is the way to the choir. What bursts is left alone, since it takes no harm from it.
   const left = run.foes.filter((f) => canHit(f) && !specOf(f).blast && !path.some((j) => j.id === f.id))
-  const near = (at: Vec, far: number, eye: Vec) => left.reduce<{ foe: Foe; d: number } | null>((best, foe) => {
-    const d = Math.max(0, dist(foe, at) - specOf(foe).size)
-    return d < (best?.d ?? far) && sees(run.area, eye, foe) ? { foe, d } : best
+  const near = (at: Vec, far: number, eye: Vec) => left.reduce<{ foe: Foe; on: Struck; d: number } | null>((best, foe) => {
+    const { d, on } = nearestOf(foe, at)
+    return d < (best?.d ?? far) && sees(run.area, eye, on) ? { foe, on, d } : best
   }, null)
   if (path.length < ends) {
     const first = near({ x, z }, CATCH, hand)
-    if (first) return { foe: first.foe, from: -1 }
+    if (first) return { ...first, from: -1 }
   }
-  let best: { foe: Foe; d: number; from: number } | null = null
+  let best: { foe: Foe; on: Struck; d: number; from: number } | null = null
   for (let from = Math.max(0, path.length - ends); from < path.length; from++) {
     const next = near(path[from], best?.d ?? leap, path[from])
     if (next) best = { ...next, from }
@@ -92,7 +92,7 @@ function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
   // The first is there at once, and then it keeps time.
   if (Math.floor((s.t - STEP) / JUMP) === Math.floor(s.t / JUMP) && s.t > STEP * 1.5) return true
   const zap = (to: Vec, from: Vec, n: number, more: { fork?: true; back?: number } = {}) => emit(run, { type: 'zap', hero: s.by, x: to.x, z: to.z, dx: to.x - from.x, dz: to.z - from.z, n, ...more })
-  const strike = (f: Foe, from: Vec) => hurt(run, s.by, f, toward(from, f) ?? { x: 0, z: 1 }, 'zap', spec.damage, 2.5, 0.6, tune)
+  const strike = (f: Foe, on: Struck, from: Vec) => hurt(run, s.by, f, toward(from, on) ?? { x: 0, z: 1 }, 'zap', spec.damage, 2.5, 0.6, tune, on)
   let went = false
   for (let i = 0; i < spec.ends; i++) {
     const fork = i ? { fork: true } as const : {}
@@ -100,10 +100,10 @@ function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
       const next = nextJump(run, s, spec)
       if (!next) break
       const from = s.path[next.from] ?? s.hand
-      const { id, x, z } = next.foe
-      s.path.push({ id, x, z, from: next.from })
+      const { foe, on: { x, z } } = next
+      s.path.push({ id: foe.id, x, z, from: next.from })
       zap({ x, z }, from, s.path.length - 1, fork)
-      strike(next.foe, from)
+      strike(foe, next.on, from)
     } else {
       // Back to whoever this one came from, if there is anything left of them.
       const last = s.path[s.now.left]
@@ -111,9 +111,11 @@ function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
       if (!to) break
       s.now.left--
       const f = run.foes.find(({ id }) => id === to.id)
-      if (f) Object.assign(to, { x: f.x, z: f.z })
+      // On a boss, whatever part of it is where it was struck before.
+      const on = f && nearestOf(f, to).on
+      if (on) Object.assign(to, { x: on.x, z: on.z })
       zap(to, last, s.path.length + s.now.left, { ...fork, back: last.from })
-      if (f) strike(f, last)
+      if (f && on) strike(f, on, last)
     }
     went = true
   }
@@ -144,12 +146,12 @@ function whirl(run: Run, s: At<'gyre'>, spec: Gyre, tune: Tune) {
   if (s.t >= spec.lasts) {
     if (!spec.shuts) return false
     emit(run, { type: 'blast', hero: s.by, x: s.x, z: s.z, size: spec.shuts, spell: 'gyre', level: s.level })
-    for (const f of around(run, s, spec.shuts)) hurt(run, s.by, f, toward(s, f) ?? { x: 0, z: 1 }, 'blast', spec.damage, 4, 2, tune)
+    for (const { f, on } of around(run, s, spec.shuts)) hurt(run, s.by, f, toward(s, on) ?? { x: 0, z: 1 }, 'blast', spec.damage, 4, 2, tune, on)
     return false
   }
   // It takes a moment to get going.
   const grows = Math.min(1, s.t / 0.3)
-  for (const f of around(run, s, spec.wide)) {
+  for (const { f } of around(run, s, spec.wide)) {
     // Nothing moves a boss, and whoever a choir sings to stands as if there were no wind.
     if (isBoss(f) || isWarded(run, f)) continue
     const { give } = specOf(f)
@@ -200,13 +202,14 @@ function fall(run: Run, s: Falling, tune: Tune) {
   const falls = fallsOf(s, s.level, run.area)
   for (const f of falls) if (comes(s, f.t)) {
     emit(run, { type: 'blast', hero: s.by, x: f.x, z: f.z, size: f.wide, spell: 'cinder', level: s.level })
-    for (const o of around(run, f, f.wide)) hurt(run, s.by, o, toward(f, o) ?? { x: 0, z: 1 }, 'blast', damage * (f.great ? great : 1), f.great ? 12 : 8, f.great ? 2.6 : 1.8, tune)
+    for (const { f: o, on } of around(run, f, f.wide)) hurt(run, s.by, o, toward(f, on) ?? { x: 0, z: 1 }, 'blast', damage * (f.great ? great : 1), f.great ? 12 : 8, f.great ? 2.6 : 1.8, tune, on)
   }
   if (Math.floor((s.t - STEP) / SINGES) !== Math.floor(s.t / SINGES)) {
     const burning = falls.filter((f) => s.t > f.t + 0.1 && s.t < f.t + f.burns)
-    // Once each, however many fires they stand in.
-    const there = new Set(burning.flatMap((f) => around(run, f, f.wide * 0.85)))
-    for (const o of there) if (!isWarded(run, o)) hurt(run, s.by, o, { x: 0, z: 0 }, 'burn', SINGE, 0, 0, tune)
+    // Once each, however many fires they stand in, and where it counts for most.
+    const there = new Map<Foe, Struck>()
+    for (const { f, on } of burning.flatMap((b) => around(run, b, b.wide * 0.85))) if (on.worth > (there.get(f)?.worth ?? 0)) there.set(f, on)
+    for (const [f, on] of there) if (!isWarded(run, f)) hurt(run, s.by, f, { x: 0, z: 0 }, 'burn', SINGE, 0, 0, tune, on)
   }
   const last = falls[falls.length - 1]
   return s.t < last.t + last.burns

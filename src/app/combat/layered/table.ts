@@ -1,6 +1,6 @@
 import { specOf } from '../../../sim/foes.ts'
 import { waveOf } from '../../../sim/shocks.ts'
-import type { AttackId, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
+import type { AttackId, AttacksOf, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
 import { BEAT, MARCH } from '../../../sim/casting.ts'
 import { cinderAt, gyreAt, type SpellId } from '../../../sim/spells.ts'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
@@ -77,7 +77,7 @@ type Body = Exclude<keyof typeof MATERIALS, 'stone'>
 
 /** What each enemy is made of, and the only place that says so. */
 export const MADE_OF: Record<FoeKind, Body> = {
-  husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron',
+  husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron', stag: 'iron',
   briarling: 'thorn', doe: 'thorn', wasp: 'copper', owl: 'copper', toad: 'copper', tortoise: 'copper', hound: 'beast', boar: 'beast', bear: 'beast',
 }
 
@@ -86,9 +86,10 @@ const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip,
 
 /**
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
- * instant it lands or lets go: a layer of its own, or a list of others.
+ * instant it lands or lets go: a layer of its own, or a list of others. The stag has none of its own yet, and borrows the nearest.
  */
-export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix; /** Its warning when it comes round again, for one that does. */ again?: Mix; strike: Mix | Note[] }> = {
+type Attacks = CommonKind | `doorkeeper-${AttacksOf['doorkeeper']}` | `stag-${AttacksOf['stag']}`
+export const ATTACKS: Record<Attacks, { warn: Mix | Note[]; /** Its warning when it comes round again, for one that does. */ again?: Mix; strike: Mix | Note[] }> = {
   husk: { warn: warning(0.72), strike: { gain: 0.16, rank: 0 } },
   mite: { warn: warning(0.62), strike: { gain: 0.1, rank: 0 } },
   acolyte: { warn: warning(0.72), strike: { gain: 0.32, rank: 1 } },
@@ -121,6 +122,16 @@ export const ATTACKS: Record<CommonKind | `doorkeeper-${AttackId}`, { warn: Mix;
   'doorkeeper-backhand': { warn: warning(1.3, 1), strike: [{ id: 'strike-doorkeeper-cleave', pitch: 1.14 }] },
   'doorkeeper-quake': { warn: warning(1.4, 1), strike: { gain: 1.1, rank: 3, dip: 1 } },
   'doorkeeper-gore': { warn: warning(1.35, 1), strike: { gain: 0.75, rank: 3, dip: 0.6 } },
+  'stag-rake': { warn: [{ id: 'warn-doorkeeper-sweep', pitch: 0.82 }], strike: [{ id: 'strike-doorkeeper-sweep', pitch: 0.8 }, { id: 'hit-stone', loud: 0.7, pitch: 0.8 }] },
+  'stag-roots': { warn: [{ id: 'warn-bear', pitch: 0.9 }], strike: [{ id: 'hoof', loud: 1.2, pitch: 0.75 }, { id: 'sprout-owl', loud: 1.5, pitch: 0.6 }] },
+  'stag-sprouts': { warn: [{ id: 'warn-boar' }], strike: [{ id: 'hoof', pitch: 0.85 }, { id: 'sprout-owl', loud: 1.5, pitch: 0.7 }] },
+  'stag-paw': { warn: [{ id: 'warn-doorkeeper-stomp', pitch: 0.95 }], strike: [{ id: 'hoof', pitch: 0.9 }] },
+  'stag-call': { warn: [{ id: 'warn-doorkeeper-knock', pitch: 1.2 }], strike: [{ id: 'rage', pitch: 1.15 }] },
+  'stag-uproot': { warn: [{ id: 'warn-doorkeeper-shatter', pitch: 0.92 }], strike: [{ id: 'shatter', loud: 0.8, pitch: 0.75 }, { id: 'rage', crest: 1, pitch: 0.85 }] },
+  'stag-run': { warn: [{ id: 'warn-doorkeeper-charge' }], strike: [{ id: 'strike-doorkeeper-gore', pitch: 0.85 }] },
+  'stag-rear': { warn: [{ id: 'warn-doorkeeper-wedge', pitch: 0.9 }], strike: [{ id: 'door-land', pitch: 0.8 }, { id: 'hoof', pitch: 0.7 }] },
+  'stag-toss': { warn: [{ id: 'warn-doorkeeper-cleave', pitch: 0.95 }], strike: [{ id: 'strike-doorkeeper-cleave', pitch: 0.8 }] },
+  'stag-kick': { warn: [{ id: 'warn-doorkeeper-stamp', pitch: 1.05 }], strike: [{ id: 'hoof', loud: 0.9, pitch: 1.05 }] },
 }
 /** How an enemy dies, if it leaves more than its material does. Not heard with the blow that did it. */
 const DEATHS: Partial<Record<FoeKind, Note[]>> = {
@@ -128,6 +139,8 @@ const DEATHS: Partial<Record<FoeKind, Note[]>> = {
   toad: [{ id: 'kill-toad' }],
   // Only the end of it. It fell a while before, and bursts now, which `felled` and `erupt` say.
   doorkeeper: [{ id: 'kill-doorkeeper' }],
+  // It lies down and stays, so all that is left is the last of its heart.
+  stag: [{ id: 'beat', pitch: 0.8 }],
 }
 
 /**
@@ -286,7 +299,7 @@ export const MIXES: Record<string, Mix> = {
   ...Object.fromEntries(Object.entries(SIGNATURES).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(SPELLS).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([of, layers]) => Object.entries(layers).map(([layer, mix]) => [`${layer === 'end' ? 'kill' : 'hit'}-${of}`, mix]))),
-  ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, again, strike }]) => [[`warn-${by}`, warn], ...(again ? [[`warn-${by}-again`, again]] : []), ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
+  ...Object.fromEntries(Object.entries(ATTACKS).flatMap(([by, { warn, again, strike }]) => [...(Array.isArray(warn) ? [] : [[`warn-${by}`, warn]]), ...(again ? [[`warn-${by}-again`, again]] : []), ...(Array.isArray(strike) ? [] : [[`strike-${by}`, strike]])])),
 }
 
 /** What a blow was struck with. The blast of another enemy was not struck with anything, a spell is not either, and a signature is heard striking already, as one of its parts. */
@@ -374,7 +387,11 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'resist': return [{ id: 'resist', pitch: sizeOf(e.foe) }]
     case 'prime': return [{ id: `prime-${e.foe}`, from: e.heat, voice: bodyOf(e) }]
     case 'cool': return [{ id: `cool-${e.foe}`, from: 1 - e.heat, voice: bodyOf(e) }]
-    case 'windup': return [{ id: `warn-${attackOf(e)}${e.again ? '-again' : ''}`, voice: bodyOf(e) }]
+    case 'windup': {
+      const { warn } = ATTACKS[attackOf(e)]
+      if (Array.isArray(warn)) return warn.map((note) => ({ ...note, voice: bodyOf(e) }))
+      return [{ id: `warn-${attackOf(e)}${e.again ? '-again' : ''}`, voice: bodyOf(e) }]
+    }
     case 'strike': {
       const { strike } = ATTACKS[attackOf(e)]
       return Array.isArray(strike) ? strike : [{ id: `strike-${attackOf(e)}` }]
@@ -383,7 +400,8 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'shock': {
       const shock = waveOf({ kind: e.foe, attack: e.attack })
       const off = Math.min(Math.hypot(e.x - x, e.z - z), shock.far) - e.from
-      return [{ id: `shock-${e.foe}` }, { id: `roll-${e.foe}`, crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
+      const by = e.foe === 'stag' ? 'doorkeeper' : e.foe
+      return [{ id: `shock-${by}` }, { id: `roll-${by}`, crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
     }
     // Halved for every ten metres or so, so that whoever goes nearer knows it.
     case 'beat': return [{ id: 'beat', loud: (1.25 * e.power) / (1 + Math.hypot(e.x - x, e.z - z) / 10), pitch: e.power < 1 ? 1.18 : 1 }]
@@ -391,7 +409,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     // Loose grit lies on the zone's stones.
     case 'tread': return e.mire ? [{ id: 'tread-bog' }] : floor === 'moss' ? [{ id: 'tread-moss' }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
     // A whole door runs into the wall, and not only a head.
-    case 'crash': return e.foe === 'doorkeeper' ? [{ id: 'door-land', loud: 0.9, pitch: 1.1 }, { id: 'stunned', pitch: 0.75 }] : SAID.crash
+    case 'crash': return e.foe === 'doorkeeper' || e.foe === 'stag' ? [{ id: 'door-land', loud: 0.9, pitch: 1.1 }, { id: 'stunned', pitch: 0.75 }] : SAID.crash
     // What a dungeon was fought for keeps its chord.
     case 'drop':
     case 'find': return e.prize ? null : e.type === 'find' ? TAKEN[e.item] ?? null : SAID.drop

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FOES, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
+import { FOES, isBoss, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
@@ -31,8 +31,10 @@ const AHEAD = new THREE.Vector3(0, 0, 1)
 
 /** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss `seethe`s all through its second stage, is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
 export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed' | 'seethe'; x: number; z: number; dx: number; dz: number }
+/** One blow of a heart: the one under the Works, or a boss's own. */
+export type Beating = { type: 'beat'; power: number; x: number; z: number }
 /** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, and `aim`s a spell until they `unaim`, `smith` is the hammer on the anvil, gear is `forged` when it is made better, and the heart under the Works `beat`s. */
-export type Moment = CrowdMoment | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'beat'; power: number; x: number; z: number } | { type: 'aim'; spell: SpellId; hero: number; x: number; z: number } | { type: 'unaim'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
+export type Moment = CrowdMoment | Beating | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'aim'; spell: SpellId; hero: number; x: number; z: number } | { type: 'unaim'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {
@@ -62,7 +64,7 @@ const ONE = new THREE.Vector3(1, 1, 1)
 /** Flat to the locked camera. */
 const FACING = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F.clone().negate()))
 /** What a kind's blows bring up out of the floor. */
-const growsOf = ({ kind }: { kind: Foe['kind'] }) => (kind === 'doorkeeper' ? undefined : DESIGNS[kind].grows)
+const growsOf = ({ kind }: { kind: Foe['kind'] }) => (kind === 'stag' ? 'roots' : kind === 'doorkeeper' ? undefined : DESIGNS[kind].grows)
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Draws every enemy, living and dead, with one draw call for each kind and one for each shape of warning. */
@@ -132,12 +134,13 @@ export class Crowd {
     // Both are one unit in size and scaled to the numbers the simulation uses to land the hit.
     this.zones = warnings(new THREE.CircleGeometry(1, 40), `float p=vI.x, rise=vI.y, arc=vI.z; float r=length(vP.xz), a=abs(atan(vP.x,vP.z));
       if(rise>.0){ if(r>.32||r<.25*rise) discard; gl_FragColor=vec4(col*1.6,.8); return; }
-      if(r>1.||a>arc) discard;
+      float hole=max(0.,-rise);
+      if(r>1.||a>arc||r<hole) discard;
       // What lies there and goes on hurting keeps its edge, and lets the floor and whoever stands on it show through what is inside.
       if(p>1.5){ bool edge=r>1.-max(.05,2.*fwidth(r)); float n=vn(vP.xz*4.5+vI.x)*.65+vn(vP.xz*11.)*.35;
         gl_FragColor=edge?vec4(col*1.9,.95):vec4(col*.5,.14+.3*smoothstep(.46,.6,n)+.24*smoothstep(.7,1.,r)); return; }
-      bool rim=r>1.-max(.045,1.5*fwidth(r)) || (arc<3. && (arc-a)*r<.03);
-      gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<p?.66:.24));`)
+      float px=max(.045,1.5*fwidth(r)); bool rim=r>1.-px || (hole>0.&&r<hole+px) || (arc<3. && (arc-a)*r<.03);
+      gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(r<mix(hole,1.,p)?.66:.24));`)
     this.lanes = warnings(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), `float p=vI.x, x=abs(vUv.x*2.-1.), along=1.-vUv.y;
       // A charge fills its lane like any other danger area, with arrows running ahead of it. A line of aim only narrows.
       if(vI.y>.5){ float edge=max(.05,2.*fwidth(vUv.x)); bool rim=x>1.-edge||along>1.-edge*.25;
@@ -252,9 +255,14 @@ export class Crowd {
     for (const f of run.foes) {
       if (!shows(f)) continue
       this.warnFor(f, warning)
-      const { kind } = f
       // A boss has a body of its own, in `boss/view.ts`.
-      if (kind === 'doorkeeper') continue
+      if (isBoss(f)) {
+        const { kind, t } = f.action
+        const spec = specOf(f)
+        if (spec.lanes.length > 1 && (kind === 'strike' || kind === 'recover')) this.growth!.lines(f, spec, kind === 'strike' ? t : spec.strike + t)
+        continue
+      }
+      const kind = f.kind as CommonKind
       // A song is heard from off the screen.
       if (!near(f) && !f.holds?.length) continue
       alive.add(f.id)
@@ -455,6 +463,7 @@ export class Crowd {
 
   // ---------------------------------------------------------------- warnings
 
+  /** Shows where its blow will land, from the numbers that land it. */
   private warnFor(f: Foe, warning: number) {
     const spec = specOf(f)
     const { kind, t } = f.action
@@ -464,12 +473,13 @@ export class Crowd {
     if (!rise && !(wind && (spec.reach || spec.warn === 'aim'))) return
     const lane = laneOf(spec)
     const at = middleOf(f, spec)
-    const place = (x: number, z: number) => M.compose(V.set(at.x, 0.13, at.z), Q.setFromAxisAngle(UP, f.facing), S.set(x, 1, z))
+    const place = (x: number, z: number, way = f.facing, off = 0) => M.compose(V.set(at.x + Math.sin(way) * off, 0.13, at.z + Math.cos(way) * off), Q.setFromAxisAngle(UP, way), S.set(x, 1, z))
     if (wind && spec.warn === 'aim') this.warn(this.lanes, place(0.7, 9), wind, 0, 0)
-    else if (wind && spec.warn === 'lane') this.warn(this.lanes, place(lane.width, lane.length), wind, 1, lane.length)
-    else { const r = spec.reach || 2; this.warn(this.zones, place(r, r), wind, rise, spec.arc) }
+    else if (wind && spec.warn === 'lane') for (const way of spec.lanes) this.warn(this.lanes, place(lane.width, lane.length - spec.hole, f.facing + way, spec.hole), wind, 1, lane.length - spec.hole)
+    else { const r = spec.reach || 2; this.warn(this.zones, place(r, r), wind, rise || -spec.hole / r, spec.arc) }
   }
 
+  /** `rise` is how much of whoever is coming up out of the floor is still under it, or, below zero, how much of the middle is safe. */
   private warn(mesh: THREE.InstancedMesh, at: THREE.Matrix4, wind: number, rise: number, arc: number) {
     if (mesh.count >= mesh.instanceMatrix.count) return
     mesh.setMatrixAt(mesh.count, at)

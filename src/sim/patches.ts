@@ -1,4 +1,4 @@
-import { blowOf, canHit, specOf } from './foes.ts'
+import { blowOf, canHit, struckAt } from './foes.ts'
 import { hurtFoe, hurtHero } from './harm.ts'
 import { dist, type Vec } from './math.ts'
 import { emit, type Foe, type Patch, type Run, STEP } from './run.ts'
@@ -45,7 +45,10 @@ export function movePatches(run: Run, tune: Tune) {
     if (was < flies || !was) emit(run, { type: 'sprout', x: p.x, z: p.z, foe: p.kind, size })
     for (const h of run.heroes) if (h.action.kind !== 'dash' && inPatch(p, h, 0.1)) hurtHero(run, h, p, damage, tune)
     if (foes && Math.floor((p.t - flies) / BITES) > Math.floor((was - flies) / BITES))
-      for (const o of [...run.foes]) if (canHit(o) && inPatch(p, o, specOf(o).size * 0.5)) hurtFoe(run, o, { x: 0, z: 0 }, foes, 0, 0, 'burst', tune)
+      for (const o of [...run.foes]) {
+        const on = canHit(o) && struckAt(o, (at, size) => inPatch(p, at, size * 0.5))
+        if (on) hurtFoe(run, o, { x: 0, z: 0 }, foes, 0, 0, 'burst', tune, 1, undefined, on)
+      }
     return p.t < flies + lasts
   })
 }

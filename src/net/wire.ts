@@ -4,7 +4,7 @@ import { LEVELS, type Look } from '../render/gear/look.ts'
 import type { Area } from '../sim/area.ts'
 import type { Dive, Kept, Spot, Where } from '../sim/dive.ts'
 import { GRADES } from '../sim/dungeon.ts'
-import { ATTACKS, blowOf, FOES } from '../sim/foes.ts'
+import { ATTACKS, blowOf, BOSSES, FOES } from '../sim/foes.ts'
 import { DIVES } from '../sim/places.ts'
 import { REGIONS } from '../sim/regions.ts'
 import type { Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, Jump, LyingFind, Orb, Patch, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
@@ -126,7 +126,7 @@ const foeAction = kinds<FoeAction>({
   dying: shape({ t: time }),
   daze: shape({ t: time, time }),
 })
-const kind: Read<FoeKind> = one('doorkeeper', ...(Object.keys(FOES) as (keyof typeof FOES)[]))
+const kind: Read<FoeKind> = one(...([...Object.keys(BOSSES), ...Object.keys(FOES)] as FoeKind[]))
 const foe = shape<Foe>({
   ...at, id: whole, group: nth, kind, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), full: amount, flash: time, held: time, quarry: seat, wait: time, phase: far,
   action: foeAction, elite: may(one(true)), stage: may(one(1, 2)), holds: may(list(whole, 9)), heat: may(shape({ at: share, rises: flag })),
@@ -174,7 +174,7 @@ const truth = shape<Truth>({
 const SAYS = {
   ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'bolt', 'blast', 'burst', 'zap', 'burn'),
   hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), power: share, part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'tooth'),
-  size: amount, gun: key(GUNS), ...spell, held: time, heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
+  size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
 const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const
 /** What each kind of event always says. Anything else it says is optional. */

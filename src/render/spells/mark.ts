@@ -81,7 +81,7 @@ export class Mark {
         const spec = lashAt(a.level)
         const hand = { x: hero.x, z: hero.z }
         const path: Jump[] = []
-        for (let next = nextJump(run, { ...at, hand, path }, spec); next; next = nextJump(run, { ...at, hand, path }, spec)) path.push({ id: next.foe.id, x: next.foe.x, z: next.foe.z, from: next.from })
+        for (let next = nextJump(run, { ...at, hand, path }, spec); next; next = nextJump(run, { ...at, hand, path }, spec)) path.push({ id: next.foe.id, x: next.on.x, z: next.on.z, from: next.from })
         path.forEach((j, i) => {
           this.beam(path[j.from] ?? hand, j, j.from < 0 ? 0.9 : 0.55, i, j.from < 0 ? 1 : 0.5, 0.55)
           this.zone(j, 0.62 * grown, WHO, i)

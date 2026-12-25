@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Area, lastOf, type Plan } from '../src/sim/area.ts'
+import { type Area, denOf, lastOf, type Plan } from '../src/sim/area.ts'
 import { atBoss, begin, enter, findsOf, isBeaten, isDive, placeOf } from '../src/sim/dive.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { type FoeKind, type Input, newRun, STEP } from '../src/sim/run.ts'
+import { hurtFoe } from '../src/sim/harm.ts'
+import { KEEPER } from '../src/sim/lineups.ts'
 import { inMire } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
@@ -44,29 +46,35 @@ test('a charge that runs into mire sticks there, and none begins in it', () => {
   for (let i = 0; i < 1 / STEP; i++) { step(deep, [idle()], tune); assert.equal(deep.foes[0].action.kind, 'move') }
 })
 
-test('the second region ends with two crowned enemies at once, and beating them opens the way home', () => {
+test('the second region ends with the stag alone, and beating it and whoever it called opens the way home', () => {
   for (const seed of [1, 2, 3]) {
     const dive = begin('delve', seed, tune, 'low', 'works')
     const run = enter(dive, tune)
     const last = lastOf(run.area).at(-1)!
     assert.deepEqual(run.area.exits.map((e) => [e.to, e.needs]), [[null, [last]]])
-    assert.equal(run.area.groups.at(last)!.after, undefined, 'there is no boss here yet')
+    assert.deepEqual(run.area.groups[last].waves, KEEPER)
     run.groups = run.groups.map((g, i) => (i === last ? g : { kind: 'clear' }))
-    Object.assign(run.heroes[0], run.area.groups[last].at)
-    let most = 0
+    // Near enough for it to notice.
+    const { x, z, facing } = denOf(run.area)!
+    Object.assign(run.heroes[0], { x: x + Math.sin(facing) * 8, z: z + Math.cos(facing) * 8 })
+    const called: number[] = []
+    const seen = new Set<string>()
     for (let i = 0; i < 60 / STEP && !isBeaten(dive, run); i++) {
       run.heroes[0].hp = 1e9
       step(run, [idle()], tune)
-      most = Math.max(most, run.foes.filter((f) => f.elite).length)
-      // Everyone who has been up for a moment falls.
-      if (i % 120 === 119) run.foes = []
+      for (const f of run.foes) { seen.add(f.kind); if (f.kind !== 'stag') assert.equal(f.group, last) }
+      const [stag] = run.foes.filter((f) => f.kind === 'stag')
+      if (stag && 'attack' in stag.action && stag.action.attack === 'call' && stag.action.kind === 'recover') called.push(run.foes.length - 1)
+      // It has had its say, and its last blow comes.
+      if (called.length > 60 && stag?.hp > 0) hurtFoe(run, stag, { x: 0, z: 1 }, 1e6, 0, 0, 'cut', tune)
     }
-    assert.equal(most, 2)
+    assert.ok(seen.has('stag') && called.some((n) => n > 1), [...seen].join())
+    assert.deepEqual(run.foes.map((f) => f.kind), [])
     assert.ok(isBeaten(dive, run), `seed ${seed}`)
   }
 })
 
-test('the last fight can be tried by itself where there is no boss', () => {
+test('the last fight can be tried by itself', () => {
   const dive = atBoss('delve', 4, tune, 'works')
   assert.ok(isDive(JSON.parse(JSON.stringify(dive))))
   const run = enter(dive, tune)

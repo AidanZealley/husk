@@ -1,4 +1,4 @@
-import { canHit, isBoss, specOf } from './foes.ts'
+import { canHit, isBoss, specOf, type Struck, struckAt } from './foes.ts'
 import { hold, hurtFoe } from './harm.ts'
 import { dist, turn, type Vec } from './math.ts'
 import { emit, type Foe, type Hero, type HeroAction, type Part, type Run, type SignatureStrike, STEP, type Strike } from './run.ts'
@@ -74,7 +74,7 @@ function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boo
   if (comes(spec.pulls)) {
     tell(run, run.heroes.indexOf(h), a, 'pull', h, h.facing, far)
     parry(run, (p) => dist(p, h) < far)
-    for (const f of around(run, h, far)) {
+    for (const { f } of around(run, h, far)) {
       // Straight to the heap. Whoever is heavy only comes part of the way, and nobody flies past it.
       const by = (dist(f, heap) * DRAG) / Math.max(1, specOf(f).give)
       land(run, h, f, toward(f, heap) ?? { x: 0, z: 1 }, { damage: spec.tug, push: by, stop: 0 }, tune)
@@ -84,12 +84,13 @@ function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boo
     tell(run, run.heroes.indexOf(h), a, 'rip', h, h.facing, wide)
     parry(run, (p) => dist(p, h) < wide)
     const there = around(run, h, wide)
-    for (const f of there) land(run, h, f, toward(h, f) ?? { x: 0, z: 1 }, blowOf(spec, a.power, tune), tune, true)
+    for (const { f, on } of there) land(run, h, f, toward(h, on) ?? { x: 0, z: 1 }, blowOf(spec, a.power, tune), tune, true, on)
     if (there.length) hold(h, tune.hitstop * 1.6)
   }
 }
 
-export const around = (run: Run, at: Vec, far: number) => run.foes.filter((f) => canHit(f) && dist(f, at) < far + specOf(f).size && sees(run.area, at, f))
+/** Everyone this near, with where on each of them that is. */
+export const around = (run: Run, at: Vec, far: number) => run.foes.flatMap((f) => { const on = canHit(f) && struckAt(f, (p, size) => dist(p, at) < far + size); return on && sees(run.area, at, on) ? [{ f, on }] : [] })
 
 // ------------------------------------------------------------------ what outlives the hand
 
@@ -115,7 +116,7 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
       const { along, across } = seenFrom(s, s.facing, p)
       return along > -size - 0.3 && along < way + BLADE + size && Math.abs(across) < spec.wide + size
     }
-    for (const f of run.foes) if (!s.hit.includes(f.id) && canHit(f) && passed(f, specOf(f).size) && sees(run.area, h, f)) {
+    for (const f of run.foes) if (!s.hit.includes(f.id) && canHit(f) && struckAt(f, passed) && sees(run.area, h, f)) {
       s.hit.push(f.id)
       if (!isBoss(f)) hold(f, left + STEP)
     }
@@ -129,7 +130,9 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
   for (const f of there) {
     const side = seenFrom(s, s.facing, f).across < 0 ? -1 : 1
     const [x, z] = [Math.sin(s.facing), Math.cos(s.facing)]
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: x * 0.5 + z * side, z: z * 0.5 - x * side })!, blowOf(spec, s.power, tune), tune, true)
+    // Along the whole line, because where they are cut is where it went through.
+    const on = struckAt(f, (p, size) => Math.abs(seenFrom(s, s.facing, p).across) < spec.wide + size)
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: x * 0.5 + z * side, z: z * 0.5 - x * side })!, blowOf(spec, s.power, tune), tune, true, on ?? undefined)
   }
   return false
 }
@@ -151,12 +154,14 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Front, t
     return (along > s.gone - DEEP - size && along < s.gone + size && Math.abs(across) < wide + size) || (!before && dist(p, s) < spec.round + size)
   }
   for (const f of [...run.foes]) {
-    if (s.hit.includes(f.id) || !canHit(f) || !reached(f, specOf(f).size) || !sees(run.area, s, f)) continue
+    if (s.hit.includes(f.id) || !canHit(f)) continue
+    const at = struckAt(f, reached)
+    if (!at || !sees(run.area, s, at)) continue
     s.hit.push(f.id)
     // Onward and a little apart, or straight off for whoever is beside them.
     const out = toward(s, f) ?? { x: 0, z: 1 }
     const on = before ? 1 : 0.4
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, s.power, tune), tune, true)
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, s.power, tune), tune, true, at)
   }
   parry(run, (p) => reached(p, 0))
   for (let n = 0; n < (spec.teeth ?? 0); n++) {
@@ -171,9 +176,9 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Front, t
 const blowOf = ({ damage, push, stop }: Signature, power: number, tune: Tune) => ({ damage: between(damage, power) * tune.damage, push: between(push, power) * tune.knockback, stop: stop * tune.hitstop })
 
 /** The one place a signature hurts anyone. Only its main blow `pays` in ammo. */
-function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, pays = false) {
+function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, pays = false, on?: Struck) {
   if (pays) h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
-  hurtFoe(run, f, dir, damage, push, stop, 'signature', tune, h.strength.weapon, run.heroes.indexOf(h))
+  hurtFoe(run, f, dir, damage, push, stop, 'signature', tune, h.strength.weapon, run.heroes.indexOf(h), on)
 }
 
 const tell = (run: Run, hero: number, { signature, power }: { signature: SignatureStrike['signature']; power: number }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>

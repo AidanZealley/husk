@@ -5,7 +5,6 @@ import { PILE, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { type DiveId, DIVES, placesOf } from './places.ts'
 import { FIRST_REGION, type RegionId, REGIONS } from './regions.ts'
-import { walk } from './space.ts'
 import { newRun, type Placed, type Run, stands } from './run.ts'
 import { spoilsOf, spoilsOn } from './spoils.ts'
 import type { Tune } from './tune.ts'
@@ -62,9 +61,8 @@ export function atBoss(id: DiveId, seed: number, tune: Tune, region?: RegionId):
   const dive = begin(id, seed, tune, 'low', region)
   const area = placesOf(dive).above.find((a) => a.exits.some((e) => !e.to))!
   const boss = lastOf(area).at(-1)!
-  // From the door in a room. In a zone, where the start is minutes away, from among the crowd it had, or else from the nearest camp.
-  const way = area.groups.map(({ at }, i) => (i === boss ? Infinity : walk(area, at, area.groups[boss].at)))
-  const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after ?? way.indexOf(Math.min(...way))].at
+  // From the door in a room. In a zone, where the start is minutes away, from the middle of its hall, where its crowd was if it had one.
+  const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after ?? boss].at
   const kept: Kept = { at, clear: area.groups.flatMap((_, i) => (i === boss ? [] : [i])), orbs: area.orbs.map((o) => ({ ...o, rests: true })), lying: [] }
   return { ...dive, where: { kind: 'delve', path: [area.id], kept } }
 }

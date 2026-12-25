@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { landed, leavesOf } from '../../../sim/patches'
 import { BAND, inGap, waveOf } from '../../../sim/shocks'
+import type { FoeSpec } from '../../../sim/foes'
 import type { Patch, Shock } from '../../../sim/run'
 import { DANGER } from '../../materials'
 import { Puppets } from '../../puppets'
@@ -34,6 +35,8 @@ const spore = () => piece(true, (g) => { part(g, ball(0.5, 1, 0.8, 1, 0), moss);
 const [OUT, ROUND, BEHIND] = [0.62, 0.85, 0.45]
 /** How many thorns or spores there are to a square metre, how long they take to come and to go, and how high a pod flies. */
 const [THICK, COMES, GOES, HIGH] = [2.3, 0.14, 0.35, 3.2]
+/** How long roots take to run to the end of a boss's lines, and how long each stays. */
+const [RUNS, STAYS] = [0.12, 0.8]
 /** The turn between one and the next that never lines any of them up. */
 const GOLDEN = 2.39996
 const UP = new THREE.Vector3(0, 1, 0)
@@ -78,6 +81,22 @@ export class Growth {
         this.put(this.roots, a + seed * 0.9, 0.25 + seed * 0.2, 1, out * (1 + seed * 0.3))
       }
     }
+  }
+
+  /** Roots all along a boss's lines, each out as soon as the blow lands and down again within a moment. `since` is how long ago that was. */
+  lines({ x, z, facing }: { x: number; z: number; facing: number }, { lanes, hole, reach, wide }: FoeSpec, since: number) {
+    lanes.forEach((lane, n) => {
+      const [a, side] = [facing + lane, wide * 0.24]
+      for (let r = hole + 0.3, i = 0; r < reach; r += 0.5, i++) {
+        const seed = hash(i * 17 + n * 5)
+        const t = since - (r / reach) * RUNS
+        const out = Math.min(1, t / COMES, (STAYS - t) / GOES)
+        if (out <= 0) continue
+        const off = (i % 2 ? side : -side) + (seed - 0.5) * 0.3
+        at.set(x + Math.sin(a) * r + Math.cos(a) * off, 0, z + Math.cos(a) * r - Math.sin(a) * off)
+        this.put(this.roots, a + (seed - 0.5) * 1.6, 0.1 + seed * 0.25, 1.9, out * (1.9 + seed * 0.9), 1.3)
+      }
+    })
   }
 
   /** What one protects another by: a line of roots that ripples toward them, and a cage of them round where they stand, `on` how far it has closed. */

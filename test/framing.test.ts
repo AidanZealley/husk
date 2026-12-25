@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { BOSS_COVER, Framing, PLAY_HEIGHT } from '../src/render/framing.ts'
+import { COVERS, Framing, PLAY_HEIGHT } from '../src/render/framing.ts'
 import { R, U } from '../src/render/view.ts'
 import { atBoss, beforeBoss, enter } from '../src/sim/dive.ts'
 import { isBoss } from '../src/sim/foes.ts'
@@ -11,6 +11,7 @@ import { defaultTune } from '../src/sim/tune.ts'
 import { STARTER } from '../src/sim/weapons.ts'
 
 const TALL = 14.5
+const BOSS_COVER = { ...COVERS.doorkeeper, top: COVERS.doorkeeper.tops[1] }
 const WIDE = 16 / 9
 const DT = 1 / 60
 

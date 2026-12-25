@@ -1,4 +1,4 @@
-import { bodyOf, canHit, FOES, specOf } from './foes.ts'
+import { bodyOf, canHit, FOES, struckAt } from './foes.ts'
 import { clearSpace, hold, hurtFoe, hurtHero, letDrop, restore } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
@@ -341,14 +341,13 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
     const missed = !s.hit.length
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || !canHit(f)) continue
-      const d = dist(h, f)
-      if (d > tune.reach * spec.reach + specOf(f).size) continue
-      const off = Math.abs(wrap(Math.atan2(f.x - h.x, f.z - h.z) - h.facing))
-      if (off > spec.arc && d > 0.9) continue
+      const on = struckAt(f, (at, size) => dist(h, at) <= tune.reach * spec.reach + size && (dist(h, at) <= 0.9 || Math.abs(wrap(Math.atan2(at.x - h.x, at.z - h.z) - h.facing)) <= spec.arc))
+      if (!on) continue
+      const d = dist(h, on)
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
       const tip = spec.tip && d > tune.reach * spec.reach * TIP ? spec.tip : 1
-      hurtFoe(run, f, toward(h, f) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, tune, h.strength.weapon, hero)
+      hurtFoe(run, f, toward(h, on) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, tune, h.strength.weapon, hero, on)
     }
     // One short beat for the whole swing, as the blade first bites. However many it goes on to hit or kill, the hero is never held again.
     if (missed && s.hit.length) hold(h, tune.hitstop)
@@ -374,12 +373,13 @@ function moveShots(run: Run, tune: Tune) {
     } else if (s.from === 'foe') {
       if (run.heroes.some((h) => dist(s, h) < 0.6 && hurtHero(run, h, s, FOES.acolyte.damage, tune))) s.life = 0
     } else {
-      const f = run.foes.find((o) => canHit(o) && !s.hit?.includes(o.id) && dist(o, s) < specOf(o).size + 0.25)
+      const at = (o: Foe) => struckAt(o, (p, size) => dist(p, s) < size + 0.25)
+      const f = run.foes.find((o) => canHit(o) && !s.hit?.includes(o.id) && at(o))
       if (f) {
         const gun = GUNS[s.from]
         s.hit?.push(f.id)
         if ((s.hit?.length ?? 0) > gun.pierce) s.life = 0
-        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', tune, shotPower(run, f, s.by), s.by)
+        hurtFoe(run, f, toward({ x: 0, z: 0 }, { x: s.vx, z: s.vz })!, tune.boltDamage * gun.damage, gun.push, tune.hitstop * gun.stop, 'bolt', tune, shotPower(run, f, s.by), s.by, at(f)!)
       }
     }
   }
@@ -398,9 +398,10 @@ function moveShots(run: Run, tune: Tune) {
 
 function explode(run: Run, at: Vec, { blast = 0, damage, push, stop }: Gun, tune: Tune, hero = 0) {
   emit(run, { type: 'blast', hero, x: at.x, z: at.z, size: blast })
-  for (const f of [...run.foes])
-    if (canHit(f) && dist(f, at) < blast + specOf(f).size)
-      hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', tune, shotPower(run, f, hero), hero)
+  for (const f of [...run.foes]) {
+    const on = canHit(f) && struckAt(f, (p, size) => dist(p, at) < blast + size)
+    if (on) hurtFoe(run, f, toward(at, f) ?? { x: 0, z: 1 }, tune.boltDamage * damage, push, tune.hitstop * stop, 'blast', tune, shotPower(run, f, hero), hero, on)
+  }
 }
 
 /** What the gear of whoever fired multiplies a shot at this enemy by. */

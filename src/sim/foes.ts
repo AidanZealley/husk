@@ -1,5 +1,6 @@
+import type { Wave } from './area.ts'
 import { dist, type Vec, wrap } from './math.ts'
-import type { AttackId, CommonKind, Foe, FoeAction, FoeKind, Role, Run, WorksKind } from './run.ts'
+import type { AttackId, AttacksOf, BossKind, CommonKind, Foe, FoeAction, FoeKind, Role, Run, WorksKind } from './run.ts'
 import type { Tune } from './tune.ts'
 
 export type FoeSpec = {
@@ -24,8 +25,12 @@ export type FoeSpec = {
   arc: number
   /** How wide its lane is, if that is not as wide as its body. A lane without a lunge is struck all along at once, like a whip. */
   wide: number
-  /** How far ahead of it the middle of that area is. */
+  /** How far ahead of it the middle of that area is. Below zero is behind it. */
   ahead: number
+  /** How far from the middle it starts to hurt. Whoever is nearer is safe. */
+  hole: number
+  /** Which way each of its lanes goes, measured from the way it faces. */
+  lanes: number[]
   /** Speed of the lunge during the strike. */
   lunge: number
   /** The share of the warning in which it still follows the hero, and how fast it turns to do so. The rest is the time to dodge. */
@@ -33,6 +38,14 @@ export type FoeSpec = {
   aims: number
   /** Seconds it is stuck once its blow has landed. */
   sticks: number
+  /** How fast it goes on ahead while it gets itself back in hand. */
+  steps: number
+  /** Half the angle it can turn through, for one that something holds where it lies. No wall moves it. Zero for everyone who is free. */
+  bound: number
+  /** How far ahead of its middle it meets a wall. */
+  nose: number
+  /** Whom its call brings: one of these. */
+  calls: Wave[]
   /** Multiplies knockback. Below 0.3 a foe also shrugs off light hits. */
   give: number
   /** Half the angle its shield covers while raised. Zero for none. */
@@ -69,7 +82,7 @@ export type FoeSpec = {
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
-  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
+  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, hole: 0, lanes: [0], lunge: 6, locks: 0.55, aims: 7, sticks: 0, steps: 0, bound: 0, nose: 0, calls: [], give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
   throws: 0, chases: 0, stalks: 0, flies: false, apart: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
@@ -137,7 +150,7 @@ export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
 /** Whose part each creature plays. The hound's is its own. */
 export const PLAYS: Record<Exclude<WorksKind, 'hound'>, Role> = { briarling: 'husk', wasp: 'mite', owl: 'acolyte', bear: 'brute', boar: 'ram', tortoise: 'bulwark', toad: 'bloat', doe: 'choir' }
 /** Whose sounds an enemy makes in a style that has none for it. */
-export const soundsAs = (kind: FoeKind): Role | 'doorkeeper' => (kind === 'hound' ? 'husk' : kind in PLAYS ? PLAYS[kind as keyof typeof PLAYS] : (kind as Role | 'doorkeeper'))
+export const soundsAs = (kind: FoeKind): Role | 'doorkeeper' => (kind === 'hound' ? 'husk' : kind === 'stag' ? 'doorkeeper' : kind in PLAYS ? PLAYS[kind as keyof typeof PLAYS] : (kind as Role | 'doorkeeper'))
 
 export const ORB_SPEED = 6.5
 
@@ -166,7 +179,7 @@ export const RAGE: FoeSpec = { ...BOSS, speed: 3.7, turn: 4, rest: 0.55, guard: 
  * What changes with the attack it has in hand. While the door is overhead it guards nothing. The poses in `render/boss/` last exactly this
  * long. Each belongs to one stage, and which follows which is in `boss.ts`.
  */
-const BLOWS: Record<AttackId, FoeSpec> = {
+const DOORS: Record<AttacksOf['doorkeeper'], FoeSpec> = {
   /** Drives the door's foot into the floor. Dash out of the ring. */
   knock: { ...BOSS, damage: 20, windup: 1.2, strike: 0.12, recover: 1.18, reach: 4.4, arc: Math.PI, locks: 0.58, aims: 2, guard: 0, throws: 14 },
   /** Runs behind the door. Step out of its path. */
@@ -191,14 +204,87 @@ const BLOWS: Record<AttackId, FoeSpec> = {
   /** Drops its head and runs, further and faster than behind the door. */
   gore: { ...RAGE, damage: 21, windup: 0.92, strike: 0.8, recover: 1.2, warn: 'lane', reach: 1.9, lunge: 14, locks: 0.7, aims: 5 },
 }
-export const ATTACKS = Object.fromEntries(Object.entries(BLOWS).map(([id, a]) => [id, { ...a, damage: a.damage * HEAVY, ...(a.shock && { shock: { ...a.shock, damage: a.shock.damage * HEAVY } }) }])) as Record<AttackId, FoeSpec>
-export const isBoss = (f: { kind: FoeKind }) => f.kind === 'doorkeeper'
+
+/** The same for the stag. Not every blow counts in full on it, so it has less health than it seems to. */
+const WEIGHTY = 6.1
+/** The Iron Stag while the hill holds it: it only turns, and not far. */
+const HELD: FoeSpec = { ...HUSK, hp: 580, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.55, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5 }
+/** On its feet. */
+const LOOSE: FoeSpec = { ...HELD, speed: 3.3, turn: 1.9, size: 1.7, hold: 4.4, rest: 0.5, bound: 0, nose: 2.4 }
+const ANTLERS: Record<AttacksOf['stag'], FoeSpec> = {
+  /** Rakes the ground from one side to the other. Back, or in under its chin. Then an antler sticks. */
+  rake: { ...HELD, damage: 19, windup: 1.3, strike: 0.3, sticks: 2.1, recover: 0.9, reach: 8.4, hole: 3.7, arc: 1.25, locks: 0.3, aims: 1, throws: 14 },
+  /** Both hooves come down and roots run out in lines. Stand between them. */
+  roots: { ...HELD, damage: 18, windup: 1.2, strike: 0.14, recover: 1.3, warn: 'lane', reach: 15.5, hole: 3.4, wide: 1.25, lanes: [-1, -0.5, 0, 0.5, 1], locks: 0.5, aims: 1.3 },
+  /** And again, where there were none. */
+  sprouts: { ...HELD, damage: 18, windup: 0.95, strike: 0.14, recover: 1.5, warn: 'lane', reach: 15.5, hole: 3.4, wide: 1.25, lanes: [-1.25, -0.75, -0.25, 0.25, 0.75, 1.25], locks: 0, aims: 1 },
+  /** One hoof, for whoever stays under its chin. */
+  paw: { ...HELD, damage: 17, windup: 0.8, strike: 0.1, recover: 0.8, reach: 2.6, arc: Math.PI, ahead: 2.6, locks: 0.4, aims: 1.6, throws: 13 },
+  /** Calls the forest. It hurts nobody by itself. */
+  call: { ...HELD, windup: 1.3, strike: 0.12, recover: 0.9, calls: [{ hound: 3 }, { briarling: 4 }] },
+
+  /** Tears itself out of the hill and steps down from it. */
+  uproot: { ...HELD, damage: 18, windup: 2, strike: 0.14, recover: 1.5, reach: 6.4, arc: Math.PI, locks: 0, aims: 0, throws: 22, steps: 3, shock: { rings: 1, wait: 3, apart: 0, speed: 6, far: 13, gaps: 3, gap: 0.42, damage: 14 } },
+
+  /** Most of the length of the hall. Let it meet the wall. */
+  run: { ...LOOSE, damage: 23, windup: 1.15, strike: 1.1, recover: 1.2, warn: 'lane', reach: 3.4, wide: 3.4, lunge: 14, locks: 0.66, aims: 2.6 },
+  /** Rears, with its heart bare for as long as the warning lasts, and comes down on whoever is still there. */
+  rear: { ...LOOSE, damage: 24, windup: 1.75, strike: 0.12, recover: 1.2, reach: 5.4, arc: Math.PI, ahead: 1, locks: 0.45, aims: 1.8, throws: 14, shock: { rings: 1, wait: 3, apart: 0, speed: 6.5, far: 11, gaps: 3, gap: 0.4, damage: 14 } },
+  /** Scoops up whatever is ahead of it. */
+  toss: { ...LOOSE, damage: 19, windup: 1.1, strike: 0.16, recover: 1.1, reach: 6.6, arc: 0.8, locks: 0.55, aims: 3, throws: 17 },
+  /** For whoever stays behind it. */
+  kick: { ...LOOSE, damage: 16, windup: 0.75, strike: 0.1, recover: 0.7, reach: 2.7, arc: Math.PI, ahead: -3.6, locks: 0.3, aims: 1, throws: 16 },
+}
+
+/** A place a boss can be hit, from its middle and the way it faces, and what a blow there counts for. Nobody can walk through a `solid` one. */
+type Part = { side?: number; ahead?: number; r: number; worth: number; solid?: true }
+/** What is wedged in the floor beside the Doorkeeper. It is only in the way. */
+const door = (ahead: number): Part => ({ ahead, r: 0.5, worth: 0, solid: true })
+/** All there is to say about each boss that is not one of its attacks, which are in `ATTACKS`, or how it chooses, which is in `boss.ts`. */
+export const BOSSES: Record<BossKind, {
+  /** Between attacks, in each stage. */
+  stages: Record<1 | 2, FoeSpec>
+  /** The attack that takes it from the first stage to the second. */
+  breaks: AttackId
+  /** How long it takes to fall, and how long it takes to come to itself once it is woken. */
+  throes: number
+  rouses: number
+  parts: Record<1 | 2, Part[]>
+  /** The same while it is winding something up, or stuck after it, where that differs. */
+  shows: Partial<Record<AttackId, { windup?: Part[]; stuck?: Part[] }>>
+}> = {
+  doorkeeper: {
+    stages: { 1: BOSS, 2: RAGE }, breaks: 'shatter', throes: 1.9, rouses: 0.9,
+    parts: { 1: [{ r: BOSS.size, worth: 1, solid: true }], 2: [{ r: BOSS.size, worth: 1, solid: true }] },
+    shows: { wedge: { stuck: [{ r: BOSS.size, worth: 1, solid: true }, door(2.8), door(3.9)] }, quake: { stuck: [{ r: BOSS.size, worth: 1, solid: true }, door(2.9)] } },
+  },
+  stag: {
+    stages: { 1: HELD, 2: LOOSE }, breaks: 'uproot', throes: 5.2, rouses: 1.9,
+    parts: {
+      1: [{ ahead: 3.1, r: 1.1, worth: 1 }, { side: 1.9, ahead: 2.3, r: 0.5, worth: 0.5 }, { side: -1.9, ahead: 2.3, r: 0.5, worth: 0.5 }, { ahead: 0.2, r: 1.6, worth: 0.5, solid: true }],
+      2: [{ ahead: 3.4, r: 1, worth: 0.9 }, { r: 1.5, worth: 0.6, solid: true }, { ahead: -2.4, r: 1.3, worth: 0.5, solid: true }],
+    },
+    shows: {
+      // Its head lies on the ground beside it.
+      rake: { stuck: [{ side: 1.5, ahead: 3, r: 1.3, worth: 1 }, { ahead: 0.2, r: 1.6, worth: 0.5, solid: true }] },
+      rear: { windup: [{ ahead: 0.9, r: 1.5, worth: 2.4 }, { ahead: -1, r: 1.3, worth: 0.5, solid: true }] },
+      run: { stuck: [{ r: 1.6, worth: 1.25, solid: true }, { ahead: 3, r: 1, worth: 0.8 }, { ahead: -2.4, r: 1.3, worth: 0.5, solid: true }] },
+    },
+  },
+}
+/** What the stage in hand makes of what it can do is in the row itself, so an attack is all anyone has to name. */
+const heavier = (all: Record<string, FoeSpec>, by: number) => Object.entries(all).map(([id, a]) => [id, { ...a, damage: a.damage * by, ...(a.shock && { shock: { ...a.shock, damage: a.shock.damage * by } }) }] as const)
+export const ATTACKS = Object.fromEntries([...heavier(DOORS, HEAVY), ...heavier(ANTLERS, WEIGHTY)]) as Record<AttackId, FoeSpec>
+/** Whose each attack is. */
+export const ATTACKS_OF = { doorkeeper: Object.keys(DOORS), stag: Object.keys(ANTLERS) } as { [B in BossKind]: AttacksOf[B][] }
+export const isBoss = <F extends { kind: FoeKind }>(f: F): f is F & { kind: BossKind } => f.kind in BOSSES
 
 type Kind = Pick<Foe, 'kind' | 'elite' | 'stage'> & { action?: FoeAction }
 /** The numbers for one particular enemy and the attack it has in hand. Ask this rather than `FOES`, which only knows the ordinary kinds. */
 export function specOf({ kind, elite, stage, action }: Kind): FoeSpec {
-  if (kind !== 'doorkeeper') return action && 'again' in action && action.again ? AGAIN[elite ? 'elite' : 'plain'][kind] : (elite ? ELITES : FOES)[kind]
-  return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : stage === 2 ? RAGE : BOSS
+  if (kind in BOSSES) return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : BOSSES[kind as BossKind].stages[stage ?? 1]
+  const common = kind as CommonKind
+  return action && 'again' in action && action.again ? AGAIN[elite ? 'elite' : 'plain'][common] : (elite ? ELITES : FOES)[common]
 }
 
 /** The same for a blow that has left its hand, by whose it was and which. */
@@ -244,17 +330,22 @@ export const faces = (h: Vec & { facing: number }, f: Vec) => Math.abs(wrap(Math
 /** Where the middle of its blow falls. */
 export const middleOf = (f: Foe, { ahead } = specOf(f)): Vec => ({ x: f.x + Math.sin(f.facing) * ahead, z: f.z + Math.cos(f.facing) * ahead })
 
-/** Whether a point is in a strip as wide as its lane, up to this far ahead of it. */
-function inLane(f: Foe, p: Vec, spec: FoeSpec, length: number, margin: number) {
-  const [x, z, s, c] = [p.x - f.x, p.z - f.z, Math.sin(f.facing), Math.cos(f.facing)]
-  const along = x * s + z * c
-  return along > 0 && along < length + margin && Math.abs(x * c - z * s) < laneOf(spec).width / 2 + margin
+/** How far along a lane of its a point is, and how far to the side of the middle of it. */
+export function laneTo(f: Foe, p: Vec, lane: number) {
+  const [x, z, s, c] = [p.x - f.x, p.z - f.z, Math.sin(f.facing + lane), Math.cos(f.facing + lane)]
+  return { along: x * s + z * c, across: x * c - z * s }
 }
+/** Whether a point is in a strip as wide as its lane, up to this far ahead of it. */
+const inLane = (f: Foe, p: Vec, spec: FoeSpec, length: number, margin: number) => spec.lanes.some((lane) => {
+  const { along, across } = laneTo(f, p, lane)
+  return along > Math.max(0, spec.hole - margin) && along < length + margin && Math.abs(across) < laneOf(spec).width / 2 + margin
+})
 
 /** Whether a point is in the round area it hits, or the slice of one. */
 function inZone(f: Foe, p: Vec, spec: FoeSpec, margin: number, wider = 0) {
   const m = middleOf(f, spec)
-  return spec.reach > 0 && dist(m, p) < spec.reach + margin && (spec.arc >= Math.PI || Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - f.facing)) < spec.arc + wider)
+  const far = dist(m, p)
+  return spec.reach > 0 && far < spec.reach + margin && far >= spec.hole - margin && (spec.arc >= Math.PI || Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - f.facing)) < spec.arc + wider)
 }
 
 /** Whether the attack an enemy is winding up would touch a point, give or take a margin. */
@@ -269,12 +360,27 @@ export function touches(f: Foe, p: Vec) {
   return spec.warn === 'lane' ? inLane(f, p, spec, spec.reach, 0.2) && Math.hypot(p.x - f.x, p.z - f.z) < spec.reach + 0.2 : inZone(f, p, spec, 0.2)
 }
 
-/** What is stuck in the floor with it, by how far ahead of it that stands. */
-const WEDGED: Partial<Record<AttackId, number[]>> = { wedge: [2.8, 3.9], quake: [2.9] }
-/** The circles of floor a boss keeps heroes off: its body, and what it has wedged in the floor. Everyone else can be walked through. */
-export function bodyOf(f: Foe): (Vec & { r: number })[] {
-  if (!isBoss(f)) return []
-  const { action, facing } = f
-  const door = (action.kind === 'stuck' && action.attack && WEDGED[action.attack]) || []
-  return [{ x: f.x, z: f.z, r: BOSS.size }, ...door.map((d) => ({ x: f.x + Math.sin(facing) * d, z: f.z + Math.cos(facing) * d, r: 0.5 }))]
+/** Where a boss can be hit, and what is in the way of heroes. Everyone else is one circle, and can be walked through. */
+export function partsOf(f: Foe & { kind: BossKind }): (Vec & Pick<Part, 'r' | 'worth' | 'solid'>)[] {
+  const { parts, shows } = BOSSES[f.kind]
+  const { kind } = f.action
+  const now = 'attack' in f.action && f.action.attack && (kind === 'windup' || kind === 'stuck') ? shows[f.action.attack]?.[kind] : undefined
+  const [s, c] = [Math.sin(f.facing), Math.cos(f.facing)]
+  return (now ?? parts[f.stage ?? 1]).map(({ side = 0, ahead = 0, ...p }) => ({ ...p, x: f.x + s * ahead + c * side, z: f.z + c * ahead - s * side }))
+}
+/** The circles of floor an enemy keeps heroes off. */
+export const bodyOf = (f: Foe) => (isBoss(f) ? partsOf(f).filter((p) => p.solid) : [])
+
+/** Where a blow lands on somebody, and what it counts for there. */
+export type Struck = Vec & { worth: number }
+/** How far off the nearest edge of an enemy is from a point, and where whatever crosses that distance to it lands. Of the parts of a boss, only those a blow counts on. */
+export function nearestOf(f: Foe, at: Vec): { d: number; on: Struck } {
+  const all = isBoss(f) ? partsOf(f).filter((p) => p.worth) : [{ x: f.x, z: f.z, r: specOf(f).size }]
+  const d = Math.max(0, Math.min(...all.map((p) => dist(p, at) - p.r)))
+  return { d, on: struckAt(f, (p, size) => dist(p, at) - size <= d)! }
+}
+/** The best part of an enemy that a blow touches, or null when it misses. `meets` is asked about a circle: where its middle is, and how big it is. */
+export function struckAt(f: Foe, meets: (at: Vec, size: number) => boolean): Struck | null {
+  if (!isBoss(f)) return meets(f, specOf(f).size) ? { x: f.x, z: f.z, worth: 1 } : null
+  return partsOf(f).reduce<Struck | null>((best, p) => (p.worth > (best?.worth ?? 0) && meets(p, p.r) ? p : best), null)
 }
