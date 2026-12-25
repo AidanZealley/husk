@@ -1,4 +1,4 @@
-// Runs in the page, for doorkeeper.mjs. A bot fights the Doorkeeper through the game's own simulation and stage, in the hall before the way down.
+// Runs in the page, for doorkeeper.mjs. A bot fights a boss through the game's own simulation and stage, in its own hall.
 import * as THREE from 'three'
 import { classesOf } from '../src/render/arms'
 import { Figure, LOOKS, SHOWN } from '../src/render/boss'
@@ -14,29 +14,32 @@ import { equipped } from '../src/profile/profile'
 import { madeFor } from '../src/profile/ready'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter } from '../src/sim/dive'
-import { ATTACKS, isBoss, middleOf } from '../src/sim/foes'
+import { ATTACKS, ATTACKS_OF, BOSSES, isBoss, middleOf } from '../src/sim/foes'
 import { asleep } from '../src/sim/horde'
 import { MOVES } from '../src/sim/boss'
+import { REGIONS } from '../src/sim/regions'
 import { makePartner } from '../src/sim/partner'
-import { join, STEP } from '../src/sim/run'
+import { isOver, join, STEP } from '../src/sim/run'
 import { step } from '../src/sim/step'
 import { defaultTune, together } from '../src/sim/tune'
 import { Film } from './mp4.js'
 
 const HEADS = 7.2
-const STAGE_TWO = MOVES[2].flatMap(({ does }) => does)
+const NAMES = { doorkeeper: 'The Doorkeeper', stag: 'The Iron Stag' }
+const kindOf = (region) => REGIONS[region].boss.kind
 const DRESS = outfit('hound')
 const FRIEND = outfit('warden')
 const BONE = '#ffe3ad'
-/** What the boss asks for, or no fight would last. */
-const STRENGTH = equipped(madeFor('crypt')).strength
 const game = () => document.querySelector('canvas')
 
 /** One whole fight, from the hero's first step to a little after the boss is gone. The same words always give the same fight. */
 class Fight {
-  constructor({ seed = 4, skill = 0.85, pair = false, was = false }) {
+  constructor({ seed = 4, skill = 0.85, pair = false, was = false, region = 'crypt' }) {
+    /** What the boss asks for, or no fight would last. */
+    this.strength = equipped(madeFor(region)).strength
+    this.kind = kindOf(region)
     this.tune = pair ? together(defaultTune()) : defaultTune()
-    const dive = atBoss('zone', seed, this.tune)
+    const dive = region === 'crypt' ? atBoss('zone', seed, this.tune) : atBoss('delve', seed, this.tune, region)
     this.run = enter(dive, this.tune, classesOf(DRESS.arms), beforeBoss(dive))
     if (pair) join(this.run, this.tune, classesOf(FRIEND.arms), { gathers: false })
     this.bots = [makeBot(seed, skill), ...(pair ? [makePartner(seed + 1, () => skill, 1, 0)] : [])]
@@ -51,9 +54,9 @@ class Fight {
     for (let i = 0; i < 40; i++) this.draw(1 / 30)
   }
   get boss() { return this.run.foes.find(isBoss) }
-  get over() { return this.gone > 2.2 || this.run.left || this.run.time > 240 }
+  get over() { return this.gone > 2.2 || this.run.left || isOver(this.run) || this.run.time > 240 }
   tick() {
-    step(this.run, this.bots.map((b) => ({ ...b(this.run), strength: STRENGTH })), this.tune)
+    step(this.run, this.bots.map((b) => ({ ...b(this.run), strength: this.strength })), this.tune)
     this.stage.show(this.run.events)
     this.hits += this.run.events.filter((e) => e.type === 'hurt').length
     if (!this.boss && this.met) this.gone += STEP
@@ -68,13 +71,14 @@ window.score = (words) => {
   const f = new Fight(words)
   const seen = new Set()
   while (!f.over) { f.tick(); if (f.boss?.action.attack) seen.add(f.boss.action.attack) }
-  return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0, never: Object.keys(ATTACKS).filter((id) => !seen.has(id)).join() }
+  return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0, never: ATTACKS_OF[f.kind].filter((id) => !seen.has(id)).join() }
 }
 
 const V = new THREE.Vector3()
 /** What the drawn boss covers, across the view and up it, in metres from the spot it stands on. */
 function outline({ stage }, f) {
   const { mesh } = stage.boss.figure
+  mesh.updateMatrixWorld()
   const o = { left: 1e9, right: -1e9, low: 1e9, top: -1e9 }
   for (let i = 0; i < mesh.geometry.attributes.position.count; i += 3) {
     mesh.getVertexPosition(i, V)
@@ -182,8 +186,8 @@ function bars(g, { run, boss, tune, met }, W, H) {
   }
   if (met && boss) {
     g.font = `${36 * k}px "Jersey 10", monospace`; g.textAlign = 'center'
-    g.fillStyle = '#0b0814'; g.fillText('The Doorkeeper', W / 2, 53 * k)
-    g.fillStyle = '#f7ecd2'; g.fillText('The Doorkeeper', W / 2, 50 * k)
+    g.fillStyle = '#0b0814'; g.fillText(NAMES[boss.kind], W / 2, 53 * k)
+    g.fillStyle = '#f7ecd2'; g.fillText(NAMES[boss.kind], W / 2, 50 * k)
     bar(W / 2 - 280 * k, 64 * k, 560 * k, 26 * k, boss.hp / boss.full, '#ffd98a')
   }
   run.heroes.forEach((h, i) => bar(24 * k, H - (60 + i * 44) * k, 380 * k, 26 * k, h.hp / tune.health, i ? '#7fc6e8' : '#d8303c'))
@@ -236,7 +240,7 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
         if (next?.[1](action, ATTACKS[action.attack].windup * f.tune.warning) && watch.shots.push(crop(f, between(boss, middleOf(boss)))) === PHASES.length) cells[action.attack] = watch.shots
       }
       if (blocked && action.kind === 'move') once('The door takes a blow', boss)
-      if (action.kind === 'dying') for (const [name, t] of [['Beaten', 0.35], ['It goes down', 0.95], ['It burns away', 1.5]]) if (action.t > t) once(name, boss)
+      if (action.kind === 'dying') for (const [name, t] of [['Beaten', 0.2], ['It goes down', 0.5], ['The end of it', 0.8]].map(([name, k]) => [name, k * BOSSES[boss.kind].throes])) if (action.t > t) once(name, boss)
     }
     if (film) {
       g.drawImage(game(), 0, 0)
@@ -244,9 +248,9 @@ window.fight = async ({ fps = 60, film: filmed = true, ...words }) => {
       await film.add(page)
     }
   }
-  const off = drift()
+  const off = drift(f.kind)
   if (off > 0.02) console.log(`The poses are ${off.toFixed(2)} s away from the simulation's timing`)
-  const missing = Object.keys(ATTACKS).filter((id) => !cells[id])
+  const missing = ATTACKS_OF[f.kind].filter((id) => !cells[id])
   if (missing.length) console.log(`Never seen whole in this fight: ${missing.join(', ')}`)
   return { time: Math.round(f.run.time), hits: f.hits, won: f.gone > 0, sheet: layout(cells, extra), waves: waves?.toDataURL(), film: film && (await film.done()) }
 }
@@ -268,7 +272,10 @@ function layout(cells, extra) {
 }
 
 /** Every attack of the look the game draws, frame by frame from its warning to its end, without pixels. */
-window.moves = (ids, W, H, frames) => {
+window.moves = (region, W, H, frames, only) => {
+  const kind = kindOf(region)
+  const ids = only ?? ATTACKS_OF[kind]
+  const look = SHOWN[kind]
   const canvas = Object.assign(document.createElement('canvas'), { width: W * frames, height: H * ids.length })
   const g = canvas.getContext('2d')
   const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -278,19 +285,19 @@ window.moves = (ids, W, H, frames) => {
   const key = new THREE.DirectionalLight(0xffffff, 2.3)
   key.position.set(3, 5, 4)
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb3caff, 1.6), key, new THREE.GridHelper(20, 20, '#667', '#445'))
-  const tall = 9.5
+  const tall = { doorkeeper: 9.5, stag: 15 }[kind]
   const camera = new THREE.OrthographicCamera((-tall * W) / H / 2, (tall * W) / H / 2, tall / 2, -tall / 2, 0.1, 60)
-  const boss = new Figure(SHOWN).addTo(scene)
+  const boss = new Figure(look).addTo(scene)
   g.font = '15px sans-serif'; g.fillStyle = BONE
   ids.forEach((id, row) => {
     const { windup, strike } = ATTACKS[id]
-    const track = SHOWN.attacks[id]
+    const track = look.attacks[id]
     const end = track.at(-1)[0]
     // Mostly the warning and the blow, and less of what comes after.
     const times = Array.from({ length: frames }, (_, i) => { const k = i / (frames - 1); return k < 0.7 ? (k / 0.7) * (windup + strike) : windup + strike + ((k - 0.7) / 0.3) * (end - windup - strike) })
     times.forEach((t, i) => {
       playTrack(track, t, boss.now)
-      boss.now.broken = STAGE_TWO.includes(id) || (id === 'shatter' && t >= windup) ? 1 : 0
+      look.always?.(boss.now, MOVES[kind][2].some(({ does }) => does.includes(id)) || (id === BOSSES[kind].breaks && t >= windup) ? 2 : 1, 0)
       boss.place(0, 0, 0.5)
       camera.position.copy(R).multiplyScalar(0).addScaledVector(U, 1.6).add(new THREE.Vector3(0.58, 0.57, 0.58).multiplyScalar(25))
       camera.lookAt(U.x * 1.6, U.y * 1.6, U.z * 1.6)

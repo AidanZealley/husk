@@ -45,8 +45,8 @@ const STAG: Record<1 | 2, Move[]> = {
     { does: ['toss'], to: 7.5, weight: 3 },
     { does: ['rear'], to: 6.5, weight: 4 },
     { does: ['toss', 'rear'], to: 6.5, weight: 2 },
-    { does: ['run'], from: 4, to: 18, weight: 4 },
-    { does: ['run', 'run'], from: 4, to: 18, weight: 3 },
+    { does: ['run'], from: 2.5, to: 18, weight: 4 },
+    { does: ['run', 'run'], from: 2.5, to: 18, weight: 3 },
   ],
 }
 export const MOVES: Record<BossKind, Record<1 | 2, Move[]>> = { doorkeeper: DOORKEEPER, stag: STAG }

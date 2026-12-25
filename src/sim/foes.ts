@@ -206,18 +206,18 @@ const DOORS: Record<AttacksOf['doorkeeper'], FoeSpec> = {
 }
 
 /** The same for the stag. Not every blow counts in full on it, so it has less health than it seems to. */
-const WEIGHTY = 3.3
+const WEIGHTY = 5.9
 /** The Iron Stag while the hill holds it: it only turns, and not far. */
-const HELD: FoeSpec = { ...HUSK, hp: 230, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.9, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5 }
+const HELD: FoeSpec = { ...HUSK, hp: 510, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.55, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5 }
 /** On its feet. */
-const LOOSE: FoeSpec = { ...HELD, speed: 3.3, turn: 1.9, size: 1.7, hold: 4.4, rest: 0.75, bound: 0, nose: 2.4 }
+const LOOSE: FoeSpec = { ...HELD, speed: 3.3, turn: 1.9, size: 1.7, hold: 4.4, rest: 0.5, bound: 0, nose: 2.4 }
 const ANTLERS: Record<AttacksOf['stag'], FoeSpec> = {
   /** Rakes the ground from one side to the other. Back, or in under its chin. Then an antler sticks. */
   rake: { ...HELD, damage: 19, windup: 1.3, strike: 0.3, sticks: 2.1, recover: 0.9, reach: 8.4, hole: 3.7, arc: 1.25, locks: 0.3, aims: 1, throws: 14 },
   /** Both hooves come down and roots run out in lines. Stand between them. */
-  roots: { ...HELD, damage: 18, windup: 1.2, strike: 0.14, recover: 1.3, warn: 'lane', reach: 15.5, hole: 2.4, wide: 1.5, lanes: [-0.9, -0.45, 0, 0.45, 0.9], locks: 0.5, aims: 1.3 },
+  roots: { ...HELD, damage: 18, windup: 1.2, strike: 0.14, recover: 1.3, warn: 'lane', reach: 15.5, hole: 3.4, wide: 1.25, lanes: [-1, -0.5, 0, 0.5, 1], locks: 0.5, aims: 1.3 },
   /** And again, where there were none. */
-  sprouts: { ...HELD, damage: 18, windup: 0.95, strike: 0.14, recover: 1.5, warn: 'lane', reach: 15.5, hole: 2.4, wide: 1.5, lanes: [-1.125, -0.675, -0.225, 0.225, 0.675, 1.125], locks: 0, aims: 1 },
+  sprouts: { ...HELD, damage: 18, windup: 0.95, strike: 0.14, recover: 1.5, warn: 'lane', reach: 15.5, hole: 3.4, wide: 1.25, lanes: [-1.25, -0.75, -0.25, 0.25, 0.75, 1.25], locks: 0, aims: 1 },
   /** One hoof, for whoever stays under its chin. */
   paw: { ...HELD, damage: 17, windup: 0.8, strike: 0.1, recover: 0.8, reach: 2.6, arc: Math.PI, ahead: 2.6, locks: 0.4, aims: 1.6, throws: 13 },
   /** Calls the forest. It hurts nobody by itself. */
@@ -231,7 +231,7 @@ const ANTLERS: Record<AttacksOf['stag'], FoeSpec> = {
   /** Rears, with its heart bare for as long as the warning lasts, and comes down on whoever is still there. */
   rear: { ...LOOSE, damage: 24, windup: 1.75, strike: 0.12, recover: 1.2, reach: 5.4, arc: Math.PI, ahead: 1, locks: 0.45, aims: 1.8, throws: 14, shock: { rings: 1, wait: 3, apart: 0, speed: 6.5, far: 11, gaps: 3, gap: 0.4, damage: 14 } },
   /** Scoops up whatever is ahead of it. */
-  toss: { ...LOOSE, damage: 19, windup: 0.95, strike: 0.16, recover: 1.1, reach: 6.6, arc: 0.8, locks: 0.55, aims: 3, throws: 17 },
+  toss: { ...LOOSE, damage: 19, windup: 1.1, strike: 0.16, recover: 1.1, reach: 6.6, arc: 0.8, locks: 0.55, aims: 3, throws: 17 },
   /** For whoever stays behind it. */
   kick: { ...LOOSE, damage: 16, windup: 0.75, strike: 0.1, recover: 0.7, reach: 2.7, arc: Math.PI, ahead: -3.6, locks: 0.3, aims: 1, throws: 16 },
 }

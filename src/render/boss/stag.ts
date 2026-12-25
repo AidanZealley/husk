@@ -172,12 +172,12 @@ const REAR: Moves = [
 const SCOOPS = pose(STANDS, { y: 4, pitch: 0.2, hx: -0.8, hy: 2.9, hz: 3.6, nod: 1.95, look: -0.3, frz: 1.7, flz: 0.2, heat: 1.6 })
 const TOSS: Moves = [
   [0, STANDS],
-  [0.55, SCOOPS, slowOut],
-  [0.82, pose(SCOOPS, { z: -0.5, hz: 3 })],
-  [0.95, pose(SCOOPS, { z: 0.3, hx: 0, hz: 4.2, nod: 1.7, look: 0 }), slowIn],
-  [1.13, pose(STANDS, { y: 5, z: 0.3, pitch: -0.3, hx: 0.6, hy: 7.4, hz: 2.4, nod: -0.5, look: 0.25, cock: 0.2, frz: 1.7, flz: 0.4 }), slowOut],
-  [1.5, pose(STANDS, { y: 4.9, pitch: -0.2, hx: 0.4, hy: 7.2, hz: 2.4, nod: -0.3, cock: 0.12 })],
-  [2.21, STANDS],
+  [0.7, SCOOPS, slowOut],
+  [0.97, pose(SCOOPS, { z: -0.5, hz: 3 })],
+  [1.1, pose(SCOOPS, { z: 0.3, hx: 0, hz: 4.2, nod: 1.7, look: 0 }), slowIn],
+  [1.28, pose(STANDS, { y: 5, z: 0.3, pitch: -0.3, hx: 0.6, hy: 7.4, hz: 2.4, nod: -0.5, look: 0.25, cock: 0.2, frz: 1.7, flz: 0.4 }), slowOut],
+  [1.65, pose(STANDS, { y: 4.9, pitch: -0.2, hx: 0.4, hy: 7.2, hz: 2.4, nod: -0.3, cock: 0.12 })],
+  [2.36, STANDS],
 ]
 const KICKS = pose(STANDS, { y: 4.3, z: 0.4, pitch: 0.32, sit: 0.2, hy: 5, hz: 3.4, nod: 0.6, frz: 1.7, flz: 1.4, bry: 1.8, brz: -1.9, bly: 1.8, blz: -2.1 })
 const KICK: Moves = [

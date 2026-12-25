@@ -37,7 +37,8 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       const landing = charging || (isBoss(f) && f.action.kind === 'strike')
       // Too early to tell, and in a chain each attack is judged afresh.
       if (!landing && (f.action.kind !== 'windup' || f.action.t < specOf(f).windup * 0.6)) { judged.delete(f.id); continue }
-      if (!threatens(f, h, 0.6)) {
+      // Between two lines it has to make do with less.
+      if (!threatens(f, h, specOf(f).lanes.length > 1 ? 0.35 : 0.6)) {
         // Clear of a boss, it lets the blow land before it goes back in.
         if (isBoss(f) && judged.get(f.id) && threatens(f, h, 1.6)) return input
         continue
@@ -54,7 +55,8 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       const side = back ? 0.5 * back : across < 0 ? -1 : 1
       // Until they can dash they walk off with what they have gathered, and only a run is worth letting go for.
       const hold = h.action.kind === 'charge' && signatureOf(h.loadout.signature).kind !== 'through'
-      return { ...input, hold, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 }
+      // Between two lines there is less room than a dash covers.
+      return { ...input, hold, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 && lanes.length < 2 }
     }
     // Out of whatever lies on the floor or is about to, by the nearest way.
     for (const p of patches) {

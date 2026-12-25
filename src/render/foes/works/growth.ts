@@ -94,7 +94,7 @@ export class Growth {
         if (out <= 0) continue
         const off = (i % 2 ? side : -side) + (seed - 0.5) * 0.3
         at.set(x + Math.sin(a) * r + Math.cos(a) * off, 0, z + Math.cos(a) * r - Math.sin(a) * off)
-        this.put(this.roots, a + (seed - 0.5) * 1.6, 0.2 + seed * 0.3, 1.15, out * (1.1 + seed * 0.6))
+        this.put(this.roots, a + (seed - 0.5) * 1.6, 0.1 + seed * 0.25, 1.9, out * (1.9 + seed * 0.9), 1.3)
       }
     })
   }
