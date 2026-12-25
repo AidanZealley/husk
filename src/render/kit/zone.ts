@@ -153,7 +153,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       `void main(){ float x=1.-abs(vUv.x*2.-1.); float dust=.75+.5*vn(vec2(vUv.x*7.,vUv.y*9.-uTime*.35)); gl_FragColor=vec4(vI*dust,smoothstep(0.,.55,x)*(1.-vUv.y)*(1.-vUv.y*.5)); }`), MOST_BEAMS)
     /** Light that comes down through leaves, leaning the way the sun does. Nothing hides it, and it is only ever put behind where people walk. */
     const shafts = growth && pool(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), additive(
-      `void main(){ float x=1.-abs(vUv.x*2.-1.); float d=.7+.6*vn(vec2(vUv.x*6.+vI.z*9.,vUv.y*5.-uTime*.2)); gl_FragColor=vec4(vec3(${growth.shaft})*d*vI.x,smoothstep(0.,.6,x)*smoothstep(0.,.14,vUv.y)*(.35+.65*vUv.y)); }`), MOST_SHAFTS)
+      `void main(){ float x=1.-abs(vUv.x*2.-1.); float d=.7+.6*vn(vec2(vUv.x*6.+vI.z*9.,vUv.y*5.-uTime*.2)); gl_FragColor=vec4(vec3(${growth.shaft})*d*vI.x,smoothstep(0.,.7,x)*smoothstep(0.,.3,vUv.y)*(.35+.65*vUv.y)); }`), MOST_SHAFTS)
     if (shafts) { (shafts.material as THREE.Material).depthTest = false; shafts.renderOrder = 5 }
     for (const m of [pools, beams, ...(shafts ? [shafts] : [])]) m.layers.set(UNREFLECTED)
 

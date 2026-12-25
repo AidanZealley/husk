@@ -28,7 +28,8 @@ export type Chamber = {
   links: Set<Chamber>
 }
 
-export function survey(area: Area) {
+/** `place` is how much floor makes one place, where ground is so open that walls alone don't divide it. */
+export function survey(area: Area, place = Infinity) {
   const plan = area.shape as Plan
   const { cols, rows, solid } = plan
   const floor = (i: number, j: number) => i >= 0 && j >= 0 && i < cols && j < rows && !solid[j * cols + i]
@@ -157,6 +158,24 @@ export function survey(area: Area) {
       own.far = Math.min(...cells.filter((c) => walked[c] >= 0).map((c) => walked[c]))
       chambers.push(own)
     })
+    // Open country can be one ground from end to end. It is shared out between the spots furthest from each other, each cell to the nearest on foot.
+    for (const whole of [...chambers]) {
+      const parts = Math.round(whole.cells.length / place)
+      if (parts < 2) continue
+      const inside = new Set(whole.cells)
+      const reach = (seeds: number[]) => {
+        const to = new Map(seeds.map((s) => [s, s]))
+        const all = [...seeds]
+        for (let q = 0; q < all.length; q++) for (const s of steps) { const n = all[q] + s; if (inside.has(n) && !to.has(n)) { to.set(n, to.get(all[q])!); all.push(n) } }
+        return { to, last: all.at(-1)! }
+      }
+      const seeds = [reach([whole.cells[0]]).last]
+      while (seeds.length < parts) seeds.push(reach(seeds).last)
+      const { to } = reach(seeds)
+      const own = seeds.map((s) => make(whole.cells.filter((c) => to.get(c) === s)))
+      for (const o of own) for (const c of o.cells) owner[c] = o
+      chambers.splice(chambers.indexOf(whole), 1, ...own)
+    }
     if (!chambers.length) { chambers.push(make([...from])); for (const c of from) owner[c] = chambers[0] }
     const trod = trunk.filter((c) => owner[c])
     for (const own of chambers) own.onWay = trod.filter((c) => owner[c] === own).length > 2

@@ -13,6 +13,8 @@ export type Theme = {
   /** Every kind a chamber can be. A theme leaves out those that are not its own, and always has the two that every map needs. */
   kinds: Partial<Record<Kind, Style>> & Record<'hall' | 'threshold', Style>
   /** Those dealt to chambers the way on runs through, and to those beside it. */
+  /** How many cells of open floor make one place. Without it, only walls divide a map. */
+  place?: number
   along: readonly Kind[]
   aside: readonly Kind[]
 }

@@ -10,11 +10,11 @@ type Out = 'x' | 'z'
 
 /** Every piece of scenery in an area, by rules alone, so any drawing comes out dressed. The same area always gives the same pieces. */
 export function lay(area: Area): Kit {
-  const land = survey(area)
+  const theme = themeOf(area)
+  const land = survey(area, theme.place)
   const { floor, middle, near, onWay, trodden, trail, piers, owner, chambers } = land
   const { cols, rows, solid } = land.plan
   const kit = new Kit(land, 7)
-  const theme = themeOf(area)
   const { parts: part, kinds: styles } = theme
   const kinds = kindsOf(chambers, theme, area.kind)
   const style = (cell: number) => styles[kinds.get(owner[cell] ?? chambers[0])!]!

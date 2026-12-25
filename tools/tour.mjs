@@ -6,6 +6,7 @@
 //        `crowd` leaves the enemies there and plays until the hero is in the thick of them.
 //        `seed=123` is the zone of that seed. Without it, the one drawn by hand.
 //        `second` goes to the second region, and needs a seed.
+//        pnpm tour <folder> clip <ffmpeg> <column,row ...> [name=clip] [seconds=6]   a small film for a phone, walking through these cells. With `crowd`, fighting on the way
 //        pnpm tour <folder> film [ffmpeg]               a few seconds in each part, as frames, or as an mp4 if given an ffmpeg that has x264
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
@@ -52,7 +53,20 @@ async function above(area, delve) {
 }
 const take = async (page) => Buffer.from((await page.evaluate(() => tour.frame())).split(',')[1], 'base64')
 
-if (words[0] === 'film') {
+if (words[0] === 'clip') {
+  // The hero walks through these cells, and with `crowd` fights whoever comes near.
+  const [page, cells] = [await open(), words.filter((w) => /^\d+,\d+$/.test(w)).map((w) => w.split(',').map(Number))]
+  const word = (name, or) => words.find((w) => w.startsWith(`${name}=`))?.slice(name.length + 1) ?? or
+  await page.evaluate((o) => tour.begin(o), { at: cells[0], set: word('set', 'hound'), region, area: word('area'), clear: words.includes('crowd') ? [] : 'all', ...(word('seed') && { delve: Number(word('seed')) }) })
+  const ff = spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-b:v', '3600k', '-maxrate', '4200k', '-bufsize', '4M', '-preset', 'slow', '-movflags', '+faststart', join(out, `${word('name', 'clip')}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] })
+  let left = cells.slice(1)
+  for (let f = 0; f < Number(word('seconds', 6)) * 30; f++) {
+    left = await page.evaluate(([cells, crowd]) => (crowd && tour.near(6) ? (tour.play(1 / 30, undefined, 30), cells) : tour.walk(cells, 30)), [left, words.includes('crowd')])
+    if (!ff.stdin.write(await take(page))) await new Promise((go) => ff.stdin.once('drain', go))
+  }
+  ff.stdin.end()
+  await new Promise((done) => ff.once('close', done))
+} else if (words[0] === 'film') {
   const page = await open()
   const ff = words[1] && spawn(words[1], ['-v', 'error', '-y', '-f', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26', '-maxrate', '6M', '-bufsize', '12M', '-preset', 'medium', '-movflags', '+faststart', join(out, 'crypt-whole.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
   let n = 0

@@ -12,8 +12,8 @@ export const ROCK = { deep: '#22332f', wall: '#465a52', worn: '#5f7468', plate: 
 export const BARK = { dark: '#3a3526', worn: '#554b34' }
 export const LEAF = { bright: '#64a038', mid: '#437f33', deep: '#2b6034', dark: '#1a4230' }
 const BLADE = '#ffffff'
-/** What burns here, pale as spring sunlight. Every fire is this colour. */
-export const SAP = '#f2e98a'
+/** What burns here, the colour of straw. Every fire is this colour, and nothing alive is. */
+export const SAP = '#ffdc78'
 export const SUN = '#ecffc4'
 
 /** Anything that bends: straight pieces end to end along a line drawn on a face, thinner toward its end. */
@@ -82,7 +82,7 @@ export function tree(kit: Kit, f: Face, size = 1) {
   const [x, z] = spot(f, 0, -0.9)
   for (let i = 0; i < 4; i++) bush(kit, x + (r() - 0.5) * 2.6, 6 + r() * 1.8, z + (r() - 0.5) * 2.6, 2.2 + r() * 1.2, 1.9, i ? undefined : LEAF.bright)
   ivy(kit, f, -s * 0.4, 0.35, 0.9, 0.7)
-  if (r() < 0.55) { const [a, b] = spot(f, s * 1.6, 0.3); kit.shaft({ x: a, z: b, w: 1.2 + r() * 0.6, h: 12, power: 0.6 + r() * 0.35 }) }
+  if (r() < 0.45) { const [a, b] = spot(f, s * 1.6, 0.2); kit.shaft({ x: a, z: b, w: 2 + r() * 1.4, h: 13, power: 0.6 + r() * 0.35 }) }
 }
 
 /** A pipe that runs through the walls. Along the way on something still moves in it, and shows in the glass. Everywhere else it is dead. */
@@ -135,7 +135,7 @@ export function mass(kit: Kit, x: number, z: number, height: number) {
   kit.part = 'mass'
   const r = kit.random
   kit.put('wall', x, height * 0.35, z, CELL, height * 0.7, CELL, ROCK.deep)
-  if (r() < 0.2) {
+  if (r() < 0.24 && kit.land.room(x, z) > 9) {
     kit.put('round', x, 3.6, z, 0.7 + r() * 0.3, 7.4, 0.7 + r() * 0.3, BARK.dark)
     for (let i = 0; i < 2; i++) bush(kit, x + (r() - 0.5) * 2, 6.6 + r() * 2, z + (r() - 0.5) * 2, 2.8 + r() * 1.2, 2.2, LEAF.dark)
   } else if (r() < 0.45) bush(kit, x, height * 0.7 + 0.2, z, 1.6 + r() * 0.8, 1.2, r() < 0.5 ? LEAF.dark : LEAF.deep)

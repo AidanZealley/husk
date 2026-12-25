@@ -14,4 +14,4 @@ const KINDS: Theme['kinds'] = {
   threshold: { ...hall, kept: 1.5, ring: 4.6, bright: true },
 }
 
-export const WORKS: Theme = { parts: part, kinds: KINDS, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }
+export const WORKS: Theme = { parts: part, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }

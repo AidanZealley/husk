@@ -73,6 +73,8 @@ window.tour = {
       if (f % 10 === 0) been.push({ ...run.heroes[0] })
     }
   },
+  /** Whether anybody is this near the hero. */
+  near: (far) => run.foes.some((f) => Math.hypot(f.x - run.heroes[0].x, f.z - run.heroes[0].z) < far),
   /** Walks through some cells, one frame at each call, and says when it is there. */
   walk(cells, fps) {
     const to = place(cells[0])
