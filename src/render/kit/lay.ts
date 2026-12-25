@@ -1,4 +1,4 @@
-import { type Area, CELL, cellAt } from '../../sim/area.ts'
+import { type Area, CELL, cellAt, isBeasts } from '../../sim/area.ts'
 import type { Face } from './faces.ts'
 import { light } from './fires.ts'
 import { Kit } from './kit.ts'
@@ -54,7 +54,15 @@ export function lay(area: Area): Kit {
     part.pit(kit, area.pit.x, area.pit.z, piers.flat().filter((p) => near(p, new Set([c]), 1)).map(middle))
     for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) taken.add(c + a + b * cols)
   }
-  area.exits.forEach((exit, n) => { const f = backdrop(cellAt(land.plan, exit.at), 6); if (f) part.gate(kit, f, n) })
+  if (area.beast && theme.beast) {
+    solid.forEach((wall, cell) => { if (wall && isBeasts(area.beast!, middle(cell))) taken.add(cell) })
+    theme.beast(kit, area.beast, area.groups.findIndex((g) => g.part === 'doorkeeper'))
+  }
+  area.exits.forEach((exit, n) => {
+    const cell = cellAt(land.plan, exit.at)
+    const f = backdrop(cell, 6)
+    if (f) (style(cell).gate ?? part.gate)(kit, f, n)
+  })
   area.finds.forEach(({ at, after }, n) => {
     if (after !== undefined) return
     part.moonlight(kit, at.x, at.z, n)
@@ -63,10 +71,10 @@ export function lay(area: Area): Kit {
   })
   /** The clearest stretch of wall in a chamber: near its middle, and in view of whoever comes through. */
   const stretch = (c: Chamber, n: number, broad = false) => {
-    /** How much of the ground behind a stretch, and beside it, is rock. */
+    /** How much of the ground behind a stretch, and beside it, is rock that nothing else has taken. */
     const rock = (from: number, out: Out) => {
       let [solids, all] = [0, 0]
-      for (let k = -2; k < n + 2; k++) for (let r = 0; r < 4; r++) { all++; if (solid[from + k * along(out) - r * front(out)] !== false) solids++ }
+      for (let k = -2; k < n + 2; k++) for (let r = 0; r < 4; r++) { const cell = from + k * along(out) - r * front(out); all++; if (solid[cell] !== false && !taken.has(cell)) solids++ }
       return solids / all
     }
     const heart = middle(c.heart)

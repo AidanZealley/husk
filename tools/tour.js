@@ -6,7 +6,7 @@ import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
 import { campWith } from '../src/sim/camp'
 import { begin, enter, findsOf } from '../src/sim/dive'
-import { ZONE } from '../src/sim/places'
+import { placesOf, ZONE } from '../src/sim/places'
 import { REGION_IDS } from '../src/sim/regions'
 import { newRun, STEP } from '../src/sim/run'
 import { stops } from '../src/sim/space'
@@ -44,7 +44,7 @@ window.tour = {
     const [dive, arms] = [begin(delve === undefined ? 'zone' : 'delve', delve ?? seed, tune, area?.match(/^(low|middle|high)-/)?.[1] ?? grade, region), classesOf(gear.arms)]
     if (REPLANS[area]) run = newRun(REPLANS[area], seed, tune, arms, REPLANS[area].finds.length ? findsOf(dive).zone : [])
     else {
-      if (area) dive.where = { kind: 'dungeon', path: [area], kept: null, above: { path: dive.where.path, kept: null } }
+      if (area) dive.where = { kind: 'dungeon', path: [placesOf(dive).deep.find((a) => a.id.endsWith(area)).id], kept: null, above: { path: dive.where.path, kept: null } }
       run = enter(dive, tune, arms)
     }
     if (spent) run.pit.now = { kind: 'spent' }

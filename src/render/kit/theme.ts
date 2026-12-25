@@ -12,11 +12,15 @@ export type Theme = {
   parts: Parts
   /** What stands further out than any wall, up to this many cells from the floor. Without it there is only the dark. */
   beyond?: { cells: number; build(kit: Kit, x: number, z: number): void }
+  /** The great beast an area may have a place for: a hill ten cells long behind `f`, and two cells of ground before it, three deep. `group` is the fight before it. */
+  beast?(kit: Kit, f: Face, group: number): void
   /** Every kind a chamber can be. A theme leaves out those that are not its own, and always has the two that every map needs. */
   kinds: Partial<Record<Kind, Style>> & Record<'hall' | 'threshold', Style>
-  /** Those dealt to chambers the way on runs through, and to those beside it. */
+  /** What is different in its dungeons, if they are not simply more of the same. */
+  below?: Partial<Theme>
   /** How many cells of open floor make one place. Without it, only walls divide a map. */
   place?: number
+  /** Those dealt to chambers the way on runs through, and to those beside it. */
   along: readonly Kind[]
   aside: readonly Kind[]
 }
@@ -31,6 +35,8 @@ export type Style = {
   pier(kit: Kit, cells: Spots): void
   /** Built once, into the clearest stretch of wall this many cells wide. */
   landmark?: { wide: 2 | 4; build(kit: Kit, f: Face): void; /** It is taller and wider than its stretch, so it wants rock behind it and to either side more than it wants the middle. */ broad?: true }
+  /** What its way out goes through, if not the region's usual gate. As wide as that one, though it may reach over the walls beside it. */
+  gate?(kit: Kit, f: Face, exit: number): void
   /** The two colours of its stones. */
   tones: readonly [string, string]
   /** How much of its floor is left, set against the rest. */

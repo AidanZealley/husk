@@ -1,8 +1,10 @@
+import { beastFires, CELL } from '../../sim/area.ts'
 import type { Kit, Turn } from './kit.ts'
-import { arch, type Face, front, lit, on, right, type Spots, spot } from './faces.ts'
+import { arch, type Face, front, lit, on, right, type Spots, spot, yawOf } from './faces.ts'
 import type { Style, Theme } from './theme.ts'
 import * as part from './works-parts.ts'
-import { BARK, bend, bush, drum, IRON, ivy, LEAF, ROCK, SAP, SUN } from './works-parts.ts'
+import { BELOW } from './works-below.ts'
+import { BARK, bend, builder, bush, drum, fall, HORN, IRON, ivy, LEAF, pump, ROCK, RUST, SAP, SUN, upright } from './works-parts.ts'
 
 /**
  * What sets one part of the Overgrown Works apart from another. They have the same names as the Crypt's, because a drawing may ask for one, and
@@ -10,18 +12,6 @@ import { BARK, bend, bush, drum, IRON, ivy, LEAF, ROCK, SAP, SUN } from './works
  * `engine` the pumps, `flooded` the outfall, `hall` the forest's own, with its oldest tree, and `threshold` is under the stag.
  */
 
-const TEAL = '#4fb3a6'
-const RUST = '#6a5232'
-/** Horn and old bone, dark enough that a fire beside it does not burn it white. */
-const HORN = '#9c987a'
-
-/** Places pieces on a face by how far along it, how high, and how far back. */
-const builder = (kit: Kit, f: Face, layer: 'stone' | 'round' = 'stone') => (u: number, y: number, back: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0]) => on(kit, layer, f, u, y, -back, w, h, d, color, turn)
-const upright = (kit: Kit, f: Face) => (u: number, y: number, back: number, w: number, h: number, d: number, color: string) => on(kit, 'wall', f, u, y, -back, w, h, d, color)
-/** Water falling down a face from `y`, in strands. */
-function fall(kit: Kit, f: Face, u: number, y: number, wide: number, out = 0.2) {
-  for (let n = 0; n < 4; n++) lit(kit, f, u + (n - 1.5) * wide * 0.25, y / 2, out + (n % 2) * 0.03, wide * 0.21, y - kit.random() * 0.25, 0.05, n % 2 ? '#a5e8d8' : TEAL, 0.62)
-}
 /** Antlers springing from a point on a face to both sides, `size` metres across to each. */
 function antlers(kit: Kit, f: Face, u: number, y: number, back: number, size: number, color: string) {
   for (const s of [-1, 1]) {
@@ -190,19 +180,6 @@ function tank(kit: Kit, f: Face, height: number, odd: boolean) {
   lit(kit, f, 0, 1.95, 0.2, 0.2, 0.2, 0.04, '#d7f5a8', 1.3, Math.PI / 4)
   ivy(kit, f, 0.4, 0.8, 0.8, 0.8)
 }
-/** A pump, seized long ago. */
-function pump(kit: Kit, cells: Spots) {
-  kit.part = 'pump'
-  const c = front(cells)
-  const d = (x: number, y: number, z: number, r: number, h: number, color: string, turn?: Turn) => kit.put('round', x, y, z, r * 2, h, r * 2, color, turn)
-  d(c.x, 0.5, c.z, 0.62, 0.26, IRON.worn)
-  d(c.x, 1, c.z, 0.4, 0.8, IRON.wall)
-  d(c.x, 1.44, c.z, 0.5, 0.14, IRON.pale)
-  d(c.x, 1.75, c.z, 0.12, 0.5, RUST)
-  kit.put('stone', c.x, 1.95, c.z, 0.9, 0.1, 0.12, RUST, [0, 0.6, 0.2])
-  const back = right(cells)
-  if (cells.length > 3) { d(back.x, 0.72, back.z, 0.44, 0.7, IRON.worn); d(back.x, 1.08, back.z, 0.34, 0.1, IRON.pale); bush(kit, back.x - 0.3, 0.6, back.z + 0.3, 0.9, 0.7) }
-}
 /** Three boilers in a row, one of them split open by a tree. Four cells wide. */
 function boilers(kit: Kit, f: Face) {
   kit.part = 'boilers'
@@ -285,44 +262,98 @@ function hound(kit: Kit, f: Face, height: number, odd: boolean) {
   lit(kit, f, 0, 2.36, -0.07, 0.34, 0.07, 0.04, SAP, 1.8)
   ivy(kit, f, 0.45, 0.75, 0.7, 0.6)
 }
-/**
- * The stag. The works were its body, their stacks its antlers, and the forest has grown a crown on them. It looks down the hall at whoever has
- * come this far. Four cells wide, and wider above.
- */
-function stag(kit: Kit, f: Face) {
-  kit.part = 'stag'
-  const b = builder(kit, f)
-  const d = builder(kit, f, 'round')
-  const [worn, wall, horn] = ['#64796d', '#4c625a', '#7f8468']
-  d(0, 2, 1.9, 4, 1.4, 4, IRON.dark, [Math.PI / 2, 0, 0])
-  d(0, 2, 1.3, 4.4, 0.3, 4.4, IRON.wall, [Math.PI / 2, 0, 0])
-  b(0, 0.3, 0.7, 5.9, 0.6, 1.6, ROCK.worn)
-  // Skull and long face, a plate at a time.
-  b(0, 2.75, 0.95, 2.4, 1.3, 1.2, worn, [0.12, 0, 0])
-  b(0, 3.35, 1, 1.6, 0.34, 1.3, horn, [0.12, 0, 0])
-  for (let i = 0; i < 4; i++) b(0, 2.45 - i * 0.4, 0.5 - i * 0.09, 1.8 - i * 0.22, 0.8, 0.62, i % 2 ? wall : worn, [0.2, 0, 0])
-  b(0, 2.7, 0.24, 0.6, 1, 0.3, horn, [0.22, 0, 0])
-  b(0, 1.7, 0.02, 0.46, 1.2, 0.26, horn, [0.18, 0, 0])
-  b(0, 0.92, 0.08, 1.14, 0.6, 0.6, horn, [0.1, 0, 0])
+/** The way home from the stag's hall: an iron door between two roots, with a small fire to each side. It leaves the hall to the stag. */
+function door(kit: Kit, f: Face, exit: number) {
+  kit.part = 'door'
+  const w = upright(kit, f)
+  w(0, 1.9, 1.3, 4.2, 3.8, 0.5, IRON.black)
   for (const s of [-1, 1]) {
-    b(s * 0.3, 0.95, -0.2, 0.26, 0.26, 0.12, IRON.black, [0, 0, s * 0.3])
-    b(s * 1, 1.75, 0.55, 0.26, 1.3, 0.6, IRON.dark, [0.2, 0, -s * 0.16])
-    b(s * 1.02, 2.62, 0.38, 0.66, 0.56, 0.36, IRON.black, [0, s * 0.35, s * 0.16])
-    b(s * 1.05, 3, 0.32, 0.9, 0.24, 0.6, horn, [0.1, s * 0.35, -s * 0.24])
-    lit(kit, f, s * 1.04, 2.6, -0.15, 0.44, 0.26, 0.06, '#f4ffc8', 2.4, s * 0.16)
-    b(s * 1.95, 2.85, 1, 1.4, 0.2, 0.6, wall, [0.4, 0, -s * 0.16])
-    // Antlers: the smokestacks of the works, with trees in them. They reach out more than up, so that they stay in view.
-    const beam = [[0.7, 3.4], [1.5, 3.9], [2.7, 3.75], [3.8, 4.1], [4.4, 5.1]].map(([u, y]) => [s * u, y] as const)
-    bend(kit, 'round', f, beam, 0.62, 0.34, horn, -0.9)
-    for (const [i, u, y] of [[1, -0.05, 1.3], [2, -0.15, 1.6], [3, -0.25, 1.4], [3, 0.95, 0.4]]) bend(kit, 'round', f, [beam[i], [beam[i][0] + s * u * 0.55, beam[i][1] + y * 0.5], [beam[i][0] + s * u, beam[i][1] + y]], 0.36, 0.14, horn, -0.9)
-    for (const i of [1, 3]) d(beam[i][0], beam[i][1], 0.9, 0.86, 0.24, 0.86, RUST, [0, 0, s * (i > 1 ? 0.7 : 0.9)])
-    for (let i = 0; i < 4; i++) { const [x, z] = spot(f, s * (3 + kit.random() * 1.8), -1.3 - kit.random() * 0.8); bush(kit, x, 5 + kit.random() * 1.2, z, 1.3 + kit.random() * 0.8, 1.1, i % 2 ? LEAF.bright : LEAF.mid) }
-    bend(kit, 'round', f, [[s * 2.7, 2.9, -0.5], [s * 2.2, 1.8, -0.1], [s * 2.45, 0.8, 0.02], [s * 1.9, -0.1, 0.05]], 0.46, 0.18, BARK.worn)
-    ivy(kit, f, s * 1.95, 0.95, 1.5, 1.3, s > 0 ? LEAF.bright : LEAF.mid)
+    w(s * 0.7, 1.4, 0.75, 1.36, 2.8, 0.4, IRON.wall)
+    for (const y of [0.5, 1.4, 2.3]) w(s * 0.7, y, 0.5, 1.36, 0.18, 0.12, IRON.worn)
+    bend(kit, 'round', f, [[s * 2, -0.2], [s * 1.75, 1.4], [s * 1.8, 2.7], [s * 1.2, 3.5], [s * -0.2, 3.9]], 0.72, 0.42, BARK.worn, -0.25)
+    ivy(kit, f, s * 1.9, 2.9, 1, 1.1, LEAF.mid)
+    const [x, z] = spot(f, s * 1.9, 0.05)
+    kit.fire({ x, y: 0.9, z, size: 0.5, color: SAP, power: 13 })
   }
-  const [x, z] = spot(f, 0, 3)
-  kit.fire({ x, y: 2.2, z, size: 0, color: SUN, power: 10, great: true })
-  for (const [u, n, w] of [[-3.4, 0.8, 2.6], [3.2, 1.2, 3.2]]) { const [a, c] = spot(f, u, n); kit.shaft({ x: a, z: c, w, h: 14, power: 0.9 }) }
+  lit(kit, f, 0, 1.4, -0.5, 0.09, 2.5, 0.06, '#fbffe0', 1.5)
+  const [x, z] = spot(f, 0, -0.2)
+  kit.beam({ x, y: 0, z, w: 2.4, h: 2.8, yaw: yawOf(f), color: SUN, power: 0.7, when: { exit } })
+}
+
+/**
+ * The stag. The works were its body and their stacks its antlers. It lies with its chin on the ground and its head out in the hall, under a hill
+ * that has grown over the rest, and its eyes open when the last fight begins. Bare blue iron, which no moss takes to, so that it is not lost on the green, and so that the pale antlers stand out against it.
+ */
+function stag(kit: Kit, f: Face, group: number) {
+  kit.part = 'stag'
+  const r = kit.random
+  /** It was drawn lying free, from its skull at 0 to its muzzle at 4. */
+  const [size, sunk] = [1.1, 0.5]
+  const b = (u: number, y: number, n: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], layer: 'stone' | 'round' = 'stone') => on(kit, layer, f, u * size, (y - sunk) * size, n * size, w * size, h * size, d * size, color, turn)
+  const [worn, wall, dark, black, horn] = ['#506675', '#3b4e5b', '#25333d', '#0a1214', '#c6bf9a']
+  /** Along its brow and nose, where it is worn bright. */
+  const ridge = '#93a5a6'
+
+  // The hill, lower toward the hall, with everything that grows on it.
+  for (let u = -4.5; u <= 4.5; u++) for (let n = -2.5; n < 0; n++) {
+    const h = 0.8 - n * 0.55 + r() * 0.5
+    on(kit, 'wall', f, u * CELL, h / 2, n * CELL, CELL, h, CELL, r() < 0.5 ? ROCK.wall : ROCK.plate)
+    const [x, z] = spot(f, u * CELL, (n - 0.15) * CELL)
+    if (Math.abs(u) > 1 && r() < 0.5) bush(kit, x, h + 0.1, z, 1.2 + r() * 0.8, 0.9 + r() * 0.4, r() < 0.5 ? LEAF.dark : LEAF.deep)
+  }
+  // Where it came to rest, and what lies to the side of it that it would hide.
+  on(kit, 'wall', f, 0, 0.16, 1.5 * CELL, 2 * CELL, 0.32, 3 * CELL, ROCK.plate)
+  const side = f.out === 'x' ? 1 : -1
+  for (let u = -2.5; u <= 2.5; u++) for (let n = 0.5; n < 3; n++) {
+    const [x, z] = spot(f, u * CELL, n * CELL)
+    if (Math.abs(u) < 1 || kit.land.isFloor(x, z)) continue
+    const h = 0.4 + r() * 0.3
+    kit.put('wall', x, h / 2, z, CELL, h, CELL, ROCK.wall)
+    bush(kit, x, h + 0.2, z, 1.3 + r() * 0.5, 0.9, r() < 0.5 ? LEAF.mid : LEAF.deep)
+  }
+
+  // A fire at each end, because the hill has taken the walls that would have carried them.
+  for (const { x, z } of beastFires(f)) {
+    kit.put('wall', x, 0.75, z, 0.9, 1.5, 0.9, ROCK.worn)
+    kit.fire({ x, y: 1.55, z, size: 0.8, color: SAP, power: 20 })
+  }
+
+  // Neck and shoulders, half buried.
+  b(0, 2, -2, 3.6, 3, 3.6, dark, [Math.PI / 2, 0, 0], 'round')
+  for (const n of [-3, -2, -1.1]) b(0, 2, n, 4, 0.3, 4, wall, [Math.PI / 2, 0, 0], 'round')
+  // Skull and long face, a plate at a time.
+  b(0, 2.7, -0.1, 2.5, 1.7, 1.7, worn, [0.12, 0, 0])
+  b(0, 3.42, -0.25, 1.7, 0.4, 1.7, wall, [0.12, 0, 0])
+  for (let i = 0; i < 5; i++) b(0, 2.4 - i * 0.3, 0.95 + i * 0.6, 1.95 - i * 0.2, 1.35 - i * 0.12, 0.72, i % 2 ? wall : worn, [0.42, 0, 0])
+  b(0, 2.92, 1.1, 0.7, 0.24, 1.7, ridge, [0.46, 0, 0])
+  b(0, 2.12, 2.7, 0.56, 0.22, 1.7, ridge, [0.46, 0, 0])
+  b(0, 1.02, 3.68, 1.3, 0.95, 0.6, worn, [0.2, 0, 0])
+  for (const s of [-1, 1]) {
+    b(s * 0.36, 1.12, 3.94, 0.34, 0.36, 0.2, black, [0.2, s * 0.3, 0])
+    b(s * 0.98, 1.5, 1.6, 0.34, 0.9, 2.2, dark, [0.42, s * 0.1, 0])
+    // Socket and brow, then ear.
+    b(s * 1.16, 2.62, 0.74, 0.56, 0.72, 0.96, black, [0.2, s * 0.35, 0])
+    b(s * 1.02, 3.14, 0.62, 0.62, 0.26, 1.1, wall, [0.34, s * 0.4, s * 0.1])
+    b(s * 1.9, 3, -0.6, 1.5, 0.24, 0.7, wall, [0.4, s * 0.4, -s * 0.12])
+    // Antlers, thick at the root, out to both sides over the hill and up, five clear points each.
+    const at = (all: number[][]) => all.map(([u, y, n]) => [s * u * size, (y - sunk) * size, n * size] as const)
+    const beam = at([[0.6, 3.4, -0.35], [1.5, 4, -0.5], [2.8, 4, -0.7], [4.1, 4.3, -0.8], [5.1, 5.1, -0.7], [5.5, 6.2, -0.5]])
+    bend(kit, 'round', f, beam, 0.84, 0.36, horn)
+    for (const [i, u, y, n] of [[1, 0, 1.9, 0.3], [2, 0.3, 2, 0.1], [3, 0.2, 1.8, 0], [4, 1.2, 0.7, 0]]) {
+      const [a, c, e] = beam[i]
+      bend(kit, 'round', f, [[a, c, e], [a + s * u * 0.3, c + y * 0.5, e + n * 0.7], [a + s * u, c + y, e + n]], 0.5, 0.16, horn)
+    }
+    b(s * 1.05, 3.72, -0.42, 1.15, 0.3, 1.15, RUST, [0, 0, -s * 0.7], 'round')
+    const [x, z] = spot(f, s * 1.5 * size, 1 * size)
+    kit.beam({ x, y: (2.4 - sunk) * size, z, w: 0.55, h: 0.65, yaw: Math.PI / 4, color: '#eaffb8', power: 9, when: { roused: group } })
+  }
+  // Moss where rain lies on it.
+  for (const [u, y, n, w] of [[-0.5, 3.55, -0.3, 1.5], [0.7, 3.5, 0.1, 1.1], [0.55, 2.6, 1.7, 0.9]]) { const [x, z] = spot(f, u * size, n * size); bush(kit, x, (y - sunk) * size, z, w, 0.4, LEAF.mid) }
+  // Roots over its neck and past its jaw.
+  for (const [s, n] of [[-1, -0.9], [1, -1.6]]) bend(kit, 'round', f, [[s * 2.8, 1.4, n - 0.6], [s * 1.6, 3.2, n - 0.2], [s * 0.2, 3.9, n], [-s * 1.4, 3.1, n + 0.2], [-s * 2.4, 1.2, n]], 0.46, 0.2, BARK.worn)
+  const [x, z] = spot(f, -side * 2.6, 6)
+  kit.fire({ x, y: 3.2, z, size: 0, color: SUN, power: 11, great: true })
+  for (const [u, n, wide] of [[-4.4, 1, 3], [1, 2.4, 3.4], [5, 1, 2.6]]) { const [p, q] = spot(f, u, n); kit.shaft({ x: p, z: q, w: wide, h: 14, power: 0.8 }) }
 }
 
 // ---------------------------------------------------------------- the kinds
@@ -335,7 +366,7 @@ const KINDS: Theme['kinds'] = {
   ossuary: { tones: ['#3d4438', '#2f382e'], kept: 0.75, wet: 0, bay: trophy, pier: heap, landmark: { wide: 4, broad: true, build: rack } },
   engine: { tones: ['#33413f', '#2a3533'], kept: 1.5, wet: 0, bay: tank, pier: pump, landmark: { wide: 4, broad: true, build: boilers } },
   flooded: { tones: ['#31473f', '#283b36'], kept: 0.9, wet: 0, bay: outfall, pier: reeds, landmark: { wide: 4, broad: true, build: sluice } },
-  threshold: { tones: ['#3f4f47', '#33423b'], kept: 1.7, wet: 0, bay: hound, pier: part.monolith, landmark: { wide: 4, broad: true, build: stag }, ring: 4.6, bright: true },
+  threshold: { tones: ['#3f4f47', '#33423b'], kept: 1.7, wet: 0, bay: hound, pier: part.monolith, gate: door, ring: 4.6, bright: true },
 }
 
-export const WORKS: Theme = { parts: part, beyond: { cells: 6, build: part.wood }, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }
+export const WORKS: Theme = { parts: part, below: BELOW, beast: stag, beyond: { cells: 6, build: part.wood }, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }

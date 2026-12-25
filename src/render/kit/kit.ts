@@ -13,8 +13,8 @@ export type Layer = (typeof LAYERS)[number]
 export type Piece = { layer: Layer; at: THREE.Matrix4; color: THREE.Color }
 /** Light that is not a solid thing. `power` scales a flame, and how strongly it lights what is around it. */
 export type Fire = { x: number; y: number; z: number; size: number; color: string; power: number; great?: true }
-/** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run. */
-export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } }
+/** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run: to a find still lying there, a way out that is open, a group once it is roused, or a heart that beats faster while a group fights. */
+export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } | { roused: number } | { beats: number } }
 /** Daylight coming down through leaves onto a point, `w` wide on the screen. */
 export type Shaft = { x: number; z: number; w: number; h: number; power: number }
 export type Turn = [number, number, number]
@@ -53,14 +53,14 @@ export class Kit {
     const lying = LYING[layer]
     let least = Infinity
     let [over, top] = [false, -Infinity]
-    // Looked at in enough places that no floor fits between them.
-    const across = layer === 'leaf' && w > CELL ? [-1, -0.7, -0.35, 0, 0.35, 0.7, 1] : [-1, 0, 1]
+    // Looked at in enough places that no floor fits between them, the kit's own test among them.
+    const across = layer === 'leaf' && Math.max(w, d) > 0.8 ? [-1, -0.78, -0.56, -0.34, -0.12, 0.12, 0.34, 0.56, 0.78, 1] : [-1, 0, 1]
     for (const a of across) for (const b of across) for (const c of upright ? [1] : [-1, 1]) {
       V.set((a * w) / 2, (c * h) / 2, (b * d) / 2).applyQuaternion(Q)
       const [px, py, pz] = [V.x + x, V.y + y, V.z + z]
       top = Math.max(top, py)
       // Upright boxes are measured at their top, and tilted ones all over.
-      if (!lying) least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py))
+      if (!lying) least = Math.min(least, this.land.room(px, pz) - (upright ? 0 : py) - (layer === 'leaf' ? 0.08 : 0))
       if (!lying) over ||= this.overFloor(px, pz)
     }
     let fits = lying ? top <= lying : !over

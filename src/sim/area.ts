@@ -24,9 +24,22 @@ export type Area = {
   finds: Lair[]
   /** Where a way down into a dungeon lies, if there is one. */
   pit?: Vec
+  /** Where a great beast lies in the scenery, as part of the ground: the middle of the edge its head comes out of, and the way it faces. */
+  beast?: Beast
   /** Health lying about. */
   orbs: Vec[]
 }
+
+export type Beast = Vec & { out: 'x' | 'z' }
+/** From the cell its drawing marks. The head is two cells wide, that one and the one before it. */
+export const beastAt = ({ x, z }: Vec, out: Beast['out']): Beast => (out === 'x' ? { x: x + CELL / 2, z: z - CELL / 2, out } : { x: x - CELL / 2, z: z + CELL / 2, out })
+/** Whether a point is in the ground a beast takes: ten cells along that edge and three deep, and its head's side of it. No wall there is a wall like others. */
+export const isBeasts = ({ x, z, out }: Beast, p: Vec) => {
+  const [n, u] = out === 'x' ? [p.x - x, p.z - z] : [p.z - z, p.x - x]
+  return Math.abs(n) < 3 * CELL && Math.abs(u) < (n < 0 ? 5 : 3) * CELL
+}
+/** Where a fire burns at each end of it. */
+export const beastFires = ({ x, z, out }: Beast): Vec[] => [-1, 1].map((s) => (out === 'x' ? { x: x - 0.42, z: z + s * 4.4 * CELL } : { x: x + s * 4.4 * CELL, z: z - 0.42 }))
 
 /** What a part of a place once was. `src/render/kit/kinds.ts` says what each looks like. */
 export type Kind = 'hall' | 'god' | 'chapel' | 'ossuary' | 'engine' | 'flooded' | 'threshold'
@@ -116,14 +129,14 @@ export type Marks = {
 }
 
 /**
- * Reads an area from a drawing: `#` is wall, `~` mire, `S` the start, `+` health, `V` a way down into a dungeon, and any other mark is looked up in `marks`.
+ * Reads an area from a drawing: `#` is wall, `~` mire, `S` the start, `+` health, `V` a way down into a dungeon, `>` or `v` ground that a great beast's head comes out of to the right or down, and any other mark is looked up in `marks`.
  * An exit needs every group dead unless it says otherwise.
  */
 export function draw(id: string, name: string, drawing: string, marks: Marks): Area {
   const lines = drawing.trim().split('\n').map((l) => l.trim())
   const [cols, rows] = [lines[0].length, lines.length]
   const every = (mark: string) => lines.flatMap((l) => [...l].map((c) => c === mark))
-  const plan: Plan = { kind: 'plan', cols, rows, solid: every('#'), ...(drawing.includes('~') && { mire: every('~') }) }
+  const plan: Plan = { kind: 'plan', cols, rows, solid: lines.flatMap((l) => [...l].map((c) => '#>v'.includes(c))), ...(drawing.includes('~') && { mire: every('~') }) }
   if (plan.solid.length !== cols * rows) throw new Error(`${id}: every line must be ${cols} long`)
   const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => ('#.~'.includes(c) ? [] : [{ c, at: middle(plan, j * cols + i) }])))
   const all = (mark: string) => marked.flatMap(({ c, at }) => (c === mark ? [{ ...at }] : []))
@@ -134,8 +147,10 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
   }
   const names = Object.keys(marks.groups)
   const [pit] = all('V')
+  const [right, down] = [all('>')[0], all('v')[0]]
+  const beast = right ? beastAt(right, 'x') : down && beastAt(down, 'z')
   return {
-    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }),
+    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }), ...(beast && { beast }),
     groups: names.map((m) => { const { after, ...g } = marks.groups[m]; return { room: 5, ...g, at: at(m), ...(after && { after: names.indexOf(after) }) } }),
     exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
     finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((hoard) => ({ hoard, at: at(m), after: after ? names.indexOf(after) : undefined }))),

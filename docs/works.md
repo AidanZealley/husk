@@ -31,7 +31,7 @@ What must hold, and is held by `flaws` and `test/layout-rules.ts`:
 
 1. There is always a dry way from the start to every camp, find, way down and way out.
 2. The hall at the end has 10 m of bare floor in its middle, with neither stone nor mire.
-3. That hall has a wall for its landmark, clear of the gate: four cells facing the camera, with rock three deep behind and two cells to either side. The way out is only put where it leaves one, and each side of the hall is ten cells long or more, because the two often have to share it.
+3. The region's beast lies in from the left or the far side of that hall. `dens` in `layout.ts` makes its ground solid, and whatever it would hide from the camera, and ends the hall there in one line. The drawing marks the edge its head comes out of with `>` or `v`, which `draw` reads as `Area.beast`. The way out never goes into that ground.
 4. Everything the Crypt's zones must keep, apart from the size.
 
 ## A place for a boss
@@ -46,6 +46,6 @@ Who is in the camps is the Crypt's enemies for now. What creatures of its own ha
 
 ## How it looks
 
-Machines that a forest has swallowed, lit by sun through leaves and by straw-coloured fires, so that it is never taken for the Crypt's amber and violet. Each part has one great thing in it: the stag at the end, a water wheel, a tree grown through a tank, a glasshouse, a hunters' rack, boilers, a sluice. The code is `src/render/kit/works*.ts`, and its README says what a region may ask for.
+Machines that a forest has swallowed, lit by sun through leaves and by straw-coloured fires, so that it is never taken for the Crypt's amber and violet. The stag lies at the end: a head of blue iron on the ground, antlers like dead trees over the hill behind it, and eyes that open when the last fight begins. It needs solid ground, so it is part of the layout and not only of the scenery. Each other part has one great thing in it: a water wheel, a tree grown through a tank, a glasshouse, a hunters' rack, boilers, a sluice. Its dungeons are the rest of the stag: ribs, veins, spine, lungs and gut, and a heart in the last room that beats faster while its guards fight. The code is `src/render/kit/works*.ts`, and its README says what a region may ask for.
 
 It was chosen from three sketches. The **Cold Foundry**, blue iron and frost with pale fires, was chosen too, for the third region. Its sketch is kept in `tools/region2/foundry.js` until then.

@@ -56,11 +56,18 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
   /** GLSL for light that moves over everything that stands still. `after` changes `o`, and `uOpen` is 1 above ground and 0 below it. */
   shade?: { head: string; after: string }
   /** Only where things grow: GLSL for the colour of the grass, which is best that of the floor, and the light that falls between the leaves. */
-  growth?: { blade: string; shaft: string }
+  growth?: { blade: string; shaft: string; haze: string }
   /** The heart of a flame, brighter than its own colour. */
   flame: string
 }
 type Power = { open: number; deep: number }
+
+/** How bright a heart is: two blows and a rest, more than twice as fast once somebody has come for it. */
+function beatOf(time: number, fast: boolean) {
+  const t = (time * (fast ? 1.9 : 0.8)) % 1
+  const blow = (at: number) => Math.exp(-(((t - at) / 0.07) ** 2))
+  return 0.12 + blow(0.16) + 0.6 * blow(0.4)
+}
 
 /** The world of a region. */
 export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, stone, shade, growth, flame, ...world }: Surface): World => ({
@@ -130,12 +137,12 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
         uniforms: { ...fog.uniforms, uTime: shared.uTime },
         vertexShader: 'varying vec3 vC,vW; void main(){ vC=instanceColor; vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
         fragmentShader: `varying vec3 vC,vW; uniform float uTime; ${NOISE} ${Fog.HEAD} void main(){
-          gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*2.2-(vW.x+vW.z)*.8)),1.); }`,
+          gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*${growth ? '5.+vW.y*6.' : '2.2'}-(vW.x+vW.z)*.8)),1.); }`,
       }), MOST.glow),
     }
     if (growth) {
       // Trees nobody has walked up to are only dim, so that there is forest before the view and not a hole.
-      const dim = { ...unseen, after: `${moving} o = mix(vec3(${dark}), o, max(seen(vW), .34*smoothstep(.5,2.,vW.y)));` }
+      const dim = { ...unseen, after: `${moving} o = mix(mix(vec3(${dark}), o*.5+vec3(${growth.haze}), smoothstep(.2,1.6,vW.y)), o, seen(vW));` }
       meshes.round = pool(new THREE.CylinderGeometry(0.5, 0.5, 1, 8), toon({ grime: 0.4, ...dim, albedo: stone }, still), MOST.round)
       meshes.leaf = pool(...leaves(dim, still), MOST.leaf)
       meshes.blade = pool(...blades(growth.blade, unseen, still), MOST.blade)
@@ -250,7 +257,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           shine.position.copy(sun.from).add(shine.target.position)
           beams.count = 0
           for (const b of sheets) {
-            const on = !b.when ? 1 : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
+            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(time, ['awake', 'lull'].includes(run.groups[b.when.beats].kind)) : 'roused' in b.when ? (['waiting', 'asleep'].includes(run.groups[b.when.roused].kind) ? 0 : 1) : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
             if (!on) continue
             beams.setMatrixAt(beams.count, M.makeRotationY(b.yaw).scale(new THREE.Vector3(b.w, b.h, 1)).setPosition(b.x, b.y, b.z))
             beams.setColorAt(beams.count++, C.set(b.color).multiplyScalar(b.power * on))
