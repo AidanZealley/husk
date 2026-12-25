@@ -53,8 +53,8 @@ export class Kit {
     const lying = LYING[layer]
     let least = Infinity
     let [over, top] = [false, -Infinity]
-    // Looked at in enough places that no floor fits between them.
-    const across = layer === 'leaf' && Math.max(w, d) > 0.8 ? [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1] : [-1, 0, 1]
+    // Looked at in enough places that no floor fits between them, the kit's own test among them.
+    const across = layer === 'leaf' && Math.max(w, d) > 0.8 ? [-1, -0.78, -0.56, -0.34, -0.12, 0.12, 0.34, 0.56, 0.78, 1] : [-1, 0, 1]
     for (const a of across) for (const b of across) for (const c of upright ? [1] : [-1, 1]) {
       V.set((a * w) / 2, (c * h) / 2, (b * d) / 2).applyQuaternion(Q)
       const [px, py, pz] = [V.x + x, V.y + y, V.z + z]
