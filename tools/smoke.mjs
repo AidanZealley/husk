@@ -717,7 +717,7 @@ async function dungeon() {
 
   await get(() => {
     const s = JSON.parse(localStorage.getItem('husk.profile'))
-    s.profile.dive = { at: { id: 'delve', seed: 5, grade: 'low', where: { kind: 'delve', path: ['delve-1'], kept: null }, hp: 50, ammo: 8, time: 60, kills: 9 }, found: [] }
+    s.profile.dive = { at: { id: 'delve', region: 'crypt', seed: 5, grade: 'low', where: { kind: 'delve', path: ['delve-1'], kept: null }, hp: 50, ammo: 8, time: 60, kills: 9 }, found: [] }
     localStorage.setItem('husk.profile', JSON.stringify(s))
   })
   await page.reload()
