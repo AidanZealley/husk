@@ -91,6 +91,7 @@ async function wholeDive() {
   await shoot('end')
   const now = await both()
   ok('both come to the end of the dive', !!end && end[0].mode === end[1].mode, `${now.map((s) => s.mode)} after ${now[0].time.toFixed(0)} s, ${[...areas]}`)
+  ok('they went down into the dungeon and came back up', areas.size === 4, `${areas.size} areas`)
   ok('both were given the same finds', now[0].taken > 0 && now[0].taken === now[1].taken, `${now.map((s) => s.taken)}`)
   const bags = await Promise.all([a, b].map((p) => p.evaluate(() => { const { bag, ore } = husk.save().profile; return JSON.stringify([bag.map((f) => f.id), ore]) })))
   ok('and have them in their own profile', bags[0] === bags[1] && bags[0].length > 10, bags[0].slice(0, 90))
@@ -130,7 +131,7 @@ try {
   await b.evaluate(() => husk.hand(0.9))
   await a.evaluate(async (whole) => {
     Object.assign(husk.settings.tune, { enemyDamage: 0.3, lives: 6 }, whole && { enemyDamage: 0.1, damage: 4, boltDamage: 4, partnerCrowd: 1, crowd: 0.4, partnerElites: 1, moveSpeed: 9 })
-    await husk.dive('delve', 0.9, false, true)
+    await husk.dive('delve', 0.9, whole, true)
   }, !!whole)
   ok('both are in the same place', !!(await until(async () => { const [p, q] = await both(); return p.mode === 'playing' && q.mode === 'playing' && p.seed === q.seed && p.area === q.area })), JSON.stringify((await both()).map((s) => [s.mode, s.area])))
   await a.waitForTimeout(6000)

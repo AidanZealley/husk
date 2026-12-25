@@ -162,14 +162,20 @@ test('online: what happens is shown once', () => {
   }
 })
 
-test('online: two play a whole dive, through every area, and both have been given the same finds', () => {
-  const { a, b, world } = quiet(BAD, { seed: 9, foreign: true, tune: { ...SAFE, damage: 4, boltDamage: 4, crowd: 0.4 } })
-  world.run(900, () => b.net.over(world.now))
-  assert.ok(a.net.run!.left && b.net.over(world.now), 'both know it is over')
-  assert.ok(a.net.taken.length > 3)
-  assert.deepEqual(a.net.taken, b.net.taken)
-  const dealt = Object.values(findsOf(a.net.dive!)).flat().map((f) => f.id)
-  for (const id of b.net.taken) assert.ok(dealt.includes(id))
+test('online: two play a whole dive, from area to area and through a dungeon, and both have been given the same finds', () => {
+  for (const [id, dare, most] of [['rooms', false, 4], ['delve', true, 4]] as const) {
+    const { a, b, world } = quiet(BAD, { seed: 9, foreign: true, id, dare, tune: { ...SAFE, damage: 4, boltDamage: 4, crowd: 0.4 } })
+    const areas = [new Set<string>(), new Set<string>()]
+    world.after = (p) => { if (p.net.run) areas[p.seat].add(p.net.run.area.id) }
+    world.run(900, () => b.net.over(world.now))
+    assert.ok(a.net.run!.left && b.net.over(world.now), 'both know it is over')
+    assert.ok(areas[0].size >= most, `${id}: ${[...areas[0]]}`)
+    assert.deepEqual(areas[1], areas[0])
+    assert.ok(a.net.taken.length > 3)
+    assert.deepEqual(a.net.taken, b.net.taken)
+    const dealt = Object.values(findsOf(a.net.dive!)).flat().map((f) => f.id)
+    for (const id of b.net.taken) assert.ok(dealt.includes(id))
+  }
 })
 
 test('online: it is over for both when they fall', () => {

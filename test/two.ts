@@ -1,6 +1,7 @@
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, type Dive, enter, onward } from '../src/sim/dive.ts'
 import { placeOf } from '../src/sim/dive.ts'
+import type { DiveId } from '../src/sim/places.ts'
 import { type Input, join, type Run, type RunEvent } from '../src/sim/run.ts'
 import { defaultTune, together, type Tune } from '../src/sim/tune.ts'
 import { type Me, Session } from '../src/net/session.ts'
@@ -103,10 +104,10 @@ export function lead(p: Page, dive: Dive, from?: Run) {
 }
 export const TUNE = together(defaultTune())
 /** Two pages, the first of them leading a dive. */
-export function two(line: Line, { seed = 5, tune = TUNE, foreign = false, skill = 0.8 } = {}) {
-  const [a, b] = [new Page(0, makeBot(seed, skill), tune), new Page(1, () => { throw new Error('no player') }, defaultTune())]
+export function two(line: Line, { seed = 5, tune = TUNE, foreign = false, skill = 0.8, id = 'delve' as DiveId, dare = false } = {}) {
+  const [a, b] = [new Page(0, makeBot(seed, skill, { dare }), tune), new Page(1, () => { throw new Error('no player') }, defaultTune())]
   b.play = playerOf(1, seed, skill)
-  lead(a, begin('delve', seed, tune))
+  lead(a, begin(id, seed, tune))
   return { a, b, world: new World([a, b], line, seed, foreign) }
 }
 import { makePartner } from '../src/sim/partner.ts'
