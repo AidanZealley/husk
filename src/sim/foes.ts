@@ -37,6 +37,8 @@ export type FoeSpec = {
   give: number
   /** Half the angle its shield covers while raised. Zero for none. */
   guard: number
+  /** For one in a shell: half the angle its head leaves open while it is out, from its bite until it is back in. Its back stays covered. Zero for everyone else. */
+  bare: number
   /** Damage it does to its own side when it bursts. Zero if it does not. Whoever can burst has no health to lose: it is lit, or it is not. */
   blast: number
   /** How many others it can strengthen at once. */
@@ -46,8 +48,12 @@ export type FoeSpec = {
   chases: number
   /** For one that circles whoever it hunts: how fast it loses patience while they face it, as a share of how fast it does behind them. Zero for everyone else. */
   stalks: number
+  /** For a charge that ends at whoever it hits, and turns for one more if it hits nobody: the warning it gives of that one, and how it aims it. */
+  returns: Pick<FoeSpec, 'windup' | 'locks' | 'aims'> | null
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
   shock: { rings: number; wait: number; apart: number; speed: number; far: number; gaps: number; gap: number; damage: number } | null
+  /** What its blow leaves on the floor where its hero stood, or where it burst: how far around, how long it flies there and lies there, and the harm it does to heroes and to its own side. */
+  leaves: { size: number; flies: number; lasts: number; damage: number; foes: number } | null
   /** Lets go of a ball of light as its blow lands. */
   casts: boolean
   /** Always leaves health behind. */
@@ -59,8 +65,8 @@ export type FoeSpec = {
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
-  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, stalks: 0, shock: null, casts: false, heals: false, cost: 1, pack: 1,
+  warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, lunge: 6, locks: 0.55, aims: 7, sticks: 0, give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
+  throws: 0, chases: 0, stalks: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -105,11 +111,16 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   /** Its whip is twice as long as a husk's reach and hardly wider than the hero. Step aside, because nobody backs out of it in time. */
   briarling: { ...ROLES.husk, range: 3.3, hold: 2.5, windup: 0.62, recover: 0.75, warn: 'lane', reach: 3.7, wide: 0.7, lunge: 0 },
   wasp: { ...ROLES.mite },
-  owl: { ...ROLES.acolyte },
-  bear: { ...ROLES.brute, size: 0.95 },
-  boar: { ...ROLES.ram },
-  tortoise: { ...ROLES.bulwark, size: 0.75 },
-  toad: { ...ROLES.bloat },
+  /** Lobs a pod at wherever its hero stands, over anybody's head, and thorns grow there. It never hits whoever keeps moving, but there is less and less floor to move on. */
+  owl: { ...ROLES.acolyte, rest: 1.9, warn: 'zone', casts: false, leaves: { size: 1.55, flies: 0.75, lasts: 3.6, damage: 11, foes: 0 } },
+  /** Dodging the slam is only half of it: roots roll out from there. Through them, or stand in a gap. Whoever stays at its feet has the slam to dash out of first. */
+  bear: { ...ROLES.brute, size: 0.95, windup: 1.05, recover: 1.4, shock: { rings: 1, wait: 2.1, apart: 2.4, speed: 4.4, far: 7.6, gaps: 4, gap: 0.34, damage: 17 } },
+  /** Whoever steps aside has only seen half of it. It is slower to gather itself after the second. */
+  boar: { ...ROLES.ram, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
+  /** Nothing gets through its shell but a heavy blow, which turns it over. It bites wide and hard at whoever stands in front of it, and then its head is out for a while. */
+  tortoise: { ...ROLES.bulwark, hp: 7, speed: 1.9, turn: 2.6, size: 0.75, damage: 22, range: 2.7, hold: 1.9, windup: 0.8, recover: 1.7, reach: 3.2, arc: 0.8, lunge: 0, guard: 4, bare: 1.15 },
+  /** Bursts smaller than a bloat, and what comes out hangs there and hurts everyone in it, whichever side they are on. */
+  toad: { ...ROLES.bloat, damage: 15, reach: 2.7, blast: 3, leaves: { size: 2.7, flies: 0, lasts: 3.4, damage: 10, foes: 1.5 } },
   doe: { ...ROLES.choir },
   /** Circles out of reach in a pack, so that one of them is always behind the hero, and hardly dares to leap at anyone who faces it. A leap runs into stone and mire like any charge. */
   hound: {
@@ -127,9 +138,13 @@ export const ORB_SPEED = 6.5
 
 const crowned = (s: FoeSpec): FoeSpec => ({
   ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, wide: s.wide * 1.3, lunge: s.lunge * 1.1,
-  give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
+  shock: s.shock && { ...s.shock, rings: s.shock.rings + 1, damage: s.shock.damage * 1.25 }, leaves: s.leaves && { ...s.leaves, size: s.leaves.size * 1.15, damage: s.leaves.damage * 1.25 }, give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
 })
 export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
+
+/** The numbers of a second charge. */
+const returned = (all: Record<CommonKind, FoeSpec>) => Object.fromEntries(Object.entries(all).map(([kind, s]) => [kind, { ...s, ...s.returns }])) as Record<CommonKind, FoeSpec>
+const AGAIN = { plain: returned(FOES), elite: returned(ELITES) }
 
 /**
  * How much harder the Doorkeeper hits than the numbers below say on their own. The whole region is spent getting ready for it: this and its health are what
@@ -177,15 +192,25 @@ export const isBoss = (f: { kind: FoeKind }) => f.kind === 'doorkeeper'
 type Kind = Pick<Foe, 'kind' | 'elite' | 'stage'> & { action?: FoeAction }
 /** The numbers for one particular enemy and the attack it has in hand. Ask this rather than `FOES`, which only knows the ordinary kinds. */
 export function specOf({ kind, elite, stage, action }: Kind): FoeSpec {
-  if (kind !== 'doorkeeper') return (elite ? ELITES : FOES)[kind]
+  if (kind !== 'doorkeeper') return action && 'again' in action && action.again ? AGAIN[elite ? 'elite' : 'plain'][kind] : (elite ? ELITES : FOES)[kind]
   return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : stage === 2 ? RAGE : BOSS
 }
+
+/** The same for a blow that has left its hand, by whose it was and which. */
+export const blowOf = ({ kind, elite, attack }: Pick<Foe, 'kind' | 'elite'> & { attack?: AttackId }) => specOf({ kind, elite, action: { kind: 'strike', t: 0, attack } })
 
 /** What it starts with. Elites and bosses are given more in a dive with a partner. */
 export const healthOf = (f: Kind, tune: Tune) => specOf(f).hp * (f.elite || isBoss(f) ? tune.eliteHealth : 1)
 
 /** Whether its shield is up. A door is too big to get past until it is stuck. */
 export const guarding = (f: Foe) => specOf(f).guard > 0 && (isBoss(f) ? f.action.kind !== 'stuck' : f.action.kind === 'move' || f.action.kind === 'windup')
+
+/** Whether what comes from this way, measured from where it faces, lands on a shield or a shell. */
+export function covered(f: Foe, way: number) {
+  const { guard, bare } = specOf(f)
+  const out = bare > 0 && (f.action.kind === 'strike' || f.action.kind === 'recover')
+  return out ? Math.abs(way) > bare : guarding(f) && Math.abs(way) < guard
+}
 
 /** Whether blows and shots find anything to hit. */
 export const canHit = ({ action }: Foe) => action.kind !== 'rise' && action.kind !== 'dying'

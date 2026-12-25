@@ -4,10 +4,10 @@ import { LEVELS, type Look } from '../render/gear/look.ts'
 import type { Area } from '../sim/area.ts'
 import type { Dive, Kept, Spot, Where } from '../sim/dive.ts'
 import { GRADES } from '../sim/dungeon.ts'
-import { ATTACKS, FOES } from '../sim/foes.ts'
+import { ATTACKS, blowOf, FOES } from '../sim/foes.ts'
 import { DIVES } from '../sim/places.ts'
 import { REGIONS } from '../sim/regions.ts'
-import type { Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, LyingFind, Orb, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
+import type { Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, LyingFind, Orb, Patch, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
 import type { Strength } from '../sim/strength.ts'
 import { type Tune, type TuneKey, TUNING } from '../sim/tune.ts'
 import { GUNS, type Loadout, SIGNATURES, WEAPONS } from '../sim/weapons.ts'
@@ -114,8 +114,8 @@ const foeAction = kinds<FoeAction>({
   rise: shape({ t: time }),
   stagger: shape({ t: time }),
   move: shape({ t: time, last: may(attack) }),
-  windup: shape({ t: time, attack: may(attack), then: may(list(attack, 9)) }),
-  strike: shape({ t: time, attack: may(attack), then: may(list(attack, 9)) }),
+  windup: shape({ t: time, attack: may(attack), then: may(list(attack, 9)), again: may(one(true)) }),
+  strike: shape({ t: time, attack: may(attack), then: may(list(attack, 9)), again: may(one(true)) }),
   recover: shape({ t: time, attack: may(attack) }),
   stuck: shape({ t: time, time, attack: may(attack) }),
   dying: shape({ t: time }),
@@ -127,8 +127,12 @@ const foe = shape<Foe>({
   action: foeAction, elite: may(one(true)), stage: may(one(1, 2)), holds: may(list(whole, 9)), heat: may(shape({ at: share, rises: flag })),
 })
 const shot = shape<Shot>({ ...at, id: whole, vx: far, vz: far, life: time, from: one('foe', ...Object.keys(GUNS) as Exclude<Shot['from'], 'foe'>[]), by: may(seat), hit: may(list(whole, 500)) })
-const shaking = Object.fromEntries(Object.entries(ATTACKS).filter(([, a]) => 'shock' in a && a.shock)) as Partial<typeof ATTACKS>
-const shock = shape<Shock>({ ...at, id: whole, by: whole, attack: key(shaking) as Read<Shock['attack']>, from: far, r: far, turned: far })
+const wave = shape<Shock>({ ...at, id: whole, by: whole, kind, elite: may(one(true)), attack: may(attack), from: far, r: far, turned: far })
+/** Only from an attack that sends one. */
+const shock: Read<Shock> = (v) => { const s = wave(v); if (!blowOf(s).shock) throw new Error('Expected an attack with a shockwave'); return s }
+const patchy = shape<Patch>({ ...at, id: whole, kind, elite: may(one(true)), from: vec, t: time })
+/** Only from someone who leaves one. */
+const patch: Read<Patch> = (v) => { const p = patchy(v); if (!blowOf(p).leaves) throw new Error('Expected somebody who leaves something behind'); return p }
 const orb = shape<Orb>({ ...at, id: whole, t: time, rests: may(one(true)) })
 const strike = both(
   shape({ ...at, signature: key(SIGNATURES), by: seat, power: share, facing: far, t: time, hit: list(whole, 500) }),
@@ -145,7 +149,7 @@ const pit = shape<Pit>({ grade: one(...GRADES), stuff: flag, now: kinds<Pit['now
 const fight = shape<Fight>({ heroes: list(shape({ ...at, hp: num(-1e6, 1e6), ammo: amount }), 2), from: whole, falls: nth })
 const truth = shape<Truth>({
   seed, harder: shape({ damage: num(0, 10), health: num(0, 10) }), rng: seed, time, groups: list(group, 200), fight: nil(fight), pit: nil(pit), left: (v) => (v === 'down' || v === null ? v : nth(v)), kills: nth, lives: int(-1, 99), nextId: whole,
-  heroes: list(hero, 2), foes: list(foe, 600), shots: list(shot, 400), strikes: list(strike, 40), shocks: list(shock, 60), orbs: list(orb, 400), finds: list(find, 300),
+  heroes: list(hero, 2), foes: list(foe, 600), shots: list(shot, 400), strikes: list(strike, 40), shocks: list(shock, 60), patches: list(patch, 200), orbs: list(orb, 400), finds: list(find, 300),
 })
 
 // ------------------------------------------------------------------ what happened
@@ -154,7 +158,7 @@ const truth = shape<Truth>({
 const SAYS = {
   ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'bolt', 'blast', 'burst'),
   hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), power: share, part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'tooth'),
-  size: amount, gun: key(GUNS), held: time, heat: share, attack, group: nth, prize: one(true), item: name, temper: int(1, 5),
+  size: amount, gun: key(GUNS), held: time, heat: share, attack, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
 const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const
 /** What each kind of event always says. Anything else it says is optional. */
@@ -165,7 +169,7 @@ const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
   hit: struck, kill: [...struck, 'held'], block: struck, break: struck, ward: struck, resist: struck,
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],
   dash: ['hero'], empty: ['hero'], heal: ['hero'], down: ['hero'], dead: ['hero'], lost: ['hero'], up: ['hero'], hurt: ['dx', 'dz', 'hero'],
-  spark: [], cast: [], rise: [], snap: [], omen: [], windup: ['foe'], strike: ['foe'], crash: ['foe'], shock: ['foe', 'attack'],
+  spark: [], cast: [], rise: [], snap: [], omen: [], windup: ['foe'], strike: ['foe'], crash: ['foe'], shock: ['foe', 'from'], sprout: ['foe', 'size'],
   wave: ['n'], wake: ['group'], clear: ['group'], leave: [], descend: [], drop: [], find: ['id', 'item', 'hero'],
 }
 const said = shape<Record<string, unknown>>(Object.fromEntries(Object.entries(SAYS).map(([k, read]) => [k, may<unknown>(read)])))

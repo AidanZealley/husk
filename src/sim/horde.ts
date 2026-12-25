@@ -5,6 +5,7 @@ import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
+import { sow } from './patches.ts'
 import { loose } from './shocks.ts'
 import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
@@ -188,7 +189,7 @@ export function moveFoes(run: Run, tune: Tune) {
         break
       }
       case 'windup': {
-        const { attack, then } = f.action
+        const { attack, then, again } = f.action
         const total = spec.windup * tune.warning
         // Aim locks for the last stretch, which is the window to dodge.
         const follows = t < total * spec.locks
@@ -202,12 +203,16 @@ export function moveFoes(run: Run, tune: Tune) {
         if (spec.chases && follows && d > spec.hold) want = { x: Math.sin(f.facing) * spec.chases, z: Math.cos(f.facing) * spec.chases }
         if (t >= total && spec.blast) bursting.push(f)
         else if (t >= total) {
-          f.action = { kind: 'strike', t: 0, attack, then }
+          f.action = { kind: 'strike', t: 0, attack, then, again }
           emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind, attack, facing: f.facing })
           // The only way into the second stage, and there is none back.
           if (attack === 'shatter') f.stage = 2
           loose(run, f)
           if (spec.casts) cast(run, f)
+          if (spec.leaves) {
+            sow(run, f, h)
+            emit(run, { type: 'cast', x: f.x, z: f.z })
+          }
         }
         break
       }
@@ -215,9 +220,17 @@ export function moveFoes(run: Run, tune: Tune) {
         grip = 60
         want = { x: Math.sin(f.facing) * spec.lunge, z: Math.cos(f.facing) * spec.lunge }
         // It hurts everyone in its path, whoever it was meant for.
-        if (spec.reach) for (const o of run.heroes) if (touches(f, o)) hurtHero(run, o, f, spec.damage, tune, spec)
-        const { attack, then } = f.action
-        if (t >= spec.strike && then?.length) wind(run, f, then)
+        let landed = false
+        if (spec.reach) for (const o of run.heroes) if (touches(f, o)) landed = hurtHero(run, o, f, spec.damage, tune, spec) || landed
+        const { attack, then, again } = f.action
+        // So one that ran its whole length has hit nobody.
+        if (landed && spec.returns) {
+          f.action = { kind: 'recover', t: 0 }
+          want = { x: 0, z: 0 }
+        } else if (t >= spec.strike && spec.returns && !again && alive) {
+          f.action = { kind: 'windup', t: 0, again: true }
+          emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
+        } else if (t >= spec.strike && then?.length) wind(run, f, then)
         else if (t >= spec.strike) f.action = spec.sticks ? { kind: 'stuck', t: 0, time: spec.sticks, attack } : { kind: 'recover', t: 0, attack }
         break
       }
@@ -266,7 +279,10 @@ export function moveFoes(run: Run, tune: Tune) {
       emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind, attack })
     }
   }
-  for (const f of bursting) burst(run, f, tune)
+  for (const f of bursting) {
+    burst(run, f, tune)
+    if (specOf(f).leaves) sow(run, f, f)
+  }
   for (const f of gone) fade(run, f)
 }
 

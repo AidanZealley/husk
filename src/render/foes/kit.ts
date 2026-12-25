@@ -79,6 +79,8 @@ export type Design = {
   rest: Pose
   /** Over the whole warning, from 0 to 1. Ends at the instant of contact. */
   windup: Track
+  /** The same for a second charge, which starts out of the run of the first. */
+  again?: Track
   /** In seconds from contact, through the strike and the recovery. */
   after: Track
   rise: Track
@@ -98,6 +100,8 @@ export type Design = {
   core?: number
   /** Keeps the colours it is built in, instead of the one its world gives all its enemies. */
   painted?: true
+  /** What its blows bring up out of the floor, on the red that says where they hurt. */
+  grows?: 'roots' | 'thorns' | 'spores'
   /** Hangs cloth or cable that trails behind it. */
   trails?: boolean
   build(k: Kit): Pick<Model, 'solve'> & { pieces: Part[][] }

@@ -106,7 +106,7 @@ test('every attack warns in a voice of its own, and is over before the blow land
 test('a shockwave is loudest as it reaches whoever hears it', () => {
   const crests = tape.takes.roll.map(([, , crest]) => crest)
   for (const [attack, { shock, reach }] of Object.entries(BLOWN)) if (shock) {
-    const heard = (d: number) => notesOf({ ...at, x: 0, z: 0, type: 'shock', foe: 'doorkeeper', attack } as unknown as RunEvent, { ...fighters[0], x: d, z: 0 }, 'stone')!.find(({ id }) => id === 'roll')!
+    const heard = (d: number) => notesOf({ ...at, x: 0, z: 0, type: 'shock', foe: 'doorkeeper', attack, from: reach } as unknown as RunEvent, { ...fighters[0], x: d, z: 0 }, 'stone')!.find(({ id }) => id === 'roll')!
     assert.ok(Math.abs(heard(reach + 2).crest! - 2 / shock.speed) < 1e-9)
     assert.equal(heard(reach - 1).crest, 0, 'it has gone by already')
     // It builds up for long enough to be heard from the instant it sets off, however far away they are.

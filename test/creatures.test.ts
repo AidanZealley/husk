@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { arena as hall } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
-import { FOES, PLAYS, threatens } from '../src/sim/foes.ts'
+import { FOES, laneOf, PLAYS, specOf, threatens } from '../src/sim/foes.ts'
+import { hurtFoe } from '../src/sim/harm.ts'
 import { kindsIn, playerIn, REGIONS } from '../src/sim/regions.ts'
 import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
@@ -103,4 +104,134 @@ test('a pack of hounds spreads out round the hero, so that one is always behind'
   const at = run.foes.map((f) => Math.atan2(f.x, f.z)).sort((a, b) => a - b)
   const gaps = at.map((a, i) => (i ? a - at[i - 1] : a - at[2] + Math.PI * 2))
   assert.ok(Math.max(...gaps) < 3.4, gaps.map((g) => g.toFixed(1)).join())
+})
+
+test('a boar turns for one more charge if it hits nobody, and ends its charge at whoever it hits', () => {
+  /** Every warning it gives before it is open again, and where its hero was each time. */
+  const charges = (safe: number) => {
+    const run = meet(foe('boar', 5))
+    const [f] = run.foes
+    const warned: number[] = []
+    let ran = 0
+    for (let i = 0; i < 6 / STEP && f.action.kind !== 'recover'; i++) {
+      run.heroes[0].safe = safe
+      step(run, [idle()], tune)
+      if (run.events.some((e) => e.type === 'windup')) warned.push(f.x)
+      if (f.action.kind === 'strike') ran += STEP
+    }
+    assert.equal(f.action.kind, 'recover')
+    return { warned, ran }
+  }
+  const [missed, hit] = [charges(1), charges(0)]
+  assert.equal(missed.warned.length, 2)
+  assert.ok(missed.warned[1] < -2, 'it has run past them')
+  assert.equal(hit.warned.length, 1)
+  assert.ok(hit.ran < FOES.boar.strike * 0.7, 'it stops at whoever it hits')
+})
+
+test('a boar that has turned aims at its hero again, and its warning shows where it will run', () => {
+  const run = meet(foe('boar', 5))
+  const [f] = run.foes
+  const h = run.heroes[0]
+  const clear = () => { h.safe = 1; step(run, [idle()], tune) }
+  while (!(f.action.kind === 'windup' && f.action.again)) clear()
+  while (f.action.kind === 'windup') clear()
+  assert.ok(threatens(f, h, 0))
+  const [x, z] = [f.x, f.z]
+  while (f.action.kind === 'strike') clear()
+  assert.ok(Math.hypot(f.x - x, f.z - z) < laneOf(specOf(f)).length)
+  assert.equal(f.action.kind, 'recover', 'and never a third time')
+})
+
+/** A bear slams where the hero stood, and they are this far off and this many turns round it when its roots set off. */
+function rooted(far: number, turns: (first: number) => number) {
+  const run = meet(foe('bear', 2))
+  const [f] = run.foes
+  const h = run.heroes[0]
+  while (!run.shocks.length) { h.safe = 1; step(run, [idle()], tune) }
+  h.safe = 0
+  const [s] = run.shocks
+  const a = turns(s.turned)
+  Object.assign(h, { x: s.x + Math.sin(a) * far, z: s.z + Math.cos(a) * far, vx: 0, vz: 0 })
+  return { run, f, h, s }
+}
+
+test('a bear\'s roots roll out from its slam, hurt whoever stands in their way, and leave gaps to stand in', () => {
+  const between = Math.PI / FOES.bear.shock!.gaps
+  const [inWay, inGap] = [rooted(5, (a) => a + between), rooted(5, (a) => a)]
+  play(inWay.run, 2)
+  assert.ok(hurt(inWay.run))
+  play(inGap.run, 1.2)
+  assert.ok(!hurt(inGap.run))
+})
+
+test('a bear\'s roots leave time to dash again after dashing out of its slam, and go when it dies', () => {
+  const { wait, speed, apart } = FOES.bear.shock!
+  assert.ok(wait / speed > (tune.dashTime + tune.dashCooldown - 0.1) * 0.8 && apart / speed > 0.45)
+  const { run, f } = rooted(9, (a) => a)
+  assert.equal(run.shocks.length, 1)
+  run.foes = run.foes.filter((o) => o !== f)
+  play(run, 0.1)
+  assert.deepEqual(run.shocks, [])
+})
+
+test('a tortoise is covered all round until it bites, then only its head is open, and a heavy blow turns it over', () => {
+  /** What a blow does that comes from this way round it, measured from where it faces. */
+  const struck = (action: Foe['action'], way: number, blow: 'cut' | 'slam' = 'cut') => {
+    const run = meet(foe('tortoise', 0, 9, { facing: 0, action }))
+    const [f] = run.foes
+    hurtFoe(run, f, { x: -Math.sin(way), z: -Math.cos(way) }, 1, 0, 0, blow, tune)
+    return { landed: f.hp < 1e6, now: f.action.kind }
+  }
+  for (const way of [0, 1.5, 3]) {
+    assert.ok(!struck({ kind: 'move', t: 0 }, way).landed && !struck({ kind: 'windup', t: 0.1 }, way).landed)
+    assert.equal(struck({ kind: 'move', t: 0 }, way, 'slam').now, 'daze')
+    assert.ok(struck({ kind: 'daze', t: 0, time: 1 }, way).landed)
+    assert.equal(struck({ kind: 'recover', t: 0.2 }, way).landed, way === 0)
+  }
+})
+
+test('an owl\'s pod lands where the hero stood, so standing still hurts and walking does not', () => {
+  const during = (move: Input['move']) => {
+    const run = meet(foe('owl', 6))
+    let landed = 0
+    play(run, 2.2, () => { landed ||= run.events.some((e) => e.type === 'sprout') ? run.time : 0; return idle({ move }) })
+    return { hurt: hurt(run), landed, run }
+  }
+  const [stood, walked] = [during({ x: 0, z: 0 }), during({ x: 0, z: 1 })]
+  assert.ok(stood.hurt && !walked.hurt)
+  assert.ok(stood.landed > FOES.owl.leaves!.flies + FOES.owl.windup * tune.warning - 0.05, 'and there is time to see it coming')
+})
+
+test('thorns hurt whoever is in them for as long as they are there, and then they are gone', () => {
+  const { flies, lasts, size } = FOES.owl.leaves!
+  const run = meet()
+  const [h] = run.heroes
+  run.patches = [{ x: 0, z: 0, id: 1, kind: 'owl', from: { x: 5, z: 0 }, t: 0 }]
+  play(run, flies - 0.05)
+  assert.ok(!hurt(run), 'nothing hurts while it is in the air')
+  h.x = size + 0.3
+  play(run, 1)
+  assert.ok(!hurt(run), 'nor outside the red')
+  h.x = size - 0.1
+  play(run, 0.1)
+  assert.ok(hurt(run))
+  play(run, lasts)
+  assert.deepEqual(run.patches, [])
+})
+
+test('a toad leaves a cloud where it bursts, and it hurts everyone who walks into it', () => {
+  const run = meet(foe('toad', 0), foe('briarling', 9, 0, { id: 98, wait: 1e9 }))
+  const [t, b] = run.foes
+  Object.assign(run.heroes[0], { x: 20, z: 0 })
+  t.action = { kind: 'windup', t: 0 }
+  play(run, 1.3)
+  assert.ok(!run.foes.includes(t) && run.patches.length === 1)
+  assert.ok(!hurt(run) && b.hp === 1e6, 'neither was near it')
+  Object.assign(run.heroes[0], { x: 1, z: 0 })
+  Object.assign(b, { x: -1, z: 0 })
+  play(run, 0.7)
+  assert.ok(hurt(run) && b.hp < 1e6)
+  play(run, 3)
+  assert.equal(run.patches.length, 0)
 })

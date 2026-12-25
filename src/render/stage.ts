@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { peopleIn } from '../sim/camp'
-import { ATTACKS, isBoss, specOf } from '../sim/foes'
+import { ATTACKS, FOES, isBoss, specOf } from '../sim/foes'
 import { kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Blow, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
@@ -299,6 +299,8 @@ export class Stage {
       this.loud = who === undefined ? (this.nearby(e) ? 1 : 0) : who === this.me ? 1 : 0
       const kit = this.players[who ?? this.me].kit
       const { weapon: edge, gun: bolt } = glowsOf(kit.arms)
+      // Whose blow just landed. A boss has a show of its own, in `pound`.
+      const lands = e.type === 'strike' && e.foe !== 'doorkeeper' ? FOES[e.foe] : null
       if (e.type === 'block' || e.type === 'break') {
         // White sparks thrown back off the shield, on the side it was struck from.
         const [x, z] = [e.x - e.dx * 0.7, e.z - e.dz * 0.7]
@@ -389,19 +391,19 @@ export class Stage {
       } else if (e.type === 'sweep' && e.weapon === 'heavy') {
         // The point is close enough to the floor to drag the dust along.
         this.burst(e.x + Math.sin(e.facing) * 1.6, 0.12, e.z + Math.cos(e.facing) * 1.6, 12, this.world.dust, 3.4, Math.sin(e.facing) * 0.5, Math.cos(e.facing) * 0.5, 0.18)
-      } else if (e.type === 'strike' && e.foe === 'brute') {
-        this.ring(e.x, e.z, 3.6, foe.glow)
+      } else if (lands && lands.give < 0.3 && lands.arc >= Math.PI) {
+        // Too heavy to be pushed, so the floor feels it.
+        this.ring(e.x, e.z, lands.reach * 1.2, foe.glow)
         this.burst(e.x, 0.2, e.z, 26, this.world.dust, 6, 0, 0, 0.24)
         this.next(this.scars, e.x, 0.12, e.z, 3, foe.glow, Math.random() * 6)
         this.jolt(0.32)
       } else if (e.type === 'strike' && e.attack) this.pound(e, e.attack)
       else if (e.type === 'shock') {
-        const { reach } = ATTACKS[e.attack]
-        for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; this.burst(e.x + Math.sin(a) * reach, 0.15, e.z + Math.cos(a) * reach, 2, this.world.dust, 4, Math.sin(a), Math.cos(a), 0.18) }
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; this.burst(e.x + Math.sin(a) * e.from, 0.15, e.z + Math.cos(a) * e.from, 2, this.world.dust, 4, Math.sin(a), Math.cos(a), 0.18) }
         this.jolt(0.16)
       }
-      else if (e.type === 'strike' && e.foe === 'choir') {
-        this.ring(e.x, e.z, 3.2, foe.glow)
+      else if (lands?.tether) {
+        this.ring(e.x, e.z, lands.reach * 1.1, foe.glow)
         this.burst(e.x, 1.4, e.z, 18, foe.glow, 6)
         this.jolt(0.12)
       } else if (e.type === 'snap') {
@@ -431,6 +433,10 @@ export class Stage {
         this.ring(e.x, e.z, 3.6, color)
         this.light(e.x, e.z, color, 40)
         this.jolt(0.3)
+      }
+      else if (e.type === 'sprout') {
+        this.burst(e.x, 0.2, e.z, 14, this.world.dust, 4, 0, 0, 0.16)
+        this.ring(e.x, e.z, e.size, foe.glow)
       }
       else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
       else if ((e.type === 'drop' || e.type === 'find') && e.prize) {

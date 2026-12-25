@@ -1,4 +1,5 @@
-import { ATTACKS as BLOWN, soundsAs, specOf } from '../../../sim/foes.ts'
+import { soundsAs, specOf } from '../../../sim/foes.ts'
+import { waveOf } from '../../../sim/shocks.ts'
 import type { AttackId, Blow, FoeKind, Part, Role } from '../../../sim/run'
 import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
@@ -184,6 +185,7 @@ export const SAID: Record<string, Note[]> = {
   blast: [{ id: 'boom' }, { id: 'shards' }],
   erupt: [{ id: 'boom', pitch: 0.88 }, { id: 'shards', pitch: 0.8 }, { id: 'kill-iron', pitch: 0.8 }],
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
+  sprout: [{ id: 'hit-flesh', loud: 0.7, pitch: 0.8 }, { id: 'hit-stone', loud: 0.35, pitch: 1.3 }],
   felled: [{ id: 'felled' }],
   loosed: [{ id: 'loosed' }],
   // The strike has said it already.
@@ -285,9 +287,9 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     }
     // It rolls at a steady pace, so when it reaches whoever listens is known as it sets off, and it is loudest just then. For anyone inside it, it only leaves.
     case 'shock': {
-      const { reach, shock } = BLOWN[e.attack]
-      const off = Math.min(Math.hypot(e.x - x, e.z - z), shock!.far) - reach
-      return [{ id: 'shock' }, { id: 'roll', crest: Math.max(0, off / shock!.speed), loud: off < 0 ? 0.5 : 1 }]
+      const shock = waveOf({ kind: e.foe, attack: e.attack })
+      const off = Math.min(Math.hypot(e.x - x, e.z - z), shock.far) - e.from
+      return [{ id: 'shock' }, { id: 'roll', crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
     }
     // Loose grit lies on the zone's stones.
     case 'tread': return floor === 'earth' ? [{ id: 'tread-grit', loud: 1.3 }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]

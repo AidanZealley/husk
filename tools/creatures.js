@@ -68,20 +68,23 @@ window.creatures = {
       const kill = what.startsWith('kill')
       const blow = what.replace('kill-', '')
       Object.assign(hero, put(-1.6 * side, 0), { facing: Math.atan2(side, -side), action: { kind: 'free' }, held: 0, combo: { next: 0, t: 0 } })
-      const away = what === 'walk' ? 5.5 : what === 'attack' ? Math.min(5, s.range * 0.95) : what === 'rise' || what === 'daze' ? 4 : 1.9
-      const f = foe(kind, put((away - 1.6) * side, 0), { ...(kill && { hp: 0.1, full: 0.1 }), ...(what === 'attack' && { wait: 0 }), ...((what === 'rise' || what === 'daze') && { action: { kind: what, t: 0, time: 9 } }) })
+      const away = what === 'walk' ? 5.5 : what === 'attack' || what === 'again' ? Math.min(5, s.range * 0.95) : what === 'rise' || what === 'daze' ? 4 : 1.9
+      const f = foe(kind, put((away - 1.6) * side, 0), { ...(kill && { hp: 0.1, full: 0.1 }), ...((what === 'attack' || what === 'again') && { wait: 0 }), ...((what === 'rise' || what === 'daze') && { action: { kind: what, t: 0, time: 9 } }) })
       run.foes = [f]
       const go = { ...IDLE, aim: { x: f.x, z: f.z } }
-      const total = s.windup * tune.warning
-      const near = () => ({ at: stage.focus.clone().set((f.x + hero.x) / 2, 0.7, (f.z + hero.z) / 2), height: 4.6 })
+      const total = (what === 'again' ? s.returns.windup : s.windup) * tune.warning
+      // Nothing hits them, so that it misses.
+      hero.safe = what === 'again' ? 99 : 0
+      const near = () => ({ at: stage.focus.clone().set((f.x + hero.x) / 2, 0.7, (f.z + hero.z) / 2), height: (s.returns || s.shock || s.leaves) && (what === 'attack' || what === 'again') ? 8 : 4.6 })
       if (what === 'attack') while (f.action.kind !== 'windup') live(STEP, go, near())
+      else if (what === 'again') while (!f.action.again) live(STEP, go, near())
       else if (what === 'walk') live(0.4, go, near())
       else if (blow !== 'rise' && blow !== 'daze') {
         run.events = []
         hero.combo = { next: ['cut', 'back', 'slam'].indexOf(blow), t: 1 }
         for (let i = 0, hit = false; i < 120 && !hit; i++) { live(STEP, { ...go, attack: i === 0 }, near()); hit = run.events.some((e) => ['hit', 'kill', 'block'].includes(e.type)) }
       }
-      const times = what === 'attack' ? [total * 0.25, total * 0.5, total * 0.88, total + 0.02, total + s.strike, total + s.strike + s.recover * 0.3, total + s.strike + s.recover * 0.6, total + s.strike + s.recover]
+      const times = what === 'attack' || what === 'again' ? [total * 0.25, total * 0.5, total * 0.88, total + 0.02, total + s.strike, total + s.strike + s.recover * 0.3, total + s.strike + s.recover * 0.6, total + s.strike + s.recover]
         : what === 'rise' ? [0.15, 0.3, 0.45, 0.6, 0.68, 0.76, 0.84, 0.95] : what === 'walk' || what === 'daze' ? Array.from({ length: 8 }, (_, i) => (i + 1) * 0.13) : [0.01, 0.06, 0.12, 0.18, 0.26, 0.36, 0.5, 0.75]
       let t = 0
       times.forEach((at, i) => {
