@@ -7,7 +7,7 @@ const [BACK, FRONT] = [14, 17]
 /** And to either side, on the widest screen. */
 export const WIDEST = 19
 /** Most pieces of each layer near the view at once. `test/kit.test.ts` walks every area to check. */
-export const MOST: Record<Layer, number> = { wall: 1250, stone: 420, slab: 2100, glow: 240 }
+export const MOST: Record<Layer, number> = { wall: 1250, stone: 420, slab: 2100, glow: 240, round: 600, leaf: 420, blade: 900 }
 
 export type Patch = { x: number; z: number; at: Record<Layer, Float32Array>; color: Record<Layer, Float32Array> }
 

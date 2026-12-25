@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
-import { isCamp, PEOPLE, type Person } from '../sim/camp'
+import { peopleIn, type Person } from '../sim/camp'
 import { neon, toon } from './materials'
 
 /** Sideways, up and toward the counter from the person's feet, then width, height, depth, colour, and how it is turned about the way they look. */
@@ -39,9 +39,10 @@ const [BLOW, LANDS] = [1.5, 0.71]
 /** Whether the hammer came down between two moments. */
 export const rang = (before: number, now: number) => Math.floor(now / BLOW - LANDS) > Math.floor(before / BLOW - LANDS)
 const [M, C, UP, P, S, Q, ACROSS] = [new THREE.Matrix4(), new THREE.Color(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 0, 0)]
-const count = (part: keyof Model) => PEOPLE.reduce((n, { id }) => n + MODELS[id][part].length, 0)
+/** Room for one of everybody. */
+const count = (part: keyof Model) => Object.values(MODELS).reduce((n, m) => n + m[part].length, 0)
 
-/** The people of the camp. Both meshes are made with the stage and only shown in camp, so walking into it compiles nothing. */
+/** The people of a camp. Both meshes are made with the stage and only filled in camp, so walking into one compiles nothing. */
 export class CampMark {
   private solid: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
   private glow: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
@@ -59,8 +60,14 @@ export class CampMark {
     this.solid = pool(toon(), count('solid') + count('arm'))
     this.glow = pool(neon('#ffffff', 1), count('glow'))
     this.solid.castShadow = this.solid.receiveShadow = true
+  }
+
+  enter(area: Area) {
+    const people = peopleIn(area)
+    this.solid.visible = this.glow.visible = people.length > 0
+    this.arms = []
     let [solid, glow] = [0, 0]
-    for (const { id, at } of PEOPLE) {
+    for (const { id, at } of people) {
       const { solid: all, glow: lit, arm } = MODELS[id]
       const put = (mesh: THREE.InstancedMesh, i: number, [x, y, z, w, h, d, color, turn = 0]: Box, power = 1) => {
         mesh.setMatrixAt(i, M.compose(P.set(at.x + x, y, at.z + z), Q.setFromAxisAngle(UP, turn), S.set(w, h, d)))
@@ -71,10 +78,7 @@ export class CampMark {
       if (arm.length) this.arms.push({ from: solid, at: new THREE.Vector3(at.x, SHOULDER, at.z), boxes: arm })
       for (const b of arm) put(this.solid, solid++, b)
     }
-  }
-
-  enter(area: Area) {
-    this.solid.visible = this.glow.visible = isCamp(area)
+    for (const mesh of [this.solid, this.glow]) mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true
   }
 
   tick(time: number) {

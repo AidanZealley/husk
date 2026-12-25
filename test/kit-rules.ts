@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { type Area, CELL, type Plan } from '../src/sim/area.ts'
-import { FLAT } from '../src/render/kit/kit.ts'
-import { kindsOf } from '../src/render/kit/kinds.ts'
+import { LYING } from '../src/render/kit/kit.ts'
 import { lay } from '../src/render/kit/lay.ts'
 import { isNear, MOST, patches } from '../src/render/kit/patches.ts'
+import { kindsOf } from '../src/render/kit/theme.ts'
+import { themeOf } from '../src/render/kit/themes.ts'
 
 /** Where somebody's middle can be: on floor, and further than this from any wall. */
 const BODY = 0.32
@@ -29,7 +30,7 @@ export function kitRules(area: Area, rule: (name: string, check: () => void) => 
   }
   const canStand = (x: number, z: number) => [0, -BODY, BODY].every((a) => [0, -BODY, BODY].every((b) => isFloor(x + a, z + b)))
   const kit = lay(area)
-  const stone = kit.pieces.filter((p) => p.layer !== 'slab')
+  const stone = kit.pieces.filter((p) => !LYING[p.layer])
 
   rule('scenery never hides floor that somebody could stand on', () => {
     for (const p of stone) for (const { x, y, z } of points(p)) {
@@ -41,7 +42,7 @@ export function kitRules(area: Area, rule: (name: string, check: () => void) => 
 
   rule('what looks solid stands on wall, and floor holds only what can be walked over', () => {
     for (const p of stone) for (const { x, z } of points(p)) assert.ok(!canStand(x, z), `${p.layer} over floor at ${x.toFixed(1)},${z.toFixed(1)}`)
-    for (const p of kit.pieces.filter((p) => p.layer === 'slab')) for (const { y } of points(p)) assert.ok(y <= FLAT + 1e-6)
+    for (const p of kit.pieces) if (LYING[p.layer]) for (const { y } of points(p)) assert.ok(y <= LYING[p.layer]! + 1e-6)
   })
 
   rule('every cell of wall that borders floor has stone on it', () => {
@@ -89,7 +90,7 @@ export function kitRules(area: Area, rule: (name: string, check: () => void) => 
   })
 
   rule('neighbours are of different kinds', () => {
-    const kinds = kindsOf(kit.land.chambers, area.kind)
+    const kinds = kindsOf(kit.land.chambers, themeOf(area), area.kind)
     for (const [c, kind] of kinds) for (const l of c.links) assert.notEqual(kinds.get(l), kind)
   })
 }

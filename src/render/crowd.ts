@@ -5,7 +5,7 @@ import { asleep } from '../sim/horde'
 import type { Blow, CommonKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
-import { additive, DANGER, decal, neon, toon } from './materials'
+import { additive, DANGER, decal, marked, neon, toon } from './materials'
 import { impact, newBody, pose } from './moves'
 import { UNREFLECTED } from './pipeline'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -105,7 +105,7 @@ export class Crowd {
     this.models = buildModels(look)
     this.puppets = Object.fromEntries(KINDS.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), material, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
-      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), WARNINGS * heroes)
+      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), marked(decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), 'warning'), WARNINGS * heroes)
       mesh.setColorAt(0, new THREE.Color())
       mesh.frustumCulled = false
       scene.add(mesh)

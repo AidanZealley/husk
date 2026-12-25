@@ -36,7 +36,7 @@ Drawing a zone takes a slow machine up to two seconds, and dressing it (`lay`, i
 | What | Its one writer | Readers |
 | --- | --- | --- |
 | The areas drawn from a seed, the latest few | The store in `places.ts` (`SEEDED`). It draws what it is asked for and does not have, or takes in what a worker drew (`learnAreas`) | `placesOf` |
-| The scenery of each area | The store in `render/kit/dressed.ts`, in the same way (`learnDressing`) | `crypt.ts` |
+| The scenery of each area | The store in `render/kit/dressed.ts`, in the same way (`learnDressing`) | `zone.ts` |
 | Which jobs are under way | `src/app/ahead.ts` | Nobody else |
 | Which seed is next | `coming` in `main.ts` | `foresee`, `descend` |
 | That the player is on the way somewhere that is not ready | `mode`, as `loading`, which only `travel` in `main.ts` begins | The page |

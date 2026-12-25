@@ -4,8 +4,10 @@ import { outfit } from '../src/render/gear'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
+import { campWith } from '../src/sim/camp'
 import { begin, enter, findsOf } from '../src/sim/dive'
 import { ZONE } from '../src/sim/places'
+import { REGION_IDS } from '../src/sim/regions'
 import { newRun, STEP } from '../src/sim/run'
 import { stops } from '../src/sim/space'
 import { step } from '../src/sim/step'
@@ -16,7 +18,7 @@ const tune = defaultTune()
 const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
 let run, bot, gear, stage, pipe, world
 /** Plans nobody dressed by hand, to show that scenery follows from any drawing. */
-const REPLANS = { mirrored: mirror(ZONE), turned: turn(ZONE), ...Object.fromEntries([1, 2, 3, 4].map((n) => [`invented${n}`, invent(n)])) }
+const REPLANS = { camp1: campWith(REGION_IDS.slice(0, 1)), camp2: campWith(REGION_IDS), mirrored: mirror(ZONE), turned: turn(ZONE), ...Object.fromEntries([1, 2, 3, 4].map((n) => [`invented${n}`, invent(n)])) }
 /** Everywhere the hero has been, so that another world can be shown the same. */
 let been = []
 
@@ -71,6 +73,8 @@ window.tour = {
       if (f % 10 === 0) been.push({ ...run.heroes[0] })
     }
   },
+  /** Whether anybody is this near the hero. */
+  near: (far) => run.foes.some((f) => Math.hypot(f.x - run.heroes[0].x, f.z - run.heroes[0].z) < far),
   /** Walks through some cells, one frame at each call, and says when it is there. */
   walk(cells, fps) {
     const to = place(cells[0])

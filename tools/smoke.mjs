@@ -831,7 +831,7 @@ async function camp() {
   ok('going home early ends the dive, and the camp has a gate for the region that opened', await state().then((s) => s.area === 'camp' && !s.dive) && (await get(() => husk.run().area.exits.length)) === 2 && /not ready for the doorkeeper/i.test(await page.textContent('#signs')))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(500)
-  await get(() => Object.assign(husk.run().heroes[0], { x: 6.5, z: -2 }))
+  await get(() => Object.assign(husk.run().heroes[0], { x: 0.5, z: -7 }))
   await near()
   await page.waitForTimeout(900)
   await shot('phone')

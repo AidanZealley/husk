@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
-import { candles, roots } from './foes/dress'
+import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
 import { Fog } from './fog'
 import { PitMark } from './pit'
@@ -178,14 +178,4 @@ export const grey = plain({
     albedo: `{ vec2 q=vW.xz/${CELL.toFixed(2)}; vec2 f=abs(fract(q)-.5); c*=.94+.1*h21(floor(q)); if(max(f.x,f.y)>.48) c*=.8; }`,
   },
   walls: { tall: '#7c7c88', low: '#33333a' },
-})
-
-const GRASS = `{ float n=fbm(vW.xz*.33+1.3)+(vn(vW.xz*5.)-.5)*.2; c=n>.62?vec3(.2,.36,.09):n>.47?vec3(.1,.25,.1):n>.34?vec3(.05,.17,.1):vec3(.035,.12,.1); }`
-/** The open country of the second region, until it has a look of its own: the Wilds' colours on plain ground. */
-export const country = (wilds: World): World => plain({
-  look: wilds.look, foe: { ...wilds.foe, outfit: roots }, motes: wilds.motes, dust: wilds.dust,
-  sky: ['#5fa9c0', '#183040', 1.05],
-  sun: ['#d8f5d0', 1.9],
-  floor: { color: '#3c6a3a', albedo: GRASS },
-  walls: { tall: '#6b6192', low: '#4a4468', albedo: `float moss=smoothstep(.45,.6,fbm(vW.xz*.9+vW.y*.4)); c=mix(c,vec3(.08,.2,.08),moss*.8);` },
 })
