@@ -1,4 +1,5 @@
-// Two browsers play a dive together through the real server, with bots at the keys: `pnpm online [folder] [there and back in ms] [whole]`, after pnpm build.
+// Two browsers play a dive together through the real server, with bots at the keys: `pnpm online [folder] [there and back in ms] [whole|slow]`, after pnpm build.
+// `slow` gives the friend a browser without the JavaScript optimiser, which matches Aidan's MacBook, and says what a frame costs them in a crowd.
 // Each has a profile of its own. The folder receives a picture of what both see at every turn.
 import { mkdir, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -6,14 +7,17 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { serve } from './server.mjs'
 
-const [folder, trip = '80', whole] = process.argv.slice(2)
+const [folder, trip = '80', more] = process.argv.slice(2)
+const [whole, slow] = [more === 'whole', more === 'slow']
 if (folder) await mkdir(folder, { recursive: true })
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
-const server = await serve('dist', 0)
-const browser = await chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
+const server = await serve(process.env.DIST ?? 'dist', 0)
+const open = (...flags) => chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl', ...flags] })
+const browser = await open()
+const theirs = slow ? await open('--js-flags=--jitless') : browser
 let failed = false
 const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name, info); failed ||= !pass }
 const home = `http://localhost:${server.address().port}/`
@@ -21,7 +25,7 @@ const bad = `lag=${trip},${Math.round(trip / 5)},0.01`
 const errors = []
 
 /** A person with a browser of their own. */
-async function person(name) {
+async function person(name, browser) {
   const context = await browser.newContext({ viewport: { width: 800, height: 450 } })
   context.setDefaultTimeout(20_000)
   await context.addInitScript(() => { if (!localStorage.getItem('husk.settings')) localStorage.setItem('husk.settings', JSON.stringify({ rows: 216, volume: 0 })) })
@@ -80,6 +84,42 @@ async function comeAndGo() {
   ok('and leads again', r.leads && !s.leads && Math.abs(r.time - s.time) < 1.5)
   await shoot('back')
 }
+/** What following costs the friend in the first real crowd: the frame, the part of it that keeps the run, and everything else their page does. */
+async function weigh() {
+  await a.evaluate(() => { husk.settings.tune.enemyDamage = 0 })
+  await until(() => b.evaluate(() => { const r = husk.run(); return r.foes.filter((f) => r.groups[f.group].kind === 'awake').length > 30 }), 60)
+  const cdp = await b.context().newCDPSession(b)
+  await cdp.send('Performance.enable')
+  const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value
+  const [from, then] = [await busy(), Date.now()]
+  const cost = await b.evaluate(async () => {
+    const { net } = husk.friend()
+    const took = []
+    const real = net.advance
+    const truths = new Set()
+    let foes = 0
+    net.advance = function (...x) {
+      // The bot at the keys is no part of it.
+      let bot = 0
+      const { read } = x[2]
+      x[2].read = (run) => { const t = performance.now(); try { return read(run) } finally { bot += performance.now() - t } }
+      const t = performance.now()
+      const events = real.apply(this, x)
+      took.push(performance.now() - t - bot)
+      truths.add(net.guess?.world?.tick ?? net.truth?.tick)
+      foes += husk.run().foes.length
+      return events
+    }
+    husk.frames()
+    await new Promise((done) => setTimeout(done, 15_000))
+    delete net.advance
+    took.sort((p, q) => p - q)
+    const at = (q) => took[Math.floor(took.length * q)].toFixed(1)
+    return { ...husk.frames(), run: `${at(0.5)}, p95 ${at(0.95)}, p99 ${at(0.99)}, worst ${took.at(-1).toFixed(1)} ms`, truths: (truths.size / 15).toFixed(1), foes: (foes / took.length).toFixed(0) }
+  })
+  const share = ((await busy()) - from) / (Date.now() - then) * 100000
+  console.log(`the friend's frame: script ${cost.script} ms, p95 ${cost.script95} | keeping the run ${cost.run} | ${cost.truths} truths a second | gap ${cost.gap} ms, p95 ${cost.gap95}, p99 ${cost.gap99} | page busy ${share.toFixed(0)}% of the time | ${cost.foes} foes`)
+}
 /** From the way in to the way out, and into the next. It takes about two minutes. */
 async function wholeDive() {
   const areas = new Set()
@@ -107,7 +147,7 @@ async function wholeDive() {
   await shoot('alone')
 }
 
-const [a, b] = [await person('leader'), await person('friend')]
+const [a, b] = [await person('leader', browser), await person('friend', theirs)]
 try {
   await a.goto(`${home}?online&${bad}`)
   await ready(a)
@@ -132,7 +172,7 @@ try {
   await a.evaluate(async (whole) => {
     Object.assign(husk.settings.tune, { enemyDamage: 0.3, lives: 6 }, whole && { enemyDamage: 0.1, damage: 4, boltDamage: 4, partnerCrowd: 1, crowd: 0.4, partnerElites: 1, moveSpeed: 9 })
     await husk.dive('delve', 0.9, whole, true)
-  }, !!whole)
+  }, whole)
   ok('both are in the same place', !!(await until(async () => { const [p, q] = await both(); return p.mode === 'playing' && q.mode === 'playing' && p.seed === q.seed && p.area === q.area })), JSON.stringify((await both()).map((s) => [s.mode, s.area])))
   await a.waitForTimeout(6000)
   const [p, q] = await both()
@@ -142,11 +182,12 @@ try {
   await shoot('fight')
 
   if (whole) await wholeDive()
+  else if (slow) await weigh()
   else await comeAndGo()
 } catch (e) {
   ok('nothing went wrong on the way', false, e.message.split('\n')[0]); console.log(JSON.stringify(await both().catch(() => null))?.slice(0, 1500)); await shoot('wrong').catch(() => {})
 }
 ok('no errors on either page', !errors.length, errors.slice(0, 5).join('\n'))
-await browser.close()
+await Promise.all([browser.close(), theirs.close()])
 server.close()
 process.exit(failed ? 1 : 0)
