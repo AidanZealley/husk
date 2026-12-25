@@ -279,7 +279,10 @@ export function moveFoes(run: Run, tune: Tune) {
       emit(run, { type: 'crash', x: f.x, z: f.z, foe: f.kind, attack })
     }
   }
-  for (const f of bursting) burst(run, f, tune)
+  for (const f of bursting) {
+    burst(run, f, tune)
+    if (specOf(f).leaves) sow(run, f, f)
+  }
   for (const f of gone) fade(run, f)
 }
 

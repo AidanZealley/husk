@@ -219,3 +219,19 @@ test('thorns hurt whoever is in them for as long as they are there, and then the
   play(run, lasts)
   assert.deepEqual(run.patches, [])
 })
+
+test('a toad leaves a cloud where it bursts, and it hurts everyone who walks into it', () => {
+  const run = meet(foe('toad', 0), foe('briarling', 9, 0, { id: 98, wait: 1e9 }))
+  const [t, b] = run.foes
+  Object.assign(run.heroes[0], { x: 20, z: 0 })
+  t.action = { kind: 'windup', t: 0 }
+  play(run, 1.3)
+  assert.ok(!run.foes.includes(t) && run.patches.length === 1)
+  assert.ok(!hurt(run) && b.hp === 1e6, 'neither was near it')
+  Object.assign(run.heroes[0], { x: 1, z: 0 })
+  Object.assign(b, { x: -1, z: 0 })
+  play(run, 0.7)
+  assert.ok(hurt(run) && b.hp < 1e6)
+  play(run, 3)
+  assert.equal(run.patches.length, 0)
+})

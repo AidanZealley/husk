@@ -119,7 +119,8 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   boar: { ...ROLES.ram, recover: 1.4, returns: { windup: 0.9, locks: 0.58, aims: 7.5 } },
   /** Nothing gets through its shell but a heavy blow, which turns it over. It bites wide and hard at whoever stands in front of it, and then its head is out for a while. */
   tortoise: { ...ROLES.bulwark, hp: 7, speed: 1.9, turn: 2.6, size: 0.75, damage: 22, range: 2.7, hold: 1.9, windup: 0.8, recover: 1.7, reach: 3.2, arc: 0.8, lunge: 0, guard: 4, bare: 1.15 },
-  toad: { ...ROLES.bloat },
+  /** Bursts smaller than a bloat, and what comes out hangs there and hurts everyone in it, whichever side they are on. */
+  toad: { ...ROLES.bloat, damage: 15, reach: 2.7, blast: 3, leaves: { size: 2.7, flies: 0, lasts: 3.4, damage: 10, foes: 1.5 } },
   doe: { ...ROLES.choir },
   /** Circles out of reach in a pack, so that one of them is always behind the hero, and hardly dares to leap at anyone who faces it. A leap runs into stone and mire like any charge. */
   hound: {
