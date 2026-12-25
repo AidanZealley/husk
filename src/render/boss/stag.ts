@@ -25,6 +25,8 @@ export const LIE = {
   crawl: 1,
   /** How bright its eyes and heart are, and how big the heart has swollen. */
   heat: 0, heart: 1,
+  /** How much of its heart is out from under it, from 0 to 1, for its light to fall on the floor. */
+  bare: 0,
   /** How much is left of the roots that hold it down, and how far flowers have opened on it. */
   roots: 1, bloom: 0,
 }
@@ -156,9 +158,9 @@ const RUN: Moves = [
   [3.45, STANDS],
 ]
 /** Antlers in the wall. */
-const HUNG = pose(STANDS, { y: 4, z: -0.5, pitch: 0.14, hy: 3.7, hz: 2.8, nod: 1.05, frz: 1.7, flx: 1.7, flz: 0.2, brz: -3.6, blx: 1.5, blz: -2.6, heart: 1.25, heat: 1.7 })
+const HUNG = pose(STANDS, { y: 4, z: -0.5, pitch: 0.14, hy: 3.7, hz: 2.8, nod: 1.05, frz: 1.7, flx: 1.7, flz: 0.2, brz: -3.6, blx: 1.5, blz: -2.6, heart: 1.25, heat: 1.7, bare: 0.7 })
 
-const REARED = pose(STANDS, { y: 5.5, z: -1.3, pitch: -1.2, hy: 8, hz: -0.4, nod: -0.7, jaw: 0.5, frx: -2.2, fry: 7.4, frz: 2, flx: 2.2, fly: 8, flz: 1.7, brx: -1.2, brz: -1.3, blx: 1.2, blz: -2.1, heart: 1.4, heat: 2 })
+const REARED = pose(STANDS, { y: 5.5, z: -1.3, pitch: -1.2, hy: 8, hz: -0.4, nod: -0.7, jaw: 0.5, frx: -2.2, fry: 7.4, frz: 2, flx: 2.2, fly: 8, flz: 1.7, brx: -1.2, brz: -1.3, blx: 1.2, blz: -2.1, heart: 1.4, heat: 2, bare: 1 })
 const REAR: Moves = [
   [0, STANDS],
   [0.3, pose(STANDS, { y: 4.2, pitch: 0.1, hy: 5.6, hz: 3 })],
@@ -234,6 +236,7 @@ export const stag: Look<J, Beast> = {
   gaze: [0.8, 0.1],
   lands: { roots: [3.3, 0.9], sprouts: [3.3, 0.8], paw: [2.6, 0.6], uproot: [1.5, 1], rear: [2, 1] },
   heart: [0.25, 1.15, 2.3, 3.7],
+  shines: { from: 'heart', bare: (p) => p.bare },
   stays: true,
   sleeps(p) { Object.assign(p, LIE) },
   /** Both forelegs and then both hind ones, with its back going up and down over them. */

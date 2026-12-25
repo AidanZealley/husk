@@ -60,4 +60,8 @@ What must always hold, besides the Doorkeeper's list:
 
 Its heart keeps the time of the heart under the Works (`kit/heart.ts`), slow while the hill holds it and fast once it is loose. How big and bright it is and when it is heard are read from the same blows. As it dies its last blows are written out in the look (`heart`), further and further apart.
 
+When its heart is bare its light falls on the floor ahead of it (`shines` in the look, drawn by `figure.ts`), so whoever is behind it, with its body between them and the heart, sees that it is bare. `bare` in a pose says how much. It is in the look's `aura`, never red, beats with the heart, and is only a picture of light on the floor, because a real light would recompile every material.
+
+A spell lands on a part of it as a blade or a bullet does, through `struckAt`. Gyre never drags or holds it.
+
 The roots along its lines come out of `growth.ts`, as a root bear's do, worked out from how long ago its blow landed.
