@@ -3,7 +3,8 @@ import type { Kit, Turn } from './kit.ts'
 import { arch, type Face, front, lit, on, right, type Spots, spot, yawOf } from './faces.ts'
 import type { Style, Theme } from './theme.ts'
 import * as part from './works-parts.ts'
-import { BARK, bend, bush, drum, IRON, ivy, LEAF, ROCK, SAP, SUN } from './works-parts.ts'
+import { BELOW } from './works-below.ts'
+import { BARK, bend, builder, bush, drum, fall, HORN, IRON, ivy, LEAF, pump, ROCK, RUST, SAP, SUN, upright } from './works-parts.ts'
 
 /**
  * What sets one part of the Overgrown Works apart from another. They have the same names as the Crypt's, because a drawing may ask for one, and
@@ -11,24 +12,6 @@ import { BARK, bend, bush, drum, IRON, ivy, LEAF, ROCK, SAP, SUN } from './works
  * `engine` the pumps, `flooded` the outfall, `hall` the forest's own, with its oldest tree, and `threshold` is under the stag.
  */
 
-const TEAL = '#4fb3a6'
-const RUST = '#6a5232'
-/** Horn and old bone, dark enough that a fire beside it does not burn it white. */
-const HORN = '#9c987a'
-
-/** Places pieces on a face by how far along it, how high, and how far back. */
-const builder = (kit: Kit, f: Face, layer: 'stone' | 'round' = 'stone') => (u: number, y: number, back: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0]) => on(kit, layer, f, u, y, -back, w, h, d, color, turn)
-const upright = (kit: Kit, f: Face) => (u: number, y: number, back: number, w: number, h: number, d: number, color: string) => on(kit, 'wall', f, u, y, -back, w, h, d, color)
-/** Water falling down a face from `y`: a dim sheet, a few bright threads broken on the way down, and foam where it lands. */
-function fall(kit: Kit, f: Face, u: number, y: number, wide: number, out = 0.2) {
-  const r = kit.random
-  lit(kit, f, u, y / 2, out, wide, y, 0.03, '#1d6466', 0.5)
-  for (let n = 0; n < 5; n++) {
-    const at = u + ((n + 0.2 + r() * 0.6) / 5 - 0.5) * wide
-    for (let top = y - r() * 0.3; top > 0.4; ) { const long = Math.min(top, 0.4 + r() * y * 0.5); lit(kit, f, at, top - long / 2, out + 0.03, 0.04 + r() * 0.07, long, 0.03, r() < 0.4 ? '#c8efd6' : TEAL, 0.55); top -= long + 0.15 + r() * 0.4 }
-  }
-  for (let n = 0; n < 4; n++) lit(kit, f, u + (r() - 0.5) * wide * 1.3, 0.06 + r() * 0.1, out + 0.05, 0.16 + r() * 0.2, 0.1 + r() * 0.08, 0.05, '#c8efd6', 0.6)
-}
 /** Antlers springing from a point on a face to both sides, `size` metres across to each. */
 function antlers(kit: Kit, f: Face, u: number, y: number, back: number, size: number, color: string) {
   for (const s of [-1, 1]) {
@@ -196,19 +179,6 @@ function tank(kit: Kit, f: Face, height: number, odd: boolean) {
   b(0, 1.95, -0.12, 0.42, 0.1, 0.42, IRON.pale, [Math.PI / 2, 0, 0])
   lit(kit, f, 0, 1.95, 0.2, 0.2, 0.2, 0.04, '#d7f5a8', 1.3, Math.PI / 4)
   ivy(kit, f, 0.4, 0.8, 0.8, 0.8)
-}
-/** A pump, seized long ago. */
-function pump(kit: Kit, cells: Spots) {
-  kit.part = 'pump'
-  const c = front(cells)
-  const d = (x: number, y: number, z: number, r: number, h: number, color: string, turn?: Turn) => kit.put('round', x, y, z, r * 2, h, r * 2, color, turn)
-  d(c.x, 0.5, c.z, 0.62, 0.26, IRON.worn)
-  d(c.x, 1, c.z, 0.4, 0.8, IRON.wall)
-  d(c.x, 1.44, c.z, 0.5, 0.14, IRON.pale)
-  d(c.x, 1.75, c.z, 0.12, 0.5, RUST)
-  kit.put('stone', c.x, 1.95, c.z, 0.9, 0.1, 0.12, RUST, [0, 0.6, 0.2])
-  const back = right(cells)
-  if (cells.length > 3) { d(back.x, 0.72, back.z, 0.44, 0.7, IRON.worn); d(back.x, 1.08, back.z, 0.34, 0.1, IRON.pale); bush(kit, back.x - 0.3, 0.6, back.z + 0.3, 0.9, 0.7) }
 }
 /** Three boilers in a row, one of them split open by a tree. Four cells wide. */
 function boilers(kit: Kit, f: Face) {
@@ -399,4 +369,4 @@ const KINDS: Theme['kinds'] = {
   threshold: { tones: ['#3f4f47', '#33423b'], kept: 1.7, wet: 0, bay: hound, pier: part.monolith, gate: door, ring: 4.6, bright: true },
 }
 
-export const WORKS: Theme = { parts: part, beast: stag, beyond: { cells: 6, build: part.wood }, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }
+export const WORKS: Theme = { parts: part, below: BELOW, beast: stag, beyond: { cells: 6, build: part.wood }, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }

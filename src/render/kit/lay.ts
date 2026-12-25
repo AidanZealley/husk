@@ -61,7 +61,7 @@ export function lay(area: Area): Kit {
   area.exits.forEach((exit, n) => {
     const cell = cellAt(land.plan, exit.at)
     const f = backdrop(cell, 6)
-    if (f) (!area.deep && style(cell).gate || part.gate)(kit, f, n)
+    if (f) (style(cell).gate ?? part.gate)(kit, f, n)
   })
   area.finds.forEach(({ at, after }, n) => {
     if (after !== undefined) return

@@ -13,8 +13,8 @@ export type Layer = (typeof LAYERS)[number]
 export type Piece = { layer: Layer; at: THREE.Matrix4; color: THREE.Color }
 /** Light that is not a solid thing. `power` scales a flame, and how strongly it lights what is around it. */
 export type Fire = { x: number; y: number; z: number; size: number; color: string; power: number; great?: true }
-/** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run. */
-export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } | { roused: number } }
+/** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run: to a find still lying there, a way out that is open, a group once it is roused, or a heart that beats faster while a group fights. */
+export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } | { roused: number } | { beats: number } }
 /** Daylight coming down through leaves onto a point, `w` wide on the screen. */
 export type Shaft = { x: number; z: number; w: number; h: number; power: number }
 export type Turn = [number, number, number]

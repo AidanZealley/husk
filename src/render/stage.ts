@@ -215,6 +215,7 @@ export class Stage {
   enter(area: Area, hero: Hero) {
     if (!this.built.shift) return
     this.built.shift.enter(area)
+    this.pipe.setRays(this.world.look, area.deep)
     this.focus.set(hero.x, 0, hero.z)
     this.framing = new Framing()
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0

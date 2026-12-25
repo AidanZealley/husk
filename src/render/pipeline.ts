@@ -11,7 +11,8 @@ export type Look = {
   bloom: number
   dither: number
   vignette: number
-  rays: { color: string; strength: number }
+  /** Light slanting across the whole view. `below` is its strength in a dungeon, if that is any different. */
+  rays: { color: string; strength: number; below?: number }
   /** Light along the hero's edge, to stand out from this world. */
   rim: string
 }
@@ -206,11 +207,13 @@ export class Pipeline {
     u.bloom.value = k.bloom
     u.dither.value = k.dither
     u.vig.value = k.vignette
-    u.rayS.value = k.rays.strength
     u.rayC.value.set(k.rays.color)
+    this.setRays(k)
     this.renderer.setClearColor(k.sky, 1)
     shared.uAbyss.value.set(k.sky)
   }
+
+  setRays({ rays }: Look, deep = false) { this.grade.uniforms.rayS.value = deep ? rays.below ?? rays.strength : rays.strength }
 
   private resize() {
     const dpr = devicePixelRatio
