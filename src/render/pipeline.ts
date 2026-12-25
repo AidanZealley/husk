@@ -329,6 +329,14 @@ export class Pipeline {
       jobs.push(r.compileAsync(quad, quadCam))
     }
     await Promise.all(jobs)
+    // Three only makes a shadow's shader once something stands in that light. The first fire may be far away, and lighting it must not stall a fight.
+    const culled: THREE.Object3D[] = []
+    this.scene.traverse((o) => { if (o.castShadow && o.frustumCulled) culled.push(o) })
+    for (const o of culled) o.frustumCulled = false
+    for (const l of this.lamps) l.shadow.needsUpdate = true
+    r.setRenderTarget(this.main)
+    r.render(this.scene, this.camera)
+    for (const o of culled) o.frustumCulled = true
   }
 
   render(focus: THREE.Vector3, time: number) {
