@@ -114,7 +114,12 @@ export function lay(area: Area): Kit {
     if (taken.has(cell) || block.has(cell)) return
     let edge = false
     for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) edge ||= floor(i + a, j + b)
-    if (!edge) return
+    if (!edge) {
+      const by = theme.beyond?.cells ?? 0
+      for (let b = -by; b <= by && !edge; b++) for (let a = -by; a <= by && !edge; a++) edge = floor(i + a, j + b)
+      if (edge) theme.beyond!.build(kit, x, z)
+      return
+    }
 
     const outs = (['x', 'z'] as const).filter((o) => (o === 'x' ? floor(i + 1, j) : floor(i, j + 1)))
     if (!outs.length) {

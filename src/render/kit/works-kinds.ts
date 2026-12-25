@@ -12,6 +12,8 @@ import { BARK, bend, bush, drum, IRON, ivy, LEAF, ROCK, SAP, SUN } from './works
 
 const TEAL = '#4fb3a6'
 const RUST = '#6a5232'
+/** Horn and old bone, dark enough that a fire beside it does not burn it white. */
+const HORN = '#9c987a'
 
 /** Places pieces on a face by how far along it, how high, and how far back. */
 const builder = (kit: Kit, f: Face, layer: 'stone' | 'round' = 'stone') => (u: number, y: number, back: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0]) => on(kit, layer, f, u, y, -back, w, h, d, color, turn)
@@ -138,10 +140,10 @@ function trophy(kit: Kit, f: Face, height: number, odd: boolean) {
   kit.part = 'trophy'
   const b = upright(kit, f)
   b(0, 1.95, 0, 0.9, 1.1, 0.08, RUST)
-  b(0, 2.1, -0.08, 0.42, 0.46, 0.26, IRON.pale)
-  b(0, 1.78, -0.1, 0.26, 0.4, 0.22, IRON.pale)
+  b(0, 2.1, -0.08, 0.42, 0.46, 0.26, HORN)
+  b(0, 1.78, -0.1, 0.26, 0.4, 0.22, HORN)
   for (const s of [-1, 1]) b(s * 0.12, 2.12, -0.22, 0.1, 0.12, 0.02, IRON.black)
-  antlers(kit, f, 0, 2.3, -0.1, 0.8, IRON.pale)
+  antlers(kit, f, 0, 2.3, -0.1, 0.8, HORN)
 }
 /** Shed antlers in a heap. */
 function heap(kit: Kit, cells: Spots) {
@@ -150,9 +152,9 @@ function heap(kit: Kit, cells: Spots) {
   const r = kit.random
   for (const { x, z } of cells) for (let n = 0; n < 4; n++) {
     const a = r() * 6.3
-    kit.put('round', x + (r() - 0.5) * 0.6, 0.55 + r() * 0.2, z + (r() - 0.5) * 0.6, 0.12, 0.9 + r() * 0.4, 0.12, r() < 0.7 ? IRON.pale : '#94835a', [Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1])
+    kit.put('round', x + (r() - 0.5) * 0.6, 0.55 + r() * 0.2, z + (r() - 0.5) * 0.6, 0.12, 0.9 + r() * 0.4, 0.12, r() < 0.7 ? HORN : '#7f7350', [Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1])
   }
-  for (let n = 0; n < 7; n++) { const a = (n / 7) * 6.3; kit.put('round', c.x + Math.sin(a) * 0.24, 1.05, c.z + Math.cos(a) * 0.24, 0.13, 1.3, 0.13, IRON.pale, [Math.cos(a) * 0.45, 0, -Math.sin(a) * 0.45]) }
+  for (let n = 0; n < 7; n++) { const a = (n / 7) * 6.3; kit.put('round', c.x + Math.sin(a) * 0.24, 1.05, c.z + Math.cos(a) * 0.24, 0.13, 1.3, 0.13, HORN, [Math.cos(a) * 0.45, 0, -Math.sin(a) * 0.45]) }
 }
 /** The hunters' rack: a whole tree of it, and hides stretched to either side. Four cells wide. */
 function rack(kit: Kit, f: Face) {
@@ -162,10 +164,10 @@ function rack(kit: Kit, f: Face) {
   b(0, 0.3, 0.7, 5.9, 0.6, 1.6, ROCK.worn)
   bend(kit, 'round', f, [[0, 0.4], [0.08, 2], [-0.05, 3.8], [0, 5]], 0.5, 0.36, BARK.dark, -0.45)
   for (const [y, size] of [[1.35, 1.35], [2.65, 1.6], [3.9, 1.25]]) {
-    b(0, y, 0.1, 0.5, 0.56, 0.34, IRON.pale)
-    b(0, y - 0.34, 0.06, 0.3, 0.42, 0.28, IRON.pale)
+    b(0, y, 0.1, 0.5, 0.56, 0.34, HORN)
+    b(0, y - 0.34, 0.06, 0.3, 0.42, 0.28, HORN)
     for (const s of [-1, 1]) b(s * 0.14, y + 0.03, -0.09, 0.12, 0.15, 0.02, IRON.black)
-    antlers(kit, f, 0, y + 0.22, 0.16, size, y > 3 ? '#94835a' : IRON.pale)
+    antlers(kit, f, 0, y + 0.22, 0.16, size, y > 3 ? '#7f7350' : HORN)
   }
   for (const s of [-1, 1]) {
     for (const u of [1.75, 2.75]) b(s * u, 1.6, 0.3, 0.14, 2.8, 0.14, BARK.worn)
@@ -174,7 +176,7 @@ function rack(kit: Kit, f: Face) {
     ivy(kit, f, s * 2.6, 0.75, 1.3, 0.9)
   }
   const [x, z] = spot(f, 0, 1.2)
-  kit.fire({ x, y: 2, z, size: 0, color: '#ffe2a0', power: 14 })
+  kit.fire({ x, y: 2, z, size: 0, color: '#ffe2a0', power: 7 })
 }
 
 /** A tank with a gauge that still trembles. */
@@ -291,36 +293,36 @@ function stag(kit: Kit, f: Face) {
   kit.part = 'stag'
   const b = builder(kit, f)
   const d = builder(kit, f, 'round')
-  const [worn, wall] = ['#7f988c', '#647d74']
-  d(0, 2.4, 1.9, 4.4, 1.4, 4.4, IRON.dark, [Math.PI / 2, 0, 0])
-  d(0, 2.4, 1.3, 4.8, 0.3, 4.8, IRON.worn, [Math.PI / 2, 0, 0])
+  const [worn, wall, horn] = ['#64796d', '#4c625a', '#7f8468']
+  d(0, 2, 1.9, 4, 1.4, 4, IRON.dark, [Math.PI / 2, 0, 0])
+  d(0, 2, 1.3, 4.4, 0.3, 4.4, IRON.wall, [Math.PI / 2, 0, 0])
   b(0, 0.3, 0.7, 5.9, 0.6, 1.6, ROCK.worn)
   // Skull and long face, a plate at a time.
-  b(0, 3.35, 0.95, 2.3, 1.4, 1.2, worn, [0.12, 0, 0])
-  b(0, 4, 1, 1.6, 0.36, 1.3, IRON.pale, [0.12, 0, 0])
-  for (let i = 0; i < 5; i++) b(0, 3 - i * 0.42, 0.5 - i * 0.075, 1.8 - i * 0.19, 0.84, 0.62, i % 2 ? wall : worn, [0.2, 0, 0])
-  b(0, 3.3, 0.24, 0.6, 1.1, 0.3, IRON.pale, [0.22, 0, 0])
-  b(0, 2.1, 0.02, 0.46, 1.5, 0.26, IRON.pale, [0.18, 0, 0])
-  b(0, 1.06, 0.08, 1.12, 0.66, 0.6, IRON.pale, [0.1, 0, 0])
+  b(0, 2.75, 0.95, 2.4, 1.3, 1.2, worn, [0.12, 0, 0])
+  b(0, 3.35, 1, 1.6, 0.34, 1.3, horn, [0.12, 0, 0])
+  for (let i = 0; i < 4; i++) b(0, 2.45 - i * 0.4, 0.5 - i * 0.09, 1.8 - i * 0.22, 0.8, 0.62, i % 2 ? wall : worn, [0.2, 0, 0])
+  b(0, 2.7, 0.24, 0.6, 1, 0.3, horn, [0.22, 0, 0])
+  b(0, 1.7, 0.02, 0.46, 1.2, 0.26, horn, [0.18, 0, 0])
+  b(0, 0.92, 0.08, 1.14, 0.6, 0.6, horn, [0.1, 0, 0])
   for (const s of [-1, 1]) {
-    b(s * 0.3, 1.1, -0.2, 0.26, 0.26, 0.12, IRON.black, [0, 0, s * 0.3])
-    b(s * 0.98, 2.2, 0.55, 0.26, 1.5, 0.6, IRON.dark, [0.2, 0, -s * 0.16])
-    b(s * 1.02, 3.2, 0.38, 0.62, 0.56, 0.36, IRON.black, [0, s * 0.35, s * 0.16])
-    b(s * 1.05, 3.6, 0.32, 0.86, 0.24, 0.6, IRON.pale, [0.1, s * 0.35, -s * 0.24])
-    lit(kit, f, s * 1.04, 3.18, -0.15, 0.4, 0.24, 0.06, '#f4ffc8', 2.6, s * 0.16)
-    b(s * 1.95, 3.5, 1, 1.4, 0.2, 0.6, IRON.wall, [0.4, 0, -s * 0.16])
-    // Antlers: the smokestacks of the works, with trees in them.
-    const beam = [[0.7, 4.1], [1.5, 4.75], [2.6, 4.7], [3.5, 5.2], [3.9, 6.6], [3.6, 7.8]].map(([u, y]) => [s * u, y] as const)
-    bend(kit, 'round', f, beam, 0.62, 0.34, IRON.pale, -1)
-    for (const [i, u, y] of [[1, 0.1, 1.7], [2, -0.1, 2], [3, 0.95, 1.3], [4, 0.9, 1]]) bend(kit, 'round', f, [beam[i], [beam[i][0] + s * u * 0.55, beam[i][1] + y * 0.5], [beam[i][0] + s * u, beam[i][1] + y]], 0.36, 0.14, IRON.pale, -1)
-    for (const i of [1, 3]) d(beam[i][0], beam[i][1], 1, 0.86, 0.24, 0.86, RUST, [0, 0, s * (i > 1 ? 0.5 : 0.9)])
-    for (let i = 0; i < 4; i++) { const [x, z] = spot(f, s * (2.8 + kit.random() * 1.6), -1.4 - kit.random() * 0.8); bush(kit, x, 6.2 + kit.random() * 1.8, z, 1.5 + kit.random() * 0.9, 1.3, i % 2 ? LEAF.bright : LEAF.mid) }
-    bend(kit, 'round', f, [[s * 2.7, 3.2, -0.5], [s * 2.2, 1.9, -0.1], [s * 2.45, 0.8, 0.02], [s * 1.9, -0.1, 0.05]], 0.46, 0.18, BARK.worn)
-    ivy(kit, f, s * 1.9, 1.05, 1.6, 1.5, s > 0 ? LEAF.bright : LEAF.mid)
+    b(s * 0.3, 0.95, -0.2, 0.26, 0.26, 0.12, IRON.black, [0, 0, s * 0.3])
+    b(s * 1, 1.75, 0.55, 0.26, 1.3, 0.6, IRON.dark, [0.2, 0, -s * 0.16])
+    b(s * 1.02, 2.62, 0.38, 0.66, 0.56, 0.36, IRON.black, [0, s * 0.35, s * 0.16])
+    b(s * 1.05, 3, 0.32, 0.9, 0.24, 0.6, horn, [0.1, s * 0.35, -s * 0.24])
+    lit(kit, f, s * 1.04, 2.6, -0.15, 0.44, 0.26, 0.06, '#f4ffc8', 2.4, s * 0.16)
+    b(s * 1.95, 2.85, 1, 1.4, 0.2, 0.6, wall, [0.4, 0, -s * 0.16])
+    // Antlers: the smokestacks of the works, with trees in them. They reach out more than up, so that they stay in view.
+    const beam = [[0.7, 3.4], [1.5, 3.9], [2.7, 3.75], [3.8, 4.1], [4.4, 5.1]].map(([u, y]) => [s * u, y] as const)
+    bend(kit, 'round', f, beam, 0.62, 0.34, horn, -0.9)
+    for (const [i, u, y] of [[1, -0.05, 1.3], [2, -0.15, 1.6], [3, -0.25, 1.4], [3, 0.95, 0.4]]) bend(kit, 'round', f, [beam[i], [beam[i][0] + s * u * 0.55, beam[i][1] + y * 0.5], [beam[i][0] + s * u, beam[i][1] + y]], 0.36, 0.14, horn, -0.9)
+    for (const i of [1, 3]) d(beam[i][0], beam[i][1], 0.9, 0.86, 0.24, 0.86, RUST, [0, 0, s * (i > 1 ? 0.7 : 0.9)])
+    for (let i = 0; i < 4; i++) { const [x, z] = spot(f, s * (3 + kit.random() * 1.8), -1.3 - kit.random() * 0.8); bush(kit, x, 5 + kit.random() * 1.2, z, 1.3 + kit.random() * 0.8, 1.1, i % 2 ? LEAF.bright : LEAF.mid) }
+    bend(kit, 'round', f, [[s * 2.7, 2.9, -0.5], [s * 2.2, 1.8, -0.1], [s * 2.45, 0.8, 0.02], [s * 1.9, -0.1, 0.05]], 0.46, 0.18, BARK.worn)
+    ivy(kit, f, s * 1.95, 0.95, 1.5, 1.3, s > 0 ? LEAF.bright : LEAF.mid)
   }
-  const [x, z] = spot(f, 0, 2.6)
-  kit.fire({ x, y: 2.4, z, size: 0, color: SUN, power: 46, great: true })
-  for (const [u, n, w] of [[-3, 0.8, 2.6], [2.6, 1.2, 3.2]]) { const [a, c] = spot(f, u, n); kit.shaft({ x: a, z: c, w, h: 14, power: 1 }) }
+  const [x, z] = spot(f, 0, 3)
+  kit.fire({ x, y: 2.2, z, size: 0, color: SUN, power: 10, great: true })
+  for (const [u, n, w] of [[-3.4, 0.8, 2.6], [3.2, 1.2, 3.2]]) { const [a, c] = spot(f, u, n); kit.shaft({ x: a, z: c, w, h: 14, power: 0.9 }) }
 }
 
 // ---------------------------------------------------------------- the kinds
@@ -336,4 +338,4 @@ const KINDS: Theme['kinds'] = {
   threshold: { tones: ['#3f4f47', '#33423b'], kept: 1.7, wet: 0, bay: hound, pier: part.monolith, landmark: { wide: 4, broad: true, build: stag }, ring: 4.6, bright: true },
 }
 
-export const WORKS: Theme = { parts: part, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }
+export const WORKS: Theme = { parts: part, beyond: { cells: 6, build: part.wood }, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }

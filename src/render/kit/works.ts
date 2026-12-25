@@ -34,6 +34,12 @@ export const works = zoneWorld({
   },
   slab: 'float m=smoothstep(.46,.56,fbm(vW.xz*.6+4.)); c=mix(c,vec3(.038,.078,.047),m*.8);',
   stone: GROWN,
-  growth: { blade: `${MOSS} c=mix(c*1.5,vec3(.07,.15,.05),.6);`, shaft: '.12,.16,.075' },
+  // Sun and leaf shadow, wide and soft, drifting as the crowns above sway. Never strong enough to break up whoever stands in it.
+  shade: {
+    head: `float dapple(vec3 p){ vec2 q=p.xz-p.y*vec2(.7,.25); q+=vec2(sin(uTime*.4+q.y*.35),cos(uTime*.31+q.x*.3))*.3;
+      return smoothstep(.4,.6,vn(q*.3+3.)*.62+vn(q*.8+vec2(uTime*.06,4.))*.38); }`,
+    after: 'o*=mix(vec3(1.),mix(vec3(.64,.74,.82),vec3(1.26,1.22,.96),dapple(vW)),uOpen);',
+  },
+  growth: { blade: `${MOSS} c=mix(c*1.5,vec3(.07,.15,.05),.6);`, shaft: '.1,.17,.07' },
   flame: '2.7,2.4,1.5',
 })

@@ -59,13 +59,25 @@ export function wall(kit: Kit, f: Face, height: number, odd: boolean, from = 0) 
     } else for (const s of [-1, 1]) if (y + h < high - 0.1 || r() < 0.7) on(kit, 'wall', f, s * CELL * 0.25, y + h / 2, -0.76 + (r() - 0.5) * 0.14, CELL / 2 - 0.04, h - 0.04, CELL, ROCK.wall)
     y += h
   }
+  if (r() < 0.2) {
+    // A root over the top and down.
+    const s = r() < 0.5 ? -1 : 1
+    kit.part = 'root'
+    bend(kit, 'round', f, [[-s * 0.5, high + 0.25, -0.7], [-s * 0.3, high + 0.12, -0.1], [s * 0.1, high * 0.6, 0.06], [-s * 0.1, 0.9, 0.08], [s * 0.6, -0.05, 0.1]], 0.36, 0.18, r() < 0.5 ? BARK.worn : BARK.dark)
+  } else if (r() < 0.13) {
+    // Iron that came down and never reached the ground.
+    kit.part = 'girder'
+    const lean = (r() < 0.5 ? -1 : 1) * (0.45 + r() * 0.3)
+    for (const n of [0.02, 0.2]) on(kit, 'stone', f, 0, 1.9, n, n > 0.1 ? 0.12 : 0.34, 4.6, 0.12, n > 0.1 ? IRON.worn : IRON.dark, [0, 0, lean])
+    kit.part = 'wall'
+  }
   if (r() < 0.5) ivy(kit, f, (r() - 0.5) * 0.5, high - 0.3 - r() * 0.5, 1 + r() * 0.8, 0.9 + r() * 0.9)
 }
 
 /** Every few metres a tree has grown through the wall, its roots reaching down over the stones. Where none has, the works still hold it up. */
 export function buttress(kit: Kit, f: Face, height: number) {
   const r = kit.random
-  if (r() < 0.6) return tree(kit, f)
+  if (r() < 0.78) return tree(kit, f, 1 + r() * 0.45)
   kit.part = 'buttress'
   on(kit, 'wall', f, 0, 0.35, -0.2, 1.05, 0.7, 0.98, ROCK.worn)
   on(kit, 'wall', f, 0, height / 2 + 0.3, -0.3, 0.78, height - 0.6, 0.9, IRON.wall)
@@ -77,12 +89,12 @@ export function tree(kit: Kit, f: Face, size = 1) {
   kit.part = 'tree'
   const r = kit.random
   const s = r() < 0.5 ? -1 : 1
-  bend(kit, 'round', f, [[0, -0.2, -0.3], [s * 0.12, 1.4, -0.34], [s * -0.06, 3, -0.45], [s * 0.14, 5, -0.6], [0, 7.4, -0.7]], 1.02 * size, 0.7 * size, BARK.dark)
+  bend(kit, 'round', f, [[0, -0.2, -0.3], [s * 0.12, 1.4, -0.34], [s * -0.06, 3, -0.45], [s * 0.14, 5.4, -0.6], [0, 9.4, -0.7]], 1.02 * size, 0.7 * size, BARK.dark)
   for (const [u, up, out] of [[0.95, 1.5, 0.12], [-1.15, 1.2, 0.12], [1.75, 0.75, 0.14]]) bend(kit, 'round', f, [[u * 0.12, up + 0.9, -0.05], [u * 0.45, up * 0.6 + 0.2, 0.02], [u * 0.8, 0.22, out], [u * 1.25, -0.05, out]], 0.36 * size, 0.16 * size, r() < 0.5 ? BARK.worn : BARK.dark)
   const [x, z] = spot(f, 0, -0.9)
-  for (let i = 0; i < 4; i++) bush(kit, x + (r() - 0.5) * 2.6, 6 + r() * 1.8, z + (r() - 0.5) * 2.6, 2.2 + r() * 1.2, 1.9, i ? undefined : LEAF.bright)
+  for (let i = 0; i < 5; i++) bush(kit, x + (r() - 0.5) * 3.4, 6 + r() * 2.8, z + (r() - 0.5) * 3.4, 2.4 + r() * 1.6, 2.1, i ? undefined : LEAF.bright)
   ivy(kit, f, -s * 0.4, 0.35, 0.9, 0.7)
-  if (r() < 0.45) { const [a, b] = spot(f, s * 1.6, 0.2); kit.shaft({ x: a, z: b, w: 2 + r() * 1.4, h: 13, power: 0.6 + r() * 0.35 }) }
+  if (r() < 0.6) { const [a, b] = spot(f, s * 2, 0.6); kit.shaft({ x: a, z: b, w: 2.8 + r() * 2.4, h: 14, power: 0.7 + r() * 0.4 }) }
 }
 
 /** A pipe that runs through the walls. Along the way on something still moves in it, and shows in the glass. Everywhere else it is dead. */
@@ -126,7 +138,7 @@ export function ledge(kit: Kit, x: number, z: number) {
   kit.part = 'ledge'
   const r = kit.random
   kit.put('wall', x, 0.18, z, CELL, 0.36, CELL, r() < 0.5 ? ROCK.wall : ROCK.plate)
-  if (r() < 0.6) bush(kit, x + 0.25 + (r() - 0.5) * 0.3, 0.5, z + 0.25 + (r() - 0.5) * 0.3, 0.9 + r() * 0.5, 0.7 + r() * 0.3)
+  if (r() < 0.6) bush(kit, x + 0.3 + (r() - 0.5) * 0.3, 0.6, z + 0.3 + (r() - 0.5) * 0.3, 1.1 + r() * 0.7, 0.9 + r() * 0.5)
   else if (r() < 0.4) kit.put('wall', x + 0.34, 0.6, z + 0.34, 0.62 + r() * 0.2, 0.5 + r() * 0.6, 0.62 + r() * 0.2, ROCK.wall)
 }
 
@@ -139,6 +151,18 @@ export function mass(kit: Kit, x: number, z: number, height: number) {
     kit.put('round', x, 3.6, z, 0.7 + r() * 0.3, 7.4, 0.7 + r() * 0.3, BARK.dark)
     for (let i = 0; i < 2; i++) bush(kit, x + (r() - 0.5) * 2, 6.6 + r() * 2, z + (r() - 0.5) * 2, 2.8 + r() * 1.2, 2.2, LEAF.dark)
   } else if (r() < 0.45) bush(kit, x, height * 0.7 + 0.2, z, 1.6 + r() * 0.8, 1.2, r() < 0.5 ? LEAF.dark : LEAF.deep)
+}
+
+/** Trees and great leaves further out, before the view as well as behind it, so that wherever somebody stands there is forest all round. */
+export function wood(kit: Kit, x: number, z: number) {
+  kit.part = 'wood'
+  const r = kit.random
+  const room = kit.land.room(x, z)
+  if (room > 4 && r() < 0.17) {
+    const [h, w] = [Math.min(room - 0.2, 8 + r() * 3), 0.8 + r() * 0.7]
+    kit.put('round', x, h / 2, z, w, h, w, BARK.dark)
+    for (let i = 0; i < 3; i++) bush(kit, x + (r() - 0.5) * 3, h * (0.62 + r() * 0.2), z + (r() - 0.5) * 3, 3 + r() * 1.8, 2.4, r() < 0.6 ? LEAF.dark : LEAF.deep)
+  } else if (r() < 0.32) bush(kit, x + (r() - 0.5), Math.min(room * 0.45, 0.6 + r() * 1.4), z + (r() - 0.5), 2.2 + r() * 1.6, 1.6 + r(), r() < 0.6 ? LEAF.dark : LEAF.deep)
 }
 
 /**
