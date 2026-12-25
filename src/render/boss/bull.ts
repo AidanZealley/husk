@@ -3,7 +3,7 @@ import { arms, foot, hands, feet, legs, type Limbs, slowIn, slowOut, torso, v } 
 import { forge } from '../gear/forge'
 import { SIDES } from '../gear/kit'
 import { mix, smooth } from '../rig'
-import { type Beat, type Look, pose, STILL } from './figure'
+import { type Beat, type Look, pose, type Stance, STILL } from './figure'
 import { bar, hoop, slab } from './shapes'
 
 /** A bull-headed giant that tore the door off its hinges and fights with it. Its one big mark is the door. */
@@ -11,8 +11,10 @@ const LIMBS: Limbs = { thigh: 0.86, shin: 0.86, upper: 0.98, fore: 1.02, hip: 0.
 /** From the door's middle to its foot, and where the hands take hold: in the middle of its back, or near its foot. */
 const FOOT = 1.45
 const HOLD = { l: [v(0.1, 0.25, -0.3), v(0.12, -1, -0.24)], r: [v(-0.78, 0.35, -0.24), v(-0.12, -1.42, -0.24)] }
+/** The post is thinner, so the hands close round it. */
+const GRASP = { l: [v(0, 0.2, 0), v(0, -0.85, 0)], r: [v(0, -0.5, 0), v(0, -1.35, 0)] }
 
-const JOINTS = ['hips', 'chest', 'head', 'thighR', 'thighL', 'shinR', 'shinL', 'upperR', 'upperL', 'foreR', 'foreL', 'footR', 'footL', 'door'] as const
+const JOINTS = ['hips', 'chest', 'head', 'thighR', 'thighL', 'shinR', 'shinL', 'upperR', 'upperL', 'foreR', 'foreL', 'footR', 'footL', 'door', 'post'] as const
 
 const REST = pose(STILL, {
   hipY: 1.44, hipZ: -0.1, lean: 0.38, nod: -0.2, twist: -0.12, ...hands(1.5, 1.02, 0.62), ...feet(0.66, 0.16, -0.34, 0.3),
@@ -106,6 +108,121 @@ const FALL: Beat[] = [
   [1.9, pose(KNEELS, { hipY: 0.52, hipZ: 0.34, lean: 1.28, nod: 1, dy: 0.42, dz: 2.25, dpitch: 1.5, heat: 0 })],
 ]
 
+/** The long side out level from the body, a `yaw` round to its left, with both hands on the near end. */
+const held = (yaw: number, high: number, tilt = 1.45, far = 1.2): Partial<Stance> => ({ haft: 1, grip: 1, dspin: Math.PI / 2, dx: Math.sin(yaw) * far, dz: Math.cos(yaw) * far, dy: high, dyaw: yaw, dpitch: tilt })
+const COILED = pose(REST, { ...held(1.95, 1.8, 1.3), hipY: 1.2, hipX: 0.14, hipZ: -0.16, lean: 0.3, nod: 0.1, twist: 0.85, ...feet(0.86, 0.16, 0.2, -0.5), heat: 0.5 })
+const SWUNG = pose(REST, { ...held(-1.5, 1.35, 1.5), hipY: 1.14, hipX: -0.12, hipZ: 0.1, lean: 0.52, nod: 0.3, twist: -0.8, ...feet(0.9, 0.16, -0.5, 0.5), heat: 0.6 })
+const SWEEP: Beat[] = [
+  [0, REST],
+  [0.42, pose(COILED, { ...held(1.2, 1.5, 1), hipY: 1.36, twist: 0.4 })],
+  [0.82, COILED, slowOut],
+  [1, pose(SWUNG, { ...held(0.9, 1.5, 1.5), twist: 0.3 }), slowIn],
+  [1.16, SWUNG, (k) => k],
+  [1.36, pose(SWUNG, { ...held(-1.95, 1.4, 1.5), twist: -1 }), slowOut],
+  [1.7, pose(SWUNG, { ...held(-1.8, 1.2, 1.6), hipY: 1.08, twist: -0.85 })],
+  [2.14, REST],
+]
+
+/** One hoof comes up and goes through the floor. */
+const stomp = (from: Stance, lands: number, ends: number): Beat[] => {
+  const up = pose(from, { hipY: 1.62, hipX: 0.2, hipZ: -0.14, lean: 0.08, nod: 0.3, roll: 0.16, ...feet(0.6, 0.16, 0.6, 0.1), fry: 1.2, heat: from.heat + 0.5 })
+  const down = pose(from, { hipY: 1.08, hipX: -0.1, hipZ: 0.06, lean: 0.66, nod: 0.5, roll: -0.08, ...feet(0.7, 0.12, 0.62, -0.2), heat: from.heat + 0.4 })
+  return [
+    [0, from],
+    [lands * 0.55, up, slowOut],
+    [lands * 0.8, pose(up, { hipY: 1.68, fry: 1.36 })],
+    [lands, down, slowIn],
+    [lands + 0.12, pose(down, { hipY: 1.14 }), slowOut],
+    [lands + 0.4, down],
+    [ends, from],
+  ]
+}
+
+/** Bent low with the post dragging behind, and the free hand out in front of it like a claw. */
+const RAGE = pose(REST, {
+  hipY: 1.3, hipZ: -0.12, lean: 0.62, nod: -0.05, twist: 0.2, rx: -1.45, ry: 1.25, rz: 1.35, ...feet(0.74, 0.16, -0.4, 0.42),
+  haft: 1, grip: 0, dspin: 0.4, dx: 1.25, dy: 1.3, dz: 0.1, dyaw: -0.3, dpitch: -2.05, heat: 1.2,
+})
+const SMASHED = pose(REST, {
+  hipY: 0.96, hipZ: 0.1, lean: 0.92, nod: 0.6, twist: 0, ...feet(0.94, 0.16, -0.6, 0.4),
+  dx: 0, dy: 0.95, dz: 1.7, dyaw: 0, dpitch: 1.5, haft: 0.62, grip: 1, heat: 3,
+})
+const ROAR = pose(RAGE, {
+  hipY: 1.66, hipZ: -0.24, lean: -0.42, nod: -0.75, twist: 0, rx: -2, ry: 2.5, rz: 0.5, ...feet(0.9, 0.16, -0.3, 0.3),
+  dx: 1.7, dy: 2, dz: 0.4, dyaw: 0.9, dpitch: 0.5, heat: 3.4,
+})
+const SHATTER: Beat[] = [
+  [0, REST],
+  // Reels first, so it is clear that this is no ordinary attack.
+  [0.3, pose(REST, { hipY: 1.3, lean: 0.7, nod: 0.6, heat: 1.6 }), slowOut],
+  [1.05, pose(RAISED, { heat: 1.6 }), slowOut],
+  [1.5, pose(RAISED, { hipY: 1.72, hipZ: -0.34, lean: -0.44, nod: -0.3, dy: 3.8, dz: 0.8, dpitch: -0.6, heat: 2.6 })],
+  [1.66, pose(RAISED, { hipY: 1.74, hipZ: -0.38, lean: -0.5, nod: -0.3, dy: 3.85, dz: 0.7, dpitch: -0.7, heat: 2.8 })],
+  [1.8, SMASHED, slowIn],
+  [1.98, pose(SMASHED, { hipY: 1.04 }), slowOut],
+  [2.24, SMASHED],
+  [2.62, ROAR, slowOut],
+  [2.96, pose(ROAR, { lean: -0.48, nod: -0.85, twist: 0.12, heat: 3.8 })],
+  [3.32, RAGE],
+]
+
+const LEFT = pose(RAGE, { ...held(2.15, 1.7, 1.35), hipY: 1.2, hipX: 0.16, hipZ: -0.1, lean: 0.4, nod: 0.1, twist: 0.95, ...feet(0.9, 0.16, 0.36, -0.6), heat: 1.6 })
+const RIGHT = pose(RAGE, { ...held(-2.15, 1.7, 1.35), hipY: 1.2, hipX: -0.16, hipZ: -0.1, lean: 0.4, nod: 0.1, twist: -0.95, ...feet(0.9, 0.16, -0.6, 0.36), heat: 1.6 })
+const across = (yaw: number) => pose(RAGE, { ...held(yaw, 1.3, 1.5), hipY: 1.12, hipZ: 0.16, lean: 0.6, nod: 0.24, twist: yaw * 0.5, ...feet(0.92, 0.16, yaw * 0.3, -yaw * 0.3), heat: 1.8 })
+const CLEAVE: Beat[] = [
+  [0, RAGE],
+  [0.61, LEFT, slowOut],
+  [0.72, pose(LEFT, { hipY: 1.16, twist: 1.02 })],
+  [0.86, across(1), slowIn],
+  [1, across(-1.4), (k) => k],
+  [1.18, pose(RIGHT, { hipY: 1.12, lean: 0.55, dy: 1.4 }), slowOut],
+  [1.5, pose(RIGHT, { hipY: 1.08, lean: 0.62, dy: 1.2 })],
+  [1.95, RAGE],
+]
+const BACKHAND: Beat[] = [
+  [0, across(-1.4)],
+  [0.39, RIGHT, slowOut],
+  [0.52, pose(RIGHT, { hipY: 1.16, twist: -1.02 })],
+  [0.66, across(-1), slowIn],
+  [0.8, across(1.4), (k) => k],
+  [1, pose(LEFT, { hipY: 1.1, lean: 0.6, dy: 1.35 }), slowOut],
+  [1.49, pose(LEFT, { hipY: 1.04, lean: 0.7, nod: 0.4, dy: 1.15 })],
+  [2, RAGE],
+]
+const OVER = pose(RAGE, { ...HAFT, hipY: 1.68, hipZ: -0.28, lean: -0.32, nod: 0.05, twist: 0, ...feet(0.86, 0.16, -0.5, 0.4), dx: 0, dy: 3.3, dz: 0.3, dyaw: 0, dpitch: -0.8, heat: 2.2 })
+const BURIED = pose(RAGE, { ...HAFT, hipY: 1, hipZ: 0.24, lean: 0.9, nod: 0.4, twist: 0, ...feet(0.92, 0.16, -0.7, 0.6), dx: 0, dy: 1.45, dz: 0.95, dyaw: 0, dpitch: 2.1, heat: 2.8 })
+const heave = (k: number) => pose(BURIED, { hipY: 1 + k * 0.14, hipZ: 0.24 - k * 0.34, lean: 0.9 - k * 0.42, nod: 0.4 - k * 0.7, dy: 1.45 + k * 0.05, dpitch: 2.1 - k * 0.03, roll: k * -0.08 })
+const QUAKE: Beat[] = [
+  [0, RAGE],
+  [0.34, pose(OVER, { hipY: 1.2, lean: 0.4, dy: 1.7, dz: 1, dpitch: 0.4 })],
+  [0.72, OVER, slowOut],
+  [0.92, pose(OVER, { hipY: 1.74, lean: -0.42, dy: 3.4, dpitch: -1 })],
+  [1.04, BURIED, slowIn],
+  [1.16, pose(BURIED, { hipY: 1.08 }), slowOut],
+  [1.4, BURIED],
+  // It fights the floor for it. This is the opening.
+  [1.8, heave(1), slowOut],
+  [2.05, heave(0)],
+  [2.45, heave(1.15), slowOut],
+  [2.7, heave(0)],
+  [3.16, heave(1.3), slowOut],
+  [3.4, pose(BURIED, { hipY: 1.4, hipZ: -0.4, lean: 0.1, dy: 2, dpitch: 0.8 }), slowIn],
+  [3.96, RAGE],
+]
+const HORNS = pose(RAGE, { hipY: 1.12, hipZ: -0.3, lean: 0.95, nod: 0.75, rx: -1.5, ry: 0.5, rz: 1.2, heat: 1.9 })
+const GORES = pose(HORNS, { hipY: 1.2, hipZ: 0.2, lean: 1.05, nod: 0.62, rx: -1.7, ry: 1.3, rz: -0.5, ...feet(0.6, 0.16, 0, 0), heat: 2.4 })
+const GORE: Beat[] = [
+  [0, RAGE],
+  [0.24, pose(HORNS, { hipY: 1.26, fry: 0.55, frz: -0.2 }), slowOut],
+  [0.4, pose(HORNS, { frz: -1.1 }), slowIn],
+  [0.7, pose(HORNS, { hipY: 1.02, hipZ: -0.62, lean: 1, ...feet(0.8, 0.16, -1, 0.3) }), slowOut],
+  [0.92, GORES, slowIn],
+  [1.72, GORES],
+  [1.94, pose(GORES, { hipY: 1, hipZ: -0.34, lean: 0.36, nod: 0, ...feet(0.9, 0.16, -0.1, 0.95) }), slowOut],
+  [2.4, pose(RAGE, { hipY: 1.08, lean: 0.78, nod: 0.4 })],
+  [2.92, RAGE],
+]
+
 const HAND = v()
 const TO = v()
 
@@ -119,7 +236,8 @@ export const bull: Look<(typeof JOINTS)[number]> = {
   finish: { glass: 'matte', bone: 'matte', cloth: 'matte', body: 'matte' },
   rest: REST,
   stride: 3.6,
-  attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE },
+  rage: RAGE,
+  attacks: { knock: KNOCK, charge: CHARGE, wedge: WEDGE, stomp: stomp(REST, 0.74, 1.6), sweep: SWEEP, shatter: SHATTER, stamp: stomp(RAGE, 0.7, 1.6), cleave: CLEAVE, backhand: BACKHAND, quake: QUAKE, gore: GORE },
   fall: FALL,
   walk(p, { time, cycle, amount }) {
     const c = cycle * Math.PI * 2
@@ -148,12 +266,19 @@ export const bull: Look<(typeof JOINTS)[number]> = {
       f.position.set(x, y, z)
       f.rotation.set(Math.max(0, y - 0.16) * 1.5, s * 0.22, 0, 'YXZ')
     }
-    const { door } = j
+    const { door, post } = j
+    const broken = p.broken > 0.5
     door.rotation.set(0, p.dyaw, 0)
     door.quaternion.multiply(spin(1, 0, 0, p.dpitch)).multiply(spin(0, 1, 0, p.dspin))
     door.position.set(p.dx, p.dy, p.dz).sub(HAND.set(0, -FOOT * p.haft, 0).applyQuaternion(door.quaternion))
     door.updateMatrix()
-    const on = (which: 'l' | 'r') => HAND.lerpVectors(HOLD[which][0], HOLD[which][1], smooth(p.haft)).applyMatrix4(door.matrix)
+    post.position.copy(door.position)
+    post.quaternion.copy(door.quaternion)
+    const hold = broken ? GRASP : HOLD
+    const on = (which: 'l' | 'r') => HAND.lerpVectors(hold[which][0], hold[which][1], smooth(p.haft)).applyMatrix4(door.matrix)
+    // Only one of them is ever there, and the hands take hold of whichever it is.
+    door.scale.setScalar(broken ? 1e-4 : 1)
+    post.scale.setScalar(broken ? 1 : 1e-4)
     on('l')
     p.lx = HAND.x; p.ly = HAND.y; p.lz = HAND.z
     on('r')
@@ -228,6 +353,17 @@ export const bull: Look<(typeof JOINTS)[number]> = {
       fore.loft(p.body, [[-1290, 190, 170, -20], [-1220, 240, 220, -20], [-1010, 240, 220], [-880, 170, 170]])
       fore.loft(p.body, [[-1200, 70, 90, -150, -s * 170], [-1010, 90, 100, -130, -s * 200], [-940, 60, 70, -90, -s * 180]])
     }
+
+    // -------------------------------------------------- what is left of it: the post it hung on, with a lump of the wall still on the end
+    const { post } = j
+    bar(post, p.glass, [0.3, 2.7, 0.3], 0, -0.1, 0)
+    for (const y of [-1.38, -0.5, 0.3]) bar(post, p.trim, [0.4, 0.16, 0.4], 0, y, 0)
+    bar(post, p.edge, [0.92, 0.74, 0.8], -0.08, 0.92, 0, [0.12, 0.2, 0.1])
+    bar(post, p.edge, [0.56, 0.5, 0.6], 0.34, 1.26, 0.04, [0.3, 0.5, 0.4])
+    bar(post, p.trim, [1.06, 0.2, 0.92], -0.04, 0.78, 0, [0.12, 0.2, 0.1])
+    // Planks torn off it, and the bronze that ran round them.
+    slab(post, p.glass, [[0, -0.5], [0.52, -0.34], [0.36, -0.02], [0.72, 0.2], [0.44, 0.6], [0, 0.6]], 0.16, 0.12, 0, 0)
+    bar(post, p.alloy, [0.7, 0.16, 0.26], 0.42, 0.06, 0, [0, 0, 0.3])
 
     // -------------------------------------------------- the door
     const { door } = j

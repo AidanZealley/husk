@@ -143,7 +143,7 @@ try {
     await shot(id)
     if (i === 0) {
       const bars = () => get(() => [...document.querySelectorAll('#elites li')].map((b) => `${b.ariaLabel} ${b.ariaValueNow}`).join())
-      await get(() => { const { foes } = husk.run(); for (const f of foes) delete f.elite; Object.assign(foes[0], { elite: true, hp: 1e6, full: 2e6 }) })
+      await get(() => { const { foes } = husk.run(); for (const f of foes) delete f.elite; Object.assign(foes.find((f) => f.kind !== 'bloat' && f.kind !== 'mite'), { elite: true, hp: 1e6, full: 2e6 }) })
       await page.waitForTimeout(150)
       ok('an elite has a large health bar', /^Crowned \w+ 50$/.test(await bars()), await bars())
       await get(() => { const r = husk.run(); r.foes = r.foes.filter((f) => !f.elite) })
@@ -450,7 +450,11 @@ async function partner() {
   const words = () => Promise.all(['#hp', '#lives', '#marks > div >> nth=0', '#marks > div >> nth=1'].map((s) => page.textContent(s)))
   const [mine, lives, over] = await words()
   ok('a fall with someone left is not the end, and says how long there is', (await get(() => husk.mode())) === 'playing' && /Down 1\d/.test(mine) && /Hold on1\d/.test(over), `${mine}, ${over}`)
-  ok('what is done to save them is a bar, apart from the time', await get(() => document.querySelector('#hp i').style.width === '45%' && document.querySelector('#marks i').style.width === '45%'))
+  ok('what is done to save them is a bar, apart from the time', await get(() => {
+    // The friend may have done some more by now, and the page is drawn a moment after that.
+    const { done, need } = husk.run().heroes[0].action
+    return ['#hp i', '#marks i'].every((bar) => { const share = parseFloat(document.querySelector(bar).style.width) / 100; return share >= 0.449 && share < 0.999 && Math.abs(share - done / need) < 0.06 })
+  }))
   ok('and there are three lives', await page.locator('#lives b.on').count() === 3, lives)
   await get(() => { husk.run().heroes[0].action.done = 100 })
   await page.waitForTimeout(200)
@@ -560,8 +564,20 @@ async function boss() {
     husk.settings.tune = tune
     return [...seen]
   })
-  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['knock', 'charge', 'wedge', 'dying'].every((s) => seen.includes(s)), seen.join())
+  ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && ['shatter', 'dying'].every((s) => seen.includes(s)) && [['knock', 'charge', 'wedge', 'stomp', 'sweep'], ['stamp', 'cleave', 'backhand', 'quake', 'gore']].every((stage) => stage.filter((s) => seen.includes(s)).length > 2), seen.join())
   ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
+  await page.goto(`${url}?boss=2`)
+  await page.waitForFunction('window.husk?.save()')
+  await page.click('[data-dive=delve]')
+  await page.waitForFunction(() => husk.run().foes.some((f) => f.kind === 'doorkeeper'))
+  const first = await get(() => {
+    const [h] = husk.run().heroes, f = husk.run().foes[0]
+    Object.assign(h, { x: f.x, z: f.z + 5, hp: 1e6 })
+    const did = []
+    for (let i = 0; i < 40 && f.stage === 1; i++) { husk.advance(24); if (f.action.attack && !did.includes(f.action.attack)) did.push(f.action.attack) }
+    return `${did} ${f.stage} ${f.hp / f.full}`
+  })
+  ok('its second stage has an address of its own, where it breaks its door at once', first === 'shatter 2 0.5', first)
   await context.close()
 }
 

@@ -1,8 +1,9 @@
 // Renders the game's sounds to files and measures them, because nobody can listen on this machine. Needs no build.
 // Usage: pnpm sounds table [now,layered,a,b,c]        every blow alone: peak, punch, where its energy is, how it starts and rings
 //        pnpm sounds crowd [now,layered,...]  forty busy seconds: clipping, whether warnings can be heard, and what it costs
-//        pnpm sounds layers [folder ffmpeg]   every weapon on every material: level, where its energy is, and whether its layers line up.
+//        pnpm sounds layers [folder ffmpeg [only]]   every weapon on every material: level, where its energy is, and whether its layers line up.
 //                                             With a folder, also three blows of each as an mp3 in both kinds of place, all at one volume
+//        pnpm sounds boss                     the same for the Doorkeeper's second stage, shockwaves among its warnings
 //        pnpm sounds warnings                how loud each enemy's warning is, and which other one is most like it
 //        pnpm sounds places [folder ffmpeg]  how loud each place is while nothing happens, with and without its ambience
 //        pnpm sounds fight <folder> [ffmpeg]  one fight as combat-now.wav and so on, equally loud, and as films if given an ffmpeg with x264
@@ -14,6 +15,8 @@ import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
 const [what = 'table', ...words] = process.argv.slice(2)
+// Everyone's browser tools wait for this one, so it never keeps them for longer than this. The longest thing it does takes under two minutes.
+setTimeout(() => { console.error('Gave up after five minutes'); process.exit(1) }, 300_000).unref()
 const ALL = ['now', 'layered', 'a', 'b', 'c']
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
@@ -57,6 +60,9 @@ if (what === 'table') {
   }
 }
 
+const clear = (o) => `${n(o.loud, 1)} LUFS, peak ${n(o.peak, 1)} dB, ${o.clipped} samples clipped, ${n(o.low * 100)}% below 90 Hz, ${n(o.body * 100)}% in 90 to 300 | ${o.warns} warnings, standing out by ${n(o.middle, 1)} dB in the middle case, ${o.buried} buried`
+if (what === 'boss') console.log(clear(await (await open()).evaluate(() => sounds.bossClarity())))
+
 if (what === 'crowd') {
   const alone = await open()
   const ids = words[0]?.split(',') ?? ALL
@@ -67,7 +73,7 @@ if (what === 'crowd') {
   await Promise.all(ids.map(async (id, i) => {
     const o = await (await open()).evaluate((id) => sounds.clarity(id), id)
     const c = costs[i]
-    console.log(`${id}: ${n(o.loud, 1)} LUFS, peak ${n(o.peak, 1)} dB, ${o.clipped} samples clipped, ${n(o.low * 100)}% below 90 Hz, ${n(o.body * 100)}% in 90 to 300 | ${o.warns} warnings, standing out by ${n(o.middle, 1)} dB in the middle case, ${o.buried} buried | page ${c.mean.toFixed(2)} ms a call, p95 ${c.p95.toFixed(2)}, worst ${c.top.toFixed(2)} | audio thread ${c.load.toFixed(1)}%`)
+    console.log(`${id}: ${clear(o)} | page ${c.mean.toFixed(2)} ms a call, p95 ${c.p95.toFixed(2)}, worst ${c.top.toFixed(2)} | audio thread ${c.load.toFixed(1)}%`)
   }))
 }
 
@@ -87,11 +93,11 @@ function wavOf(data) {
 
 if (what === 'layers') {
   const page = await open()
-  const [folder, ffmpeg] = words
+  const [folder, ffmpeg, only] = words
   if (folder) {
     await mkdir(folder, { recursive: true })
     for (const place of ['open', 'deep']) {
-      const clips = await page.evaluate((place) => sounds.layerClips(place, 1.3), place)
+      const clips = await page.evaluate(([place, only]) => sounds.layerClips(place, 1.3, only), [place, only])
       for (const { by, what, data } of clips) execFileSync(ffmpeg, ['-v', 'error', '-y', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '128k', join(folder, `${place}-${by}-${what}.mp3`)], { input: wavOf(Buffer.from(data, 'base64')) })
       console.log(`${place}: ${clips.length} clips, loudest peak ${Math.max(...clips.map((c) => 20 * Math.log10(c.peak))).toFixed(1)} dB`)
     }

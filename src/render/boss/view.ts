@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import { ATTACKS, BOSS, isBoss, specOf } from '../../sim/foes'
+import { ATTACKS, isBoss, specOf } from '../../sim/foes'
 import { asleep } from '../../sim/horde'
 import { wrap } from '../../sim/math'
 import type { AttackId, Foe, Run } from '../../sim/run'
@@ -18,6 +18,10 @@ const FADE = 0.25
 /** When its body starts to burn away as it falls, and how long after it is gone from the run the last of it takes. */
 const BURNS = 1.3
 const EMBERS = 0.45
+/** How often sparks come off it in its second stage. */
+const SEETHES = 0.12
+/** The attacks that run at somebody. */
+const RUNS: (AttackId | undefined)[] = ['charge', 'gore']
 const endOf = (track: Beat[]) => track[track.length - 1][0]
 
 export class BossView {
@@ -30,6 +34,7 @@ export class BossView {
   private fade = 0
   private cycle = 0
   private flash = 0
+  private seethed = 0
   /** How much of it has burned away, from 0 to 1. */
   private burnt = 0
   private want: Stance = { ...STILL }
@@ -69,10 +74,10 @@ export class BossView {
     if (kind === 'windup' && track) playTrack(track, Math.min(1, t / (spec.windup * warning)) * spec.windup, want)
     else if (kind === 'strike' && track) {
       playTrack(track, spec.windup + t, want)
-      if (attack === 'charge') this.gallop(speed, t, dt)
-    } else if (kind === 'stuck' && attack === 'charge') {
+      if (RUNS.includes(attack)) this.gallop(speed, t, dt)
+    } else if (kind === 'stuck' && track && RUNS.includes(attack)) {
       // It ran into something, and hangs on the door with its head ringing.
-      playTrack(look.attacks.charge, spec.windup + spec.strike + Math.min(0.55, t * 1.6), want)
+      playTrack(track, spec.windup + spec.strike + Math.min(0.55, t * 1.6), want)
       want.roll += Math.sin(time * 4.2) * 0.1
       want.nod += Math.sin(time * 5.7) * 0.12
       want.heat = 2.2
@@ -80,9 +85,9 @@ export class BossView {
     else if (kind === 'recover' && track) playTrack(track, endOf(track) - spec.recover + t, want)
     else if (kind === 'dying') playTrack(look.fall, t, want)
     else {
-      Object.assign(want, look.rest)
+      Object.assign(want, (f.stage === 2 && look.rage) || look.rest)
       this.step(speed * dt / (look.stride * look.size), f)
-      look.walk(want, { time, cycle: this.cycle, amount: Math.min(1, speed / (BOSS.speed * 0.7)) })
+      look.walk(want, { time, cycle: this.cycle, amount: Math.min(1, speed / (spec.speed * 0.7)) })
       // Its lights are out until it wakes.
       if (sleeps) { want.heat *= 0.3; want.nod += 0.35 }
     }
@@ -92,7 +97,7 @@ export class BossView {
 
     const doing = `${kind} ${attack ?? ''}`
     // An attack is one track from its warning to the end, so only a new one has to be faded into.
-    const flows = attack && this.doing.endsWith(` ${attack}`) && kind !== 'windup' && !(attack === 'charge' && kind !== 'strike')
+    const flows = attack && this.doing.endsWith(` ${attack}`) && kind !== 'windup' && !(RUNS.includes(attack) && kind !== 'strike')
     if (this.doing && doing !== this.doing && !flows) {
       for (const n of KEYS) this.carry[n] = figure.now[n] - want[n]
       this.fade = FADE
@@ -104,6 +109,12 @@ export class BossView {
     this.fade = Math.max(0, this.fade - dt)
     const left = smooth(this.fade / FADE)
     for (const n of KEYS) figure.now[n] = want[n] + this.carry[n] * left
+    // What it holds is there or it is not.
+    figure.now.broken = f.stage === 2 ? 1 : 0
+    if (f.stage === 2 && kind !== 'dying' && dt) {
+      this.seethed += dt
+      if (this.seethed > SEETHES) { this.seethed = 0; say('seethe') }
+    }
 
     this.burnt = kind === 'dying' ? clamp01((t - BURNS) / 0.6) * 0.5 : 0
     this.flash = f.flash > 0 ? 1 : this.flash * Math.exp(-dt * 12)
@@ -148,5 +159,14 @@ export class BossView {
 /** How far the longest attack of a look is from the simulation's timing, in seconds, for `tools/doorkeeper.mjs` to warn of. */
 export const drift = () => Math.max(...(Object.keys(ATTACKS) as AttackId[]).map((id) => {
   const { windup, strike, sticks, recover } = ATTACKS[id]
-  return Math.abs(endOf(SHOWN.attacks[id]) - windup - strike - sticks - recover)
+  const track = SHOWN.attacks[id]
+  return track ? Math.abs(endOf(track) - windup - strike - sticks - recover) : Infinity
 }))
+
+/** How hard the fires around it are blown down, from 0 to 1, as it breaks its door. Worked out from the run, so nobody has to remember it. */
+export function gustOf(run: Run) {
+  const action = run.foes.find(isBoss)?.action
+  if (!action || !('attack' in action) || action.attack !== 'shatter' || action.kind === 'windup') return 0
+  const since = (action.kind === 'strike' ? 0 : ATTACKS.shatter.strike) + action.t
+  return Math.min(1, since * 14) * Math.exp(-since * 1.8)
+}

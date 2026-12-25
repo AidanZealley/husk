@@ -4,8 +4,7 @@ import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
 import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
-import { acousticsOf, type Floor } from '../src/app/combat/style.ts'
-import type { Moment } from '../src/render/crowd.ts'
+import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
 import { ATTACKS as BLOWN, FOES, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
@@ -39,7 +38,7 @@ test('a warning and a find are not combat, so they sound as they always did', ()
 
 const tape: { takes: Record<string, number[][]> } = JSON.parse(readFileSync(new URL('../src/app/combat/layered/tape.json', import.meta.url), 'utf8'))
 const fighters = (Object.keys(WEAPONS) as WeaponId[]).flatMap((weapon) => (Object.keys(GUNS) as GunId[]).map((gun) => ({ x: 0, z: 0, loadout: { weapon, gun } })))
-const layers = (e: RunEvent | Moment, hero = fighters[0], floor: Floor = 'stone') => notesOf(e, hero, floor)?.map(({ id }) => id)
+const layers = (e: Said, hero = fighters[0], floor: Floor = 'stone') => notesOf(e, hero, floor)?.map(({ id }) => id)
 
 test('whatever is struck, with whatever, its layers are on the tape', () => {
   assert.deepEqual(Object.keys(MIXES).filter((id) => !tape.takes[id]?.length), [], 'every layer needs a take')
@@ -82,6 +81,17 @@ test('every attack warns in a voice of its own, and is over before the blow land
   }
 })
 
+test('a shockwave is loudest as it reaches whoever hears it', () => {
+  const crests = tape.takes.roll.map(([, , crest]) => crest)
+  for (const [attack, { shock, reach }] of Object.entries(BLOWN)) if (shock) {
+    const heard = (d: number) => notesOf({ ...at, x: 0, z: 0, type: 'shock', foe: 'doorkeeper', attack } as unknown as RunEvent, { ...fighters[0], x: d, z: 0 }, 'stone')!.find(({ id }) => id === 'roll')!
+    assert.ok(Math.abs(heard(reach + 2).crest! - 2 / shock.speed) < 1e-9)
+    assert.equal(heard(reach - 1).crest, 0, 'it has gone by already')
+    // It builds up for long enough to be heard from the instant it sets off, however far away they are.
+    for (const crest of crests) assert.ok(heard(99).crest! < crest * 0.97, `${attack} rolls for ${heard(99).crest} s`)
+  }
+})
+
 test('whatever else happens has its layers, and finds and health keep their notes', () => {
   for (const [name, notes] of Object.entries({ ...SAID, ...TAKEN })) for (const { id } of notes!) assert.ok(id in MIXES, `${name} needs ${id}`)
   for (const e of [{ x: 0, z: 0, type: 'heal', hero: 0 }, { x: 0, z: 0, type: 'drop', prize: true }, { x: 0, z: 0, type: 'find', id: '', item: '', hero: 0 }, { x: 0, z: 0, type: 'find', id: '', item: 'cores', prize: true, hero: 0 }] as const) assert.equal(layers(e), undefined)
@@ -100,7 +110,7 @@ test('the open zone is open with grit underfoot, and every dungeon is deep stone
 test("a partner's blow sounds like the partner's weapon, apart from the player's own", () => {
   const heroes = [{ x: 0, z: 0, loadout: STARTER }, { x: 3, z: 0, loadout: { weapon: 'heavy', gun: 'mortar' } }] as const
   const blow = (hero?: number) => ({ ...at, type: 'hit', foe: 'husk', blow: hero === undefined ? 'burst' : 'cut', hero }) as const
-  const heard = (ears: number, ...events: RunEvent[]) => gather(events, { heroes: [...heroes], ears }, { notes: notesOf }, 'stone').heard.map(({ note, theirs }) => `${note.id}${theirs ? ' theirs' : ''}`)
+  const heard = (ears: number, ...events: RunEvent[]) => gather(events, { heroes: [...heroes], ears }, { notes: notesOf, mixes: MIXES }, 'stone').heard.map(({ note, theirs }) => `${note.id}${theirs ? ' theirs' : ''}`)
   assert.deepEqual(heard(0, blow(0)), ['sword-edge', 'sword-weight', 'hit-flesh'])
   assert.deepEqual(heard(0, blow(1)), ['heavy-edge theirs', 'heavy-weight theirs', 'hit-flesh theirs'])
   assert.deepEqual(heard(0, blow(0), blow(1)).length, 6, 'both are heard when they strike at once')
@@ -112,4 +122,19 @@ test('of what a partner does, only what comes of it is heard', () => {
   const by = (type: 'swing' | 'dash' | 'hurt' | 'down' | 'up', hero: number) => ({ ...at, type, hero, weapon: 'sword', n: 0 }) as RunEvent
   assert.deepEqual((['swing', 'dash', 'hurt', 'down', 'up'] as const).filter((type) => isHeard(by(type, 1), 0)), ['down', 'up'])
   assert.ok(isHeard(by('swing', 1), 1), 'someone who has fallen hears whoever they watch')
+})
+
+test('whatever is held is let go by whatever its voice does next', () => {
+  const heroes = [{ x: 0, z: 0, loadout: STARTER }]
+  const hear = (...events: Said[]) => gather(events, { heroes, ears: 0 }, { notes: notesOf, mixes: MIXES }, 'stone').heard
+  const holds = (e: Said) => hear(e).filter(({ note }) => MIXES[note.id].held).map(({ note }) => note.voice)
+  const mine = (type: string) => ({ ...at, type, weapon: 'sword', n: 0 }) as unknown as Said
+  assert.deepEqual([holds(mine('charge')), holds(mine('charged'))], [['blade 0'], ['blade 0']])
+  // Every way a gathering can end.
+  for (const type of ['charge', 'charged', 'uncharge', 'swing', 'down', 'dead', 'lost']) assert.ok(hear(mine(type)).some(({ voices }) => voices.includes('blade 0')), `${type} leaves the hum on`)
+  const bloat = (type: string, id: number) => ({ ...at, type, id, foe: 'bloat', blow: 'cut', heat: 0.5 }) as Said
+  for (const type of ['prime', 'cool', 'windup']) assert.deepEqual(holds(bloat(type, 7)), ['foe 7'])
+  assert.deepEqual(hear(bloat('prime', 1), bloat('prime', 2)).map(({ voices }) => voices), [['foe 1'], ['foe 2']], 'each can cool by itself')
+  assert.deepEqual(hear(bloat('kill', 1), bloat('kill', 2))[0].voices, ['foe 1', 'foe 2'], 'one blast ends both fuses')
+  for (const [id, mix] of Object.entries(MIXES)) if (mix.loop) assert.ok(mix.held, `${id} would never end`)
 })

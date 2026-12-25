@@ -5,26 +5,27 @@ import { ARENAS, type ArenaId } from '../src/sim/arenas.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { newRun, type Run, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
-import { defaultTune } from '../src/sim/tune.ts'
+import { defaultTune, type Tune } from '../src/sim/tune.ts'
 import { type Loadout, STARTER } from '../src/sim/weapons.ts'
 
 const tune = defaultTune()
 
-export function botRun(seed: number, skill: number, id: ArenaId, minutes: number, loadout = STARTER) {
-  const run = newRun(ARENAS[id], seed, tune, loadout)
+export function botRun(seed: number, skill: number, id: ArenaId, minutes: number, loadout = STARTER, moved: Partial<Tune> = {}) {
+  const rules = { ...tune, ...moved }
+  const run = newRun(ARENAS[id], seed, rules, loadout)
   const bot = makeBot(seed, skill)
-  for (let i = 0; i < (minutes * 60) / STEP && run.heroes[0].action.kind !== 'dead'; i++) step(run, [bot(run)], tune)
+  for (let i = 0; i < (minutes * 60) / STEP && run.heroes[0].action.kind !== 'dead'; i++) step(run, [bot(run)], rules)
   return run
 }
 
 /** The wave an endless run has reached. */
 export const waveOf = ({ groups: [g] }: Run) => ('wave' in g ? g.wave : 0)
 
-type Batch = { seeds: number[]; skill: number; id: ArenaId; minutes: number; loadout?: Loadout }
-function waves({ seeds, skill, id, minutes, loadout }: Batch) {
+type Batch = { seeds: number[]; skill: number; id: ArenaId; minutes: number; loadout?: Loadout; /** Sliders that are not where they start. */ moved?: Partial<Tune> }
+function waves({ seeds, skill, id, minutes, loadout, moved }: Batch) {
   const { shape } = ARENAS[id]
   return seeds.map((seed) => {
-    const run = botRun(seed, skill, id, minutes, loadout)
+    const run = botRun(seed, skill, id, minutes, loadout, moved)
     for (const o of [run.heroes[0], ...run.foes]) assert.ok(Number.isFinite(o.x + o.z) && Math.hypot(o.x, o.z) <= (shape.kind === 'hall' ? shape.radius : 0), 'inside the arena')
     assert.ok(run.heroes[0].action.kind === 'dead' || waveOf(run) > 3, 'no stalled wave')
     return waveOf(run)

@@ -62,13 +62,15 @@ export type Hero = Vec & {
 
 export type CommonKind = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | 'bloat' | 'choir'
 export type FoeKind = CommonKind | 'doorkeeper'
-/** What a boss can do. Everyone else has one attack, so theirs needs no name. */
-export type AttackId = 'knock' | 'charge' | 'wedge'
+/** What a boss can do with its door, how it breaks it, and what it can do after that. Everyone else has one attack, so theirs needs no name. */
+export type AttackId = 'knock' | 'charge' | 'wedge' | 'stomp' | 'sweep' | 'shatter' | 'stamp' | 'cleave' | 'backhand' | 'quake' | 'gore'
 export type FoeAction =
   | { kind: 'rise' | 'stagger'; t: number }
   /** Free to choose. A boss knows which attack it did `last`. */
   | { kind: 'move'; t: number; last?: AttackId }
-  | { kind: 'windup' | 'strike' | 'recover'; t: number; attack?: AttackId }
+  /** `then` is what else a boss will do before it leaves itself open. */
+  | { kind: 'windup' | 'strike'; t: number; attack?: AttackId; then?: AttackId[] }
+  | { kind: 'recover'; t: number; attack?: AttackId }
   /** Caught by its own blow: a door wedged in the floor, or a charge into a wall. Helpless, unguarded, and takes more harm. */
   | { kind: 'stuck'; t: number; time: number; attack?: AttackId }
   /** A boss with no health left. It can neither hurt nor be hurt, and still stands in the way. */
@@ -97,12 +99,16 @@ export type Foe = Vec & {
   action: FoeAction
   /** Larger, tougher and crowned. */
   elite?: true
+  /** 1 while a boss has its door, and 2 once it has broken it. Only a boss has this. */
+  stage?: 1 | 2
   /** The enemies a choir is singing to: one great one, or up to three others. Only a choir has this. */
   holds?: number[]
   /** How near something that can burst is to being lit, from 0 to 1, and whether it is getting nearer. Only `smoulder` writes it. */
   heat?: { at: number; rises: boolean }
 }
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
+/** A shockwave on the floor. `x` and `z` are where it started, `from` how far out, and `r` how far its front edge has come. `turned` is where its first gap is. What it is like is with its attack. */
+export type Shock = Vec & { id: number; by: number; attack: AttackId; from: number; r: number; turned: number }
 export type Orb = Vec & { id: number; t: number; /** Lying about since the start, so it waits until it is needed. */ rests?: true }
 
 /** Something to pick up. `item` is a name the simulation carries and never reads. */
@@ -178,6 +184,8 @@ export type RunEvent = Vec &
     | ({ type: 'hurt'; dx: number; dz: number } & Who)
     /** A boss also says which attack it is, and which way it faces. */
     | { type: 'windup' | 'strike' | 'crash'; /** Only something that bursts says which one it is, because its fuse takes over from the sound of its heating. */ id?: number; foe: FoeKind; attack?: AttackId; facing?: number }
+    /** A shockwave sets off. */
+    | { type: 'shock'; foe: FoeKind; attack: AttackId }
     | { type: 'wave'; n: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
@@ -208,6 +216,7 @@ export type Run = {
   heroes: Hero[]
   foes: Foe[]
   shots: Shot[]
+  shocks: Shock[]
   orbs: Orb[]
   finds: LyingFind[]
   /** Emitted by the last `step` call. */
@@ -257,7 +266,7 @@ export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, 
     seed, area, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
-    foes: [], shots: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
+    foes: [], shots: [], shocks: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
     finds: finds.map((f) => ({ ...f, now: f.after === undefined ? { kind: 'lying', ...f.at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } })),
     events: [],
   }

@@ -1,5 +1,6 @@
 import type { Area } from './area.ts'
 import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
+import { asleep } from './horde.ts'
 import { type Trove, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
 import { type DiveId, DIVES, type Places, placesOf } from './places.ts'
@@ -58,6 +59,11 @@ export function atBoss(id: DiveId, seed: number, tune: Tune): Dive {
   const at = id === 'rooms' ? area.start : area.groups[area.groups[boss].after!].at
   const kept: Kept = { at, clear: area.groups.flatMap((_, i) => (i === boss ? [] : [i])), orbs: area.orbs.map((o) => ({ ...o, rests: true })), lying: [] }
   return { ...dive, where: { kind: 'delve', path: [area.id], kept } }
+}
+
+/** Leaves a boss nobody has met yet half its health, so that breaking its door is the first thing it does. For trying its second stage by itself. */
+export function halve(run: Run) {
+  for (const f of run.foes) if (f.stage === 1 && f.hp === f.full && asleep(run, f)) f.hp = f.full / 2
 }
 
 /** What the enemies before a boss were carrying, which counts as taken by a dive that starts in front of it. */

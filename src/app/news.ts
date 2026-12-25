@@ -2,6 +2,9 @@
 export const NEWS = [
   'Who you meet changes from dive to dive now, and not only where. One dive has a swarm where another has a line of shields with casters behind it, or rams among pillars. The Doorkeeper\'s hall is always the end of the way.',
   'Diving no longer freezes the game while the way down is laid out. If it is not ready, the screen stays dark for a moment.',
+  'Every attack of the Doorkeeper has its own sound now, with the door and without it, and it is heard breaking the door. A shockwave grows louder as it rolls toward you and is loudest as it arrives, so you can time a dash by ear.',
+  'The Doorkeeper fights back. Stand at its feet and it stomps, or sweeps you away with the door, and sometimes one attack follows straight on another, so wait for the last. At half its health it breaks its own door and fights on with the post, faster and angrier, and sends shockwaves across the floor. Dash through them, or stand in a gap. It gives back health only once now.',
+  'You can hear the new rules. A bomb rattles like the lid of a pot as it heats up, and sighs as it cools. A blow on someone a choir protects only rings, like glass. One that lands without stopping them has a dull thud under it.',
   'Combat bites. Once an enemy shows red, light cuts no longer stop it: dodge, or break it with a slam. Everyone hits harder, armour takes less off, and ordinary enemies rarely leave health. Brutes, elites and attacks you break do.',
   'Bombs are yours to use. A shot sets one off, and so does staying beside it for about a second: it swells and glows first, and cools if you back away. Your sword only knocks it about, so knock it into a crowd.',
   'A choir now protects one big enemy completely, inside a shell of light, and hides behind it. Get past and deal with the choir first, and the big one is left stunned.',

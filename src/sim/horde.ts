@@ -1,9 +1,10 @@
 import { type Group, type Roster, type Wave } from './area.ts'
-import { nextAttack, nextQuarry } from './boss.ts'
+import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
 import { BOSS, canHit, ELITES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light } from './harm.ts'
 import { dist, random, turn, type Vec } from './math.ts'
-import { type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
+import { type AttackId, type CommonKind, emit, type Foe, type FoeKind, nearest, type Run, stands, STEP } from './run.ts'
+import { loose } from './shocks.ts'
 import { contain, crashes, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
@@ -122,11 +123,10 @@ export function moveFoes(run: Run, tune: Tune) {
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
         if (isBoss(f)) {
-          const attack = alive && seen && f.wait <= 0 ? nextAttack(run, d, f.action.last) : null
-          if (attack) {
-            f.action = { kind: 'windup', t: 0, attack }
-            emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind, attack })
-          }
+          const near = Math.min(...run.heroes.filter(stands).map((o) => dist(f, o)))
+          if (near < AT_FEET) f.wait -= STEP
+          const next = alive && (breaks(f) || (seen && f.wait <= 0)) ? nextMove(run, f, d, near, f.action.last) : null
+          if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
         } else if (!spec.blast && alive && seen && d < spec.range && f.wait <= 0 && attacking(run, f.quarry) < tune.attackers) {
           f.action = { kind: 'windup', t: 0 }
@@ -135,7 +135,7 @@ export function moveFoes(run: Run, tune: Tune) {
         break
       }
       case 'windup': {
-        const { attack } = f.action
+        const { attack, then } = f.action
         const total = spec.windup * tune.warning
         // Aim locks for the last stretch, which is the window to dodge.
         const follows = t < total * spec.locks
@@ -145,10 +145,15 @@ export function moveFoes(run: Run, tune: Tune) {
           const by = follows ? Math.max(-SHUFFLE, Math.min(SHUFFLE, (d - spec.ahead) * 6)) : 0
           want = { x: Math.sin(f.facing) * by, z: Math.cos(f.facing) * by }
         }
+        if (spec.chases) grip = 30
+        if (spec.chases && follows && d > spec.hold) want = { x: Math.sin(f.facing) * spec.chases, z: Math.cos(f.facing) * spec.chases }
         if (t >= total && spec.blast) bursting.push(f)
         else if (t >= total) {
-          f.action = { kind: 'strike', t: 0, attack }
+          f.action = { kind: 'strike', t: 0, attack, then }
           emit(run, { type: 'strike', x: f.x, z: f.z, foe: f.kind, attack, facing: f.facing })
+          // The only way into the second stage, and there is none back.
+          if (attack === 'shatter') f.stage = 2
+          loose(run, f)
           if (f.kind === 'acolyte') cast(run, f)
         }
         break
@@ -157,9 +162,10 @@ export function moveFoes(run: Run, tune: Tune) {
         grip = 60
         want = { x: Math.sin(f.facing) * spec.lunge, z: Math.cos(f.facing) * spec.lunge }
         // It hurts everyone in its path, whoever it was meant for.
-        if (spec.reach) for (const o of run.heroes) if (touches(f, o)) hurtHero(run, o, f, spec.damage, tune)
-        const { attack } = f.action
-        if (t >= spec.strike) f.action = spec.sticks ? { kind: 'stuck', t: 0, time: spec.sticks, attack } : { kind: 'recover', t: 0, attack }
+        if (spec.reach) for (const o of run.heroes) if (touches(f, o)) hurtHero(run, o, f, spec.damage, tune, spec)
+        const { attack, then } = f.action
+        if (t >= spec.strike && then?.length) wind(run, f, then)
+        else if (t >= spec.strike) f.action = spec.sticks ? { kind: 'stuck', t: 0, time: spec.sticks, attack } : { kind: 'recover', t: 0, attack }
         break
       }
       case 'recover':
@@ -210,6 +216,12 @@ export function moveFoes(run: Run, tune: Tune) {
   }
   for (const f of bursting) burst(run, f, tune)
   for (const f of gone) fade(run, f)
+}
+
+/** A boss starts on the first of these attacks, with the rest to follow. */
+function wind(run: Run, f: Foe, [attack, ...then]: AttackId[]) {
+  f.action = { kind: 'windup', t: 0, attack, then }
+  emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind, attack })
 }
 
 function cast(run: Run, f: Foe) {
@@ -323,7 +335,8 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
   for (const k of kinds) if (wave > 1 && roster[k] === wave) send(k)
   // At most one elite a wave, and never for certain.
   if (random(run) < Math.min(0.75, (wave - ELITE_WAVE + 1) * 0.2)) {
-    const worthy = kinds.filter((k) => FOES[k].pack === 1 && ELITES[k].cost <= budget * 0.6)
+    // Nothing that bursts, because it has no health to be tougher with.
+    const worthy = kinds.filter((k) => FOES[k].pack === 1 && !FOES[k].blast && ELITES[k].cost <= budget * 0.6)
     if (worthy.length) {
       send(worthy[Math.floor(random(run) * worthy.length)], true)
       emit(run, { type: 'omen', ...run.area.groups[group].at })
@@ -361,7 +374,7 @@ function spawn(run: Run, kind: FoeKind, group: number, pack: number, tune: Tune,
       contain(p, spec.size, area)
     }
     run.foes.push({
-      ...p, id: run.nextId++, group, kind, elite, vx: 0, vz: 0, facing: random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
+      ...p, id: run.nextId++, group, kind, elite, stage: isBoss({ kind }) ? 1 : undefined, vx: 0, vz: 0, facing: random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
       wait: 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
     })
     if (!still) emit(run, { type: 'rise', ...p })
