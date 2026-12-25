@@ -22,7 +22,7 @@ So another region is a list of creatures, their rows, and their models.
 
 ## The Overgrown Works
 
-The forest's animals, grown through with the machines that died there. Rust and iron with moss on their backs, and amber glass for eyes, because a green animal is lost on green moss.
+The forest's animals, grown through with the machines that died there. Verdigris, bone and dark iron with moss on their backs, and nothing warm but what burns inside them. The hero wears brown here, Leather and then Hound, and was lost among them when they were rust.
 
 | Role | Creature | What it does |
 | --- | --- | --- |

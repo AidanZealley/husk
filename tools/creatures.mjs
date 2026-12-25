@@ -1,5 +1,6 @@
 // Pictures of a region's creatures, standing in it beside the hero, to judge their models. Draws from the source, so nothing needs building first.
-// Usage: pnpm creatures <folder> [names ...] [sheet] [region=works] [seed=5] [set=warden]
+// Usage: pnpm creatures <folder> [names ...] [sheet] [lost] [region=works] [seed=5] [set=hound]
+// `lost` crowds them round a hero in what is worn there, on moss and in the bog, to see whether either gets lost in the other.
 // One picture for each name, and `all` at the size they have in play. `sheet` joins every picture into one for a phone.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -27,10 +28,10 @@ page.on('pageerror', (e) => console.log('ERROR', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('ERROR', m.text().slice(0, 900)))
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/creatures.html`)
 await page.waitForFunction('window.creatures', null, { timeout: 15_000 })
-await page.evaluate((o) => creatures.open(o), { region: word('region', 'works'), seed: Number(word('seed', 5)), set: word('set', 'warden'), rows: 450 })
+await page.evaluate((o) => creatures.open(o), { region: word('region', 'works'), seed: Number(word('seed', 5)), set: word('set', 'hound'), rows: 450 })
 const save = async (name, shot) => writeFile(join(out, `works-${name}.png`), Buffer.from((await page.evaluate((o) => creatures.show(o), shot)).split(',')[1], 'base64'))
 const PACKS = { wasp: [['wasp', 0.4, 0.7, 0.5], ['wasp', 1.4, 0.1, -0.6], ['wasp', 0.3, -0.7, 0.8]], hound: [['hound', 0, -0.5, 0.6], ['hound', 1.6, 0.3, -0.4], ['hound', 0.5, 1.9, 0.3]], briarling: [['briarling', 0.1, -0.2, 0.6], ['briarling', 1.4, 0.3, -0.7]] }
-for (const name of asked.length ? asked : [...Object.keys(NAMES), 'all']) {
+for (const name of asked.length || words.includes('lost') || words.includes('sheet') ? asked : [...Object.keys(NAMES), 'all']) {
   if (name === 'all') {
     // Everyone at once, at the size they are in play.
     await save(name, { hero: [0, 0, 0.3], cast: [
@@ -42,6 +43,15 @@ for (const name of asked.length ? asked : [...Object.keys(NAMES), 'all']) {
     const wide = height * 1.33
     // From the front beside the hero, and once more from the side.
     await save(name, { height, up: height * 0.24, hero: [-wide * 0.35, 0.3, 0.35], cast: PACKS[name] ?? [[name, wide * 0.13, 0.1, 0.45]] })
+  }
+}
+if (words.includes('lost')) {
+  // As near as a fight brings them, and in front of the hero as much as behind.
+  const cast = [['bear', -1.9, 1.5, 0.7], ['boar', 2.2, 1.1, -0.6], ['hound', -1.5, -0.6, 0.8], ['hound', 1.3, -0.9, -0.8], ['hound', 0.2, 1.7, 0], ['briarling', -0.6, -1.5, 1.6], ['briarling', 0.9, 0.8, -0.3], ['briarling', 2.9, -0.6, -1], ['briarling', -3, -0.7, 1],
+    ['wasp', -0.8, 0.9, 0.5], ['wasp', 0.6, -2, 2], ['tortoise', 3.6, 2.8, -0.6], ['toad', -3.9, 0.9, 0.9], ['doe', 1.3, 3.6, -0.3], ['owl', -2, 3.6, 0.3]]
+  for (const [set, level] of [['hound', 1], ['hound', 4], ['leather', 1]]) for (const bog of [false, true]) {
+    await page.evaluate((o) => creatures.dress(o), { set, level, bog })
+    await save(`lost-${set}${level}-${bog ? 'bog' : 'moss'}`, { hero: [0, 0, 0.2], cast })
   }
 }
 if (words.includes('sheet')) {

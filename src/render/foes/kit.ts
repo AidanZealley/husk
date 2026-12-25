@@ -96,6 +96,8 @@ export type Design = {
   brittle?: boolean
   /** The part that is used up when it bursts. */
   core?: number
+  /** Keeps the colours it is built in, instead of the one its world gives all its enemies. */
+  painted?: true
   /** Hangs cloth or cable that trails behind it. */
   trails?: boolean
   build(k: Kit): Pick<Model, 'solve'> & { pieces: Part[][] }

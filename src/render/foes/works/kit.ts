@@ -6,14 +6,14 @@ import { A, B, type Body, bone, type Design, piece, point, type Part, type Pose,
 /** What the creatures of the Overgrown Works are made of, and how the ones on four legs stand. */
 
 const paint = (color: string, glow = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(glow) })
-/** Rust and iron carry the shape, tin and bone its edges. Moss only lies on top, because the floor is moss too. */
-export const rust = paint('#96502d')
-export const burnt = paint('#552a1a')
-export const iron = paint('#39464d')
-/** Each creature is mostly one of these, so that they differ in colour as well as in outline. */
-export const soot = paint('#2c3338')
-export const patina = paint('#6fa08c')
-export const brass = paint('#c39a45')
+/**
+ * Cold and mostly pale, because the hero who comes here wears brown: Leather, then Hound. Verdigris and dark iron carry the shape, tin and bone its
+ * edges. Moss only lies on top, because the floor is moss too. The one warm thing on any of them is what burns in it.
+ */
+export const plate = paint('#4f9c8c')
+export const hull = paint('#34474a')
+export const iron = paint('#4c5f68')
+export const soot = paint('#232b30')
 export const tin = paint('#aebbb0')
 export const bone_ = paint('#e6d9b0')
 export const moss = paint('#6d9634')
@@ -107,5 +107,5 @@ export const hinge = (o: THREE.Object3D, from: THREE.Object3D, x: number, y: num
 }
 
 /** A creature that only stands there, until its moves are made. */
-export const still = (rest: Pose): Pick<Design, 'rest' | 'windup' | 'after' | 'rise' | 'daze' | 'walk'> => ({ rest, windup: [[0, rest], [1, rest]], after: [[0, rest], [1, rest]], rise: [[0, rest], [1, rest]], daze: rest, walk() {} })
+export const still = (rest: Pose): Pick<Design, 'painted' | 'rest' | 'windup' | 'after' | 'rise' | 'daze' | 'walk'> => ({ painted: true, rest, windup: [[0, rest], [1, rest]], after: [[0, rest], [1, rest]], rise: [[0, rest], [1, rest]], daze: rest, walk() {} })
 export const rod = (r: number, h: number, n = 6) => cyl(r, r, h, n)

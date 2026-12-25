@@ -5,7 +5,7 @@ import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { S } from '../src/render/view'
 import { begin, enter } from '../src/sim/dive'
-import { stops } from '../src/sim/space'
+import { inMire, stops } from '../src/sim/space'
 import { defaultTune } from '../src/sim/tune'
 
 const tune = defaultTune()
@@ -26,7 +26,22 @@ function clearing(area) {
   return best
 }
 
+/** The place in mire with the most of it all round, for a hero to stand in. */
+function pool(area) {
+  const { cols, rows } = area.shape
+  const cells = Array.from({ length: cols * rows }, (_, n) => ({ x: ((n % cols) + 0.5 - cols / 2) * 1.5, z: (Math.floor(n / cols) + 0.5 - rows / 2) * 1.5 }))
+  const wet = (c) => cells.filter((o) => Math.hypot(o.x - c.x, o.z - c.z) < 4 && inMire(area, o)).length
+  return cells.filter((c) => inMire(area, c)).reduce((a, b) => (wet(b) > wet(a) ? b : a))
+}
+
 window.creatures = {
+  /** Changes what the hero wears, and whether they stand on open moss or in the bog. */
+  dress({ set, level, bog }) {
+    gear = outfit(set, level)
+    middle = bog ? pool(run.area) : clearing(run.area)
+    Object.assign(run.heroes[0], { x: middle.x, z: middle.z, loadout: classesOf(gear.arms) })
+    stage.enter(run.area, run.heroes[0])
+  },
   open({ region, seed, set, rows }) {
     gear = outfit(set)
     run = enter(begin('delve', seed, tune, undefined, region), tune, classesOf(gear.arms))
