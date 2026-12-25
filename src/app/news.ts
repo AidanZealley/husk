@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The Doorkeeper fights back. Stand at its feet and it stomps, or sweeps you away with the door, and sometimes one attack follows straight on another, so wait for the last. At half its health it breaks its own door and fights on with the post, faster and angrier, and sends shockwaves across the floor. Dash through them, or stand in a gap. It gives back health only once now.',
   'The everyday sword cuts the air properly when it misses: lower and rounder, like a quick heavy sword, and the way back and the leap each sound their own way. There are four to choose from, A to D, under Sword miss in the options. Say which you like.',
   'The heavy sword has a new way of its own. It rests on your shoulder, every blow is thrown with the whole body, and it drags you along after it.',
   'Your own blows no longer freeze you. A swing holds you for one short beat as it bites, however many it hits or kills. Whoever you hit still feels all of it.',

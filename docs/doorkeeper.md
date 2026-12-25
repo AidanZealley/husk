@@ -4,24 +4,44 @@ The boss at the end of a dive. Aidan picked the Doorkeeper. It wears look A, the
 
 - Looks: `src/render/boss/`, one file each. A is the Gatebull, B the Knocker, C the Turnkey. `SHOWN` in `index.ts` says which one the game draws. Only A has finished attack poses.
 - Numbers: `BOSS` and `ATTACKS` in `src/sim/foes.ts`. How it chooses: `src/sim/boss.ts`. Its warnings and poses take their timing from there.
-- To fight it at once, open the game with `/?boss` and start either dive, alone or with a partner. Its crowd is already beaten. You own everything at temper 1, or at another with `/?boss&everything=3`, and nothing is saved.
-- `pnpm pace boss` has bots fight it. `pnpm doorkeeper <folder>` films a whole fight and lays out each attack, and `pnpm doorkeeper <folder> looks` puts the three looks side by side. None needs playing by hand or a build. `test/boss.test.ts` holds what must always be true.
+- To fight it at once, open the game with `/?boss` and start either dive, alone or with a partner. Its crowd is already beaten. You own everything at temper 1, or at another with `/?boss&everything=3`, and nothing is saved. `/?boss=2` starts with it at half its health, so the first thing it does is break its door.
+- `pnpm pace boss` has bots fight it, and `pnpm pace boss quick` only with the everyday sword. `pnpm doorkeeper <folder>` films a whole fight and lays out each attack, `pnpm doorkeeper <folder> moves [attack,attack]` draws attacks frame by frame, and `pnpm doorkeeper <folder> looks` puts the three looks side by side. None needs playing by hand or a build. `test/boss.test.ts` holds what must always be true.
 
 ## The attacks
 
-Times are in seconds from the start of the warning, before the `warning` slider (0.9) shortens them.
+Times are in seconds from the start of the warning, before the `warning` slider (0.9) shortens them. Damage is before `enemyDamage` (1.3) and armour.
 
-| Attack | The player sees | Lands at | Answer | Opening |
+**Stage 1, behind the door**
+
+| Attack | The player sees | Lands at | Damage | Answer |
 | --- | --- | --- | --- | --- |
-| Knock | It lifts the door overhead. A red ring, 4.6 m round it | 1.2 | Dash out, or strike its open belly and then dash out | Until 2.5 |
-| Charge | It squares up behind the door and rakes the floor. A red lane, 10 m by 3 m, that stops turning at 0.84 | 1.14 | Step sideways, then hit it from behind | Its back, until 3.1. Longer if it ran into a wall |
-| Wedge | It swings the door up like an axe. A red circle, 2.1 m, that follows until 0.8 | 1.36 | Step out, then hit it while the door is stuck | Stuck, until 3.5 |
+| Stomp | It lifts a hoof. A small red ring at its feet, 3.1 m | 0.74 | 17, and thrown clear | Dash out, any way |
+| Sweep | It winds the door up flat behind it. A red fan ahead of it, 4.2 m | 1 | 16, and thrown clear | Step back, or round behind |
+| Knock | It lifts the door overhead. A red ring, 4.4 m | 1.2 | 20, and thrown clear | Dash out, or strike its open belly and then dash out |
+| Charge | It squares up behind the door and rakes the floor. A red lane, 10 m by 3 m | 1.14 | 21 | Step sideways, then hit it from behind |
+| Wedge | It swings the door up like an axe. A red circle, 2.1 m, that follows and then stops | 1.36 | 23 | Step out, then hit it while the door is stuck |
 
-**Which one comes next** depends on how far off the hero is and on what it did last. It never does the same thing twice running. Up close all three fit, from further off only the wedge and the charge, and beyond 7.5 m only the charge. So whoever only ever shoots from afar sees the same two, one after the other.
+**Shatter**, once, at half health: it roars the door up and breaks it on the floor. A red ring of 5.2 m for 1.8 seconds, then everyone near is thrown clear, pieces of door fly, every fire in the hall is blown down, and the first shockwave rolls out.
 
-**Whom it goes for, with two heroes: they take turns.** After each attack it turns to the next hero who is standing and in sight, so the other one always gets its back. It never changes its mind during an attack.
+**Stage 2, with what is left of the post.** It has no guard any more, walks 1.6 times as fast and rests less.
 
-**Its front:** the door takes blows while it walks and charges, as a bulwark's shield does, and nothing knocks the door aside. Strong blows get half through. While the door is overhead or stuck, the front is open.
+| Attack | The player sees | Lands at | Damage | Answer |
+| --- | --- | --- | --- | --- |
+| Stamp | The hoof again, and then a shockwave | 0.7 | 17 | Dash out, then through the wave or into a gap |
+| Cleave | It comes after you with the post drawn back. A red fan, 4.4 m | 0.86 | 16 | Back or behind it, once it has stopped |
+| Backhand | The same from the other side, at once | 0.66 | 16 | The same again |
+| Quake | It lifts the post in both hands and buries it. A red circle, 2.2 m, then two shockwaves | 1.04 | 23 | Step out, get past the waves, then hit it while the post is stuck |
+| Gore | Head down. A red lane, 13 m | 0.92 | 21 | Step sideways |
+
+**Shockwaves** are red rings that roll out across the floor from a blow, 14 damage each. They hurt where they are red and only there. Each has three gaps, marked by the red stopping. Dash through one, or stand in a gap. The first sets off a moment after its blow, so whoever dashed out of the blow can dash again, and the gaps of a second one lie between those of the first.
+
+**What comes next** is a move from `MOVES` in `boss.ts`: one attack, or two or three with no rest between them. It never starts with what it did last. Only after the last attack of a move is it open, so the player has to wait for the end. Which moves fit depends on how far off its hero is.
+
+**Standing at its feet is the wrong place.** Closer than 3.2 m its patience runs out twice as fast, and the stomp and the stamp are for whoever stands there, whoever's turn it is. The stomp is often followed by the sweep. Someone who only holds the button down is hit about every three seconds. The way to fight it is to come in when it is open and be out again before it moves.
+
+**Whom it goes for, with two heroes: they take turns.** After each move it turns to the next hero who is standing and in sight, so the other one always gets its back. It never changes its mind during a move.
+
+**Its front**, in stage 1: the door takes blows while it walks, stomps and charges, as a bulwark's shield does, and nothing knocks the door aside. Strong blows get half through. While the door is overhead or stuck, the front is open.
 
 ## State model
 
@@ -81,10 +101,11 @@ Decided: harm is never held back. Someone who could take the second half of its 
 
 - **It sleeps until its crowd is beaten.** It stands by the way out in plain sight and ignores the rabble. `after` on its group says whose death wakes it. Striking it wakes it early.
 - **A lost fight starts again.** When everyone has fallen and someone stands up at the start, the boss is whole again and back at its place. Closing the page in the middle does the same.
-- **It gives health back.** An orb falls from it at each quarter of its health lost, because nobody else is there to drop any.
+- **It gives health back once**, an orb as it reaches half its health. It gave three before, and a masher in the best gear lived off them.
 - Its health is the large bar for elites at the top, first and a little bigger. Its name shows as it wakes.
 - **Rams get stuck too.** An ordinary or crowned ram that charges into a wall or a pillar goes into the same `stuck` state, for as long and at the same double harm as the boss. `moveFoes` puts them there in one line for everyone who charges.
-- It needs no sounds of its own yet: `voiceOf` in `src/app/combat/cues.ts` lends it a brute's and a ram's.
+- **Eight of its attacks have no sounds of their own yet**, nor has a shockwave. `BORROWED` in `src/app/combat/layered/table.ts` says what each one borrows.
+- **The room answers** as the door breaks and as the post is buried: `gustOf(run)` in `src/render/boss/view.ts` says how hard the fires are blown down.
 
 ## Keeping it in view
 
@@ -99,13 +120,16 @@ The raised door is 7 m up the screen from its feet, which is over half of what p
 
 ## How hard it is
 
-From `pnpm pace 12 boss`. A bot is about 1.9 times as fast as Aidan, so times are given for him.
+From `pnpm pace 32 boss`, all with nobody standing up again. A bot is about 1.9 times as fast as Aidan, so times are given for him. The masher walks up, holds the button down and never dodges. A careful bot dodges nine attacks in ten, a middling one six and a careless one two or three.
 
-| | Time | Hits taken |
-| --- | --- | --- |
-| Everyday sword, usual gear | 1:56 to 2:02 | 2 for a careful bot, 3 or 4 for a middling one, 6 for a careless one |
-| Everyday sword, good gear | 1:38 to 1:43 | 2, 3 and 5 |
-| Heavy sword and piercing gun | 1:21 to 1:25 | 2, 4 and 7 |
-| Two heroes, so twice the health | 2:04 to 2:08 | 8 to 10 between them |
+| | Masher wins | Careless | Middling | Careful | Careful takes | Hits it took |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starting gear | 0% | 0% | 3% | 94% | 1:47 | 3 |
+| Everything at temper 1 | 0% | 0% | 53% | 100% | 1:45 | 3 |
+| Everything at temper 5 | 13% | 50% | 100% | 100% | 1:14 | 2 |
+| Heavy sword and piercing gun, temper 1 | 0% | 28% | 81% | 100% | 1:18 | 2 |
+| Everyday sword and mortar, temper 1 | 0% | 0% | 41% | 100% | 1:57 | 3 |
+| In the rooms, temper 1 | 0% | 0% | 31% | 100% | 1:49 | 3 |
+| Two heroes, temper 1, twice the health | | 66% | 78% | 100% | 1:51 | 10 between them |
 
-In its first gear a careless bot loses one fight in four and a middling one hardly ever. In better gear every bot wins every time. The boss is stuck for about a fifth of the fight, and that is where about 40% of the harm is done.
+It is stuck for about a seventh of the fight, and that is where a third of the harm is done. The second stage begins about two thirds of the way through.
