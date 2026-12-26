@@ -195,12 +195,8 @@ const SWORD: Stance = {
 
 // -------------------------------------------------------------------- heavy sword
 
-/** Laid back over the right shoulder in one hand, which leaves the left free for the gun. */
-const SHOULDERED: Partial<Pose> = { az: .3, el: 2.42, edge: FLAT, grip: .34, px: -.14, py: -.25, pz: .3 }
 /** Where both hands are for every blow. */
 export const HILT: Partial<Pose> = { both: 1, right: .04, left: -.3 }
-/** The same way of standing with the great sword on the shoulder, so the hip under it is out and the body leans away to balance. */
-const LADEN: Partial<Pose> = { ...UPRIGHT, ...SHOULDERED, hipX: -.045, hipYaw: -.2, tilt: -.05, roll: .055, lean: -.015, offX: .4, offY: .87, offZ: .03 }
 /**
  * Every blow starts from where the last one ends, and the feet walk through them: the right foot, the left, the right. The hips go first
  * and tow the chest, the arms and last of all the blade, as they do in `TreeChopping_Loop` of the second library. Then the blade tows them.
@@ -209,8 +205,8 @@ const HAUL: Move[] = [
   {
     exact: .5,
     keys: [
-      // Tipped off the shoulder, so that it falls behind.
-      [0, { ...HILT, az: -.7, el: 2, edge: FLAT, grip: .36, px: -.12, py: -.02, pz: .14, hipX: -.05, hipY: .95, hipZ: -.06, hipYaw: -.35, twist: -.3, lean: -.02, roll: .1, look: .2, nod: 0, step: .22, spread: .22, tilt: -.03, heel: 0 }],
+      // The left hand takes hold, and it swings back past the leg.
+      [0, { ...HILT, az: -1, el: -.2, edge: .9, grip: .3, px: -.14, py: -.24, pz: .06, hipX: -.05, hipY: .95, hipZ: -.06, hipYaw: -.35, twist: -.3, lean: -.02, roll: .1, look: .2, nod: 0, step: .22, spread: .22, tilt: -.03, heel: 0 }],
       // Sits back under it with the hands by the ear.
       [.6, { az: -2.3, el: .62, py: .1, pz: .05, hipX: -.09, hipY: .84, hipZ: -.18, hipYaw: -.8, twist: -.72, lean: -.12, roll: .2, look: .5, tilt: -.08 }, slowOut],
       [.78, { az: -2.5, el: .42, hipY: .8, hipZ: -.16, hipYaw: -.72, twist: -.85, lean: -.06 }],
@@ -261,23 +257,25 @@ const HAUL: Move[] = [
     trail: { from: .84, to: 1.1, inner: .9, rise: .85 },
   },
 ]
+/** Down beside the leg in one hand, as the everyday sword is, and a little nearer to level because it is longer. */
+const HANGS: Partial<Pose> = { ...SWORD.ready!.calm, el: LOW + .07, hipX: -.03, hipYaw: -.2, tilt: -.03, roll: .02 }
 const HEAVY: Stance = {
-  idle: { ...IDLE, ...SHOULDERED, hipYaw: -.2, lean: -.03, roll: .04, spread: .2 },
+  idle: { ...SWORD.idle, el: LOW + .02 },
   ready: {
-    calm: LADEN,
-    // The gun hand comes up, and the hilt down, ready to throw the blade over.
-    tense: { ...LADEN, hipY: .97, hipX: -.03, lean: .045, el: 2.32, pz: .34, offX: .38, offY: .96, offZ: .14 },
+    calm: HANGS,
+    tense: { ...SWORD.ready!.tense, el: LOW + .16, hipX: -.02, hipYaw: -.2, roll: .02 },
     // It never quite leaves the leg under the sword.
     shift: { hipX: .022, tilt: .022, roll: -.02, twist: .015, look: -.01 },
     beat: [6, 4.2],
     reach: [1, .8],
-    breath: [3, { hipY: -.005, lean: .02, el: .022, py: .008, offY: -.008, offZ: .015 }],
+    breath: [3, { hipY: -.005, lean: .02, el: -.014, pz: .012, offY: -.008, offZ: .015 }],
   },
-  carry: SHOULDERED,
-  swing: .12,
-  // It stays there through a dash, because whipping it round and back would weigh nothing, and a wound jolts it.
-  dash: { ...DASH, ...HILT, ...SHOULDERED, both: 0, el: 2.26, px: .21, py: -.16, pz: .42 },
-  hurt: { ...HURT, ...SHOULDERED, el: 2.06, grip: .13, px: -.2, py: -.22, pz: .35 },
+  // As the everyday sword is carried, though less of the arm's swing gets through the weight of it.
+  carry: SWORD.carry,
+  swing: .2,
+  dash: SWORD.dash,
+  hurt: SWORD.hurt,
+  point: 2.15,
   heft: 9,
   sway: .45,
   moves: HAUL,

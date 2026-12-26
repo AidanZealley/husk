@@ -218,7 +218,7 @@ test('a higher Gyre holds whoever reaches its middle, swallows what they throw, 
   const run = alone('gyre', 3)
   const husk = foe('husk', 1.5, 5, { action: { kind: 'move', t: 0 } })
   run.foes = [husk]
-  const events = play(run, 2.8, tap, () => { if (run.strikes[0]?.t > 2) assert.ok(husk.held > 0) })
+  const events = play(run, 2.2, tap, () => { if (run.strikes[0]?.t > 1.5) assert.ok(husk.held > 0) })
   assert.ok(!events.some((e) => e.type === 'strike'))
   run.shots.push({ id: 9, x: 0, z: 6.8, vx: 0, vz: -7, life: 9, from: 'foe' })
   play(run, 0.3)

@@ -24,6 +24,8 @@ export type Input = {
   heavy?: boolean
   /** The gun's button is down, and it goes on firing. */
   shoot: boolean
+  /** The gun is pointed at `aim`, whether it fires or not. The hero turns to it and keeps running the way they were. */
+  points?: boolean
   /** The spell's button went down since the last step. One press is one spell, and there is nothing to hold. */
   cast?: Aimed
   dash: boolean
@@ -64,6 +66,8 @@ export type Hero = Vec & {
   loadout: Loadout
   strength: Strength
   action: HeroAction
+  /** Whether their gun is out and pointed, without firing. Only while they are free. */
+  points: boolean
   /** Seconds of hit pause left for this hero alone. */
   held: number
   /** Whether finds come to them. A hero who does not gather leaves them for the others. */
@@ -303,7 +307,7 @@ export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 const newHero = (at: Vec, tune: Tune, loadout: Loadout): Hero => ({
   ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, dust: BEGINS, loadout, strength: NO_GEAR,
-  action: { kind: 'free' }, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
+  action: { kind: 'free' }, points: false, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
 })
 /** Adds a hero beside the first. Only before the first step, because every machine has to agree on who is there. */
 export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'dust' | 'gathers'>> = {}) {

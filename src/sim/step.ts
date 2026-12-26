@@ -261,8 +261,10 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       break
     case 'free':
       glide(h, want, pace)
-      if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
+      if (input.points) h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 18)
+      else if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
   }
+  h.points = h.action.kind === 'free' && !!input.points
   h.x += h.vx * STEP
   h.z += h.vz * STEP
   contain(h, HERO_SIZE, run.area)

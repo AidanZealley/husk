@@ -114,7 +114,7 @@ test('the point stays off the floor on the move', () => {
   }
 })
 
-/** Everything that moves the gun, and going from each to the next. The heavy sword puts it on the hip for its blows. */
+/** Everything that moves the gun, and going from each to the next. It is on the hip until it is fired. */
 const HANDLED: Record<string, Act[]> = {
   ...GOING, ...STRAFES,
   dash: [[.4, { move: NORTH }], [.05, { move: NORTH, dash: true }], [.8, {}]],
@@ -125,7 +125,8 @@ const HANDLED: Record<string, Act[]> = {
 test('a gun is the right way up in every hand, and never leaves it but for the hip', () => {
   for (const who of EVERY) for (const [name, acts] of Object.entries(HANDLED)) for (const { t, gun } of play(who, acts)) {
     const label = `${named(who)}, ${name} at ${t.toFixed(2)}`
-    assert.ok(gun.top.y > -.02, `${label}: its top faces down, ${gun.top.y.toFixed(2)}`)
+    // On the hip it goes with the body, which in a dash is all but level.
+    assert.ok(gun.top.y > (gun.holstered > .5 ? -.15 : -.02), `${label}: its top faces down, ${gun.top.y.toFixed(2)}`)
     if (gun.way.y < -.95 && !gun.holstered) assert.ok(gun.top.dot(gun.ahead) > .5, `${label}: points at the floor with its top turned away`)
     // Half a fist, which is what a fully folded arm falls short by.
     if (gun.holstered < .001) assert.ok(gun.at.distanceTo(gun.hand) < .06, `${label}: out of the hand by ${gun.at.distanceTo(gun.hand).toFixed(2)}`)
@@ -157,4 +158,19 @@ test('Upheaval drives the great sword into the floor as the first stone comes up
   const frames = play({ set: 'hound', weapon: 'houndstooth' }, HEAVY)
   const f = frames.find((o) => o.act === 'signature' && o.held! >= SIGNATURES.upheaval.at)!
   assert.ok(f.tip.y < .1 && f.tip.y > -1.1, `its point is ${f.tip.y.toFixed(2)} off the floor`)
+})
+
+test('the gun is on the hip until it is pointed or fired, and goes back', () => {
+  for (const weapon of ['worn', 'houndstooth']) for (const use of [{ points: true }, { shoot: true }]) {
+    const frames = play({ weapon }, [[.6, { move: NORTH }], [.4, { move: NORTH, aim: EAST, ...use }], [.8, { move: NORTH }]])
+    const at = (t: number) => frames.find((f) => f.t >= t)!
+    assert.ok(at(.55).gun.holstered > .99)
+    assert.ok(at(.75).gun.holstered < .02 && at(.75).gun.way.x > .8, `${weapon}: it points along ${at(.75).gun.way.x.toFixed(2)}`)
+    assert.ok(Math.abs(at(.95).hero.facing - Math.PI / 2) < .1 && at(.95).speed > 4, 'they face it, and run on')
+    assert.ok(at(1.75).gun.holstered > .99)
+  }
+})
+
+test('no sword is carried above the hip', () => {
+  for (const who of EVERY) for (const f of play(who, GOING['start and stop'])) assert.ok(f.tip.y < f.chest.y + .35, `${named(who)}: its point is ${f.tip.y.toFixed(2)} up`)
 })

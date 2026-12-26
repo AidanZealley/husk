@@ -97,6 +97,6 @@ export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean;
   const aim = pad.aiming ? pointed(pad, h) : ahead(run, h, pad.moving ? move : undefined)
   return {
     move, goto: null, aim: { x: aim.x, z: aim.z },
-    attack: tapped.attack, heavy: tapped.heavy, shoot: pad.shoots(!!h.loadout.spell), ...(tapped.cast && { cast: castAhead(pad, h) }), dash: tapped.dash, use: pad.held(...USE),
+    attack: tapped.attack, heavy: tapped.heavy, shoot: pad.shoots(!!h.loadout.spell), points: pad.aiming && !(h.loadout.spell && pad.casting), ...(tapped.cast && { cast: castAhead(pad, h) }), dash: tapped.dash, use: pad.held(...USE),
   }
 }

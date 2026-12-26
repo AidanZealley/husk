@@ -7,15 +7,13 @@ import { GUNS } from '../sim/weapons'
 import { decal, marked } from './materials'
 import { UNREFLECTED } from './pipeline'
 import { mix } from './rig'
-import { astray, lobHeight } from './flights'
+import { lobHeight } from './flights'
 import { MUZZLE } from './swings'
 import { R, U } from './view'
 
 const SEGMENTS = 32
 /** Half the width of the arc's strip, which its glow fades out within. */
 const HALF = 0.5
-/** Where the lance starts and ends, ahead of the hero. */
-const LANCE = [1, 7.6]
 const BLAST = GUNS.mortar.blast!
 
 const FINISH = `if(f>0.) o=vec4(c*1.6+.6,fade); else if(f>-.06) o=vec4(mix(vec3(.01,.01,.03),o.rgb,o.a*.5),max(o.a,fade*.85));
@@ -59,14 +57,16 @@ export class Sight {
       this.group.add(m)
       return m
     }
-    // Both start as a spearhead by the hero and thin to a thread, with pulses running out along it.
+    // Both start as a spearhead by the hero and thin to a thread, with pulses running out along it. The beam itself never fades, because half
+    // of it would pass for a warning and be turned red: it narrows to nothing, and only the glow round it fades.
     this.lance = add(new THREE.PlaneGeometry(1.2, 6.6).rotateX(-Math.PI / 2).translate(0, 0, 4.3), `
       float x=abs(vP.x), k=clamp((vP.z-1.)/6.6,0.,1.);
+      if(k>.94) discard;
       float pulse=pow(max(0.,1.-abs(fract(vP.z*.3-uTime*1.5)-.5)*5.),2.);
       float head=vP.z<2.3?.27*sin((vP.z-1.)*2.+.2):0.;
-      float f=max(head,(.05+.07*pulse)*(1.-k*.6))-x;
-      float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.-smoothstep(.45,1.,k);
-      vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*fade);`)
+      float f=max(head,(.05+.07*pulse)*(1.-k*.6)*min(1.,(1.-k)*5.))-x;
+      float glow=max(0.,1.-x/(.42*(1.-k*.7)+.12*pulse)), fade=1.;
+      vec4 o=vec4(c*(1.1+pulse),glow*glow*.6*(1.-smoothstep(.45,1.,k)));`)
 
     const { strip } = this
     strip.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3))
@@ -77,8 +77,8 @@ export class Sight {
       float pulse=pow(max(0.,1.-abs(fract(k*2.-uTime*1.4)-.5)*5.),2.);
       float h=(k-.1)/.2, head=h>0.&&h<1.?.24*sin(h*2.8+.2):0.;
       float w=max(head,.045+.075*pulse), f=w-x, glow=max(0.,1.-x/(w+.3));
-      float fade=smoothstep(.09,.11,k)*(1.-.55*smoothstep(.3,.6,k)+.55*smoothstep(.7,1.,k));
-      vec4 o=vec4(c*(1.1+pulse),glow*glow*.55*fade);`)
+      float fade=1.; if(k<.1) discard;
+      vec4 o=vec4(c*(1.1+pulse),glow*glow*.55*(1.-.55*smoothstep(.3,.6,k)+.55*smoothstep(.7,1.,k)));`)
 
     // The blast's true reach, left clear inside so a red warning still shows through.
     const b = BLAST.toFixed(2)
@@ -88,8 +88,8 @@ export class Sight {
       vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
   }
 
-  /** For whoever is aiming a gun, which is only ever the player. It starts at `barrel` once the gun is up, and where that would be until then. */
-  draw({ area }: Run, hero: Hero, aim: Vec | null, barrel: THREE.Vector3, drawn: number) {
+  /** For whoever is aiming a gun, which is only ever the player. It turns about the middle of the hero, as aim does, wherever the gun itself is. */
+  draw({ area }: Run, hero: Hero, aim: Vec | null) {
     const gun = GUNS[hero.loadout.gun]
     this.group.visible = !!aim
     if (!aim) return
@@ -97,29 +97,21 @@ export class Sight {
     const lob = !!gun.blast
     this.lance.visible = !lob
     this.arc.visible = this.zone.visible = lob
-    const [s, c] = [Math.sin(facing), Math.cos(facing)]
-    const from = new THREE.Vector3(hero.x + s, MUZZLE, hero.z + c).lerp(barrel, drawn)
-    if (lob) return this.bend(area, hero, facing, aim, from)
+    if (lob) return this.bend(area, hero, facing, aim)
     // At the height shots fly, so on screen they run along it.
-    const to = new THREE.Vector3(hero.x + s * LANCE[1], MUZZLE, hero.z + c * LANCE[1])
-    const long = to.distanceTo(from) / (LANCE[1] - LANCE[0])
-    this.lance.scale.z = long
-    this.lance.lookAt(to.sub(from).add(this.lance.position.set(0, 0, 0)))
-    this.lance.position.copy(from).addScaledVector(to.normalize(), -LANCE[0] * long)
+    this.lance.position.set(hero.x, MUZZLE, hero.z)
+    this.lance.rotation.y = facing
   }
 
-  private bend(area: Area, hero: Hero, facing: number, aim: Vec, from: THREE.Vector3) {
+  private bend(area: Area, hero: Hero, facing: number, aim: Vec) {
     const land = landing(hero, facing, aim, area)
     this.zone.position.set(land.x, 0.2, land.z)
     this.zone.rotation.y = facing
     const { muzzle } = GUNS.mortar
     const [x, z] = [hero.x + Math.sin(facing) * muzzle, hero.z + Math.cos(facing) * muzzle]
-    // The shell joins its path the same way, in `Flights`.
-    const off = from.clone().sub(new THREE.Vector3(x, lobHeight(0), z))
-    const far = Math.hypot(land.x - x, land.z - z)
     const path = Array.from({ length: SEGMENTS + 1 }, (_, i) => {
       const k = i / SEGMENTS
-      return new THREE.Vector3(mix(x, land.x, k), lobHeight(k), mix(z, land.z, k)).addScaledVector(off, astray(k * far))
+      return new THREE.Vector3(mix(x, land.x, k), lobHeight(k), mix(z, land.z, k))
     })
     const spots = this.strip.attributes.position as THREE.BufferAttribute
     const [way, out] = [new THREE.Vector3(), new THREE.Vector3()]

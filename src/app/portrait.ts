@@ -100,9 +100,9 @@ export class Portrait {
   run({ area, groups }: Run, hero: Vec, arms: Arms, dt: number, me = 0): Run {
     this.spot = area.shape.kind === 'plan' ? { x: hero.x, z: hero.z } : SPOT
     if (!this.held) this.facing += dt * 0.5
-    // In their own place, because the stage knows them by it. Any before them are left out.
+    // In their own place, because the stage knows them by it. Any before them are left out. On the hip a gun is hardly to be seen, so they hold it up.
     const heroes: Run['heroes'] = []
-    heroes[me] = { ...EMPTY.heroes[0], ...this.spot, facing: this.facing, loadout: classesOf(arms) }
+    heroes[me] = { ...EMPTY.heroes[0], ...this.spot, facing: this.facing, loadout: classesOf(arms), points: this.shot === 'gun' }
     return { ...EMPTY, area, groups, heroes }
   }
 

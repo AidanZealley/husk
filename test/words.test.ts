@@ -16,12 +16,12 @@ const texts = (a: Profile, b: Profile) => changes(a, b, tune).map(({ text, way }
 const wearing = (levels: Level[]) => piecesOf('leather').reduce((p, kind, i) => trying(p, { kind, temper: levels[i] }), newProfile())
 
 test('a change of armour says how many blows of the boss it is worth, and only then how much blows hurt', () => {
-  const p = wearing([3, 1, 3, 3, 3])
-  assert.equal(armour(p), 13)
-  assert.deepEqual(texts(p, trying(p, { kind: 'chest/leather', temper: 3 })), ['+ The Doorkeeper fells you in 4 blows, not 3.', '+ Blows hurt 9% less.'])
-  assert.deepEqual(texts(trying(p, { kind: 'chest/leather', temper: 3 }), p), ['- The Doorkeeper fells you in 3 blows, not 4.', '- Blows hurt 10% more.'])
-  const low = wearing([1, 1, 1, 1, 1])
-  assert.equal(texts(low, trying(low, { kind: 'helm/leather', temper: 2 }))[0], '+ The Doorkeeper fells you in 3 blows, not 2.')
+  const p = wearing([3, 2, 4, 4, 3])
+  assert.equal(armour(p), 16)
+  assert.deepEqual(texts(p, trying(p, { kind: 'chest/leather', temper: 4 })), ['+ The Doorkeeper fells you in 4 blows, not 3.', '+ Blows hurt 9% less.'])
+  assert.deepEqual(texts(trying(p, { kind: 'chest/leather', temper: 4 }), p), ['- The Doorkeeper fells you in 3 blows, not 4.', '- Blows hurt 10% more.'])
+  const low = wearing([2, 2, 2, 1, 1])
+  assert.equal(texts(low, trying(low, { kind: 'helm/leather', temper: 3 }))[0], '+ The Doorkeeper fells you in 3 blows, not 2.')
   const mid = wearing([2, 1, 1, 1, 2])
   assert.deepEqual(texts(mid, trying(mid, { kind: 'chest/leather', temper: 2 })), ['+ Blows hurt 5% less.'], 'and where the number stays, the other leads')
   assert.deepEqual(texts(p, p), [])
