@@ -41,6 +41,8 @@ export class Signs {
     // Gear says what it is until it is in the hero's hands, but never over a fight. What a material is can be seen.
     if (on && !run.fight) for (const { item, top, ...at } of stage.finds.gearNear(hero, NEAR).slice(0, MOST)) if (isItem(item)) all.push({ at, text: plainly(item), kind: 'find', top })
     const named: [number, number][] = []
+    /** What the signs of a camp may not cover: the words in the corner, and each other. */
+    const taken = isCamp(run.area) ? ['#wave', '#left'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width) : []
     all.forEach(({ at, text, kind, top }, i) => {
       const p = (this.pool[i] ??= $('#signs').appendChild(el('p')))
       if (p.textContent !== text) p.textContent = text
@@ -54,18 +56,20 @@ export class Signs {
       }
       // Above a door.
       const up = Math.round(y - this.pipe.rise(top === undefined ? 0.18 : 0.012))
-      p.style.transform = `translate(${isCamp(run.area) && !p.hidden ? this.within(p, x, up) : `${Math.round(x)}px, ${up}px`}) translate(-50%, -100%)`
+      p.style.transform = `translate(${isCamp(run.area) && !p.hidden ? this.within(p, x, up, taken) : `${Math.round(x)}px, ${up}px`}) translate(-50%, -100%)`
     })
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
 
-  /** The camp is small enough that nobody in it should go without a name, so a sign there stays on the window, and to the right of what the corner says. */
-  private within(p: HTMLElement, x: number, y: number) {
-    const [w, h, corner] = [p.offsetWidth / 2 + 8, p.offsetHeight + 8, $('#wave').getBoundingClientRect()]
-    const [low, left] = [$('#left').getBoundingClientRect(), Math.max(w, Math.min(innerWidth - w, x))]
-    const [right, bottom] = [Math.max(corner.right, low.right), Math.max(corner.bottom, low.bottom) + 8]
-    const top = Math.max(h, y)
-    return `${Math.round(top - h < bottom ? Math.max(right + w, left) : left)}px, ${Math.round(top)}px`
+  /** The camp is small enough that nobody in it should go without a name, so a sign there stays on the window, and goes under whatever it would cover. */
+  private within(p: HTMLElement, x: number, y: number, taken: { left: number; right: number; top: number; bottom: number }[]) {
+    const [w, h] = [p.offsetWidth, p.offsetHeight]
+    const left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)))
+    let top = Math.round(Math.max(8, y - h))
+    // From the top down, so that going under one never puts it over another already passed.
+    for (const o of [...taken].sort((a, b) => a.top - b.top)) if (left < o.right + 8 && left + w > o.left - 8 && top < o.bottom + 4 && top + h > o.top - 4) top = Math.round(o.bottom + 6)
+    taken.push({ left, right: left + w, top, bottom: top + h })
+    return `${left + w / 2}px, ${top + h}px`
   }
 
   /** A gate names its region and says whether the hero is ready for its boss, and to whoever comes up to it, what to do about that. */

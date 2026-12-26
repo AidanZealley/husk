@@ -197,7 +197,8 @@ const HELD = {
   wings: { weapon: 'oathbreaker', set: 'wyrm', foes: [[4.4, 0], [5.4, -1.2], [5.8, 1.4], [6.8, .2], [7.6, -2], [7.9, 1.8], [9.2, 0, 'choir']] },
   upheaval: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[3.6, .4, 'brute'], [4.2, -1.4], [5, 1.6], [5.8, -.4], [6.6, 1.2], [7.2, -1.4], [8, .3], [3.8, 2.6], [2.8, -2.4]] },
   millstone: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[2.2, .4, 'brute'], [1.6, -1.8], [.2, 2.4], [-1.8, 1.4], [-2.4, -.8], [-.4, -2.6], [3.3, -1], [2.6, 2.4], [4, 1]] },
-  headsman: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[2.2, -.6], [2.6, .9], [4.6, .1, 'brute'], [5.6, 1.4], [6, -1], [7, .2], [8, -.4]] },
+  // Standing still, so that there is somebody to leap over.
+  headsman: { weapon: 'houndstooth', set: 'hound', hp: 9, loose: false, foes: [[2.2, -.7], [2.5, .8], [3.2, -1.9], [3.3, 0], [3.4, 1.9], [5.6, 0, 'brute'], [7.2, 1.3], [7.4, -1.1], [8.8, .2]] },
 }
 window.held = async (id) => {
   const [W, H, FPS] = [1280, 720, 60]
@@ -205,7 +206,7 @@ window.held = async (id) => {
   const film = new Film(W, H, FPS, 8e6)
   const [canvas, g] = board(W, H)
   const t = new Take([W, H], 'crypt')
-  const like = { hp: 3, ...dressed, foes, loose: true, from: [-4.5, -4.6], wait: .4 }
+  const like = { hp: 3, loose: true, from: [-4.5, -4.6], wait: .4, ...dressed, sig: id, foes }
   for (const [title, acts, close, slow] of [
     ['One', [[.8, {}], PRESS, [2.2, {}]]],
     ['Out of a cut, and then another', [[.3, {}], [.4, { move: 'right' }], [STEP, { attack: true }], [.2, {}], PRESS, [1.1, {}], PRESS, [1.8, {}]]],
@@ -236,7 +237,7 @@ window.levels = async (id, cols = 12, gap = 0.1) => {
   const { foes, ...dressed } = HELD[id]
   const t = new Take([800, 600], 'crypt')
   for (const level of [1, 2, 3]) {
-    t.begin({ ...dressed, sig: { id, level }, foes: [...foes, [-3.4, .4], [-5, -.9]], hp: 1e4, loose: true, from: [-2, -4.6], wait: .3, height: 11 })
+    t.begin({ loose: true, from: [-2, -4.6], ...dressed, sig: { id, level }, foes: [...foes, [-3.4, .4], [-5, -.9]], hp: 1e4, wait: .3, height: 11 })
     for (let n = 0, c = 0; c < cols; c++) {
       for (const end = Math.round((0.08 + c * gap) / STEP); n <= end; n++) { t.step(at([PRESS], n * STEP)); if (n % 2) t.draw(STEP * 2) }
       t.draw(0)

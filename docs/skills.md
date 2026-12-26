@@ -1,6 +1,6 @@
 # Skills
 
-Status, 26 December 2026: **steps 1 to 5 are built**: the bar, six heavy attacks, three spells, learning them from the teacher for trophies, and three levels of each. Whether Headsman stays is for Aidan to say, once they have tried it. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
+Status, 26 December 2026: **steps 1 to 5 are built**: the bar, six heavy attacks, three spells, learning them from the teacher for trophies, and three levels of each. Whether Headsman stays is for Aidan to say. Until then no region teaches it, so only `?everything=1` to `5` has it. To bring it in, add it to `teaches` of the Works in `regions.ts` and take it out of `WAITING` in `skills.test.ts`. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
 
 **The game in one line:** the dead release dust, dust fills one bar, and the bar pays for heavy attacks (a quarter or half of it) or a spell (all of it).
 
@@ -162,7 +162,7 @@ The teacher has a card for everything from the start, and those of a zone you ha
 - **What you do:** press, and the sword goes round three times with you in the middle. You steer, at half your walking speed.
 - **How it moves:** low and level, hanging back against the weight. The third turn is the widest and ends with the point in the floor.
 - **Numbers:** turns land at 0.3, 0.65 and 1.0 s, and you are free at 1.4 s. They reach 3.6, 3.8 and 4.2 m. All three together do what one Upheaval does. The first two hardly push anyone, so that they are still there for the last.
-- **Its price:** you are safe only until the first turn lands, as with every heavy attack. After that a wound hurts and doesn't stop you. Only the third turn stops an attack that shows red.
+- **Its price:** you are safe only until the first turn lands, as with every heavy attack. After that a wound hurts and doesn't stop you. The first turn and the third stop an attack that shows red. The second only hurts and pushes.
 
 ### Headsman: for one great enemy
 
@@ -170,9 +170,9 @@ It was made around gathering, which moved the spot further off. Now a tap finds 
 
 - **What you do:** tap, and you leap up to 5 m at the nearest great enemy that way, over whoever stands between, or at whoever is nearest to where you point. Hold to choose the spot yourself, and it goes exactly there. On a controller that is as far as it goes, the way you point.
 - **How it moves:** the blade goes up over the back as you leave the floor. One long leap, and a dead stop as it lands.
-- **Numbers:** lands at 0.36 s, free at 1.1 s. Nearly twice the harm of an Upheaval, but only within 1.1 m, so a crowd hardly notices it. A boss's body stops the leap in front of it.
+- **Numbers:** lands at 0.36 s, free at 1.1 s. Half as much harm again as an Upheaval, but only within 1.1 m. Everyone else within 3 m is thrown back and hardly hurt, so that you have room to get away. A boss's body stops the leap in front of it.
 - **Its price:** you end up beside something dangerous, in the open, for most of a second. A miss costs half a bar.
-- **What to watch:** it is the only one that is worth more on one enemy than the rest. If the heavy sword then beats a boss clearly more often than now, its harm comes down first.
+- **What to watch:** it is the only one that is worth more on one enemy than the rest. At 14 it beat the stag a fifth quicker than Upheaval, and even mashing won now and then. At 12 it is a tenth quicker and wins no more often. Judge it by `pnpm pace boss works heavies`.
 
 ## Skills in the profile
 

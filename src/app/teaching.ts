@@ -17,8 +17,8 @@ import { label, Tiles } from './tiles'
 const WITH: Record<SkillKind, string> = { sword: 'Quick swords', heavy: 'Heavy swords', spell: 'A spell' }
 /** What one is done with, and how much of the dust it takes. */
 export const takes = (id: SkillId) => `${WITH[kindOf(id)]}. ${isSpell(id) ? 'All' : SIGNATURES[id].costs < 0.5 ? 'A quarter of' : 'Half'} your dust.`
-/** All there are of each kind, whether or not the teacher will show them yet. */
-const COLUMNS = SKILL_KINDS.map((kind) => SKILLS.filter((id) => kindOf(id) === kind))
+/** All there are of each kind, whether or not the teacher will show them yet. One that no region teaches isn't in the game yet, and is only here for whoever was given it (`?everything`). */
+const columnsOf = ({ known }: Profile) => SKILL_KINDS.map((kind) => SKILLS.filter((id) => kindOf(id) === kind && (known[id] || regionOf(id))))
 /** A level of a skill, to be tried on the dummies. */
 export type Trial = { id: SkillId; level: SkillLevel }
 
@@ -58,7 +58,7 @@ export class Teaching {
   /** No part of the window is left for the hero, so nothing is drawn behind it. */
   hole() { return new DOMRect() }
 
-  go(way: Way) { this.look(onward(this.at, way, COLUMNS, [], ACROSS)) }
+  go(way: Way) { this.look(onward(this.at, way, columnsOf(this.profile), [], ACROSS)) }
   press(button: Button) {
     const { at, next, profile } = this
     if (button === 'a' && next) this.learn(next.to)
@@ -102,12 +102,13 @@ export class Teaching {
   private paint() {
     const { profile, at, next, shown } = this
     const can = worthLearning(profile)
-    this.columns.forEach((column, i) => column.fill(COLUMNS[i].map((id) => ({ key: id, face: this.cardOf(id), name: '', marks: can.includes(id) ? ['learn'] : [] })), at))
+    const all = columnsOf(profile)
+    this.columns.forEach((column, i) => column.fill(all[i].map((id) => ({ key: id, face: this.cardOf(id), name: '', marks: can.includes(id) ? ['learn'] : [] })), at))
     $('#teaching .shown div').replaceChildren(card(this.cardOf(at)))
     const { name, does, levels } = skillOf(at)
     const known = levelOf(profile, at)
     $('#teaching .about').replaceChildren(
-      named(name), p('dim', takes(at)), p('why', shown ? does : `The teacher shows you this once you have reached ${REGIONS[regionOf(at)].name.replace(/^The/, 'the')}.`),
+      named(name), p('dim', takes(at)), p('why', shown ? does : `The teacher shows you this once you have reached ${REGIONS[regionOf(at)!].name.replace(/^The/, 'the')}.`),
       ...(shown && levels.length > 1 ? [el('ol', { className: 'levels' }, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < known ? 'has' : i === known ? 'next' : '' })))] : []),
     )
     this.price()
@@ -124,4 +125,4 @@ export class Teaching {
     $('#teaching .have').textContent = !next ? (this.shown ? 'You know all there is to it.' : '') : `You have ${all.map((m) => `${profile[m]} ${wordFor(m, profile[m])}`).join(' and ')}.${short ? ` ${SOURCES[short]}` : ''}`
   }
 }
-const regionOf = (id: SkillId) => (Object.keys(REGIONS) as (keyof typeof REGIONS)[]).find((region) => REGIONS[region].teaches.includes(id))!
+const regionOf = (id: SkillId) => (Object.keys(REGIONS) as (keyof typeof REGIONS)[]).find((region) => REGIONS[region].teaches.includes(id))

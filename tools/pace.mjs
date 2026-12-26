@@ -2,7 +2,7 @@
 // `delve` is what players get, a zone from each seed, and `zone` the one drawn by hand. The other words play the first, or the second with `drawn` beside them.
 // `partner` plays a zone with a partner of each skill beside each bot, against double the monsters.
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
-// `boss` plays only the fight with a region's boss, the Doorkeeper or with `works` the Iron Stag, in both places, with several kinds of gear, alone and with a partner. `spells` has each spell at 1 and at 5 in the other hand instead, and `arms` the heavy sword and the mortar. Nobody stands up again in it. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot or of some gear all others.
+// `boss` plays only the fight with a region's boss, the Doorkeeper or with `works` the Iron Stag, in both places, with several kinds of gear, alone and with a partner. `spells` has each spell at 1 and at 5 in the other hand instead, and `arms` the heavy sword and the mortar. Nobody stands up again in it. `heavies` has each heavy attack at 1 and at 3. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot or of some gear all others.
 // `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
 // `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
 // `works` beside `delve`, `dungeon` or `lineups` plays the second region, and a word such as `hound2` says what they wear (`wearing.mjs`).
@@ -18,7 +18,7 @@ import { equipped, newProfile } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { canPay, WHOLE } from '../src/sim/dust.ts'
-import { signatureOf } from '../src/sim/weapons.ts'
+import { signatureOf, SIGNATURES } from '../src/sim/weapons.ts'
 import { ATTACKS, ATTACKS_OF, healthOf, isBoss, partsOf } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { deal, linesOf, PARTS } from '../src/sim/lineups.ts'
@@ -342,7 +342,10 @@ async function boss(runs) {
   const all = [null, ...['lash', 'gyre', 'cinder'].flatMap((id) => [1, 3].map((level) => ({ id, level })))]
   const named = all.filter((s) => words.includes(s ? `${s.id}${s.level}` : 'none'))
   const spells = (named.length ? named : all).map((spell) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell } }))
-  const chosen = words.includes('spells') ? spells : words.includes('arms') ? kinds.slice(5, 7) : words.includes('quick') ? kinds.slice(0, 5) : kinds
+  // Each heavy attack at its first and last level, in the sword it is for. A word such as `headsman1` plays only that.
+  const heavy = Object.entries(SIGNATURES).flatMap(([id, s]) => [1, 3].map((level) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: s.for, gun: s.for === 'heavy' ? 'piercer' : 'pistol', signature: { id, level }, spell: null } })))
+  const one = heavy.filter(({ loadout: { signature: s } }) => words.includes(`${s.id}${s.level}`))
+  const chosen = one.length ? one : words.includes('heavies') ? heavy : words.includes('spells') ? spells : words.includes('arms') ? kinds.slice(5, 7) : words.includes('quick') ? kinds.slice(0, 5) : kinds
   const rows = chosen.flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot, gear }) => (![...Object.keys(BOTS), 'masher'].some((b) => words.includes(b)) || words.includes(bot)) && (!GEARS.some((g) => words.includes(g)) || words.includes(gear)))
   const done = await share(rows.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
   console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  casts  heavies  bars a minute  attacks: how many, and how many of them hit')
@@ -352,7 +355,7 @@ async function boss(runs) {
     const time = won.length ? mid(won.map((r) => r.time)) : null
     const sum = (f) => all.reduce((n, r) => n + f(r), 0)
     const attacks = ATTACKS_OF[REGIONS[REGION].boss.kind].map((a) => { const n = sum((r) => r.did[a]?.[0] ?? 0); return `${a} ${(n / runs).toFixed(1)}, ${percent(Array(n).fill(0).map((_, i) => i < sum((r) => r.did[a]?.[1] ?? 0)), Boolean)}` })
-    console.log([k.gear.padEnd(6), k.place.padEnd(6), `${k.loadout.weapon}/${handOf(k.loadout)}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
+    console.log([k.gear.padEnd(6), k.place.padEnd(6), `${words.some((w) => w === "heavies" || /^[a-z]+[1-3]$/.test(w) && w.slice(0, -1) in SIGNATURES) ? `${k.loadout.signature.id}${k.loadout.signature.level}` : `${k.loadout.weapon}/${handOf(k.loadout)}`}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
       (won.length ? clock(mid(won.map((r) => r.half ?? r.time)) * AIDAN) : '-').padStart(13), String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), String(won.length ? Math.round(mid(won.map((r) => r.end))) : '-').padStart(18), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), (sum((r) => r.casts) / runs).toFixed(1).padStart(6), (sum((r) => r.heavies) / runs).toFixed(1).padStart(8), (sum((r) => r.dust) / (sum((r) => r.time) / 60)).toFixed(1).padStart(14), ` ${attacks.join('; ')}`].join(' '))
   }
 }

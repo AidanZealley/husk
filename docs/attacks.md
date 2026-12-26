@@ -42,7 +42,7 @@ Worked out when asked, never stored: whether a wound would break it off (`isStea
 
 ## Choices
 
-- **Only the attack itself stops what shows red**, breaks a shield and gives the gun its charge. What comes of itself after it, at levels 2 and 3, and the first two turns of a Millstone, only hurt and push. The blow is called an `echo`.
+- **Only the attack itself stops what shows red**, breaks a shield and gives the gun its charge. What comes of itself after it, at levels 2 and 3, and the second turn of a Millstone, only hurt and push. The blow is called an `echo`.
 - **A Headsman that was tapped picks who it goes to, and one that was held goes where it was pointed.** `unleash` knows which by `hero.readies`, which still stands in the step the button is let go.
 - **On a controller the left stick aims a heavy attack**, because the thumb that holds Y is the one the right stick needs. It looks for no target then, and stays where it was pointed until the attack is over, even if the stick is let go with the button.
 - **A dash calls it off**, and nothing is paid until it goes. A cut or a shot in between does not: it goes on being aimed after.

@@ -235,7 +235,7 @@ export const SIGNATURES = {
   },
   headsman: {
     name: 'Headsman', for: 'heavy', does: 'Leap at one enemy, the greatest one near, and bring the whole sword down on it.', kind: 'leap', costs: 1 / 2,
-    at: 0.36, chain: 0.8, time: 1.1, damage: 14, push: 2.4, stop: 3.4, far: 5, lifts: 0.1, ahead: 1.3, wide: 1.1, shakes: 3, tug: 0.25,
+    at: 0.36, chain: 0.8, time: 1.1, damage: 12, push: 2.4, stop: 3.4, far: 5, lifts: 0.1, ahead: 1.3, wide: 1.1, shakes: 3, tug: 0.25,
     then: { after: { speed: 20, far: 6, wide: [0.8, 1.4], worth: 0.4, waits: 0.05, teeth: 5 } },
     levels: [
       { adds: 'One great blow, where you land' },

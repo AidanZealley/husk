@@ -6,7 +6,7 @@ import { apply, diveOf, everything, having, lent, loadoutOf, newProfile, type Pr
 import { levelOf, nextLevel, shownTo, usedIn, worthLearning } from '../src/profile/skills.ts'
 import { begin } from '../src/sim/dive.ts'
 import { REGION_IDS, REGIONS } from '../src/sim/regions.ts'
-import { kindOf, SKILLS, skillOf } from '../src/sim/skills.ts'
+import { kindOf, type SkillId, SKILLS, skillOf } from '../src/sim/skills.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { KNOWN_FROM_THE_START } from '../src/sim/weapons.ts'
 
@@ -20,9 +20,12 @@ test('a new player has one heavy attack for each kind of sword and no spell, and
   refuses(newProfile(), { type: 'choose', skill: 'lash' })
 })
 
+/** Built, and waiting for Aidan to say whether it stays. */
+const WAITING: SkillId[] = ['headsman']
+
 test('every skill but the two of the start is taught in exactly one region, and the teacher shows it once that is open', () => {
   const taughtIn = REGION_IDS.flatMap((id) => REGIONS[id].teaches)
-  assert.deepEqual([...taughtIn, ...Object.values(KNOWN_FROM_THE_START)].sort(), [...SKILLS].sort())
+  assert.deepEqual([...taughtIn, ...WAITING, ...Object.values(KNOWN_FROM_THE_START)].sort(), [...SKILLS].sort())
   for (const id of REGION_IDS) assert.ok(REGIONS[id].teaches.length)
   const early = shownTo(newProfile())
   assert.ok(early.includes('undertow') && early.includes('lash') && !early.includes('wings') && !early.includes('cinder'))

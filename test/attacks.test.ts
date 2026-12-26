@@ -126,9 +126,9 @@ test('one is worth a bit more than a slam to whoever it hits, once each, and sto
     const events = release(run)
     const worth = (99 - f.hp) / swings.at(-1)!.damage
     // A Headsman is all for one, so to that one it is worth more.
-    assert.ok(id === 'headsman' ? worth > 2 && worth < 2.6 : worth > 1.2 && worth <= 1.51, `${id}: ${worth.toFixed(2)} slams`)
+    assert.ok(id === 'headsman' ? worth > 1.7 && worth < 2.3 : worth > 1.2 && worth <= 1.51, `${id}: ${worth.toFixed(2)} slams`)
     assert.equal(struck(events).length, id === 'undertow' ? 2 : id === 'millstone' ? 3 : 1, id)
-    // Of a Millstone only the last turn does, and this one is quicker.
+    // This one is ready between two turns of a Millstone.
     if (id !== 'millstone') assert.ok(!events.some((e) => e.type === 'strike'), `${id} lets it strike`)
   }
 })
@@ -356,7 +356,7 @@ test('an Upheaval comes up all round as well, and then a second row follows the 
   assert.deepEqual([three.run.foes.map(three.times), partsOf(three.events).filter((p) => p === 'tooth').length], [[2, 1], 14])
 })
 
-test('a Millstone goes round three times as the hero walks, hurts everyone near, and only its last turn stops an attack', () => {
+test('a Millstone goes round three times as the hero walks, hurts everyone near, and its first and last turns stop an attack', () => {
   const all = Array.from({ length: 6 }, (_, i) => tough(Math.sin(i) * 2.4, Math.cos(i) * 2.4))
   const one = at('millstone', 1, all)
   assert.deepEqual([partsOf(one.events), all.map(one.times)], [['turn', 'turn', 'turn'], all.map(() => 3)])
