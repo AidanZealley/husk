@@ -67,6 +67,10 @@ const ghostly = () => new THREE.MeshBasicMaterial({
 const CARRIES: Record<Slot | Hand, readonly (typeof JOINTS)[number][]> = {
   helm: ['head'], chest: ['chest', 'upperL', 'upperR'], gloves: ['foreL'], legs: ['hips', 'thighL', 'thighR'], boots: ['shinL', 'shinR', 'footL', 'footR'], cloak: [], weapon: ['hand'], gun: ['gun'],
 }
+/** The joints that a picture of a piece has to hold. A weapon and a gun are known by their ends. */
+const SEEN: Record<Slot, readonly (typeof JOINTS)[number][]> = {
+  helm: ['head'], chest: ['chest', 'head'], gloves: ['foreL', 'gun'], legs: ['hips', 'shinL', 'shinR'], boots: ['shinL', 'shinR', 'footL', 'footR'], cloak: ['head', 'hips', 'shinL', 'shinR'],
+}
 /** Where the gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
@@ -318,6 +322,14 @@ export class HeroView {
   blade(hilt: THREE.Vector3, point: THREE.Vector3) {
     this.joints.hand.updateMatrix()
     for (const [to, z] of [[hilt, .25], [point, LONG]] as const) to.set(0, 0, z).applyMatrix4(this.joints.hand.matrix).applyMatrix4(this.root.matrix)
+  }
+  /** Where something the hero wears or holds is, as points in the world that a picture of it has to hold, as last posed. */
+  spots(place: Slot | Hand): THREE.Vector3[] {
+    const [a, b] = [v(), v()]
+    if (place === 'weapon') return this.blade(a, b), [a, b]
+    this.root.updateMatrixWorld()
+    if (place === 'gun') return [this.joints.gun.getWorldPosition(a), this.barrel(b)]
+    return SEEN[place].map((name) => this.joints[name].getWorldPosition(v()))
   }
   /** How far the gun is up to fire. */
   get drawn() { return this.pose_.draw }
