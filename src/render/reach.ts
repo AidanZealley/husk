@@ -77,13 +77,13 @@ const NATURES = /* glsl */ `
     float blade=min((.2*sat(1.25-abs(p.y)*.75)+.03)-abs(p.x+.03*sin(p.y*5.+t*2.)),1.35-abs(p.y)); f=blade*.7;
     core=mix(c*1.3+.2,vec3(2.5),smoothstep(.0,.07,f));
     float n=vn(vec2(a*1.6+9.,3.)), way=a*1.4324+(fbm(p*1.7)-.5)*1.1, split=abs(fract(way)-.5)*r*.698, open=(.05+.06*hit)*sat((w.w*(1.05+.5*n)-r)*1.3);
-    float g=(open-split)*sat(r*2.); if(g>f&&r<w.w*1.6){ f=g; core=mix(vec3(1.3,.42,.12),vec3(2.4,1.7,.8),sat(g*18.)); }
+    float g=(open-split)*sat(r*2.); if(g>f&&r<w.w*1.6){ f=g; core=mix(c*1.2+.1,vec3(2.4),sat(g*18.)); }
     float falls=w.w*(1.02+.75*pow(1.-beat,2.))+.5*(fbm(spun(p,t*1.4)*1.5)-.5), ring=.24*pow(vn(spun(p,t*2.2)*1.7),2.)*(.5+.5*beat)-.02-abs(r-falls); if(ring>f){ f=ring; core=c*1.5+.4; }
     // Wisps along the leap, closer together where it ends.
     float back=-p.y, far=max(off-.7,.01), k=back/far; if(k>0.&&k<1.&&r>w.w*.9){
       float bow=.22*sin(p.y*1.3+t*3.), wisp=(.075*(1.-k*.6))*smoothstep(.35,.75,vn(vec2(p.y*1.5-t*6.,1.)))-abs(p.x-bow*k); if(wisp>f){ f=wisp; core=c*1.4+.3; }
     }
-    float at=min(r-w.w,9.); o=vec4(vec3(.02,.01,.02),.45*sat(-at/.4)); o=mix(o,vec4(1.25,.5,.16,1.),.5*exp(-max(0.,at+.3)*2.6)*(.5+.5*hit));
+    float at=min(r-w.w,9.); o=vec4(vec3(.02,.01,.02),.45*sat(-at/.4)); o=mix(o,vec4(c*1.15,1.),.45*exp(-max(0.,at+.3)*2.6)*(.5+.5*hit));
   } else if(own>3.5){
     // A wheel: three long blades of light, each on a track of its own and further out, with the grit they grind off flying away from them.
     for(int i=0;i<3;i++){
@@ -93,20 +93,24 @@ const NATURES = /* glsl */ `
       float g=body-abs(off2)-dry; if(g>f){ f=g; core=mix(c*1.3+.15,vec3(2.4),smoothstep(.02,.12,g)*turn); }
       o=mix(o,vec4(c*1.15,1.),.5*pow(turn,1.6)*exp(-abs(off2)*3.2));
     }
-    vec2 g2=vec2(a*w.w*1.4-t*6.,r*2.1-t*1.4), id=floor(g2); float h=h21(vec2(mod(id.x,37.),id.y)), grit=.1*step(.84,h)-length((fract(g2)-.5)*vec2(.35,1.)); if(grit>f&&d<-.1&&r>1.2){ f=grit*.6; core=vec3(2.,1.3,.6); }
+    vec2 g2=vec2(a*w.w*1.4-t*6.,r*2.1-t*1.4), id=floor(g2); float h=h21(vec2(mod(id.x,37.),id.y)), grit=.1*step(.84,h)-length((fract(g2)-.5)*vec2(.35,1.)); if(grit>f&&d<-.1&&r>1.2){ f=grit*.6; core=c*1.4+.4; }
     float rim=.13*pow(vn(spun(p,-t*1.5)*1.6),2.2)-.006-abs(edge+.1); if(rim>f){ f=rim; core=c*1.4+.4; }
     o=mix(vec4(vec3(.015,.01,.03),.36*in_),o,o.a);
   } else {
-    // The floor cracks: heat in the joints, running out from where the point will go in.
-    vec2 g=p+.35*vec2(fbm(p*1.1)-.5,fbm(p*1.1+9.)-.5); float v=1., v2=1.;
-    vec2 id=floor(g*.95), fr=fract(g*.95);
-    for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 n=vec2(float(i),float(j)), at=n+vec2(h21(id+n),h21(id+n+31.))*.85-fr; float l=length(at); if(l<v){ v2=v; v=l; } else if(l<v2) v2=l; }
-    float seam=v2-v, far=lane?p.y:r, wave=fract(far*.16-t*.85), hot=pow(1.-wave,3.);
-    float open=(.05+.17*hot)*sat(.35+.65*(1.-far/max(w.x,w.w)))+.03*hot;
-    f=(open-seam)*.62; f=min(f,-edge*.8);
-    core=mix(vec3(1.25,.34,.1),vec3(2.1,1.15,.4),smoothstep(.0,.05,f)); core=mix(core,vec3(2.6,2.3,1.7),smoothstep(.05,.1,f)*hot);
-    float rim=.2*pow(vn(p*2.2+t*.5),3.)-.012-abs(edge+.08); if(rim>f){ f=rim; core=mix(vec3(1.5,.5,.15),c*1.5+.4,.5); }
-    o=vec4(vec3(.02,.01,.02),.42*in_); o=mix(o,vec4(1.25,.46,.14,1.),in_*(.62*hot*exp(-seam*4.)+.12)); o=mix(o,vec4(1.2,.45,.15,1.),.4*exp(-abs(edge+.08)*4.));
+    // The floor splits: one great crack straight ahead, broad under the blade, with a few that break off it to either side and taper out at the edge. Each shock that goes along opens them wider.
+    float y=p.y, shock=fract(t*.8)*(w.x+3.), hot=exp(-abs(y-shock)*.9);
+    float bend=((abs(fract(y*.3+.2)-.5)-.25)*.9+(vn(vec2(y*1.9,4.))-.5)*.3)*sat(y*.7), x=p.x-bend;
+    float open=(.1+.2*sat(1.-y/max(w.x,.1))+.12*hot+.08*(vn(vec2(y*3.1,8.))-.5))*sat(y*1.6-.6)*sat((w.x-.3-y)*.55), g=open>.01?open-abs(x):-1.;
+    float near=abs(x)+9.*step(y,.4)+9.*step(w.x,y);
+    for(int i=0;i<6;i++){
+      float n=float(i), h=h21(vec2(n,6.)), out_=(mod(n,2.)<.5?1.:-1.)*x, root=.9+n*1.2+h*.4, far=mix(w.y,w.z,sat((root+1.)/max(w.x,.1)))*(.72+.22*h), u=out_/far; if(u<0.||u>1.||y>w.x-.2) continue;
+      float line=y-root-out_*(.75+.5*h)-(abs(fract(out_*.9+h)-.5)-.25)*.45;
+      float b=(.17+.1*hot)*pow(1.-u,.8)-abs(line)*.75; g=max(g,b); near=min(near,abs(line)*.8+u*.35);
+    }
+    if(g>f){ f=g; core=mix(c*1.25+.15,vec3(2.4),smoothstep(.02,.13,g)); }
+    o=mix(o,vec4(c*1.15,1.),(.3+.35*hot)*exp(-near*3.2));
+    float thick=.3*pow(vn(p*1.3-vec2(0.,t*.9)),2.8)*(p.y<.6?1.3:.8)-.012, rim=thick-abs(edge+.12); if(rim>f&&thick>.012){ f=rim; core=mix(c*1.4+.3,vec3(2.3),sat(rim*12.)); }
+    o=mix(vec4(vec3(.015,.01,.03),.36*in_),o,o.a); o=mix(o,vec4(c*1.15,1.),.32*in_*exp(-abs(edge+.1)*4.));
   }
   // It shows through a crowd, but the hero stands in front of it: clear of their feet, and of the floor their body hides from here.
   vec2 up=-vec2(viewMatrix[0][2],viewMatrix[2][2])/viewMatrix[1][2]*TALL; up=vec2(up.x*cos(facing)-up.y*sin(facing),up.x*sin(facing)+up.y*cos(facing));
