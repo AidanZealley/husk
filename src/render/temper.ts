@@ -63,16 +63,19 @@ export const TEMPER: Record<Level, Finery> = {
 /** Seconds the light gathers before it comes, in the show for reaching the last level, and until it has settled again. */
 export const [GATHER, SETTLED] = [0.5, 2]
 
+export const LYING = 3.25
 /**
  * One hero's row of the table, for the shaders. That hero's view is the only writer. `uMark` is what their pixels write to alpha:
  * 2 for the hero whose light spills past their outline, 3 for one who stands beside them, and 4 for a boss, which is no hero but is painted with
- * the same material. `uGone` burns the body away.
+ * the same material. `LYING` is for what lies about to be picked up, which has a pale rim all round. `uGone` burns the body away.
  */
 export const newLit = (mark = 2) => ({
   uPolish: { value: 0 }, uSheen: { value: 0 }, uBright: { value: 1 }, uGlow: { value: 1 }, uShimmer: { value: 0 }, uBurn: { value: 0 }, uSpill: { value: 0 }, uPool: { value: 0 },
   /** The light the hero gives off, and the light in the seams. */
   uTint: { value: new THREE.Color() }, uSeam: { value: new THREE.Color() },
   uMark: { value: mark }, uGone: { value: 0 },
+  /** A line of light that runs up them as they pick something up: how much of the way is left, and how bright it is. */
+  uGlint: { value: new THREE.Vector2() },
 })
 export type Lit = ReturnType<typeof newLit>
 /** The player's own, which the pipeline reads too. */

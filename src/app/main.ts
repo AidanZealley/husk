@@ -1,5 +1,5 @@
 import '@fontsource/jersey-10/latin.css'
-import { isMaterial, type Material, MATERIALS } from '../profile/economy'
+import { isMaterial, type Material, MATERIALS, say } from '../profile/economy'
 import { isItem, piecesOf } from '../profile/items'
 import { diveOf, equipped, everything, type Find, type Found, having, isHaul, newProfile, type Profile, type ProfileEvent, type Thing, trying, unseen, worthForging } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
@@ -39,7 +39,7 @@ import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
-import { purse } from './things'
+import { plainly, purse } from './things'
 import { Inventory } from './inventory'
 import { Trade } from './trade'
 import { type Mode, UI } from './ui'
@@ -651,7 +651,8 @@ function advance(steps: number) {
     if (lost(2)) start('title', 0.95)
     return
   }
-  hear(...events)
+  // What was picked up is heard as it reaches the hero, which the stage says.
+  hear(...events.filter((e) => e.type !== 'find'))
   sound.hush(run.foes.some((f) => f.kind === 'stag' && !asleep(run, f)))
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
@@ -685,10 +686,8 @@ function fell() {
 function take({ id, item, n = 0, temper, prize }: Pick<Placed, 'id' | 'item' | 'n' | 'temper' | 'prize'>) {
   const find = isMaterial(item) ? { id, item, n } : isItem(item) ? { id, item, ...(temper && { temper }) } : null
   if (!find) return
-  const got = diveOf(record({ type: 'find', find }))?.found.find((f) => f.id === id)
-  if (!got) return
-  if (prize) ui.won(got)
-  else ui.found(got)
+  record({ type: 'find', find })
+  if (prize) ui.won(isHaul(find) ? say({ [find.item]: find.n }) : plainly(find.item), temper)
 }
 /** Whether it has been over for this long. Whoever died last ended it. */
 const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
@@ -746,4 +745,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(goHome), talk, advance, arithmetic } })
+Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(goHome), talk, advance, arithmetic } })

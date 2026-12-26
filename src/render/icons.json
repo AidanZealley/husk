@@ -47,9 +47,9 @@
   "gun/firedrake": 44,
   "gun/spur": 45,
   "ore": 46,
-  "scrap": 47,
-  "cores": 48,
-  "hearts": 49
+  "cores": 47,
+  "hearts": 48,
+  "scrap": 49
  },
  "columns": 8,
  "rows": 7

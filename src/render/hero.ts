@@ -7,7 +7,7 @@ import { GATHER as HOLDING, GUNS, powerAt, SIGNATURES, WEAPONS } from '../sim/we
 import { type Arms, barrelOf, FIRST_ARMS, glowsOf, type Hand, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
-import { BUILD, frameOf, grade, measure, type Measures, place } from './frame'
+import { BUILD, FLAP_UP, FLAPS, frameOf, grade, measure, type Measures, place } from './frame'
 import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN, SHIN, type Slot, THIGH } from './gear'
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
@@ -50,6 +50,8 @@ const lagOf = (c: Channel) => (isArms(c) ? .13 : LAG[c] ?? 0)
 const USES_OTHER = new Set<Hero['action']['kind']>(['shoot', 'aim', 'cast'])
 /** A blow being drawn, whether it is one of a chain or a signature: `t` is the share of its `time` that has gone by. */
 type Blow = { move: Act; active: readonly [number, number]; t: number; time: number; trails: (Trail & { reach: number })[]; legs: Legs }
+/** How long the line of light takes to run up them. */
+const GLINT = .3
 const SAFE: Threat = { near: 0, at: null }
 const GHOSTS = 4
 /** About where a sword ends, from the hand. */
@@ -145,10 +147,10 @@ export class HeroView {
   constructor(scene: THREE.Object3D, private own: Lit = newLit(3), lamp = true) {
     scene.add(this.root)
     for (const n of JOINTS) Object.assign(this.joints[n].userData, { part: n, limb: /^(thigh|shin|upper|fore)/.test(n) })
-    for (const [x, z, yaw] of [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const) {
+    for (const [x, z, yaw] of FLAPS) {
       const flap = new THREE.Group()
       flap.rotation.y = yaw
-      flap.userData.at = [x, 0.06, z]
+      flap.userData.at = [x, FLAP_UP, z]
       flap.add(new THREE.Group())
       flap.children[0].userData.part = 'skirt'
       this.joints.hips.add(flap)
@@ -205,6 +207,10 @@ export class HeroView {
   exalt(burst: () => void) {
     this.show = { t: 0, burst }
   }
+  /** The hero answers what they were just given: a line of light runs up them. `power` is how bright. */
+  glint(power: number) {
+    this.own.uGlint.value.set(1, power)
+  }
   /**
    * Scales the light `temper` set, for the show and for a signature. Gathering draws it in and lets it build, with a flash as it is full,
    * and letting go throws it out again. Nothing compiles, and it always ends where it began. Below 0 light is drawn in, and above it thrown out.
@@ -228,6 +234,7 @@ export class HeroView {
       lit = show.t < GATHER ? 0 : 1 - span(show.t, GATHER, SETTLED)
       if (show.t > SETTLED) this.show = null
     }
+    own.uGlint.value.x = Math.max(0, own.uGlint.value.x - dt / GLINT)
     own.uBright.value = finery.bright * (1 - .55 * sunk + 1.5 * lit ** 4)
     own.uGlow.value = finery.glow * (1 - .4 * sunk + lit)
     own.uSpill.value = finery.spill * (1 - sunk) + 1.9 * lit ** 2

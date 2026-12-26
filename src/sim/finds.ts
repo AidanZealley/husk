@@ -1,19 +1,22 @@
 import { isOpen } from './area.ts'
+import { specOf } from './foes.ts'
 import { dist, random } from './math.ts'
 import { emit, type Hero, type LyingFind, nearest, type Run, stands, STEP } from './run.ts'
 import { contain } from './space.ts'
 
 /** Things to pick up: they spring from the last enemy of a group, land, and come to the hero. The only writer of `run.finds`. */
 
-/** Seconds in the air, and until it can be drawn in, which leaves time to see what it is. */
-export const AIR = 0.55
+/** Seconds from the body to where it comes to rest, with one bounce on the way, and until it can be drawn in, which leaves time to see what it is. */
+export const AIR = 0.7
 const SETTLED = 0.95
 /** The hush before a prize rises. */
 const HUSH = 0.35
 /** How long it waits to be run over before it comes by itself. */
 const PATIENCE = 3
-/** How fast it leaves the body, along the floor. */
-const LEAP = 2.6
+/** How far from the middle of the body it comes to rest, and how many times the size of that body further, or a great one would lie on top of it. */
+const [LEAP, CLEAR] = [0.94, 1.1]
+/** How far round from one thing the next is thrown, so that no two land on each other. */
+const APART = 2.4
 /** How near the hero has to come, how near is touching, and how fast it is drawn in. */
 const [NEAR, TOUCH, PULL] = [3.2, 0.9, 9]
 
@@ -21,6 +24,7 @@ export function moveFinds(run: Run) {
   const { area } = run
   // Nobody should have to walk back, so once the way out is open everything left lying comes by itself, from however far away.
   const done = area.exits.some((e) => isOpen(run, e))
+  let way: number | undefined
   run.finds.forEach((f) => {
     const { after, at, prize } = f
     if (f.now.kind === 'guarded' && run.groups[after!].kind === 'clear') {
@@ -30,9 +34,11 @@ export function moveFinds(run: Run) {
         emit(run, { type: 'drop', ...at, prize })
         return
       }
-      const { x, z } = run.events.findLast((e) => e.type === 'kill') ?? at
-      const way = random(run) * Math.PI * 2
-      f.now = { kind: 'lying', x, z, vx: Math.sin(way) * LEAP, vz: Math.cos(way) * LEAP, t: 0 }
+      const body = run.events.findLast((e) => e.type === 'kill')
+      const { x, z } = body ?? at
+      const fast = (LEAP + CLEAR * (body ? specOf({ kind: body.foe }).size : 0)) / AIR
+      way = way === undefined ? random(run) * Math.PI * 2 : way + APART
+      f.now = { kind: 'lying', x, z, vx: Math.sin(way) * fast, vz: Math.cos(way) * fast, t: 0 }
       emit(run, { type: 'drop', x, z })
     } else if (f.now.kind === 'lying') {
       const o = f.now

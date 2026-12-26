@@ -1,5 +1,5 @@
 import { type Cost, ECONOMY, type Material, MATERIALS, say, wordFor } from '../profile/economy'
-import { isArm, type Item, kindOf, nameOf, PLACES, placeOf } from '../profile/items'
+import { isArm, type Item, PLACES, placeOf } from '../profile/items'
 import { apply, canPay, carriedOf, nextTemper, type Profile, type ProfileEvent, strengthOf, tempered, type Thing, thingOf, wornOf, worthForging } from '../profile/profile'
 import { changes, type Numbers, numberOf, SOURCES } from '../profile/words'
 import type { OnAnvil } from '../render/bench'
@@ -8,7 +8,7 @@ import { type Level, TEMPER } from '../render/temper'
 import type { Way } from './menu'
 import type { Button } from './pad'
 import { $, el } from './page'
-import { icon, plainly, purse } from './things'
+import { aside, icon, plainly, purse } from './things'
 import { label, Tiles } from './tiles'
 
 const TABS = ['equipment', 'skills', 'spells'] as const
@@ -244,7 +244,7 @@ export class Crafting {
       ...this.sources(ECONOMY.heart),
     ]
     const thing = thingOf(p, key as number)!
-    const heading = el('h2', { className: 'which' }, nameOf(thing.kind), ...(isArm(thing.kind) ? [] : [el('small', { textContent: kindOf(thing.kind).toLowerCase() })]))
+    const heading = el('h2', { className: 'which' }, plainly(thing.kind), el('small', { textContent: aside(thing.kind) }))
     if (!next) return [heading, el('div', { className: 'cards one' }, this.card(thing, 'Now', null, true)), el('p', { className: 'why', textContent: 'Nothing the smith knows can make it better.' })]
     // What is only carried counts for nothing, so it is judged as if it were on.
     const on = p.carried.includes(thing)
@@ -272,7 +272,7 @@ export class Crafting {
   private came({ thing, was, show }: Made): Node[] {
     if (!thing) return [el('h2', { className: 'which', textContent: 'A heart' }), el('p', { className: 'why better', textContent: sceneOf(show).done ? `You have ${this.profile.hearts}.` : '' })]
     const { name, look } = TEMPER[thing.temper]
-    return [el('h2', { className: 'which', textContent: nameOf(thing.kind) }), el('p', { className: 'dim', textContent: kindOf(thing.kind) }),
+    return [el('h2', { className: 'which', textContent: plainly(thing.kind) }), el('p', { className: 'dim', textContent: aside(thing.kind) }),
       ...(sceneOf(show).done ? [el('p', { className: 'reached', textContent: `Temper ${thing.temper}` }), el('p', { className: 'why better', textContent: name }), el('p', { textContent: `${look}.` })] : [el('p', { className: 'dim', textContent: `From temper ${was.temper} to ${thing.temper}` })])]
   }
 }

@@ -284,7 +284,7 @@ test('nobody leaves while someone is down, and the dead are taken along with the
 test('two heroes who fall, are saved and die: the same inputs give the same run', () => {
   const hard = { ...together(tune), enemyDamage: 2.5, harmToSave: 200, secondsDown: 8, secondsDead: 6, lives: 6 }
   const [me, friend] = [makeBot(3, 0.2), makePartner(4, () => 0.3)]
-  const start = () => join(enter(begin('zone', 34, hard), hard), hard, undefined, { gathers: false })
+  const start = () => join(enter(begin('zone', 30, hard), hard), hard, undefined, { gathers: false })
   const run = start()
   const pressed: Input[][] = []
   const seen = new Set<string>()

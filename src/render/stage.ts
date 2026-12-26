@@ -15,7 +15,7 @@ import { BossView } from './boss/view'
 import { Bench, type OnAnvil } from './bench'
 import { ANVIL, rang } from './camp'
 import { type Beating, Crowd, type CrowdMoment, type Moment, type Stirring } from './crowd'
-import { Finds, FOUND } from './finds'
+import { Finds, FOUND, type Rank, type Taken } from './finds'
 import { auraOf, glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
@@ -104,7 +104,7 @@ export class Stage {
   private bolts: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private casts: THREE.InstancedMesh
   private orbs: THREE.InstancedMesh
-  private finds: Finds
+  readonly finds: Finds
   private sparks = new Sparks()
   /** Fixed pools. Disposing a material also discards its shader, so making these on demand recompiles mid-fight. */
   private slashes: Fx[]
@@ -133,7 +133,7 @@ export class Stage {
    * `me` is which of the run's `heroes` the player is: the one the camera follows and whose blows shake it.
    * With `later`, nothing is compiled or drawn yet, so that `ready` can do it without a pause.
    */
-  constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment) => void, { heroes = 1, me = 0, later = false } = {}) {
+  constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment | Taken) => void, { heroes = 1, me = 0, later = false } = {}) {
     this.me = me
     const w = (this.world = WORLDS[id])
     pipe.setLook(w.look)
@@ -201,7 +201,7 @@ export class Stage {
     this.signatures = new Signatures(heroes)
     this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.aimed.group, this.spells.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
-    this.finds = new Finds(this.scene)
+    this.finds = new Finds(this.scene, (at) => this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14), (by, rank, first) => this.given(by, rank, first))
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
     if (!later) this.first()
@@ -239,6 +239,7 @@ export class Stage {
     this.flights.clear()
     this.signatures.clear()
     this.spells.clear()
+    this.finds.clear()
     // Every held sound is let go of on the way, so whoever still aims is told of again.
     for (const p of this.players) p.aims = null
   }
@@ -509,15 +510,37 @@ export class Stage {
         this.ring(e.x, e.z, e.size, foe.glow)
       }
       else if (e.type === 'cast' || e.type === 'spark') this.burst(e.x, 1, e.z, 8, foe.glow, 3)
-      else if ((e.type === 'drop' || e.type === 'find') && e.prize) {
+      else if (e.type === 'find') this.finds.take(e)
+      else if (e.type === 'drop' && e.prize) {
         for (const size of [5.5, 3.4]) this.ring(e.x, e.z, size, FOUND)
         this.burst(e.x, 0.3, e.z, 40, FOUND, 8)
         this.light(e.x, e.z, FOUND, 60)
         this.jolt(0.3)
       } else if (e.type === 'drop') { this.burst(e.x, 1, e.z, 14, FOUND, 5); this.ring(e.x, e.z, 1.8, FOUND); this.light(e.x, e.z, FOUND, 20) }
-      else if (e.type === 'find') { this.burst(e.x, 1.1, e.z, 16, FOUND, 3.4); this.ring(e.x, e.z, 1.3, FOUND); this.light(e.x, e.z, FOUND, 16) }
       else if (e.type === 'heal') { this.burst(e.x, 1, e.z, 18, '#ff4a5a', 4); this.ring(e.x, e.z, 1.4, '#ff4a5a') }
     }
+  }
+
+  /** Something they picked up has flown into a hero: it is heard now, and they light up for a moment. The `first` piece of a pile speaks for all of it. */
+  private given(e: Taken, rank: Rank, first: boolean) {
+    const { view, mark } = this.players[e.hero]
+    const { x, z } = mark.position
+    this.loud = e.hero === this.me ? 1 : 0
+    if (!first) return this.burst(x, 1.2, z, 3, FOUND, 2.4, 0, 0, 0.08)
+    this.tell(e)
+    if (rank === 'prize') {
+      for (const size of [5.5, 3.4]) this.ring(x, z, size, FOUND)
+      this.burst(x, 1.2, z, 44, FOUND, 8)
+      this.light(x, z, FOUND, 60)
+      this.jolt(0.3)
+      view.glint(1.4)
+      return
+    }
+    const k = { common: 0.45, gear: 1, rare: 1.3 }[rank]
+    this.burst(x, 1.2, z, Math.round(12 * k), FOUND, 3.6, 0, 0, 0.09)
+    if (rank !== 'common') this.ring(x, z, 1.5 * k, FOUND)
+    this.light(x, z, FOUND, 18 * k)
+    view.glint(0.75 * k)
   }
 
   /** A signature meets someone. `k` is how big a show this death may have. */
@@ -679,7 +702,7 @@ export class Stage {
     const hero = run.heroes[this.me]
     this.players.forEach((p, i) => {
       const h = run.heroes[i]
-      // The bag shows the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
+      // The inventory, the smith and the trader show the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
       p.group.visible = !!h
       if (!h) return
       p.kit = opts.kits[i]
@@ -762,7 +785,9 @@ export class Stage {
 
     this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })))
     this.spells.draw(run, dt, this.time)
-    this.finds.draw(run, this.time, this.shows)
+    // The hero on show has left the floor behind.
+    if (opts.view) this.finds.clear()
+    this.finds.draw(run, this.time, dt, this.shows)
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     const { anvil = null } = opts

@@ -1,12 +1,12 @@
 import { entry } from '../render/gear/catalogue'
 import { givesBack, say, sum } from '../profile/economy'
-import { GIFTS, heldFor, ideaOf, isArm, type Item, kindOf, nameOf, type Place, PLACE_NAMES, PLACES, piecesOf, placeOf, setOf } from '../profile/items'
+import { GIFTS, heldFor, ideaOf, isArm, type Item, type Place, PLACE_NAMES, PLACES, piecesOf, placeOf, setOf } from '../profile/items'
 import { apply, carriedOf, kindsOf, type Profile, type ProfileEvent, strengthOf, type Thing, thingOf, unseen, wearsAll, wornIn } from '../profile/profile'
 import { against, broken, changes, giftText, type Numbers, numberOf, picked, type QuickPick, regrets } from '../profile/words'
 import type { Way } from './menu'
 import type { Button } from './pad'
 import { $, el } from './page'
-import { icon, plainly, purse } from './things'
+import { aside, icon, plainly, purse } from './things'
 import { type Cell, label, type Mark, Tiles } from './tiles'
 
 /** What is going on, as one value: looking at something, being asked about dismantling it, marking many things to dismantle, or being asked about all of those. */
@@ -225,7 +225,7 @@ export class Inventory {
     this.places.fill([{ key: 'all', name: 'Everything', face: null }, ...PLACES.map((place) => ({ key: place, name: PLACE_NAMES[place], face: FACES[place] }))], this.only ?? 'all')
     this.grid.fill(shown.map((t): Cell<number> => {
       const marks: Mark[] = marking ? (marking.marks.has(t.id) ? ['marked', ...(t.temper > 1 ? ['precious' as const] : [])] : []) : [...(t.fresh ? ['new' as const] : []), ...(against(p, t) === 1 ? ['stronger' as const] : [])]
-      return { key: t.id, face: t.kind, name: `${nameOf(t.kind)}, ${plainly(t.kind)}`, temper: t.temper, marks }
+      return { key: t.id, face: t.kind, name: `${plainly(t.kind)}, ${aside(t.kind)}`, temper: t.temper, marks }
     }), typeof this.at === 'number' ? this.at : null)
     $('#inventory .empty').textContent = shown.length ? '' : this.only ? `You carry nothing for this place.` : 'You carry nothing. What you find on a dive comes here.'
     $('#inventory .side').replaceChildren(...(marking ? this.many(marking) : view.is === 'asking' ? this.ask() : this.about()))
@@ -278,8 +278,8 @@ export class Inventory {
     const [{ n, unit }, other] = [thing, beside ?? thing].map((t) => numberOf(t, this.profile, this.numbers()))
     const by = beside && against(this.profile, thing)
     const than = beside && by !== null ? Number((n - other.n).toFixed(1)) : null
-    return el('div', { className: `card ${on ? 'on' : ''}` }, el('small', { textContent: over }), icon(thing.kind), el('h2', { textContent: nameOf(thing.kind) }),
-      el('p', { className: 'dim', textContent: `${kindOf(thing.kind)}, temper ${thing.temper}` }),
+    return el('div', { className: `card ${on ? 'on' : ''}` }, el('small', { textContent: over }), icon(thing.kind), el('h2', { textContent: plainly(thing.kind) }),
+      el('p', { className: 'dim', textContent: `${aside(thing.kind)}, temper ${thing.temper}` }),
       el('p', { className: 'number' }, String(n), el('small', { textContent: unit })),
       ...(!beside ? [] : [el('p', { className: than ? (than > 0 ? 'better' : 'worse') : 'dim', textContent: than === null ? 'Another way to fight' : than ? `${than > 0 ? '▲' : '▼'} ${Math.abs(than)} ${than > 0 ? 'better' : 'worse'}` : 'Just as good' })]))
   }

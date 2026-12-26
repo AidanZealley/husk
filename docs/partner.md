@@ -63,7 +63,7 @@ The details:
 
 - The sliders under Partner: how many monsters (double), how tough elites are (double), how good the partner is, the seconds down, the harm it takes to save someone, the seconds dead and the lives. `together` folds the first two into the ordinary ones.
 - The dungeon takes both down, with the partner as they were. `carry` in `run.ts` brings everyone's health, the lives and the wait of the dead into the next area.
-- Finds go to the player's bag. The partner hits and withstands as much as the player's gear allows.
+- Finds go to the player. The partner hits and withstands as much as the player's gear allows.
 - The dive is not kept. Closing the page ends it, and starting one gives up a dive left half way, as starting any dive does.
 - `makePartner` is the partner and `makeBot` the stand-in player for tests. Both read the run and return an input.
 

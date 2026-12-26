@@ -44,7 +44,7 @@ These win over anything below, or in [docs/gear-ladder.md](docs/gear-ladder.md),
 - **A delve is one open zone with challenge dungeons inside it.** Aidan played the grey delve and chose this. You roam the zone freely. Here and there is a way down into a small dungeon made of rooms, which is hard, with a special reward at the end, so dropping in is a gamble. The entrance shows what class of prize waits and how hard it is, which go together, but not the prize. Dying inside ends the delve. Details in [docs/first-dive.md](docs/first-dive.md). What crafting items exist and cost is in [docs/upgrades.md](docs/upgrades.md).
 - **Gear is picked up by running over it.** There is no button for it.
 - **Every set stays in use.** Armour is never swapped out. Each piece owned adds to the hero for good, so an old set is still worth tempering. The player chooses which set each slot *looks* like, and that is only looks. How the hero fights comes from the weapons.
-- **Inventory:** the bag, with a tab for each set. Built.
+- **Inventory and crafting:** things are single items, compared, worn and dismantled anywhere, and made better at the camp's smith. Built: [docs/forge.md](docs/forge.md).
 - **Between delves you are in a camp beside the delve,** where you trade and temper. Each region has its own, from tents to a city. Trade is in materials and spare gear, with no gold unless that proves too limited. Details in [docs/camps.md](docs/camps.md).
 
 ## Gear
@@ -91,7 +91,7 @@ Problem class: a fixed-step game simulation. Pattern: **a deterministic simulati
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Run (area, hero, enemies, projectiles, what lies on the floor, the fight going on, the way down, random stream) | `sim.step(run, input)` | Renderer, sound, interface, bots |
-| Profile (temper of everything kept, the bag, ore, cores and hearts, what the trader deals from, what shows in each place, the gift in use, the dive in progress) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the bag, the title |
+| Profile (what is worn and carried, ore, scrap, cores and hearts, what the trader deals from, and where the character is) | `apply(profile, event)` in `src/profile/profile.ts` | `equipped`, the inventory, crafting, the trader, the title |
 | Classes (how each kind of weapon and gun fights) | Files in the repo: `src/sim/weapons.ts` | Sim, animation, sound |
 | Weapons and guns (name, class, paints, glow, shape) | Files in the repo: `src/render/arms/` | Renderer, interface |
 | Arms (which weapon and which gun the hero carries) | Nobody: `equipped` works it out from the Profile | Renderer, and `classesOf`, which gives the sim its loadout |
@@ -145,7 +145,7 @@ One thread per job, in its own worktree, closed when the job is done. What must 
 ## Order
 
 1. **One fun room.** Three enemies that fight back, one weapon, gun, dash, sound, live tuning sliders. *Played 2026-12-23 and enjoyed. Runs at 120 fps on the MacBook. Weapon classes and eight enemies are in. Now building the gear ladder's models.*
-2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the bag and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). So is the doorkeeper: [docs/doorkeeper.md](docs/doorkeeper.md). Ore is not.*
+2. **Gear loop.** Drops, slots, looks, saving, codex. *Drops, the inventory and saving are built into the first dive: [docs/first-dive.md](docs/first-dive.md). So is the doorkeeper: [docs/doorkeeper.md](docs/doorkeeper.md). Ore is not.*
 3. **Abilities.** The first spells, which bring in staffs, then the first two skills of each school.
 4. **The Crypt as a region:** its camp, generated floors and one boss.
 5. **Depth.** Modifiers, top-tier sets, more biomes.

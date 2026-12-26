@@ -16,6 +16,8 @@ export type Numbers = Pick<Tune, 'health' | 'enemyDamage' | 'damage' | 'boltDama
 /** One thing that changes. `way` is null for what is only different. */
 export type Change = { text: string; way: 'better' | 'worse' | null }
 const percent = (k: number) => `${Math.max(1, Math.round(Math.abs(k) * 100))}%`
+/** So much more or less of something, which past twice as much is easier to grasp as times. */
+const asMuch = (by: number) => (by >= 1 ? `${Number((by + 1).toFixed(1))} times the` : `${percent(by)} ${by > 0 ? 'more' : 'less'}`)
 const times = (n: number) => (n === 1 ? 'one blow' : `${n} blows`)
 const shots = (n: number) => (n === 1 ? 'one shot' : `${n} shots`)
 
@@ -26,7 +28,10 @@ function blowsOf(hand: Hand, p: Profile, tune: Numbers) {
   const { arms, strength } = equipped(p)
   return hand === 'weapon' ? WEAPONS[ARSENAL.weapon[arms.weapon].class].swings.map((s) => s.damage * tune.damage * strength.weapon) : [GUNS[ARSENAL.gun[arms.gun].class].damage * tune.boltDamage * strength.gun]
 }
-const mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / all.length
+/** What a weapon does in a second of swinging without a pause, which is the only fair way to hold a slow one against a quick one. */
+const steadily = (p: Profile, tune: Numbers) => { const { swings } = WEAPONS[ARSENAL.weapon[equipped(p).arms.weapon].class]; return sum(blowsOf('weapon', p, tune)) / sum(swings.map((s) => s.time * s.chain)) }
+const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0)
+const mean = (all: readonly number[]) => sum(all) / all.length
 /** Who there is most of in the region somebody has got to, and how many blows in a row one takes. */
 function ordinary(p: Profile) {
   const { world, foes } = REGIONS[p.open.at(-1)!]
@@ -56,10 +61,17 @@ export function changes(before: Profile, after: Profile, tune: Numbers): Change[
     if (from.kind === to.kind && from.temper === to.temper) continue
     const { kind } = ordinary(before)
     const [a, b] = [fells(hand, before, tune), fells(hand, after, tune)]
+    if (classOf(from.kind) !== classOf(to.kind)) {
+      out.push({ text: `It fights as a ${(hand === 'weapon' ? WEAPONS[classOf(to.kind) as keyof typeof WEAPONS] : GUNS[classOf(to.kind) as keyof typeof GUNS]).name.toLowerCase()}, with another reach and speed.`, way: null })
+      const by = hand === 'weapon' ? steadily(after, tune) / steadily(before, tune) - 1 : 0
+      if (Math.abs(by) > 0.005) say(by > 0, `Swung without a pause, it does ${asMuch(by)} damage.`)
+      // One blow of a slow weapon is no better for being a large one.
+      if (a !== b) out.push({ text: `A ${kind} falls to ${hand === 'weapon' ? times(b) : shots(b)}, not ${a}.`, way: null })
+      continue
+    }
     const by = mean(blowsOf(hand, after, tune)) / mean(blowsOf(hand, before, tune)) - 1
     if (a !== b) say(b < a, `A ${kind} falls to ${hand === 'weapon' ? times(b) : shots(b)}, not ${a}.`)
-    if (Math.abs(by) > 0.005) say(by > 0, `Each ${hand === 'weapon' ? 'blow' : 'shot'} does ${by >= 1 ? `${Number((by + 1).toFixed(1))} times the` : `${percent(by)} ${by > 0 ? 'more' : 'less'}`} damage.`)
-    if (classOf(from.kind) !== classOf(to.kind)) out.push({ text: `It fights as a ${(hand === 'weapon' ? WEAPONS[classOf(to.kind) as keyof typeof WEAPONS] : GUNS[classOf(to.kind) as keyof typeof GUNS]).name.toLowerCase()}, with another reach and speed.`, way: null })
+    if (Math.abs(by) > 0.005) say(by > 0, `Each ${hand === 'weapon' ? 'blow' : 'shot'} does ${asMuch(by)} damage.`)
   }
   const [lost, won] = [giftOf(before), giftOf(after)]
   if (lost !== won) {

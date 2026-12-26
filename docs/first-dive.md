@@ -127,7 +127,7 @@ Problem class: a sequence of short simulations with saved progress. Pattern: eac
 | State | Only writer | Readers |
 | --- | --- | --- |
 | Room (hero, enemies, drops on the floor, whether the doors are open) | `sim.step` | Renderer, sound, interface, bots |
-| Profile (temper of everything kept, the bag, what shows, the gift in use, and the dive in progress or none) | `apply(profile, event)` | The next area, bag, interface |
+| Profile (what is worn and carried, and the dive in progress or none) | `apply(profile, event)` | The next area, inventory, interface |
 | Dive, held inside the profile (seed, areas entered, health carried over, everything found on it) | `apply(profile, event)` | The next area, the end screen |
 | Saved copy | Save module, one write after each event | Loaded once at start |
 
@@ -147,7 +147,7 @@ The endless arena stays as a separate mode for testing and quick fights.
 ## Built in steps, each one shown before the next
 
 1. **Grey rooms:** five plain rooms joined by doors, playable on a preview link. Judge pace and length.
-2. **Finds:** drops, the bag, saving. *Built.*
+2. **Finds:** drops, the inventory, saving. *Built.*
    - **The first challenge dungeon**, in grey. *Built, waiting for Aidan.*
 3. **The doorkeeper.** *Built, waiting for Aidan: [doorkeeper.md](doorkeeper.md).*
 4. **Dressing:** scenery, sound and the way in.

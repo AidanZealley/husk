@@ -25,7 +25,7 @@ export * from './catalogue'
 export * from './kit'
 export * from './look'
 
-/** Every built set. A new one goes here and in the lists in `catalogue.ts`, and then the bag and the gallery offer it. */
+/** Every built set. A new one goes here and in the lists in `catalogue.ts`, and then the profile and the gallery offer it. */
 const MODELS = { bare, thorn, kestrel, rook, leather, hound, drake, wyrm, bellows, stormglass, paradox, cinder, reliquary, verdant, null: nul, vesper, fathom, ...starters } satisfies Record<KnightId, KnightSet> & Record<Worn, GearSet>
 export const modelOf = (id: Worn): GearSet => MODELS[id]
 export const glowOf = (id: Worn) => MODELS[id].colors.glow
@@ -33,7 +33,8 @@ export const glowOf = (id: Worn) => MODELS[id].colors.glow
 export const auraOf = (id: Worn) => MODELS[id].colors.aura
 
 // Only geometry changes on equip. All pieces of a set can read the same paints.
-const paints = Object.fromEntries((Object.keys(MODELS) as Worn[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<Worn, Paint>
+/** What each set is painted with. */
+export const paints = Object.fromEntries((Object.keys(MODELS) as Worn[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<Worn, Paint>
 const PLAIN_BODY: Body = { size: 1, broad: 1 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */

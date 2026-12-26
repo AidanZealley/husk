@@ -286,15 +286,18 @@ async function finds() {
       escape()
     }
   })
-  await get(() => until(() => husk.run().finds.some(({ now }) => now.kind === 'lying' && now.t > 0.6)))
+  await get(() => until(() => husk.run().finds.some(({ now }) => now.kind === 'lying' && now.t > 0.75)))
+  await get(() => { const { now } = husk.run().finds.find((f) => f.now.kind === 'lying' && !f.n); Object.assign(husk.run().heroes[0], { x: now.x + 3.5, z: now.z }) })
   await page.waitForTimeout(100)
+  const signed = await get(() => ({ names: [...document.querySelectorAll('#signs .find')].filter((p) => !p.hidden).map((p) => p.textContent), bag: document.querySelector('.open-inventory b').textContent }))
   await shot('find-lying')
   await get(() => until(() => { const { now, ore, scrap } = husk.save().profile; return ore && scrap && now.found.some((f) => !f.n) }))
   await page.waitForTimeout(250)
   await shot('find-taken')
   const first = await owned()
   const [piece] = first.worn, place = piece.split('/')[0]
-  ok('a find is picked up, said, saved, and puts itself on where nothing was', first.worn.length === 3 && first.found === 1 && /\/leather 1$/.test(piece) && (await page.locator('#pickups li').count()) === 3 && (await get(() => localStorage.getItem('husk.profile'))).includes(piece.split(' ')[0]), piece)
+  ok('a find is picked up, saved, and puts itself on where nothing was', first.worn.length === 3 && first.found === 1 && /\/leather 1$/.test(piece) && (await get(() => localStorage.getItem('husk.profile'))).includes(piece.split(' ')[0]), piece)
+  ok('gear is named where it lies, and counted on the button once it is taken', signed.names.length === 1 && /leather/i.test(signed.names[0]) && signed.bag === '' && (await page.locator('.open-inventory b').first().textContent()) === '1 new', JSON.stringify(signed))
   const { ore, scrap } = await get(() => husk.save().profile)
   ok('and so are ore and scrap', ore > 0 && scrap > 0, `${ore} ${scrap}`)
   await get(() => { document.querySelector('#options').style.display = '' })
@@ -349,9 +352,9 @@ async function finds() {
   ok('which is in sight at the end of a long grid', await seen())
   let lost = 0
   for (let i = 0; i < 16; i++) { await taps(UP); if (!(await seen())) lost++ }
-  ok('moving through it always keeps what is looked at in sight', lost === 0 && /^War cap/.test(await on()), `${await on()}, ${lost} out of sight`)
+  ok('moving through it always keeps what is looked at in sight', lost === 0 && /^Leather helm/.test(await on()), `${await on()}, ${lost} out of sight`)
   await taps(RB, RB)
-  ok('RB shows one place only', (await page.locator('#inventory .grid .tile').count()) < 20 && /^Waxed hide/.test(await on()), await on())
+  ok('RB shows one place only', (await page.locator('#inventory .grid .tile').count()) < 20 && /^Leather chest/.test(await on()), await on())
   for (const [w, h, name] of [[1512, 860, 'mac'], [844, 390, 'phone'], [390, 844, 'upright'], [1280, 800, 'desk']]) {
     await page.setViewportSize({ width: w, height: h })
     await page.waitForTimeout(250)
@@ -434,7 +437,7 @@ async function dives() {
       await drawn(); await drawn()
       window.links = before
       const seen = []
-      for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
+      for (let i = 0; i < 1200 && husk.mode() === 'playing'; i++) { // a bot takes about 900 seconds over the longest
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.heroes[0].hp = Math.max(region === 'works' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found

@@ -1,6 +1,6 @@
 # Inventory and crafting
 
-Status: a proposal from 2026-12-26, for what Aidan asked for that day. Nothing of it is built. It replaces the first plan in this file, and the bag. Where it disagrees with [upgrades.md](upgrades.md) or [camps.md](camps.md), this is newer.
+Status: built in December 2026, for what Aidan asked for on the 26th. Skills and Spells are only tabs so far. Where it disagrees with [upgrades.md](upgrades.md) or [camps.md](camps.md), this is newer.
 
 - **Things are single items.** Each find stays a thing of its own until it is dismantled. Nothing merges or melts by itself.
 - **What is worn is what counts**, for armour, damage and a set's gift. A set gives its gift when all of it is worn.
@@ -38,7 +38,7 @@ type Profile = {
 | `ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader |
 | `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper`, `heart` and `buy`, which are refused anywhere but `camp`. The title |
 | `Inventory.view`: `looking` at something, `asking` about dismantling it, `marking` many, or `sure` about those | `Inventory` | Its page. The hero, who tries on what is looked at |
-| `Crafting.tab`, `at` and `show`. `show` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
+| `Crafting.tab`, `at` and `made`. `made` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
 
 Worked out when asked, never stored: armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
 
@@ -92,7 +92,9 @@ Three tabs: Equipment, Skills, Spells. LB and RB go between them. Each gives the
 
 One list from top to bottom: what is worn first, then what is carried, and a heart last, which is made of six core fragments. Beside it the piece lies on the anvil as it is and as it would be, with the effects and the materials. **Forge** can be pressed when there is enough of everything. What is missing says how much, and where it comes from.
 
-After the press the materials go into their moulds, the smith strikes once for each temper reached, and the hero turns once with it on. Any press skips to the end.
+While something is missing the button is dark, and what is missing is the brightest thing there. The piece looks at once as it would after the next temper, with a halo of the light it would give off, because temper 2 alone is hard to tell from 1.
+
+After the press the materials run into their moulds, the smith strikes once for each temper above the first, and the hero turns once with it on. Any press skips to the end, and until it is over no press buys anything.
 
 | Reaching | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- |
@@ -100,14 +102,16 @@ After the press the materials go into their moulds, the smith strikes once for e
 
 ## Materials
 
+A sword is compared with another kind of sword by what each does swung without a pause, because one blow of a slow weapon proves nothing. Another kind of gun is only said to be different.
+
 **Ore** for armour and swords. **Scrap** for guns, and later for skills and spells. **Core fragments** and **hearts** are the rare ones. Every number is in one table, `ECONOMY`, in `src/profile/economy.ts`. What fights leave is part of the simulation and stays in `PAYS`.
 
-| | Starting point |
+| | |
 | --- | --- |
 | Reaching 2, 3, 4, 5 | As now: 10, 40, 60 and a core, 150 and 3 cores and a heart. In ore or scrap, by what it is made of |
 | Dismantling something as made | 10 of what it is made of. That is what a copy was worth |
 | Dismantling something tempered | The same, and half of what its tempers cost, rounded down |
-| A camp | The ore it gives now, and about a third as much scrap |
+| A camp | The ore it gave before, and `PAYS.scrap` scrap |
 
 `pnpm climb` has to give what it gives now for a careful bot: Leather whole by dive 2, all of it at 3 by dive 4, Hound whole by dive 7.
 

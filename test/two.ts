@@ -2,7 +2,8 @@ import { makeBot } from '../src/sim/bot.ts'
 import { begin, type Dive, enter, onward } from '../src/sim/dive.ts'
 import { placeOf } from '../src/sim/dive.ts'
 import type { DiveId } from '../src/sim/places.ts'
-import { type Input, join, type Run, type RunEvent } from '../src/sim/run.ts'
+import { dist } from '../src/sim/math.ts'
+import { type Input, join, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { defaultTune, together, type Tune } from '../src/sim/tune.ts'
 import { type Me, Session } from '../src/net/session.ts'
 import { readSay, type Say, type Seat, sent } from '../src/net/wire.ts'
@@ -113,3 +114,18 @@ export function two(line: Line, { seed = 5, tune = TUNE, foreign = false, skill 
 }
 import { makePartner } from '../src/sim/partner.ts'
 export const playerOf = (seat: Seat, seed: number, skill = 0.8): Player => makePartner(seed + 9, () => skill, seat, seat ? 0 : 1)
+
+export const still: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 9 }, attack: false, shoot: false, dash: false }
+/**
+ * Everyone stops, and the last of what is on its way arrives. Then it says what each page made of one and the same moment. The friend is ahead, so
+ * that moment comes later for the leader. What the two show at one instant is no measure: an enemy can shove a hero half a metre in between.
+ */
+export function settle({ a, b, world }: ReturnType<typeof two>) {
+  a.play = b.play = () => still
+  world.run(2)
+  const now = ({ heroes, kills, foes, time }: Run) => ({ time, places: heroes.map(({ x, z }) => ({ x, z })), said: { kills, foes: foes.slice(0, 50).map((f) => f.id) } })
+  const friend = now(b.net.run!)
+  world.run(1, () => a.net.run!.time > friend.time - STEP / 2)
+  const leader = now(a.net.run!)
+  return { leader: leader.said, friend: friend.said, apart: Math.max(...leader.places.map((p, i) => dist(p, friend.places[i]))) }
+}

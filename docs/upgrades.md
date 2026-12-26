@@ -65,7 +65,7 @@ With other arms, all in Hound at 3 with a careful bot, `pnpm pace boss 32 works 
 
 A spell costs a bot about half its wins, and its level hardly matters. Gyre at 1 and 2 does no harm, so those fights are the sword's alone. Bots cast whenever they can and know nothing of what a spell is for, so this is the least a spell is worth, not the most.
 
-`readyFor` in `src/profile/ready.ts` puts that into words: how many of its blows fell you, and what to do next. The gate at the camp, the bag and a sign before the boss's hall all say it, and all ask that one function. Whoever is not ready can still go in. Beside the sign, and in the pause menu, is **Go home**, which ends the dive with everything found on it. Without that, a dive that is only for gathering would have no end but a fall.
+`readyFor` in `src/profile/ready.ts` puts that into words: how many of its blows fell you, and what to do next. The gate at the camp, the inventory, the smith and a sign before the boss's hall all say it, and all ask that one function. Whoever is not ready can still go in. Beside the sign, and in the pause menu, is **Go home**, which ends the dive with everything found on it. Without that, a dive that is only for gathering would have no end but a fall.
 
 ### State
 

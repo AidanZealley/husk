@@ -41,7 +41,7 @@ Later, people rescued on delves can join the camp.
 ## Never a chore
 
 - The end screen has "Go again", which skips the camp.
-- The bag opens anywhere.
+- The inventory opens anywhere, and dismantles anywhere.
 - Everything is a few steps from where you wake.
 
 ## State
@@ -50,13 +50,13 @@ Problem class: a hub between runs, with a shop. Patterns: the camp is **one more
 
 | State | Only writer | Readers |
 | --- | --- | --- |
-| `profile.dive`: the dive in progress, or null. **Null means home**, so there is no flag for being in camp | `apply(profile, event)` | The title, the camp, whether the smith and the trader will deal |
-| `profile.ore`, `profile.cores` | `apply` | Smith, trader, bag, the words in the corner |
+| `profile.now`: `away`, `camp`, or the `dive` in progress | `apply(profile, event)` | The title, the camp, whether the smith and the trader will deal |
+| `profile.ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader, the inventory, the words in the corner |
 | `profile.owned`, the temper of everything kept | `apply` | As before |
 | `profile.stall`: `seed`, of the last dive that brought back any ore or cores, which every beaten camp gives, and `taken`, which of that seed's offers are gone. One value, so a new seed can't come with old marks | `apply`: `end` and `begin` close the dive before them and set it, `buy` adds to `taken` | `offersOf` |
 | Where the hero walks: a run of the area `CAMP`, with no groups and one exit | `step` | Renderer, signs, prompt |
 | Which screen is open: `mode` in the page, now with `trade` | `setMode` in `main.ts` | Everything drawn or stepped |
-| What is being looked at in a screen | That screen (`Bag`, `Trade`) | The hero shown beside it, who tries it on |
+| What is being looked at in a screen | That screen (`Inventory`, `Crafting`, `Trade`) | The hero shown beside it, who tries it on |
 
 Worked out when asked, never stored: the three offers (`offersOf(profile)`, from the seed), whether something can be paid for, which copies are spare, what a temper would change, who the hero stands beside, and whether this run is the camp (`run.area`).
 
@@ -72,7 +72,7 @@ Must always hold:
 
 ## In what order
 
-1. Ore and cores, with tempering behind a button in the bag for now.
-2. A Crypt camp: gate, smith, trader. The smith opens the bag on something that can be tempered. The button there works from the title and the end screens too, whenever no dive is in progress.
+1. Ore and cores, with tempering behind a button.
+2. A Crypt camp: gate, smith, trader. The smith opens a screen of their own: [forge.md](forge.md).
 3. Its scenery and people, if it is a nice place to come back to.
 4. The second region and its larger meeting place.

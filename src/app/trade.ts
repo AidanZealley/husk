@@ -1,10 +1,10 @@
 import { TEMPER } from '../render/temper'
 import { MATERIALS, say } from '../profile/economy'
-import { isArm, kindOf, nameOf } from '../profile/items'
+import { isArm } from '../profile/items'
 import { canPay, type Profile, type ProfileEvent, type Thing, thingOf } from '../profile/profile'
 import { type Offer, offersOf } from '../profile/trade'
 import { $, el } from './page'
-import { icon, purse } from './things'
+import { aside, icon, plainly, purse } from './things'
 
 /**
  * The trader: what is for sale. It holds only what has just been bought. What is for sale lives in the profile, and every press sends the
@@ -46,7 +46,7 @@ export class Trade {
       // The newest thing there is.
       this.bought = thingOf(this.profile, before.made)!
       const { temper } = this.bought
-      const words = el('p', { className: 'forged' }, el('strong', { textContent: temper > 1 ? `Temper ${temper}` : 'New' }), el('span', { textContent: `${nameOf(gives.item)}, ${kindOf(gives.item).toLowerCase()}` }))
+      const words = el('p', { className: 'forged' }, el('strong', { textContent: temper > 1 ? `Temper ${temper}` : 'New' }), el('span', { textContent: `${plainly(gives.item)}, ${aside(gives.item)}` }))
       $('#trade .hole').replaceChildren(words)
       words.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'none' }], { duration: 3400, easing: 'ease-out' }).onfinish = () => words.remove()
       this.cheer()
@@ -63,7 +63,7 @@ export class Trade {
     const { bought } = this
     const worn = bought && !p.carried.some((t) => t.id === bought.id)
     $('#trade .side').replaceChildren(
-      ...(bought ? [el('section', { className: 'offer bought' }, icon(bought.kind), el('div', {}, el('h2', { textContent: nameOf(bought.kind) }), el('p', { textContent: `${kindOf(bought.kind)}, temper ${bought.temper}. It is yours.` })),
+      ...(bought ? [el('section', { className: 'offer bought' }, icon(bought.kind), el('div', {}, el('h2', { textContent: plainly(bought.kind) }), el('p', { textContent: `${aside(bought.kind)}, temper ${bought.temper}. It is yours.` })),
         this.button('wear', worn ? (isArm(bought.kind) ? 'In hand' : 'Worn') : isArm(bought.kind) ? 'Take in hand' : 'Wear it', !worn, () => { this.profile = this.send({ type: 'equip', id: bought.id }); this.paint(); $('#trade .leave').focus() }))] : []),
       el('h2', { textContent: 'For sale' }),
       ...offers.map((o) => this.offer(o)),
@@ -82,7 +82,7 @@ export class Trade {
   private offer(o: Offer) {
     const { gives, cost } = o
     const p = this.profile
-    const [face, name, text] = gives.kind === 'piece' ? [icon(gives.item), nameOf(gives.item), `${kindOf(gives.item)}. You don't have it yet. The hero is trying it on.`]
+    const [face, name, text] = gives.kind === 'piece' ? [icon(gives.item), plainly(gives.item), `${aside(gives.item)}. You don't have it yet. The hero is trying it on.`]
       : gives.kind === 'sealed' ? [el('i', { className: 'icon sealed', textContent: '?' }), 'Sealed find', `${gives.holds}, ${TEMPER[gives.temper].name.toLowerCase()} to temper ${gives.temper}. Which one, you see once it is yours.`]
       : [icon(MATERIALS.find((m) => m in gives.stuff)!), say(gives.stuff), 'One material for the other.']
     const short = MATERIALS.filter((m) => p[m] < (cost[m] ?? 0)).map((m) => say({ [m]: cost[m]! - p[m] }))

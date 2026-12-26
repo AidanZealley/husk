@@ -27,3 +27,5 @@ export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p
 export const pips = (level: number) => el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b')))
 /** A name that says what it is, where there is no room for two. */
 export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
+/** The other thing there is to say about it, in small beside that: what an armour's piece is called, or how a weapon fights. */
+export const aside = (item: Item) => (isArm(item) ? kindOf(item) : nameOf(item))

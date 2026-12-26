@@ -4,7 +4,7 @@ import { isOver, type Run, secondsLeft, stands } from '../sim/run'
 import type { Tune } from '../sim/tune'
 import { $, el } from './page'
 
-/** How near the edge of the window a mark may come, in pixels. The corners at the top hold words and the bag. */
+/** How near the edge of the window a mark may come, in pixels. The corners at the top hold words and the inventory's button. */
 const EDGE = { x: 84, top: 100, bottom: 70 }
 /** How far over their feet a mark is, as a share of the window's height, for someone standing and for someone on the floor. */
 const [STANDING, LYING] = [0.185, 0.11]

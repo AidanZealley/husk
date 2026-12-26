@@ -34,7 +34,8 @@ test('a change of sword or gun says how many blows an ordinary enemy takes, and 
   assert.ok(said.some((t) => /^\+ A husk falls to (one blow|\d blows), not \d\.$/.test(t)), said.join())
   for (const t of said) assert.match(t, /falls to|damage/)
   const heavy = texts(newProfile(), trying(newProfile(), { kind: 'weapon/houndstooth', temper: 1 }))
-  assert.match(heavy.at(-1)!, /^ {2}It fights as a heavy sword/)
+  assert.match(heavy[0], /^ {2}It fights as a heavy sword/)
+  assert.ok(heavy.every((t) => !/Each blow/.test(t)) && heavy.some((t) => /^\+ Swung without a pause/.test(t)), 'one blow of a slow weapon is no measure')
   assert.match(texts(newProfile(), trying(newProfile(), { kind: 'gun/old', temper: 5 }))[0], /shot/)
   const works: Profile = { ...newProfile(), open: ['crypt', 'works'] }
   assert.match(texts(works, trying(works, { kind: 'weapon/worn', temper: 5 }))[0], /A briarling falls to/)

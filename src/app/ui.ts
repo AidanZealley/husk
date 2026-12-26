@@ -12,8 +12,8 @@ import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
 import { costOf } from '../sim/weapons'
-import { type Material, say, wordFor } from '../profile/economy'
-import { type Item, kindOf, nameOf } from '../profile/items'
+import { type Material, wordFor } from '../profile/economy'
+import type { Item } from '../profile/items'
 import type { Find, Thing } from '../profile/profile'
 import { type SignatureId, SIGNATURES } from '../sim/weapons'
 import { NEWS } from './news'
@@ -221,20 +221,9 @@ export class UI {
     $('#keeping').textContent = keeping
   }
 
-  /** One line for something just picked up. It goes by itself, and only the last few stay. */
-  found(got: Find | Stuff) {
-    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.item, plainly(got.item), tempered(got)]
-    const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
-    const list = $('#pickups')
-    list.append(line)
-    while (list.childElementCount > 4) list.firstElementChild!.remove()
-    line.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: 3400, easing: 'ease-out' }).onfinish = () => line.remove()
-  }
-
-  /** What a dungeon was fought for, large and in the middle. */
-  won(got: Find | Stuff) {
-    if ('n' in got) this.card(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
-    else this.card(icon(got.item), el('strong', { textContent: nameOf(got.item) }), el('span', { textContent: [kindOf(got.item), tempered(got).toLowerCase()].filter(Boolean).join(', ') }))
+  /** What a dungeon was fought for is held up in the world. This only says its name, large, and its temper, because it may be better than one that is owned. */
+  won(name: string, temper = 1) {
+    this.card(el('strong', { textContent: name }), ...(temper > 1 ? [el('span', { textContent: `Temper ${temper}` })] : []))
   }
 
   /** A new region, said as large as what a dungeon was fought for. */

@@ -11,7 +11,7 @@ Problem class: a fixed-step simulation shared by two machines that cannot trust 
 - One page **leads**. It calls `step` and never waits for the other. Its run is the truth.
 - The other **follows**. It calls the same `step`, a little ahead of the leader, so that its inputs arrive just before the leader needs them. Twelve times a second it is sent the whole truth. It plays its own inputs since then again on top of that, over a few frames if there is much of it, and puts the result in place of its guess.
 - A wrong guess, a browser that rounds `Math.sin` differently, a lost message and coming back after a minute away are all put right by the same thing: the next truth. There is no other repair, so there is nothing else to get wrong.
-- **A seat with nobody at it is played by the bot.** That is one rule for a friend who has not come yet, has dropped, has left, is loading, has paused, or has the bag open.
+- **A seat with nobody at it is played by the bot.** That is one rule for a friend who has not come yet, has dropped, has left, is loading, has paused, or has the inventory open.
 
 Each page sends one kind of message, which says everything that page owns. Nothing depends on an earlier message having arrived, so messages may be lost, late or out of order.
 
@@ -65,7 +65,7 @@ What must always hold:
 
 - **Both get everything that is found**, once each, whoever picks it up. There is nothing to argue over and dropping out costs nothing that was won. The message holds only the ids. Each page looks up what they are in its own copy of the dive, so nobody can be handed something that is not in it. Someone who joins half way gets what the dive has found so far.
 - **The sliders are the leader's.** So are the grade and the seed.
-- **Pausing, the bag, another tab.** The game goes on, and the bot plays the hero meanwhile. With nobody at either seat it stands still. A page out of sight still leads: a worker keeps its time, because browsers stop a hidden page's own.
+- **Pausing, the inventory, another tab.** The game goes on, and the bot plays the hero meanwhile. With nobody at either seat it stands still. A page out of sight still leads: a worker keeps its time, because browsers stop a hidden page's own.
 - **The way on.** Either player walking through an open door takes both, as now. So does holding to go down.
 - **The region is the leader's** too, even one the friend has not opened. What is found there is theirs all the same.
 - **After a dive** each is on their own. Each has their own camp, and whoever made the link starts the next one, which brings the friend along.
@@ -138,12 +138,12 @@ The table is from the same sessions run in Node. `pnpm online <folder> 150 slow`
 
 The MacBook itself has not been tried.
 
-**Still weak: a friend too slow to catch up within a frame.** The test of that name in `test/online.test.ts` plays 20 seconds with a friend whose every frame is over before it began. It passes with its seed, 71, and that is partly luck. Of the seeds 70 to 81, tried in December 2026, five of twelve fail:
+**Still weak, measured in December 2026.** Two things the tests hold are not true of every fight. Their seeds were in use before, and pass.
 
-- 73 and 76: the friend was 0.067 s behind the leader for a moment, where the test allows 0.05.
-- 70, 75 and 77: the two games went on well enough, but once everything had settled one of the heroes still stood 10 cm or more from where the leader had them.
+- *A friend too slow to catch up within a frame can fall behind for a moment.* The test of that name allows 0.05 s behind the leader. In 7 of 48 seeds (60 to 107) it was 0.05 to 0.083 s, once. Begin with 65, 67 and 73.
+- *Something can be shown twice.* A wrong guess shows a few kills, or a drop, that the truth then shows again: 12 of 180 runs before drops were things of their own, 16 of 180 since. Nothing is won or saved because of it.
 
-It was four of twelve before camps left scrap, so it is nothing new. Whoever takes this further can begin with those five seeds.
+The two pages do agree. Compared at the same moment of the run, a hero stood more than 10 cm from where the leader had them in 1 of 192 such meetings. Compared at the same instant on the wall it looks far worse, about one in five, because the friend is ahead and an enemy can shove a hero half a metre in between. The tests did that until this was found, so use `settle` in `test/two.ts`.
 
 ## Letting a friend in
 
