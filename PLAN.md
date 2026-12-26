@@ -6,6 +6,8 @@ Status: approved 2026-12-23. Started from a look-development prototype, which is
 
 You dive through ruins built around dead machine-gods, killing what still worships them and wearing what they leave behind. There are no classes: your gear is your build.
 
+What happened to the machines, and what that means for places, creatures and gear, is in [docs/story.md](docs/story.md). Where the two disagree, that one is newer.
+
 - **Combat:** Hades' dodge and readable attacks, Diablo's crowds and impact. Relaxed to fair difficulty. Move, attack combo, a gun or a spell on right click, dash, two skills.
 - **Mix of enemies:** weak swarms to carve through, plus a few dangerous ones worth dodging.
 - **Floor:** 3 to 5 minutes, generated. A boss every few floors. A 10-minute session always makes progress.
