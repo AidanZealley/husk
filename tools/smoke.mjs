@@ -738,7 +738,7 @@ async function lord(address, { kind, name, breaks, stages }) {
   ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.goto(`${url}${address}=2`)
   await page.waitForFunction('window.husk?.save()')
-  await page.click('[data-dive=delve]')
+  await go(page, '[data-dive=delve]')
   await page.waitForFunction((kind) => husk.run().foes.some((f) => f.kind === kind), kind)
   const first = await get(() => {
     const [h] = husk.run().heroes, f = husk.run().foes[0]
