@@ -9,6 +9,7 @@ import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { NO_GEAR } from '../src/sim/strength.ts'
 import { GUNS, WEAPONS } from '../src/sim/weapons.ts'
+import { levelled } from './wearing.mjs'
 
 const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]
 if (isMainThread) {
@@ -37,7 +38,7 @@ if (isMainThread) {
   const out = []
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
-      const run = newRun(arena, 100 + i, tune, { weapon, gun: of, signature, spell: spell ? { id: spell, level: Number(at) } : null })
+      const run = newRun(arena, 100 + i, tune, { weapon, gun: of, signature: levelled(signature), spell: spell ? { id: spell, level: Number(at) } : null })
       const bot = makeBot(100 + i, skill, { spends })
       let hurt = 0
       let early = 0

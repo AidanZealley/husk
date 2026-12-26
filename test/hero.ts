@@ -45,7 +45,7 @@ export function play({ weapon = 'worn', gun = 'old', set = 'leather', heads = 6.
   const arms = { weapon, gun } as Parameters<typeof classesOf>[0]
   const hero = new HeroView(new THREE.Scene())
   hero.wear(outfit(set as Parameters<typeof outfit>[0]).look, arms, heads)
-  const run = newRun(OPEN, 3, TUNE, { ...classesOf(arms), ...(signature && { signature }) })
+  const run = newRun(OPEN, 3, TUNE, { ...classesOf(arms), ...(signature && { signature: { id: signature, level: 1 } }) })
   run.groups.forEach((g) => Object.assign(g, { t: 1e9 }))
   Object.assign(run.heroes[0], { x: 0, z: 0, facing: 0, hp: 1e6, safe: 0 })
   if (foe !== undefined) run.foes = [{ id: 900, group: 0, kind: 'husk', x: 0, z: foe, vx: 0, vz: 0, facing: Math.PI, hp: 1e6, full: 1e6, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } }]

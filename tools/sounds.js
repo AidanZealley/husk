@@ -180,10 +180,10 @@ export async function fight(canvas, film) {
     run.foes.push(f)
   }
   const many = (kind, n, r, d, more) => { for (let i = 0; i < n; i++) foe(kind, r + (i % 4) * 0.75 - 1.1, d + Math.floor(i / 4) * 0.8 + (i % 2) * 0.3, more) }
-  const swordpistol = { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }
+  const swordpistol = { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: null }
   const keep = { attack: false, shoot: false, equip: swordpistol, aim: [3, 0] }
   let hold = { ...keep }
-  const heavy = { weapon: 'heavy', gun: 'mortar', signature: 'upheaval', spell: null }
+  const heavy = { weapon: 'heavy', gun: 'mortar', signature: { id: 'upheaval', level: 1 }, spell: null }
   const beats = [
     [0, () => { hold = { ...keep, aim: [-3, 0.4] }; many('husk', 3, -2.2, 0.2, { wait: 9, hp: 5 }) }],
     // Quick cuts on a few, and the slam that ends them.
@@ -237,7 +237,7 @@ export async function fight(canvas, film) {
 /** A bot in the thick of it, for what a crowd costs and whether it stays clear. */
 export function crowd(seconds = 40, seed = 5, works = false, spell = null) {
   const tune = defaultTune()
-  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: 'upheaval', spell })
+  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: { id: 'upheaval', level: 1 }, spell })
   run.groups[0].wave = 11
   const bot = makeBot(seed, 1, { spends: spell ? 'spell' : 'both' })
   const script = []
@@ -467,6 +467,9 @@ function handled() {
     line('smith', 'cut-5', show(5, landsAt(1) + 0.03)),
     ...Object.entries({ leather: 'chest/leather', plate: 'chest/hound', blade: 'weapon/worn', gun: 'gun/old' }).map(([what, item]) => line('wear', what, three('don', item))),
     ...Object.entries({ leather: 'chest/leather', plate: 'chest/hound' }).map(([what, item]) => line('off', what, three('doff', item))),
+    line('learn', '1', [[0, { type: 'learn', level: 1 }]]),
+    line('learn', '3', [[0, { type: 'learn', level: 3 }]]),
+    line('use', 'skill', three('use')),
     line('apart', 'metal', three('apart', 'x').map(([t]) => [t, { type: 'apart', items: ['chest/hound'] }])),
     line('apart', 'gun', three('apart', 'x').map(([t]) => [t, { type: 'apart', items: ['gun/old'] }])),
     line('apart', 'many-metal', [[0, { type: 'apart', items: things(20, 'chest/hound') }]]),
@@ -523,7 +526,7 @@ export async function foundLevels() {
 function signed(id) {
   const weapon = id === 'upheaval' ? 'heavy' : 'sword'
   const tune = defaultTune()
-  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: id })
+  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: { id, level: 1 } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0 })
@@ -543,7 +546,7 @@ function signed(id) {
 /** The bar is full, then the press, and all that comes of it, played through the real `step` with nobody fighting back. */
 function spelled(spell, level) {
   const tune = defaultTune()
-  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
+  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: { id: spell, level } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0, dust: 1 })

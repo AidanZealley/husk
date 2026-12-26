@@ -6,6 +6,8 @@ import { classOf } from '../profile/words.ts'
 import { type Level, LEVELS } from '../render/gear/look.ts'
 import { type Dive, isDive, isNamed, type Way } from '../sim/dive.ts'
 import { FIRST_REGION, REGION_IDS } from '../sim/regions.ts'
+import { SKILL_LEVELS } from '../sim/skills.ts'
+import type { SignatureId } from '../sim/weapons.ts'
 
 /**
  * Keeps the profile in browser storage, and is the only thing that writes it there. A `Save` exists only in the tab that holds the
@@ -155,8 +157,10 @@ export function read(text: string): Profile | null {
     return null
   }
 }
+/** A profile as version 9 had it. Nobody learned anything: a heavy attack came with the sword. */
+type Untaught = Omit<Profile, 'known' | 'chosen' | 'trophies'>
 /** A profile as version 8 had it: there was one more material, which only the last temper took. */
-type Hearted = Profile & { hearts: number }
+type Hearted = Untaught & { hearts: number }
 /** A profile as versions 1 to 7 had it, give or take what each of them added. It had one temper for each kind, and a bag of what was not kept yet. */
 type Bagged = Omit<Hearted, 'worn' | 'carried' | 'made' | 'scrap' | 'now'> & {
   owned: Record<string, Level>; bag: readonly Find[]; shown: Record<Place, string>; gift: string | null; dive: { at: Dive; found: readonly (Find | Haul)[] } | null
@@ -175,6 +179,7 @@ const SINCE = [
   (p: Bagged) => ({ ...p, past: [] }),
   fromBag,
   fromHearts,
+  fromUntaught,
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
@@ -217,9 +222,15 @@ function fromBag({ owned, bag, shown, gift: _, dive, ...rest }: Bagged): Hearted
  * Version 8 had hearts. Core fragments took their place, six for each, which is what one was made of. One that was found on a dive counts as the prize that is there now, or
  * whoever carries that dive on could take it again.
  */
-function fromHearts({ hearts, ...p }: Hearted): Profile {
+function fromHearts({ hearts, ...p }: Hearted): Untaught {
   const found = (all: Found): Found => all.map((f) => ((f.item as string) === 'hearts' ? { id: f.id.replace(':hearts-', ':prize-'), item: 'cores', n: 6 * (f as Haul).n } : f))
   return { ...p, cores: p.cores + 6 * hearts, now: p.now.kind === 'dive' ? { ...p.now, found: found(p.now.found) } : p.now, past: p.past.map((d) => ({ ...d, found: found(d.found) })) }
+}
+/** Version 9 had no teacher. Every heavy attack there was could be used by anyone, so they are all known, and the one that came with the sword in hand is in use. */
+function fromUntaught(p: Untaught): Profile {
+  const came: Partial<Record<string, SignatureId>> = { 'weapon/hookfang': 'undertow', 'weapon/oathbreaker': 'wings' }
+  const known = Object.fromEntries((['line', 'undertow', 'wings', 'upheaval'] satisfies SignatureId[]).map((id) => [id, 1]))
+  return { ...p, trophies: 2, known, chosen: { sword: came[p.worn.weapon.kind] ?? 'line', heavy: 'upheaval', spell: null } }
 }
 const isText = (s: unknown) => typeof s === 'string'
 const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
@@ -233,8 +244,10 @@ const areThings = ({ worn, carried, made }: Profile) => {
 }
 const isWhereabouts = (now: Profile['now']) => ['away', 'camp', 'dive'].includes(now.kind)
 const isRegion = (id: unknown) => (REGION_IDS as readonly unknown[]).includes(id)
+/** Which of them this build has does not matter, only that they could be skills. */
+const areSkills = ({ known, chosen: { sword, heavy, spell } }: Profile) => Object.values(known).every((level) => SKILL_LEVELS.includes(level)) && [sword, heavy, spell ?? ''].every(isText)
 const sound = (p: Profile) =>
-  areThings(p) && MATERIALS.every((m) => isCount(p[m])) && isWhereabouts(p.now) &&
+  areThings(p) && areSkills(p) && MATERIALS.every((m) => isCount(p[m])) && isWhereabouts(p.now) &&
   Array.isArray(p.past) && p.past.every((d) => Number.isSafeInteger(d.seed) && areFound(d.found)) &&
   Array.isArray(p.open) && p.open.every(isRegion) && p.open.includes(FIRST_REGION) &&
   isRegion(p.stall.region) && Number.isSafeInteger(p.stall.seed) && Array.isArray(p.stall.taken) && p.stall.taken.every(isCount)

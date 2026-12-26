@@ -1,8 +1,9 @@
 import '@fontsource/jersey-10/latin.css'
 import { isMaterial, type Material, MATERIALS, say } from '../profile/economy'
 import { isItem, piecesOf, plainly } from '../profile/items'
-import { diveOf, equipped, everything, type Find, type Found, having, isHaul, newProfile, type Profile, type ProfileEvent, type Thing, trying, unseen, worthForging } from '../profile/profile'
+import { diveOf, equipped, everything, type Find, type Found, having, isHaul, lent, loadoutOf, newProfile, type Profile, type ProfileEvent, taught, type Thing, trying, unseen, worthForging } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
+import { worthLearning } from '../profile/skills'
 import { FACING } from '../render/bench'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
@@ -19,6 +20,7 @@ import { areasOf, type DiveId } from '../sim/places'
 import { FIRST_REGION, REGION_IDS, type RegionId, REGIONS } from '../sim/regions'
 import { carry, type Hero, type Input, isOver, join, newRun, type Placed, type Run, type RunEvent, STEP } from '../sim/run'
 import { asleep } from '../sim/horde'
+import { kindOf as swordFor, SKILL_LEVELS, SKILLS, skillOf } from '../sim/skills'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import type { Loadout } from '../sim/weapons'
@@ -42,6 +44,7 @@ import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
 import { purse } from './things'
 import { Inventory } from './inventory'
+import { Teaching, type Trial } from './teaching'
 import { Trade } from './trade'
 import { type Mode, UI } from './ui'
 
@@ -109,23 +112,30 @@ const rules = () => {
 const paired = () => run.heroes.length > 1
 
 /** The screen that shows the hero off, if one is open. */
-const showing = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'trade' ? trade : null)
+const showing = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'teaching' ? teaching : mode === 'trade' ? trade : null)
 /** The one of those that is worked by counting through its own lists, with a button for each thing it does. */
-const worked = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : null)
+const worked = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'teaching' ? teaching : null)
 /** What tools have put on the hero, over what the profile shows. */
-let costume: { look?: Look; arms?: Arms } = {}
+let costume: { look?: Look; arms?: Arms; equip?: Partial<Loadout> } = {}
+/** What the teacher has lent the hero to try on the dummies. It is given back as soon as they go anywhere, change anything or talk to the teacher again. */
+let trial: Trial | null = null
 /** Asked for several times a frame, so it is only worked out again when something changed. */
 function dressing() {
-  let last: { by: [Profile, string, typeof costume]; gear: ReturnType<typeof equipped> } | null = null
-  return (p: Profile, on: Pick<Thing, 'kind' | 'temper'> | null = null) => {
-    const by = [p, on ? `${on.kind} ${on.temper}` : '', costume] as const
-    if (!last || by.some((v, i) => v !== last!.by[i])) last = { by: [...by], gear: { ...equipped(on ? trying(p, on) : p), ...costume } }
+  type Gear = ReturnType<typeof equipped> & { equip: Loadout }
+  let last: { by: readonly unknown[]; gear: Gear } | null = null
+  return (own: Profile, on: Pick<Thing, 'kind' | 'temper'> | null = null, of: Trial | null = null) => {
+    const by = [own, on ? `${on.kind} ${on.temper}` : '', of, costume]
+    if (!last || by.some((v, i) => v !== last!.by[i])) {
+      const p = of ? lent(own, of.id, of.level) : on ? trying(own, on) : own
+      const { equip, ...looks } = costume
+      last = { by, gear: { ...equipped(p), ...looks, equip: { ...loadoutOf(p), ...(looks.arms && classesOf(looks.arms)), ...equip } } }
+    }
     return last.gear
   }
 }
 const [worn, tried] = [dressing(), dressing()]
 /** How the hero looks and fights right now. With a friend the run goes on under an open screen, so what is only tried on there is never in this. */
-const gear = () => worn(profile())
+const gear = () => worn(profile(), null, trial)
 /** Everything that happens to the profile goes through here, so that what is said about it always follows. */
 function record(e: ProfileEvent) {
   save?.apply(e)
@@ -136,27 +146,25 @@ function record(e: ProfileEvent) {
 function act(e: ProfileEvent) {
   const before = profile()
   const after = record(e)
+  if (after !== before) trial = null
   const said = handled(e, before, after)
   if (said) chime(said)
+  if (said?.type === 'learn') glitter()
   return after
 }
 function offer() {
   const dive = diveOf(profile())
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
   const keeping = !save ? '' : practice ? `Practising in ${entry(practice).name}. Nothing is saved.` : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
-  ui.offer(!!save, carry, unseen(profile()).length, keeping, purse(profile()), worthForging(profile())[0])
+  ui.offer(!!save, carry, unseen(profile()).length, keeping, purse(profile()), worthForging(profile())[0], worthLearning(profile())[0])
 }
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
   if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
-/** What the player fights with, and the signature and the spell being tried, if there are any. */
-const loadout = (): Loadout => ({
-  ...classesOf(gear().arms),
-  ...(settings.signature !== 'own' && { signature: settings.signature }),
-  ...(settings.spell !== 'none' && { spell: { id: settings.spell, level: settings.spellLevel } }),
-})
+/** What the player fights with. */
+const loadout = () => gear().equip
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
@@ -268,9 +276,12 @@ function talk() {
   const who = mode === 'playing' ? beside(run.area, me()) : undefined
   if (!who || !save) return
   under = mode
-  const screen = who.id === 'smith' ? 'crafting' : 'trade'
+  const tried = trial?.id
+  trial = null
+  const screen = ({ smith: 'crafting', trader: 'trade', teacher: 'teaching' } as const)[who.id]
   setMode(screen)
-  ;({ crafting, trade })[screen].open(profile())
+  if (screen === 'teaching') teaching.open(profile(), tried)
+  else ({ crafting, trade })[screen].open(profile())
 }
 /** Back to where a dive was left, after the page was closed. */
 function carryOn() {
@@ -286,6 +297,7 @@ function carryOn() {
 function play(next: Run, of: Dive | null) {
   run = next
   dive = of
+  trial = null
   controls.release()
   openWorld(run.area.world, run.heroes.length)
   sound.enter(acousticsOf(run.area))
@@ -304,6 +316,10 @@ function chime(what: Handled | { type: 'drop'; prize: true }) {
 /** Something was bought: light, sparks, and the bell of a dungeon's prize. */
 function bought() {
   chime({ type: 'drop', prize: true })
+  glitter()
+}
+/** Light and sparks round the hero on show. */
+function glitter() {
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: seat(), x: portrait.spot.x, z: portrait.spot.z }])
 }
 /** The smith at work. The light of the last temper comes out of a dark, and is the biggest thing that happens in these screens. */
@@ -457,6 +473,7 @@ const ui: UI = new UI(settings, {
 })
 const inventory = new Inventory(act, () => settings.tune, chime)
 const crafting = new Crafting(act, () => settings.tune, hammer)
+const teaching = new Teaching(act, chime, (lending) => { closeScreen(); trial = lending })
 const trade = new Trade(act, bought)
 controls.holds($('#pit button'))
 controls.does($('#heavy'), 'heavy')
@@ -480,7 +497,9 @@ const lair = REGION_IDS.find((id) => query.get('region') === id) ?? FIRST_REGION
 const halfway = query.get('boss') === '2'
 /** One suit by itself, with the first sword and pistol, from `?practice=thorn`. */
 const practice = KNIGHTS.find((id) => query.get('practice') === id)
-const apart = practice ? having(piecesOf(practice), 1) : showroom ? everything(showroom) : bossFirst ? { ...madeFor(lair), open: REGION_IDS.slice(0, REGION_IDS.indexOf(lair) + 1) } : null
+/** Every skill at one level, from `?boss&skills=2`. Whoever starts before a boss knows them all, or it could not be met with each. */
+const schooled = SKILL_LEVELS.find((level) => query.get('skills') === String(level))
+const apart = practice ? having(piecesOf(practice), 1) : showroom ? (schooled ? taught(everything(showroom), schooled) : everything(showroom)) : bossFirst ? { ...taught(madeFor(lair), schooled ?? 1), open: REGION_IDS.slice(0, REGION_IDS.indexOf(lair) + 1) } : null
 const locked = setTimeout(() => ui.busy('Husk is open in another tab. Close it to play here.'), 600)
 /** The dive in the save, before it is known whether it can go on. */
 let left: Route | null = null
@@ -539,7 +558,7 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', crafting: '#crafting', trade: '#trade', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', crafting: '#crafting', teaching: '#teaching', trade: '#trade', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
   const panel = PANELS[mode]
@@ -582,7 +601,7 @@ function beat(now: number) {
   advance(steps)
   if (!drawn) return
   draw(dt)
-  ui.hud(run, me(), rules())
+  ui.hud(run, me(), rules(), trial)
   log.add(ms, performance.now() - began)
 }
 // A new size clears the picture.
@@ -609,7 +628,7 @@ function draw(dt: number) {
     const alone = portrait.run(run, { x: top.x - 1, z: top.z + 3.8 }, arms, 0, seat())
     stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.piece(top, hole, crafting.near, dt) : portrait.view(hole, true) })
   } else if (hole && mode === 'inventory') {
-    const { place } = inventory
+    const place = inventory.near
     const alone = portrait.run(run, me(), arms, 0, seat())
     stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, view: portrait.show(place ?? 'whole', hole, place ? stage.spots(place) : [], dt) })
   } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole) }) }
@@ -765,4 +784,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(goHome), talk, advance, arithmetic } })
+Object.assign(window, { husk: { skills: SKILLS.flatMap((id) => skillOf(id).levels.map((_, i) => ({ id, level: i + 1, for: swordFor(id) }))), ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(goHome), talk, advance, arithmetic } })

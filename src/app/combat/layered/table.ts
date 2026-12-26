@@ -81,6 +81,7 @@ type Body = Exclude<keyof typeof MATERIALS, 'stone' | 'shank' | 'heart'>
 
 /** What each enemy is made of, and the only place that says so. */
 export const MADE_OF: Record<FoeKind, Body> = {
+  dummy: 'flesh',
   husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron', stag: 'grown',
   briarling: 'thorn', doe: 'thorn', wasp: 'copper', owl: 'copper', toad: 'copper', tortoise: 'copper', hound: 'beast', boar: 'beast', bear: 'beast',
 }
@@ -196,8 +197,8 @@ const ENOUGH = [1, 1.189, 1.498, 2]
 const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
 
 /** What something to wear, to hold or to pick up is made of. */
-export type Matter = 'leather' | 'metal' | 'gun' | 'ore' | 'scrap' | 'core'
-const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core' }
+export type Matter = 'leather' | 'metal' | 'gun' | 'ore' | 'scrap' | 'core' | 'horn'
+const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core', trophies: 'horn' }
 export const matterOf = (item: string): Matter => STUFF[item] ?? (placeOf(item) === 'gun' ? 'gun' : placeOf(item) === 'cloak' || idOf(item) === 'leather' ? 'leather' : 'metal')
 
 /**
@@ -210,6 +211,8 @@ const FINDS: Record<Matter, { sort: 'plain' | 'gear' | 'rare'; falls: Mix; take:
   gun: { sort: 'gear', falls: { gain: 0.26, rank: 1 }, take: { gain: 0.42, rank: 2, held: true, tuned: true, rests: 0.25 } },
   ore: { sort: 'plain', falls: { gain: 0.18, rank: 0 }, take: { gain: 0.2, rank: 1, held: true, tuned: true, rests: 0.25 } },
   scrap: { sort: 'plain', falls: { gain: 0.18, rank: 0 }, take: { gain: 0.2, rank: 1, held: true, tuned: true, rests: 0.25 } },
+  // It comes along with cores, and must not cut them off.
+  horn: { sort: 'gear', falls: { gain: 0.24, rank: 2 }, take: { gain: 0.36, rank: 2, held: true, tuned: true, rests: 0.25 } },
   core: { sort: 'rare', falls: { gain: 0.26, rank: 2 }, take: { gain: 0.42, rank: 3, held: true, tuned: true, rests: 0.25 } },
 }
 
@@ -230,6 +233,8 @@ const SCREENS: Record<string, Mix> = {
   // A whole heap of them is one sound of its own.
   'heap-metal': { gain: 0.42, rank: 2, lane: 'air', held: true },
   'heap-gun': { gain: 0.42, rank: 2, lane: 'air', held: true },
+  // Something was learned, and then what it is good for.
+  learn: { gain: 0.5, rank: 3, held: true, tuned: true },
   // The show at the smith is one voice, so the next blow lets go of the one before, and what ends it lets go of everything.
   pour: { gain: 0.2, rank: 2, held: true },
   blow: { gain: 0.5, rank: 3, held: true },
@@ -500,6 +505,10 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       const some = (of: string, n: number): Note[] => (n ? [{ id: `${n > 1 ? 'heap' : 'apart'}-${of}`, loud: Math.min(1.25, 0.9 + n * 0.02), voice: `apart ${of}` }] : [])
       return [...some('metal', e.items.length - guns), ...some('gun', guns)]
     }
+    // As once there is dust enough for it.
+    case 'use': return [{ id: 'enough', voice: 'teacher' }]
+    // A note higher for each level.
+    case 'learn': return [{ id: 'learn', pitch: [1, 1.189, 1.335][e.level - 1], voice: 'teacher' }]
     // Each blow is a little higher, because the iron gets denser.
     case 'blow': return [{ id: 'blow', pitch: 1 + 0.04 * e.n, voice: 'smith' }]
     // Whoever did not wait for the last temper hears what it was all leading to.

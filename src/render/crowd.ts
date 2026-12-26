@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { FOES, isBoss, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
+import { isBoss, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
-import type { Blow, BossKind, CommonKind, Foe, Run } from '../sim/run'
+import type { Blow, BossKind, BodyKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
 import { Growth } from './foes/works/growth'
@@ -52,7 +52,7 @@ type Wreck = {
   heat: number
 }
 /** Everything left of one killed enemy. */
-type Corpse = { kind: CommonKind; wrecks: Wreck[]; held: number }
+type Corpse = { kind: BodyKind; wrecks: Wreck[]; held: number }
 /** `held` is what is left of the hit pause it died in. */
 type Dying = { held: number; body: Body; blow: Blow; dx: number; dz: number; t: number }
 
@@ -70,8 +70,8 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Draws every enemy, living and dead, with one draw call for each kind and one for each shape of warning. */
 export class Crowd {
-  private models: Record<CommonKind, Model>
-  private puppets: Record<CommonKind, Puppets>
+  private models: Record<BodyKind, Model>
+  private puppets: Record<BodyKind, Puppets>
   /** The run all bodies below belong to. Another run may use the same ids for other enemies. */
   private run: Run | null = null
   private bodies = new Map<number, Body>()
@@ -89,7 +89,7 @@ export class Crowd {
   /** Whether those who protect others here do it with roots. */
   private readonly caged: boolean
 
-  constructor(scene: THREE.Scene, look: World['foe'], private readonly kinds: CommonKind[], private tell: (m: CrowdMoment) => void, heroes = 1) {
+  constructor(scene: THREE.Scene, look: World['foe'], private readonly kinds: BodyKind[], private tell: (m: CrowdMoment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
     const own = new THREE.Color(look.color)
     const shared = glsl(own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)))
@@ -122,8 +122,8 @@ export class Crowd {
       return m
     })
     this.models = buildModels(look, kinds)
-    this.puppets = Object.fromEntries(kinds.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), (DESIGNS[k].painted ? painted : plain)!, ROOM * heroes).addTo(scene)])) as Record<CommonKind, Puppets>
-    this.caged = kinds.some((k) => FOES[k].tether > 0 && DESIGNS[k].grows === 'roots')
+    this.puppets = Object.fromEntries(kinds.map((k) => [k, new Puppets(this.models[k].parts.map((p) => p.geometry), (DESIGNS[k].painted ? painted : plain)!, ROOM * heroes).addTo(scene)])) as Record<BodyKind, Puppets>
+    this.caged = kinds.some((k) => specOf({ kind: k }).tether > 0 && DESIGNS[k].grows === 'roots')
     this.growth = kinds.some((k) => DESIGNS[k].grows) ? new Growth(scene, painted!, heroes) : null
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
       const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), marked(decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), 'warning'), WARNINGS * heroes)
@@ -263,7 +263,7 @@ export class Crowd {
         if (spec.lanes.length > 1 && (kind === 'strike' || kind === 'recover')) this.growth!.lines(f, spec, kind === 'strike' ? t : spec.strike + t)
         continue
       }
-      const kind = f.kind as CommonKind
+      const kind = f.kind as BodyKind
       // A song is heard from off the screen.
       if (!near(f) && !f.holds?.length) continue
       alive.add(f.id)
@@ -283,7 +283,7 @@ export class Crowd {
     for (const f of run.foes) for (const id of f.holds ?? []) {
       const [from, to] = [this.bodies.get(f.id), this.bodies.get(id)]
       if (growsOf(f) !== 'roots') this.beam(from, to)
-      else if (from && to) this.growth!.tether(from, to, FOES[to.kind].size * to.grown, isGreat(run.foes.find((o) => o.id === id)!) ? to.shell.on : 0.7, time)
+      else if (from && to) this.growth!.tether(from, to, specOf({ kind: to.kind }).size * to.grown, isGreat(run.foes.find((o) => o.id === id)!) ? to.shell.on : 0.7, time)
     }
     for (const id of this.bodies.keys()) if (!alive.has(id)) this.bodies.delete(id)
 
@@ -426,7 +426,7 @@ export class Crowd {
   }
 
   /** Moves a wreck. Returns what it has become: itself, the parts it broke into, or nothing once it has burned away. */
-  private fly(kind: CommonKind, w: Wreck, dt: number): Wreck[] {
+  private fly(kind: BodyKind, w: Wreck, dt: number): Wreck[] {
     if (!dt) return [w]
     w.t += dt
     w.vel.y -= 21 * dt

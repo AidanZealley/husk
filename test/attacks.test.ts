@@ -14,11 +14,11 @@ const tune = defaultTune()
 const AT = { x: 0, z: 0 }
 const IDS = Object.keys(SIGNATURES) as SignatureId[]
 /** Each signature in the hands it was made for. */
-const heldBy = (id: SignatureId): WeaponId => (id === 'upheaval' ? 'heavy' : 'sword')
+const heldBy = (id: SignatureId): WeaponId => (SIGNATURES[id].for === 'heavy' ? 'heavy' : 'sword')
 const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim: { x: 0, z: 99 }, attack: false, shoot: false, dash: false, ...more })
 
-function alone(signature: SignatureId = 'line', area: Area = OPEN, weapon = heldBy(signature)): Run {
-  const run = newRun(area, 1, tune, { weapon, gun: 'pistol', spell: null, signature })
+function alone(id: SignatureId = 'line', area: Area = OPEN, weapon = heldBy(id)): Run {
+  const run = newRun(area, 1, tune, { weapon, gun: 'pistol', spell: null, signature: { id, level: 1 } })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   Object.assign(run.heroes[0], AT, { facing: 0 })
   return run

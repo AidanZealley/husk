@@ -9,7 +9,8 @@ import { hurtFoe } from '../src/sim/harm.ts'
 import { startBossAgain } from '../src/sim/horde.ts'
 import { dist, type Vec, wrap } from '../src/sim/math.ts'
 import { type AttackId, type Foe, type Input, type Run, STEP } from '../src/sim/run.ts'
-import { gyreAt, type SpellId, type SpellLevel, spellOf } from '../src/sim/spells.ts'
+import type { SkillLevel } from '../src/sim/skills.ts'
+import { gyreAt, type SpellId, spellOf } from '../src/sim/spells.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
@@ -113,7 +114,7 @@ test('a lost fight takes back whoever it called, and leaves it whole in its hill
 
 /** A spell of the first level cast at a spot from the middle of the stag, at the first step: how often each strikes something that is all alone, and a spot from which it only reaches a foreleg. */
 const ALONE: Record<SpellId, { hits: number; leg: readonly [number, number] }> = { lash: { hits: AGAIN, leg: [1.5, 3.2] }, gyre: { hits: 1, leg: [1.8, 5] }, cinder: { hits: 1, leg: [2.6, 5.4] } }
-function castAt(spell: SpellId, level: SpellLevel, [ahead, side]: readonly [number, number], action: Foe['action'], stage: 1 | 2) {
+function castAt(spell: SpellId, level: SkillLevel, [ahead, side]: readonly [number, number], action: Foe['action'], stage: 1 | 2) {
   const { run, f, h } = meet(6, 4, action, stage)
   Object.assign(h, { loadout: { ...h.loadout, spell: { id: spell, level } }, dust: 1 })
   const aim = by(f, ahead, side)
@@ -155,7 +156,7 @@ test('a floor that burns under the heart burns the heart', () => {
 })
 
 test('no whirl moves the stag or holds it, though it drags whoever is beside it', () => {
-  const spot = (level: SpellLevel | null, stage: 1 | 2, lasts = gyreAt(level ?? 1).lasts) => {
+  const spot = (level: SkillLevel | null, stage: 1 | 2, lasts = gyreAt(level ?? 1).lasts) => {
     const { run, f, h } = meet(8, 0, { kind: 'move', t: 0 }, stage)
     const p = by(f, 4, -3)
     run.foes.push({ ...f, ...p, id: 999, kind: 'husk', stage: undefined, hp: 99, full: 99, action: { kind: 'daze', t: 0, time: 1e9 } })

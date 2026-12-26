@@ -18,6 +18,7 @@ type Stuff = {
 const [ROCK, DARK, VEIN] = [dye('#8d7f78', 'stone'), dye('#5f5450', 'stone'), dye('#ffb03c', 'glow')]
 const [IRON, STEEL, LIGHT, CORE] = [dye('#4a4a5c', 'metal'), dye('#8a8aa2', 'metal'), dye('#57d9ff', 'glow'), dye('#2f9fd8', 'matte')]
 const [CAGE, PIPE, VIOLET, DEEP] = [dye('#54506a', 'metal'), dye('#a09cba', 'metal'), dye('#c77bff', 'ember'), dye('#54506a', 'matte')]
+const BONE = dye('#e9dcc0', 'matte')
 const [BOARD, GOLD, CHIP, COPPER, TIN, LAMP] = [dye('#128070', 'matte'), dye('#ffd873', 'metal'), dye('#191820', 'matte'), dye('#ea9c63', 'metal'), dye('#7d7c8e', 'metal'), dye('#25c8ee', 'matte')]
 const block = (at: THREE.Object3D, m: Dye, [w, h, d]: [number, number, number], [x, y, z]: [number, number, number], turn?: [number, number, number]) => part(at, facet(new THREE.BoxGeometry(w, h, d)), m, x, y, z, turn)
 const rod = (at: THREE.Object3D, m: Dye, from: [number, number, number], to: [number, number, number], r: number) => part(at, horn([from, from.map((v, i) => (v + to[i]) / 2) as [number, number, number], to], r, r, 5), m)
@@ -70,6 +71,15 @@ export const STUFF = {
       for (let i = 0; i < 4; i++) block(at, STEEL, [0.17, 1.5, 0.17], [Math.sin(i * 1.571) * 0.84, 0, Math.cos(i * 1.571) * 0.84])
     }],
     heap: [[0, 0, 0, 0, 1, 0.5]],
+  },
+  // The horn of something that wore a crown, cut off with the gold still on it.
+  trophies: {
+    bits: [(at) => {
+      part(at, horn([[-0.82, -0.62, 0], [-0.1, -0.86, 0], [0.62, -0.3, 0], [0.86, 0.5, 0], [0.5, 1.1, 0]], 0.4, 0.05, 7), BONE)
+      part(at, facet(new THREE.CylinderGeometry(0.47, 0.5, 0.34, 7)), GOLD, -0.72, -0.68, 0, [0, 0, 1.3])
+      part(at, facet(new THREE.CylinderGeometry(0.36, 0.38, 0.12, 7)), GOLD, 0.24, -0.7, 0, [0, 0, 2.05])
+    }],
+    heap: [[0, -0.05, -0.05, 0, 1.02, 0.35]],
   },
   scrap: { bits: scraps, heap: [[0, -0.1, -0.35, 0, 1.12, 0], [1, 0.62, 0.42, -0.35, 0.68, 0.4], [2, -0.62, 0.4, -0.2, 0.66, 0]] },
 } satisfies Record<string, Stuff>

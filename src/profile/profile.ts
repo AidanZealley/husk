@@ -1,11 +1,15 @@
-import { type Arms, FIRST_ARMS, type Hand } from '../render/arms/catalogue.ts'
+import { type Arms, classesOf, FIRST_ARMS, type Hand } from '../render/arms/catalogue.ts'
 import { entry, type KnightId, KNIGHTS } from '../render/gear/catalogue.ts'
 import { type Level, type Look, type Slot, SLOTS } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
 import { FIRST_REGION, opensAfter, type RegionId } from '../sim/regions.ts'
+import { isSpell, kindOf, type SkillId, type SkillKind, type SkillLevel, SKILLS, skillOf } from '../sim/skills.ts'
+import type { SpellId } from '../sim/spells.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
+import { KNOWN_FROM_THE_START, type Loadout, type SignatureId, swordKindOf } from '../sim/weapons.ts'
 import { type Cost, costOf, givesBack, isMaterial, type Material, MATERIALS, sum } from './economy.ts'
 import { bareOf, damageOf, GIFTS, isArm, isItem, type Item, ITEMS, idOf, type Place, PLACES, piecesOf, placeOf, takenWith, worthOf } from './items.ts'
+import { nextLevel, usedIn } from './skills.ts'
 import { offersOf } from './trade.ts'
 
 /** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. The model is in `docs/forge.md`. */
@@ -37,6 +41,11 @@ export type Profile = {
   ore: number
   scrap: number
   cores: number
+  trophies: number
+  /** The heavy attacks and spells that were learned, each at the level it is raised to. It only grows. */
+  known: Readonly<Partial<Record<SkillId, SkillLevel>>>
+  /** Which is in use of each kind. Someone with a quick sword in hand has one ready for a heavy sword as well. `loadoutOf` works out from it what they fight with. */
+  chosen: { sword: SignatureId; heavy: SignatureId; spell: SpellId | null }
   now: Whereabouts
   /** What was found on the latest dives that are over, oldest first. A friend's link can lead back into one, and it must not give the same again. */
   past: readonly { seed: number; found: Found }[]
@@ -71,13 +80,17 @@ export type ProfileEvent =
   | { type: 'temper'; id: number; to: Level }
   /** Takes one of the trader's offers, by its id, and also only at the camp. */
   | { type: 'buy'; id: string }
+  /** Learns a skill, or raises one by a level, for materials and only at the camp. It names the level it is for, as a temper does. The first spell is in use at once. */
+  | { type: 'learn'; skill: SkillId; to: SkillLevel }
+  /** Uses a skill that was learned, in the place of the other of its kind. */
+  | { type: 'choose'; skill: SkillId }
 
 const FIRST: Record<Hand, Item> = { weapon: `weapon/${FIRST_ARMS.weapon}`, gun: `gun/${FIRST_ARMS.gun}` }
 const NOTHING_ON = Object.fromEntries(SLOTS.map((slot) => [slot, null])) as Record<Slot, null>
-/** A new player: the first sword and pistol, and no armour at all. */
+/** A new player: the first sword and pistol, no armour at all, one heavy attack for each kind of sword and no spell. */
 export const newProfile = (): Profile => ({
   worn: { ...NOTHING_ON, weapon: { id: 0, kind: FIRST.weapon, temper: 1 }, gun: { id: 1, kind: FIRST.gun, temper: 1 } }, carried: [], made: 2,
-  ore: 0, scrap: 0, cores: 0, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
+  ore: 0, scrap: 0, cores: 0, trophies: 0, known: Object.fromEntries(Object.values(KNOWN_FROM_THE_START).map((id) => [id, 1])), chosen: { ...KNOWN_FROM_THE_START, spell: null }, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
 /** Someone who wears these, and carries whatever of them there was no place for, all at one temper. */
 export const having = (kinds: readonly Item[], level: Level): Profile => kinds.reduce((p, kind) => {
@@ -86,8 +99,10 @@ export const having = (kinds: readonly Item[], level: Level): Profile => kinds.r
   const taken = kinds.find((k) => placeOf(k) === place) !== kind
   return { ...p, made: p.made + 1, ...(taken ? { carried: [...p.carried, thing] } : { worn: { ...p.worn, [place]: thing } }) }
 }, newProfile())
+/** The same someone with every skill there is, as far up as that level, and a spell in use. */
+export const taught = (p: Profile, level: SkillLevel): Profile => ({ ...p, chosen: { ...p.chosen, spell: p.chosen.spell ?? 'lash' }, known: Object.fromEntries(SKILLS.map((id) => [id, Math.min(level, skillOf(id).levels.length)])) })
 /** One of everything there is, for judging sets, and plenty to temper it with. */
-export const everything = (level: Level): Profile => ({ ...having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), ore: 999, scrap: 999, cores: 99 })
+export const everything = (level: Level): Profile => ({ ...taught(having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), Math.min(level, 3) as SkillLevel), ore: 999, scrap: 999, cores: 99, trophies: 99 })
 
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
@@ -138,6 +153,13 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const less = { ...p, ...paid(p, offer.cost), stall: { ...p.stall, taken: [...p.stall.taken, offer.n] } }
       return gives.kind === 'swap' ? { ...less, ...gained(less, gives.stuff) } : given(less, gives.item, gives.kind === 'sealed' ? gives.temper : 1)
     }
+    case 'learn': {
+      const next = nextLevel(p, e.skill)
+      if (!next || next.to !== e.to || !atCamp(p) || !canPay(p, next.cost)) return p
+      const more = { ...p, ...paid(p, next.cost), known: { ...p.known, [e.skill]: next.to } }
+      return isSpell(e.skill) && !p.chosen.spell ? choosing(more, e.skill) : more
+    }
+    case 'choose': return p.known[e.skill] && p.chosen[kindOf(e.skill)] !== e.skill ? choosing(p, e.skill) : p
   }
 }
 
@@ -157,6 +179,7 @@ function ended(p: Profile): Profile {
 const change = (p: Profile, cost: Cost, by: 1 | -1) => Object.fromEntries(MATERIALS.map((m) => [m, p[m] + by * (cost[m] ?? 0)])) as Record<Material, number>
 const gained = (p: Profile, more: Cost) => change(p, more, 1)
 const paid = (p: Profile, cost: Cost) => change(p, cost, -1)
+const choosing = (p: Profile, id: SkillId): Profile => ({ ...p, chosen: { ...p.chosen, [kindOf(id)]: id } })
 /** The profile with one more thing. It puts itself on where nothing is worn or carried for its place, unless the back is bare because the suit is made so. */
 export function given(p: Profile, kind: Item, temper: Level): Profile {
   const place = placeOf(kind)
@@ -221,6 +244,22 @@ export const tempered = (p: Profile, id: number): Profile => changed(p, id, (t) 
 /** The profile as it would be with something on that may not even be owned, for trying it. */
 export const trying = (p: Profile, { kind, temper }: Pick<Thing, 'kind' | 'temper'>): Profile => ({ ...p, worn: { ...p.worn, [placeOf(kind)]: { id: -1, kind, temper } } })
 
+/**
+ * The profile as it would be with a skill at a level, whether or not it is known, and a sword in hand that it can be done with. One that is lent for that is as good as
+ * the one it takes the place of.
+ */
+export function lent(p: Profile, id: SkillId, level: SkillLevel): Profile {
+  const learned = choosing({ ...p, known: { ...p.known, [id]: level } }, id)
+  const { kind, temper } = wornIn(p, 'weapon')
+  const takes = kindOf(id)
+  return takes === 'spell' || kindOfSword(kind) === takes ? learned : trying(learned, { kind: LENDS[takes], temper })
+}
+/** The sword that is lent for trying each kind of heavy attack. */
+const LENDS: Record<Exclude<SkillKind, 'spell'>, Item> = { sword: 'weapon/worn', heavy: 'weapon/houndstooth' }
+const kindOfSword = (item: Item) => swordKindOf(classesOf({ ...FIRST_ARMS, weapon: idOf(item) as Arms['weapon'] }).weapon)
+/** Which kind of heavy attack goes with the sword in hand. */
+export const swingsAs = (p: Profile) => kindOfSword(wornIn(p, 'weapon').kind)
+
 /** How good a thing is, to set beside another for the same place. */
 export const strengthOf = ({ kind, temper }: Thing) => worthOf(kind, temper)
 export const wearsAll = (p: Profile, set: KnightId) => piecesOf(set).every((kind) => p.worn[placeOf(kind)]?.kind === kind)
@@ -229,7 +268,13 @@ export const armour = (p: Profile) => SLOTS.reduce((n, slot) => n + (wornIn(p, s
 /** The set whose gift is in use, which is the one that all of is worn. */
 export const giftOf = (p: Profile): KnightId | null => KNIGHTS.find((set) => GIFTS[set].gives && wearsAll(p, set)) ?? null
 
-/** How the hero looks and fights. */
+/** What the hero fights with: what is in their hands, and what they do with it. */
+export function loadoutOf(p: Profile): Loadout {
+  const [attack, spell] = [usedIn(p, swingsAs(p)), usedIn(p, 'spell')]
+  const { weapon, gun } = classesOf(equipped(p).arms)
+  return { weapon, gun, signature: attack!, spell }
+}
+/** How the hero looks, and how strong they are. */
 export function equipped(p: Profile): { look: Look; arms: Arms; strength: Strength } {
   const all = wornOf(p)
   const { weapon, gun, ...worn } = Object.fromEntries(PLACES.map((place) => [place, idOf(wornIn(p, place)?.kind ?? bareOf(place as Slot))])) as Record<Place, string>

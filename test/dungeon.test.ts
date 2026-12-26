@@ -63,10 +63,11 @@ test('the same seed always gives the same prize, of the class its entrance shows
       const of = (g = grade) => findsOf({ id: 'zone', region: 'crypt', seed, grade: g })
       const last = DEEP[grade].at(-1)!.id
       const [prize, ...more] = of()[last]
-      assert.deepEqual([of(), more], [of(), []])
+      assert.deepEqual(of(), of())
+      assert.ok(more.every((f) => f.item === 'trophies'))
       const dive = begin('zone', seed, tune, grade)
       assert.equal(enter(dive, tune).pit!.stuff, !!prize.n, 'the sign says which kind')
-      assert.deepEqual(DEEP[grade].slice(0, -1).flatMap((a) => of()[a.id]), [])
+      assert.ok(DEEP[grade].slice(0, -1).flatMap((a) => of()[a.id]).every((f) => f.item === 'trophies'))
       assert.deepEqual(of().zone, of('low').zone, 'what lies above is the same whatever the grade')
       if (prize.n) { paid++; assert.deepEqual([prize.item, prize.n], [stuff!.item, stuff!.n]); continue }
       assert.ok((TROVES.leather as readonly string[]).includes(prize.item))
@@ -111,7 +112,7 @@ test('coming back up gives the zone as it was left, with the way down spent and 
   assert.equal(enter(down, tune).heroes[0].hp, 61, 'with the health there was')
   const { dive: up, found } = conquer(down)
   const prize = findsOf(dive)['middle-3'][0].id
-  assert.deepEqual(found, [prize])
+  assert.deepEqual(found.filter((id) => !id.includes('trophies')), [prize])
   const back = enter(stored(up), tune, undefined, [...had(run), { id: prize }])
   assert.deepEqual(floor(back), before)
   assert.deepEqual([back.heroes[0].x, back.heroes[0].z], [run.heroes[0].x, run.heroes[0].z])
@@ -201,6 +202,7 @@ test('falling in a dungeon hands over what was won, and the dive cannot be carri
   last.groups[0] = { kind: 'clear' }
   wait(last, 3 * STEP)
   assert.equal(last.finds[0].now.kind, 'lying')
+  last.finds = last.finds.slice(0, 1)
   last.heroes[0].held = 0
   last.heroes[0].action = { kind: 'dead', t: 0 }
   step(last, [idle()], tune)

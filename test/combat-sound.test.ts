@@ -18,7 +18,8 @@ import { beatOf, beatsIn, blowsBetween } from '../src/render/kit/heart.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
 import { BEAT, fallsOf, MARCH } from '../src/sim/casting.ts'
 import { type AttackId, type Blow, type CommonKind, type FoeKind, type Part, type RunEvent } from '../src/sim/run.ts'
-import { cinderAt, gyreAt, SPELL_LEVELS, type SpellId, SPELLS } from '../src/sim/spells.ts'
+import { SKILL_LEVELS } from '../src/sim/skills.ts'
+import { cinderAt, gyreAt, type SpellId, SPELLS } from '../src/sim/spells.ts'
 import { OPEN } from './open.ts'
 import { type GunId, GUNS, type SignatureId, SIGNATURES, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
 
@@ -60,8 +61,8 @@ test('every part of every spell has a sound of its own, and what is timed by ear
   const say = (e: Partial<Said> & { type: Said['type'] }) => notesOf({ ...at, ...e } as Said, fighters[0], 'stone')!
   const only = (e: Parameters<typeof say>[0]) => { const all = say(e); for (const { id } of all) assert.ok(tape.takes[id]?.length, `${id} is not on the tape`); return all.map(({ id }) => id) }
   const every = SPELL_IDS.flatMap((spell) => [
-    ...SPELL_LEVELS.map((level) => only({ type: 'spell', spell, level })),
-    ...(spell === 'lash' ? [] : SPELL_LEVELS.map((level) => only({ type: 'blast', spell, level, size: 2 }))),
+    ...SKILL_LEVELS.map((level) => only({ type: 'spell', spell, level })),
+    ...(spell === 'lash' ? [] : SKILL_LEVELS.map((level) => only({ type: 'blast', spell, level, size: 2 }))),
   ])
   const zaps = [{ n: 3 }, { n: 3, fork: true as const }, { n: 5, back: 3 }].map((more) => say({ type: 'zap', ...more })[0])
   assert.equal(new Set([...zaps.map(({ id }) => id), ...only({ type: 'stun' })]).size, 4, 'its way back, its fork and its stun differ')
@@ -73,7 +74,7 @@ test('every part of every spell has a sound of its own, and what is timed by ear
   assert.deepEqual(Object.keys(MIXES).filter((id) => /^(lash|gyre|cinder)-/.test(id) && !said.has(id)), [])
 
   const crests = tape.takes as Record<string, number[][]>
-  for (const level of SPELL_LEVELS) {
+  for (const level of SKILL_LEVELS) {
     const lasts = say({ type: 'spell', spell: 'gyre', level }).map(({ id }) => tape.takes[id].map(([, length]) => length)).flat()
     for (const length of lasts) assert.ok(Math.abs(length - gyreAt(level).lasts) < 0.05, `a Gyre of ${gyreAt(level).lasts} s turns for ${length} s`)
     const falls = fallsOf({ x: 0, z: 0, facing: 0 }, level, OPEN)
@@ -185,7 +186,7 @@ test('whatever else happens has its layers, and finds and health keep their note
 test('whatever can be found is heard landing and being taken, as what it is', () => {
   const [falls, takes] = (['falls', 'find'] as const).map((type) => (item: string) => notesOf({ x: 0, z: 0, type, id: '', item, hero: 0 } as Said, fighters[0], 'stone')!)
   for (const item of [...ITEMS, ...MATERIALS]) for (const say of [falls, takes]) assert.ok(say(item).every(({ id }) => tape.takes[id]?.length), item)
-  assert.deepEqual(['chest/leather', 'cloak/hound', 'chest/hound', 'weapon/worn', 'gun/old', 'ore', 'scrap', 'cores'].map(matterOf), ['leather', 'leather', 'metal', 'metal', 'gun', 'ore', 'scrap', 'core'])
+  assert.deepEqual(['chest/leather', 'cloak/hound', 'chest/hound', 'weapon/worn', 'gun/old', 'ore', 'scrap', 'cores', 'trophies'].map(matterOf), ['leather', 'leather', 'metal', 'metal', 'gun', 'ore', 'scrap', 'core', 'horn'])
   // However much comes in, only so many ring: the next of a sort takes over from the last, and what is rare is not cut off by ore.
   const voices = [...ITEMS, ...MATERIALS].map((item) => takes(item)[0].voice)
   assert.ok(voices.every(Boolean) && new Set(voices).size === 3)
@@ -200,6 +201,10 @@ test('a press is heard as what came of it, and one that did nothing only when so
   assert.deepEqual([after({ type: 'temper', id: 0, to: 2 }), after({ type: 'dismantle', ids: [12345] }), after({ type: 'equip', id: 12345 })], [{ type: 'short' }, null, null])
   const ids = (e: Handled) => layers({ ...e, x: 0, z: 0 })
   assert.deepEqual(ids({ type: 'apart', items: Array.from({ length: 20 }, (_, i) => (i % 2 ? 'gun/old' : 'chest/hound')) }), ['heap-metal', 'heap-gun'], 'many are one sound of each kind')
+  const taught: Profile = { ...p, trophies: 2, now: { kind: 'camp' } }, learned = apply(taught, { type: 'learn', skill: 'undertow', to: 1 })
+  assert.deepEqual(handled({ type: 'learn', skill: 'undertow', to: 1 }, taught, learned), { type: 'learn', level: 1 })
+  assert.deepEqual(handled({ type: 'choose', skill: 'undertow' }, learned, apply(learned, { type: 'choose', skill: 'undertow' })), { type: 'use' })
+  for (const e of [{ type: 'learn', level: 1 }, { type: 'learn', level: 3 }, { type: 'use' }] as Handled[]) assert.ok(ids(e)!.every((id) => tape.takes[id]?.length), e.type)
   for (const item of ITEMS) for (const type of ['don', ...(isArm(item) ? [] : ['doff'])] as ('don' | 'doff')[]) assert.ok(tape.takes[ids({ type, item })![0]]?.length, `${type} ${item}`)
 })
 
@@ -227,7 +232,7 @@ test('every place has its own echo, floor and bed', () => {
 })
 
 test("a partner's blow sounds like the partner's weapon, apart from the player's own", () => {
-  const heroes = [{ x: 0, z: 0, loadout: STARTER }, { x: 3, z: 0, loadout: { weapon: 'heavy', gun: 'mortar', signature: 'upheaval', spell: null } }] as const
+  const heroes = [{ x: 0, z: 0, loadout: STARTER }, { x: 3, z: 0, loadout: { weapon: 'heavy', gun: 'mortar', signature: { id: 'upheaval', level: 1 }, spell: null } }] as const
   const blow = (hero?: number) => ({ ...at, type: 'hit', foe: 'husk', blow: hero === undefined ? 'burst' : 'cut', hero }) as const
   const heard = (ears: number, ...events: RunEvent[]) => gather(events, { heroes: [...heroes], ears }, { notes: notesOf, mixes: MIXES }, 'stone').heard.map(({ note, theirs }) => `${note.id}${theirs ? ' theirs' : ''}`)
   assert.deepEqual(heard(0, blow(0)), ['sword-edge', 'sword-weight', 'hit-flesh'])

@@ -1,5 +1,5 @@
 import { TEMPER } from '../render/temper'
-import { MATERIALS, say } from '../profile/economy'
+import { FOR_GEAR, MATERIALS, say } from '../profile/economy'
 import { isArm, plainly } from '../profile/items'
 import { canPay, type Profile, type ProfileEvent, type Thing, thingOf } from '../profile/profile'
 import { type Offer, offersOf } from '../profile/trade'
@@ -58,7 +58,7 @@ export class Trade {
 
   private paint() {
     const p = this.profile
-    $('#trade .purse').replaceChildren(...purse(p))
+    $('#trade .purse').replaceChildren(...purse(p, FOR_GEAR))
     const offers = offersOf(p)
     const { bought } = this
     const worn = bought && !p.carried.some((t) => t.id === bought.id)

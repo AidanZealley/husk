@@ -1,5 +1,5 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre5] [partner] [boss] [below] [drops] [seed=123]
+// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre3] [partner] [boss] [below] [drops] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
@@ -41,7 +41,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
   await page.addInitScript(({ arena, dives, rows, empty, spell, level, partner, boss, below, drops }) => {
-    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, spell, spellLevel: Number(level) }))
+    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
     Math.random = () => {
@@ -64,6 +64,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     // Replays the same crowded opening, so every measurement below sees the same frames.
     c.fight = async () => {
       c.seed = 7
+      if (spell !== 'none') husk.wear({ equip: { spell: { id: spell, level: Number(level) } } })
       if (dives) {
         await husk.dive(arena === 'works' ? 'delve' : arena, 1, below, partner, arena === 'works' ? 'works' : 'crypt')
         for (let i = 0; below && i < 900 && !husk.run().area.deep; i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); if (i % 4 === 0) await c.play(1) }

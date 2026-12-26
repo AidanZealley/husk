@@ -7,7 +7,8 @@ import { dist, type Vec } from './math.ts'
 import { type Aimed, emit, type Foe, type Hero, type HeroAction, type Jump, type Run, STEP, type Strike } from './run.ts'
 import { ahead, around } from './signatures.ts'
 import { contain, inTheWay, sees, toward } from './space.ts'
-import { cinderAt, type Gyre, gyreAt, type Lash, lashAt, type Spell, spellOf, type SpellId, type SpellLevel } from './spells.ts'
+import type { SkillLevel } from './skills.ts'
+import { cinderAt, type Gyre, gyreAt, type Lash, lashAt, type Spell, spellOf, type SpellId } from './spells.ts'
 import type { Tune } from './tune.ts'
 
 /**
@@ -284,7 +285,7 @@ export const [BEAT, MARCH] = [0.8, 0.27]
 const [SINGES, SINGE] = [0.4, 1.6]
 
 /** Where and when each comes down, counted from the cast. None goes on past a wall. */
-export function fallsOf({ x, z, facing }: Vec & { facing: number }, level: SpellLevel, area: Area) {
+export function fallsOf({ x, z, facing }: Vec & { facing: number }, level: SkillLevel, area: Area) {
   const { falls, wide, great, burns } = cinderAt(level)
   const way = { x: Math.sin(facing), z: Math.cos(facing) }
   const all = Array.from({ length: falls }, (_, i) => {

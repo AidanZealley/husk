@@ -1,6 +1,6 @@
 import type { Wave } from './area.ts'
 import { dist, type Vec, wrap } from './math.ts'
-import type { AttackId, AttacksOf, BossKind, CommonKind, Foe, FoeAction, FoeKind, Role, Run, WorksKind } from './run.ts'
+import type { AttackId, AttacksOf, BodyKind, BossKind, CommonKind, Foe, FoeAction, FoeKind, Role, Run, WorksKind } from './run.ts'
 import type { Tune } from './tune.ts'
 
 export type FoeSpec = {
@@ -149,6 +149,10 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   },
 }
 export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
+/** Something to strike in the yard of a camp. Blows throw it about as they would a husk, and it hops back to its place. Nothing takes its health, and it is far too tough for a spell to look for someone else. */
+const DUMMY: FoeSpec = { ...HUSK, hp: 60, speed: 2.6, damage: 0, range: 0, hold: 0, reach: 0, lunge: 0, cost: 0, dust: 0 }
+/** Which way it faces, which is toward whoever looks on. */
+export const FACES = Math.PI / 4
 /** Whose part each creature plays. The hound's is its own. */
 export const PLAYS: Record<Exclude<WorksKind, 'hound'>, Role> = { briarling: 'husk', wasp: 'mite', owl: 'acolyte', bear: 'brute', boar: 'ram', tortoise: 'bulwark', toad: 'bloat', doe: 'choir' }
 /** Whose sounds an enemy makes in a style that has none for it. */
@@ -285,6 +289,7 @@ type Kind = Pick<Foe, 'kind' | 'elite' | 'stage'> & { action?: FoeAction }
 /** The numbers for one particular enemy and the attack it has in hand. Ask this rather than `FOES`, which only knows the ordinary kinds. */
 export function specOf({ kind, elite, stage, action }: Kind): FoeSpec {
   if (kind in BOSSES) return action && 'attack' in action && action.attack ? ATTACKS[action.attack] : BOSSES[kind as BossKind].stages[stage ?? 1]
+  if (kind === 'dummy') return DUMMY
   const common = kind as CommonKind
   return action && 'again' in action && action.again ? AGAIN[elite ? 'elite' : 'plain'][common] : (elite ? ELITES : FOES)[common]
 }

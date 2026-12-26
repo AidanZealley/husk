@@ -1,11 +1,13 @@
 import { type Area, type Exit } from './area.ts'
+import { FACES, specOf } from './foes.ts'
 import type { Grade } from './dungeon.ts'
 import { BEGINS } from './dust.ts'
 import { dist, type Vec } from './math.ts'
 import { contain, HERO_SIZE } from './space.ts'
 import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
-import type { SpellId, SpellLevel } from './spells.ts'
+import type { SkillLevel } from './skills.ts'
+import type { SpellId } from './spells.ts'
 import { type GunId, type Loadout, type SignatureId, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
@@ -43,11 +45,11 @@ export type HeroAction =
   | { kind: 'free' }
   | { kind: 'swing'; n: number; t: number; hit: number[] }
   /** The heavy attack of what is in hand, `t` seconds after the press. It is paid for already. */
-  | { kind: 'signature'; signature: SignatureId; t: number }
+  | { kind: 'signature'; signature: SignatureId; level: SkillLevel; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
   | { kind: 'shoot'; gun: GunId; t: number; live: boolean }
   /** Casting a spell at a spot, `t` seconds after the press. It is paid for as it leaves the hand. */
-  | { kind: 'cast'; spell: SpellId; level: SpellLevel; at: Vec; t: number }
+  | { kind: 'cast'; spell: SpellId; level: SkillLevel; at: Vec; t: number }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
   /** On the floor for `t` seconds, while the others do harm to save them: `done` so far, of the `need` that gets them up. */
@@ -87,7 +89,9 @@ export type Role = 'husk' | 'acolyte' | 'brute' | 'mite' | 'ram' | 'bulwark' | '
 export type WorksKind = 'briarling' | 'owl' | 'bear' | 'wasp' | 'boar' | 'tortoise' | 'toad' | 'doe' | 'hound'
 export type CommonKind = Role | WorksKind
 export type BossKind = 'doorkeeper' | 'stag'
-export type FoeKind = CommonKind | BossKind
+/** Everyone who is drawn from a design of their own in `render/foes/`. A dummy stands in the yard of a camp to be struck, and never strikes. */
+export type BodyKind = CommonKind | 'dummy'
+export type FoeKind = BodyKind | BossKind
 /** What a boss can do with its door, how it breaks it, and what it can do after that. Everyone else has one attack, so theirs needs no name. */
 export type AttacksOf = {
   doorkeeper: 'knock' | 'charge' | 'wedge' | 'stomp' | 'sweep' | 'shatter' | 'stamp' | 'cleave' | 'backhand' | 'quake' | 'gore'
@@ -109,7 +113,7 @@ export type FoeAction =
   | { kind: 'daze'; t: number; time: number }
 export type Foe = Vec & {
   id: number
-  /** Which of the area's groups it came with. */
+  /** Which of the area's groups it came with, or -1 for a dummy. */
   group: number
   kind: FoeKind
   vx: number
@@ -146,7 +150,7 @@ export type Orb = Vec & { id: number; t: number; /** Lying about since the start
 /** What lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is. */
 export type Strike = Vec & { by: number; t: number } & (SignatureStrike | SpellStrike)
 /** The part of a signature that does. `hit` is whom it has reached. */
-export type SignatureStrike = { signature: SignatureId; facing: number; hit: number[] } & (
+export type SignatureStrike = { signature: SignatureId; level: SkillLevel; facing: number; hit: number[] } & (
   /** The cuts left by running through people. They follow the hero, whose last place is `x`, `z`, until the run is over, and open together later. */
   | { kind: 'cuts' }
   /** Something going out along the floor from `x`, `z`, `gone` metres so far. */
@@ -155,7 +159,7 @@ export type SignatureStrike = { signature: SignatureId; facing: number; hit: num
 /** Someone lightning went through, where they were then, and whom it came from by their place in the path. From the hand, that is -1. */
 export type Jump = Vec & { id: number; from: number }
 /** A spell at work, at the spot `x`, `z` that was marked for it. */
-export type SpellStrike = { level: SpellLevel } & (
+export type SpellStrike = { level: SkillLevel } & (
   /** Lightning on its way out from `hand`, or on its way back with so many of its path still to go. */
   | { kind: 'lash'; hand: Vec; path: Jump[]; now: { kind: 'out' } | { kind: 'back'; left: number } }
   | { kind: 'gyre' }
@@ -183,7 +187,7 @@ export type Pit = { grade: Grade; /** Whether materials wait down there, and not
 /** What a fight began with. */
 export type Fight = {
   /** Where each hero stood, and the least they have had since. */
-  heroes: (Vec & { hp: number; ammo: number })[]
+  heroes: (Vec & { hp: number; ammo: number; dust: number })[]
   /** Anything with this number or a later one came after it began. */
   from: number
   /** How many times a hero has gone down in it. */
@@ -229,13 +233,13 @@ export type RunEvent = Vec &
     /** Something was asked for that they have too little dust for. */
     | ({ type: 'unready' } & Who)
     /** A spell leaves the hand. */
-    | ({ type: 'spell'; spell: SpellId; level: SpellLevel; facing: number } & Who)
+    | ({ type: 'spell'; spell: SpellId; level: SkillLevel; facing: number } & Who)
     /** Lightning reaches its `n`th here, from as far off as `dx`, `dz` says. */
     | ({ type: 'zap'; dx: number; dz: number; n: number; /** The second of two that run at once. */ fork?: true; /** On its way back, and whose place in the path it has come back to. */ back?: number } & Who)
     /** The lightning leaves someone standing there, unable to move. */
     | ({ type: 'stun' } & Who)
     /** Of a mortar's shell, unless it says which spell. */
-    | ({ type: 'slam' | 'blast'; size: number; spell?: SpellId; level?: SpellLevel } & Who)
+    | ({ type: 'slam' | 'blast'; size: number; spell?: SpellId; level?: SkillLevel } & Who)
     | ({ type: 'shot'; gun: GunId; facing: number } & Who)
     | ({ type: 'hit' } & Struck)
     /** `held` is how long the body hangs in its hit pause, since it is no longer in the run to count that itself. */
@@ -341,12 +345,19 @@ export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean
   return best
 }
 
+/** The dummies of a camp's yard, which stand there from the start. They are the only enemies where there are any, so each is known by its place in the list. */
+const dummiesIn = ({ yard }: Area): Foe[] => (yard?.dummies ?? []).map((at, i) => {
+  const { hp } = specOf({ kind: 'dummy' })
+  return { ...at, id: i + 1, group: -1, kind: 'dummy', vx: 0, vz: 0, facing: FACES, hp, full: hp, flash: 0, held: 0, quarry: 0, wait: 0, phase: i * 2.1, action: { kind: 'move', t: 0 } }
+})
+
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Placed[] = []): Run {
+  const foes = dummiesIn(area)
   return {
-    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: 1,
+    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: foes.length + 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
-    foes: [], shots: [], strikes: [], shocks: [], patches: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
+    foes, shots: [], strikes: [], shocks: [], patches: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),
     finds: finds.map((f) => ({ ...f, now: f.after === undefined ? { kind: 'lying', ...f.at, vx: 0, vz: 0, t: 9 } : { kind: 'guarded' } })),
     events: [],
   }

@@ -149,7 +149,7 @@ const inLine = (h: Hero, f: Foe, foes: Foe[], far: number) => {
 }
 /** Whom a heavy attack is best let go at: whoever has the most others in line with them. */
 export function heart(run: Run, h: Hero, foes: Foe[]): Foe | null {
-  const { far } = signatureOf(h.loadout.signature)
+  const { far } = signatureOf(h.loadout.signature.id)
   // Neither whoever a choir protects nor what bursts takes any harm from it.
   const near = foes.filter((f) => dist(f, h) < far && !specOf(f).blast && !isWarded(run, f))
   return near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = inLine(h, f, near, far); return best && best.n >= n ? best : { f, n } }, null)?.f ?? null
@@ -162,7 +162,7 @@ export type Spends = 'both' | 'heavy' | 'spell' | 'none'
 /** Whom to let a heavy attack go at now, or null if the dust is better kept. It is for a crowd, for someone great, and for a blow about to land that nothing lighter would stop. */
 export function heavyAt(run: Run, h: Hero, foes: Foe[], tune: Tune): Vec | null {
   const { action, loadout } = h
-  const spec = signatureOf(loadout.signature)
+  const spec = signatureOf(loadout.signature.id)
   if ((action.kind !== 'free' && action.kind !== 'swing') || !canPay(h, spec.costs)) return null
   const there = foes.filter((f) => dist(f, h) < spec.far && sees(run.area, h, f))
   const boss = there.find(isBoss)

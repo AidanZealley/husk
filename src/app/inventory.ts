@@ -1,15 +1,26 @@
 import { givesBack, MATERIALS, say, sum } from '../profile/economy'
 import { isArm, kindOf, type Place, PLACE_NAMES, PLACES, placeOf, plainly } from '../profile/items'
-import { apply, carriedOf, type Profile, type ProfileEvent, type Thing, thingOf, wornIn } from '../profile/profile'
+import { apply, carriedOf, type Profile, type ProfileEvent, type Thing, swingsAs, thingOf, wornIn } from '../profile/profile'
 import { type Stack, stacksOf } from '../profile/stacks'
 import { spareOf, verdictOn } from '../profile/spare'
 import { against, changes, gist, type Numbers, numberOf } from '../profile/words'
+import { knownOf, levelOf, usedIn } from '../profile/skills'
+import { isSkill, type SkillId, skillOf } from '../sim/skills'
 import { onward, type Way } from './menu'
 import type { Button } from './pad'
 import { $, el } from './page'
 import { ACROSS, COLUMNS, FACES, head, MANY, named, p, ROWS, worth } from './stand'
+import { takes } from './teaching'
 import { icon, purse } from './things'
 import { type Cell, label, type Mark, Tiles } from './tiles'
+
+/** What a hero does with what they hold has a place as well: the heavy attack of the sword in hand, and the spell. */
+type Skilled = 'heavy' | 'spell'
+type Spot = Place | Skilled
+const SPOTS: readonly Spot[] = [...PLACES, 'heavy', 'spell']
+const COLUMNS_HERE: readonly (readonly Spot[])[] = [COLUMNS[0], [...COLUMNS[1], 'heavy', 'spell']]
+const isSkilled = (spot: string): spot is Skilled => spot === 'heavy' || spot === 'spell'
+const CALLED: Record<Skilled, { one: string; many: string; near: Place }> = { heavy: { one: 'Heavy attack', many: 'Heavy attacks', near: 'weapon' }, spell: { one: 'Spell', many: 'Spells', near: 'gloves' } }
 
 /**
  * Where the player is, as one value. The camera, what the bag shows and what is said beside it all follow from it. It is the `whole` hero with
@@ -18,11 +29,11 @@ import { type Cell, label, type Mark, Tiles } from './tiles'
 type View =
   | { is: 'whole' }
   /** `from` is what it was opened on, and so where going back leads. `asking` is whether what is looked at should really be dismantled. */
-  | { is: 'open'; place: Place; from: 'worn' | 'bag'; asking?: true }
+  | { is: 'open'; place: Spot; from: 'worn' | 'bag'; asking?: true }
   /** `marks` is what would go: first all that is spare, and then whatever the player makes of it. What is found meanwhile is never marked. */
   | { is: 'clearing'; marks: ReadonlySet<number> }
-/** Something carried is meant by its number, and what is worn by its place, bare or not. */
-type At = Place | number
+/** Something carried is meant by its number, a skill by its name, and what is worn or in use by its place, bare or not. */
+type At = Spot | SkillId | number
 
 /** What dismantling these gives, as pictures and numbers. */
 const gives = (things: readonly Thing[]) => { const all = sum(things.map(givesBack)); return MATERIALS.filter((m) => all[m]).flatMap((m) => [icon(m), `+${all[m]}`]) }
@@ -36,9 +47,11 @@ export class Inventory {
   private view: View = { is: 'whole' }
   private at: At = 'helm'
   /** The last answer of `sorted`, which is asked for several times on every move. */
-  private last: { profile: Profile; what: Place | View['is']; spare: readonly Thing[]; grids: Stack[][] } | null = null
-  private worn = COLUMNS.map((_, i) => new Tiles<Place>($(`#inventory .worn:nth-of-type(${i + 1})`), (place) => this.tap(place)))
+  private last: { profile: Profile; what: Spot | View['is']; spare: readonly Thing[]; grids: Stack[][]; skills: readonly SkillId[] } | null = null
+  private worn = COLUMNS_HERE.map((_, i) => new Tiles<Spot>($(`#inventory .worn:nth-of-type(${i + 1})`), (place) => this.tap(place)))
   private bags = ['.bag', '.bag.kept'].map((of) => new Tiles<number>($(`#inventory ${of}`), (id) => this.tap(id), false, ACROSS))
+  /** The cards of an open place that takes a skill and no thing. */
+  private hand = new Tiles<SkillId>($('#inventory .hand'), (id) => this.tap(id))
 
   /** `say` is told of moving about. What a press does is heard from what it asks of the profile. */
   constructor(private send: (e: ProfileEvent) => Profile, private numbers: () => Numbers, private say: (what: { type: 'look' | 'turn' }) => void) {
@@ -46,22 +59,28 @@ export class Inventory {
   }
 
   /** The place the camera is to be close to, or null for the whole hero. */
-  get place() { return this.view.is === 'open' ? this.view.place : null }
+  get near(): Place | null { const { place } = this; return place && isSkilled(place) ? CALLED[place].near : place }
+  private get place() { return this.view.is === 'open' ? this.view.place : null }
   /** What the hero tries on. */
   get trying(): Thing | null { return this.view.is === 'clearing' ? null : this.looked }
-  private get looked() { return typeof this.at === 'number' ? thingOf(this.profile, this.at) ?? null : wornIn(this.profile, this.at) }
-  /** What is spare, and what the bag shows: what goes in the open place, or everything, or while clearing out what is spare and then the rest. */
+  private get looked() { const { at } = this; return typeof at === 'number' ? thingOf(this.profile, at) ?? null : isSkilled(at) || isSkill(at) ? null : wornIn(this.profile, at) }
+  /** The skill that is looked at: one of those that could be used, or the one that is. */
+  private get skill(): SkillId | null { const { at } = this; return typeof at === 'number' ? null : isSkill(at) ? at : isSkilled(at) ? this.used(at)?.id ?? null : null }
+  private kindAt(spot: Skilled) { return spot === 'spell' ? spot : swingsAs(this.profile) }
+  private used(spot: Skilled) { return usedIn(this.profile, this.kindAt(spot)) }
+  /** What is spare, and what the bag shows: what goes in the open place, which may be skills and no things, or everything, or while clearing out what is spare and then the rest. */
   private get sorted() {
     const { profile, place, view, last } = this
     const what = place ?? view.is
     if (last?.profile === profile && last.what === what) return last
     const all = carriedOf(profile), spare = last?.profile === profile ? last.spare : spareOf(profile)
     const some = place ? [all.filter((t) => placeOf(t.kind) === place)] : view.is === 'clearing' ? [spare, all.filter((t) => !spare.includes(t))] : [all]
-    return (this.last = { profile, what, spare, grids: some.map((things) => stacksOf(profile, things)) })
+    const skills = place && isSkilled(place) ? knownOf(profile, this.kindAt(place)) : []
+    return (this.last = { profile, what, spare, skills, grids: some.map((things) => stacksOf(profile, things)) })
   }
   private get stacks() { return this.sorted.grids.flat() }
   /** The columns that can be gone to. Of an open place there is only what is worn there. */
-  private get columns(): typeof COLUMNS { return this.view.is === 'clearing' ? [] : this.place ? [[this.place]] : COLUMNS }
+  private get columns(): typeof COLUMNS_HERE { return this.view.is === 'clearing' ? [] : this.place ? [[this.place]] : COLUMNS_HERE }
 
   /** Opens on something new, or else on what is worn. */
   open(profile: Profile) {
@@ -98,9 +117,9 @@ export class Inventory {
   // ---------------------------------------------------------------- moving about
 
   go(way: Way) {
-    const { view, at, stack, columns, sorted: { grids } } = this
+    const { view, at, stack, columns, sorted: { grids, skills } } = this
     if (view.is === 'open' && view.asking) return
-    this.look(onward(stack?.thing.id ?? at, way, columns, grids.map((all) => all.map((s) => s.thing.id)), ACROSS))
+    this.look(onward<At>(stack?.thing.id ?? at, way, columns, skills.length ? [skills] : grids.map((all) => all.map((s) => s.thing.id)), ACROSS))
   }
   press(button: Button) {
     const { view } = this
@@ -108,13 +127,13 @@ export class Inventory {
       if (button === 'a') this.mark(view.marks)
       if (button === 'y' && view.marks.size) this.dismantle([...view.marks])
     } else if (view.is === 'whole') {
-      if (button === 'a') { if (typeof this.at === 'number') this.turn({ is: 'open', place: placeOf(this.looked!.kind), from: 'bag' }); else this.enter(this.at) }
+      if (button === 'a') { if (typeof this.at === 'number') this.turn({ is: 'open', place: placeOf(this.looked!.kind), from: 'bag' }); else this.enter(this.at as Spot) }
       if (button === 'y' && this.sorted.spare.length) this.clear()
     } else if (view.asking) { if (button === 'a') this.dismantle([this.one!]) }
     else {
-      if (button === 'a') this.wear()
+      if (button === 'a') { if (isSkilled(view.place)) this.choose(); else this.wear() }
       if (button === 'x' && this.one !== null) { if (this.verdict!.spare) this.dismantle([this.one]); else this.turn({ ...view, asking: true }) }
-      if (button === 'lb' || button === 'rb') this.enter(PLACES[(PLACES.indexOf(view.place) + (button === 'rb' ? 1 : -1) + PLACES.length) % PLACES.length])
+      if (button === 'lb' || button === 'rb') this.enter(SPOTS[(SPOTS.indexOf(view.place) + (button === 'rb' ? 1 : -1) + SPOTS.length) % SPOTS.length])
     }
   }
   /** A press on the whole hero or their bag goes close to it. There a finger looks first, and a second press does what the first button says. */
@@ -134,11 +153,11 @@ export class Inventory {
     this.focus()
   }
   /** Goes close to a place, and to the best there is to put there. */
-  private enter(place: Place) {
+  private enter(place: Spot) {
     this.see()
     const from = this.view.is === 'open' ? this.view.from : 'worn'
     this.view = { is: 'open', place, from }
-    this.at = this.stacks[0]?.thing.id ?? place
+    this.at = isSkilled(place) ? this.used(place)?.id ?? place : this.stacks[0]?.thing.id ?? place
     this.turn(this.view)
   }
   private turn(view: View) {
@@ -151,6 +170,7 @@ export class Inventory {
     const { at, view, stack } = this
     if (view.is === 'open' && view.asking) $('#equip').focus()
     else if (typeof at === 'number') this.bags.some((bag) => bag.focus(stack!.thing.id))
+    else if (isSkill(at)) this.hand.focus(at)
     else this.worn.some((column) => column.focus(at))
   }
 
@@ -169,6 +189,13 @@ export class Inventory {
     const fresh = this.stack ? this.stack.ids : this.looked ? [this.looked.id] : []
     for (const id of fresh) if (thingOf(this.profile, id)?.fresh) this.profile = this.send({ type: 'seen', id })
   }
+  /** Uses the skill that is looked at. */
+  private choose() {
+    if (!this.skill) return
+    this.profile = this.send({ type: 'choose', skill: this.skill })
+    this.paint()
+    this.focus()
+  }
   /** Puts on what is looked at, or takes off what is worn. The look stays with the thing, so the same button takes it back. */
   private wear() {
     const { at } = this
@@ -178,7 +205,7 @@ export class Inventory {
       this.profile = this.send({ type: 'equip', id: at })
       this.at = place
     } else {
-      const thing = wornIn(this.profile, at)
+      const thing = this.looked
       if (!thing || isArm(thing.kind)) return
       this.profile = this.send({ type: 'takeOff', place: at as never })
       this.at = thing.id
@@ -222,30 +249,37 @@ export class Inventory {
   // ---------------------------------------------------------------- what it says
 
   private paint() {
-    const { profile, view, place, stacks, stack, at, sorted: { grids } } = this
+    const { profile, view, place, stacks, stack, at, skill, sorted: { grids, skills } } = this
     const marks = view.is === 'clearing' ? view.marks : null
     $('#inventory').dataset.view = view.is
     $('#inventory .purse').replaceChildren(...purse(profile))
-    COLUMNS.forEach((column, i) => this.worn[i].fill(column.map((here): Cell<Place> => {
+    COLUMNS_HERE.forEach((column, i) => this.worn[i].fill(column.map((here): Cell<Spot> => {
+      const away = marks || (place && place !== here)
+      if (isSkilled(here)) {
+        const use = this.used(here)
+        return { key: here, name: CALLED[here].one, face: use ? { ...use, state: 'used', small: true } : { free: this.kindAt(here) }, look: away ? 'away' : undefined }
+      }
       const thing = wornIn(profile, here)
       return {
         key: here, name: thing ? `${PLACE_NAMES[here]}: ${plainly(thing.kind)}` : `${PLACE_NAMES[here]}: nothing`, face: thing?.kind ?? FACES[here], temper: thing?.temper,
         marks: [...(thing?.fresh ? ['new' as const] : []), ...(this.better(here) ? ['stronger' as const] : [])],
-        look: marks || (place && place !== here) ? 'away' : thing ? undefined : 'faint',
+        look: away ? 'away' : thing ? undefined : 'faint',
       }
-    }), typeof at === 'number' ? null : at))
+    }), typeof at === 'number' || isSkill(at) ? null : at))
     this.bags.forEach((bag, i) => bag.fill((grids[i] ?? []).map(({ thing, ids, fresh, by }): Cell<number> => {
       const marked = marks ? ids.filter((id) => marks.has(id)).length : 0
       const says: Mark[] = marked ? ['marked', ...(thing.temper > 1 ? ['precious' as const] : [])] : [...(fresh ? ['new' as const] : []), ...(by === 1 ? ['stronger' as const] : [])]
       return { key: thing.id, face: thing.kind, name: plainly(thing.kind), temper: thing.temper, marks: says, count: ids.length < 2 ? undefined : marked && marked < ids.length ? `${marked}/${ids.length}` : `×${ids.length}` }
-    }), stack?.thing.id ?? null, view.is === 'whole' ? ROWS : i < grids.length ? 1 : 0))
-    $('#inventory h1').textContent = marks ? 'Spare' : place ? MANY[place] : 'Bag'
+    }), stack?.thing.id ?? null, view.is === 'whole' ? ROWS : i < grids.length && !(place && isSkilled(place)) ? 1 : 0))
+    $('#inventory .hand').style.setProperty('--n', String(Math.max(1, skills.length)))
+    this.hand.fill(skills.map((id): Cell<SkillId> => ({ key: id, face: { id, level: levelOf(profile, id), state: this.used(place as Skilled)?.id === id ? 'used' : 'known' }, name: '' })), skill)
+    $('#inventory h1').textContent = marks ? 'Spare' : !place ? 'Bag' : isSkilled(place) ? CALLED[place].many : MANY[place]
     const n = stacks.reduce((all, { ids }) => all + ids.length, 0)
     const going = marks ? carriedOf(profile).filter((t) => marks.has(t.id)) : [], fine = going.filter((t) => t.temper > 1).length
-    $('#inventory .heading small').textContent = marks ? (fine ? `${fine} tempered` : '') : place ? `${n || 'None'} in your bag` : String(n)
+    $('#inventory .heading small').textContent = marks ? (fine ? `${fine} tempered` : '') : !place ? String(n) : isSkilled(place) ? '' : `${n || 'None'} in your bag`
     $('#inventory .heading small').className = fine ? 'heed fine' : ''
     $('#inventory .heading .gives').replaceChildren(...gives(going))
-    $('#inventory .about').replaceChildren(...(marks ? this.sort(marks) : view.is === 'open' ? (view.asking ? this.ask() : this.compare(view.place)) : this.tell()))
+    $('#inventory .about').replaceChildren(...(marks ? this.sort(marks) : (place && isSkilled(place)) || skill || at === 'spell' ? this.skilled() : view.is === 'open' ? (view.asking ? this.ask() : this.compare(view.place as Place)) : this.tell()))
     this.buttons()
   }
   private buttons() {
@@ -261,6 +295,7 @@ export class Inventory {
       const { spare } = this.sorted
       if (this.stacks.length) label(y, spare.length ? `Clear out ${spare.length}` : 'Nothing is spare', spare.length > 0, ...gives(spare))
     } else if (view.asking) label(a, 'Dismantle it')
+    else if (isSkilled(view.place)) label(a, this.skill ? (this.used(view.place)?.id === this.skill ? 'In use' : 'Use it') : null, this.used(view.place)?.id !== this.skill)
     else {
       if (typeof at === 'number') label(a, isArm(looked!.kind) ? 'Take' : 'Wear')
       else label(a, looked && !isArm(looked.kind) ? 'Take off' : null)
@@ -278,9 +313,21 @@ export class Inventory {
   /** Whether something stronger is carried than what is worn in a place. */
   private better(place: Place) { return this.stacks.some((s) => s.by === 1 && placeOf(s.thing.kind) === place) }
 
+  /** A skill, with all that its level has added. */
+  private skilled(): Node[] {
+    const { profile, skill, place } = this
+    if (!skill) return [named(CALLED.spell.one), p('why', 'You know none yet. The teacher at your camp has some.')]
+    const { name, does, levels } = skillOf(skill)
+    const other = swingsAs(profile) === 'heavy' ? 'sword' : 'heavy'
+    return [
+      named(name), ...(place ? [p('dim', takes(skill))] : []), p('why', [does, ...levels.slice(1, levelOf(profile, skill)).map(({ adds }) => `${adds}.`)].join(' ')),
+      ...(place === 'heavy' ? [p('dim', `With a ${other === 'heavy' ? 'heavy' : 'quick'} sword you do ${skillOf(usedIn(profile, other).id).name}.`)] : []),
+    ]
+  }
   /** The whole hero: what is looked at, in one line. */
   private tell(): Node[] {
-    const { profile, at, looked } = this
+    const { profile, looked } = this
+    const at = this.at as Place | number
     const place = typeof at === 'number' ? placeOf(looked!.kind) : at
     const [verb, held] = [isArm(place) ? 'hold' : 'wear', wornIn(profile, place)]
     if (!looked) return [named(PLACE_NAMES[place]), p('why', `You wear nothing here.${this.better(place) ? ' You carry something for it.' : ''}`)]

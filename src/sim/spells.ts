@@ -1,10 +1,10 @@
+import type { SkillLevel } from './skills.ts'
+
 /** The spells there are. How each works is in `casting.ts`, how it looks is in `render/spells/`, and why each level is what it is is in `docs/skills.md`. */
 
-export const SPELL_LEVELS = [1, 2, 3] as const
-export type SpellLevel = (typeof SPELL_LEVELS)[number]
 export type SpellId = 'lash' | 'gyre' | 'cinder'
 /** One that somebody knows, and how well. */
-export type Spell = { id: SpellId; level: SpellLevel }
+export type Spell = { id: SpellId; level: SkillLevel }
 
 type Common<Level> = {
   name: string
@@ -60,9 +60,9 @@ export const SPELLS = {
 } as const satisfies { lash: Common<Lash>; gyre: Common<Gyre>; cinder: Common<Cinder> }
 /** The same numbers, for code that does not care which it has. */
 export const spellOf = (id: SpellId): Common<Adds> => SPELLS[id]
-export const lashAt = (level: SpellLevel): Lash => SPELLS.lash.levels[level - 1]
-export const gyreAt = (level: SpellLevel): Gyre => SPELLS.gyre.levels[level - 1]
-export const cinderAt = (level: SpellLevel): Cinder => SPELLS.cinder.levels[level - 1]
+export const lashAt = (level: SkillLevel): Lash => SPELLS.lash.levels[level - 1]
+export const gyreAt = (level: SkillLevel): Gyre => SPELLS.gyre.levels[level - 1]
+export const cinderAt = (level: SkillLevel): Cinder => SPELLS.cinder.levels[level - 1]
 
 /** Share of normal speed the hero may still move at while they cast. */
 export const CAST_PACE = 0.5

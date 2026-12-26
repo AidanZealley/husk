@@ -3,11 +3,12 @@ import { test } from 'node:test'
 import { atBoss, begin, enter, findsOf, placeOf } from '../src/sim/dive.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { type Input, isOver, join, type Run, type RunEvent } from '../src/sim/run.ts'
-import { SPELL_LEVELS, type SpellId, SPELLS } from '../src/sim/spells.ts'
+import { SKILL_LEVELS } from '../src/sim/skills.ts'
+import { type SpellId, SPELLS } from '../src/sim/spells.ts'
 import { step } from '../src/sim/step.ts'
 import { AHEAD, QUIET, Session } from '../src/net/session.ts'
 import { pack, packNow, PRESSES, readSay, revive, type Say, sent, truthOf, unpack, type World } from '../src/net/wire.ts'
-import { equipped, everything, newProfile } from '../src/profile/profile.ts'
+import { equipped, everything, loadoutOf, newProfile } from '../src/profile/profile.ts'
 import { equip, lead, type Line, otherwise, Page, playerOf, settle, still, TUNE, two } from './two.ts'
 
 const GOOD: Line = { trip: 60, jitter: 5, loss: 0 }
@@ -266,7 +267,7 @@ test('wire: every run and event the game makes can be read', () => {
 })
 
 test('wire: spells can be read at every moment of theirs, whoever casts them', () => {
-  for (const spell of Object.keys(SPELLS) as SpellId[]) for (const level of SPELL_LEVELS) {
+  for (const spell of Object.keys(SPELLS) as SpellId[]) for (const level of SKILL_LEVELS) {
     const dive = begin('delve', 4, SAFE)
     const gear = { ...equip, spell: { id: spell, level } } as const
     const run = join(enter(dive, SAFE, gear), SAFE, gear)
@@ -288,7 +289,7 @@ messages.sample = messages().findLast((s) => s.world?.run.foes.length)
 test('wire: whatever anyone can own can be said, from nothing on to everything there is', () => {
   for (const owned of [newProfile(), everything(1), everything(5)]) {
     const { look, arms, strength } = equipped(owned)
-    const say = sent({ ...messages.sample!, kit: { look, arms }, strength })
+    const say = sent({ ...messages.sample!, kit: { look, arms }, strength, equip: loadoutOf(owned) })
     assert.deepEqual(readSay(say), say)
   }
 })
@@ -297,6 +298,8 @@ test('wire: anything that is not as it should be is refused', async () => {
   const good = readSay(sent(messages.sample!))
   const breaks: [string, (s: any) => void][] = [
     ['a spell of the fourth level', (s) => { s.equip.spell = { id: 'lash', level: 4 } }],
+    ['a heavy attack that the sword in hand can not do', (s) => { s.equip.signature = { id: 'upheaval', level: 1 } }],
+    ['a heavy attack of no level', (s) => { s.equip.signature = { id: 'line', level: 0 } }],
     ['a spell sent nowhere', (s) => { s.world.inputs[0].cast = {} }],
     ['dust below nothing', (s) => { s.world.run.heroes[0].dust = -1 }],
     ['lightning that comes from where it has not been', (s) => { s.world.run.strikes = [{ kind: 'lash', level: 1, by: 0, t: 0, x: 0, z: 0, hand: { x: 0, z: 0 }, path: [{ id: 1, x: 0, z: 0, from: 0 }], now: { kind: 'out' } }] }],

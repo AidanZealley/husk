@@ -31,7 +31,7 @@ class Take {
   begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 7.2, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0, loose = false, spell, sig }) {
     Math.random = seeded(7)
     Object.assign(this, { come, loose, sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
-    this.run = newRun({ ...this.area }, 3, TUNE, { ...classesOf(this.arms), ...(spell && { spell }), ...(sig && { signature: sig }) })
+    this.run = newRun({ ...this.area }, 3, TUNE, { ...classesOf(this.arms), ...(spell && { spell }), ...(sig && { signature: { level: 1, ...(typeof sig === 'string' ? { id: sig } : sig) } }) })
     this.run.groups = this.run.groups.map((_, i) => (i ? { kind: 'clear' } : { kind: 'lull', wave: 1, t: 1e9 }))
     const [r, u, d] = [TO.right, TO.up, TO[face]]
     const [x, z] = [r[0] * from[0] + u[0] * from[1], r[1] * from[0] + u[1] * from[1]]

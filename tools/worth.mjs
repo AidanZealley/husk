@@ -21,13 +21,13 @@ const ONE = [[0, 1.9]]
 let ids = 1
 const foe = (kind, [x, z], hp) => ({ id: ids++, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp, full: hp, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } })
 function spend(loadout, places, kind, hp) {
-  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', spell: null, signature: 'line', ...loadout })
+  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', spell: null, signature: { id: 'line', level: 1 }, ...loadout })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0, dust: 1 })
   run.foes = places.map(([x, z]) => foe(kind, [x, z], hp))
   const all = [...run.foes]
-  const { costs } = signatureOf(h.loadout.signature)
+  const { costs } = signatureOf(h.loadout.signature.id)
   let [left, over] = [loadout.spell ? 1 : Math.round(1 / costs), 0]
   for (let i = 0; i < 9 / STEP; i++) {
     const alive = run.foes.filter((f) => f.hp > 0)
@@ -44,8 +44,8 @@ function spend(loadout, places, kind, hp) {
 }
 const cut = WEAPONS.sword.swings[0].damage
 const rows = [
-  ...Object.keys(SIGNATURES).map((signature) => [`${Math.round(1 / SIGNATURES[signature].costs)} x ${SIGNATURES[signature].name}`, { signature, weapon: signature === 'upheaval' ? 'heavy' : 'sword' }]),
-  ...Object.keys(SPELLS).flatMap((id) => [1, 3].map((level) => [`${spellOf(id).name} ${level}`, { spell: { id, level } }])),
+  ...Object.entries(SIGNATURES).flatMap(([id, { costs, name, for: weapon, levels }]) => levels.map((_, i) => [`${Math.round(1 / costs)} x ${name} ${i + 1}`, { signature: { id, level: i + 1 }, weapon }])),
+  ...Object.keys(SPELLS).flatMap((id) => [1, 2, 3].map((level) => [`${spellOf(id).name} ${level}`, { spell: { id, level } }])),
 ]
 console.log(`${'a whole bar as'.padEnd(18)}${'one'.padStart(6)}${Object.keys(PLACES).map((k) => `${k}, harm`.padStart(18) + 'kills'.padStart(7)).join('')}${'seconds'.padStart(9)}`)
 for (const [name, loadout] of rows) {

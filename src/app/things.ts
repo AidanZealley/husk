@@ -18,8 +18,8 @@ export function icon(item: Item | Material) {
   i.style.setProperty('--y', String(y))
   return i
 }
-/** What there is of each material, as a picture and a number. */
-export const purse = (p: Profile) => MATERIALS.map((m) => {
+/** What there is of each material, or of some, as a picture and a number. */
+export const purse = (p: Profile, of: readonly Material[] = MATERIALS) => of.map((m) => {
   const one = el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), wordFor(m, p[m]))
   one.dataset.of = m
   return one

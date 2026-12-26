@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { Blow, CommonKind, Foe } from '../sim/run'
-import { FOES, specOf } from '../sim/foes'
+import type { Blow, BodyKind, Foe } from '../sim/run'
+import { specOf } from '../sim/foes'
 import { DESIGNS } from './foes'
 import { type Body, hash, KEYS, type Model, play, type Pose, ZERO } from './foes/kit'
 import { clamp01, smooth } from './rig'
@@ -11,9 +11,9 @@ import { clamp01, smooth } from './rig'
  * and nothing ever lags behind.
  */
 
-export function newBody(f: Foe, kind: CommonKind, parts: number): Body {
+export function newBody(f: Foe, kind: BodyKind, parts: number): Body {
   return {
-    kind, grown: specOf(f).size / FOES[kind].size, x: f.x, z: f.z, facing: f.facing, seed: f.phase, cycle: f.phase / 6.29, now: { ...DESIGNS[kind].rest }, carry: { ...ZERO, heat: 0, aura: 0 },
+    kind, grown: specOf(f).size / specOf({ kind }).size, x: f.x, z: f.z, facing: f.facing, seed: f.phase, cycle: f.phase / 6.29, now: { ...DESIGNS[kind].rest }, carry: { ...ZERO, heat: 0, aura: 0 },
     fade: 0, fadeTime: 1, doing: null, shock: Array.from({ length: 4 }, () => ({ at: 0, v: 0 })), blow: { ahead: -1, side: 0, spin: 0, power: 1 },
     trail: [], robe: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], spin: f.phase, shell: { on: 0, hit: 0 }, shown: Array.from({ length: parts }, () => new THREE.Matrix4()),
   }
@@ -48,7 +48,7 @@ const want: Pose = { ...ZERO }
 
 /** Works out where every part of an enemy is. With no foe it is dying, `throes` of the way through. Returns where a heavy foot just landed. */
 export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: number, warning: number, throes = 0) {
-  const spec = f ? specOf(f) : FOES[b.kind]
+  const spec = f ? specOf(f) : specOf({ kind: b.kind })
   const design = DESIGNS[b.kind]
   const doing = f ? f.action.kind : 'throes'
   const t = f ? f.action.t : 0

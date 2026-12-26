@@ -287,7 +287,7 @@ function mash(run) {
   if (!f) return { ...input, move: steer(h, run.area.groups[run.groups.findIndex(({ kind }) => kind !== 'clear')]?.at ?? h, run.area, 0.4, Infinity) }
   // Everything they have, as soon as they have it.
   if (h.loadout.spell ? canPay(h, WHOLE) : false) { if (dist(f, h) < 5) input.cast = { at: { x: f.x, z: f.z } } }
-  else if (!h.loadout.spell && SPENDS !== 'none' && dist(f, h) < 4 && canPay(h, signatureOf(h.loadout.signature).costs)) input.heavy = true
+  else if (!h.loadout.spell && SPENDS !== 'none' && dist(f, h) < 4 && canPay(h, signatureOf(h.loadout.signature.id).costs)) input.heavy = true
   if (dist(f, h) < 2.6 + (run.groups[boss.group].kind === 'awake' ? 0 : -1)) input.attack = true
   else input.move = steer(h, f, run.area, 0.4, Infinity)
   return input
@@ -333,15 +333,15 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 async function boss(runs) {
   const GEARS = REGION === 'works' ? ['leather4', 'hound1', 'hound2', 'hound3', 'hound4'] : ['bare', 'set 1', 'set 2', 'set 3', 'set 4']
   const kinds = [
-    ...GEARS.map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null } })),
-    { gear: GEARS[3], place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval', spell: null } }, { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line', spell: null } },
-    ...(REGION === 'works' ? [] : [{ gear: GEARS[3], place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null } }]),
-    { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }, skill: 0.55 },
+    ...GEARS.map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: null } })),
+    { gear: GEARS[3], place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: { id: 'upheaval', level: 1 }, spell: null } }, { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: { id: 'line', level: 1 }, spell: null } },
+    ...(REGION === 'works' ? [] : [{ gear: GEARS[3], place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: null } }]),
+    { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: null }, skill: 0.55 },
   ]
   // Without one first, to see what each adds. A word such as `lash3` or `none` plays only that.
   const all = [null, ...['lash', 'gyre', 'cinder'].flatMap((id) => [1, 3].map((level) => ({ id, level })))]
   const named = all.filter((s) => words.includes(s ? `${s.id}${s.level}` : 'none'))
-  const spells = (named.length ? named : all).map((spell) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell } }))
+  const spells = (named.length ? named : all).map((spell) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell } }))
   const chosen = words.includes('spells') ? spells : words.includes('arms') ? kinds.slice(5, 7) : words.includes('quick') ? kinds.slice(0, 5) : kinds
   const rows = chosen.flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot, gear }) => (![...Object.keys(BOTS), 'masher'].some((b) => words.includes(b)) || words.includes(bot)) && (!GEARS.some((g) => words.includes(g)) || words.includes(gear)))
   const done = await share(rows.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))

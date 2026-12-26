@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Area } from '../src/sim/area.ts'
 import { AGAIN, BEAT, fallsOf, spotFor, whereTo } from '../src/sim/casting.ts'
+import { BEGINS } from '../src/sim/dust.ts'
 import { begin, enter, mark, onward } from '../src/sim/dive.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type Aimed, type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
-import { type SpellId, type SpellLevel, SPELL_LEVELS, spellOf, SPELLS } from '../src/sim/spells.ts'
+import { type SkillLevel, SKILL_LEVELS } from '../src/sim/skills.ts'
+import { type SpellId, spellOf, SPELLS } from '../src/sim/spells.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import type { Loadout } from '../src/sim/weapons.ts'
@@ -17,8 +19,8 @@ const AT = { x: 0, z: 0 }
 const IDS = Object.keys(SPELLS) as SpellId[]
 const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim: { x: 0, z: 5 }, attack: false, shoot: false, dash: false, ...more })
 
-function alone(spell: SpellId, level: SpellLevel = 1, area: Area = OPEN): Run {
-  const run = newRun(area, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
+function alone(spell: SpellId, level: SkillLevel = 1, area: Area = OPEN): Run {
+  const run = newRun(area, 1, tune, { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: { id: spell, level } })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   Object.assign(run.heroes[0], AT, { facing: 0, dust: 1 })
   return run
@@ -147,7 +149,7 @@ test('a press in the same step as the hand takes up a spell still casts it', () 
 })
 
 test('Arc Lash goes from one to the next, comes back, and stuns the one it was aimed at', () => {
-  const seen = SPELL_LEVELS.map((level) => {
+  const seen = SKILL_LEVELS.map((level) => {
     const run = alone('lash', level)
     run.foes = [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', 0, 4 + i * 2.5, { hp: 999, action: { kind: 'move', t: 0 } }))
     const [first] = run.foes
@@ -161,13 +163,13 @@ test('Arc Lash goes from one to the next, comes back, and stuns the one it was a
 })
 
 test('Arc Lash strikes somebody all alone three times, and goes back and forth between two', () => {
-  const hits = (level: SpellLevel, n: number) => {
+  const hits = (level: SkillLevel, n: number) => {
     const run = alone('lash', level)
     run.foes = Array.from({ length: n }, (_, i) => foe('brute', i * 2, 5, { hp: 999, full: 999 }))
     const all = struck(play(run, 2, ahead), 'zap')
     return run.foes.map((f) => all.filter((id) => id === f.id).length)
   }
-  for (const level of SPELL_LEVELS) assert.deepEqual(hits(level, 1), [AGAIN])
+  for (const level of SKILL_LEVELS) assert.deepEqual(hits(level, 1), [AGAIN])
   assert.deepEqual(hits(1, 2), [3, 3])
   assert.deepEqual(hits(1, 3), [2, 2, 2])
 })
@@ -274,15 +276,15 @@ test('it goes no further than it reaches, and stays on this side of a wall', () 
 })
 
 test('every level is told in its own words', () => {
-  for (const id of IDS) assert.equal(new Set(spellOf(id).levels.map((l) => l.adds)).size, SPELL_LEVELS.length)
+  for (const id of IDS) assert.equal(new Set(spellOf(id).levels.map((l) => l.adds)).size, SKILL_LEVELS.length)
 })
 
-test('dust goes along from area to area, and is not kept when the page closes', () => {
+test('dust goes along from area to area, and is there again when the page opens', () => {
   const dive = begin('rooms', 3, tune)
   const run = enter(dive, tune)
-  run.heroes[0].dust = 17
+  run.heroes[0].dust = 0.7
   const next = onward(dive, Object.assign(run, { left: run.area.exits[0] }))!
-  assert.equal(enter(next, tune).heroes[0].dust, 17)
-  assert.ok(!('dust' in mark(next, enter(next, tune), tune)))
-  assert.equal(begin('rooms', 3, tune).dust, undefined)
+  assert.equal(enter(next, tune).heroes[0].dust, 0.7)
+  assert.equal(enter(mark(next, enter(next, tune), tune), tune).heroes[0].dust, 0.7)
+  assert.equal(enter(begin('rooms', 3, tune), tune).heroes[0].dust, BEGINS)
 })

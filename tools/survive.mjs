@@ -17,7 +17,7 @@ import { dist } from '../src/sim/math.ts'
 import { STEP, stands } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { signatureOf, STARTER } from '../src/sim/weapons.ts'
-import { strengthOf } from './wearing.mjs'
+import { levelled, strengthOf } from './wearing.mjs'
 
 const LONG = 600
 /** What they wear, by the names in `wearing.mjs`. */
@@ -50,7 +50,7 @@ if (isMainThread) {
   }
 } else {
   const { gear, who, id, region, dial, more, spell, gun, spends = 'both', signature, weapon, from, to } = workerData
-  const equip = { ...STARTER, ...(gun && { gun }), ...(weapon && { weapon, signature: weapon === 'heavy' ? 'upheaval' : 'line' }), ...(signature && { signature }), ...(spell && { spell: { id: spell.slice(0, -1), level: Number(spell.at(-1)) } }) }
+  const equip = { ...STARTER, ...(gun && { gun }), ...(weapon && { weapon, signature: { id: weapon === 'heavy' ? 'upheaval' : 'line', level: 1 } }), ...(signature && { signature: levelled(signature) }), ...(spell && { spell: { id: spell.slice(0, -1), level: Number(spell.at(-1)) } }) }
   const strength = strengthOf(gear)
   const tune = { ...tuneAt(dial), ...more }
   const rows = []
@@ -65,7 +65,7 @@ if (isMainThread) {
       const near = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f)).sort((a, b) => dist(a, h) - dist(b, h))[0]
       if (!near) return input
       const far = dist(near, h)
-      return { ...input, move: { x: (near.x - h.x) / (far || 1), z: (near.z - h.z) / (far || 1) }, aim: near, attack: far < 4, shoot: !!gun && far < 7, heavy: far < 4 && (spends === 'heavy' || (spends === 'both' && !spell)) && canPay(h, signatureOf(h.loadout.signature).costs), cast: spell && spends !== 'heavy' && spends !== 'none' && canPay(h, WHOLE) && far < 7 ? { way: { x: near.x - h.x, z: near.z - h.z }, lean: 0.6 } : undefined, dash: false }
+      return { ...input, move: { x: (near.x - h.x) / (far || 1), z: (near.z - h.z) / (far || 1) }, aim: near, attack: far < 4, shoot: !!gun && far < 7, heavy: far < 4 && (spends === 'heavy' || (spends === 'both' && !spell)) && canPay(h, signatureOf(h.loadout.signature.id).costs), cast: spell && spends !== 'heavy' && spends !== 'none' && canPay(h, WHOLE) && far < 7 ? { way: { x: near.x - h.x, z: near.z - h.z }, lean: 0.6 } : undefined, dash: false }
     }
     while (stands(h) && !run.left && run.time < LONG && !run.foes.some((f) => isBoss(f) && !asleep(run, f)) && !isBeaten(dive, run)) {
       const { hp } = h

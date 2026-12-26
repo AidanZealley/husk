@@ -10,8 +10,9 @@ import { REGIONS } from '../sim/regions.ts'
 import type { Aimed, Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, Jump, LyingFind, Orb, Patch, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
 import type { Strength } from '../sim/strength.ts'
 import { type Tune, type TuneKey, TUNING } from '../sim/tune.ts'
-import { SPELL_LEVELS, SPELLS } from '../sim/spells.ts'
-import { GUNS, type Loadout, SIGNATURES, WEAPONS } from '../sim/weapons.ts'
+import { SKILL_LEVELS } from '../sim/skills.ts'
+import { SPELLS } from '../sim/spells.ts'
+import { GUNS, type Loadout, SIGNATURES, swordKindOf, WEAPONS } from '../sim/weapons.ts'
 import { both, flag, int, key, kinds, list, may, nil, num, one, pair, type Read, shape, text } from './read.ts'
 
 /**
@@ -90,15 +91,18 @@ const name = text(80)
 
 // ------------------------------------------------------------------ a run
 
-const spell = { spell: key(SPELLS), level: one(...SPELL_LEVELS) }
-const loadout = shape<Loadout>({ weapon: key(WEAPONS), gun: key(GUNS), signature: key(SIGNATURES), spell: nil(shape({ id: spell.spell, level: spell.level })) })
+const spell = { spell: key(SPELLS), level: one(...SKILL_LEVELS) }
+const { level } = spell
+const held = shape<Loadout>({ weapon: key(WEAPONS), gun: key(GUNS), signature: shape({ id: key(SIGNATURES), level }), spell: nil(shape({ id: spell.spell, level })) })
+/** Nobody does with a quick sword what takes a heavy one. */
+const loadout: Read<Loadout> = (v) => { const l = held(v); if (SIGNATURES[l.signature.id].for !== swordKindOf(l.weapon)) throw new Error('Expected a heavy attack for that sword'); return l }
 /** No gear does more than this, so whoever says so is making it up. */
 const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000), gun: num(1, 1000), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
 
 const heroAction = kinds<HeroAction>({
   free: shape({}),
   swing: shape({ n: int(0, 20), t: time, hit: list(whole, 500) }),
-  signature: shape({ signature: key(SIGNATURES), t: time }),
+  signature: shape({ signature: key(SIGNATURES), level, t: time }),
   shoot: shape({ gun: key(GUNS), t: time, live: flag }),
   cast: shape({ ...spell, at: vec, t: time }),
   dash: shape({ t: time, dir: vec }),
@@ -140,8 +144,7 @@ const patchy = shape<Patch>({ ...at, id: whole, kind, elite: may(one(true)), fro
 const patch: Read<Patch> = (v) => { const p = patchy(v); if (!blowOf(p).leaves) throw new Error('Expected somebody who leaves something behind'); return p }
 const orb = shape<Orb>({ ...at, id: whole, t: time, rests: may(one(true)) })
 type Lashing = Extract<Strike, { kind: 'lash' }>
-const signed = { signature: key(SIGNATURES), facing: far, hit: list(whole, 500) }
-const { level } = spell
+const signed = { signature: key(SIGNATURES), level, facing: far, hit: list(whole, 500) }
 const jump = shape<Jump>({ ...at, id: whole, from: int(-1, 99) })
 const lash = shape({ level, hand: vec, path: list(jump, 100), now: kinds<Lashing['now']>({ out: shape({}), back: shape({ left: int(-1, 99) }) }) })
 /** Only where each comes from one before it, because it goes back the same way. */
@@ -162,7 +165,7 @@ const find = shape<LyingFind>({
   now: kinds<LyingFind['now']>({ guarded: shape({}), lying: shape({ ...at, vx: far, vz: far, t: time }), taken: shape({}) }),
 })
 const pit = shape<Pit>({ grade: one(...GRADES), stuff: flag, now: kinds<Pit['now']>({ open: shape({ held: time }), spent: shape({}) }) })
-const fight = shape<Fight>({ heroes: list(shape({ ...at, hp: num(-1e6, 1e6), ammo: amount }), 2), from: whole, falls: nth })
+const fight = shape<Fight>({ heroes: list(shape({ ...at, hp: num(-1e6, 1e6), ammo: amount, dust: amount }), 2), from: whole, falls: nth })
 const truth = shape<Truth>({
   seed, harder: shape({ damage: num(0, 10), health: num(0, 10) }), rng: seed, time, groups: list(group, 200), fight: nil(fight), pit: nil(pit), left: (v) => (v === 'down' || v === null ? v : nth(v)), kills: nth, lives: int(-1, 99), nextId: whole,
   heroes: list(hero, 2), foes: list(foe, 600), shots: list(shot, 400), strikes: list(strike, 40), shocks: list(shock, 60), patches: list(patch, 200), orbs: list(orb, 400), finds: list(find, 300),

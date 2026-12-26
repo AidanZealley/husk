@@ -239,6 +239,18 @@ test('hands keep what they held in an older save, unless something stronger figh
   assert.deepEqual([things(p), thingOf(p, p.worn.weapon.id)], [['*gun/old 1', '*weapon/worn 1'], p.worn.weapon])
 })
 
+test('a save from before there was a teacher knows every heavy attack there was, and uses the one its sword came with', () => {
+  const nine = (weapon: string) => {
+    const { known: _, chosen: __, trophies: ___, ...p } = newProfile()
+    return read(JSON.stringify({ version: 9, profile: { ...p, ore: 30, worn: { ...p.worn, weapon: { id: 0, kind: weapon, temper: 3 } } } }))!
+  }
+  const p = nine('weapon/hookfang')
+  assert.deepEqual([p.known, p.chosen, p.trophies, p.ore], [{ line: 1, undertow: 1, wings: 1, upheaval: 1 }, { sword: 'undertow', heavy: 'upheaval', spell: null }, 2, 30])
+  assert.deepEqual(['weapon/oathbreaker', 'weapon/houndstooth', 'weapon/worn'].map((w) => nine(w).chosen.sword), ['wings', 'line', 'line'])
+  assert.deepEqual(read(JSON.stringify({ version: 10, profile: p })), p)
+  assert.equal(read(JSON.stringify({ version: 10, profile: { ...p, known: { line: 4 } } })), null, 'and there is no fourth level')
+})
+
 test('hearts become six core fragments each, and one that was found can not be found again', () => {
   const heart = (seed: number, id: string) => ({ id: `${seed}:${id}`, item: 'hearts', n: 1 })
   const eight = (over: object) => read(JSON.stringify({ version: 8, profile: { ...newProfile(), cores: 5, hearts: 2, ...over } }))

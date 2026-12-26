@@ -23,11 +23,11 @@ const seenFrom = (o: Vec, facing: number, p: Vec) => {
 /** Begins the one in hand, and pays for it. Nothing can break it off before it lands, so what is paid for always happens. */
 export function unleash(run: Run, h: Hero, aim: Vec, tune: Tune) {
   const { signature } = h.loadout
-  pay(h, signatureOf(signature).costs)
+  pay(h, signatureOf(signature.id).costs)
   h.facing = Math.atan2(aim.x, aim.z)
-  h.action = { kind: 'signature', signature, t: 0 }
+  h.action = { kind: 'signature', signature: signature.id, level: signature.level, t: 0 }
   h.combo = { next: 0, t: 0 }
-  emit(run, { type: 'signature', hero: run.heroes.indexOf(h), x: h.x, z: h.z, signature, facing: h.facing })
+  emit(run, { type: 'signature', hero: run.heroes.indexOf(h), x: h.x, z: h.z, signature: signature.id, facing: h.facing })
 }
 
 /** Whether a hero is on the run of a Clean Line. Only walls and a boss stand in its way, and they slide off round both. */
@@ -102,8 +102,8 @@ export const around = (run: Run, at: Vec, far: number) => run.foes.flatMap((f) =
 
 // ------------------------------------------------------------------ what outlives the hand
 
-const leave = (run: Run, h: Hero, { signature }: Doing, more: { kind: 'cuts' } | { kind: 'front'; gone: number }) =>
-  run.strikes.push({ signature, by: run.heroes.indexOf(h), x: h.x, z: h.z, facing: h.facing, t: 0, hit: [], ...more })
+const leave = (run: Run, h: Hero, { signature, level }: Doing, more: { kind: 'cuts' } | { kind: 'front'; gone: number }) =>
+  run.strikes.push({ signature, level, by: run.heroes.indexOf(h), x: h.x, z: h.z, facing: h.facing, t: 0, hit: [], ...more })
 
 /** Moves one on by a step, and says whether there is any more to come. */
 export function moveSignature(run: Run, s: Strike & SignatureStrike, tune: Tune) {

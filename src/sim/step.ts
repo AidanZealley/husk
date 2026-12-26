@@ -6,7 +6,7 @@ import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
 import { casting, whereTo } from './casting.ts'
-import { canPay, WHOLE } from './dust.ts'
+import { canPay, refill, WHOLE } from './dust.ts'
 import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
 import { signature, unleash } from './signatures.ts'
@@ -47,6 +47,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
     if (inputs[i].rise && isOver(run)) rise(run, h, tune)
     moveHero(run, h, inputs[i], tune)
   })
+  refill(run)
   returnFallen(run, tune)
   moveFoes(run, tune)
   keepOut(run)
@@ -74,10 +75,11 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
 /** Knows what everyone had when a fight began, and the least since. The only writer of `run.fight`. */
 function followFight(run: Run) {
   if (!isFighting(run)) run.fight = null
-  else if (!run.fight) run.fight = { heroes: run.heroes.map(({ x, z, hp, ammo }) => ({ x, z, hp, ammo })), from: run.nextId, falls: 0 }
+  else if (!run.fight) run.fight = { heroes: run.heroes.map(({ x, z, hp, ammo, dust }) => ({ x, z, hp, ammo, dust })), from: run.nextId, falls: 0 }
   else run.fight.heroes.forEach((had, i) => {
     had.hp = Math.min(had.hp, run.heroes[i].hp)
     had.ammo = Math.min(had.ammo, run.heroes[i].ammo)
+    had.dust = Math.min(had.dust, run.heroes[i].dust)
   })
   if (run.fight) run.fight.falls += run.events.filter((e) => e.type === 'down').length
 }
@@ -133,9 +135,12 @@ function rise(run: Run, h: Hero, tune: Tune) {
   Object.assign(h, run.area.start, { vx: 0, vz: 0, hp: tune.health, safe: 2, action: { kind: 'free' } })
 }
 
-/** Nobody on their feet can stand where a boss does. Walls have the last word. */
+/** How much room a teacher takes. */
+const TEACHER = 0.7
+/** Nobody on their feet can stand where a boss does, or a teacher. Walls have the last word. */
 function keepOut(run: Run) {
-  const solid = run.foes.flatMap(bodyOf)
+  const { yard } = run.area
+  const solid = [...run.foes.flatMap(bodyOf), ...(yard ? [{ ...yard.teacher, r: TEACHER }] : [])]
   if (solid.length) for (const h of run.heroes) if (stands(h)) {
     for (const o of solid) {
       const d = dist(o, h) || 1e-3
@@ -191,7 +196,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', hero, x: h.x, z: h.z })
-  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, h.buffer.want === 'cast' ? WHOLE : signatureOf(h.loadout.signature).costs)) {
+  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, h.buffer.want === 'cast' ? WHOLE : signatureOf(h.loadout.signature.id).costs)) {
     h.buffer = null
     emit(run, { type: 'unready', hero, x: h.x, z: h.z })
   // Both at once, out of anything a dash gets out of.

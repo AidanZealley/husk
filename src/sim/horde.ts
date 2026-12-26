@@ -1,6 +1,6 @@
 import { denOf, type Group, type Roster, type Wave } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { BOSSES, canHit, charges, ELITES, faces, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
+import { BOSSES, canHit, charges, ELITES, faces, FACES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { type AttackId, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
@@ -164,6 +164,14 @@ export function moveFoes(run: Run, tune: Tune) {
         if (t > 0.9) f.action = { kind: 'move', t: 0 }
         break
       case 'move': {
+        if (f.kind === 'dummy') {
+          const home = area.yard!.dummies[i]
+          const by = Math.min(1, dist(f, home) * 2) * spec.speed
+          const to = toward(f, home) ?? { x: 0, z: 0 }
+          want = { x: to.x * by, z: to.z * by }
+          f.facing = turn(f.facing, FACES, STEP * spec.turn)
+          break
+        }
         // Whatever is about to burst can hardly walk.
         const speed = spec.speed * tune.enemySpeed * (mired ? tune.mire : 1) * (sung.has(f.id) ? 1.3 : 1) * (1 - 0.7 * (f.heat?.at ?? 0))
         // With no one left to sing to, a choir has to do its own fighting.

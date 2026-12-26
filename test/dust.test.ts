@@ -11,7 +11,7 @@ import { OPEN } from './open.ts'
 const tune = defaultTune()
 const still = (more: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 9 }, attack: false, shoot: false, dash: false, ...more })
 function meet(spell = false, two = false): Run {
-  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'mortar', signature: 'line', spell: spell ? { id: 'cinder', level: 1 } : null })
+  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'mortar', signature: { id: 'line', level: 1 }, spell: spell ? { id: 'cinder', level: 1 } : null })
   if (two) join(run, tune)
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   run.heroes.forEach((h, i) => Object.assign(h, { x: i * 30, z: 0, facing: 0, dust: 0 }))

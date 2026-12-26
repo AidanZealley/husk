@@ -10,28 +10,29 @@ import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stand
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
-import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
+import { SPELLS } from '../sim/spells'
 import { canPay, WHOLE } from '../sim/dust'
 import { GUNS } from '../sim/weapons'
 import { HUES } from '../render/spells/looks'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
 import type { Find, Thing } from '../profile/profile'
-import { type SignatureId, SIGNATURES } from '../sim/weapons'
+import { SIGNATURES } from '../sim/weapons'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
 import { plainly } from '../profile/items'
 import { hangSheet, icon } from './things'
+import { type SkillId, skillOf } from '../sim/skills'
 
-const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir',
+const FOE_NAMES: Record<FoeKind, string> = { dummy: 'Dummy', husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir',
   briarling: 'Briarling', wasp: 'Rustwasp', owl: 'Lantern owl', bear: 'Root bear', boar: 'Stack boar', tortoise: 'Boiler tortoise', toad: 'Spore toad', doe: 'Moss doe', hound: 'Hound', doorkeeper: 'The Doorkeeper', stag: 'The Iron Stag' }
 /** More than this at once would bury the fight. */
 const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'inventory' | 'crafting' | 'trade'
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'inventory' | 'crafting' | 'teaching' | 'trade'
 /** How a dive went, as the screens after a fall and at the end tell it. */
 export type Sum = { time: number; kills: number; falls: number; found: readonly Find[]; stuff: readonly Stuff[] }
 /** So much of a material. */
@@ -55,11 +56,6 @@ export class UI {
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
-    this.choice<Settings['signature']>('#signature', [['own', "The weapon's own"], ...(Object.keys(SIGNATURES) as SignatureId[]).map((id) => [id, SIGNATURES[id].name] as const)], () => settings.signature, (v) => { settings.signature = v })
-    this.choice<Settings['spell']>('#spells', [['none', 'None'], ...(Object.keys(SPELLS) as SpellId[]).map((id) => [id, SPELLS[id].name] as const)], () => settings.spell, (v) => { settings.spell = v })
-    this.choice<SpellLevel>('#level', SPELL_LEVELS.map((n) => [n, String(n)]), () => settings.spellLevel, (v) => { settings.spellLevel = v })
-    this.painters.push(() => this.spell())
-    this.spell()
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-inventory')) b.onclick = () => hooks.inventory()
@@ -90,15 +86,6 @@ export class UI {
       form.querySelector('[role=status]')!.textContent = sent ? 'Saved. Claude will read it next session.' : 'Could not save the note. It is still in the box.'
       if (sent) box.value = ''
     }
-  }
-
-  /** What the spell being tried does, and what each level up to the one it is at has added. */
-  private spell() {
-    const { spell, spellLevel } = this.settings
-    $('#level').closest<HTMLElement>('.row')!.hidden = spell === 'none'
-    if (spell === 'none') return $('#spell').replaceChildren('A spell is a heavy attack from further off. It takes all the dust you have, so you need a full bar. You keep your gun.')
-    const { does, levels } = SPELLS[spell]
-    $('#spell').replaceChildren(does, el('ol', {}, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < spellLevel ? 'has' : '' }))))
   }
 
   private paint() {
@@ -208,14 +195,14 @@ export class UI {
 
   /**
    * What the title, the end of a dive and the inventory's buttons offer, which depends on the profile. Nothing can be played before there is one. `carry` is the
-   * dive that was left, and while there is one the title offers nothing that would end it without a word. `smith` is something he could make better.
+   * dive that was left, and while there is one the title offers nothing that would end it without a word. `smith` is something the smith could make better, and `teacher` a skill that could be learned or raised.
    */
-  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Thing | undefined) {
+  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Thing | undefined, teacher: SkillId | undefined) {
     $('#hud .purse').replaceChildren(...stuff)
-    const can = smith && `The smith can temper your ${plainly(smith.kind)}`
+    const can = [...(smith ? [`the smith can temper your ${plainly(smith.kind)}`] : []), ...(teacher ? [`the teacher can show you ${skillOf(teacher).name}`] : [])].join(' and ')
     $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Go home'
-    $('#title .to-camp small').textContent = carry === null ? (can ?? 'The smith, the trader, and the gate') : 'That dive ends. What you found is yours'
-    for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `${can}. He is at your camp.` }
+    $('#title .to-camp small').textContent = carry === null ? (`${can[0]?.toUpperCase() ?? ''}${can.slice(1)}` || 'The smith, the teacher, the trader and the gate') : 'That dive ends. What you found is yours'
+    for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `At your camp ${can}.` }
     $('#title').classList.toggle('left', carry !== null)
     for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
     $('#carry').hidden = carry === null
@@ -264,13 +251,15 @@ export class UI {
   }
 
   private shown = ''
-  hud(run: Run, hero: Hero, tune: Tune) {
+  /** `trying` is what the teacher has lent, if anything. */
+  hud(run: Run, hero: Hero, tune: Tune, trying: { id: SkillId; level: number } | null) {
     this.elites(run)
     const hp = Math.max(0, hero.hp / tune.health)
     const [first] = run.groups
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
-    const left = awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) && !isCamp(run.area) ? 'The way is open' : ''
+    const camp = isCamp(run.area)
+    const left = camp ? (trying ? `Trying ${skillOf(trying.id).name}, level ${trying.level}` : '') : awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
     const { action } = hero
     // While down the bar is what has been done to save them. The seconds are always a number.
     const saved = action.kind === 'down' ? Math.min(1, action.done / action.need) : null
@@ -278,7 +267,7 @@ export class UI {
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
     const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(3)}|${hero.loadout.signature}|${JSON.stringify(hero.loadout.spell)}|${place}|${left}`
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(3)}|${JSON.stringify(hero.loadout.signature)}|${JSON.stringify(hero.loadout.spell)}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     const full = `${(saved ?? hp) * 100}%`
@@ -292,7 +281,7 @@ export class UI {
     const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
     const { spell, signature } = hero.loadout
-    const { costs, name } = SIGNATURES[signature]
+    const { costs, name } = SIGNATURES[signature.id]
     const bar = $('#dust')
     const share = Math.min(1, hero.dust)
     // What is spent goes at once.

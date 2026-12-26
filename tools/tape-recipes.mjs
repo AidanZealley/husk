@@ -905,6 +905,13 @@ export const RECIPES = {
     [bench(378670), { from: b, rate: 1.35 * rate, hp: 700, lp: 9000, len: 0.2, fade: 0.14, ms: 55, db: -4 }],
     [gear('metal-small2'), { rate: 1.1 * rate, hp: 900, lp: 9000, len: 0.1, fade: 0.07, ms: 105, db: -8 }],
   ]) },
+  // Hollow, and with a little gold on it.
+  'falls-horn': { len: 0.42, takes: each([[1, 2, 1], [3, 4, 0.94]], ([e, w, rate]) => [
+    [`${OLD}/metalwood/wood_cracking_0${w}.ogg`, { rate: 0.8 * rate, hp: 500, lp: 8000, len: 0.12, fade: 0.09 }],
+    [`${NEW}/eating/crunch.${e}.ogg`, { rate: 0.7 * rate, hp: 700, lp: 7000, len: 0.16, fade: 0.12, db: -7 }],
+    [gear('metal-small2'), { rate: 1.2 * rate, hp: 1200, lp: 9000, len: 0.12, fade: 0.09, ms: 90, db: -9 }],
+    ['tone', { hz: 784, len: 0.32, db: -9, ms: 10 }],
+  ]) },
   // It comes to a stop in the air and hums there.
   'falls-core': { len: 0.75, drive: 1.1, takes: each([[1.1, 659], [2.55, 659.5]], ([from, hz]) => [
     [bench(800114), { from, rate: 0.9, hp: 500, lp: 9000, len: 0.1, fade: 0.08, db: -3 }],
@@ -934,6 +941,11 @@ export const RECIPES = {
   'take-scrap': { len: 0.36, drive: 1, takes: each([['metal-small1', 1], ['metal-small2', 0.95], ['metal-small3', 1.05]], ([f, rate]) => [
     [gear(f), { rate: 0.9 * rate, hp: 600, lp: 9000, len: 0.1, fade: 0.07 }],
     ...notes([659, 988], 20, 70, { len: 0.26, db: -5 }),
+  ]) },
+  // The same knock, and three notes lower than gear's, as if somebody far off blew it.
+  'take-horn': { len: 0.7, drive: 1, takes: each([[2, 1], [4, 1.05]], ([w, rate]) => [
+    [`${OLD}/metalwood/wood_cracking_0${w}.ogg`, { rate: 0.9 * rate, hp: 600, lp: 8000, len: 0.09, fade: 0.07, db: -3 }],
+    ...notes([330, 494, 659], 20, 85, { len: 0.42, db: -2 }),
   ]) },
   // Rare, so it hums under four of them.
   'take-core': { len: 1, drive: 1.1, takes: [[
@@ -1035,6 +1047,15 @@ export const RECIPES = {
     [bench(883453), { voice: true, from: 0.5, rate: 1.25, hp: 220, lp: 8000, len: 0.8, fade: 0.5, db: -1, ms: 380 }],
     [bench(561010), { from: 3.47, rate: 1.1, hp: 500, lp: 9000, len: 0.25, fade: 0.18, db: -3, ms: 560 }],
     ...[[1, 760], [3, 900], [2, 1080]].map(([n, ms], i) => [gear(`metal-small${n}`), { rate: 1.2, hp: 1200, lp: 9000, len: 0.15, fade: 0.11, db: -7 - i * 2, ms }]),
+  ]] },
+
+  // Dust drawn in from all round, and a chord that opens where it comes together.
+  learn: { len: 1.9, drive: 1.2, takes: [[
+    [`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac`, { voice: true, rate: 0.8, hp: 1400, lp: 9000, len: 0.4, grow: 0.05, fade: 0.1, db: -4 }],
+    [AIR, { voice: true, from: 0.4, rate: [0.5, 1.7], hp: 400, lp: 7000, len: 0.42, grow: 0.05, bend: 1.8, fade: 0.05, db: -4 }],
+    [hit(14), { rate: 0.7, hp: 70, lp: 600, len: 0.24, fade: 0.17, db: -4, ms: 380, cut: NO_WOOD }],
+    ...[[330, 380], [494, 430], [659, 490], [988, 560]].map(([hz, ms], i) => ['tone', { hz, len: 1.2 - i * 0.12, db: -3 - i, ms }]),
+    [GLASS, { voice: true, from: 2, rate: glass(659), hp: 300, lp: 7000, len: 1.4, grow: 0.2, fade: 1, db: -5, ms: 380 }],
   ]] },
 
   // Hammer, anvil, and the weight of both.

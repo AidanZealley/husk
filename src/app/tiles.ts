@@ -1,22 +1,23 @@
 import type { Material } from '../profile/economy'
 import type { Item } from '../profile/items'
+import { type Card, card, read } from './cards'
 import { el } from './page'
 import { icon, pips } from './things'
 
 /** What a tile can say besides what it is, and how that is read out. */
 const MARKS = {
-  new: 'new', yours: 'you have it on', stronger: 'stronger than what you wear', ready: 'the smith can temper it', marked: 'to be dismantled', precious: 'tempered',
+  new: 'new', yours: 'you have it on', stronger: 'stronger than what you wear', ready: 'the smith can temper it', learn: 'the teacher can teach it now', marked: 'to be dismantled', precious: 'tempered',
 } as const
 export type Mark = keyof typeof MARKS
 export type Cell<K> = {
-  key: K; face: Item | Material | null; name: string; temper?: number; marks?: readonly Mark[]
+  key: K; face: Item | Material | Card | null; name: string; temper?: number; marks?: readonly Mark[]
   /** How many there are of it, where that is worth saying. */
   count?: string
-  /** `faint` is a place with nothing in it, which its picture only hints at. `away` keeps its room and can't be seen or pressed. */
+  /** `faint` is a place with nothing in it, which its picture only hints at, `away` keeps its room and can't be seen or pressed. */
   look?: 'faint' | 'away'
 }
 
-/** A row, a column or a grid of buttons, one for each thing. They stay where they are and only change what they say, because a crowd of them is painted at once. */
+/** A row, a column or a grid of buttons, one for each thing or card. They stay where they are and only change what they say, because a crowd of them is painted at once. */
 export class Tiles<K extends string | number> {
   private all: { button: HTMLButtonElement; said: string; key: K }[] = []
   private blanks: HTMLElement[] = []
@@ -42,11 +43,12 @@ export class Tiles<K extends string | number> {
       if (said === tile.said) return
       tile.said = said
       const { face, name, temper, marks = [], count, look } = cell
-      b.className = ['tile', ...marks, ...(look ? [look] : [])].join(' ')
+      const dealt = typeof face === 'object' ? face : null
+      b.className = [dealt ? 'dealt' : 'tile', ...marks, ...(look ? [look] : [])].join(' ')
       b.tabIndex = on ? 0 : -1
       b.setAttribute('aria-pressed', String(on))
-      b.ariaLabel = [name, temper && `temper ${temper}`, count, ...marks.map((m) => MARKS[m])].filter(Boolean).join(', ')
-      b.replaceChildren(face ? icon(face) : el('i', { className: 'icon none' }), ...(this.named ? [el('span', { className: 'name', textContent: name })] : []), ...(temper ? [pips(temper)] : []), ...(count ? [el('u', { textContent: count })] : []), ...marks.map((m) => el('em', { className: `mark-${m}` })))
+      b.ariaLabel = [name, dealt && read(dealt), temper && `temper ${temper}`, count, ...marks.map((m) => MARKS[m])].filter(Boolean).join(', ')
+      b.replaceChildren(dealt ? card(dealt) : typeof face === 'string' ? icon(face) : el('i', { className: 'icon none' }), ...(this.named ? [el('span', { className: 'name', textContent: name })] : []), ...(temper ? [pips(temper)] : []), ...(count ? [el('u', { textContent: count })] : []), ...marks.map((m) => el('em', { className: `mark-${m}` })))
     })
     const blanks = rows && Math.max(rows, Math.ceil(cells.length / this.across)) * this.across - cells.length
     while (this.blanks.length > blanks) this.blanks.pop()!.remove()

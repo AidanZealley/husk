@@ -20,7 +20,7 @@ const [NEAR, MOST] = [8, 3]
 /** How far from the crowd before a boss it is said how ready the hero is, while there is still time to turn round. */
 const AHEAD = 22
 
-const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' } }
+const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' }, teacher: { name: 'The teacher', does: 'Learn or try a skill' } }
 
 /** The words over doors and gear on the floor. Real text, because the picture's pixels are too coarse to read. */
 export class Signs {

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { CommonKind, Foe } from '../../sim/run'
+import type { BodyKind, Foe } from '../../sim/run'
 import { cyl, lift, part } from '../parts'
 import { aim, clamp01, mix, reach, smooth } from '../rig'
 
@@ -109,7 +109,7 @@ export type Design = {
 
 /** What the renderer remembers about an enemy between frames. The simulation knows nothing of it. */
 export type Body = {
-  kind: CommonKind
+  kind: BodyKind
   /** Size against others of its kind. */
   grown: number
   x: number

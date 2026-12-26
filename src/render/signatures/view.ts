@@ -165,7 +165,7 @@ export class Signatures {
     this.gleams.forEach((m, i) => {
       const h = run.heroes[i]
       const act = h?.action
-      const { costs, at, time } = SIGNATURES[act?.kind === 'signature' ? act.signature : h?.loadout.signature ?? 'line']
+      const { costs, at, time } = SIGNATURES[act?.kind === 'signature' ? act.signature : h?.loadout.signature.id ?? 'line']
       const rest = h && stands(h) && canPay(h, costs) ? 0.16 : 0
       const much = act?.kind === 'signature' ? (act.t < at ? mix(0.5, 1, act.t / at) : Math.max(rest, 1 - span(act.t, at, time))) : rest
       m.visible = much > 0.01

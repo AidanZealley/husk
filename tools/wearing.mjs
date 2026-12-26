@@ -10,4 +10,6 @@ export function wearing(name) {
   const [, set, level] = name.match(/^(leather|hound)(\d)$/)
   return having(all(set), Number(level))
 }
+/** A heavy attack as it is named in a tool's words: `wings`, or `wings3` at a level. */
+export const levelled = (name) => ({ id: name.replace(/\d$/, ''), level: Number(name.match(/\d$/)?.[0] ?? 1) })
 export const strengthOf = (name) => equipped(wearing(name)).strength

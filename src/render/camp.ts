@@ -1,14 +1,15 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { peopleIn, type Person } from '../sim/camp'
+import { FACES } from '../sim/foes'
 import { neon, toon } from './materials'
 
 /** Sideways, up and toward the counter from the person's feet, then width, height, depth, colour, and how it is turned about the way they look. */
 type Box = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn?: number]
 type Model = { solid: Box[]; glow: Box[]; /** Lifted and let fall, about the shoulder. */ arm: Box[] }
 
-const [SKIN, LEATHER, IRON, CLOTH, WOOD] = ['#b98a66', '#5c3d2a', '#4b4a5e', '#3f6d73', '#4a3426']
-/** Plain blocks for now, with one thing each to be known by: a hammer over hot iron, and a pack as big as its owner. */
+const [SKIN, LEATHER, IRON, CLOTH, WOOD, ROBE] = ['#b98a66', '#5c3d2a', '#4b4a5e', '#3f6d73', '#4a3426', '#6f5fa6']
+/** Plain blocks for now, with one thing each to be known by: a hammer over hot iron, a pack as big as its owner, and a wide hat and a long staff with a light in its crook. */
 const MODELS: Record<Person, Model> = {
   smith: {
     solid: [
@@ -32,7 +33,22 @@ const MODELS: Record<Person, Model> = {
     glow: [[-0.09, 1.7, 0.28, 0.07, 0.06, 0.03, '#ffd98a'], [0.09, 1.7, 0.28, 0.07, 0.06, 0.03, '#ffd98a'], [0.1, 0.7, 1.45, 0.24, 0.42, 0.24, '#4fc9ea', Math.PI / 4]],
     arm: [],
   },
+  teacher: {
+    solid: [
+      [0, 0.3, 0, 0.92, 0.6, 0.8, ROBE], [0, 0.95, 0, 0.7, 0.8, 0.56, ROBE], [0, 1.28, 0.02, 0.86, 0.26, 0.62, '#b7a680'], [0, 0.72, 0.29, 0.2, 1.1, 0.06, '#b7a680'],
+      [0, 1.62, 0.02, 0.34, 0.36, 0.34, SKIN], [0, 1.48, 0.2, 0.26, 0.3, 0.12, '#cfc6b4'],
+      // The hat.
+      [0, 1.8, 0, 1.12, 0.09, 1.12, '#463a72', Math.PI / 4], [0, 1.96, -0.03, 0.46, 0.26, 0.46, '#463a72'], [0.03, 2.16, -0.1, 0.26, 0.24, 0.26, '#463a72'],
+      // One arm out to the staff, and the other behind the back.
+      [0.5, 1.12, 0.24, 0.22, 0.24, 0.62, ROBE], [-0.44, 1.02, -0.08, 0.22, 0.56, 0.32, ROBE], [0.52, 1.1, 0.56, 0.16, 0.16, 0.16, SKIN],
+      [0.52, 1.2, 0.58, 0.09, 2.4, 0.09, WOOD], [0.52, 2.4, 0.48, 0.09, 0.09, 0.3, WOOD], [0.52, 2.58, 0.36, 0.09, 0.4, 0.09, WOOD], [0.52, 2.76, 0.48, 0.09, 0.09, 0.3, WOOD],
+    ],
+    glow: [[0.52, 2.58, 0.55, 0.17, 0.2, 0.17, '#f6ecd0', Math.PI / 4]],
+    arm: [],
+  },
 }
+/** Which way each looks. Whoever is behind a counter looks over it, and out in the open that is toward whoever plays. */
+const LOOKS: Partial<Record<Person, number>> = { teacher: FACES }
 const SHOULDER = 1.42
 /** The middle of the anvil's top, from the smith's feet. The first of the smith's lights is the iron that lies there. */
 export const ANVIL = { y: 1.1, z: 1.4 }
@@ -75,8 +91,9 @@ export class CampMark {
     let [solid, glow] = [0, 0]
     for (const { id, at } of people) {
       const { solid: all, glow: lit, arm } = MODELS[id]
+      const [looks, feet] = [LOOKS[id] ?? 0, new THREE.Vector3(at.x, 0, at.z)]
       const put = (mesh: THREE.InstancedMesh, i: number, [x, y, z, w, h, d, color, turn = 0]: Box, power = 1) => {
-        mesh.setMatrixAt(i, M.compose(P.set(at.x + x, y, at.z + z), Q.setFromAxisAngle(UP, turn), S.set(w, h, d)))
+        mesh.setMatrixAt(i, M.compose(P.set(x, y, z).applyAxisAngle(UP, looks).add(feet), Q.setFromAxisAngle(UP, turn + looks), S.set(w, h, d)))
         mesh.setColorAt(i, C.set(color).multiplyScalar(power))
       }
       for (const b of all) put(this.solid, solid++, b)

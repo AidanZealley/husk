@@ -36,8 +36,8 @@ const go = async (page, button) => { await page.click(button); await page.waitFo
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
-  const [phone, gear, below, two, door, between, anvil] = [gallery(), finds(), dungeon(), partner(), boss(), camp(), smith()]
-  for (const p of [phone, gear, below, two, door, between, anvil]) p.catch(() => {}) // reported below, where they are waited for
+  const [phone, gear, below, two, door, between, anvil, school] = [gallery(), finds(), dungeon(), partner(), boss(), camp(), smith(), teacher()]
+  for (const p of [phone, gear, below, two, door, between, anvil, school]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -82,8 +82,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#sent').textContent.startsWith('Saved'), null, { timeout: 3000 })
   ok('note is saved with the seed', /"text":"smoke test".*"seed":\d+/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   await shot('options')
-  await page.click('#spells button:has-text("Gyre")')
-  await page.click('#level button:has-text("3")')
+  await get(() => husk.wear({ equip: { spell: { id: 'gyre', level: 3 } } }))
 
   // A controller, as the browser would report it. The page looks once per frame.
   await get(() => {
@@ -163,7 +162,7 @@ try {
   const pips = await get(() => husk.run().heroes[0].ammo)
   await page.waitForTimeout(300)
   ok('a left click cuts while the right button is held, and letting both go leaves nothing held', (await get(() => husk.run().heroes[0].action.kind)) === 'free' && (await get(() => husk.run().heroes[0].ammo)) === pips)
-  await get(() => { document.querySelector('#spells button').click(); husk.run().strikes = [] })
+  await get(() => { husk.wear({ equip: { spell: null } }); husk.run().strikes = [] })
   await clear()
   const c = await hero()
   await tilt(1, 0, 0, 0); await page.waitForTimeout(300); await tilt(0, 0, 0, 0)
@@ -256,6 +255,7 @@ try {
   await door
   await between
   await anvil
+  await school
   // After the rest, because it loads the page four times over.
   await character()
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
@@ -430,7 +430,7 @@ async function finds() {
   await taps(X)
   ok('X takes one of many apart at once, and the look stays there', (await count()) === had - 1 && (await on()).includes(`×${many - 1}`) && (await get(() => husk.save().profile.ore)) === before + EACH, `${await count()} of ${had}`)
   // The one at temper 3 is worth more than what is worn, so that has to be meant.
-  for (let i = 0; i < 8 && !(await page.locator('#inventory .bag .stronger:focus').count()); i++) await taps(RB)
+  for (let i = 0; i < 10 && !(await page.locator('#inventory .bag .stronger:focus').count()); i++) await taps(RB)
   await taps(X)
   ok('but asks about something better', /Stronger than the one you wear/.test(await page.textContent('#inventory .heed')) && (await count()) === had - 1)
   await shot('inventory-asks')
@@ -1015,6 +1015,81 @@ async function smith() {
   ok('and no shader is made for any of it', (await get(() => links)) === 0, String(await get(() => links)))
   await taps(B, B)
   ok('B goes back and then leaves', (await get(() => husk.mode())) === 'playing')
+  await page.context().close()
+}
+
+/** The teacher by controller: learning, trying on the dummies, and what the inventory does with it afterwards. */
+async function teacher() {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+  page.setDefaultTimeout(PATIENCE)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  const shot = (name) => out && page.screenshot({ path: join(out, `teacher-${name}.png`) })
+  await page.goto(url)
+  await page.waitForFunction('window.husk?.save()')
+  await get(async () => {
+    await husk.dive('zone')
+    const s = husk.save(), { seed } = s.profile.now.at
+    s.apply({ type: 'find', find: { id: `${seed}:zone:trophies-1`, item: 'trophies', n: 9 } })
+    await husk.camp()
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    navigator.getGamepads = () => [pad]
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+    window.visit = () => { const { teacher } = husk.run().area.yard; Object.assign(husk.run().heroes[0], { x: teacher.x + 1.5, z: teacher.z }); husk.talk() }
+    visit()
+  })
+  const [A, B, X, UP, DOWN, LEFT, RIGHT] = [0, 1, 2, 12, 13, 14, 15]
+  const taps = async (...all) => { for (const n of all) await get((n) => tap(n), n) }
+  const has = () => get(() => { const { known, chosen, trophies } = husk.save().profile; return { known, chosen, trophies, mode: husk.mode(), at: document.activeElement.ariaLabel } })
+  const cut = (...all) => get((all) => all.filter((w) => [...document.querySelectorAll(w)].some((e) => { const b = e.getBoundingClientRect(); return e.checkVisibility() && !(b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight) })), all)
+  ok('the teacher opens on a spell for someone who has none', await has().then((s) => s.mode === 'teaching' && /^Arc Lash/.test(s.at)), (await has()).at)
+  await taps(A)
+  ok('A learns it for two trophies, and it is in use at once', await has().then((s) => s.known.lash === 1 && s.chosen.spell === 'lash' && s.trophies === 7))
+  for (const [w, h, name] of [[1512, 860, 'mac'], [844, 390, 'phone'], [390, 844, 'upright'], [1280, 800, 'desk']]) {
+    await page.setViewportSize({ width: w, height: h })
+    await page.waitForTimeout(150)
+    const lost = await cut('#teaching .card', '#teaching .about > *', '#teaching button', '#teaching .have')
+    const over = await get(() => { const last = document.querySelector('#teaching .have').getBoundingClientRect(), foot = document.querySelector('#teaching footer').getBoundingClientRect(); return last.bottom > foot.top && last.right > foot.left && last.left < foot.right })
+    await shot(name)
+    ok(`at the teacher everything is on the screen at ${w} by ${h}`, !lost.length && !over, `cut off: ${lost}${over ? ', and words under the buttons' : ''}`)
+  }
+  await taps(LEFT, LEFT, DOWN, A)
+  ok('and a heavy attack, which waits to be chosen', await has().then((s) => s.known.undertow === 1 && s.chosen.sword === 'line' && s.trophies === 5), JSON.stringify(await has()))
+  await taps(RIGHT, RIGHT, UP, X)
+  await page.waitForTimeout(100)
+  ok('X lends the next level of one', await get(() => husk.mode() === 'playing' && husk.gear().equip.spell.level === 2 && husk.save().profile.known.lash === 1) && /Trying Arc Lash, level 2/.test(await page.textContent('#hud')))
+  const skills = await get(() => husk.skills)
+  await get(() => { const { dummies: [d] } = husk.run().area.yard; Object.assign(husk.run().heroes[0], { x: d.x + 2.4, z: d.z, facing: -Math.PI / 2 }) })
+  await page.mouse.move(300, 420)
+  const dud = []
+  for (const { id, level, for: kind } of skills) {
+    await page.evaluate(([id, level, kind]) => husk.wear({ equip: kind === 'spell' ? { spell: { id, level } } : { weapon: kind, signature: { id, level } } }), [id, level, kind])
+    await page.waitForFunction(() => husk.run().heroes[0].action.kind === 'free' && husk.run().heroes[0].dust > 0.99)
+    await page.keyboard.press(kind === 'spell' ? 'KeyR' : 'KeyE')
+    if (!(await page.waitForFunction(() => husk.run().heroes[0].dust < 0.99, null, { timeout: 2000, polling: 10 }).then(() => true, () => false))) dud.push(`${id}${level}`)
+  }
+  ok('every skill can be tried on the dummies, one after another', skills.length > 7 && !dud.length && (await get(() => husk.run().foes.length)) === 3, `${skills.length}, and not: ${dud}`)
+  await page.waitForTimeout(600)
+  await shot('dummies')
+  await get(() => { husk.wear({ equip: {} }); visit() })
+  ok('the teacher opens again on what was tried, and has it back', await has().then((s) => /^Arc Lash/.test(s.at)) && (await get(() => husk.gear().equip.spell.level)) === 1)
+  await taps(B)
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(300)
+  await page.click('#inventory .worn:nth-of-type(2) button:nth-of-type(4)')
+  await page.waitForTimeout(700)
+  const cards = await page.locator('#inventory .hand .card').count()
+  await taps(RIGHT, A)
+  await shot('hand')
+  ok('the inventory shows the cards that are known, and A uses one', cards === 2 && await has().then((s) => s.chosen.sword === 'undertow') && (await get(() => husk.gear().equip.signature.id)) === 'undertow', String(cards))
+  await taps(B)
+  await page.waitForTimeout(600)
+  await shot('inventory')
+  await taps(B)
+  ok('and no shader is made for any of that', (await get(() => links)) === 0 && (await has()).mode === 'playing', String(await get(() => links)))
   await page.context().close()
 }
 

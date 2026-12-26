@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23110d1f' d='M0 0h8v8H0z'/><path fill='%23f38335' d='M2 1h4v1H2zM1 2h6v3H1zM2 5h4v2H2z'/><path fill='%23110d1f' d='M2 3h1v1H2zM5 3h1v1H5zM3 6h2v1H3z'/></svg>">
 <link rel="stylesheet" href="/src/app/base.css">
 <link rel="stylesheet" href="/src/app/style.css">
+<link rel="stylesheet" href="/src/app/cards.css">
 </head>
 <body data-mode="title">
 <canvas></canvas>
@@ -119,6 +120,7 @@
   <main>
     <div class="heading"><h1></h1><small></small><p class="gives"></p><span class="step"><button class="before" tabindex="-1" aria-label="The place before"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd><i>‹</i></button><button class="after" tabindex="-1" aria-label="The next place"><kbd class="pad">RB</kbd><kbd class="keys">E</kbd><i>›</i></button></span></div>
     <div class="bag" role="group" aria-label="What you carry"></div>
+    <div class="hand" role="group" aria-label="What you know"></div>
     <h2 class="kept">Worth keeping</h2>
     <div class="bag kept" role="group" aria-label="Worth keeping"></div>
     <div class="about" aria-live="polite"></div>
@@ -148,6 +150,25 @@
   </main>
 </section>
 
+<section id="teaching" class="stand" aria-label="The teacher">
+  <div class="shown"><div></div><p class="got" role="status"></p></div>
+  <main>
+    <div class="about" aria-live="polite"></div>
+    <button id="learn"><kbd class="pad a">A</kbd><kbd class="keys">Enter</kbd><span></span></button>
+    <p class="have"></p>
+    <footer>
+      <button id="try"><kbd class="pad x">X</kbd><kbd class="keys">X</kbd><span></span></button>
+      <button id="use"><kbd class="pad y">Y</kbd><kbd class="keys">G</kbd><span></span></button>
+      <button class="leave"><kbd class="pad b">B</kbd><kbd class="keys">Esc</kbd><span>Close</span></button>
+    </footer>
+  </main>
+  <div class="deck">
+    <div><h3>Quick swords</h3><div class="hand sword" role="group" aria-label="Quick swords"></div></div>
+    <div><h3>Heavy swords</h3><div class="hand heavy" role="group" aria-label="Heavy swords"></div></div>
+    <div><h3>Spells</h3><div class="hand spell" role="group" aria-label="Spells"></div></div>
+  </div>
+</section>
+
 <section id="trade" class="counter" aria-label="The trader">
   <header><h1>The trader</h1><p class="purse"></p><button class="leave">Done</button></header>
   <div class="hole"></div>
@@ -171,12 +192,6 @@
     <div><button>Save note</button><span id="sent" role="status"></span></div>
     <small>Your slider values and position in the run are saved with it.</small>
   </form>
-  <div class="row"><h2>Heavy attack</h2><div id="signature" class="choice"></div></div>
-  <small>Every weapon has its own, and here you can try any of them with whatever is in your hand.</small>
-  <h2>For trying spells</h2>
-  <div class="row"><h2>Spell</h2><div id="spells" class="choice"></div></div>
-  <div class="row"><h2>Level</h2><div id="level" class="choice"></div></div>
-  <small id="spell"></small>
   <div class="row"><h2>Temper 5</h2><div id="exalted" class="choice"></div></div>
   <small>Two looks for the last temper. A hangs motes in the air, and B draws threads of light behind you as you move.</small>
   <div id="character">

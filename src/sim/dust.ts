@@ -1,12 +1,12 @@
 import { isBoss, specOf } from './foes.ts'
-import { emit, type Foe, type Hero, type Run } from './run.ts'
+import { emit, type Foe, type Hero, type Run, STEP } from './run.ts'
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
 import { SIGNATURES } from './weapons.ts'
 
 /**
  * Dust, which the dead release and which pays for heavy attacks and spells. `hero.dust` is a share of a full bar, from 0 to 1. `release` is the only thing
- * that adds to it and `pay` the only thing that takes from it. What anything costs is in `SIGNATURES` and `WHOLE`. The model is in `docs/skills.md`.
+ * that adds to it and `pay` the only thing that takes from it, but for a camp's yard, where it comes by itself. What anything costs is in `SIGNATURES` and `WHOLE`. The model is in `docs/skills.md`.
  */
 
 /** What a spell costs. */
@@ -19,6 +19,13 @@ const HAIR = 1e-6
 export const canPay = (h: Hero, share: number) => h.dust >= share - HAIR
 export function pay(h: Hero, share: number) {
   h.dust = Math.max(0, h.dust - share)
+}
+
+/** Seconds until a whole bar is back where skills are tried. Long enough to see what one cost, and too short to wait for. */
+const REFILLS = 0.6
+/** Where there is a yard to try things in, dust comes by itself. */
+export function refill({ area, heroes }: Run) {
+  if (area.yard) for (const h of heroes) h.dust = Math.min(WHOLE, h.dust + STEP / REFILLS)
 }
 
 /**
@@ -40,7 +47,7 @@ export function release(run: Run, f: Foe, had: number, left: number, tune: Tune,
     const at = { x: where.x, z: where.z, hero }
     emit(run, { type: 'dust', ...at, size: h.dust - before })
     // Said each time there is enough for one more heavy attack, and when there is enough for a spell.
-    const { costs } = SIGNATURES[h.loadout.signature]
+    const { costs } = SIGNATURES[h.loadout.signature.id]
     const blows = (dust: number) => Math.floor(dust / costs + HAIR)
     if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(h.loadout.spell && canPay(h, WHOLE) && { spell: h.loadout.spell.id }) })
   })

@@ -28,6 +28,8 @@ export type Area = {
   beast?: Beast
   /** Health lying about. */
   orbs: Vec[]
+  /** Where skills are taught and tried: whoever teaches, whom nobody walks through, and dummies to strike. Dust comes by itself there. */
+  yard?: { teacher: Vec; dummies: Vec[] }
 }
 
 export type Beast = Vec & { out: 'x' | 'z' }

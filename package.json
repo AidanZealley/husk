@@ -24,6 +24,7 @@
     "plans": "flock /tmp/husk-browser.lock node tools/plans.mjs",
     "poses": "flock /tmp/husk-browser.lock node tools/poses.mjs",
     "drops": "flock /tmp/husk-browser.lock node tools/drops.mjs",
+    "card": "node tools/card.mjs",
     "icons": "flock /tmp/husk-browser.lock node tools/icons.mjs",
     "tour": "flock /tmp/husk-browser.lock node tools/tour.mjs",
     "sounds": "flock /tmp/husk-browser.lock node tools/sounds.mjs",

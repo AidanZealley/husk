@@ -59,6 +59,7 @@ const PIECES = 2
 
 /** Takes health from an enemy. What a hero takes also goes towards saving everyone else who is down. */
 function wound(run: Run, f: Foe, damage: number, tune: Tune, on: Vec, hero?: number) {
+  if (f.kind === 'dummy') return
   // No more than there was to take, so that one great blow to something small is not worth a crowd.
   const harm = Math.min(damage, Math.max(0, f.hp))
   if (hero !== undefined) run.heroes.forEach(({ action }, i) => { if (action.kind === 'down' && i !== hero) action.done += harm * (f.elite || isBoss(f) ? PRIZED : 1) })

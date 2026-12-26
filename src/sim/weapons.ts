@@ -1,4 +1,5 @@
 import type { Blow } from './run.ts'
+import type { SkillLevel } from './skills.ts'
 import type { Spell } from './spells.ts'
 
 /**
@@ -115,13 +116,15 @@ export const GUNS: Record<GunId, Gun> = {
 }
 
 /** The parts of the equipment that change how the hero fights: what left click does, what right click does, their heavy attack, and their spell, if they know one. */
-export type Loadout = { weapon: WeaponId; gun: GunId; signature: SignatureId; spell: Spell | null }
-export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }
+export type Loadout = { weapon: WeaponId; gun: GunId; signature: { id: SignatureId; level: SkillLevel }; spell: Spell | null }
+export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol', signature: { id: 'line', level: 1 }, spell: null }
 
 // ------------------------------------------------------------------ signatures
 
 type Common = {
   name: string
+  /** The kind of sword it takes. A staff does what a quick one does, until it has some of its own. */
+  for: 'sword' | 'heavy'
   /** For the player, in one short line. */
   does: string
   /** The share of a full bar of dust it costs. */
@@ -136,6 +139,8 @@ type Common = {
   stop: number
   /** How far it goes, in metres. */
   far: number
+  /** What each level there is adds, for the player. */
+  levels: readonly { adds: string }[]
 }
 /** Runs through everyone in the way, and what it cut opens later. */
 export type Through = Common & { kind: 'through'; /** Seconds the run takes. */ runs: number; /** How far to each side it cuts. */ wide: number; /** Seconds from the end of the run until the cuts open. */ opens: number }
@@ -153,22 +158,29 @@ export type Signature = Through | Drag | Front
 export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
 export const SIGNATURES = {
   line: {
-    name: 'Clean Line', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
+    name: 'Clean Line', for: 'sword', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
     at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 4.8, runs: 0.12, wide: 1.3, opens: 0.22,
+    levels: [{ adds: 'Runs through them, and every cut opens at once' }],
   },
   undertow: {
-    name: 'Undertow', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4,
+    name: 'Undertow', for: 'sword', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4,
     at: 0.44, chain: 0.64, time: 0.84, damage: 3.8, push: 2.6, stop: 3, far: 4.8, pulls: 0.12, tug: 0.25, heap: 1.5, wide: 3.2,
+    levels: [{ adds: 'Hooks them into a heap, then rips through it' }],
   },
   wings: {
-    name: 'Oathwings', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
+    name: 'Oathwings', for: 'sword', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
     at: 0.14, chain: 0.34, time: 0.54, damage: 4, push: 2.4, stop: 1.2, far: 8, speed: 17, wide: [1.6, 3], round: 2,
+    levels: [{ adds: 'One pair flies out, through everyone' }],
   },
   upheaval: {
-    name: 'Upheaval', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
+    name: 'Upheaval', for: 'heavy', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
     at: 0.3, chain: 0.66, time: 0.9, damage: 8, push: 2, stop: 2.6, far: 8.5, speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
+    levels: [{ adds: 'One row of teeth, straight ahead' }],
   },
 } as const satisfies Record<SignatureId, Signature>
+/** What each class of weapon does before anything else is learned, and the class whose attacks it can use. */
+export const KNOWN_FROM_THE_START = { sword: 'line', heavy: 'upheaval' } as const satisfies Record<Common['for'], SignatureId>
+export const swordKindOf = (weapon: WeaponId): Common['for'] => (weapon === 'heavy' ? 'heavy' : 'sword')
 /** The same numbers, for code that does not care which it has. */
 export const signatureOf = (id: SignatureId): Signature => SIGNATURES[id]
 

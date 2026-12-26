@@ -6,6 +6,7 @@ import { apply, armour, atCamp, canPay, carriedOf, diveOf, equipped, everything,
 import { FIRST_ARMS, HANDS } from '../src/render/arms/catalogue.ts'
 import { type Level, LEVELS, SLOTS, TOP } from '../src/render/gear/look.ts'
 import { begin } from '../src/sim/dive.ts'
+import { kindOf, SKILL_LEVELS, SKILLS } from '../src/sim/skills.ts'
 import { random } from '../src/sim/math.ts'
 import { NO_GEAR } from '../src/sim/strength.ts'
 import { defaultTune } from '../src/sim/tune.ts'
@@ -249,16 +250,19 @@ test('no sequence of events loses or copies a thing, empties a hand or makes any
         () => ({ type: 'temper', id: any, to: pick(LEVELS) }),
         () => ({ type: 'temper', id: any, to: nextTemper(thingOf(p, any)!)?.to ?? 5 }),
         () => ({ type: 'camp' }),
+        () => ({ type: 'learn', skill: pick(SKILLS), to: pick(SKILL_LEVELS) }),
+        () => ({ type: 'choose', skill: pick(SKILLS) }),
         () => (random(s) < 0.4 ? { type: pick(['leave', 'end'] as const) } : { type: pick(['begin', 'enter'] as const), dive: dive(7) }),
       ])()
       // Frozen, so changing a profile in place would throw.
-      for (const o of [p, p.worn, p.carried, p.now, diveOf(p)?.found, ...everyThing(p)]) Object.freeze(o)
+      for (const o of [p, p.known, p.chosen, p.worn, p.carried, p.now, diveOf(p)?.found, ...everyThing(p)]) Object.freeze(o)
       const next = apply(p, event)
       const [had, has] = [everyThing(p), everyThing(next)]
       assert.equal(new Set(has.map((t) => t.id)).size, has.length, 'every number once')
       assert.ok(has.every((t) => t.id < next.made) && HANDS.every((hand) => next.worn[hand]) && PLACES.every((place: Place) => !next.worn[place] || placeOf(next.worn[place]!.kind) === place))
       assert.ok(MATERIALS.every((m) => next[m] >= 0))
       const more = has.length - had.length
+      assert.ok(SKILLS.every((id) => (next.known[id] ?? 0) >= (p.known[id] ?? 0)) && Object.entries(next.chosen).every(([kind, id]) => id === null || (next.known[id] && kindOf(id) === kind)))
       if (event.type === 'dismantle') {
         const back = had.filter((t) => !has.some((h) => h.id === t.id)).map(givesBack)
         for (const m of MATERIALS) assert.equal(next[m] - p[m], back.reduce((n, c) => n + (c[m] ?? 0), 0))

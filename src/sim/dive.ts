@@ -20,7 +20,7 @@ export type Dive = {
   where: Where
   hp: number
   ammo: number
-  /** The dust they have. It goes from area to area, and is not kept when the page closes. */
+  /** The dust they have. One from before it was kept says nothing. */
   dust?: number
   /** Totals so far, from before the run that `enter` makes. */
   time: number
@@ -115,7 +115,7 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   const run = newRun(area, (seed + (path.length + (kind === 'dungeon' ? 50 : 0)) * 7919) | 0, tune, loadout, finds[area.id])
   run.harder = REGIONS[region].foes
   const [hero] = run.heroes
-  // One that says nothing of it has only just begun, or was opened again.
+  // One that says nothing of it has only just begun, or was kept before dust was.
   Object.assign(hero, { hp, ammo, dust: dust ?? (kept ? 0 : hero.dust) })
   if (kept) {
     Object.assign(hero, kept.at)
@@ -126,13 +126,13 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
   for (const f of run.finds) if (has(f)) f.now = { kind: 'taken' }
   // The way down is used up once its prize is in hand, and there is no coming back up without it.
   if (area.pit) {
-    const prizes = finds[placesOf(dive).deep.at(-1)!.id]
+    const prizes = finds[placesOf(dive).deep.at(-1)!.id].filter((f) => f.prize)
     run.pit = { grade, stuff: prizes.some((f) => f.n), now: prizes.every(has) ? { kind: 'spent' } : { kind: 'open', held: 0 } }
   }
   return run
 }
 
-const totals = (dive: Dive, { heroes, time, kills }: Run, me: number) => ({ hp: heroes[me].hp, ammo: heroes[me].ammo, time: dive.time + time, kills: dive.kills + kills })
+const totals = (dive: Dive, { heroes, time, kills }: Run, me: number) => ({ hp: heroes[me].hp, ammo: heroes[me].ammo, dust: heroes[me].dust, time: dive.time + time, kills: dive.kills + kills })
 
 /** How an area stands. A fight that is not over counts as not begun, apart from what is dead, eaten or lost for good. */
 function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
@@ -147,11 +147,10 @@ function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
 
 /**
  * The dive as it stands in the middle of a run, for when the page is closed. A fight that is not over starts again, where it began, with
- * the least health the hero has had in it. A dive is one player's, so whoever keeps it says which hero is theirs with `me`. So closing the page never gives anything that playing on would not.
+ * the least health, ammo and dust the hero has had in it. A dive is one player's, so whoever keeps it says which hero is theirs with `me`. So closing the page never gives anything that playing on would not.
  */
 export function mark(dive: Dive, run: Run, tune: Tune, me = 0): Dive {
-  const { dust: _, ...rest } = dive
-  const now = { ...rest, ...totals(dive, run, me), where: { ...dive.where, kept: keep(run, me) } }
+  const now = { ...dive, ...totals(dive, run, me), ...(run.fight && { dust: run.fight.heroes[me].dust }), where: { ...dive.where, kept: keep(run, me) } }
   // Loading does for the fallen what standing up does.
   if (!stands(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
   const had = run.fight?.heroes[me]
@@ -169,7 +168,7 @@ export function onward(dive: Dive, run: Run, me = 0): Dive | null {
   const { left } = run
   if (!left) return null
   const { where } = dive
-  const gone = { ...dive, ...totals(dive, run, me), dust: run.heroes[me].dust }
+  const gone = { ...dive, ...totals(dive, run, me) }
   if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
   if (left.to) return { ...gone, where: { ...where, path: [...where.path, left.to], kept: null } }
   return where.kind === 'dungeon' ? { ...gone, where: { kind: 'delve', ...where.above } } : null
@@ -187,8 +186,8 @@ function isSpot({ path, kept }: Spot, places: readonly Area[]) {
 /** Whether something out of a save says which places a dive goes through. */
 export const isNamed = ({ id, region, grade, seed }: Way) => DIVES.includes(id) && Object.hasOwn(REGIONS, region) && GRADES.includes(grade) && Number.isFinite(seed)
 /** Whether something out of a save is a dive this build can carry on with. */
-export function isDive({ where, hp, ammo, time, kills, ...way }: Dive) {
-  if (!isNamed(way) || ![hp, ammo, time, kills].every(Number.isFinite)) return false
+export function isDive({ where, hp, ammo, dust = 0, time, kills, ...way }: Dive) {
+  if (!isNamed(way) || ![hp, ammo, dust, time, kills].every(Number.isFinite)) return false
   const { above, deep } = placesOf(way)
   return where.kind === 'dungeon' ? isSpot(where, deep) && isSpot(where.above, above) : where.kind === 'delve' && isSpot(where, above)
 }

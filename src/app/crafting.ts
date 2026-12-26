@@ -1,4 +1,4 @@
-import { type Cost, type Material, MATERIALS, say } from '../profile/economy'
+import { type Cost, FOR_GEAR, type Material, MATERIALS, say } from '../profile/economy'
 import { isArm, type Place, PLACE_NAMES, PLACES, placeOf, plainly } from '../profile/items'
 import { apply, canPay, carriedOf, forgeable, nextTemper, type Profile, type ProfileEvent, tempered, type Thing, thingOf, wornIn, wornOf, worthForging } from '../profile/profile'
 import { spareOf } from '../profile/spare'
@@ -221,7 +221,7 @@ export class Crafting {
     const cost = made?.cost ?? next?.cost
     $('#crafting').dataset.view = view.is
     $('#crafting').classList.toggle('showing', !!made)
-    $('#crafting .purse').replaceChildren(...purse(profile))
+    $('#crafting .purse').replaceChildren(...purse(profile, FOR_GEAR))
     COLUMNS.forEach((column, i) => this.worn[i].fill(column.map((here): Cell<Place> => {
       const thing = wornIn(profile, here)
       return {

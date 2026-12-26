@@ -48,7 +48,8 @@
   "gun/spur": 45,
   "ore": 46,
   "cores": 47,
-  "scrap": 48
+  "trophies": 48,
+  "scrap": 49
  },
  "columns": 8,
  "rows": 7
