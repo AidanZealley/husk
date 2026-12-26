@@ -68,11 +68,11 @@ test('every camp leaves ore and scrap, one with an elite or a boss leaves a core
   for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
-    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'hearts', 'scrap'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores', 'scrap'] : ['ore', 'scrap']))
+    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'cores', 'scrap'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores', 'scrap'] : ['ore', 'scrap']))
   }
   for (const id of ['delve', 'zone'] as const) for (let seed = 1; seed <= 60; seed++) {
     const { above: [zone], deep } = placesOf({ id, seed, grade: 'high', region: 'crypt' })
-    const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item ? f.n! : 0), 0)
+    const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item && !f.prize ? f.n! : 0), 0)
     assert.ok(sum('ore') > 80 && sum('ore') < 100 && sum('cores') === 2, `${id} ${seed}: ${sum('ore')} ore, ${sum('cores')} cores`)
     const camps = spoilsOf(zone).filter((f) => f.item === 'ore').map((f) => f.n!).sort((a, b) => a - b)
     assert.ok(camps[0] + camps[1] + camps[2] >= ECONOMY.tempers[2]!.basic, 'any three camps pay for a first upgrade')
@@ -80,10 +80,10 @@ test('every camp leaves ore and scrap, one with an elite or a boss leaves a core
   }
 })
 
-test('a boss leaves a core, and now and then a heart that moves nothing else in the list', () => {
+test('a boss leaves a core, and now and then a prize of six that moves nothing else in the list', () => {
   const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low', region: 'crypt' })
-  const all = spoilsOf(zone), hearts = all.findIndex((f) => f.item === 'hearts')
-  const [rest, scrap] = [all.slice(0, hearts), all.slice(hearts + 1)]
+  const all = spoilsOf(zone), prize = all.findIndex((f) => f.prize)
+  const [rest, scrap] = [all.slice(0, prize), all.slice(prize + 1)]
   assert.ok(rest.length > 10 && rest.every((f) => f.item !== 'scrap') && scrap.every((f) => f.item === 'scrap'), 'scrap is after everything a dive saved before it was there can count')
   let won = 0
   for (let seed = 1; seed <= 400; seed++) {
@@ -92,8 +92,11 @@ test('a boss leaves a core, and now and then a heart that moves nothing else in 
     assert.deepEqual(on.slice(0, rest.length), rest)
     assert.deepEqual(on.slice(-scrap.length), scrap)
     won += on.length - all.length + 1
+    const ids = findsOf({ id: 'delve', seed, grade: 'high', region: 'crypt' })[zone.id].map((f) => f.id)
+    assert.equal(new Set(ids).size, ids.length, 'the prize is not taken for the core beside it')
   }
-  assert.ok(won > 70 && won < 130, `${won} hearts in 400 dives`)
+  assert.ok(won > 70 && won < 130, `${won} prizes in 400 dives`)
+  assert.deepEqual([all[prize].item, all[prize].n], ['cores', 6])
 })
 
 test('a find springs from the last to fall, and comes to a hero who is near', () => {

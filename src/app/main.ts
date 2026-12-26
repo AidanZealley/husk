@@ -1,6 +1,6 @@
 import '@fontsource/jersey-10/latin.css'
 import { isMaterial, type Material, MATERIALS, say } from '../profile/economy'
-import { isItem, piecesOf } from '../profile/items'
+import { isItem, piecesOf, plainly } from '../profile/items'
 import { diveOf, equipped, everything, type Find, type Found, having, isHaul, newProfile, type Profile, type ProfileEvent, type Thing, trying, unseen, worthForging } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
 import { FACING } from '../render/bench'
@@ -40,7 +40,7 @@ import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
-import { plainly, purse } from './things'
+import { purse } from './things'
 import { Inventory } from './inventory'
 import { Trade } from './trade'
 import { type Mode, UI } from './ui'
@@ -607,7 +607,7 @@ function draw(dt: number) {
     const { turned } = crafting
     portrait.facing = FACING + (turned ?? 0) * Math.PI * 2
     const alone = portrait.run(run, { x: top.x - 1, z: top.z + 3.8 }, arms, 0, seat())
-    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.look(top.setY(top.y + 0.45), hole, 1.75, 2.5) : portrait.view(hole, true) })
+    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.piece(top, hole, crafting.near, dt) : portrait.view(hole, true) })
   } else if (hole && mode === 'inventory') {
     const { place } = inventory
     const alone = portrait.run(run, me(), arms, 0, seat())

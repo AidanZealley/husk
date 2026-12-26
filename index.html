@@ -117,8 +117,10 @@
   <div class="hole"></div>
   <header><p class="got" role="status"></p><p class="purse"></p></header>
   <main>
-    <div class="heading"><h1></h1><small></small><span class="step"><button class="before" tabindex="-1" aria-label="The place before"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd><i>‹</i></button><button class="after" tabindex="-1" aria-label="The next place"><kbd class="pad">RB</kbd><kbd class="keys">E</kbd><i>›</i></button></span></div>
+    <div class="heading"><h1></h1><small></small><p class="gives"></p><span class="step"><button class="before" tabindex="-1" aria-label="The place before"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd><i>‹</i></button><button class="after" tabindex="-1" aria-label="The next place"><kbd class="pad">RB</kbd><kbd class="keys">E</kbd><i>›</i></button></span></div>
     <div class="bag" role="group" aria-label="What you carry"></div>
+    <h2 class="kept">Worth keeping</h2>
+    <div class="bag kept" role="group" aria-label="Worth keeping"></div>
     <div class="about" aria-live="polite"></div>
     <footer>
       <button id="equip"><kbd class="pad a">A</kbd><kbd class="keys">Enter</kbd><span></span></button>
@@ -129,18 +131,21 @@
   </main>
 </section>
 
-<section id="crafting" class="counter" aria-label="The smith">
-  <header><h1>The smith</h1><div class="tabs" role="group" aria-label="What to make better"><button class="before" tabindex="-1" aria-label="The list before"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd></button><div></div><button class="after" tabindex="-1" aria-label="The next list"><kbd class="pad">RB</kbd><kbd class="keys">E</kbd></button></div><p class="purse"></p><button class="leave"><kbd class="pad">B</kbd><kbd class="keys">Esc</kbd><span>Done</span></button></header>
-  <div class="list">
-    <section data-group="You wear"><h2>You wear</h2><div role="group" aria-label="What you wear"></div></section>
-    <section data-group="You carry"><h2>You carry</h2><div role="group" aria-label="What you carry"></div></section>
-    <section data-group="You can make"><h2>You can make</h2><div role="group" aria-label="What you can make"></div></section>
-    <p class="empty"></p>
-  </div>
+<section id="crafting" class="stand" aria-label="The smith">
+  <div class="worn" role="group" aria-label="What you wear"></div>
+  <div class="worn" role="group" aria-label="What you wear and hold"></div>
   <div class="hole"></div>
-  <div class="moulds" role="group" aria-label="What it takes"></div>
-  <div class="side" aria-live="polite"></div>
-  <footer><button id="forge"><kbd class="pad">A</kbd><kbd class="keys">Enter</kbd><span></span></button></footer>
+  <div class="bill" role="group" aria-label="What it takes"></div>
+  <header><p class="purse"></p></header>
+  <main>
+    <div class="heading"><h1></h1><span class="step"><button class="before" tabindex="-1" aria-label="The place before"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd><i>‹</i></button><button class="after" tabindex="-1" aria-label="The next place"><kbd class="pad">RB</kbd><kbd class="keys">E</kbd><i>›</i></button></span></div>
+    <div class="bag" role="group" aria-label="What you own"></div>
+    <div class="about" aria-live="polite"></div>
+    <footer>
+      <button id="forge"><kbd class="pad a">A</kbd><kbd class="keys">Enter</kbd><span></span></button>
+      <button class="leave"><kbd class="pad b">B</kbd><kbd class="keys">Esc</kbd><span></span></button>
+    </footer>
+  </main>
 </section>
 
 <section id="trade" class="counter" aria-label="The trader">

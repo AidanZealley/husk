@@ -42,7 +42,7 @@ export class Portrait {
   spot: Vec = SPOT
   private held = false
   /** What the camera is on, since when, and how far the hero was dragged round from how that shows them. */
-  private shot: Shot | undefined
+  private shot: Shot | 'anvil' | 'piece' | undefined
   private since = 0
   private dragged = 0
   /** What the hero has on of what is looked at, or undefined while nobody is on show. */
@@ -74,14 +74,26 @@ export class Portrait {
   /** The view of the whole hero or of one place of theirs, in one part of the window, and the hero turned to show it. `spots` is where it is. The stage glides there from wherever it was. Call every frame. */
   show(shot: Shot, hole: DOMRect, spots: readonly THREE.Vector3[], dt: number): View {
     const { turn, wide, tall, up = 0 } = SHOTS[shot]
-    if (shot !== this.shot) { this.dragged = this.since = 0; if (!this.shot) { this.facing = FACING + turn; this.since = GLIDE } }
-    this.shot = shot
-    this.since += dt
+    if (this.aim(shot, dt)) this.facing = FACING + turn
     if (!this.held) this.facing += wrap(FACING + turn + this.dragged - this.facing) * (1 - Math.exp(-dt * 7))
     if (!spots.length) return this.look(new THREE.Vector3(this.spot.x, 1.12, this.spot.z), hole, tall, wide)
     const [across, high] = [R, U].map((axis) => { const all = spots.map((s) => s.dot(axis)); return Math.max(...all) - Math.min(...all) })
     const middle = spots.reduce((sum, s) => sum.add(s), new THREE.Vector3()).divideScalar(spots.length)
     return this.look(middle.addScaledVector(U, up), hole, high + tall, across + wide)
+  }
+
+  /** The same for what lies on the smith's anvil, whose top is `at`: with the anvil round it, or `close` to it, with room under it for what it takes. */
+  piece(at: THREE.Vector3, hole: DOMRect, close: boolean, dt: number): View {
+    this.aim(close ? 'piece' : 'anvil', dt)
+    return this.look(at.clone().addScaledVector(U, close ? 0.12 : 0.36), hole, close ? 2.15 : 2, close ? 1.35 : 1.4)
+  }
+  /** Notes what the camera is on now. True if it was on nothing, and so is there at once. */
+  private aim(shot: NonNullable<typeof this.shot>, dt: number) {
+    const first = !this.shot
+    if (shot !== this.shot) { this.dragged = 0; this.since = first ? GLIDE : 0 }
+    this.shot = shot
+    this.since += dt
+    return first
   }
 
   /** The hero's own run with everything else taken out, which is all the stage needs to draw them. */

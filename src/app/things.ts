@@ -18,15 +18,13 @@ export function icon(item: Item | Material) {
   i.style.setProperty('--y', String(y))
   return i
 }
-/** What there is of each material, as a picture and a number. Hearts only show once there is one. */
-export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p[m]).map((m) => {
+/** What there is of each material, as a picture and a number. */
+export const purse = (p: Profile) => MATERIALS.map((m) => {
   const one = el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), wordFor(m, p[m]))
   one.dataset.of = m
   return one
 })
 /** A mark for every temper it has, and with `of` a dark one for each it could still get. */
 export const pips = (level: number, of = level) => el('span', { className: 'pips' }, ...Array.from({ length: of }, (_, i) => el('b', { className: i < level ? '' : 'off' })))
-/** A name that says what it is, where there is no room for two. */
-export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
-/** The other thing there is to say about it, in small beside that: what an armour's piece is called, or how a weapon fights. */
+/** The other thing there is to say about it, in small beside `plainly`: what an armour's piece is called, or how a weapon fights. */
 export const aside = (item: Item) => (isArm(item) ? kindOf(item) : nameOf(item))

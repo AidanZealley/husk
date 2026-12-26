@@ -84,7 +84,6 @@ window.sketch = {
       wait: kind === 'brute' ? 0 : 0.2 + (i % 5) * 0.35, phase: i, action: { kind: 'move', t: 0 },
     }))
     if (marks) {
-      hero.action = { kind: 'charge', t: 0.4 }
       run.foes = run.foes.filter((f) => f.kind !== 'husk' && f.kind !== 'mite')
       for (const [n, [r, d]] of [[3, -0.6], [-2.6, 1.6], [0.6, -3.2]].entries()) run.foes.push({ ...run.foes[0], x: at[0] + (r - d) * Math.SQRT1_2, z: at[1] + (-r - d) * Math.SQRT1_2, id: run.nextId++, kind: 'brute', wait: 0, phase: n, action: { kind: 'move', t: 0 } })
     }
@@ -96,7 +95,7 @@ window.sketch = {
         hero.hp = 100
         const input = bot(run)
         // It holds its ground, so that every picture is of the same place.
-        step(run, [{ ...input, move: { x: 0, z: 0 }, dash: false, shoot: false, ...(marks && { hold: true, attack: false }) }], tune)
+        step(run, [{ ...input, move: { x: 0, z: 0 }, dash: false, shoot: false, ...(marks && { attack: false, heavy: false }) }], tune)
         stage.show(run.events)
       }
       draw(1 / 60)

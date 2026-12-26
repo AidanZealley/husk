@@ -51,7 +51,7 @@ Problem class: a hub between runs, with a shop. Patterns: the camp is **one more
 | State | Only writer | Readers |
 | --- | --- | --- |
 | `profile.now`: `away`, `camp`, or the `dive` in progress | `apply(profile, event)` | The title, the camp, whether the smith and the trader will deal |
-| `profile.ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader, the inventory, the words in the corner |
+| `profile.ore`, `scrap`, `cores` | `apply` | Crafting, the trader, the inventory, the words in the corner |
 | `profile.owned`, the temper of everything kept | `apply` | As before |
 | `profile.stall`: `seed`, of the last dive that brought back any ore or cores, which every beaten camp gives, and `taken`, which of that seed's offers are gone. One value, so a new seed can't come with old marks | `apply`: `end` and `begin` close the dive before them and set it, `buy` adds to `taken` | `offersOf` |
 | Where the hero walks: a run of the area `CAMP`, with no groups and one exit | `step` | Renderer, signs, prompt |

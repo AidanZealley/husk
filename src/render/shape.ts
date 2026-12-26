@@ -20,7 +20,7 @@ export type Shape = { geometry: THREE.BufferGeometry; low: number }
 
 /** How large each is from end to end. Larger than it is on the hero, or nobody could tell what it is. */
 const SIZES: Record<Slot | Hand, number> = { helm: 1.2, chest: 1.6, gloves: 1.35, legs: 1.6, boots: 1.3, cloak: 1.7, weapon: 2.3, gun: 1.6 }
-const BITS: Record<StuffId, number> = { ore: 0.4, scrap: 0.62, cores: 0.85, hearts: 0.95 }
+const BITS: Record<StuffId, number> = { ore: 0.4, scrap: 0.62, cores: 0.85 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const M = measure(frameOf(BUILD.base))

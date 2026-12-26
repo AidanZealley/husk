@@ -77,12 +77,21 @@ try {
     await second.evaluate((text) => localStorage.setItem('husk.profile', text), JSON.stringify({ version, profile }))
     await second.reload()
     await holds(second)
-    return second.evaluate(() => { const { worn, carried, ore, cores, hearts } = husk.save().profile; return [`${worn.helm.kind} ${worn.helm.temper}`, worn.weapon.kind, ...carried.map((t) => `${t.kind} ${t.temper}`), ore, cores, hearts].join() })
+    return second.evaluate(() => { const { worn, carried, ore, cores } = husk.save().profile; return [`${worn.helm.kind} ${worn.helm.temper}`, worn.weapon.kind, ...carried.map((t) => `${t.kind} ${t.temper}`), ore, cores].join() })
   }
   const two = await load(2, old)
-  ok('a save from before there were materials keeps every single thing', two.includes('helm/hound 4') && two.includes('helm/hound 1') && two.includes('weapon/fang') && two.endsWith(',0,0,0'), two)
+  ok('a save from before there were materials keeps every single thing', two.includes('helm/hound 4') && two.includes('helm/hound 1') && two.includes('weapon/fang') && two.endsWith(',0,0'), two)
   const four = await load(4, { ...old, ore: 1600, cores: 41, stall: { seed: 1, taken: [] } })
-  ok('and so does one from before there were hearts', four === two.replace(/0,0,0$/, '1600,41,0'), four)
+  ok('and so does one from before there were hearts', four === two.replace(/0,0$/, '1600,41'), four)
+  // As the version before this one stored it, in the middle of a dive on which a heart was found.
+  const eight = await second.evaluate(() => {
+    const { profile } = husk.save(), now = { kind: 'dive', at: { id: 'rooms', region: 'crypt', seed: 1, grade: 'low', where: { kind: 'delve', path: ['way-in'], kept: null }, hp: 100, ammo: 8, time: 0, kills: 0 }, found: [{ id: '1:last-hall:hearts-3', item: 'hearts', n: 1 }] }
+    localStorage.setItem('husk.profile', JSON.stringify({ version: 8, profile: { ...profile, hearts: 2, now } }))
+    return JSON.stringify([profile.cores + 12, profile.carried, [{ id: '1:last-hall:prize-3', item: 'cores', n: 6 }]])
+  })
+  await second.reload()
+  await holds(second)
+  ok('hearts become six core fragments each, also on the dive they were found on', (await second.evaluate(() => { const { cores, carried, now } = husk.save().profile; return JSON.stringify([cores, carried, now.found]) })) === eight, eight)
   await second.evaluate(() => { const s = husk.save(); s.apply({ type: 'camp' }); s.apply({ type: 'temper', id: s.profile.worn.weapon.id, to: s.profile.worn.weapon.temper + 1 }); s.apply({ type: 'equip', id: s.profile.carried[0].id }) })
   const [spent] = [await second.evaluate(() => JSON.stringify({ ...husk.save().profile, now: { kind: 'away' } }))]
   await second.reload()

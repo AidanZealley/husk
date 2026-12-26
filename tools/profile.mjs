@@ -84,7 +84,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.throw = () => {
       if (!drops) return
       const { x, z } = husk.run().heroes[0]
-      const kinds = ['ore', 'helm/leather', 'cores', 'chest/hound', 'weapon/worn', 'hearts']
+      const kinds = ['ore', 'helm/leather', 'cores', 'chest/hound', 'weapon/worn', 'scrap']
       for (let i = 0; i < 24; i++) { const a = i * 2.4, item = kinds[i % 6]; husk.run().finds.push({ id: `thrown-${thrown++}`, item, ...(item.includes('/') ? { temper: 1 } : { n: 4 }), at: { x, z }, now: { kind: 'lying', x, z, vx: Math.sin(a) * 3, vz: Math.cos(a) * 3, t: 0 } }) }
     }
     c.play = (n) => new Promise((done) => {

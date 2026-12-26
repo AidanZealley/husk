@@ -14,8 +14,8 @@ const PAYS = {
   scrap: 1,
   /** Cores, for one with an elite in it, however many there are. */
   elite: 1,
-  /** Cores for one with a boss in it, by which boss, and how often there is a heart as well. */
-  bosses: { doorkeeper: { cores: 1, heart: 0.25 } } as Partial<Record<FoeKind, { cores: number; heart: number }>>,
+  /** Cores for one with a boss in it, by which boss, and how often there is a prize of so many more as well. */
+  bosses: { doorkeeper: { cores: 1, prize: { cores: 6, chance: 0.25 } } } as Partial<Record<FoeKind, { cores: number; prize: { cores: number; chance: number } }>>,
 }
 
 export type Spoil = Omit<Placed, 'id'> & { /** How often it is there at all, if not always. */ chance?: number }
@@ -27,18 +27,18 @@ export type Spoil = Omit<Placed, 'id'> & { /** How often it is there at all, if 
  */
 export function spoilsOf(area: Area): Spoil[] {
   if (area.deep) return []
-  const hearts: Spoil[] = [], scrap: Spoil[] = []
+  const prizes: Spoil[] = [], scrap: Spoil[] = []
   const rest = area.groups.flatMap(({ at, waves }, after): Spoil[] => {
     if (!Array.isArray(waves)) return []
     const boss = waves.flatMap((w) => Object.keys(w)).map((who) => PAYS.bosses[who as FoeKind]).find(Boolean)
     // It rises before everyone, as a dungeon's prize does.
-    if (boss?.heart) hearts.push({ item: 'hearts', n: 1, at, after, prize: true, chance: boss.heart })
+    if (boss) prizes.push({ item: 'cores', n: boss.prize.cores, at, after, prize: true, chance: boss.prize.chance })
     scrap.push({ item: 'scrap', n: PAYS.scrap, at, after })
     const cores = boss?.cores ?? (waves.some((w) => w.elite) ? PAYS.elite : 0)
     const ore = { item: 'ore', n: PAYS.camp + PAYS.wave * waves.length, at, after }
     return cores ? [ore, { item: 'cores', n: cores, at, after }] : [ore]
   })
-  return [...rest, ...hearts, ...scrap]
+  return [...rest, ...prizes, ...scrap]
 }
 
 /** What they leave on the dive with this seed. It has dice of its own, so it never changes what else that dive has to find. */

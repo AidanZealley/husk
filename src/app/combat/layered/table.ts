@@ -196,8 +196,8 @@ const ENOUGH = [1, 1.189, 1.498, 2]
 const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
 
 /** What something to wear, to hold or to pick up is made of. */
-export type Matter = 'leather' | 'metal' | 'gun' | 'ore' | 'scrap' | 'core' | 'heart'
-const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core', hearts: 'heart' }
+export type Matter = 'leather' | 'metal' | 'gun' | 'ore' | 'scrap' | 'core'
+const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core' }
 export const matterOf = (item: string): Matter => STUFF[item] ?? (placeOf(item) === 'gun' ? 'gun' : placeOf(item) === 'cloak' || idOf(item) === 'leather' ? 'leather' : 'metal')
 
 /**
@@ -211,7 +211,6 @@ const FINDS: Record<Matter, { sort: 'plain' | 'gear' | 'rare'; falls: Mix; take:
   ore: { sort: 'plain', falls: { gain: 0.18, rank: 0 }, take: { gain: 0.2, rank: 1, held: true, tuned: true, rests: 0.25 } },
   scrap: { sort: 'plain', falls: { gain: 0.18, rank: 0 }, take: { gain: 0.2, rank: 1, held: true, tuned: true, rests: 0.25 } },
   core: { sort: 'rare', falls: { gain: 0.26, rank: 2 }, take: { gain: 0.42, rank: 3, held: true, tuned: true, rests: 0.25 } },
-  heart: { sort: 'rare', falls: { gain: 0.3, rank: 2 }, take: { gain: 0.45, rank: 3, held: true, tuned: true, rests: 0.25 } },
 }
 
 /** The screens where gear is worn, taken apart and made. Moving about in them is heard hundreds of times, also with the stick held, so it is only just there. Nothing of this has an echo but the smith's hammer. */
@@ -238,7 +237,6 @@ const SCREENS: Record<string, Mix> = {
   'made-3': { gain: 0.56, rank: 3, held: true, tuned: true },
   'made-4': { gain: 0.62, rank: 3, held: true, tuned: true },
   'made-5': { gain: 0.62, rank: 3, held: true, tuned: true },
-  'made-heart': { gain: 0.6, rank: 3, held: true, tuned: true },
   light: { gain: 0.95, rank: 3, dip: 1, held: true, tuned: true },
 }
 
@@ -505,7 +503,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     // Each blow is a little higher, because the iron gets denser.
     case 'blow': return [{ id: 'blow', pitch: 1 + 0.04 * e.n, voice: 'smith' }]
     // Whoever did not wait for the last temper hears what it was all leading to.
-    case 'made': return [{ id: e.temper === 5 && e.cut ? 'light' : `made-${e.temper ?? 'heart'}`, voice: 'smith' }]
+    case 'made': return [{ id: e.temper === 5 && e.cut ? 'light' : `made-${e.temper}`, voice: 'smith' }]
     default: return ('foe' in e && SAID[`${e.type}-${e.foe}`]) || (SAID[e.type] ?? null)
   }
 }

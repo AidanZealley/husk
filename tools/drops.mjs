@@ -31,7 +31,7 @@ if (!kind) {
     tour.begin({ set: 'leather', clear: 'all', ...o })
     tour.drop([
       { item: 'helm/leather', at: [-3, 1.5] }, { item: 'weapon/houndstooth', at: [0, 3] }, { item: 'cores', n: 1, at: [3, 1.5] },
-      { item: 'ore', n: 10, at: [-5.5, 0] }, { item: 'gun/scent', at: [5.5, 0] }, { item: 'hearts', n: 1, at: [3, -2.4] }, { item: 'chest/hound', at: [-3, -2.4] }, { item: 'scrap', n: 4, at: [0, -3.2] },
+      { item: 'ore', n: 10, at: [-5.5, 0] }, { item: 'gun/scent', at: [5.5, 0] }, { item: 'cores', n: 6, prize: true, at: [3, -2.4] }, { item: 'chest/hound', at: [-3, -2.4] }, { item: 'scrap', n: 4, at: [0, -3.2] },
       { item: 'helm/hound', temper: 2, prize: true, at: [-7.5, 3.4] }, { item: 'boots/leather', at: [7.6, 2.4] },
       { item: 'cloak/hound', at: [6.5, -3.4] }, { item: 'legs/hound', at: [-7, -3.4] }, { item: 'gloves/leather', at: [6, 4.4] },
     ])
@@ -39,7 +39,7 @@ if (!kind) {
   }, place)
   await writeFile(join(out, `drops${works ? '-works' : ''}.jpg`), await take())
   // The question to ask of each: would someone who has not been told know what it is?
-  const all = [...['helm', 'chest', 'gloves', 'legs', 'boots'].flatMap((slot) => [`${slot}/leather`, `${slot}/hound`]), 'cloak/hound', 'weapon/worn', 'gun/old', 'weapon/houndstooth', 'gun/scent', 'ore', 'scrap', 'cores', 'hearts']
+  const all = [...['helm', 'chest', 'gloves', 'legs', 'boots'].flatMap((slot) => [`${slot}/leather`, `${slot}/hound`]), 'cloak/hound', 'weapon/worn', 'gun/old', 'weapon/houndstooth', 'gun/scent', 'ore', 'scrap', 'cores']
   for (const times of [1, 2]) await writeFile(join(out, `each${works ? '-works' : ''}${times > 1 ? '-large' : ''}.png`), Buffer.from((await page.evaluate(([all, times]) => tour.sheet(all, times > 1 ? 5 : 6, times), [all, times])).split(',')[1], 'base64'))
 }
 else {

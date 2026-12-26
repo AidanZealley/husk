@@ -53,8 +53,8 @@ class Take {
     else if (move !== 'none') this.aim = move
     const [x, z] = TO[this.aim]
     h.ammo = 8
-    // Always charged, and sent at whoever is ahead.
-    if (cast) h.fill = TUNE.spellCharge
+    // Always enough dust for either, and a spell is sent at whoever is ahead.
+    if (cast || input.heavy) h.dust = TUNE.dustToFill
     if (hurt) h.action = { kind: 'hurt', t: 0 }
     step(this.run, [{ goto: null, attack: false, shoot: false, dash: false, ...input, cast: cast && { way: { x, z }, lean: 0.6 }, move: { x: TO[move][0], z: TO[move][1] }, aim: { x: h.x + x * (far ?? 90), z: h.z + z * (far ?? 90) } }], TUNE)
     // Enemies here are only something to hit: they stand where they are, and give way to the hero.
@@ -187,29 +187,27 @@ window.heavy = (seconds = 4) => nine(SETS.flatMap(([set, name, sword]) => {
 }))
 
 /**
- * One sword's held attack: against a crowd just as the game shows it, let go early and then in full, and close up at a third of the speed.
+ * One sword's heavy attack: against a crowd just as the game shows it, out of a cut and twice in a row, and close up at a third of the speed.
  * Its enemies come at the hero by themselves, with one that is about to strike.
  */
-const PRESS = [STEP, { attack: true, hold: true }]
-const hold = (s) => [PRESS, [s, { hold: true }]]
+const PRESS = [STEP, { heavy: true }]
 const HELD = {
-  line: { weapon: 'worn', set: 'leather', full: 1.05, foes: [[3.4, 0], [4.6, -.8], [5.4, .9], [6.6, .1], [7.6, -.9], [8.4, .7], [5.8, 3.6], [6.2, -3.8]] },
-  undertow: { weapon: 'hookfang', set: 'drake', full: 1.05, foes: [[4.4, .4], [3.2, 3.6], [.4, 4.8], [-3.4, 3], [-4.6, -.4], [-2.6, -3.8], [1.2, -4.6], [4, -2.6], [5.4, 1.6, 'bloat']] },
-  wings: { weapon: 'oathbreaker', set: 'wyrm', full: 1.05, foes: [[4.4, 0], [5.4, -1.2], [5.8, 1.4], [6.8, .2], [7.6, -2], [7.9, 1.8], [9.2, 0, 'choir']] },
-  upheaval: { weapon: 'houndstooth', set: 'hound', full: 1.45, hp: 9, foes: [[3.6, .4, 'brute'], [4.2, -1.4], [5, 1.6], [5.8, -.4], [6.6, 1.2], [7.2, -1.4], [8, .3], [3.8, 2.6], [2.8, -2.4]] },
+  line: { weapon: 'worn', set: 'leather', foes: [[3.4, 0], [4.6, -.8], [5.4, .9], [6.6, .1], [7.6, -.9], [8.4, .7], [5.8, 3.6], [6.2, -3.8]] },
+  undertow: { weapon: 'hookfang', set: 'drake', foes: [[4.4, .4], [3.2, 3.6], [.4, 4.8], [-3.4, 3], [-4.6, -.4], [-2.6, -3.8], [1.2, -4.6], [4, -2.6], [5.4, 1.6, 'bloat']] },
+  wings: { weapon: 'oathbreaker', set: 'wyrm', foes: [[4.4, 0], [5.4, -1.2], [5.8, 1.4], [6.8, .2], [7.6, -2], [7.9, 1.8], [9.2, 0, 'choir']] },
+  upheaval: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[3.6, .4, 'brute'], [4.2, -1.4], [5, 1.6], [5.8, -.4], [6.6, 1.2], [7.2, -1.4], [8, .3], [3.8, 2.6], [2.8, -2.4]] },
 }
 window.held = async (id) => {
   const [W, H, FPS] = [1280, 720, 60]
-  const { full, foes, ...dressed } = HELD[id]
+  const { foes, ...dressed } = HELD[id]
   const film = new Film(W, H, FPS, 8e6)
   const [canvas, g] = board(W, H)
   const t = new Take([W, H], 'crypt')
   const like = { hp: 3, ...dressed, foes, loose: true, from: [-4.5, -4.6], wait: .4 }
   for (const [title, acts, close, slow] of [
-    ['Let go in full', [[.5, {}], ...hold(full), [2.2, {}]]],
-    ['Walking, turning, held at full', [[.3, {}], [.3, { move: 'right' }], PRESS, [.7, { hold: true, move: 'up' }], [.9, { hold: true, move: 'down', aim: 'right' }], [2.2, { aim: 'right' }]]],
-    ['Let go early', [[.5, {}], ...hold(full - .4), [1.6, {}]]],
-    ['Close up, at a third of the speed', [[.1, {}], ...hold(full), [1.5, {}]], 6.4, 3],
+    ['One', [[.8, {}], PRESS, [2.2, {}]]],
+    ['Out of a cut, and then another', [[.3, {}], [.4, { move: 'right' }], [STEP, { attack: true }], [.2, {}], PRESS, [1.1, {}], PRESS, [1.8, {}]]],
+    ['Close up, at a third of the speed', [[.4, {}], PRESS, [1.5, {}]], 6.4, 3],
   ]) {
     t.shake = 1
     t.begin({ ...like, height: close ?? 13 })
@@ -232,7 +230,7 @@ window.held = async (id) => {
 
 /**
  * One spell at the first level and then at the last, among the creatures of the Works, just as the game shows it. A Gyre is followed by a
- * charge. `sheet` gives frames of it instead of a film.
+ * heavy attack. `sheet` gives frames of it instead of a film.
  */
 const at4 = { far: 4.6 }
 /** One press, straight ahead of them, and then so long. */
@@ -240,7 +238,7 @@ const sent = (s, more = at4) => [[STEP, { ...more, cast: true }], [s, more]]
 const cuts = [1, 2, 3].flatMap(() => [[STEP, { ...at4, attack: true }], [.42, at4]])
 const SPELL = {
   lash: { acts: [[.35, at4], ...sent(.55), [.9, at4], ...cuts, [.3, at4]], more: [[.35, at4], ...sent(.55), [1.4, at4], ...cuts, [.5, at4]] },
-  gyre: { acts: [[.3, at4], ...sent(.5), [.35, at4], [STEP, { ...at4, attack: true, hold: true }], [1.38, { ...at4, hold: true }], [1, at4]], more: [[.3, at4], ...sent(.5), [1.1, at4], [STEP, { ...at4, attack: true, hold: true }], [1.38, { ...at4, hold: true }], [1.1, at4]] },
+  gyre: { acts: [[.3, at4], ...sent(.5), [.35, at4], [STEP, { ...at4, heavy: true }], [1.4, at4]], more: [[.3, at4], ...sent(.5), [1.1, at4], [STEP, { ...at4, heavy: true }], [1.5, at4]] },
   cinder: { acts: [[.3, at4], ...sent(.5), [1.1, at4], ...cuts, [.1, at4]], more: [[.3, at4], ...sent(.5), [1.6, at4], ...cuts, [.7, at4]] },
 }
 const PACK = [[4.4, -.2, 'briarling'], [5.8, -1.7, 'briarling'], [6.2, 1.5, 'boar'], [7.4, .2, 'briarling'], [8, -2.6, 'hound'], [5.2, 3.2, 'briarling'], [8.6, 1.9, 'briarling'], [9.6, -.6, 'toad'], [7, 3.9, 'briarling'], [4.4, -3.6, 'briarling']]

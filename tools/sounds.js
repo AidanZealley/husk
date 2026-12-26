@@ -18,7 +18,7 @@ import { newRun, STEP } from '../src/sim/run'
 import { SPELLS } from '../src/sim/spells'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
-import { GATHER, GUNS, SIGNATURES, STARTER, WEAPONS } from '../src/sim/weapons'
+import { GUNS, SIGNATURES, signatureOf, STARTER, WEAPONS } from '../src/sim/weapons'
 import { OPEN } from '../test/open'
 import { ARMS, ATTACKS, MIXES, SAID, SPELLS as CAST } from '../src/app/combat/layered/table'
 import { acousticsOf } from '../src/app/combat/style'
@@ -243,7 +243,7 @@ export function crowd(seconds = 40, seed = 5, works = false, spell = null) {
   const script = []
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
-    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; if (spell && !((i * 2 + k) % 600)) run.heroes[0].fill = tune.spellCharge; step(run, [bot(run)], tune); all.push(...run.events) }
+    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; if (spell && !((i * 2 + k) % 600)) run.heroes[0].dust = tune.dustToFill; step(run, [bot(run)], tune); all.push(...run.events) }
     if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z, loadout: run.heroes[0].loadout } })
   }
   return { script, seconds }
@@ -341,7 +341,7 @@ export async function stagClarity(half, seed) {
   for (const [id, mix] of Object.entries(MIXES)) if (mix.lane !== 'warning' && /stag|grown|shank|heart|bare|^(beat|stirs|uproot|bellow|answer|hung|wrenched)$/.test(id)) Object.assign(mix, { gain: 1e-6, dip: 0 })
   return { all, without: await clarity('layered', fight) }
 }
-/** A crowd with someone who has this charged every five seconds, far more often than anybody could, and that very fight with the spell itself silenced: what it alone hides. */
+/** A crowd with someone who has dust for this every five seconds, far more often than anybody could, and that very fight with the spell itself silenced: what it alone hides. */
 export async function spellClarity(spell, seed) {
   const fight = crowd(40, seed, false, { id: spell, level: 3 })
   const count = fight.script.flatMap((s) => s.events).filter((e) => e.type === 'spell').length
@@ -453,7 +453,7 @@ function handled() {
   const line = (by, what, all, more) => ({ by, what, script: all.map(([t, e]) => ({ t: 0.05 + t, events: [{ ...e, x: 0, z: 0 }], hero })), ...more })
   /** `until` is when somebody presses to get it over with. */
   const show = (temper, until = Infinity) => {
-    const it = { blows: temper ? blowsFor(temper) : 1, worn: !!temper, t: 0 }
+    const it = { blows: blowsFor(temper), t: 0 }
     const last = it.blows - 1
     const all = [[0, { type: 'pour' }], ...Array.from({ length: last }, (_, n) => [landsAt(n), { type: 'blow', n }]), [landsAt(last), { type: 'made', temper }], ...(temper === 5 ? [[heroAt(it) + DARK, { type: 'light' }]] : [])]
     return until < Infinity ? [...all.filter(([t]) => t < until), [until, { type: 'made', temper, cut: true }]] : all
@@ -461,8 +461,7 @@ function handled() {
   const things = (n, item) => Array.from({ length: n }, () => item)
   const three = (type, item) => [0, 0.9, 1.8].map((t) => [t, { type, item }])
   return [
-    ...[2, 3, 4, 5].map((temper) => line('smith', String(temper), show(temper), { seconds: endOf({ blows: blowsFor(temper), worn: true, t: 0 }) + 2 })),
-    line('smith', 'heart', show(null)),
+    ...[2, 3, 4, 5].map((temper) => line('smith', String(temper), show(temper), { seconds: endOf({ blows: blowsFor(temper), t: 0 }) + 2 })),
     // Cut short in the ring of a blow, which is the worst moment for it.
     line('smith', 'cut', show(4, landsAt(1) + 0.03)),
     line('smith', 'cut-5', show(5, landsAt(1) + 0.03)),
@@ -480,9 +479,9 @@ function handled() {
     line('screen', 'short', [0, 0.6, 1.2].map((t) => [t, { type: 'short' }])),
   ]
 }
-const KINDS_FOUND = ['ore', 'helm/leather', 'scrap', 'chest/hound', 'cores', 'gun/old', 'hearts', 'weapon/worn']
+const KINDS_FOUND = ['ore', 'helm/leather', 'scrap', 'chest/hound', 'cores', 'gun/old', 'weapon/worn']
 const mixed = (n) => Array.from({ length: n }, (_, i) => ({ item: KINDS_FOUND[i % KINDS_FOUND.length], n: 4 }))
-const LOTS = { leather: [{ item: 'helm/leather' }], metal: [{ item: 'chest/hound' }], gun: [{ item: 'gun/old' }], ore: [{ item: 'ore', n: 6 }], scrap: [{ item: 'scrap', n: 6 }], core: [{ item: 'cores', n: 1 }], heart: [{ item: 'hearts', n: 1 }], twenty: mixed(20), 'twenty-ore': Array.from({ length: 20 }, () => ({ item: 'ore', n: 6 })) }
+const LOTS = { leather: [{ item: 'helm/leather' }], metal: [{ item: 'chest/hound' }], gun: [{ item: 'gun/old' }], ore: [{ item: 'ore', n: 6 }], scrap: [{ item: 'scrap', n: 6 }], core: [{ item: 'cores', n: 1 }], twenty: mixed(20), 'twenty-ore': Array.from({ length: 20 }, () => ({ item: 'ore', n: 6 })) }
 /** Thrown down around a hero who stands there, and picked up. The real simulation moves them and the real picture tells what is heard, so the sound keeps the time the player sees. */
 function found(items) {
   const tune = defaultTune()
@@ -520,8 +519,8 @@ export async function foundLevels() {
   }
   return rows
 }
-/** The button goes down, a cut comes, and it is held on until the blow is let go. Played through the real `step`, into a group of enemies who stand still and then, if it is a full one, once more into nobody. */
-function signed(id, power = 1) {
+/** A heavy attack played through the real `step`, into a group of enemies who stand still and then once more into nobody. */
+function signed(id) {
   const weapon = id === 'upheaval' ? 'heavy' : 'sword'
   const tune = defaultTune()
   const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: id })
@@ -530,35 +529,30 @@ function signed(id, power = 1) {
   Object.assign(h, { x: 0, z: 0, facing: 0 })
   const around = [[0.4, 3], [-0.9, 3.8], [0.8, 4.6], [-0.3, 5.4], [0.6, 6.2]].map(([x, z], i) => (id === 'undertow' ? [3.4 * Math.sin(i * 1.25), 3.4 * Math.cos(i * 1.25)] : [x, z]))
   const group = () => around.map(([x, z], i) => { const kind = ['husk', 'mite', 'husk', 'brute', 'husk'][i]; return { id: 900 + i, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } } })
-  const [first] = WEAPONS[weapon].swings
-  const gathers = GATHER.least + power * (GATHER.full - GATHER.least) + (power === 1 ? 0.35 : 0)
   const script = []
-  let holds = 0
+  run.foes = group()
   for (let t = 0, i = 0; t < 6.8; i++, t = i * STEP) {
-    const press = i === 6 || (power === 1 && i === Math.round(3.6 / STEP))
-    if (press) holds = first.time * first.chain + gathers
-    // Only once the cut is over, because the signature is what this is about.
-    if (h.action.kind === 'charge' && h.action.t < STEP * 1.5 && t < 3) run.foes = group()
+    const press = i === 24 || i === Math.round(3.6 / STEP)
+    if (press) h.dust = tune.dustToFill
     if (t > 3.4) run.foes = []
-    step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: h.x, z: h.z + 99 }, attack: press, hold: holds > 0, shoot: false, dash: false }], tune)
-    holds -= STEP
+    step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: h.x, z: h.z + 99 }, attack: false, heavy: press, shoot: false, dash: false }], tune)
     if (run.events.length) script.push({ t, events: run.events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
   }
-  return { by: 'moment', what: power === 1 ? id : `${id}-weak`, script }
+  return { by: 'moment', what: id, script }
 }
-/** The last blow of a charge, the press, and all that comes of it, played through the real `step` with nobody fighting back. */
+/** The bar is full, then the press, and all that comes of it, played through the real `step` with nobody fighting back. */
 function spelled(spell, level) {
   const tune = defaultTune()
   const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
-  Object.assign(h, { x: 0, z: 0, facing: 0, fill: tune.spellCharge })
+  Object.assign(h, { x: 0, z: 0, facing: 0, dust: tune.dustToFill })
   const kinds = ['husk', 'mite', 'husk', 'brute', 'husk', 'husk', 'mite', 'husk']
   run.foes = kinds.map((kind, i) => {
     const [x, z] = spell === 'lash' ? [i % 2 ? 1 : -1, 3 + i * 1.6] : [2.4 * Math.sin(i * 0.8), 5 + 2.4 * Math.cos(i * 0.8)]
     return { id: 900 + i, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp: FOES[kind].hp * 3, full: FOES[kind].hp * 3, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } }
   })
-  const script = [{ t: 0, events: [{ ...HERE, type: 'ready', spell }], hero: { x: 0, z: 0, loadout: h.loadout } }]
+  const script = [{ t: 0, events: [{ ...HERE, type: 'ready', n: 4, spell }], hero: { x: 0, z: 0, loadout: h.loadout } }]
   const seconds = 7
   for (let i = 0; i < seconds / STEP; i++) {
     step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 5 }, attack: false, cast: i === 1.2 / STEP ? { at: { x: 0, z: spell === 'lash' ? 3 : 5 } } : undefined, shoot: false, dash: false }], tune)
@@ -573,7 +567,8 @@ function moments() {
     return [{ t, events: [{ ...HERE, type: 'swing', weapon, n: 0 }] }, { t: t + time * active[0], events: type ? [{ ...HERE, type, foe: 'husk', blow, ...more }] : [] }]
   }
   const say = (t, type, more = {}) => ({ t, events: [{ ...HERE, x: 0, z: 0, type, ...more }] })
-  const gather = (t, held, weapon) => [say(t, 'charge'), say(t + GATHER.full, 'charged'), say(t + GATHER.full + held, 'signature', { signature: weapon === 'heavy' ? 'upheaval' : 'line', power: 1 })]
+  /** A camp falls, and its dust comes in. */
+  const fallen = (t) => [0, 0.1, 0.13, 0.3, 0.55, 0.6, 0.9].flatMap((d, i) => [{ t: t + d, events: [{ ...HERE, type: 'kill', foe: 'husk', blow: 'cut', id: i }, { ...HERE, type: 'dust', size: 1 }, ...(i % 3 === 2 ? [{ ...HERE, type: 'ready', n: 1 + ((i / 3) | 0) }] : [])] }])
   const lit = FOES.bloat.windup * defaultTune().warning
   const bloat = (t, type, more) => ({ t, events: [{ ...HERE, type, foe: 'bloat', ...more }] })
   const line = (what, script, weapon = 'sword') => {
@@ -586,12 +581,13 @@ function moments() {
   // Someone else's fight close by, with warnings in it.
   const din = Array.from({ length: 11 }, (_, i) => ({ t: 0.1 + i * 0.29, events: [{ ...HERE, x: 1 + (i % 3), z: i % 2 ? 1.5 : -1.5, type: i % 4 === 3 ? 'windup' : 'hit', foe: ['husk', 'mite', 'brute', 'acolyte'][i % 4], blow: 'cut', hero: 1 }] }))
   return [
-    ...Object.keys(SIGNATURES).flatMap((id) => [signed(id), signed(id, 0.3)]),
-    ...Object.keys(SPELLS).flatMap((id) => [1, 3, 5].map((level) => spelled(id, level))),
-    line('charge', gather(0.05, 1.2, 'sword')),
-    line('charge-heavy', gather(0.05, 1.2, 'heavy'), 'heavy'),
-    line('charge-broken', [say(0.05, 'charge'), say(0.5, 'uncharge'), say(1.6, 'charge'), say(1.6 + GATHER.full, 'charged'), say(3, 'uncharge')]),
-    line('charge-crowd', [gather(0.8, 0.9, 'sword'), din]),
+    ...Object.keys(SIGNATURES).map((id) => signed(id)),
+    ...Object.keys(SPELLS).flatMap((id) => [1, 2, 3].map((level) => spelled(id, level))),
+    line('dust', fallen(0.05)),
+    line('dust-alone', [0.05, 0.6, 1.2, 1.4, 1.5, 1.6].map((t) => say(t, 'dust', { size: 1 }))),
+    line('enough', [1, 2, 3, 4].map((n) => say(0.05 + n * 0.6, 'ready', { n }))),
+    line('unready', [say(0.05, 'unready'), say(0.8, 'unready')]),
+    line('dust-crowd', [fallen(0.8), din]),
     line('prime', [bloat(0.05, 'prime', { heat: 0 }), bloat(1.65, 'windup'), bloat(1.65 + lit, 'kill', { blow: 'burst', hero: undefined })]),
     line('prime-cool', [bloat(0.05, 'prime', { heat: 0 }), bloat(1.15, 'cool', { heat: 0.68 }), bloat(2.05, 'prime', { heat: 0.18 }), bloat(2.65, 'cool', { heat: 0.54 })]),
     line('ward', [0, 0.45, 0.9].map((t) => cut('sword', 0.05 + t, 'ward'))),

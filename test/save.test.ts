@@ -56,8 +56,8 @@ test('loading gives the profile that was saved, after every event', () => {
 })
 
 test('a save that cannot be read is set aside, and each one is kept', () => {
-  const good = JSON.stringify({ version: 8, profile: newProfile() })
-  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":8', '"version":99'), good.replace('"kind":"weapon/worn","temper":1', '"kind":"weapon/worn","temper":9'), good.replace('"carried":[]', '"carried":[{}]'), good.replace('"id":1', '"id":0'), good.replace('"id":1', '"id":2'), good.replace('"weapon":{"id":0,"kind":"weapon/worn","temper":1}', '"weapon":null'), good.replace('"kind":"gun/old"', '"kind":"helm/hound"'), good.replace('"now":{"kind":"away"}', '"now":{"kind":"lost"}'), good.replace('"helm":null,', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"scrap":0,', ''), good.replace('"hearts":0,', ''), good.replace('"taken":[]', '"taken":[-1]'), good.replace('"past":[]', '"past":[{}]'), good.replace('"open":["crypt"]', '"open":["nowhere"]'), good.replace('"region":"crypt"', '"region":"nowhere"')]
+  const good = JSON.stringify({ version: 9, profile: newProfile() })
+  const bad = ['', '{"version":2,"prof', 'null', good.replace('"version":9', '"version":99'), good.replace('"kind":"weapon/worn","temper":1', '"kind":"weapon/worn","temper":9'), good.replace('"carried":[]', '"carried":[{}]'), good.replace('"id":1', '"id":0'), good.replace('"id":1', '"id":2'), good.replace('"weapon":{"id":0,"kind":"weapon/worn","temper":1}', '"weapon":null'), good.replace('"kind":"gun/old"', '"kind":"helm/hound"'), good.replace('"now":{"kind":"away"}', '"now":{"kind":"lost"}'), good.replace('"helm":null,', ''), good.replace('"ore":0', '"ore":-1'), good.replace('"cores":0,', ''), good.replace('"scrap":0,', ''), good.replace('"taken":[]', '"taken":[-1]'), good.replace('"past":[]', '"past":[{}]'), good.replace('"open":["crypt"]', '"open":["nowhere"]'), good.replace('"region":"crypt"', '"region":"nowhere"')]
   const s = shelf()
   for (const [i, text] of bad.entries()) {
     assert.notEqual(text, good)
@@ -103,11 +103,11 @@ test('a save from before there were dungeons keeps everything, its dive included
 test('a save from before there were materials, a trader or hearts keeps everything, and starts with none', () => {
   const { ore, cores, hearts, stall, past, open: _, ...second } = before({ 'gun/old': 5 })
   const two = open(shelf(JSON.stringify({ version: 2, profile: second }))).profile
-  assert.deepEqual([two.worn.gun.temper, two.ore, two.cores, two.hearts, two.scrap], [5, 0, 0, 0, 0])
+  assert.deepEqual([two.worn.gun.temper, two.ore, two.cores, two.scrap], [5, 0, 0, 0])
   const three = open(shelf(JSON.stringify({ version: 3, profile: { ...second, ore: 7, cores: 2 } }))).profile
   assert.deepEqual([three.ore, three.cores, three.stall], [7, 2, newProfile().stall])
   const four = open(shelf(JSON.stringify({ version: 4, profile: { ...second, ore: 1600, cores: 41, stall: { seed: 9, taken: [1] } } }))).profile
-  assert.deepEqual([four.ore, four.hearts, four.stall], [1600, 0, { seed: 9, region: 'crypt', taken: [1] }])
+  assert.deepEqual([four.ore, four.cores, four.stall], [1600, 41, { seed: 9, region: 'crypt', taken: [1] }])
 })
 
 test('a save from before there were regions has the second open if the first was beaten', () => {
@@ -222,7 +222,7 @@ test('a save with a bag gives every single thing in it, and the best of them are
     '*boots/leather 1', '*chest/leather 3', '*gun/scent 2', '*helm/hound 2', '*weapon/worn 3',
     'boots/leather 1', 'boots/leather 1', 'chest/leather 1', 'chest/leather 1', 'gun/old 1', 'helm/hound 1', 'helm/leather 1', 'helm/leather 2',
   ])
-  assert.deepEqual([p.made, p.ore, p.scrap, p.cores, p.hearts, p.past.length, p.stall], [15, 31, 0, 4, 1, 1, { seed: 3, region: 'crypt', taken: [1] }], 'nothing melts')
+  assert.deepEqual([p.made, p.ore, p.scrap, p.cores, p.past.length, p.stall], [15, 31, 0, 4 + 6, 1, { seed: 3, region: 'crypt', taken: [1] }], 'nothing melts')
   assert.equal([...p.carried, ...Object.values(p.worn)].filter((t) => t?.fresh).length, 8, 'and what was in the bag is new')
   const { at, found } = diveOf(p)!
   assert.deepEqual([at, found.length], [dive, 10])
@@ -237,4 +237,17 @@ test('hands keep what they held in an older save, unless something stronger figh
   assert.deepEqual(worn({}, 'gone', 'gone'), ['weapon/worn', 'gun/old'])
   const p = read(JSON.stringify({ version: 7, profile: { ...before(), owned: {} } }))!
   assert.deepEqual([things(p), thingOf(p, p.worn.weapon.id)], [['*gun/old 1', '*weapon/worn 1'], p.worn.weapon])
+})
+
+test('hearts become six core fragments each, and one that was found can not be found again', () => {
+  const heart = (seed: number, id: string) => ({ id: `${seed}:${id}`, item: 'hearts', n: 1 })
+  const eight = (over: object) => read(JSON.stringify({ version: 8, profile: { ...newProfile(), cores: 5, hearts: 2, ...over } }))
+  const p = eight({ now: { kind: 'dive', at: dive, found: [heart(7, 'last-hall:hearts-3'), { id: '7:hall:cores-3', item: 'cores', n: 1 }] }, past: [{ seed: 3, found: [heart(3, 'high-4:0')] }] })!
+  assert.equal(p.cores, 5 + 12)
+  assert.ok(!('hearts' in p))
+  assert.deepEqual(diveOf(p)!.found, [{ id: '7:last-hall:prize-3', item: 'cores', n: 6 }, { id: '7:hall:cores-3', item: 'cores', n: 1 }])
+  assert.deepEqual(p.past, [{ seed: 3, found: [{ id: '3:high-4:0', item: 'cores', n: 6 }] }], 'a dungeon has its prize in the same place')
+  assert.equal(apply(p, { type: 'find', find: { id: '7:last-hall:prize-3', item: 'cores', n: 6 } }), p)
+  assert.equal(eight({ hearts: 0 })!.cores, 5)
+  assert.equal(eight({ hearts: undefined }), null, 'and one without a count of them is not from that version')
 })

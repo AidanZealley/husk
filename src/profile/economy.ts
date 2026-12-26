@@ -7,7 +7,7 @@ import { isArm, type Item, placeOf } from './items.ts'
  */
 
 /** Each is also the name of its count in the profile. Ore and scrap are the basic ones. */
-export const MATERIALS = ['ore', 'scrap', 'cores', 'hearts'] as const
+export const MATERIALS = ['ore', 'scrap', 'cores'] as const
 export type Material = (typeof MATERIALS)[number]
 export const isMaterial = (name: string): name is Material => (MATERIALS as readonly string[]).includes(name)
 export type Cost = Partial<Record<Material, number>>
@@ -15,12 +15,10 @@ export type Cost = Partial<Record<Material, number>>
 export type Basic = 'ore' | 'scrap'
 
 export const ECONOMY = {
-  /** What it takes to reach each temper, in whatever the thing is made of and in the rare ones. */
-  tempers: { 2: { basic: 10 }, 3: { basic: 40 }, 4: { basic: 60, cores: 1 }, 5: { basic: 150, cores: 3, hearts: 1 } } as Partial<Record<Level, { basic: number; cores?: number; hearts?: number }>>,
+  /** What it takes to reach each temper, in whatever the thing is made of and in the rare one. */
+  tempers: { 2: { basic: 10 }, 3: { basic: 40 }, 4: { basic: 60, cores: 1 }, 5: { basic: 150, cores: 9 } } as Partial<Record<Level, { basic: number; cores?: number }>>,
   /** What anything gives when it is dismantled, in what it is made of, and the share of what its tempers cost that comes back as well. */
   dismantled: { made: 15, back: 0.5 },
-  /** What one heart can always be made from, so that bad luck has an end. */
-  heart: { cores: 6 } as Cost,
   trade: {
     piece: { ore: 60, cores: 1 } as Cost,
     sealed: { ore: 80 } as Cost,
@@ -50,8 +48,8 @@ export function givesBack({ kind, temper }: { kind: Item; temper: Level }): Cost
 const add = (to: Cost, more: Cost) => { for (const m of MATERIALS) if (more[m]) to[m] = (to[m] ?? 0) + more[m]! }
 export const sum = (all: readonly Cost[]) => { const out: Cost = {}; for (const c of all) add(out, c); return out }
 
-const ONE: Record<Material, string> = { ore: 'ore', scrap: 'scrap', cores: 'core fragment', hearts: 'heart' }
+const ONE: Record<Material, string> = { ore: 'ore', scrap: 'scrap', cores: 'core fragment' }
 /** What so many of them are called. */
 export const wordFor = (m: Material, n: number) => (n === 1 || m === 'ore' || m === 'scrap' ? ONE[m] : `${ONE[m]}s`)
-/** As in "10 ore" or "150 ore, 3 core fragments and 1 heart". */
+/** As in "10 ore" or "150 ore and 9 core fragments". */
 export const say = (cost: Cost) => MATERIALS.filter((m) => cost[m]).map((m) => `${cost[m]} ${wordFor(m, cost[m]!)}`).join(', ').replace(/, (?=[^,]*$)/, ' and ')
