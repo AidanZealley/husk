@@ -13,7 +13,7 @@ import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { SHOWN } from './boss'
 import { BossView } from './boss/view'
 import { rang } from './camp'
-import { type Beating, Crowd, type CrowdMoment, type Moment } from './crowd'
+import { type Beating, Crowd, type CrowdMoment, type Moment, type Stirring } from './crowd'
 import { Finds, FOUND } from './finds'
 import { auraOf, glowOf, type Look, PLAIN } from './gear'
 import { HeroView } from './hero'
@@ -259,10 +259,10 @@ export class Stage {
   }
 
   /** Effects for what enemies' bodies do on their own, between the simulation's events. */
-  private moment(m: CrowdMoment | Beating) {
+  private moment(m: CrowdMoment | Beating | Stirring) {
     this.tell(m)
-    // Its light is its own.
-    if (m.type === 'beat') return
+    // Its light is its own, and so is how it gets up.
+    if (m.type === 'beat' || m.type === 'stirs') return
     this.loud = this.nearby(m) ? 1 : 0
     const { foe, dust } = this.world
     if (m.type === 'step') {

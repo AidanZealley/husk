@@ -1,5 +1,5 @@
 // What each layer of combat is made from. tape.mjs says what the options mean, and what a layer is for is in src/app/combat/layered/table.ts.
-const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4', CAST = 'sound-sources-layered/clips5'
+const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4', CAST = 'sound-sources-layered/clips5', HORN = 'sound-sources-layered/clips6'
 const hit = (n) => `${NEW}/punches/hits/hit${String(n).padStart(2, '0')}.mp3.flac`
 const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
 const rattle = (n) => `${NEW}/bones-rattle/${n}.ogg`
@@ -24,6 +24,7 @@ const BOWL = `${RUNG}/202004.mp3`, bowl = (...hz) => hz.map((f) => f / 318), CYM
 const GLASS = `${RUNG}/256251.mp3`, glass = (hz) => hz / 1478, THIN = `${RUNG}/338730.mp3`, thin = (hz) => hz / 1667
 const wild = (n) => `${WILD}/${n}.mp3`
 const cast = (n) => `${CAST}/${n}.mp3`
+const horn = (n) => `${HORN}/${n}.mp3`
 const each = (list, make) => list.map(make)
 
 /** The hump that makes a blow sound like wood. Turned down wherever a body is struck. */
@@ -1010,6 +1011,224 @@ export const RECIPES = {
     [cast(n), { voice: true, from, rate: 0.85, hp: 250, lp: 3000, len: 3, fade: 1.1 }],
     [`${MORE}/fire/fire.wav`, { voice: true, from: from + 2, rate: 0.8, hp: 120, lp: 2500, len: 3, fade: 1.3, db: -3 }],
   ]) },
+  // ------------------------------------------------------------------ the Iron Stag
+  // Its body: a dull knock through moss and bark, iron somewhere under it, and a little of it coming off.
+  'hit-grown': { len: 0.4, drive: 1.7, takes: each([[1, 3, 1, 2], [3, 4, 0.94, 3], [2, 5, 1.06, 4], [4, 2, 0.9, 5]], ([w, m, rate, s]) => [
+    [hit(5), { rate: 1.2 * rate, hp: 90, lp: 1300, len: 0.24, fade: 0.18, drive: 2.5, cut: NO_WOOD }],
+    [iron(`wood_cracking_0${w}`), { rate: 0.95 * rate, hp: 350, lp: 6000, len: 0.16, fade: 0.12, db: -2 }],
+    [metal(m), { rate: 0.85 * rate, hp: 250, lp: 2600, len: 0.34, fade: 0.28, db: -4, cut: [700, -4, 0.8] }],
+    [splat(s), { rate: 1.1, hp: 300, lp: 3500, len: 0.2, fade: 0.15, db: -8 }],
+    [wild(538152), { rate: 1.2, hp: 1200, lp: 8000, len: 0.22, fade: 0.18, db: -12, ms: 40 }],
+  ]) },
+  // A foreleg: a pipe as thick as a man. Hard, bright, and nothing gives.
+  'hit-shank': { len: 0.46, drive: 1.3, takes: each([[0.3, 3, 1.5], [15.4, 5, 1.62], [0.3, 6, 1.4]], ([from, m, rate]) => [
+    [horn(824116), { from, rate: 2 * rate, hp: 500, lp: 9000, len: 0.44, fade: 0.38 }],
+    [metal(m), { rate: 1.7 * rate, hp: 1500, lp: 12000, len: 0.1, fade: 0.08, db: 1, drive: 1.6 }],
+    [horn(848209), { from: 3, rate: 1.2 * rate, hp: 900, lp: 9000, len: 0.16, fade: 0.13, db: -5 }],
+  ]) },
+  // Its heart. The blow goes in, something the size of a room is struck like a bell, and warmth pours out of it. In E, with the drone, and it climbs.
+  'hit-heart': { len: 1, drive: 1.7, takes: each([[5, 1, 659], [26, 2, 784], [10, 3, 988]], ([n, f, top]) => [
+    ['tone', { hz: [165, 82], len: 0.4, wave: 'sine', db: 1 }],
+    [hit(n), { rate: 0.8, hp: 75, lp: 1500, len: 0.3, fade: 0.22, drive: 3, db: 1, cut: NO_WOOD }],
+    [sfx('glass_03'), { rate: 0.6, hp: 900, lp: 8000, len: 0.2, fade: 0.16, db: -6 }],
+    [sfx('gong_01'), { rate: 330 / 1010, hp: 150, lp: 5000, len: 1, fade: 0.8, db: -2 }],
+    [sfx('gong_01'), { rate: top / 1010, hp: 400, lp: 7000, len: 0.8, fade: 0.65, db: -4, ms: 15 }],
+    [gear('metal-ringing'), { rate: (top * 2) / 3513, hp: 1000, lp: 9000, len: 0.6, fade: 0.5, db: -10, ms: 15 }],
+    [rpg(`spell_fire_0${f + 1}`), { rate: 0.7, hp: 250, lp: 3500, len: 0.6, fade: 0.45, db: -8, ms: 40 }],
+  ]) },
+  // What the bare heart adds to its beat: a knock on warm glass, on the same note.
+  'beat-bare': { len: 0.26, drive: 1.3, takes: each([330, 330.5], (hz, i) => [
+    ['tone', { hz: [hz, hz * 0.985], len: 0.26, wave: 'triangle' }],
+    ['tone', { hz: hz / 2, len: 0.22, wave: 'triangle', db: 1 }],
+    [hit(i ? 17 : 14), { rate: 0.8, hp: 130, lp: 900, len: 0.12, fade: 0.09, db: 0, cut: NO_WOOD }],
+  ]) },
+
+  // The hill moves. Stones run off its back, roots go one by one, and iron turns that has not turned for a lifetime. As long as it takes to raise its head.
+  stirs: { len: 2.6, drive: 1.8, takes: [[
+    [horn(810962), { voice: true, from: 2.2, rate: 0.8, hp: 60, lp: 4000, len: 2.5, grow: 0.5, fade: 1 }],
+    [horn(500008), { voice: true, from: 3.2, rate: [0.55, 0.85], hp: 90, lp: 4000, len: 2.2, grow: 0.15, fade: 0.7, drive: 2, db: 1 }],
+    [horn(625616), { voice: true, from: 0.9, rate: [0.5, 0.7], hp: 200, lp: 5000, len: 1.3, fade: 0.4, db: -5, ms: 700 }],
+    ...[250, 620, 900, 1120, 1260].map((ms, i) => [iron(`wood_breaking_0${1 + (i % 2)}`), { rate: 0.55 + i * 0.07, hp: 200, lp: 8000, len: 0.35, fade: 0.25, db: -5 + i, ms }]),
+    [horn(488660), { voice: true, from: 2, rate: 0.9, hp: 300, lp: 7000, len: 1.5, fade: 0.9, db: -8, ms: 1000 }],
+  ]] },
+  // It pulls, and everything that holds it begins to go: faster and faster, under a groan that climbs.
+  'warn-stag-uproot': { len: 1.7, drive: 2, takes: [[
+    [horn(500008), { voice: true, from: 3.2, rate: [0.5, 1.25], hp: 100, lp: 5000, len: 1.7, grow: 0.25, fade: 0.05, drive: 2.5 }],
+    [horn(826421), { voice: true, from: 6.7, rate: [0.4, 0.75], hp: 120, lp: 5000, len: 1.2, grow: 0.2, fade: 0.05, db: -3, ms: 480 }],
+    [horn(810962), { voice: true, from: 2.5, rate: [0.7, 1.3], hp: 80, lp: 4000, len: 1.7, grow: 0.08, bend: 1.8, fade: 0.05, db: -1 }],
+    ...[0, 420, 740, 970, 1140, 1280, 1390, 1480, 1560, 1620].map((ms, i) => [iron(i % 3 ? `wood_cracking_0${1 + (i % 4)}` : 'wood_breaking_01'), { rate: 0.6 + i * 0.04, hp: 300, lp: 9000, len: 0.18, fade: 0.13, db: -5 + i * 0.6, ms }]),
+  ]] },
+  // Out of the hill. Every root at once, a slope coming down, and then the weight of it on its own four feet. What is bright in it is over in half a second, because a shockwave sets off then.
+  uproot: { len: 2.3, drive: 2.5, takes: [[
+    [`${OLD}/cannon/cannon.ogg`, { rate: 0.8, hp: 65, lp: 2000, len: 1.2, fade: 0.9, drive: 3.2, db: -4, cut: [230, 5, 0.8] }],
+    [horn(869103), { from: 6.6, rate: 0.85, hp: 80, lp: 7000, len: 0.7, fade: 0.5, drive: 2 }],
+    [horn(486263), { voice: true, from: 10.8, rate: 0.8, hp: 90, lp: 1600, len: 1.6, fade: 1.1, db: -5, ms: 60 }],
+    [horn(810962), { voice: true, from: 3, rate: 0.7, hp: 60, lp: 900, len: 2.2, fade: 1.5, db: -4, ms: 80 }],
+    [iron('metal_slam_01'), { rate: 0.5, hp: 80, lp: 4000, len: 0.9, fade: 0.6, db: -2 }],
+    ...[[0, 0.55], [80, 0.7], [210, 0.62]].map(([ms, rate], i) => [iron(`wood_breaking_0${1 + (i % 2)}`), { rate, hp: 220, lp: 9000, len: 0.45, fade: 0.33, db: -1 - i * 1.5, ms }]),
+    ...[[900, 5], [1250, 26]].map(([ms, n]) => [hit(n), { rate: 0.55, hp: 65, lp: 1500, len: 0.4, fade: 0.3, drive: 3, db: -3, ms, cut: NO_WOOD }]),
+  ]] },
+  // A stag's own bellow, through a throat of iron: a horn as long as a tree, with plates that shake. Loudest with its head thrown back.
+  bellow: { crest: 0.5, len: 1.7, drive: 2.2, takes: each([[1, 0], [0.94, 0.15]], ([rate, off]) => [
+    [horn(826421), { soft: true, voice: true, from: 6.6 + off, rate: [0.72 * rate, 0.6 * rate], hp: 90, lp: 6000, len: 1.7, fade: 0.8, drive: 2.5 }],
+    [horn(500008), { soft: true, voice: true, from: 5, rate: [0.9 * rate, 0.7 * rate], hp: 120, lp: 3500, len: 1.6, fade: 0.9, db: -5 }],
+    [CYMBAL, { soft: true, voice: true, from: 1, rate: [0.5 * rate, 0.4 * rate], hp: 200, lp: 3500, len: 1.6, fade: 0.9, db: -8 }],
+  ]) },
+  // Far off between the trees, something that heard it.
+  answer: { len: 1.5, drive: 1, takes: each([[1, 1], [2, 0.9]], ([k, rate]) => [
+    [voice('howl'), { voice: true, rate: [0.95 * rate, 0.8 * rate], hp: 300, lp: 2500, len: 0.9, fade: 0.6, ms: 420 }],
+    [voice('howl'), { voice: true, rate: [1.2 * rate, 1.05 * rate], hp: 400, lp: 2500, len: 0.8, fade: 0.6, db: -4, ms: 620 }],
+    [wild(764900), { voice: true, from: k, rate: 0.9, hp: 500, lp: 7000, len: 1.4, grow: 0.2, fade: 0.6, db: -4 }],
+  ]) },
+
+  // Warnings. Rake: antlers are laid down and drawn back through the ground, tine after tine, with the drag getting deeper.
+  'warn-stag-rake': { len: 1.1, drive: 1.8, takes: each([[0.2, 1, 0], [0.5, 0.93, 1]], ([from, rate, k]) => [
+    [`${MORE}/stonedoor/stone_door.ogg`, { voice: true, from, rate: [2.6 * rate, 1.1 * rate], hp: 250, lp: 6000, len: 1.1, fade: 0.06 }],
+    [horn(675785), { voice: true, from: from + 0.6, rate: [1.3 * rate, 0.8 * rate], hp: 300, lp: 5000, len: 1.1, fade: 0.06, db: -1 }],
+    ...[0, 130, 260, 390, 520, 650, 780, 910].map((ms, i) => [iron(`wood_cracking_0${((i + k) % 4) + 1}`), { rate: (1.25 - i * 0.07) * rate, hp: 500, lp: 9000, len: 0.1, fade: 0.07, db: 1, ms }]),
+  ]) },
+  // Roots: both hooves go up on a long creak, and under the floor something starts to run.
+  'warn-stag-roots': { len: 1.02, drive: 1.9, takes: each([[0.9, 1, 1], [9.6, 1.06, 2]], ([from, rate, b]) => [
+    [horn(625616), { voice: true, from, rate: [0.75 * rate, 1.3 * rate], hp: 250, lp: 7000, len: 0.6, grow: 0.5, fade: 0.1 }],
+    [wild(170454), { voice: true, from: b * 0.5, rate: [0.6, 1.1], hp: 90, lp: 2500, len: 1.02, grow: 0.2, fade: 0.05, db: -2 }],
+    ...[330, 460, 570, 660, 735, 800, 855, 905, 950].map((ms, i) => [iron(`wood_cracking_0${((i + b) % 4) + 1}`), { rate: 0.7 + i * 0.06, hp: 350, lp: 9000, len: 0.1, fade: 0.07, db: -4 + i * 0.7, ms }]),
+  ]) },
+  // Sprouts: it is already moving under you. No creak, only twigs, all at once and higher.
+  'warn-stag-sprouts': { len: 0.81, drive: 1.4, takes: each([[0.35, 1], [0.5, 1.08]], ([from, rate]) => [
+    [horn(683793), { voice: true, from, rate: 1.1 * rate, hp: 700, lp: 11000, len: 0.8, fade: 0.06 }],
+    [wild(764900), { voice: true, from: 2, rate: [1.1 * rate, 1.9 * rate], hp: 900, lp: 10000, len: 0.81, grow: 0.4, fade: 0.05, db: -2 }],
+    [wild(383449), { voice: true, from: 1, rate: [0.9, 1.6], hp: 700, lp: 9000, len: 0.8, grow: 0.3, fade: 0.05, db: -4 }],
+    [hit(17), { rate: 0.9, hp: 100, lp: 900, len: 0.16, fade: 0.12, db: 0, cut: NO_WOOD }],
+  ]) },
+  // Paw: a knee of iron snaps up, and it hangs there. Two notes and no more, because it is short.
+  'warn-stag-paw': { len: 0.68, drive: 1.6, takes: each([[1, 3], [0.93, 5]], ([rate, m]) => [
+    ...[0, 150].map((ms, i) => [horn(824116), { from: 0.3, rate: (1.5 + i * 0.75) * rate, hp: 300, lp: 8000, len: 0.3, fade: 0.24, ms }]),
+    ...[0, 150].map((ms) => [metal(m), { rate: 1.1 * rate, hp: 900, lp: 9000, len: 0.1, fade: 0.08, db: -3, ms }]),
+    [voice('nose'), { voice: true, rate: [0.7 * rate, 1.1 * rate], hp: 150, lp: 5000, len: 0.46, grow: 0.4, fade: 0.05, db: -1, ms: 210 }],
+  ]) },
+  // Call: a breath as deep as a hall, drawn in through pipes.
+  'warn-stag-call': { len: 1.1, drive: 1.4, takes: each([[1, 1], [0.94, 2]], ([rate, from]) => [
+    [CYMBAL, { voice: true, from, rate: [0.55 * rate, 1 * rate], hp: 200, lp: 5000, len: 1.1, grow: 0.6, fade: 0.04 }],
+    [BOWL, { voice: true, from: 6 + from, rate: bowl(330 * rate, 494 * rate), hp: 100, len: 1.1, grow: 0.7, fade: 0.04, db: -1 }],
+    [AIR, { voice: true, from: 0.7, rate: [0.4, 1.8], hp: 300, lp: 7000, len: 1.1, grow: 0.05, fade: 0.04, db: 1 }],
+    // It shivers as it fills.
+    ...[0, 180, 350, 510, 660, 800, 930].map((ms, i) => [iron('metal_sheet_02'), { rate: (0.7 + i * 0.05) * rate, hp: 700, lp: 7000, len: 0.13, fade: 0.09, db: -3, ms }]),
+    [horn(848209), { from: 3, rate: 0.8 * rate, hp: 300, lp: 6000, len: 0.3, fade: 0.24, db: 2 }],
+  ]) },
+  // Run: an engine getting up steam. Three breaths, closer and closer, and a hoof that rakes with each.
+  'warn-stag-run': { len: 0.98, drive: 2, takes: each([[1, 'stones_01'], [0.93, 'stones_03']], ([rate, s]) => [
+    ...[0, 370, 660, 850].flatMap((ms, i) => [
+      [horn(457294), { from: 0.05, rate: (0.75 + i * 0.12) * rate, hp: 500, lp: 9000, len: 0.26 - i * 0.04, fade: 0.14 - i * 0.02, db: -1 + i, ms }],
+      [voice('nose'), { voice: true, rate: (0.55 + i * 0.08) * rate, hp: 90, lp: 3500, len: 0.26 - i * 0.04, fade: 0.1, drive: 2, ms }],
+      [rpg(s), { rate: 0.6 + i * 0.05, hp: 300, lp: 6000, len: 0.2 - i * 0.03, fade: 0.08, db: -5, ms: ms + 40 }],
+    ]),
+  ]) },
+  // Rear: it goes up and up, iron and all, and what is in its chest begins to sing. The longest, and the only one with a chord, because this one is also an invitation.
+  'warn-stag-rear': { len: 1.5, drive: 1.6, takes: each([[1, 2], [0.96, 4]], ([rate, from]) => [
+    [horn(500008), { voice: true, from: 3.5, rate: [0.7 * rate, 1.5 * rate], hp: 150, lp: 5000, len: 1.5, grow: 0.7, fade: 0.05, drive: 2 }],
+    [GLASS, { voice: true, from, rate: [glass(330), glass(659)], hp: 200, len: 1.5, grow: 0.5, fade: 0.05, db: 4 }],
+    [GLASS, { voice: true, from: from + 1, rate: [glass(494), glass(988)], hp: 300, len: 1.5, grow: 0.35, fade: 0.05, db: 2 }],
+    [AIR, { voice: true, from: 0.6, rate: [0.35, 1.2], hp: 150, lp: 5000, len: 1.5, grow: 0.02, bend: 1.8, fade: 0.04, db: -1 }],
+    ...[0, 260].map((ms) => [horn(848209), { from: 3, rate: 0.6 * rate, hp: 300, lp: 6000, len: 0.22, fade: 0.17, db: 2, ms }]),
+  ]) },
+  // Toss: antlers clatter down, and a shriek of a hinge goes down with them.
+  'warn-stag-toss': { len: 0.94, drive: 1.8, takes: each([[5.5, 1, 0], [7, 0.94, 3]], ([from, rate, k]) => [
+    [horn(882558), { voice: true, from, rate: [2 * rate, 0.9 * rate], hp: 350, lp: 7000, len: 0.94, fade: 0.07 }],
+    ...[0, 55, 120, 200, 300].map((ms, i) => [rattle((k + i * 3) % 10), { rate: 0.75 - i * 0.05, hp: 500, lp: 8000, len: 0.16, fade: 0.1, db: 1 - i * 0.5, ms }]),
+    [voice('troll_02'), { voice: true, rate: [0.8 * rate, 0.55 * rate], hp: 110, lp: 3000, len: 0.8, grow: 0.7, fade: 0.06, drive: 2.5, db: -2, ms: 130 }],
+  ]) },
+  // Kick: behind it. Weight comes off a hind leg with a clank, and a chain runs up.
+  'warn-stag-kick': { len: 0.63, drive: 1.6, takes: each([[1, 1], [1.07, 3]], ([rate, h]) => [
+    [iron(`hammer_0${h}`), { rate: 0.6 * rate, hp: 400, lp: 9000, len: 0.2, fade: 0.15 }],
+    ...[70, 160, 240, 310, 370, 425, 475, 520, 560].map((ms, i) => [rpg(`chain_0${1 + (i % 3)}`), { rate: (0.8 + i * 0.1) * rate, hp: 700, lp: 11000, len: 0.07, fade: 0.05, db: -3 + i * 0.4, ms }]),
+    [AIR, { voice: true, from: 0.9, rate: [0.8, 2.2], hp: 400, lp: 8000, len: 0.63, grow: 0.05, bend: 1.5, fade: 0.04, db: -2 }],
+  ]) },
+
+  // And what lands. Rake: a hedge of antler goes by at the height of a knee and tears the floor up with it.
+  'strike-stag-rake': { crest: 0.1, len: 0.8, drive: 1.7, takes: each([[31, 1, 0], [38, 0.94, 4]], ([a, rate, k]) => [
+    [swish(a), { soft: true, rate: 0.45 * rate, hp: 90, lp: 4000, fade: 0.3 }],
+    [AIR, { soft: true, from: 1.15, rate: 0.6, hp: 120, lp: 5000, len: 0.6, fade: 0.4, db: -1 }],
+    [wild(764900), { soft: true, from: 2, rate: 0.8 * rate, hp: 500, lp: 7000, len: 0.6, fade: 0.4, db: -2 }],
+    ...[60, 105, 150, 200, 255, 310].map((ms, i) => [iron(`wood_cracking_0${((i + k) % 4) + 1}`), { rate: (0.8 + i * 0.06) * rate, hp: 300, lp: 8000, len: 0.14, fade: 0.1, db: -3, ms }]),
+    [hit(26), { rate: 0.65 * rate, hp: 75, lp: 1500, len: 0.35, fade: 0.26, drive: 2.5, db: 1, ms: 300, cut: NO_WOOD }],
+  ]) },
+  // Roots: two hooves, and then the floor splits further and further out.
+  'strike-stag-roots': { len: 0.95, drive: 2.2, takes: each([[5, 1, 0], [26, 0.95, 2]], ([n, rate, k]) => [
+    [hit(n), { rate: 0.62 * rate, hp: 70, lp: 1500, len: 0.4, fade: 0.3, drive: 3.2, db: 1, cut: [NO_WOOD, [220, 4, 0.8]] }],
+    [iron('metal_slam_01'), { rate: 0.65 * rate, hp: 80, lp: 2500, len: 0.4, fade: 0.3, db: -4, cut: NO_WOOD }],
+    ...[10, 95, 170, 260, 360, 480].map((ms, i) => [iron(i % 2 ? `wood_cracking_0${((i + k) % 4) + 1}` : `wood_breaking_0${1 + ((i / 2 + k) % 2)}`), { rate: (0.65 + i * 0.08) * rate, hp: 250, lp: 9000, len: 0.3, fade: 0.22, db: -1 - i * 1.6, ms }]),
+    [horn(488660), { voice: true, from: 1.5, rate: 1, hp: 300, lp: 7000, len: 0.85, fade: 0.6, db: -9, ms: 60 }],
+  ]) },
+  // One hoof, iron with moss under it: heavy, and short.
+  'strike-stag-paw': { len: 0.55, drive: 2.2, takes: each([[5, 2, 1], [26, 4, 0.94]], ([n, s, rate]) => [
+    [hit(n), { rate: 0.7 * rate, hp: 80, lp: 1600, len: 0.36, fade: 0.26, drive: 3.2, cut: [NO_WOOD, [220, 4, 0.8]] }],
+    [iron('metal_slam_01'), { rate: 0.8 * rate, hp: 90, lp: 3500, len: 0.35, fade: 0.27, db: -2, cut: NO_WOOD }],
+    [splat(s), { rate: 0.7, hp: 150, lp: 3500, len: 0.3, fade: 0.22, db: -5 }],
+    [rpg('stones_02'), { rate: 0.8, hp: 500, lp: 7000, len: 0.35, fade: 0.25, db: -9, ms: 30 }],
+  ]) },
+  // The whole of it at a gallop: four hooves to a stride, the ribs clanking, and branches torn off as it goes.
+  'strike-stag-run': { len: 1.15, drive: 2, takes: each([[5, 26, 1], [26, 10, 0.95]], ([a, b, rate]) => [
+    ...[0, 60, 190, 250, 420, 480, 610, 670, 840, 900].map((ms, i) => [hit(i % 2 ? a : b), { rate: (0.6 + i * 0.015) * rate, hp: 65, lp: 2000, len: 0.22, fade: 0.16, drive: 2.6, db: i % 2 ? -3 : 0, ms, cut: [NO_WOOD, [220, 3, 0.8]] }]),
+    ...[30, 230, 450, 650, 870].map((ms, i) => [metal(2 + i), { rate: 0.55, hp: 300, lp: 5000, len: 0.18, fade: 0.14, db: -6, ms }]),
+    [horn(457294), { voice: true, from: 0.5, rate: 0.8, hp: 400, lp: 6000, len: 1.1, fade: 0.4, db: -8 }],
+    [wild(764900), { voice: true, from: 0.8, rate: 1.1, hp: 500, lp: 7000, len: 1.1, fade: 0.4, db: -6 }],
+  ]) },
+  // It comes down from its full height on whoever stayed.
+  'strike-stag-rear': { len: 1.5, drive: 2.5, takes: each([[1, 5, 1], [3, 26, 0.94]], ([b, n, rate]) => [
+    [`${OLD}/cannon/cannon.ogg`, { rate: 0.85 * rate, hp: 65, lp: 2000, len: 1, fade: 0.75, drive: 3.2, db: -4, cut: [230, 5, 0.8] }],
+    ...[0, 45].map((ms) => [hit(n), { rate: 0.55 * rate, hp: 65, lp: 1500, len: 0.45, fade: 0.34, drive: 3.2, ms, cut: NO_WOOD }]),
+    [iron('metal_slam_01'), { rate: 0.5 * rate, hp: 80, lp: 4500, len: 0.9, fade: 0.65, db: -1 }],
+    [iron(`wood_breaking_0${(b % 2) + 1}`), { rate: 0.55 * rate, hp: 220, lp: 8000, len: 0.6, fade: 0.42, db: -3, ms: 20 }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.65 * rate, hp: 300, lp: 8000, len: 1, fade: 0.7, db: -5, ms: 30 }],
+    [horn(500008), { voice: true, from: 5, rate: [0.8, 0.45], hp: 100, lp: 2500, len: 1.4, fade: 1, db: -9, ms: 80 }],
+  ]) },
+  // Antlers scoop the air up, and take some of the floor along.
+  'strike-stag-toss': { crest: 0.08, len: 0.6, drive: 1.5, takes: each([[34, 1, 12], [37, 0.93, 16]], ([a, rate, b]) => [
+    [swish(a), { soft: true, rate: [0.5 * rate, 0.75 * rate], hp: 90, fade: 0.25 }],
+    [swish(b), { soft: true, rate: 1.2 * rate, db: -4, hp: 300, lp: 6000, fade: 0.18 }],
+    [AIR, { soft: true, from: 1.15, rate: [0.7, 1.2], hp: 250, lp: 6000, len: 0.5, fade: 0.32, db: -2 }],
+    [horn(675785), { soft: true, voice: true, from: 1, rate: [1.1 * rate, 1.7 * rate], hp: 300, lp: 5000, len: 0.45, fade: 0.25, db: -5 }],
+    [fall('rock_falling_03'), { rate: 0.9, hp: 500, lp: 7000, len: 0.35, fade: 0.25, db: -8, ms: 230 }],
+  ]) },
+  // Into the wall with all of that behind it, and there it hangs: the crack, stones, and then iron swinging and its breath gone.
+  hung: { len: 2, drive: 2.3, takes: each([[1, 5, 1], [3, 26, 0.95]], ([b, n, rate]) => [
+    [hit(n), { rate: 0.55 * rate, hp: 65, lp: 1800, len: 0.45, fade: 0.33, drive: 3.2, cut: NO_WOOD }],
+    [horn(869103), { from: 6.6, rate: 1.05 * rate, hp: 150, lp: 9000, len: 0.7, fade: 0.5, db: -1 }],
+    [iron('metal_slam_01'), { rate: 0.6 * rate, hp: 90, lp: 5000, len: 0.7, fade: 0.5, db: -1 }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.75 * rate, hp: 300, lp: 8000, len: 0.8, fade: 0.55, db: -4, ms: 25 }],
+    [sfx('gong_02'), { rate: [0.6 * rate, 0.54 * rate], hp: 90, lp: 3000, len: 1.9, fade: 1.4, db: -5, ms: 20 }],
+    ...[[520, 0.8], [1090, 0.7]].map(([ms, k], i) => [horn(625616), { voice: true, from: 1, rate: [k, k * 1.25], hp: 250, lp: 4000, len: 0.45, grow: 0.4, fade: 0.2, db: -7 - i * 2, ms }]),
+    [horn(457294), { voice: true, from: 0.1, rate: [0.9, 0.5], hp: 400, lp: 5000, len: 1.2, fade: 0.9, db: -9, ms: 250 }],
+  ]) },
+  // It wrenches itself out: a creak that has to give, and then does.
+  wrenched: { len: 0.95, drive: 1.7, takes: each([[1, 1], [0.93, 2]], ([rate, w]) => [
+    [horn(675785), { voice: true, from: 0.5, rate: [0.8 * rate, 1.5 * rate], hp: 250, lp: 6000, len: 0.4, grow: 0.3, fade: 0.04 }],
+    [iron(`wood_breaking_0${w}`), { rate: 0.75 * rate, hp: 250, lp: 9000, len: 0.45, fade: 0.32, db: 1, ms: 350 }],
+    [rpg('stones_04'), { rate: 0.75, hp: 400, lp: 7000, len: 0.45, fade: 0.3, db: -6, ms: 420 }],
+    [metal(4), { rate: 0.6 * rate, hp: 250, lp: 4000, len: 0.4, fade: 0.3, db: -4, ms: 370 }],
+  ]) },
+  // Beaten. A last breath going down through it, its knees, and then all of it, with the moss on top. Over before the last two beats of its heart, which must be heard alone.
+  'felled-stag': { len: 3.3, drive: 1.8, takes: [[
+    [horn(826421), { voice: true, from: 6.9, rate: [0.6, 0.35], hp: 80, lp: 4000, len: 1.6, fade: 0.9, drive: 2 }],
+    [horn(500008), { voice: true, from: 5, rate: [0.8, 0.35], hp: 90, lp: 3000, len: 2.5, fade: 1.3, db: -3 }],
+    ...[[1080, 5, 0.6, -2], [1200, 26, 0.55, -1], [2150, 5, 0.48, 3], [2230, 10, 0.5, 2]].map(([ms, n, rate, db]) => [hit(n), { rate, hp: 60, lp: 1500, len: 0.5, fade: 0.38, drive: 3, db, ms, cut: NO_WOOD }]),
+    [iron('metal_slam_01'), { rate: 0.45, hp: 70, lp: 3000, len: 0.9, fade: 0.65, db: 1, ms: 2150 }],
+    [horn(486263), { voice: true, from: 10.9, rate: 0.8, hp: 150, lp: 5000, len: 1.1, fade: 0.8, db: -4, ms: 2170 }],
+    [rattle(2), { rate: 0.5, hp: 300, lp: 5000, len: 0.5, fade: 0.35, db: -5, ms: 2260 }],
+  ]] },
+  // Its heart is still. One leaf moves, then all of them, birds come back one by one, and something opens that has not flowered for a long time.
+  'kill-stag': { len: 5.5, drive: 1, takes: [[
+    [wild(575645), { voice: true, from: 4, rate: 1, hp: 500, lp: 9000, len: 5.5, grow: 0.08, bend: 0.8, fade: 2.6 }],
+    [wild(667598), { voice: true, from: 6, rate: 1, hp: 1200, lp: 11000, len: 5, grow: 0.1, fade: 2.2, db: 3, ms: 500 }],
+    ...[[330, 700, -7], [494, 1150, -9], [659, 1600, -10], [831, 2050, -11]].map(([hz, ms, db], i) => [GLASS, { voice: true, from: 1 + i, rate: glass(hz), hp: 150, len: 3.2, grow: 0.05, fade: 2.2, db, ms }]),
+  ]] },
+  // Its feet, when it is loose: iron on moss, and heavier than anyone's.
+  'step-stag': { len: 0.34, takes: each([[5, 0.6, 2], [10, 0.58, 4], [26, 0.55, 3]], ([n, rate, s]) => [
+    [hit(n), { rate, hp: 60, lp: 1000, len: 0.3, fade: 0.22, drive: 2, cut: NO_WOOD }],
+    [splat(s), { rate: 0.7, hp: 200, lp: 2500, len: 0.2, fade: 0.15, db: -8 }],
+    [metal(5), { rate: 0.55, hp: 300, lp: 3000, len: 0.25, fade: 0.2, db: -11 }],
+  ]) },
+
   // Many bodies at once.
   heap: { len: 0.45, drive: 2.4, takes: each([[5, 26, 4], [10, 17, 5]], ([a, b, c]) => [
     [hit(a), { rate: 0.78, hp: 85, lp: 1800, len: 0.4, fade: 0.3, drive: 2, cut: [[560, -4, 0.8], [230, 5, 0.8]] }],

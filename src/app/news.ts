@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The Iron Stag has a voice. Every attack warns in its own way, so you can learn to dodge it by ear. Its forelegs only ring, and its heart tolls when you strike it. When the heart beats loud and fast it is bare: go in. The forest holds its breath until the stag lies still.',
   'The Iron Stag wakes. It lies in the hill at the end of the Overgrown Works, in the place of the two crowned enemies. At first only its head and forelegs are free: step back from its antlers or slip in under its chin, stand between the roots, and strike its head while an antler is stuck. Then it tears itself out. Its heart is bare when it rears up and when it hangs in a wall, and nothing hurts it more. From behind, look for its light on the floor. It asks for Hound tempered to about 3. A dive you had not finished is over, because the last hall has changed, but you keep all you found.',
   'With a mouse, both buttons work at once. You can cut while you hold the right button to shoot or aim a spell. Before, the second button was not heard.',
   'A third new suit to try: Rook, in crimson with a silver mask, a blade on each cuff and a tall spike on one shoulder. It cannot be found yet: open the game with ?practice=rook at the end of its address.',

@@ -114,7 +114,7 @@ const drop = (run: Run, { x, z }: Vec) => run.orbs.push({ id: run.nextId++, x, z
 export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, tune: Tune, power = 1, hero?: number, on: Place = { x: f.x, z: f.z, worth: 1 }) {
   if (!canHit(f)) return
   const spec = specOf(f)
-  const at = { id: f.id, x: on.x, z: on.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero, ...(on.worth > 1 && { rich: true as const }) }
+  const at = { id: f.id, x: on.x, z: on.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero, ...(on.worth > 1 && { rich: true as const }), ...(on.leg && { leg: true as const }) }
   const stops = STOPS.includes(blow)
   const shove = (share: number) => {
     f.vx = f.vx * (1 - share) + dir.x * push * spec.give * share
@@ -175,7 +175,7 @@ export function daze(run: Run, f: Foe, time: number) {
   f.action = { kind: 'daze', t: 0, time }
 }
 
-type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true }
+type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true; leg?: true }
 
 /** What the last blow does: most are gone at once, and a boss takes its time. */
 function fell(run: Run, f: Foe, at: Struck, stop: number, tune: Tune) {

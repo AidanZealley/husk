@@ -3,7 +3,7 @@ import { FOES, isBoss, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/f
 import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
-import type { Blow, CommonKind, Foe, Run } from '../sim/run'
+import type { Blow, BossKind, CommonKind, Foe, Run } from '../sim/run'
 import type { SpellId } from '../sim/spells'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
@@ -30,11 +30,13 @@ const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
 
 /** Something an enemy's body did that deserves an effect. The stage decides what each looks like. A boss `seethe`s all through its second stage, is `felled` when its last fall begins, and `loosed` when it gets free of what it was stuck in. */
-export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed' | 'seethe'; x: number; z: number; dx: number; dz: number }
-/** One blow of a heart: the one under the Works, or a boss's own. */
-export type Beating = { type: 'beat'; power: number; x: number; z: number }
+export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed' | 'seethe'; /** Only a boss says which it is. */ foe?: BossKind; x: number; z: number; dx: number; dz: number }
+/** One blow of a heart: the one under the Works, or a boss's own, which can lie `bare`. */
+export type Beating = { type: 'beat'; power: number; bare?: true; x: number; z: number }
+/** A boss wakes. */
+export type Stirring = { type: 'stirs'; foe: BossKind; x: number; z: number }
 /** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, and `aim`s a spell until they `unaim`, `smith` is the hammer on the anvil, gear is `forged` when it is made better, and the heart under the Works `beat`s. */
-export type Moment = CrowdMoment | Beating | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'aim'; spell: SpellId; hero: number; x: number; z: number } | { type: 'unaim'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
+export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'aim'; spell: SpellId; hero: number; x: number; z: number } | { type: 'unaim'; hero: number; x: number; z: number } | { type: 'smith' | 'forged'; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {

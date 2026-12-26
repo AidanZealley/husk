@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page on 24 and 25 December 2026. Those in `clips3`, `clips4` and `clips5` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page from 24 to 26 December 2026. Those in `clips3` to `clips6` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -76,6 +76,19 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `clips5/871766` | [ELECArc_Sparking Electricity Bed](https://freesound.org/s/871766/) | harrisonlace |
 | `clips5/881279` | [Lightning Gun Shot](https://freesound.org/s/881279/) | Qvantor |
 | `clips5/882286` | [Bomb Falling Whistle](https://freesound.org/s/882286/) | Qvantor |
+| `clips6/457294` | [Air (or steam) pressure release](https://freesound.org/s/457294/) | brunoboselli |
+| `clips6/486263` | [R22-44-Tree Falls and Hits Ground.wav](https://freesound.org/s/486263/) | craigsmith |
+| `clips6/488660` | [Tumbling Rocks](https://freesound.org/s/488660/) | Fission9 |
+| `clips6/500008` | [liner gangplank groaning.WAV](https://freesound.org/s/500008/) | phonoflora |
+| `clips6/625616` | [Metal creaks.mp3](https://freesound.org/s/625616/) | hannahbelle144 |
+| `clips6/675785` | [S29-24 Creak and roll of old sailing boat; closer; wood stressing.wav](https://freesound.org/s/675785/) | craigsmith |
+| `clips6/683793` | [Twigs Breaking](https://freesound.org/s/683793/) | Elements-Library |
+| `clips6/810962` | [landslide 1](https://freesound.org/s/810962/) | Logicogonist |
+| `clips6/824116` | [MetalPipe2.wav](https://freesound.org/s/824116/) | derjuli |
+| `clips6/826421` | [250910_22h43 Gergueil D104 - Brame](https://freesound.org/s/826421/) | Sadiquecat |
+| `clips6/848209` | [metal_pipes_collision.wav](https://freesound.org/s/848209/) | Mihacappy |
+| `clips6/869103` | [Tall dead tree splintering then falling to ground with crashing Impact](https://freesound.org/s/869103/) | ozymandias37 |
+| `clips6/882558` | [Heavy metal door slowly creaking with mechnical humming in background (Take 1)](https://freesound.org/s/882558/) | ZireaeltheSwallow |
 | `cc0/swords` | [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | `cc0/rpg` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
 | `cc0/breaking` | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck |

@@ -4,6 +4,7 @@
 //        pnpm sounds layers [folder ffmpeg [only]]   every weapon on every material: level, where its energy is, and whether its layers line up.
 //                                             With a folder, also three blows of each as an mp3 in both kinds of place, all at one volume
 //        pnpm sounds boss                     the same for the Doorkeeper's second stage, shockwaves among its warnings
+//        pnpm sounds stag [seeds]             the same for each half of the Iron Stag's fight, with and without the rest of what it does
 //        pnpm sounds works                    the same for a crowd of everyone from the Overgrown Works
 //        pnpm sounds spells [ids [seeds]]     the same crowd with each spell, with and without what the spell sounds like
 //        pnpm sounds warnings                how loud each enemy's warning is, and which other one is most like it
@@ -64,6 +65,11 @@ if (what === 'table') {
 
 const clear = (o) => `${n(o.loud, 1)} LUFS, peak ${n(o.peak, 1)} dB, ${o.clipped} samples clipped, ${n(o.low * 100)}% below 90 Hz, ${n(o.body * 100)}% in 90 to 300 | ${o.warns} warnings, standing out by ${n(o.middle, 1)} dB in the middle case, ${o.buried} buried`
 if (what === 'boss') console.log(clear(await (await open()).evaluate(() => sounds.bossClarity())))
+// A page for each, because silencing is for good.
+if (what === 'stag') await Promise.all([1, 2].flatMap((half) => (words[0]?.split(',').map(Number) ?? [4, 5]).map(async (seed) => {
+  const { all, without } = await (await open()).evaluate(([half, seed]) => sounds.stagClarity(half, seed), [half, seed])
+  console.log(`half ${half}, fight ${seed}: ${clear(all)}\n   only its warnings: ${clear(without)}`)
+})))
 if (what === 'works') console.log(clear(await (await open()).evaluate(() => sounds.worksClarity())))
 
 // A page for each fight, because silencing a spell is for good.

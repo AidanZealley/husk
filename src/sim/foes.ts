@@ -237,7 +237,7 @@ const ANTLERS: Record<AttacksOf['stag'], FoeSpec> = {
 }
 
 /** A place a boss can be hit, from its middle and the way it faces, and what a blow there counts for. Nobody can walk through a `solid` one. */
-type Part = { side?: number; ahead?: number; r: number; worth: number; solid?: true }
+type Part = { side?: number; ahead?: number; r: number; worth: number; solid?: true; /** A foreleg, which is iron right through. */ leg?: true }
 /** What is wedged in the floor beside the Doorkeeper. It is only in the way. */
 const door = (ahead: number): Part => ({ ahead, r: 0.5, worth: 0, solid: true })
 /** All there is to say about each boss that is not one of its attacks, which are in `ATTACKS`, or how it chooses, which is in `boss.ts`. */
@@ -261,7 +261,7 @@ export const BOSSES: Record<BossKind, {
   stag: {
     stages: { 1: HELD, 2: LOOSE }, breaks: 'uproot', throes: 5.2, rouses: 1.9,
     parts: {
-      1: [{ ahead: 3.1, r: 1.1, worth: 1 }, { side: 1.9, ahead: 2.3, r: 0.5, worth: 0.5 }, { side: -1.9, ahead: 2.3, r: 0.5, worth: 0.5 }, { ahead: 0.2, r: 1.6, worth: 0.5, solid: true }],
+      1: [{ ahead: 3.1, r: 1.1, worth: 1 }, { side: 1.9, ahead: 2.3, r: 0.5, worth: 0.5, leg: true }, { side: -1.9, ahead: 2.3, r: 0.5, worth: 0.5, leg: true }, { ahead: 0.2, r: 1.6, worth: 0.5, solid: true }],
       2: [{ ahead: 3.4, r: 1, worth: 0.9 }, { r: 1.5, worth: 0.6, solid: true }, { ahead: -2.4, r: 1.3, worth: 0.5, solid: true }],
     },
     shows: {
@@ -361,18 +361,20 @@ export function touches(f: Foe, p: Vec) {
 }
 
 /** Where a boss can be hit, and what is in the way of heroes. Everyone else is one circle, and can be walked through. */
-export function partsOf(f: Foe & { kind: BossKind }): (Vec & Pick<Part, 'r' | 'worth' | 'solid'>)[] {
+export function partsOf(f: Foe & { kind: BossKind }): (Vec & Omit<Part, 'side' | 'ahead'>)[] {
   const { parts, shows } = BOSSES[f.kind]
   const { kind } = f.action
   const now = 'attack' in f.action && f.action.attack && (kind === 'windup' || kind === 'stuck') ? shows[f.action.attack]?.[kind] : undefined
   const [s, c] = [Math.sin(f.facing), Math.cos(f.facing)]
   return (now ?? parts[f.stage ?? 1]).map(({ side = 0, ahead = 0, ...p }) => ({ ...p, x: f.x + s * ahead + c * side, z: f.z + c * ahead - s * side }))
 }
+/** Whether what a boss is hurt most by lies open just now: whoever goes in, goes in for this. */
+export const isBare = (f: Foe) => isBoss(f) && partsOf(f).some((p) => p.worth > 1)
 /** The circles of floor an enemy keeps heroes off. */
 export const bodyOf = (f: Foe) => (isBoss(f) ? partsOf(f).filter((p) => p.solid) : [])
 
 /** Where a blow lands on somebody, and what it counts for there. */
-export type Struck = Vec & { worth: number }
+export type Struck = Vec & Pick<Part, 'worth' | 'leg'>
 /** How far off the nearest edge of an enemy is from a point, and where whatever crosses that distance to it lands. Of the parts of a boss, only those a blow counts on. */
 export function nearestOf(f: Foe, at: Vec): { d: number; on: Struck } {
   const all = isBoss(f) ? partsOf(f).filter((p) => p.worth) : [{ x: f.x, z: f.z, r: specOf(f).size }]
