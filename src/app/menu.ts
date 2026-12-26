@@ -26,6 +26,8 @@ export class Menu {
     this.next = now + (fresh ? DELAY : REPEAT)
     return way
   }
+  /** Whether a direction is held, also between its repeats. */
+  get steering() { return !!this.way }
   /** Works a panel with what the controller does this frame. */
   update(panel: HTMLElement, way: Way | null, pressed: Button[]) {
     if (way) this.go(panel, way)

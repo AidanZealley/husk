@@ -103,6 +103,8 @@ export class Controls {
     document.body.dataset.device = device // shows its controls on the title screen, and hides the cursor
   }
 
+  /** Whether any of these keys is down. */
+  anyDown(codes: readonly string[]) { return codes.some((c) => this.keys.has(c)) }
   /** Looks at the controller. Call once per frame. Gives the buttons that just went down. */
   poll(tune: Tune): Button[] {
     const pressed = this.pad.poll(tune.deadZone)

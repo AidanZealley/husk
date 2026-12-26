@@ -1,11 +1,12 @@
 // Two browsers play a dive together through the real server, with bots at the keys: `pnpm online [folder] [there and back in ms] [whole|slow]`, after pnpm build.
 // `slow` gives the friend a browser without the JavaScript optimiser, which matches Aidan's MacBook, and says what a frame costs them in a crowd.
 // Each has a profile of its own. The folder receives a picture of what both see at every turn.
-import { mkdir, readdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { serve } from './server.mjs'
+const notes = (process.env.HUSK_HOME = await mkdtemp(join(tmpdir(), 'husk-'))) // keep the bots' dives away from real players' notes
+const { serve } = await import('./server.mjs')
 
 const [folder, trip = '80', more] = process.argv.slice(2)
 const [whole, slow] = [more === 'whole', more === 'slow']
@@ -213,4 +214,5 @@ try {
 ok('no errors on either page', !errors.length, errors.slice(0, 5).join('\n'))
 await Promise.all([browser.close(), theirs.close()])
 server.close()
+await rm(notes, { recursive: true })
 process.exit(failed ? 1 : 0)

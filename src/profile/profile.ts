@@ -216,7 +216,7 @@ export function kindsOf(p: Pick<Profile, 'worn' | 'carried'>): Partial<Record<It
 export const unseen = (p: Profile) => [...wornOf(p), ...carriedOf(p)].filter((t) => t.fresh)
 
 /** The next temper of something and what it costs, or null at the top. */
-export function nextTemper({ kind, temper }: Thing) {
+export function nextTemper({ kind, temper }: Pick<Thing, 'kind' | 'temper'>) {
   const cost = costOf(kind, temper + 1)
   return cost ? { to: (temper + 1) as Level, cost } : null
 }

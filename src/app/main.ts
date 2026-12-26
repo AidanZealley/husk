@@ -125,8 +125,6 @@ function dressing() {
 const [worn, tried] = [dressing(), dressing()]
 /** How the hero looks and fights right now. With a friend the run goes on under an open screen, so what is only tried on there is never in this. */
 const gear = () => worn(profile())
-/** How the hero on show looks, with what is being tried on. */
-const shown = () => tried(profile(), showing()?.trying)
 /** Everything that happens to the profile goes through here, so that what is said about it always follows. */
 function record(e: ProfileEvent) {
   save?.apply(e)
@@ -510,6 +508,7 @@ function toggle() {
 const toggleInventory = () => (showing() ? closeScreen() : openInventory())
 const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 const LETTERS: Record<string, Way> = { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' }
+const STEERING = Object.keys({ ...ARROWS, ...LETTERS })
 /** Keys that do what a button of the controller does, where a screen has a button for each thing it does. */
 const DOES: Record<string, Button> = { KeyX: 'x', KeyG: 'y', KeyQ: 'lb', KeyE: 'rb' }
 addEventListener('keydown', (e) => {
@@ -582,11 +581,13 @@ function draw(dt: number) {
   const { build } = settings
   const tune = shared() ? rules() : settings.tune
   worked()?.update(profile(), dt)
-  const { look, arms } = shown()
+  const show = showing()
+  if (!show) portrait.leave()
+  const on = show && portrait.fit(show.trying, menu.steering || controls.anyDown(STEERING), crafting.making, dt)
+  const { look, arms } = tried(profile(), on)
   const kits: Kit[] = [{ look, arms }, friend?.net.friend ?? PARTNER]
   if (seat()) kits.reverse()
   const opts = { kits, build, tune }
-  const show = showing()
   const hole = show?.hole()
   // Where a screen leaves no room for the hero, as on a phone, there is nobody to draw.
   if (hole && mode === 'crafting') {
@@ -595,12 +596,12 @@ function draw(dt: number) {
     const { turned } = crafting
     portrait.facing = FACING + (turned ?? 0) * Math.PI * 2
     const alone = portrait.run(run, { x: top.x - 1, z: top.z + 3.8 }, arms, 0, seat())
-    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil, view: turned === null ? portrait.look(top.setY(top.y + 0.45), hole, 1.75, 2.5) : portrait.view(hole, true) })
+    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.look(top.setY(top.y + 0.45), hole, 1.75, 2.5) : portrait.view(hole, true) })
   } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole, mode === 'inventory') }) }
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
-  const on = mode === 'playing' || mode === 'paused'
-  signs.draw(run, me(), stage, on, dive?.region)
-  marks.draw(run, stage, tune, on)
+  const named = mode === 'playing' || mode === 'paused'
+  signs.draw(run, me(), stage, named, dive?.region)
+  marks.draw(run, stage, tune, named)
 }
 
 /** What there is to do about the friend, every frame: say what is due, go where they are, and take what the two of them found. */

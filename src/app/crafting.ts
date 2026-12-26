@@ -95,13 +95,15 @@ export class Crafting {
 
   /** The hero wears what is looked at, because what lies on the anvil is taken from them. */
   get trying(): Thing | null { return this.made ? this.made.thing : typeof this.at === 'number' && this.tab === 'equipment' ? thingOf(this.profile, this.at) ?? null : null }
-  /** What lies on the anvil, if it is a thing. */
-  get anvil(): OnAnvil | null {
-    const { trying, made } = this
-    if (!trying) return null
-    const place = placeOf(trying.kind)
-    if (made) return { place, now: made.was.temper as Level, next: trying.temper, show: made.show }
-    return { place, now: trying.temper, next: nextTemper(trying)?.to ?? null, show: null }
+  /** Something was just made, so there is no doubt about what is looked at. */
+  get making() { return !!this.made }
+  /** What lies on the anvil of what the hero has `on`, if it is a thing. */
+  anvil(on: Pick<Thing, 'kind' | 'temper'> | null): OnAnvil | null {
+    const { made } = this
+    if (!on) return null
+    const place = placeOf(on.kind)
+    if (made) return { place, now: made.was.temper as Level, next: on.temper, show: made.show }
+    return { place, now: on.temper, next: nextTemper(on)?.to ?? null, show: null }
   }
   /** How far round the hero has turned with it on, or null while the anvil is looked at. */
   get turned() { const scene = this.made && sceneOf(this.made.show); return scene?.onHero ? scene.turned : null }
