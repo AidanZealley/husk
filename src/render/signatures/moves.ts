@@ -7,8 +7,6 @@ import { type Act, all, FLAT, HILT, lead, type Pose, slowOut, type Trail } from 
  * 1 is where the first part of it comes and 2 the second, both read from the numbers of the simulation.
  */
 export type Show = {
-  /** Holding back for it. */
-  gather: Partial<Pose>
   move: Act
   active: readonly [number, number]
   /** More than one streak of light, each on its own beats. How far out they reach, in metres. */
@@ -43,7 +41,7 @@ const HEFTED: Partial<Pose> = {
 
 export const SHOWS: Record<SignatureId, Show> = {
   line: {
-    gather: DRAWN, legs: 'pose',
+    legs: 'pose',
     active: [line.at / line.time, (line.at + line.runs) / line.time],
     move: {
       exact: .8,
@@ -65,7 +63,7 @@ export const SHOWS: Record<SignatureId, Show> = {
     trails: [{ from: 1.1, to: 2.05, inner: .8, rise: .5, reach: 3.1 }],
   },
   undertow: {
-    gather: CAST, legs: 'pose',
+    legs: 'pose',
     active: [undertow.pulls / undertow.time, undertow.at / undertow.time],
     move: {
       exact: .7,
@@ -87,7 +85,7 @@ export const SHOWS: Record<SignatureId, Show> = {
     trails: [{ from: .5, to: 1.3, inner: 1.1, rise: .4, reach: 3.3 }, { from: 1.86, to: 2.4, inner: .8, rise: .7, reach: 3.7 }],
   },
   wings: {
-    gather: SPREAD, legs: 'step',
+    legs: 'step',
     active: [wings.at / wings.time, (wings.at + .1) / wings.time],
     move: {
       exact: .5,
@@ -106,7 +104,7 @@ export const SHOWS: Record<SignatureId, Show> = {
     trails: [{ from: .7, to: 2, inner: .8, rise: .7, reach: 3 }],
   },
   upheaval: {
-    gather: HEFTED, legs: 'step',
+    legs: 'step',
     active: [upheaval.at / upheaval.time, (upheaval.at + .09) / upheaval.time],
     move: {
       exact: .3,

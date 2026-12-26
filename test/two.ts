@@ -1,4 +1,5 @@
 import { makeBot } from '../src/sim/bot.ts'
+import { isLit } from '../src/sim/foes.ts'
 import { begin, type Dive, enter, onward } from '../src/sim/dive.ts'
 import { placeOf } from '../src/sim/dive.ts'
 import type { DiveId } from '../src/sim/places.ts'
@@ -123,6 +124,8 @@ export const still: Input = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 
 export function settle({ a, b, world }: ReturnType<typeof two>) {
   a.play = b.play = () => still
   world.run(2)
+  // What bursts goes off at a moment each page guesses for itself until the truth comes, so not while any is lit.
+  for (let i = 0; i < 16 && [a, b].some((p) => p.net.run!.foes.some(isLit)); i++) world.run(0.5)
   const now = ({ heroes, kills, foes, time }: Run) => ({ time, places: heroes.map(({ x, z }) => ({ x, z })), said: { kills, foes: foes.slice(0, 50).map((f) => f.id) } })
   const friend = now(b.net.run!)
   world.run(1, () => a.net.run!.time > friend.time - STEP / 2)

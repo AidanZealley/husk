@@ -9,9 +9,11 @@ export const world = (r: number, u: number) => ({ x: (r - u) * K, z: (-r - u) * 
 const BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'] as const
 export type Button = (typeof BUTTONS)[number]
 export const DASH: Button[] = ['a', 'lt']
-export const CAST: Button[] = ['lb']
+/** Held, it turns the trigger over to the spell. */
+const LOADS: Button[] = ['lb']
+export const HEAVY: Button[] = ['y']
 export const ATTACK: Button[] = ['x', 'rb']
-export const SHOOT: Button[] = ['rt', 'y']
+export const SHOOT: Button[] = ['rt']
 const USE: Button[] = ['b']
 
 /** How far the stick is pushed, from 0 at the edge of the dead zone to 1 just short of the rim, which worn sticks never reach. */
@@ -26,6 +28,8 @@ function stick(x = 0, y = 0, dead: number) {
 export class Pad {
   move = { x: 0, y: 0 }
   aim = { x: 0, y: 0 }
+  /** The trigger was pressed for a spell, and is the spell's until it is let go. Otherwise it would go on to shoot as LB comes up. */
+  private loaded = false
   private down = new Set<Button>()
 
   /** Looks at the controller once per frame, and gives the buttons that went down since the last look. */
@@ -36,7 +40,9 @@ export class Pad {
     this.aim = stick(g?.axes[2], g?.axes[3], dead)
     const before = this.down
     this.down = new Set(BUTTONS.filter((_, i) => g?.buttons[i]?.pressed))
-    return [...this.down].filter((b) => !before.has(b))
+    const pressed = [...this.down].filter((b) => !before.has(b))
+    this.loaded = this.held(...SHOOT) && (this.loaded || (this.casting && SHOOT.some((b) => pressed.includes(b))))
+    return pressed
   }
   held(...buttons: Button[]) {
     return buttons.some((b) => this.down.has(b))
@@ -46,6 +52,10 @@ export class Pad {
     const g = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard')
     void g?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {})
   }
+  /** Whether the trigger casts just now, instead of shooting. */
+  get casting() { return this.held(...LOADS) }
+  /** Whether the gun is being fired, by someone who has a spell or not. */
+  shoots(spell: boolean) { return this.held(...SHOOT) && !(spell && (this.casting || this.loaded)) }
   get moving() { return !!(this.move.x || this.move.y) }
   get aiming() { return !!(this.aim.x || this.aim.y) }
   get active() { return this.moving || this.aiming || this.down.size > 0 }
@@ -70,22 +80,23 @@ export function castAhead(pad: Pad, h: Hero): Aimed {
   return { way: pad.moving ? world(pad.move.x, pad.move.y) : { x: Math.sin(h.facing), z: Math.cos(h.facing) }, lean: LEAN }
 }
 
+/** Whoever is nearest of those roughly one way, which is the way the hero faces unless it says another. If there is nobody, a place out there. */
+export function ahead(run: Run, h: Hero, way: Vec = { x: Math.sin(h.facing), z: Math.cos(h.facing) }): Vec {
+  const near = LEAN * Math.hypot(way.x, way.z)
+  return run.foes
+    .filter((f) => dist(f, h) < REACH && (f.x - h.x) * way.x + (f.z - h.z) * way.z > near * dist(f, h))
+    .sort((a, b) => dist(a, h) - dist(b, h))[0] ?? { x: h.x + way.x * REACH, z: h.z + way.z * REACH }
+}
+
 /**
  * The right stick aims while the left one runs. Shots go exactly where it points, because the stage draws that line. Left
  * alone, the hero goes for whatever is roughly ahead.
  */
-export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean; cast: boolean; dash: boolean }): Input {
+export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean; heavy: boolean; cast: boolean; dash: boolean }): Input {
   const move = world(pad.move.x, pad.move.y)
-  let aim = pointed(pad, h)
-  if (!pad.aiming) {
-    const way = pad.moving ? move : { x: Math.sin(h.facing), z: Math.cos(h.facing) }
-    const near = LEAN * Math.hypot(way.x, way.z)
-    aim = run.foes
-      .filter((f) => dist(f, h) < REACH && (f.x - h.x) * way.x + (f.z - h.z) * way.z > near * dist(f, h))
-      .sort((a, b) => dist(a, h) - dist(b, h))[0] ?? { x: h.x + way.x * REACH, z: h.z + way.z * REACH }
-  }
+  const aim = pad.aiming ? pointed(pad, h) : ahead(run, h, pad.moving ? move : undefined)
   return {
     move, goto: null, aim: { x: aim.x, z: aim.z },
-    attack: tapped.attack, hold: pad.held(...ATTACK), shoot: pad.held(...SHOOT), ...(tapped.cast && { cast: castAhead(pad, h) }), dash: tapped.dash, use: pad.held(...USE),
+    attack: tapped.attack, heavy: tapped.heavy, shoot: pad.shoots(!!h.loadout.spell), ...(tapped.cast && { cast: castAhead(pad, h) }), dash: tapped.dash, use: pad.held(...USE),
   }
 }

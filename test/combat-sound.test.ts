@@ -45,10 +45,9 @@ test('every swing, shot, blow and death has a sound, so a new weapon or enemy is
   }
 })
 
-test('gathering, letting go and every part of a signature has a sound of its own', () => {
+test('every heavy attack and every part of one has a sound of its own, loudest when it lands', () => {
   const events: RunEvent[] = [
-    ...(['charge', 'charged', 'uncharge'] as const).map((type): RunEvent => ({ ...at, type })),
-    ...(Object.keys(SIGNATURES) as SignatureId[]).flatMap((signature): RunEvent[] => [{ ...at, type: 'signature', signature, power: 1 }, ...parts[signature].map((part): RunEvent => ({ ...at, type: 'part', signature, part, n: 0, power: 1, size: 1 }))]),
+    ...(Object.keys(SIGNATURES) as SignatureId[]).flatMap((signature): RunEvent[] => [{ ...at, type: 'signature', signature }, ...parts[signature].map((part): RunEvent => ({ ...at, type: 'part', signature, part, n: 0, size: 1 }))]),
   ]
   for (const e of events) {
     const ids = layers(e) ?? []
@@ -85,12 +84,15 @@ test('every part of every spell has a sound of its own, and what is timed by ear
   }
 })
 
-test('a charge that is full is heard once it is, by whoever filled it, and each spell in a note of its own', () => {
-  const say = (type: 'ready' | 'unready', spell: SpellId) => notesOf({ ...at, type, spell }, fighters[0], 'stone')![0]
-  for (const type of ['ready', 'unready'] as const) assert.ok(tape.takes[type]?.length)
-  assert.equal(new Set(SPELL_IDS.map((spell) => say('ready', spell).pitch)).size, SPELL_IDS.length)
-  assert.ok(MIXES.unready.gain < MIXES.ready.gain / 2, 'pressing too early is no more than a sigh')
-  for (const type of ['ready', 'unready'] as const) assert.deepEqual([0, 1].map((ears) => isHeard({ ...at, type, spell: 'lash' }, ears)), [true, false])
+test('dust is heard by whoever gets it, with a note for each heavy attack it is enough for and another for a spell', () => {
+  const say = (e: Partial<Said> & { type: Said['type'] }) => notesOf({ ...at, n: 1, ...e } as Said, fighters[0], 'stone')![0]
+  const all = [say({ type: 'dust', size: 1 }), say({ type: 'ready' }), say({ type: 'unready' }), ...SPELL_IDS.map((spell) => say({ type: 'ready', spell }))]
+  for (const { id } of all) assert.ok(tape.takes[id]?.length, `${id} is not on the tape`)
+  assert.equal(new Set(all.slice(3).map(({ pitch }) => pitch)).size, SPELL_IDS.length, 'each spell has a note of its own')
+  const more = [1, 2, 3, 4].map((n) => say({ type: 'ready', n }).pitch!)
+  assert.ok(more.every((p, i) => !i || p > more[i - 1]), 'one more is higher')
+  assert.ok(MIXES.dust.gain < MIXES.enough.gain && MIXES.enough.gain < MIXES.ready.gain && MIXES.unready.gain < MIXES.ready.gain / 2)
+  for (const type of ['dust', 'ready', 'unready', 'signature'] as const) assert.deepEqual([0, 1].map((ears) => isHeard({ ...at, type, signature: 'line', n: 1 } as Said, ears)), [true, false])
 })
 
 test('whoever a signature catches is heard under it, without a sword of their own', () => {
@@ -274,9 +276,8 @@ test('whatever is held is let go by whatever its voice does next', () => {
   const hear = (...events: Said[]) => gather(events, { heroes, ears: 0 }, { notes: notesOf, mixes: MIXES }, 'stone').heard
   const holds = (e: Said) => hear(e).filter(({ note }) => MIXES[note.id].held).map(({ note }) => note.voice)
   const mine = (type: string) => ({ ...at, type, weapon: 'sword', n: 0 }) as unknown as Said
-  assert.deepEqual([holds(mine('charge')), holds(mine('charged'))], [['blade 0'], ['blade 0']])
-  // Every way a gathering can end.
-  for (const type of ['charge', 'charged', 'uncharge', 'swing', 'down', 'dead', 'lost']) assert.ok(hear(mine(type)).some(({ voices }) => voices.includes('blade 0')), `${type} leaves the hum on`)
+  // A blade is one voice, whatever it does.
+  for (const type of ['swing', 'down', 'dead', 'lost']) assert.ok(hear(mine(type)).some(({ voices }) => voices.includes('blade 0')), type)
   const bloat = (type: string, id: number) => ({ ...at, type, id, foe: 'bloat', blow: 'cut', heat: 0.5 }) as Said
   for (const type of ['prime', 'cool', 'windup']) assert.deepEqual(holds(bloat(type, 7)), ['foe 7'])
   assert.deepEqual(hear(bloat('prime', 1), bloat('prime', 2)).map(({ voices }) => voices), [['foe 1'], ['foe 2']], 'each can cool by itself')

@@ -459,7 +459,8 @@ const inventory = new Inventory(act, () => settings.tune, chime)
 const crafting = new Crafting(act, () => settings.tune, hammer)
 const trade = new Trade(act, bought)
 controls.holds($('#pit button'))
-controls.casts($('#charge'))
+controls.does($('#heavy'), 'heavy')
+controls.does($('#cast'), 'cast')
 // Until it has been played across a real distance.
 $('#friend').hidden = !new URLSearchParams(location.search).has('online')
 const panel: ReturnType<typeof invitation> = invitation({
@@ -612,7 +613,7 @@ function draw(dt: number) {
     const alone = portrait.run(run, me(), arms, 0, seat())
     stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, view: portrait.show(place ?? 'whole', hole, place ? stage.spots(place) : [], dt) })
   } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole) }) }
-  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
+  else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, ...(mode === 'playing' && !bot && { sight: controls.sight(me()), spell: controls.spell(me()) }) })
   const named = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, named, dive?.region)
   marks.draw(run, stage, tune, named)
@@ -662,8 +663,8 @@ function advance(steps: number) {
   if (mode === 'testing') return
   // Felt as well as seen and heard, because the eyes are on the crowd.
   const felt = (type: RunEvent['type']) => controls.device === 'pad' && events.some((e) => e.type === type && 'hero' in e && e.hero === seat())
-  if (felt('charged')) controls.pad.knock(0.35, 0.9, 110)
-  if (felt('ready')) controls.pad.knock(0.6, 0.6, 160)
+  if (felt('signature')) controls.pad.knock(0.8, 0.6, 120)
+  if (events.some((e) => e.type === 'ready' && e.spell && e.hero === seat()) && controls.device === 'pad') controls.pad.knock(0.6, 0.6, 160)
   if (felt('spell')) controls.pad.knock(1, 0.5, 200)
   if (mode === 'title') {
     if (lost(2)) start('title', 0.95)
@@ -677,6 +678,7 @@ function advance(steps: number) {
     // With a friend, what was found is known from the run and not from what is seen of it.
     if (e.type === 'find' && !net) take(e)
     if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === seat()) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
+    if (e.type === 'unready' && e.hero === seat()) ui.lacks()
     if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === seat()) ui.hurt()
     if (e.type === 'lost' && !isOver(run)) ui.banner(`${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }

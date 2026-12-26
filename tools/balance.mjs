@@ -1,4 +1,4 @@
-// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun[/signature] ...]. A spell and its level go after a gun, as in `sword/pistol+lash3`. A gun with a number is tempered that far, as in `sword/pistol5`.
+// Compares weapon and gun classes with bots. Usage: pnpm balance [runs per arena] [weapon/gun[/signature] ...] [spends=both|heavy|spell|none]. A spell and its level go after a gun, as in `sword/pistol+lash3`. A gun with a number is tempered that far, as in `sword/pistol5`.
 // "Pace" is seconds of fighting per wave over waves 1 to 8, which is how quickly a class clears. "Hurt" is health lost per wave.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
@@ -14,9 +14,10 @@ const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]
 if (isMainThread) {
   const args = process.argv.slice(2)
   const runs = Number(args.find((a) => /^\d+$/.test(a)) ?? 12)
+  const spends = args.find((a) => a.startsWith('spends='))?.slice(7)
   const pairs = args.filter((a) => a.includes('/'))
   const names = pairs.length ? pairs : [...Object.keys(WEAPONS).map((w) => `${w}/pistol`), ...Object.keys(GUNS).filter((g) => g !== 'pistol').map((g) => `sword/${g}`)]
-  const jobs = names.flatMap((name) => [0.25, 0.9].map((skill) => ({ name, skill, runs })))
+  const jobs = names.flatMap((name) => [0.25, 0.9].map((skill) => ({ name, skill, runs, spends })))
   console.log('class'.padEnd(24), 'bot       median wave   pace   hurt')
   const rows = []
   const work = async () => {
@@ -28,7 +29,7 @@ if (isMainThread) {
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, work))
   console.log(rows.sort().join('\n'))
 } else {
-  const { name, skill, runs } = workerData
+  const { name, skill, runs, spends } = workerData
   const [weapon, gun, signature = weapon === 'heavy' ? 'upheaval' : 'line'] = name.split('/')
   const tune = defaultTune()
   const [, of, level = 1, , spell, at] = gun.match(/^([a-z]+)(\d)?(\+([a-z]+)(\d))?$/)
@@ -37,7 +38,7 @@ if (isMainThread) {
   for (const arena of Object.values(ARENAS))
     for (let i = 0; i < runs; i++) {
       const run = newRun(arena, 100 + i, tune, { weapon, gun: of, signature, spell: spell ? { id: spell, level: Number(at) } : null })
-      const bot = makeBot(100 + i, skill)
+      const bot = makeBot(100 + i, skill, { spends })
       let hurt = 0
       let early = 0
       for (let n = 0; n < (8 * 60) / STEP && run.heroes[0].action.kind !== 'dead'; n++) {

@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { widthAt } from '../../sim/signatures'
-import type { Foe, Run, Strike } from '../../sim/run'
-import { GATHER, powerAt, SIGNATURES, signatureOf } from '../../sim/weapons'
-import { clamp01, smooth, span } from '../rig'
+import { type Foe, type Run, stands, type Strike } from '../../sim/run'
+import { canPay } from '../../sim/dust'
+import type { Tune } from '../../sim/tune'
+import { SIGNATURES } from '../../sim/weapons'
+import { clamp01, mix, smooth, span } from '../rig'
 import { additive, toon } from '../materials'
 import { F, R, U } from '../view'
 
@@ -10,7 +12,7 @@ import { F, R, U } from '../view'
 type Holder = { hilt: THREE.Vector3; point: THREE.Vector3; color: string }
 /** One thing that is shown for a while and then free again. `t` is its age in seconds, and it is over at `long`. */
 type Shown = { t: number; long: number }
-type Streak = Shown & { by: number; from: THREE.Vector3; to: THREE.Vector3; power: number; /** Its cuts have opened, so it goes. */ open: boolean; color: THREE.Color }
+type Streak = Shown & { by: number; from: THREE.Vector3; to: THREE.Vector3; /** Its cuts have opened, so it goes. */ open: boolean; color: THREE.Color }
 type Whirl = Shown & { at: THREE.Vector3; size: number; out: boolean; color: THREE.Color }
 type Tooth = Shown & { at: THREE.Vector3; turn: THREE.Quaternion; size: THREE.Vector3; color: THREE.Color }
 type Wing = { x: number; z: number; facing: number; t: number; gone: number; far: number; wide: number; fade: number; id: Strike; color: THREE.Color }
@@ -25,7 +27,7 @@ const WAIST = 0.95
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s) }
 
 /**
- * What signatures look like away from the body: the light on the blade while it is held back, the line of a Clean Line with the cuts
+ * What signatures look like away from the body: the light on a blade that has dust enough for one, the line of a Clean Line with the cuts
  * that hang on everyone it passed, the pull of an Undertow, Oathwings and the teeth of an Upheaval. All of it is made once, with the stage, and
  * is only moved, coloured and hidden after that. It reads the run and the stage's events, and nothing else reads it.
  */
@@ -42,7 +44,7 @@ export class Signatures {
   private turns: Whirl[] = []
   private flights: Wing[] = []
   private teeth: Tooth[] = []
-  /** Where each hero let go, which is where their line starts. */
+  /** Where each hero began, which is where their line starts. */
   private starts: THREE.Vector3[]
 
   constructor(heroes: number) {
@@ -123,7 +125,7 @@ export class Signatures {
     this.teeth = []
   }
 
-  /** They let go. */
+  /** One begins. */
   begin(by: number, x: number, z: number) {
     this.starts[by].set(x, 0, z)
   }
@@ -132,7 +134,7 @@ export class Signatures {
     this.turns.push({ at: new THREE.Vector3(x, out ? 0.7 : 0.35, z), size, out, color: new THREE.Color(color), t: 0, long: out ? 0.34 : 0.46 })
   }
   /** A row of stones across the way, the tallest in the middle. */
-  tooth(x: number, z: number, facing: number, wide: number, n: number, power: number, color: string) {
+  tooth(x: number, z: number, facing: number, wide: number, n: number, color: string) {
     const [s, c] = [Math.sin(facing), Math.cos(facing)]
     const many = 3 + Math.min(4, Math.floor(wide * 1.7))
     for (let i = 0; i < many; i++) {
@@ -140,36 +142,39 @@ export class Signatures {
       const side = (((i + 0.5) / many) * 2 - 1) * (wide - 0.2) + (own - 0.5) * 0.35
       const middle = 1 - (side / wide) ** 2
       const ahead = (hash(i + n * 3) - 0.5) * 0.7
-      const high = (0.75 + 1.15 * middle + 0.4 * own) * (0.65 + 0.35 * power) * (0.85 + n * 0.05)
+      const high = (0.75 + 1.15 * middle + 0.4 * own) * (0.85 + n * 0.05)
       Q.setFromAxisAngle(UP, facing + (side / wide) * 0.6 + (own - 0.5) * 0.7)
       this.teeth.push({ at: new THREE.Vector3(x + s * ahead + c * side, 0, z + c * ahead - s * side), turn: Q.clone(), size: new THREE.Vector3(0.42 + 0.2 * own + middle * 0.18, high, 0.5 + middle * 0.2), color: new THREE.Color(color), t: -own * 0.05, long: STANDS + own * 0.2 })
     }
     this.teeth = this.teeth.slice(-this.stones.instanceMatrix.count)
   }
 
-  draw(run: Run, dt: number, holders: Holder[]) {
+  draw(run: Run, dt: number, holders: Holder[], tune: Tune) {
     for (const list of [this.streaks, this.turns, this.teeth] as Shown[][]) for (const o of list) o.t += dt
     this.turns = this.turns.filter((o) => o.t < o.long)
     this.teeth = this.teeth.filter((o) => o.t < o.long)
-    this.light(run, holders)
+    this.light(run, holders, tune)
     this.line(run, holders)
     this.pull()
     this.fly(run, dt, holders)
     this.rise()
   }
 
-  /** What is on each blade while it is held back, and until what comes of it is over. */
-  private light(run: Run, holders: Holder[]) {
+  /** What is on each blade: a little while there is dust enough, all of it as a heavy attack begins, and less and less once it has landed. */
+  private light(run: Run, holders: Holder[], tune: Tune) {
     this.gleams.forEach((m, i) => {
-      const act = run.heroes[i]?.action
-      const much = act?.kind === 'charge' ? 0.12 + 0.88 * powerAt(act.t) : act?.kind === 'signature' ? act.power * (1 - span(act.t, signatureOf(act.signature).at, SIGNATURES[act.signature].time)) : 0
+      const h = run.heroes[i]
+      const act = h?.action
+      const { costs, at, time } = SIGNATURES[act?.kind === 'signature' ? act.signature : h?.loadout.signature ?? 'line']
+      const rest = h && stands(h) && canPay(h, costs, tune) ? 0.16 : 0
+      const much = act?.kind === 'signature' ? (act.t < at ? mix(0.5, 1, act.t / at) : Math.max(rest, 1 - span(act.t, at, time))) : rest
       m.visible = much > 0.01
       if (!m.visible) return
       const { hilt, point, color } = holders[i]
       const { c, p, q } = m.material.uniforms
       c.value.set(color)
       p.value = much
-      q.value = act!.kind === 'charge' && act!.t >= GATHER.full ? Math.exp((GATHER.full - act!.t) * 7) : 0
+      q.value = act?.kind === 'signature' ? 0.8 * Math.exp(-act.t * 14) : 0
       // Along the blade, and turned to face the camera.
       V.subVectors(point, hilt)
       const long = V.length() * 1.12
@@ -184,7 +189,7 @@ export class Signatures {
   private line(run: Run, holders: Holder[]) {
     for (const s of run.strikes) if (s.kind === 'cuts') {
       let mine = this.streaks.find((o) => o.by === s.by && !o.open)
-      if (!mine) this.streaks.push((mine = { by: s.by, from: this.starts[s.by].clone(), to: new THREE.Vector3(), power: s.power, open: false, color: new THREE.Color(holders[s.by].color), t: 0, long: 9 }))
+      if (!mine) this.streaks.push((mine = { by: s.by, from: this.starts[s.by].clone(), to: new THREE.Vector3(), open: false, color: new THREE.Color(holders[s.by].color), t: 0, long: 9 }))
       mine.to.set(s.x, 0, s.z)
     }
     for (const o of this.streaks) if (!o.open && !run.strikes.some((s) => s.kind === 'cuts' && s.by === o.by)) Object.assign(o, { open: true, t: 0, long: 0.3 })
@@ -197,7 +202,7 @@ export class Signatures {
       if (long < 0.2) continue
       V.divideScalar(long)
       W.crossVectors(V, floor ? UP : F).normalize()
-      const wide = floor ? 0.5 + 0.5 * o.power : 0.42
+      const wide = floor ? 1 : 0.42
       M.makeBasis(W, V, S.crossVectors(W, V)).scale(S.set(wide, long, 1)).setPosition(W.addVectors(o.from, o.to).multiplyScalar(0.5).setY(floor ? 0.14 : WAIST))
       const left = o.open ? 1 - o.t / o.long : 1
       // Bright as they pass, a hair while it hangs, and wide open at the end.

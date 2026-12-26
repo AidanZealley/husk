@@ -291,7 +291,7 @@ export function moveFoes(run: Run, tune: Tune) {
     burst(run, f, tune)
     if (specOf(f).leaves) sow(run, f, f)
   }
-  for (const f of gone) fade(run, f)
+  for (const f of gone) fade(run, f, tune)
 }
 
 /** A boss starts on the first of these attacks, with the rest to follow. */

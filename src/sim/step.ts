@@ -1,25 +1,25 @@
 import { bodyOf, canHit, FOES, struckAt } from './foes.ts'
-import { clearSpace, hold, hurtFoe, hurtHero, letDrop, restore } from './harm.ts'
+import { clearSpace, hold, hurtFoe, hurtHero, restore } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
 import { casting, whereTo } from './casting.ts'
-import { earn, isFull } from './fill.ts'
+import { canPay, WHOLE } from './dust.ts'
 import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
-import { letGo, signature } from './signatures.ts'
+import { signature, unleash } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, inMire, open, sees, steer, stops, toward, unit } from './space.ts'
 import { moveStrikes } from './strikes.ts'
 import type { Tune } from './tune.ts'
 import { CAST_PACE, spellOf } from './spells.ts'
-import { GATHER, type Gun, type GunId, GUNS, stepIn, TIP, WEAPONS } from './weapons.ts'
+import { type Gun, type GunId, GUNS, signatureOf, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
 const BUFFER = 0.16
-/** A press for a spell waits longer, because nobody wants to lose one that took a minute to charge. */
-const CAST_BUFFER = 0.4
+/** A press for anything that dust pays for waits longer, because it is meant. */
+const MEANT = 0.4
 const HURT_TIME = 0.22
 /** A shell cannot be dropped closer or further than this. */
 const LOB = [2, 9] as const
@@ -62,13 +62,11 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   if (descends(run, inputs)) {
     // What lies on the floor stays, because they are coming back.
     run.left = 'down'
-    for (const h of run.heroes) letDrop(run, h)
     return emit(run, { type: 'descend', ...run.area.pit! })
   }
   // One takes everyone along, the dead too. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in.
   if (!run.heroes.some((h) => h.action.kind === 'down')) run.left = run.area.exits.find((e) => run.heroes.some((h) => stands(h) && dist(e.at, h) < DOORWAY) && isOpen(run, e)) ?? null
   if (!run.left) return
-  for (const h of run.heroes) letDrop(run, h)
   takeWon(run)
   emit(run, { type: 'leave', ...(run.left as Exit).at })
 }
@@ -152,7 +150,8 @@ function keepOut(run: Run) {
 
 function remember(h: Hero, input: Input) {
   if (input.dash) h.buffer = { want: 'dash', t: BUFFER }
-  else if (input.cast && (input.equip ?? h.loadout).spell) h.buffer = { want: 'cast', t: CAST_BUFFER, to: input.cast }
+  else if (input.cast && (input.equip ?? h.loadout).spell) h.buffer = { want: 'cast', t: MEANT, to: input.cast }
+  else if (input.heavy) h.buffer = { want: 'heavy', t: MEANT }
   // Mashing never takes the place of anything else that was asked for.
   else if (input.attack && (!h.buffer || h.buffer.want === 'attack')) h.buffer = { want: 'attack', t: BUFFER }
 }
@@ -179,43 +178,37 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   }
   const { swings, drift } = WEAPONS[h.loadout.weapon]
   const act = h.action
-  const loose = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot' || act.kind === 'charge'
+  const loose = act.kind === 'free' || act.kind === 'swing' || act.kind === 'shoot'
+  /** A heavy attack or a spell has come far enough for something else to follow it. */
+  const done = (act.kind === 'cast' && act.t >= spellOf(act.spell).chain) || (act.kind === 'signature' && act.t >= signatureOf(act.signature).chain)
   // A spell that was asked for leaves the hand first. A dash pressed too early waits for that.
-  const canDash = loose || (act.kind === 'cast' && act.t >= spellOf(act.spell).at)
+  const canDash = loose || done || (act.kind === 'cast' && act.t >= spellOf(act.spell).at)
   /** The cut in hand has come far enough for something else to follow it. */
   const chains = act.kind === 'swing' && act.t >= swings[act.n].chain
-  const ready = act.kind === 'free' || chains || (act.kind === 'cast' && act.t >= spellOf(act.spell).chain)
+  const ready = act.kind === 'free' || chains || done
   if (h.buffer?.want === 'dash' && canDash && h.dashWait <= 0) {
-    letDrop(run, h)
     const d = moving ? unit(want) : aim
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', hero, x: h.x, z: h.z })
-  } else if (h.buffer?.want === 'cast' && h.loadout.spell && !isFull(h, tune)) {
+  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, h.buffer.want === 'cast' ? WHOLE : signatureOf(h.loadout.signature).costs, tune)) {
     h.buffer = null
-    emit(run, { type: 'unready', hero, x: h.x, z: h.z, spell: h.loadout.spell.id })
-  // At once, out of anything a dash gets out of.
-  } else if (h.buffer?.want === 'cast' && h.loadout.spell && loose) {
-    letDrop(run, h)
+    emit(run, { type: 'unready', hero, x: h.x, z: h.z })
+  // Both at once, out of anything a dash gets out of.
+  } else if (h.buffer?.want === 'heavy' && (loose || done)) {
+    h.buffer = null
+    unleash(run, h, aim, tune)
+  } else if (h.buffer?.want === 'cast' && h.loadout.spell && (loose || done)) {
     const { spell } = h.loadout
     if (act.kind === 'swing') h.combo = { next: act.n + 1, t: COMBO_WINDOW }
     h.action = { kind: 'cast', spell: spell.id, level: spell.level, at: whereTo(run, h, spell, h.buffer.to, tune), t: 0 }
     h.buffer = null
-  // A press comes before a hold, so that pressing fast never gathers by accident.
   } else if (h.buffer?.want === 'attack' && (ready || act.kind === 'shoot')) {
     const n = (act.kind === 'swing' ? act.n + 1 : h.combo.t > 0 ? h.combo.next : 0) % swings.length
     h.action = { kind: 'swing', n, t: 0, hit: [] }
     h.buffer = null
     h.facing = Math.atan2(aim.x, aim.z)
     emit(run, { type: 'swing', hero, x: h.x, z: h.z, weapon: h.loadout.weapon, n, facing: h.facing })
-  } else if (chains && input.hold) {
-    h.combo = { next: act.n + 1, t: COMBO_WINDOW }
-    h.action = { kind: 'charge', t: 0 }
-    emit(run, { type: 'charge', hero, x: h.x, z: h.z })
-  } else if (act.kind === 'charge' && !input.hold) {
-    // Too short to be meant. The chain goes on where it was.
-    if (act.t < GATHER.least) letDrop(run, h)
-    else letGo(run, h, act.t, aim)
   } else if (input.shoot && (act.kind === 'free' || (act.kind === 'shoot' && act.t >= 1))) raise(run, h, h.loadout.gun, aim)
   else if (act.kind === 'shoot' && act.t >= 1) h.action = { kind: 'free' }
 
@@ -239,14 +232,6 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       if (!leap || cut.t > active[0]) glide(h, want, pace * drift)
       break
     }
-    case 'charge': {
-      const before = h.action.t
-      h.action.t += STEP
-      if (before < GATHER.full && h.action.t >= GATHER.full) emit(run, { type: 'charged', hero, x: h.x, z: h.z })
-      h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 14)
-      glide(h, want, pace * GATHER.pace)
-      break
-    }
     case 'signature':
       signature(run, h, h.action, aim, tune)
       break
@@ -262,7 +247,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     }
     case 'cast':
       glide(h, want, pace * CAST_PACE)
-      casting(run, h, h.action)
+      casting(run, h, h.action, tune)
       break
     case 'hurt':
       h.action.t += STEP
@@ -350,10 +335,7 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
       hurtFoe(run, f, toward(h, on) ?? { x: 0, z: 1 }, spec.damage * tip * tune.damage, tune.knockback * spec.push, tune.hitstop * spec.stop * tip, spec.blow, tune, h.strength.weapon, hero, on)
     }
     // One short beat for the whole swing, as the blade first bites. However many it goes on to hit or kill, the hero is never held again.
-    if (missed && s.hit.length) {
-      hold(h, tune.hitstop)
-      earn(run, h, spec.fills, tune)
-    }
+    if (missed && s.hit.length) hold(h, tune.hitstop)
   }
   if (s.t >= 1) {
     h.combo = { next: s.n + 1, t: COMBO_WINDOW }

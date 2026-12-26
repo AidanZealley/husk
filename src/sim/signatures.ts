@@ -1,14 +1,14 @@
-import { earn } from './fill.ts'
+import { pay } from './dust.ts'
 import { canHit, isBoss, specOf, type Struck, struckAt } from './foes.ts'
 import { hold, hurtFoe } from './harm.ts'
 import { dist, turn, type Vec } from './math.ts'
 import { emit, type Foe, type Hero, type HeroAction, type Part, type Run, type SignatureStrike, STEP, type Strike } from './run.ts'
 import { glide, sees, stops, toward } from './space.ts'
 import type { Tune } from './tune.ts'
-import { between, type Drag, type Front, powerAt, type Signature, SIGNATURE_FILLS, signatureOf, type Through } from './weapons.ts'
+import { type Drag, type Front, type Signature, signatureOf, type Through } from './weapons.ts'
 
 /**
- * What a held blow does when it is let go. `signature` moves the hero through one, and adds to `run.strikes` what goes on without
+ * What a heavy attack does, from the press. `signature` moves the hero through one, and adds to `run.strikes` what goes on without
  * them. The numbers are in `weapons.ts`.
  */
 
@@ -20,16 +20,24 @@ const seenFrom = (o: Vec, facing: number, p: Vec) => {
   return { along: x * s + z * c, across: x * c - z * s }
 }
 
-export function letGo(run: Run, h: Hero, gathered: number, aim: Vec) {
+/** Begins the one in hand, and pays for it. Nothing can break it off before it lands, so what is paid for always happens. */
+export function unleash(run: Run, h: Hero, aim: Vec, tune: Tune) {
   const { signature } = h.loadout
+  pay(h, signatureOf(signature).costs, tune)
   h.facing = Math.atan2(aim.x, aim.z)
-  h.action = { kind: 'signature', signature, power: powerAt(gathered), t: 0 }
+  h.action = { kind: 'signature', signature, t: 0 }
   h.combo = { next: 0, t: 0 }
-  emit(run, { type: 'signature', hero: run.heroes.indexOf(h), x: h.x, z: h.z, signature, power: h.action.power, facing: h.facing })
+  emit(run, { type: 'signature', hero: run.heroes.indexOf(h), x: h.x, z: h.z, signature, facing: h.facing })
 }
 
 /** Whether a hero is on the run of a Clean Line. Only walls and a boss stand in its way, and they slide off round both. */
 export const isRunning = ({ action }: Hero) => action.kind === 'signature' && onTheRun(signatureOf(action.signature), action.t)
+/** Whether what they do is certain to land, because nothing can hurt them until it has. */
+export function isSure({ action }: Hero) {
+  if (action.kind !== 'signature') return false
+  const s = signatureOf(action.signature)
+  return action.t < s.at + (s.kind === 'through' ? s.runs : 0)
+}
 const onTheRun = (s: Signature, t: number) => s.kind === 'through' && t > s.at && t <= s.at + s.runs
 
 /** One step of the signature in hand. */
@@ -56,7 +64,7 @@ export function signature(run: Run, h: Hero, a: Doing, aim: Vec, tune: Tune) {
 
 function through(run: Run, h: Hero, a: Doing, spec: Through, comes: (t: number) => boolean) {
   if (comes(spec.at)) leave(run, h, a, { kind: 'cuts' })
-  const speed = between(spec.far, a.power) / spec.runs
+  const speed = spec.far / spec.runs
   if (onTheRun(spec, a.t)) Object.assign(h, { vx: Math.sin(h.facing) * speed, vz: Math.cos(h.facing) * speed })
   // They stop dead, rather than slide.
   if (comes(spec.at + spec.runs)) {
@@ -69,8 +77,7 @@ function through(run: Run, h: Hero, a: Doing, spec: Through, comes: (t: number) 
 const DRAG = 6
 
 function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boolean, tune: Tune) {
-  const far = between(spec.far, a.power)
-  const wide = between(spec.wide, a.power)
+  const { far, wide } = spec
   const heap = ahead(h, h.facing, spec.heap)
   if (comes(spec.pulls)) {
     tell(run, run.heroes.indexOf(h), a, 'pull', h, h.facing, far)
@@ -85,11 +92,8 @@ function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boo
     tell(run, run.heroes.indexOf(h), a, 'rip', h, h.facing, wide)
     parry(run, (p) => dist(p, h) < wide)
     const there = around(run, h, wide)
-    for (const { f, on } of there) land(run, h, f, toward(h, on) ?? { x: 0, z: 1 }, blowOf(spec, a.power, tune), tune, true, on)
-    if (there.length) {
-      earn(run, h, SIGNATURE_FILLS, tune)
-      hold(h, tune.hitstop * 1.6)
-    }
+    for (const { f, on } of there) land(run, h, f, toward(h, on) ?? { x: 0, z: 1 }, blowOf(spec, tune), tune, true, on)
+    if (there.length) hold(h, tune.hitstop * 1.6)
   }
 }
 
@@ -98,8 +102,8 @@ export const around = (run: Run, at: Vec, far: number) => run.foes.flatMap((f) =
 
 // ------------------------------------------------------------------ what outlives the hand
 
-const leave = (run: Run, h: Hero, { signature, power }: Doing, more: { kind: 'cuts' } | { kind: 'front'; gone: number }) =>
-  run.strikes.push({ signature, power, by: run.heroes.indexOf(h), x: h.x, z: h.z, facing: h.facing, t: 0, hit: [], ...more })
+const leave = (run: Run, h: Hero, { signature }: Doing, more: { kind: 'cuts' } | { kind: 'front'; gone: number }) =>
+  run.strikes.push({ signature, by: run.heroes.indexOf(h), x: h.x, z: h.z, facing: h.facing, t: 0, hit: [], ...more })
 
 /** Moves one on by a step, and says whether there is any more to come. */
 export function moveSignature(run: Run, s: Strike & SignatureStrike, tune: Tune) {
@@ -129,17 +133,14 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
   }
   if (left > 0) return true
   const there = run.foes.filter((f) => s.hit.includes(f.id) && canHit(f))
-  if (there.length) {
-    earn(run, h, SIGNATURE_FILLS, tune)
-    tell(run, s.by, s, 'open', s, s.facing, spec.wide, there.length)
-  }
+  if (there.length) tell(run, s.by, s, 'open', s, s.facing, spec.wide, there.length)
   // To both sides of the way they went, so that it comes apart along the line.
   for (const f of there) {
     const side = seenFrom(s, s.facing, f).across < 0 ? -1 : 1
     const [x, z] = [Math.sin(s.facing), Math.cos(s.facing)]
     // Along the whole line, because where they are cut is where it went through.
     const on = struckAt(f, (p, size) => Math.abs(seenFrom(s, s.facing, p).across) < spec.wide + size)
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: x * 0.5 + z * side, z: z * 0.5 - x * side })!, blowOf(spec, s.power, tune), tune, true, on ?? undefined)
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: x * 0.5 + z * side, z: z * 0.5 - x * side })!, blowOf(spec, tune), tune, true, on ?? undefined)
   }
   return false
 }
@@ -147,9 +148,9 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
 /** How far behind its edge a front still hurts. */
 const DEEP = 1.2
 /** How far to each side a front reaches once it has gone so far. */
-export const widthAt = ({ wide, far }: Front, gone: number) => wide[0] + (wide[1] - wide[0]) * Math.min(1, gone / far[1])
+export const widthAt = ({ wide, far }: Front, gone: number) => wide[0] + (wide[1] - wide[0]) * Math.min(1, gone / far)
 /** How far a front has gone when each of its teeth comes up. The first is right under the blade. */
-export const toothAt = ({ far, teeth = 0 }: Front, n: number) => 1.5 + ((far[1] - 1.5) * n) / (teeth - 1)
+export const toothAt = ({ far, teeth = 0 }: Front, n: number) => 1.5 + ((far - 1.5) * n) / (teeth - 1)
 
 function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Front, tune: Tune) {
   const h = run.heroes[s.by]
@@ -164,24 +165,23 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Front, t
     if (s.hit.includes(f.id) || !canHit(f)) continue
     const at = struckAt(f, reached)
     if (!at || !sees(run.area, s, at)) continue
-    if (!s.hit.length) earn(run, h, SIGNATURE_FILLS, tune)
     s.hit.push(f.id)
     // Onward and a little apart, or straight off for whoever is beside them.
     const out = toward(s, f) ?? { x: 0, z: 1 }
     const on = before ? 1 : 0.4
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, s.power, tune), tune, true, at)
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, tune), tune, true, at)
   }
   parry(run, (p) => reached(p, 0))
   for (let n = 0; n < (spec.teeth ?? 0); n++) {
     const at = toothAt(spec, n)
     if (before < at && s.gone >= at) tell(run, s.by, s, 'tooth', ahead(s, s.facing, at), s.facing, wide, n)
   }
-  return s.gone < between(spec.far, s.power) && !stops(run.area, ahead(s, s.facing, s.gone))
+  return s.gone < spec.far && !stops(run.area, ahead(s, s.facing, s.gone))
 }
 
 // ------------------------------------------------------------------ what they share
 
-const blowOf = ({ damage, push, stop }: Signature, power: number, tune: Tune) => ({ damage: between(damage, power) * tune.damage, push: between(push, power) * tune.knockback, stop: stop * tune.hitstop })
+const blowOf = ({ damage, push, stop }: Signature, tune: Tune) => ({ damage: damage * tune.damage, push: push * tune.knockback, stop: stop * tune.hitstop })
 
 /** The one place a signature hurts anyone. Only its main blow `pays` in ammo. */
 function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, pays = false, on?: Struck) {
@@ -189,8 +189,8 @@ function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { dam
   hurtFoe(run, f, dir, damage, push, stop, 'signature', tune, h.strength.weapon, run.heroes.indexOf(h), on)
 }
 
-const tell = (run: Run, hero: number, { signature, power }: { signature: SignatureStrike['signature']; power: number }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>
-  emit(run, { type: 'part', hero, x, z, signature, part, n, power, size, facing })
+const tell = (run: Run, hero: number, { signature }: { signature: SignatureStrike['signature'] }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>
+  emit(run, { type: 'part', hero, x, z, signature, part, n, size, facing })
 
 /** Cuts whatever enemies have thrown out of the air. */
 function parry(run: Run, there: (p: Vec) => boolean) {

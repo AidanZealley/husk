@@ -98,8 +98,7 @@ const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000),
 const heroAction = kinds<HeroAction>({
   free: shape({}),
   swing: shape({ n: int(0, 20), t: time, hit: list(whole, 500) }),
-  charge: shape({ t: time }),
-  signature: shape({ signature: key(SIGNATURES), power: share, t: time }),
+  signature: shape({ signature: key(SIGNATURES), t: time }),
   shoot: shape({ gun: key(GUNS), t: time, live: flag }),
   cast: shape({ ...spell, at: vec, t: time }),
   dash: shape({ t: time, dir: vec }),
@@ -109,9 +108,9 @@ const heroAction = kinds<HeroAction>({
 })
 /** A place, or a way. */
 const aimed: Read<Aimed> = (v) => (typeof v === 'object' && v !== null && 'at' in v ? shape({ at: vec })(v) : shape({ way: vec, lean: num(-1, 0.999) })(v))
-const buffer: Read<NonNullable<Hero['buffer']>> = (v) => ((v as { want?: unknown } | null)?.want === 'cast' ? shape({ want: one('cast'), t: time, to: aimed })(v) : shape({ want: one('dash', 'attack'), t: time })(v))
+const buffer: Read<NonNullable<Hero['buffer']>> = (v) => ((v as { want?: unknown } | null)?.want === 'cast' ? shape({ want: one('cast'), t: time, to: aimed })(v) : shape({ want: one('dash', 'attack', 'heavy'), t: time })(v))
 const hero = shape<Hero>({
-  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, fill: amount, loadout, strength, action: heroAction, held: time, gathers: flag, safe: time, dashWait: time,
+  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, dust: amount, loadout, strength, action: heroAction, held: time, gathers: flag, safe: time, dashWait: time,
   buffer: nil(buffer), combo: shape({ next: int(0, 20), t: time }),
 })
 
@@ -141,7 +140,7 @@ const patchy = shape<Patch>({ ...at, id: whole, kind, elite: may(one(true)), fro
 const patch: Read<Patch> = (v) => { const p = patchy(v); if (!blowOf(p).leaves) throw new Error('Expected somebody who leaves something behind'); return p }
 const orb = shape<Orb>({ ...at, id: whole, t: time, rests: may(one(true)) })
 type Lashing = Extract<Strike, { kind: 'lash' }>
-const signed = { signature: key(SIGNATURES), power: share, facing: far, hit: list(whole, 500) }
+const signed = { signature: key(SIGNATURES), facing: far, hit: list(whole, 500) }
 const { level } = spell
 const jump = shape<Jump>({ ...at, id: whole, from: int(-1, 99) })
 const lash = shape({ level, hand: vec, path: list(jump, 100), now: kinds<Lashing['now']>({ out: shape({}), back: shape({ left: int(-1, 99) }) }) })
@@ -174,15 +173,15 @@ const truth = shape<Truth>({
 /** Everything an event may say, and how to read it. */
 const SAYS = {
   ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'bolt', 'blast', 'burst', 'zap', 'burn'),
-  hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), power: share, part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'tooth'),
+  hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'tooth'),
   size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), leg: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
 const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const
 /** What each kind of event always says. Anything else it says is optional. */
 const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
-  swing: ['weapon', 'n', 'facing', 'hero'], sweep: ['weapon', 'n', 'facing', 'hero'], charge: ['hero'], charged: ['hero'], uncharge: ['hero'],
-  signature: ['signature', 'power', 'facing', 'hero'], part: ['signature', 'part', 'n', 'power', 'size', 'facing', 'hero'],
-  ready: ['spell', 'hero'], unready: ['spell', 'hero'], spell: ['spell', 'level', 'facing', 'hero'], zap: ['dx', 'dz', 'n', 'hero'], stun: ['hero'],
+  swing: ['weapon', 'n', 'facing', 'hero'], sweep: ['weapon', 'n', 'facing', 'hero'],
+  signature: ['signature', 'facing', 'hero'], part: ['signature', 'part', 'n', 'size', 'facing', 'hero'],
+  dust: ['size', 'hero'], ready: ['n', 'hero'], unready: ['hero'], spell: ['spell', 'level', 'facing', 'hero'], zap: ['dx', 'dz', 'n', 'hero'], stun: ['hero'],
   slam: ['size', 'hero'], blast: ['size', 'hero'], shot: ['gun', 'facing', 'hero'],
   hit: struck, kill: [...struck, 'held'], block: struck, break: struck, ward: struck, resist: struck,
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],
@@ -204,7 +203,7 @@ const kept = shape<Kept>({ at: vec, clear: list(nth, 200), orbs: list(shape({ ..
 const spot = { path: list(name, 40), kept: nil(kept) }
 /** Only its shape. Whether there is such a place takes drawing it, and then `isDive` can tell. */
 const dive = shape<Dive>({
-  id: one(...DIVES), region: key(REGIONS), seed, grade: one(...GRADES), hp: amount, ammo: amount, fill: may(amount), time, kills: nth,
+  id: one(...DIVES), region: key(REGIONS), seed, grade: one(...GRADES), hp: amount, ammo: amount, dust: may(amount), time, kills: nth,
   where: kinds<Where>({ delve: shape(spot), dungeon: shape({ ...spot, above: shape<Spot>(spot) }) }),
 })
 /** Within what the sliders allow, doubled for two. */
@@ -212,7 +211,7 @@ const tune = shape<Tune>(Object.fromEntries(Object.values(TUNING).flatMap((g) =>
 
 // ------------------------------------------------------------------ the whole
 
-const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, hold: may(flag), shoot: flag, cast: may(aimed), dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
+const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, heavy: may(flag), shoot: flag, cast: may(aimed), dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
 const built = one(...BUILT, 'bare')
 const knight = one(...KNIGHTS, 'bare')
 const kit = shape<Kit>({

@@ -24,16 +24,18 @@ export const TUNING = {
     ammo: [8, 2, 20],
     ammoPerHit: [1, 0, 4],
   },
-  'Spells': {
-    /** What has to be landed before a spell can be cast: a cut is worth 1 or 2 and a slam 2 or 3. */
-    spellCharge: [30, 5, 90],
+  'Dust': {
+    /** What the dead have to release to fill the bar. Someone ordinary holds 1, one of a swarm 0.4, a brute 5 and an elite twice as much as its kind. */
+    dustToFill: [60, 10, 200],
+    /** How many times a boss alone would fill the bar, from its first blow to its last. */
+    dustFromBoss: [4, 0, 12],
   },
   'Enemies': {
     /** Takes effect on the next run. */
     startingWave: [1, 1, 25],
     enemySpeed: [1, 0.4, 2],
     warning: [0.9, 0.5, 2],
-    enemyDamage: [1.3, 0, 4],
+    enemyDamage: [1.5, 0, 4],
     crowd: [1.4, 0.4, 3],
     /** How many may attack one hero at once. */
     attackers: [5, 1, 8],

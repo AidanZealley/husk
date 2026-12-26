@@ -4,7 +4,7 @@ import { waveOf } from '../../../sim/shocks.ts'
 import type { AttackId, AttacksOf, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
 import { BEAT, MARCH } from '../../../sim/casting.ts'
 import { cinderAt, gyreAt, type SpellId } from '../../../sim/spells.ts'
-import { type GunId, type Loadout, type SignatureId, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
+import { type GunId, type Loadout, type SignatureId, signatureOf, type WeaponId, WEAPONS } from '../../../sim/weapons.ts'
 import type { Fighter, Floor, Mix, Note, Said } from '../style'
 
 /**
@@ -15,7 +15,7 @@ import type { Fighter, Floor, Mix, Note, Said } from '../style'
  */
 
 /** `force` is how hard it strikes whatever it strikes: harder is louder and lower. A mortar has no edge, because it strikes with its blast. */
-type Arm = { force: number; /** How high it hums while a blow is gathered, beside the everyday sword. */ hum?: number; edge?: Mix; weight?: Mix } & ({ /** The rush of a swing. All that a miss is. `back` and `leap` are for a weapon whose cut on the way back, or whose leap, has its own. */ air: Mix; back?: Mix; leap?: Mix } | { shot: Mix })
+type Arm = { force: number; edge?: Mix; weight?: Mix } & ({ /** The rush of a swing. All that a miss is. `back` and `leap` are for a weapon whose cut on the way back, or whose leap, has its own. */ air: Mix; back?: Mix; leap?: Mix } | { shot: Mix })
 
 /** What the hero attacks with. */
 export const ARMS: Record<WeaponId | GunId, Arm> = {
@@ -30,7 +30,6 @@ export const ARMS: Record<WeaponId | GunId, Arm> = {
   heavy: {
     force: 1.6,
     // A fourth below, which goes with the drone as well as the sword's own note does.
-    hum: 0.75,
     air: { gain: 0.5, rank: 1, lane: 'air' },
     edge: { gain: 0.6, rank: 3, dip: 0.8 },
     weight: { gain: 0.55, rank: 3, dip: 0.8 },
@@ -151,8 +150,7 @@ const DEATHS: Partial<Record<FoeKind, Note[]>> = {
 }
 
 /**
- * What each weapon does when a blow is gathered and let go. `go` begins on the note of the hum and leads up to it, and the rest come when
- * they are seen. They are the biggest moments of a fight, so what matters most in each pushes everything else aside.
+ * What each heavy attack sounds like. `go` starts with the press and leads up to the blow, and the rest come when they are seen. They are the biggest moments of a fight, so what matters most in each pushes everything else aside.
  */
 export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, Mix>>> = {
   /** Clean Line: a rush, a held breath, and then every cut at once. */
@@ -192,6 +190,8 @@ export const SPELLS: Record<SpellId, Record<string, Mix>> = {
 }
 /** How high the notes of a spell that is ready are: bright for lightning and low for the whirl. */
 const READY: Record<SpellId, number> = { lash: 1, gyre: 0.749, cinder: 0.891 }
+/** One more heavy attack: a note higher for each there is enough for, up the drone's own E, G, B and E. */
+const ENOUGH = [1, 1.189, 1.498, 2]
 /** The notes lightning climbs by, from the drone's own: E, G, A, B, D and on. */
 const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
 
@@ -291,12 +291,10 @@ const OTHERS: Record<string, Mix> = {
   snap: { gain: 0.25, rank: 1 },
   omen: { gain: 1.1, rank: 3, lane: 'warning' },
   step: { gain: 0.3, rank: 0 },
-  /** A blow is gathered, is ready, is held ready, and is given up. */
-  charge: { gain: 0.42, rank: 2, held: true, tuned: true },
-  charged: { gain: 0.55, rank: 3, dip: 0.5, lane: 'warning', tuned: true },
-  hum: { gain: 0.14, rank: 3, held: true, loop: true, tuned: true },
-  uncharge: { gain: 0.24, rank: 1, held: true, tuned: true },
-  /** Their blows have charged a spell, which has to be heard through a crowd. Asked for too early, it only sighs. */
+  /** Dust comes in, and there is enough of it for one more heavy attack. A whole group can fall at once, so both rest. */
+  dust: { gain: 0.1, rank: 0, rests: 0.35 },
+  enough: { gain: 0.22, rank: 2, tuned: true, rests: 0.5 },
+  /** There is enough for a spell, which has to be heard through a crowd. Asked for too early, it only sighs. */
   ready: { gain: 0.5, rank: 3, dip: 0.4, lane: 'warning', tuned: true },
   unready: { gain: 0.16, rank: 1 },
   /** Whatever bursts, heating up before it is lit and cooling down again. Never as loud as its fuse. */
@@ -371,7 +369,7 @@ export const MIXES: Record<string, Mix> = {
   ...OTHERS,
   ...SCREENS,
   ...Object.fromEntries(Object.entries(FINDS).flatMap(([of, { falls, take }]) => [[`falls-${of}`, falls], [`take-${of}`, take]])),
-  ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, hum: __, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
+  ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
   ...Object.fromEntries(Object.entries(SIGNATURES).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(SPELLS).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([of, layers]) => Object.entries(layers).map(([layer, mix]) => [`${layer === 'end' ? 'kill' : 'hit'}-${of}`, mix]))),
@@ -391,9 +389,9 @@ const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (atta
 
 /** How loud whoever is caught by one of these is, beside anyone struck by hand. Each has a sound of its own already. */
 const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, zap: 0.4, burn: 0.2 }
-/** How loud a signature is for how long it was gathered. */
-const strong = (power: number) => 0.6 + 0.4 * power
-/** The voice of a hero's blade, which can only gather, hum, fall silent or swing. */
+/** Seconds that dust takes to reach whoever gets it, as `render/dust.ts` draws it. */
+export const ARRIVES = 0.42
+/** The voice of a hero's blade, which does one thing at a time. */
 const bladeOf = ({ hero = 0 }: { hero?: number }) => `blade ${hero}`
 /** The voice of one enemy, if it says which it is. */
 const bodyOf = ({ id }: { id?: number }) => (id === undefined ? undefined : `foe ${id}`)
@@ -408,19 +406,18 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       // Loudest at the instant it starts to hurt. Without layers of their own the return cut is a little higher, and the blow that ends in the floor lower.
       return [{ id: `${e.weapon}-${own}`, crest: time * active[0], pitch: own !== 'air' ? 1 : ground ? 0.85 : 1 + (e.n % 2) * 0.08, voice: bladeOf(e) }]
     }
-    case 'charge':
-    case 'uncharge': return [{ id: e.type, pitch: ARMS[loadout.weapon].hum, voice: bladeOf(e) }]
-    case 'charged': return [{ id: 'charged', pitch: ARMS[loadout.weapon].hum }, { id: 'hum', pitch: ARMS[loadout.weapon].hum, voice: bladeOf(e) }]
-    // The hum falls into it.
-    case 'signature': return [{ id: `${e.signature}-go`, loud: strong(e.power), voice: bladeOf(e) }]
+    // Loudest as the first of it lands, however long that takes.
+    case 'signature': { const s = signatureOf(e.signature); return [{ id: `${e.signature}-go`, crest: s.kind === 'drag' ? s.pulls : s.at, voice: bladeOf(e) }] }
     // More cuts are a bigger sound, and each tooth is bigger than the one before.
-    case 'part': return [{ id: `${e.signature}-${e.part}`, loud: strong(e.power) * (e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : 1), pitch: e.part === 'tooth' ? 1.2 - 0.06 * e.n : 1 }]
+    case 'part': return [{ id: `${e.signature}-${e.part}`, loud: e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : 1, pitch: e.part === 'tooth' ? 1.2 - 0.06 * e.n : 1 }]
     case 'down':
     case 'dead':
     case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]
     // The rush of the swing is loudest here already.
     case 'sweep': return []
-    case 'ready': return [{ id: 'ready', pitch: READY[e.spell] }]
+    // As it is seen to arrive.
+    case 'dust': return [{ id: 'dust', crest: ARRIVES, loud: Math.min(1.6, 0.7 + e.size * 0.15) }]
+    case 'ready': return [e.spell ? { id: 'ready', crest: ARRIVES, pitch: READY[e.spell] } : { id: 'enough', crest: ARRIVES, pitch: ENOUGH[Math.min(e.n, ENOUGH.length) - 1] }]
     case 'unready': return [{ id: 'unready' }]
     case 'spell': {
       if (e.spell === 'lash') return [{ id: 'lash-go' }]

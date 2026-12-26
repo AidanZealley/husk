@@ -27,7 +27,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
-[hidden], .diving .place, .camping :is(#hp, #ammo, #charge), body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
+[hidden], .diving .place, .camping :is(#hp, #ammo, #dust, #heavy, #cast), body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
 .ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
@@ -119,16 +119,22 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
 #ammo i { width: 12px; height: 16px; background: #0b0814c0 }
 #ammo i.full { background: var(--gold); box-shadow: inset 0 -5px #0004 }
-/* How far a spell is charged. It is also its button for a finger, and then it is large and under the right thumb. */
-#charge { display: flex; align-items: center; position: relative; width: 206px; height: 18px; margin-top: 14px; padding: 0; background: #0b0814d0; box-shadow: 0 0 0 4px #0b0814; pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
-#charge i { position: absolute; inset: 0 auto 0 0; width: var(--full); background: var(--hue); opacity: .55; box-shadow: inset 0 -5px #0004 }
-#charge kbd { position: absolute; left: calc(100% + 14px); margin: 0; color: var(--dim) }
-#charge.ready i { opacity: 1; box-shadow: inset 0 -5px #0003, 0 0 18px var(--hue) }
-#charge.ready kbd { color: var(--ink) }
+/* Dust, which pays for heavy attacks and spells. It fills as the dust is seen to arrive, and there is a notch at what each heavy attack costs. The colour is `DUST` in render/dust.ts. */
+#dust { position: relative; width: 206px; height: 18px; margin-top: 14px; background: #0b0814d0; box-shadow: 0 0 0 4px #0b0814 }
+#dust i { position: absolute; inset: 0 auto 0 0; width: var(--full); background: #f6ecd0; box-shadow: inset 0 -5px #0004; transition: width .25s .2s }
+#dust.spent i { transition: none }
+#dust::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--each) - 4px), #0b0814 calc(var(--each) - 4px) var(--each)) }
+/* What it pays for. They are buttons for a finger, and then they are large and under the right thumb. */
+#heavy, #cast { display: inline-flex; align-items: center; gap: 8px; margin: 12px 14px 0 0; padding: 0; background: none; box-shadow: none; font-size: 22px; line-height: 1; color: var(--dim); text-shadow: 0 3px 0 var(--night); opacity: .7; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+#heavy kbd, #cast kbd { margin: 0 }
+#heavy.ready, #cast.ready { opacity: 1; color: var(--ink) }
+#cast.ready { color: var(--hue) }
 @media (hover: none) {
-  #charge { position: fixed; right: calc(28px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 50%; overflow: hidden }
-  #charge i { inset: auto 0 0 0; width: auto; height: var(--full) }
-  #charge kbd { display: none }
+  #heavy, #cast { position: fixed; justify-content: center; margin: 0; right: calc(28px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 88px; height: 88px; border-radius: 50%; background: #0b0814b0; box-shadow: 0 0 0 4px #0b0814; pointer-events: auto }
+  #cast { bottom: calc(136px + env(safe-area-inset-bottom)) }
+  #heavy.ready { background: #f6ecd0; color: #0b0814; text-shadow: none }
+  #cast.ready { background: var(--hue); color: #0b0814; text-shadow: none }
+  #heavy kbd, #cast kbd { display: none }
 }
 #wave, #left { position: fixed; top: 20px; left: 24px; font-size: 32px; text-shadow: 0 3px 0 var(--night) }
 #left { top: 56px; font-size: 22px; color: var(--dim) }

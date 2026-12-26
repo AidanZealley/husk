@@ -28,6 +28,7 @@
     "tour": "flock /tmp/husk-browser.lock node tools/tour.mjs",
     "sounds": "flock /tmp/husk-browser.lock node tools/sounds.mjs",
     "motion": "flock /tmp/husk-browser.lock node tools/motion.mjs",
+    "worth": "node tools/worth.mjs",
     "tape": "node tools/tape.mjs",
     "gear": "flock /tmp/husk-browser.lock node tools/gear.mjs",
     "creatures": "flock /tmp/husk-browser.lock node tools/creatures.mjs",

@@ -1,5 +1,6 @@
 import { type Area, type Exit } from './area.ts'
 import type { Grade } from './dungeon.ts'
+import { BEGINS } from './dust.ts'
 import { dist, type Vec } from './math.ts'
 import { contain, HERO_SIZE } from './space.ts'
 import { NO_GEAR, type Strength } from './strength.ts'
@@ -19,8 +20,8 @@ export type Input = {
   aim: Vec
   /** The button went down since the last step, which is one cut. */
   attack: boolean
-  /** The same button is still down, which gathers. */
-  hold?: boolean
+  /** The heavy attack's button went down since the last step. It goes where `aim` is. */
+  heavy?: boolean
   /** The gun's button is down, and it goes on firing. */
   shoot: boolean
   /** The spell's button went down since the last step. One press is one spell, and there is nothing to hold. */
@@ -39,10 +40,8 @@ export type Input = {
 export type HeroAction =
   | { kind: 'free' }
   | { kind: 'swing'; n: number; t: number; hit: number[] }
-  /** Holding back for a signature, for `t` seconds so far. It can be held at full for as long as they like. */
-  | { kind: 'charge'; t: number }
-  /** The signature of what is in hand, `t` seconds after it was let go, as strong as it was gathered: `power` runs from 0 to 1. */
-  | { kind: 'signature'; signature: SignatureId; power: number; t: number }
+  /** The heavy attack of what is in hand, `t` seconds after the press. It is paid for already. */
+  | { kind: 'signature'; signature: SignatureId; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
   | { kind: 'shoot'; gun: GunId; t: number; live: boolean }
   /** Casting a spell at a spot, `t` seconds after the press. It is paid for as it leaves the hand. */
@@ -60,8 +59,8 @@ export type Hero = Vec & {
   facing: number
   hp: number
   ammo: number
-  /** The charge for a spell, up to `spellCharge` in `tune.ts`. See `fill.ts`. */
-  fill: number
+  /** What pays for heavy attacks and spells, up to `dustToFill` in `tune.ts`. See `dust.ts`. */
+  dust: number
   loadout: Loadout
   strength: Strength
   action: HeroAction
@@ -73,7 +72,7 @@ export type Hero = Vec & {
   safe: number
   dashWait: number
   /** The latest press, held briefly so an early press still counts. */
-  buffer: { want: 'dash' | 'attack'; t: number } | { want: 'cast'; t: number; to: Aimed } | null
+  buffer: { want: 'dash' | 'attack' | 'heavy'; t: number } | { want: 'cast'; t: number; to: Aimed } | null
   /** Which blow of the chain comes next, while the chain is still alive. */
   combo: { next: number; t: number }
 }
@@ -143,7 +142,7 @@ export type Orb = Vec & { id: number; t: number; /** Lying about since the start
 /** What lives on after the hand that did it, whatever becomes of the hero. `t` is how old it is. */
 export type Strike = Vec & { by: number; t: number } & (SignatureStrike | SpellStrike)
 /** The part of a signature that does. `hit` is whom it has reached. */
-export type SignatureStrike = { signature: SignatureId; power: number; facing: number; hit: number[] } & (
+export type SignatureStrike = { signature: SignatureId; facing: number; hit: number[] } & (
   /** The cuts left by running through people. They follow the hero, whose last place is `x`, `z`, until the run is over, and open together later. */
   | { kind: 'cuts' }
   /** Something going out along the floor from `x`, `z`, `gone` metres so far. */
@@ -201,7 +200,7 @@ export type GroupState =
 /** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, a gun bolt, an explosion, a bloat bursting, lightning, or a floor on fire. */
 export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
 
-/** The moments of a signature after it is let go. */
+/** The moments of a signature. */
 export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
@@ -212,17 +211,19 @@ export type RunEvent = Vec &
   (
     /** The press, then the moment the weapon comes through. */
     | ({ type: 'swing' | 'sweep'; weapon: WeaponId; n: number; facing: number } & Who)
-    /** They begin to gather, and have gathered all there is. Every `charge` ends in exactly one of `uncharge`, `signature`, `down` or `dead`. */
-    | ({ type: 'charge' | 'charged' | 'uncharge' } & Who)
-    /** It is let go. */
-    | ({ type: 'signature'; signature: SignatureId; power: number; facing: number } & Who)
+    /** The press for a heavy attack. */
+    | ({ type: 'signature'; signature: SignatureId; facing: number } & Who)
     /**
      * What comes of it. Clean Line: the run ends (`stop`) and `n` cuts `open`. Undertow: `pull`, then `rip`. Oathwings: `fly`.
      * Upheaval: `land`, then each `tooth`, where `n` counts from 0. `size` is how far to each side it reaches, in metres.
      */
-    | ({ type: 'part'; signature: SignatureId; part: Part; n: number; power: number; size: number; facing: number } & Who)
-    /** Their blows have charged a spell, and one is asked for before they have. */
-    | ({ type: 'ready' | 'unready'; spell: SpellId } & Who)
+    | ({ type: 'part'; signature: SignatureId; part: Part; n: number; size: number; facing: number } & Who)
+    /** An enemy lets go of so much dust, which flies to a hero from where it stood. */
+    | ({ type: 'dust'; size: number } & Who)
+    /** Their dust has come to be enough for `n` heavy attacks, and for their spell if it says which. */
+    | ({ type: 'ready'; n: number; spell?: SpellId } & Who)
+    /** Something was asked for that they have too little dust for. */
+    | ({ type: 'unready' } & Who)
     /** A spell leaves the hand. */
     | ({ type: 'spell'; spell: SpellId; level: SpellLevel; facing: number } & Who)
     /** Lightning reaches its `n`th here, from as far off as `dx`, `dz` says. */
@@ -301,11 +302,11 @@ export type Run = {
 export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 const newHero = (at: Vec, tune: Tune, loadout: Loadout): Hero => ({
-  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, fill: 0, loadout, strength: NO_GEAR,
+  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, dust: tune.dustToFill * BEGINS, loadout, strength: NO_GEAR,
   action: { kind: 'free' }, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
 })
 /** Adds a hero beside the first. Only before the first step, because every machine has to agree on who is there. */
-export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'fill' | 'gathers'>> = {}) {
+export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'dust' | 'gathers'>> = {}) {
   const at = { x: run.heroes[0].x - 1.2, z: run.heroes[0].z + 1.2 }
   contain(at, HERO_SIZE, run.area)
   run.heroes.push({ ...newHero(at, tune, loadout), ...more })
@@ -316,8 +317,8 @@ export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick
 export function carry(run: Run, { lives, heroes }: Run) {
   run.lives = lives
   run.heroes.forEach((h, i) => {
-    const { hp, ammo, fill, action } = heroes[i]
-    Object.assign(h, { hp, ammo, fill }, action.kind === 'dead' && { action: { ...action } })
+    const { hp, ammo, dust, action } = heroes[i]
+    Object.assign(h, { hp, ammo, dust }, action.kind === 'dead' && { action: { ...action } })
   })
   return run
 }

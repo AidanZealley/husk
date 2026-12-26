@@ -17,7 +17,7 @@ import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
-import { isFull } from '../src/sim/fill.ts'
+import { canPay, WHOLE } from '../src/sim/dust.ts'
 import { ATTACKS, ATTACKS_OF, healthOf, isBoss, partsOf } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { deal, linesOf, PARTS } from '../src/sim/lineups.ts'
@@ -283,7 +283,9 @@ function mash(run) {
   const f = boss && partsOf(boss).filter((p) => p.worth).sort((a, b) => dist(a, h) - a.r - dist(b, h) + b.r)[0]
   const input = still(f ?? h)
   if (!f) return { ...input, move: steer(h, run.area.groups[run.groups.findIndex(({ kind }) => kind !== 'clear')]?.at ?? h, run.area, 0.4, Infinity) }
-  if (isFull(h, defaultTune()) && dist(f, h) < 5) input.cast = { at: { x: f.x, z: f.z } }
+  // Everything they have, as soon as they have it.
+  if (h.loadout.spell ? canPay(h, WHOLE, defaultTune()) : false) { if (dist(f, h) < 5) input.cast = { at: { x: f.x, z: f.z } } }
+  else if (!h.loadout.spell && SPENDS !== 'none' && dist(f, h) < 4 && canPay(h, signatureOf(h.loadout.signature).costs, defaultTune())) input.heavy = true
   if (dist(f, h) < 2.6 + (run.groups[boss.group].kind === 'awake' ? 0 : -1)) input.attack = true
   else input.move = steer(h, f, run.area, 0.4, Infinity)
   return input

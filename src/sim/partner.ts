@@ -1,5 +1,5 @@
 import { isOpen } from './area.ts'
-import { FAINT, heart, holds, makeDodge, makeLastOut, mark as saved, shotCost, still } from './bot.ts'
+import { FAINT, heavyAt, makeDodge, makeLastOut, mark as saved, shotCost, still } from './bot.ts'
 import { isLit, isWarded, specOf } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random } from './math.ts'
@@ -60,11 +60,10 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     // Brave, but not stupid: nobody is saved if it falls too.
     if (alone && h.hp < FAINT && lastOut(run, h, h, foes, input)) return input
 
-    const holding = holds(run, h, foes)
-    if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(run, h, foes) ?? input.aim, hold: holding })
-
     const to = saved(run, h, tune)
     if (to) return Object.assign(input, { cast: to })
+    const at = heavyAt(run, h, foes, tune)
+    if (at) return Object.assign(input, { aim: at, heavy: true })
 
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE

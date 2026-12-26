@@ -1,6 +1,6 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
 import { best } from './casting.ts'
-import { isFull } from './fill.ts'
+import { canPay, WHOLE } from './dust.ts'
 import { charges, type FoeSpec, isBoss, isGreat, isLit, isWarded, laneTo, middleOf, partsOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
@@ -10,10 +10,10 @@ import { inGap, rolls, waveOf } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
 import { defaultTune, type Tune } from './tune.ts'
-import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
+import { GUNS, signatureOf, WEAPONS } from './weapons.ts'
 
 /** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes, and `spare` leaves the last crowd and the boss behind it alone. `who` is the hero it plays, and `tune` the sliders, if they are not where they start. */
-type Route = { direct?: boolean; dare?: boolean; spare?: boolean; who?: number; tune?: Tune }
+type Route = { direct?: boolean; dare?: boolean; spare?: boolean; who?: number; tune?: Tune; spends?: Spends }
 /** With less health than this it looks for camps and orbs first. */
 const BOLD = 70
 
@@ -56,10 +56,8 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       const back = lane ? 0 : hole && l < (hole + reach) / 2 ? -1 : 1
       const across = lanes.map((way) => laneTo(f, h, way).across).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a))
       const side = back ? 0.5 * back : across < 0 ? -1 : 1
-      // Until they can dash they walk off with what they have gathered, and only a run is worth letting go for.
-      const hold = h.action.kind === 'charge' && signatureOf(h.loadout.signature).kind !== 'through'
       // Between two lines there is less room than a dash covers.
-      return { ...input, hold, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 && lanes.length < 2 }
+      return { ...input, move: { x: (away.x / l) * back + (away.z / l) * side, z: (away.z / l) * back - (away.x / l) * side }, dash: h.dashWait <= 0 && lanes.length < 2 }
     }
     // Out of whatever lies on the floor or is about to, by the nearest way.
     for (const p of patches) {
@@ -89,7 +87,7 @@ const WORTH = 4
 /** Where a bot casts what it has saved up, or null if it is better kept. It keeps it for a boss, somebody great or a crowd. */
 export function mark(run: Run, h: Hero, tune: Tune): Aimed | null {
   const { loadout: { spell }, action } = h
-  if (!spell || !isFull(h, tune) || (action.kind !== 'free' && action.kind !== 'swing')) return null
+  if (!spell || !canPay(h, WHOLE, tune) || (action.kind !== 'free' && action.kind !== 'swing')) return null
   const found = best(run, h, spell, { x: 0, z: 1 }, -1, tune)
   if (!found || asleep(run, found.foe) || !(isBoss(found.foe) || isGreat(found.foe) || found.struck >= WORTH)) return null
   return { way: { x: found.at.x - h.x, z: found.at.z - h.z }, lean: 0.9 }
@@ -149,38 +147,37 @@ const inLine = (h: Hero, f: Foe, foes: Foe[], far: number) => {
     return along > 0 && along < far && Math.abs(ox * z - oz * x) / d < 1.8
   }).length
 }
-/** Whom a signature is best let go at: whoever has the most others in line with them. */
+/** Whom a heavy attack is best let go at: whoever has the most others in line with them. */
 export function heart(run: Run, h: Hero, foes: Foe[]): Foe | null {
-  const far = signatureOf(h.loadout.signature).far[1]
+  const { far } = signatureOf(h.loadout.signature)
   // Neither whoever a choir protects nor what bursts takes any harm from it.
   const near = foes.filter((f) => dist(f, h) < far && !specOf(f).blast && !isWarded(run, f))
   return near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = inLine(h, f, near, far); return best && best.n >= n ? best : { f, n } }, null)?.f ?? null
 }
-/** How many a signature has to be good for before it is worth its price, and how near nobody may be for one that has to be stood still for. */
-const [MANY, ARM] = [4, 4]
-/** How long after it is let go even the slowest has landed, and how near a boss it is sure to. */
-const [LANDS, BESIDE] = [0.65, 4]
-/**
- * Whether to hold on to the button, for a bot that has just cut or is gathering already. It gathers for a crowd, or for someone cuts
- * would not stop, where there is room to, and lets go when it is full. A run also gets it out of the way of a blow, so that goes early.
- */
-export function holds(run: Run, h: Hero, foes: Foe[]) {
+/** How many a heavy attack has to be good for before it is worth its dust, and how near a boss it is sure to land. */
+const [MANY, BESIDE] = [4, 4]
+/** What a bot spends its dust on. With `both` it saves up for a spell while there is somebody great to cast it at. */
+export type Spends = 'both' | 'heavy' | 'spell' | 'none'
+
+/** Whom to let a heavy attack go at now, or null if the dust is better kept. It is for a crowd, for someone great, and for a blow about to land that nothing lighter would stop. */
+export function heavyAt(run: Run, h: Hero, foes: Foe[], tune: Tune): Vec | null {
   const { action, loadout } = h
-  if (action.kind !== 'swing' && action.kind !== 'charge') return false
-  const { kind, far } = signatureOf(loadout.signature)
-  const threat = foes.some((f) => f.action.kind === 'windup' && threatens(f, h, 0.3) && f.action.t > specOf(f).windup * 0.5)
-  if (action.kind === 'charge') return action.t < GATHER.full && !(kind === 'through' && threat && action.t > GATHER.least)
-  const there = foes.filter((f) => dist(f, h) < far[1] && sees(run.area, h, f))
+  const spec = signatureOf(loadout.signature)
+  if ((action.kind !== 'free' && action.kind !== 'swing') || !canPay(h, spec.costs, tune)) return null
+  const there = foes.filter((f) => dist(f, h) < spec.far && sees(run.area, h, f))
+  const boss = there.find(isBoss)
+  if (boss) { const at = markOf(boss, h); return at.d < BESIDE ? at : null }
+  const threat = there.find((f) => f.action.kind === 'windup' && !isLit(f) && !isWarded(run, f) && threatens(f, h, 0.3) && f.action.t > specOf(f).windup * 0.45)
+  if (threat) return threat
   const at = heart(run, h, there)
-  // A boss leaves no time for it except while it is stuck.
-  const boss = foes.find(isBoss)
-  if (boss) return boss.action.kind === 'stuck' && boss.action.time - boss.action.t > GATHER.full + LANDS && dist(boss, h) < BESIDE
-  if (threat || !at || (kind !== 'through' && there.some((f) => dist(f, h) < ARM))) return false
-  return (kind === 'drag' ? there.length : inLine(h, at, there, far[1])) >= MANY || there.some((f) => dist(f, h) < ARM + 2 && (f.elite || specOf(f).guard > 0))
+  if (!at) return null
+  const many = spec.kind === 'drag' ? there.length : inLine(h, at, there, spec.far)
+  const great = there.find((f) => isGreat(f) && !isWarded(run, f) && dist(f, h) < BESIDE)
+  return many >= MANY ? at : great ?? null
 }
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
-export function makeBot(seed: number, skill: number, { direct, dare, spare, who = 0, tune = defaultTune() }: Route = {}) {
+export function makeBot(seed: number, skill: number, { direct, dare, spare, who = 0, tune = defaultTune(), spends = 'both' }: Route = {}) {
   const s = { rng: seed }
   const dodge = makeDodge(s, () => skill)
   const lastOut = makeLastOut(s, () => skill)
@@ -230,11 +227,12 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
       else if (to) input.move = steer(h, to, area, 0.4, Infinity)
       return input
     }
-    if (holds(run, h, live)) return { ...input, aim: heart(run, h, live) ?? near, hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
-    if (h.action.kind === 'charge') return { ...input, aim: heart(run, h, live) ?? near }
     const cost = shotCost(h)
-    const to = mark(run, h, tune)
+    const to = spends === 'both' || spends === 'spell' ? mark(run, h, tune) : null
     if (to) return { ...input, cast: to }
+    const saves = spends === 'both' && h.loadout.spell && live.some((f) => f.elite || isBoss(f))
+    const at = spends !== 'none' && spends !== 'spell' && !saves ? heavyAt(run, h, live, tune) : null
+    if (at) return { ...input, aim: at, heavy: true }
     // One shot into something that bursts is worth most with others around it, and only from out of its reach.
     const bomb = live.find((f) => specOf(f).blast && !isLit(f) && dist(f, h) > specOf(f).reach + 0.8 && sees(area, f, h) && live.some((o) => o !== f && dist(o, f) < specOf(f).reach))
     const target = h.ammo < cost ? null : (bomb ?? caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))

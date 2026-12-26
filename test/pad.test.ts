@@ -7,7 +7,7 @@ import { newRun } from '../src/sim/run.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
 const tune = defaultTune()
-const none = { attack: false, cast: false, dash: false }
+const none = { attack: false, heavy: false, cast: false, dash: false }
 function hold(axes: number[], down: number[] = [], mapping = 'standard') {
   const pad = { connected: true, mapping, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) }
   Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad], configurable: true })
@@ -63,29 +63,30 @@ test('without the right stick, the hero goes for an enemy roughly ahead', () => 
   assert.ok(padInput(pad, run, run.heroes[0], none).aim.x < -5)
 })
 
-test('the attack button cuts once and then is held, on a controller too', () => {
+test('LB turns the trigger over to the spell, and it stays the spell\'s until it is let go', () => {
   const pad = new Pad()
-  const run = newRun(ARENAS.crypt, 1, tune)
-  hold([0, 0, 0, 0], [2])
-  const pressed = pad.poll(0.15).includes('x')
-  const read = (attack: boolean) => { const i = padInput(pad, run, run.heroes[0], { ...none, attack }); return [i.attack, i.hold] }
-  assert.deepEqual([read(pressed), read(false)], [[true, true], [false, true]])
-  hold([0, 0, 0, 0])
-  pad.poll(0.15)
-  assert.deepEqual(read(false), [false, false])
+  const read = (...buttons: number[]) => { hold([0, 0, 0, 0], buttons); const down = pad.poll(0.15); return [pad.casting, down.includes('rt'), pad.shoots(true), pad.shoots(false)] }
+  const [LB, RT] = [4, 7]
+  assert.deepEqual(read(RT), [false, true, true, true], 'alone it shoots')
+  assert.deepEqual(read(RT, LB), [true, false, false, true], 'LB on the way stops the gun, but is no press of the trigger')
+  assert.deepEqual(read(LB), [true, false, false, false])
+  assert.deepEqual(read(LB, RT), [true, true, false, true], 'and now it is one')
+  assert.deepEqual(read(RT), [false, false, false, true], 'letting go of LB first does not go on to shoot')
+  assert.deepEqual(read(), [false, false, false, false])
+  assert.deepEqual(read(RT), [false, true, true, true])
 })
 
 test('for whoever walks by pressing, the press decides what the button is for until it is let go', () => {
   const press = new Press()
   const at = { x: 5, z: 0 }
-  const read = (pressed: boolean, held: boolean, foe: number | null, shift = false) => { const i = press.read({ pressed, held, shift, foe, at }); return [i.attack, i.hold, !!i.goto] }
-  assert.deepEqual(read(true, true, null), [false, false, true], 'the floor is for walking')
-  assert.deepEqual(read(false, true, 1), [false, false, true], 'and an enemy under the cursor on the way changes nothing')
-  assert.deepEqual(read(false, false, 1), [false, false, true], 'they go on to where it was let go')
-  assert.deepEqual(read(true, true, 1), [true, true, false], 'on an enemy it cuts, once')
-  assert.deepEqual(read(false, true, null), [false, true, false], 'and gathers for as long as it is held, wherever the cursor goes')
-  assert.deepEqual(read(false, false, null), [false, false, false])
-  assert.deepEqual(read(true, true, 6), [false, false, true], 'one too far off is walked up to')
-  assert.deepEqual([read(false, true, 2), read(false, true, 2)], [[true, true, false], [false, true, false]], 'and cut once they are there')
-  assert.deepEqual(read(true, false, null, true), [true, false, false], 'Shift strikes at nothing')
+  const read = (pressed: boolean, held: boolean, foe: number | null, shift = false) => { const i = press.read({ pressed, held, shift, foe, at }); return [i.attack, !!i.goto] }
+  assert.deepEqual(read(true, true, null), [false, true], 'the floor is for walking')
+  assert.deepEqual(read(false, true, 1), [false, true], 'and an enemy under the cursor on the way changes nothing')
+  assert.deepEqual(read(false, false, 1), [false, true], 'they go on to where it was let go')
+  assert.deepEqual(read(true, true, 1), [true, false], 'on an enemy it cuts, once')
+  assert.deepEqual(read(false, true, null), [false, false], 'and nothing more for as long as it is held, wherever the cursor goes')
+  assert.deepEqual(read(false, false, null), [false, false])
+  assert.deepEqual(read(true, true, 6), [false, true], 'one too far off is walked up to')
+  assert.deepEqual([read(false, true, 2), read(false, true, 2)], [[true, false], [false, false]], 'and cut once they are there')
+  assert.deepEqual(read(true, false, null, true), [true, false], 'Shift strikes at nothing')
 })

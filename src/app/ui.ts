@@ -11,7 +11,7 @@ import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
-import { isFull } from '../sim/fill'
+import { canPay, WHOLE } from '../sim/dust'
 import { GUNS } from '../sim/weapons'
 import { HUES } from '../render/spells/looks'
 import { type Material, wordFor } from '../profile/economy'
@@ -95,7 +95,7 @@ export class UI {
   private spell() {
     const { spell, spellLevel } = this.settings
     $('#level').closest<HTMLElement>('.row')!.hidden = spell === 'none'
-    if (spell === 'none') return $('#spell').replaceChildren('Landing blows with your sword charges a spell. Once it is full, one press casts it and takes all of it. You keep your gun.')
+    if (spell === 'none') return $('#spell').replaceChildren('A spell is a heavy attack from further off. It takes all the dust you have, so you need a full bar. You keep your gun.')
     const { does, levels } = SPELLS[spell]
     $('#spell').replaceChildren(does, el('ol', {}, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < spellLevel ? 'has' : '' }))))
   }
@@ -277,7 +277,7 @@ export class UI {
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
     const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.fill}|${JSON.stringify(hero.loadout.spell)}|${tune.spellCharge}|${place}|${left}`
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(2)}|${hero.loadout.signature}|${JSON.stringify(hero.loadout.spell)}|${tune.dustToFill}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     const full = `${(saved ?? hp) * 100}%`
@@ -290,14 +290,24 @@ export class UI {
     // Only what the gun can spend is lit, so an empty mortar looks empty.
     const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
-    const { spell } = hero.loadout
-    const charge = $('#charge')
-    charge.hidden = !spell
+    const { spell, signature } = hero.loadout
+    const { costs, name } = SIGNATURES[signature]
+    const bar = $('#dust')
+    const share = Math.min(1, hero.dust / tune.dustToFill)
+    // What is spent goes at once.
+    bar.classList.toggle('spent', share * 100 < Number(bar.getAttribute('aria-valuenow')))
+    bar.style.setProperty('--full', `${share * 100}%`)
+    bar.style.setProperty('--each', `${costs * 100}%`)
+    bar.setAttribute('aria-valuenow', String(Math.floor(share * 100)))
+    const says = (where: string, what: string, paid: boolean) => {
+      $(where).classList.toggle('ready', paid)
+      $(where).setAttribute('aria-label', `${what}, ${paid ? 'ready' : 'not enough dust'}`)
+    }
+    says('#heavy', name, canPay(hero, costs, tune))
+    $('#cast').hidden = !spell
     if (spell) {
-      charge.style.setProperty('--full', `${Math.min(1, hero.fill / tune.spellCharge) * 100}%`)
-      charge.style.setProperty('--hue', HUES[spell.id])
-      charge.classList.toggle('ready', isFull(hero, tune))
-      charge.setAttribute('aria-label', `${SPELLS[spell.id].name}, ${isFull(hero, tune) ? 'ready' : 'charging'}`)
+      $('#cast').style.setProperty('--hue', HUES[spell.id])
+      says('#cast', SPELLS[spell.id].name, canPay(hero, WHOLE, tune))
     }
     $('#lives').hidden = !friend
     if (friend) {
@@ -324,6 +334,10 @@ export class UI {
   }
   hurt() {
     $('#hurt').animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
+  }
+  /** They asked for more than their dust pays for. */
+  lacks() {
+    $('#dust').animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], { duration: 160 })
   }
   update() {
     $('#update').hidden = false

@@ -17,8 +17,6 @@ export type Swing = {
   push: number
   stop: number
   lunge: number
-  /** What it adds to the charge for a spell, if it reaches anybody. */
-  fills: number
   blow: Blow
   /** Leaves the ground, so the lunge carries the hero until it lands. */
   leap?: boolean
@@ -70,9 +68,9 @@ const SWORD: Weapon = {
   name: 'Sword',
   drift: 0.2,
   swings: [
-    { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, reach: 1, damage: 1, push: 1, stop: 1, lunge: 1, fills: 1, blow: 'cut' },
-    { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, reach: 1, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1, fills: 1, blow: 'back' },
-    { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, reach: 1, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5, fills: 2, blow: 'slam', leap: true, ground: { ahead: 1.3, size: 1 } },
+    { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, reach: 1, damage: 1, push: 1, stop: 1, lunge: 1, blow: 'cut' },
+    { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, reach: 1, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1, blow: 'back' },
+    { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, reach: 1, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5, blow: 'slam', leap: true, ground: { ahead: 1.3, size: 1 } },
   ],
 }
 
@@ -85,9 +83,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     drift: 0.12,
     steady: true,
     swings: [
-      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 1.05, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, fills: 2, blow: 'heave' },
-      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 1.05, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, fills: 2, blow: 'heave' },
-      { time: 1, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, fills: 3, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
+      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 1.05, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
+      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 1.05, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
+      { time: 1, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
     ],
   },
   /** Long and rhythmic. Two thrusts, a wide sweep, then a whirl that clears the ring. The point hits hardest. Nobody can carry one until there are spells. */
@@ -95,10 +93,10 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     name: 'Staff',
     drift: 0.3,
     swings: [
-      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.4, stop: 0.9, lunge: 0.7, fills: 1, blow: 'thrust' },
-      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.5, stop: 0.9, lunge: 0.7, fills: 1, blow: 'thrust' },
-      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.6, stop: 1.2, lunge: 0.5, fills: 1, blow: 'cut' },
-      { time: 0.9, active: [0.36, 0.62], chain: 0.84, arc: Math.PI, reach: 1.25, damage: 2.4, tip: 1.5, push: 2.4, stop: 2, lunge: 0.9, fills: 2, blow: 'heave', leap: true },
+      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.4, stop: 0.9, lunge: 0.7, blow: 'thrust' },
+      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.5, stop: 0.9, lunge: 0.7, blow: 'thrust' },
+      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.6, stop: 1.2, lunge: 0.5, blow: 'cut' },
+      { time: 0.9, active: [0.36, 0.62], chain: 0.84, arc: Math.PI, reach: 1.25, damage: 2.4, tip: 1.5, push: 2.4, stop: 2, lunge: 0.9, blow: 'heave', leap: true },
     ],
   },
 }
@@ -116,69 +114,63 @@ export const GUNS: Record<GunId, Gun> = {
   mortar: { name: 'Mortar', gap: 6, fires: 0.22, cost: 4, pace: 0.35, speed: 0, life: 0.5, spread: 0, muzzle: 1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }
 
-/** The parts of the equipment that change how the hero fights: what left click does, held and not, what right click does, and the spell their blows charge, if they know one. */
+/** The parts of the equipment that change how the hero fights: what left click does, what right click does, their heavy attack, and their spell, if they know one. */
 export type Loadout = { weapon: WeaponId; gun: GunId; signature: SignatureId; spell: Spell | null }
 export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }
 
 // ------------------------------------------------------------------ signatures
 
-/** A number for the weakest one that comes to anything, and for a full one. */
-type Range = readonly [weak: number, full: number]
 type Common = {
   name: string
   /** For the player, in one short line. */
   does: string
-  /** Seconds from letting go until the hero is free again, and until it goes off. Up to then the player can still turn it. */
-  time: number
+  /** The share of a full bar of dust it costs. */
+  costs: number
+  /** Seconds from the press until it goes off, until a cut or a dash may follow, and until the hero is free. Until `at` the player can still turn it. */
   at: number
+  chain: number
+  time: number
   /** Multiply the sliders in `tune.ts`, as those of a `Swing` do. */
-  damage: Range
-  push: Range
+  damage: number
+  push: number
   stop: number
   /** How far it goes, in metres. */
-  far: Range
+  far: number
 }
 /** Runs through everyone in the way, and what it cut opens later. */
 export type Through = Common & { kind: 'through'; /** Seconds the run takes. */ runs: number; /** How far to each side it cuts. */ wide: number; /** Seconds from the end of the run until the cuts open. */ opens: number }
 /** One turn drags everyone within `far` into a heap, and the second rips through whoever is within `wide`. */
-export type Drag = Common & { kind: 'drag'; /** When the first turn bites. */ pulls: number; tug: number; /** How far ahead of the hero the heap is. */ heap: number; wide: Range }
+export type Drag = Common & { kind: 'drag'; /** When the first turn bites. */ pulls: number; tug: number; /** How far ahead of the hero the heap is. */ heap: number; wide: number }
 /** Sends something out along the floor that goes through everyone. `wide` is how far to each side it reaches as it sets off and at its end. */
-export type Front = Common & { kind: 'front'; speed: number; wide: Range; /** Whoever is this near as it sets off is struck too, on every side, so that it can be used with someone at their back. */ round: number; /** How many teeth of stone come up on the way, one after another. */ teeth?: number }
+export type Front = Common & { kind: 'front'; speed: number; wide: readonly [number, number]; /** Whoever is this near as it sets off is struck too, on every side, so that it can be used with someone at their back. */ round: number; /** How many teeth of stone come up on the way, one after another. */ teeth?: number }
 export type Signature = Through | Drag | Front
 
 /**
- * What a weapon does when it is held back and let go. The class does not decide which: the catalogue names one for each weapon.
+ * A heavy attack, which players know by that name and the code as a signature. Dust pays for it, and it goes off almost at once. Quick swords have
+ * smaller ones for a quarter of the bar, and heavy swords bigger ones for half. All of a kind are worth about the same, and differ in how they are played.
  * How each moves is in `render/signatures/moves.ts` and how it looks is in `view.ts` beside it.
  */
 export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
 export const SIGNATURES = {
   line: {
-    name: 'Clean Line', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through',
-    time: 0.66, at: 0.1, damage: [2.4, 6], push: [1.4, 2.2], stop: 2.2, far: [2.5, 7], runs: 0.16, wide: 1.3, opens: 0.3,
+    name: 'Clean Line', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
+    at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 6, runs: 0.14, wide: 1.3, opens: 0.22,
   },
   undertow: {
-    name: 'Undertow', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag',
-    time: 1.2, at: 0.66, damage: [2.2, 5.8], push: [1.7, 2.6], stop: 3, far: [3.4, 5.4], pulls: 0.2, tug: 0.25, heap: 1.5, wide: [2.7, 3.4],
+    name: 'Undertow', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4,
+    at: 0.44, chain: 0.64, time: 0.84, damage: 3.8, push: 2.6, stop: 3, far: 4.8, pulls: 0.12, tug: 0.25, heap: 1.5, wide: 3.2,
   },
   wings: {
-    name: 'Oathwings', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front',
-    time: 0.8, at: 0.3, damage: [2.4, 6], push: [1.6, 2.4], stop: 1.2, far: [5.5, 9.5], speed: 17, wide: [1.7, 3.6], round: 2,
+    name: 'Oathwings', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
+    at: 0.14, chain: 0.34, time: 0.54, damage: 4, push: 2.4, stop: 1.2, far: 8, speed: 17, wide: [1.6, 3], round: 2,
   },
   upheaval: {
-    name: 'Upheaval', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front',
-    time: 1.24, at: 0.62, damage: [5, 12], push: [1.2, 2], stop: 2.6, far: [4.5, 8.5], speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
+    name: 'Upheaval', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
+    at: 0.3, chain: 0.66, time: 0.9, damage: 8, push: 2, stop: 2.6, far: 8.5, speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
   },
 } as const satisfies Record<SignatureId, Signature>
 /** The same numbers, for code that does not care which it has. */
 export const signatureOf = (id: SignatureId): Signature => SIGNATURES[id]
-
-/** What one that reaches anybody adds to the charge for a spell. */
-export const SIGNATURE_FILLS = 3
-/** Holding on gathers. Anything shorter than `least` comes to nothing, and from `full` on it gets no stronger. The hero walks at `pace` meanwhile. */
-export const GATHER = { least: 0.18, full: 0.7, pace: 0.35 }
-/** How strong it has got after so many seconds, from 0 to 1. */
-export const powerAt = (t: number) => Math.min(1, Math.max(0, (t - GATHER.least) / (GATHER.full - GATHER.least)))
-export const between = ([weak, full]: Range, power: number) => weak + (full - weak) * power
 
 /** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
 const STEP_IN = 0.08

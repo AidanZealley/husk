@@ -4,11 +4,11 @@ import { peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
-import { type AttackId, type Blow, type BossKind, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
-import { isFull } from '../sim/fill'
+import { type Aimed, type AttackId, type Blow, type BossKind, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
+import { canPay, WHOLE } from '../sim/dust'
 import { inMire } from '../sim/space'
 import type { Tune } from '../sim/tune'
-import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
+import { type GunId, GUNS, type SignatureId, SIGNATURES } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf, type Hand } from './arms'
 import { SHOWN } from './boss'
 import { BossView } from './boss/view'
@@ -21,6 +21,7 @@ import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Fired, Flights } from './flights'
+import { Dust } from './dust'
 import type { Pipeline } from './pipeline'
 import { sceneOf } from './forging'
 import { Framing } from './framing'
@@ -28,8 +29,8 @@ import { mix } from './rig'
 import { lit, newLit } from './temper'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
-import { Reach } from './signatures/reach'
 import { HUES } from './spells/looks'
+import { Mark } from './spells/mark'
 import { Spells } from './spells/view'
 import { threatTo } from './threat'
 import { F, R, U } from './view'
@@ -95,7 +96,8 @@ export class Stage {
   private built
   /** One for each hero, in the run's order. */
   private players: Player[]
-  private reach = new Reach()
+  private mark = new Mark()
+  private dust = new Dust()
   private crowd: Crowd
   private boss: BossView
   private framing = new Framing()
@@ -175,10 +177,9 @@ export class Stage {
       m.renderOrder = 1
       return m
     }
-    this.scene.add(this.reach.mesh)
     this.players = Array.from({ length: heroes }, (_, i) => {
       const group = new THREE.Group()
-      // Outside it, once their blows have charged a spell, three arcs of its colour that go round. They open from the middle as it fills up.
+      // Outside it, once there is dust enough for a spell, three arcs of its colour that go round. They open from the middle as it fills up.
       const mark = under(1.16, `uniform vec3 c,s; uniform float q; void main(){
         float r=length(vP.xz), t=atan(vP.x,vP.z), a=abs(t); float tip=smoothstep(.5,.0,a)*.16;
         if(r>.6&&r<.67+tip){ gl_FragColor=vec4(c*2.,.9); return; }
@@ -200,7 +201,7 @@ export class Stage {
     this.bench = new Bench(this.scene, this.players[me].view)
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
-    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.spells.group)
+    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene, (at, item, first) => {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
@@ -242,6 +243,7 @@ export class Stage {
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
     this.flights.clear()
     this.signatures.clear()
+    this.dust.clear()
     this.spells.clear()
     this.finds.clear()
   }
@@ -400,15 +402,6 @@ export class Stage {
           this.jolt(kill ? 0.16 : 0.06)
           this.shove(e.dx, e.dz, kill ? 0.34 : 0.15)
         }
-      } else if (e.type === 'charged') {
-        // All of it there at once: a ring that closes on them, a star at the point and a little thrown off the floor.
-        const { point } = this.players[e.hero]
-        this.next(this.slashes, point.x, point.y, point.z, 0.85, edge, 0.3)
-        this.ring(e.x, e.z, 1.9, edge)
-        this.burst(point.x, point.y, point.z, 14, edge, 2.6, 0, 0, 0.09)
-        this.burst(e.x, 0.12, e.z, 10, this.world.dust, 2.6, 0, 0, 0.16)
-        this.light(e.x, e.z, edge, 26)
-        this.jolt(0.07)
       } else if (e.type === 'signature') {
         this.players[e.hero].signature = e.signature
         this.signatures.begin(e.hero, e.x, e.z)
@@ -426,10 +419,16 @@ export class Stage {
         this.jolt(0.2)
         this.shove(-s, -c, 0.3)
       } else if (e.type === 'ready') {
-        const color = HUES[e.spell]
-        this.ring(e.x, e.z, 1.7, color)
-        this.burst(e.x, 0.3, e.z, 14, color, 2.8, 0, 0, 0.09)
-        this.light(e.x, e.z, color, 22)
+        // Enough for one more heavy attack is a glint on the blade. Enough for a spell is all round them.
+        const { point } = this.players[e.hero]
+        if (e.spell) {
+          const color = HUES[e.spell]
+          this.ring(e.x, e.z, 1.7, color)
+          this.burst(e.x, 0.3, e.z, 14, color, 2.8, 0, 0, 0.09)
+          this.light(e.x, e.z, color, 22)
+        } else this.next(this.slashes, point.x, point.y, point.z, 0.5, edge, 0.3)
+      } else if (e.type === 'dust') {
+        if (e.hero === this.me) this.dust.leave(e.hero, e.x, e.z, e.size)
       } else if (e.type === 'zap') {
         const [x, z] = [e.x - e.dx, e.z - e.dz]
         const { view, mark } = this.players[e.hero]
@@ -572,11 +571,12 @@ export class Stage {
     this.shove(e.dx, e.dz, 0.18)
   }
 
-  /** What comes of a signature after it is let go. What stays in the picture for a while is `signatures/view.ts`. */
-  private part({ part, x, z, n, power, size, facing }: Extract<RunEvent, { type: 'part' }>, edge: string) {
+  /** What comes of a heavy attack once it has begun. What stays in the picture for a while is `signatures/view.ts`. */
+  private part({ signature, part, x, z, n, size, facing }: Extract<RunEvent, { type: 'part' }>, edge: string) {
     const { dust } = this.world
     const [s, c] = [Math.sin(facing), Math.cos(facing)]
-    const big = 0.55 + 0.45 * power
+    // One that costs more is a bigger moment.
+    const big = SIGNATURES[signature].costs < 0.5 ? 0.78 : 1
     if (part === 'stop') {
       this.burst(x, 0.12, z, 14, dust, 3.4, s, c, 0.18)
       this.jolt(0.08)
@@ -610,7 +610,7 @@ export class Stage {
       this.jolt(0.5 * big)
       this.shove(s, c, 0.3 * big)
     } else {
-      this.signatures.tooth(x, z, facing, size, n, power, edge)
+      this.signatures.tooth(x, z, facing, size, n, edge)
       this.burst(x, 0.2, z, 9, dust, 5.5, s * 0.3, c * 0.3, 0.24)
       this.burst(x, 0.2, z, 4, edge, 6, s * 0.2, c * 0.2, 0.12)
       // Louder and louder to the last of them.
@@ -704,7 +704,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; tune: Tune; view?: View; sight?: Vec | null; anvil?: OnAnvil | null }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; tune: Tune; view?: View; sight?: Vec | null; /** Where the player would send their spell. */ spell?: Aimed | null; anvil?: OnAnvil | null }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -729,7 +729,7 @@ export class Stage {
         p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
       }
       const { spell } = h.loadout
-      const full = !!spell && isFull(h, opts.tune) && stands(h)
+      const full = !!spell && canPay(h, WHOLE, opts.tune) && stands(h)
       p.full = full ? Math.min(1, p.full + dt * 5) : Math.max(0, p.full - dt * 9)
       p.mark.material.uniforms.q.value = p.full
       if (spell) p.mark.material.uniforms.s.value.set(HUES[spell.id])
@@ -738,9 +738,8 @@ export class Stage {
       p.view.blade(p.hilt, p.point)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
-    this.reach.draw(hero, glowsOf(this.players[this.me].kit.arms).weapon)
-    // One area at a time: whoever gathers is not about to shoot.
-    this.sight.draw(run, hero, !stands(hero) || hero.action.kind === 'charge' ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
+    this.mark.draw(run, hero, opts.spell ?? null, opts.tune, dt)
+    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {
@@ -793,7 +792,8 @@ export class Stage {
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
     fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
-    this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })))
+    this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })), opts.tune)
+    this.dust.draw(run, dt)
     this.spells.draw(run, dt, this.time)
     // The hero on show has left the floor behind.
     if (opts.view) this.finds.clear()

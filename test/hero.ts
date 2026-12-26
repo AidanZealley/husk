@@ -73,7 +73,7 @@ export function play({ weapon = 'worn', gun = 'old', set = 'leather', heads = 6.
       const [hand, tip] = [at('hand'), at('hand', 0, 0, long)]
       const chest = (joints.joints as Record<string, InstanceType<typeof THREE.Group>>).chest
       frames.push({
-        t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, held: h.action.kind === 'charge' || h.action.kind === 'signature' ? h.action.t : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
+        t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, held: h.action.kind === 'signature' ? h.action.t : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
         wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
         blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
         gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(joints.shown) },

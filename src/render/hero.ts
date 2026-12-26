@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
 import { spellOf } from '../sim/spells'
-import { GATHER as HOLDING, GUNS, powerAt, SIGNATURES, WEAPONS } from '../sim/weapons'
+import { GUNS, SIGNATURES, WEAPONS } from '../sim/weapons'
 import { type Arms, barrelOf, FIRST_ARMS, glowsOf, type Hand, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
@@ -219,19 +219,18 @@ export class HeroView {
     this.own.uGlint.value.set(1, power)
   }
   /**
-   * Scales the light `temper` set, for the show and for a signature. Gathering draws it in and lets it build, with a flash as it is full,
-   * and letting go throws it out again. Nothing compiles, and it always ends where it began. Below 0 light is drawn in, and above it thrown out.
+   * Scales the light `temper` set, for the show and for a heavy attack, which draws it in as it begins and throws it out as it lands. Nothing compiles, and it always ends where it began. Below 0 light is drawn in, and above it thrown out.
    */
   private swell(act: Hero['action'], dt: number) {
     const { show, finery, own } = this
     let sunk = 0
     let lit = 0
     let drawn = 0
-    if (act.kind === 'charge') {
-      const power = powerAt(act.t)
-      drawn = power
-      lit = .16 * power + (act.t >= HOLDING.full ? .5 * Math.exp((HOLDING.full - act.t) * 9) + .12 : 0)
-    } else if (act.kind === 'signature') lit = act.power * Math.max(0, .85 - act.t / SIGNATURES[act.signature].time)
+    if (act.kind === 'signature') {
+      const { at, time } = SIGNATURES[act.signature]
+      if (act.t < at) drawn = act.t / at
+      lit = act.t < at ? .85 * drawn : .85 * (1 - span(act.t, at, time))
+    }
     if (show) {
       const before = show.t
       show.t += dt
@@ -374,7 +373,7 @@ export class HeroView {
     const stance = STANCES[weapon]
     const speed = Math.hypot(hero.vx, hero.vz)
     const other = USES_OTHER.has(act.kind)
-    const run = act.kind === 'free' || act.kind === 'swing' || act.kind === 'charge' || other ? clamp01(speed / 6) : 0
+    const run = act.kind === 'free' || act.kind === 'swing' || other ? clamp01(speed / 6) : 0
     // Velocity in the hero's own space, so feet step the way the body is really moving.
     const s = Math.sin(hero.facing)
     const c = Math.cos(hero.facing)
@@ -436,18 +435,6 @@ export class HeroView {
       trail = 1 - span(at, last, Math.min(1, last + (act.kind === 'swing' ? 0.3 : 0.14)))
       // Too fast to be seen, but for what is left behind.
       if (act.kind === 'signature' && speed > 20 && (this.ghostWait -= dt) <= 0) { this.leaveGhost(); this.ghostWait = 0.03 }
-    } else if (act.kind === 'charge') {
-      const power = powerAt(act.t)
-      ;[ease, arms] = [12, Math.min(13, stance.heft)]
-      Object.assign(want, SHOWS[hero.loadout.signature].gather, weapon === 'heavy' && HILT)
-      // Winds tighter the whole time, and then can hardly hold it.
-      want.hipY -= .06 * power
-      want.twist *= .85 + .2 * power
-      if (act.t >= HOLDING.full) {
-        want.px += Math.sin(t * 71) * .012
-        want.el += Math.sin(t * 83) * .014
-        want.roll += Math.sin(t * 64) * .008
-      }
     } else if (act.kind === 'dash') {
       ease = arms = 45
       Object.assign(want, stance.dash)
@@ -489,7 +476,7 @@ export class HeroView {
     for (const c of CHANNELS) p[c] = mix(p[c], want[c], isGunArm(c) ? kGun : isArms(c) ? kArms : k)
     const leaping = blow && liftAt(blow.move, blow.active, blow.t) > 0
     // Free, the legs walk by themselves. In a cut they step to where it puts them, and in the air they simply go with the body.
-    const legs = free || act.kind === 'charge' ? 'walk' : blow && !leaping ? blow.legs : 'pose'
+    const legs = free ? 'walk' : blow && !leaping ? blow.legs : 'pose'
     // A foot takes a moment to get there, so it goes where the cut is about to need it.
     const feet = this.sample
     Object.assign(feet, { step: p.step, spread: p.spread })

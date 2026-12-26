@@ -298,7 +298,7 @@ test('wire: anything that is not as it should be is refused', async () => {
   const breaks: [string, (s: any) => void][] = [
     ['a spell of the fourth level', (s) => { s.equip.spell = { id: 'lash', level: 4 } }],
     ['a spell sent nowhere', (s) => { s.world.inputs[0].cast = {} }],
-    ['a charge below nothing', (s) => { s.world.run.heroes[0].fill = -1 }],
+    ['dust below nothing', (s) => { s.world.run.heroes[0].dust = -1 }],
     ['lightning that comes from where it has not been', (s) => { s.world.run.strikes = [{ kind: 'lash', level: 1, by: 0, t: 0, x: 0, z: 0, hand: { x: 0, z: 0 }, path: [{ id: 1, x: 0, z: 0, from: 0 }], now: { kind: 'out' } }] }],
     ['a number that is text', (s) => { s.world.tick = '5' }],
     ['a place off the map', (s) => { s.world.run.heroes[0].x = 1e9 }],

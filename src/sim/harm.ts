@@ -4,7 +4,9 @@ import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, s
 import { FIRST_REGION, REGIONS } from './regions.ts'
 import { toward } from './space.ts'
 import type { Tune } from './tune.ts'
+import { isSure } from './signatures.ts'
 import { WEAPONS } from './weapons.ts'
+import { release } from './dust.ts'
 
 /** Everything that takes health, from either side. */
 
@@ -14,16 +16,8 @@ const SAFE_TIME = 0.8
 export const hold = (o: { held: number }, seconds: number) => { o.held = Math.max(o.held, seconds) }
 
 /** Whether a wound does not put them out of what they are doing. */
-const isSteady = ({ action: { kind }, loadout }: Hero) => !!WEAPONS[loadout.weapon].steady && (kind === 'swing' || kind === 'charge' || kind === 'signature')
+const isSteady = ({ action: { kind }, loadout }: Hero) => !!WEAPONS[loadout.weapon].steady && (kind === 'swing' || kind === 'signature')
 
-/** Lets what was gathered go to nothing. */
-export function letDrop(run: Run, h: Hero) {
-  if (h.action.kind !== 'charge') return
-  h.action = { kind: 'free' }
-  emit(run, { type: 'uncharge', hero: run.heroes.indexOf(h), x: h.x, z: h.z })
-}
-
-/** `throws` is how fast it sends them flying, whatever they were doing. */
 /**
  * Gives a hero health back, as much as would undo so much harm to someone with nothing on in the first region. So it is always worth the same number
  * of blows, however good the armour and wherever they are, and armour does not count twice.
@@ -32,14 +26,13 @@ export function restore(run: Run, h: Hero, health: number, tune: Tune) {
   h.hp = Math.min(tune.health, h.hp + health * h.strength.taken * (run.harder.damage / REGIONS[FIRST_REGION].foes.damage))
 }
 
+/** `throws` is how fast it sends them flying, whatever they were doing. */
 export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tune, { throws = 0 } = {}) {
-  if (h.safe > 0 || !stands(h) || isOver(run)) return false
+  if (h.safe > 0 || isSure(h) || !stands(h) || isOver(run)) return false
   const d = toward(from, h) ?? { x: 0, z: 1 }
   h.hp = Math.max(0, h.hp - damage * run.harder.damage * tune.enemyDamage * h.strength.taken)
   h.safe = SAFE_TIME
   if (throws || h.hp <= 0 || !isSteady(h)) {
-    // A fall says so itself.
-    if (h.hp > 0) letDrop(run, h)
     h.vx = d.x * (throws || 9)
     h.vz = d.z * (throws || 9)
     h.buffer = null
@@ -65,13 +58,14 @@ const fallen = (run: Run, h: Hero, tune: Tune): Hero['action'] => run.heroes.som
 const PIECES = 2
 
 /** Takes health from an enemy. What a hero takes also goes towards saving everyone else who is down. */
-function wound(run: Run, f: Foe, damage: number, hero?: number) {
+function wound(run: Run, f: Foe, damage: number, tune: Tune, hero?: number) {
   // No more than there was to take, so that one great blow to something small is not worth a crowd.
   const harm = Math.min(damage, Math.max(0, f.hp))
   if (hero !== undefined) run.heroes.forEach(({ action }, i) => { if (action.kind === 'down' && i !== hero) action.done += harm * (f.elite || isBoss(f) ? PRIZED : 1) })
   const quarter = () => Math.ceil((f.hp / f.full) * PIECES)
-  const before = quarter()
+  const [before, had] = [quarter(), f.hp]
   f.hp -= harm
+  release(run, f, had, f.hp, tune)
   // Health comes out of a boss as it comes apart, because there is nobody else in the fight to get any from.
   if (isBoss(f)) for (let i = quarter(); i < before && f.hp > 0; i++) run.orbs.push({ id: run.nextId++, x: f.x + (random(run) - 0.5) * 3, z: f.z + (random(run) - 0.5) * 3, t: 0 })
 }
@@ -139,7 +133,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     hold(f, stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
-      wound(run, f, (damage * power * on.worth) / 2, hero)
+      wound(run, f, (damage * power * on.worth) / 2, tune, hero)
       f.flash = 0.09
       if (f.hp <= 0) fell(run, f, at, stop, tune)
     }
@@ -148,7 +142,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   const held = heldBy(run, f)
   const set = isSet(f, tune)
   const braced = set && !stops
-  wound(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), hero)
+  wound(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), tune, hero)
   f.flash = 0.09
   shove(braced ? BRACED : 1)
   hold(f, stop)
@@ -175,19 +169,21 @@ type Struck = Vec & { id: number; dx: number; dz: number; foe: FoeKind; blow: Bl
 
 /** What the last blow does: most are gone at once, and a boss takes its time. */
 function fell(run: Run, f: Foe, at: Struck, stop: number, tune: Tune) {
-  if (!isBoss(f)) return slay(run, f, at, stop, tune.healthDrops)
+  if (!isBoss(f)) return slay(run, f, at, stop, tune.healthDrops, tune)
   f.action = { kind: 'dying', t: 0 }
   hold(f, stop * 3)
   emit(run, { type: 'hit', ...at })
   // Whoever it called goes with it.
-  for (const o of run.foes) if (o !== f && o.group === f.group) slay(run, o, { ...at, id: o.id, x: o.x, z: o.z, foe: o.kind }, 0, 0)
+  for (const o of run.foes) if (o !== f && o.group === f.group) slay(run, o, { ...at, id: o.id, x: o.x, z: o.z, foe: o.kind }, 0, 0, tune)
 }
 
 /** The end of a boss that was dying. */
-export const fade = (run: Run, f: Foe) => slay(run, f, { id: f.id, x: f.x, z: f.z, dx: Math.sin(f.facing), dz: Math.cos(f.facing), foe: f.kind, blow: 'blast' }, 0, 1)
+export const fade = (run: Run, f: Foe, tune: Tune) => slay(run, f, { id: f.id, x: f.x, z: f.z, dx: Math.sin(f.facing), dz: Math.cos(f.facing), foe: f.kind, blow: 'blast' }, 0, 1, tune)
 
 /** `drops` is the chance that someone ordinary leaves health behind. */
-function slay(run: Run, f: Foe, at: Struck, stop: number, drops: number) {
+function slay(run: Run, f: Foe, at: Struck, stop: number, drops: number, tune: Tune) {
+  // What a wound has not set free already: something that bursts goes with its health still in it.
+  release(run, f, f.hp, 0, tune)
   run.foes = run.foes.filter((o) => o !== f)
   run.kills++
   if (specOf(f).heals || f.elite || random(run) < drops) drop(run, f)
@@ -215,7 +211,7 @@ export function clearSpace(run: Run, at: Vec, reach: number, push: number) {
 /** Goes off, hurting everyone near it. Others like it are lit in turn, so they go one after another. */
 export function burst(run: Run, f: Foe, tune: Tune) {
   const spec = specOf(f)
-  slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04, tune.healthDrops)
+  slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04, tune.healthDrops, tune)
   for (const h of run.heroes) if (dist(f, h) < spec.reach) hurtHero(run, h, f, spec.damage, tune)
   for (const o of [...run.foes])
     if (canHit(o)) {

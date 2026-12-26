@@ -26,7 +26,7 @@ Written before the code, 26 December, after Aidan had played held attacks. Where
 | `pad.loaded`: the trigger belongs to the spell until it is let go | `Pad`, as it is looked at | `padInput` |
 | Where a spell would land | **Never stored.** Worked out by `whereTo` for each picture while LB is held, and again by the same function when it is cast | The mark on the floor |
 
-How much dust someone still holds is not stored either: it follows from their health (`heldBy` in `dust.ts`). Someone ordinary lets go of all of it as they die. Elites and bosses let go of it piece by piece as their health goes, so the bar isn't dead in a fight with only one enemy.
+How much dust someone still holds is not stored either: it follows from their health (`dustIn` in `dust.ts`). Someone ordinary lets go of all of it as they die. Elites and bosses let go of it piece by piece as their health goes, so the bar isn't dead in a fight with only one enemy.
 
 **What must always hold**
 

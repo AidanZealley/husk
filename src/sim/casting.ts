@@ -1,4 +1,5 @@
 import type { Area } from './area.ts'
+import { pay, WHOLE } from './dust.ts'
 import { canHit, isBoss, isLit, isWarded, nearestOf, partsOf, specOf, type Struck } from './foes.ts'
 import { daze, hold, hurtFoe } from './harm.ts'
 import { asleep } from './horde.ts'
@@ -95,14 +96,14 @@ export function whereTo(run: Run, h: Hero, spell: Spell, to: Aimed, tune: Tune):
 }
 
 /** One step of a cast. It is paid for as it leaves the hand, so whatever breaks it off before then costs nothing. */
-export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast' }>) {
+export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast' }>, tune: Tune) {
   const spec = spellOf(a.spell)
   const before = a.t
   a.t += STEP
   const way = toward(h, a.at)
   if (way) h.facing = Math.atan2(way.x, way.z)
   if (before < spec.at && a.t >= spec.at) {
-    h.fill = 0
+    pay(h, WHOLE, tune)
     const by = run.heroes.indexOf(h)
     const { level, at } = a
     const more = {

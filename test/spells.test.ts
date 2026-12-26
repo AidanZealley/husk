@@ -20,7 +20,7 @@ const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim
 function alone(spell: SpellId, level: SpellLevel = 1, area: Area = OPEN): Run {
   const run = newRun(area, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
-  Object.assign(run.heroes[0], AT, { facing: 0, fill: tune.spellCharge })
+  Object.assign(run.heroes[0], AT, { facing: 0, dust: tune.dustToFill })
   return run
 }
 let ids = 100
@@ -39,34 +39,33 @@ const ahead = press({ way: { x: 0, z: 1 }, lean: 0.6 })
 const cast = (events: RunEvent[]) => events.filter((e) => e.type === 'spell').length
 const struck = (events: RunEvent[], blow: string) => events.filter((e) => (e.type === 'hit' || e.type === 'kill') && e.blow === blow).map((e) => ('id' in e ? e.id : -1))
 
-test('one press casts at once and takes the whole charge, and whatever else is held or shot changes nothing', () => {
-  for (const id of IDS) for (const input of [tap, (i: number) => ({ ...tap(i), shoot: true, hold: true })]) {
+test('one press casts at once and takes the whole bar, and whatever else is held or shot changes nothing', () => {
+  for (const id of IDS) for (const input of [tap, (i: number) => ({ ...tap(i), shoot: true, heavy: true })]) {
     const run = alone(id)
     let at = 0
     const { ammo } = run.heroes[0]
     const events = play(run, 0.3, input, () => { if (run.events.some((e) => e.type === 'spell')) at = run.time })
     assert.equal(cast(events), 1, id)
     assert.ok(Math.abs(at - spellOf(id).at) < 0.03 && at < 0.15, `${id} leaves the hand at ${at.toFixed(2)}`)
-    assert.deepEqual([run.heroes[0].fill, run.heroes[0].ammo], [0, ammo])
+    assert.deepEqual([run.heroes[0].dust, run.heroes[0].ammo], [0, ammo])
   }
 })
 
 test('pressed too early it costs nothing, says so once, and breaks nothing off', () => {
   const run = alone('gyre')
-  run.heroes[0].fill = tune.spellCharge - 1
+  run.heroes[0].dust = tune.dustToFill - 1
   const events = play(run, 0.3, (i) => still({ attack: i === 0, ...(i === 6 && { cast: { at: { x: 0, z: 5 } } }) }))
-  assert.deepEqual([cast(events), events.filter((e) => e.type === 'unready').length, run.heroes[0].fill], [0, 1, tune.spellCharge - 1])
+  assert.deepEqual([cast(events), events.filter((e) => e.type === 'unready').length, run.heroes[0].dust], [0, 1, tune.dustToFill - 1])
   assert.equal(run.heroes[0].action.kind, 'swing')
   // Somebody with no spell has nothing to ask for.
   run.heroes[0].loadout = { ...run.heroes[0].loadout, spell: null }
   assert.ok(!play(run, 1, tap).some((e) => e.type === 'unready' || e.type === 'spell'))
 })
 
-test('it comes straight out of a cut, a gathered blow or a shot, and the chain goes on after it', () => {
-  const names = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : ['spell', 'charge', 'uncharge', 'signature'].includes(e.type) ? [e.type] : []))
+test('it comes straight out of a cut or a shot, and the chain goes on after it', () => {
+  const names = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : ['spell', 'signature'].includes(e.type) ? [e.type] : []))
   const at = { cast: { at: { x: 0, z: 5 } } }
   assert.deepEqual(names(play(alone('lash'), 1.4, (i) => still({ attack: i === 0 || i === 40, ...(i === 6 && at) }))), ['swing 0', 'spell', 'swing 1'])
-  assert.deepEqual(names(play(alone('lash'), 1.4, (i) => still({ attack: i === 0, hold: i < 80, ...(i === 60 && at) }))), ['swing 0', 'charge', 'uncharge', 'spell'])
   assert.equal(cast(play(alone('lash'), 0.5, (i) => still({ shoot: true, ...(i === 20 && at) }))), 1)
 })
 
@@ -81,53 +80,14 @@ test('a dash may follow as soon as it has left the hand, never takes it back, an
   }
 })
 
-test('a hit before it has left the hand breaks it off, and the charge stays', () => {
+test('a hit before it has left the hand breaks it off, and the dust stays', () => {
   const run = alone('gyre')
   const events = play(run, 0.5, (i) => { if (i === 6) hurtHero(run, run.heroes[0], { x: 0, z: 1 }, 5, tune); return tap(i) })
-  assert.deepEqual([cast(events), run.heroes[0].fill], [0, tune.spellCharge])
+  assert.deepEqual([cast(events), run.heroes[0].dust], [0, tune.dustToFill])
   assert.equal(cast(play(run, 1, tap)), 1)
 })
 
-test('blows that land fill the charge, once for each swing, and nothing else does', () => {
-  const fill = (hits: number, input: (i: number) => Input, seconds: number, more: Partial<Loadout> = {}) => {
-    const run = alone('lash')
-    Object.assign(run.heroes[0], { fill: 0, loadout: { ...run.heroes[0].loadout, ...more } })
-    run.foes = Array.from({ length: hits }, (_, i) => foe('brute', i * 0.5 - 0.5, 1.8, { hp: 999, full: 999 }))
-    const events = play(run, seconds, input)
-    return [run.heroes[0].fill, events.filter((e) => e.type === 'hit').length > 0]
-  }
-  const mash = (i: number) => still({ attack: i % 5 === 0 })
-  // Two cuts and a slam of the quick sword are worth 4, and a chain of the heavy one 7.
-  assert.deepEqual(fill(1, mash, 1), [4, true])
-  assert.deepEqual(fill(4, mash, 1), [4, true])
-  assert.deepEqual(fill(1, mash, 1.9, { weapon: 'heavy' }), [7, true])
-  assert.deepEqual(fill(0, mash, 1), [0, false])
-  assert.deepEqual(fill(1, () => still({ shoot: true, aim: { x: 0, z: 1.8 } }), 1), [0, true])
-  assert.deepEqual(fill(1, mash, 1, { spell: null }), [0, true])
-  // A held attack is worth 3, after the cut that began it, whomever it goes through.
-  for (const [signature, weapon] of [['line', 'sword'], ['undertow', 'sword'], ['wings', 'sword'], ['upheaval', 'heavy']] as const)
-    assert.deepEqual(fill(3, (i) => still({ attack: i === 0, hold: i < 200 }), 4, { signature, weapon }), [(weapon === 'heavy' ? 2 : 1) + 3, true], signature)
-})
-
-test('it says once that it is full, and stays there', () => {
-  const run = alone('lash')
-  run.heroes[0].fill = tune.spellCharge - 1
-  run.foes = [foe('brute', 0, 1.8, { hp: 999, full: 999 })]
-  const events = play(run, 3, (i) => still({ attack: i % 5 === 0 }))
-  assert.deepEqual([events.filter((e) => e.type === 'ready').length, run.heroes[0].fill], [1, tune.spellCharge])
-})
-
-test('no spell of its own ever fills it', () => {
-  for (const id of IDS) for (const level of SPELL_LEVELS) {
-    const run = alone(id, level)
-    run.foes = [0, 1, 2].map((i) => foe('brute', i - 1, 5, { hp: 999, full: 999 }))
-    const events = play(run, 6, tap)
-    assert.ok(events.some((e) => e.type === 'hit'), `${id} ${level}`)
-    assert.equal(run.heroes[0].fill, 0)
-  }
-})
-
-test('a spell is as strong as the weapon that charged it', () => {
+test('a spell is as strong as the weapon in hand', () => {
   for (const id of IDS) {
     const lost = (weapon: number) => {
       const run = alone(id)
@@ -317,12 +277,12 @@ test('every level is told in its own words', () => {
   for (const id of IDS) assert.equal(new Set(spellOf(id).levels.map((l) => l.adds)).size, SPELL_LEVELS.length)
 })
 
-test('the charge goes along from area to area, and is not kept when the page closes', () => {
+test('dust goes along from area to area, and is not kept when the page closes', () => {
   const dive = begin('rooms', 3, tune)
   const run = enter(dive, tune)
-  run.heroes[0].fill = 17
+  run.heroes[0].dust = 17
   const next = onward(dive, Object.assign(run, { left: run.area.exits[0] }))!
-  assert.equal(enter(next, tune).heroes[0].fill, 17)
-  assert.ok(!('fill' in mark(next, enter(next, tune), tune)))
-  assert.equal(begin('rooms', 3, tune).fill, undefined)
+  assert.equal(enter(next, tune).heroes[0].dust, 17)
+  assert.ok(!('dust' in mark(next, enter(next, tune), tune)))
+  assert.equal(begin('rooms', 3, tune).dust, undefined)
 })
