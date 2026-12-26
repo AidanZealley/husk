@@ -239,7 +239,7 @@ export function crowd(seconds = 40, seed = 5, works = false, spell = null) {
   const tune = defaultTune()
   const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: 'upheaval', spell })
   run.groups[0].wave = 11
-  const bot = makeBot(seed, 1)
+  const bot = makeBot(seed, 1, { spends: spell ? 'spell' : 'both' })
   const script = []
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
