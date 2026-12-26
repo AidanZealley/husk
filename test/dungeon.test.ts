@@ -18,7 +18,7 @@ const tune = defaultTune()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const wait = (run: Run, seconds: number, input = idle()) => { for (let i = 0; i < seconds / STEP; i++) step(run, [input], tune) }
 /** Through storage and back, as closing the page does. */
-const stored = (dive: Dive) => diveOf(read(JSON.stringify({ version: 8, profile: { ...newProfile(), now: { kind: 'dive', at: dive, found: [] } } }))!)!.at
+const stored = (dive: Dive) => diveOf(read(JSON.stringify({ version: 9, profile: { ...newProfile(), now: { kind: 'dive', at: dive, found: [] } } }))!)!.at
 /** What `partway` counts as already picked up. */
 const had = (run: Run) => run.finds.filter((f) => f.now.kind === 'taken')
 const lying = (run: Run) => run.finds.flatMap(({ now }, n) => (now.kind === 'lying' ? [{ n, x: now.x, z: now.z }] : []))

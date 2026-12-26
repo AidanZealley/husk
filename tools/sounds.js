@@ -456,7 +456,7 @@ function handled() {
   const line = (by, what, all, more) => ({ by, what, script: all.map(([t, e]) => ({ t: 0.05 + t, events: [{ ...e, x: 0, z: 0 }], hero })), ...more })
   /** `until` is when somebody presses to get it over with. */
   const show = (temper, until = Infinity) => {
-    const it = { blows: temper ? blowsFor(temper) : 1, worn: !!temper, t: 0 }
+    const it = { blows: blowsFor(temper), t: 0 }
     const last = it.blows - 1
     const all = [[0, { type: 'pour' }], ...Array.from({ length: last }, (_, n) => [landsAt(n), { type: 'blow', n }]), [landsAt(last), { type: 'made', temper }], ...(temper === 5 ? [[heroAt(it) + DARK, { type: 'light' }]] : [])]
     return until < Infinity ? [...all.filter(([t]) => t < until), [until, { type: 'made', temper, cut: true }]] : all
@@ -464,8 +464,7 @@ function handled() {
   const things = (n, item) => Array.from({ length: n }, () => item)
   const three = (type, item) => [0, 0.9, 1.8].map((t) => [t, { type, item }])
   return [
-    ...[2, 3, 4, 5].map((temper) => line('smith', String(temper), show(temper), { seconds: endOf({ blows: blowsFor(temper), worn: true, t: 0 }) + 2 })),
-    line('smith', 'heart', show(null)),
+    ...[2, 3, 4, 5].map((temper) => line('smith', String(temper), show(temper), { seconds: endOf({ blows: blowsFor(temper), t: 0 }) + 2 })),
     // Cut short in the ring of a blow, which is the worst moment for it.
     line('smith', 'cut', show(4, landsAt(1) + 0.03)),
     line('smith', 'cut-5', show(5, landsAt(1) + 0.03)),
@@ -483,9 +482,9 @@ function handled() {
     line('screen', 'short', [0, 0.6, 1.2].map((t) => [t, { type: 'short' }])),
   ]
 }
-const KINDS_FOUND = ['ore', 'helm/leather', 'scrap', 'chest/hound', 'cores', 'gun/old', 'hearts', 'weapon/worn']
+const KINDS_FOUND = ['ore', 'helm/leather', 'scrap', 'chest/hound', 'cores', 'gun/old', 'weapon/worn']
 const mixed = (n) => Array.from({ length: n }, (_, i) => ({ item: KINDS_FOUND[i % KINDS_FOUND.length], n: 4 }))
-const LOTS = { leather: [{ item: 'helm/leather' }], metal: [{ item: 'chest/hound' }], gun: [{ item: 'gun/old' }], ore: [{ item: 'ore', n: 6 }], scrap: [{ item: 'scrap', n: 6 }], core: [{ item: 'cores', n: 1 }], heart: [{ item: 'hearts', n: 1 }], twenty: mixed(20), 'twenty-ore': Array.from({ length: 20 }, () => ({ item: 'ore', n: 6 })) }
+const LOTS = { leather: [{ item: 'helm/leather' }], metal: [{ item: 'chest/hound' }], gun: [{ item: 'gun/old' }], ore: [{ item: 'ore', n: 6 }], scrap: [{ item: 'scrap', n: 6 }], core: [{ item: 'cores', n: 1 }], twenty: mixed(20), 'twenty-ore': Array.from({ length: 20 }, () => ({ item: 'ore', n: 6 })) }
 /** Thrown down around a hero who stands there, and picked up. The real simulation moves them and the real picture tells what is heard, so the sound keeps the time the player sees. */
 function found(items) {
   const tune = defaultTune()

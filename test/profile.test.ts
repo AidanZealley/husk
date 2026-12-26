@@ -132,7 +132,7 @@ test('dismantling takes only what is carried, all of it or none, and pays for ea
   refuses(p, { type: 'dismantle', ids: [] })
   const { made } = ECONOMY.dismantled
   const next = apply(p, { type: 'dismantle', ids: [plain.id, good.id, gun.id] })
-  assert.deepEqual([next.carried, next.worn, next.ore, next.scrap, next.cores, next.hearts], [[], p.worn, made * 2 + 25, made + (10 + 40 + 60 + 150) / 2, 2, 0])
+  assert.deepEqual([next.carried, next.worn, next.ore, next.scrap, next.cores], [[], p.worn, made * 2 + 25, made + (10 + 40 + 60 + 150) / 2, (1 + 9) / 2])
   assert.equal(apply(next, find(4, 'helm/leather')).carried[0].id, p.made, 'and a number is never used again')
 })
 
@@ -155,10 +155,10 @@ test('tempering checks the cost, pays it and raises the thing in one go, worn or
   let p = rich(cost(2, 3, 4), 1)
   for (const to of [2, 3, 4]) { p = apply(p, sword(to)); refuses({ ...p, ore: 999, cores: 9 }, sword(to)); assert.equal(p.worn.weapon.temper, to) }
   assert.deepEqual([p.ore, p.cores], [0, 0])
-  refuses({ ...p, ore: 999, cores: 99 }, sword(5))
+  refuses({ ...p, ore: 999, cores: 8 }, sword(5))
   p = apply({ ...p, ...costOf('weapon/worn', 5)! }, sword(5))
-  assert.deepEqual([p.worn.weapon.temper, p.ore, p.cores, p.hearts], [TOP, 0, 0, 0])
-  for (const to of [5, 6]) refuses({ ...p, ore: 999, cores: 99, hearts: 9 }, sword(to))
+  assert.deepEqual([p.worn.weapon.temper, p.ore, p.cores], [TOP, 0, 0])
+  for (const to of [5, 6]) refuses({ ...p, ore: 999, cores: 99 }, sword(to))
   refuses(rich(99), { type: 'temper', id: 7, to: 2 })
   // A gun takes scrap.
   refuses(rich(99), { type: 'temper', id: 1, to: 2 })
@@ -170,27 +170,16 @@ test('tempering checks the cost, pays it and raises the thing in one go, worn or
   assert.equal(equipped(apply(camping({ ...having(piecesOf('leather'), 1), ore: cost(2) }), sword(2))).look.level, 2)
 })
 
-test('six core fragments make a heart, at the camp and never with fewer', () => {
-  const p = camping({ ...newProfile(), cores: 13 })
-  refuses({ ...p, cores: 5 }, { type: 'heart' })
-  refuses(apply(p, { type: 'begin', dive: dive(7) }), { type: 'heart' })
-  const two = from(p, { type: 'heart' }, { type: 'heart' })
-  assert.deepEqual(two, { ...p, cores: 1, hearts: 2 })
-  refuses(two, { type: 'heart' })
-})
-
 test('the smith works at the camp and nowhere else, and says what is worth bringing', () => {
   const p = { ...after(ore(0, 50)), cores: 6, scrap: 10 }
-  const [sword, heart] = [{ type: 'temper', id: 0, to: 2 }, { type: 'heart' }] as const
+  const sword = { type: 'temper', id: 0, to: 2 } as const
   for (const away of [p, apply(p, { type: 'end' }), from(p, { type: 'camp' }, { type: 'leave' })]) {
     refuses(away, sword)
-    refuses(away, heart)
     assert.ok(forgeable(away, away.worn.weapon), 'but anywhere can say that he could')
     assert.deepEqual(worthForging(away).map((t) => t.kind), ['weapon/worn', 'gun/old'])
   }
   const home = apply(p, { type: 'camp' })
   assert.equal(apply(home, sword).ore, 40)
-  assert.equal(apply(home, heart).hearts, 1)
   assert.deepEqual(worthForging({ ...newProfile(), ore: 9 }), [])
 })
 
@@ -234,7 +223,7 @@ test('things from another build are kept, but count for nothing and are never pu
   const gone = (id: number, kind: string, temper: Level): Thing => ({ id, kind: kind as Item, temper })
   const old: Profile = { ...p, made: 9, carried: [gone(5, 'helm/gone', 4)], worn: { ...p.worn, helm: gone(6, 'helm/lost', 5), gun: gone(7, 'gun/gone', 5) } }
   assert.deepEqual([equipped(old), armour(old), carriedOf(old)], [equipped(p), 0, []])
-  for (const e of [{ type: 'equip', id: 5 }, { type: 'dismantle', ids: [5] }, { type: 'temper', id: 5, to: 5 }] as ProfileEvent[]) refuses(camping({ ...old, ore: 999, cores: 9, hearts: 9 }), e)
+  for (const e of [{ type: 'equip', id: 5 }, { type: 'dismantle', ids: [5] }, { type: 'temper', id: 5, to: 5 }] as ProfileEvent[]) refuses(camping({ ...old, ore: 999, cores: 9 }), e)
   const found = from(old, { type: 'begin', dive: dive(7) }, find(0, 'gun/old'))
   assert.deepEqual(apply(found, { type: 'equip', id: 9 }).carried.map((t) => t.id), [5, 7])
 })
@@ -259,7 +248,6 @@ test('no sequence of events loses or copies a thing, empties a hand or makes any
         () => ({ type: 'dismantle', ids: random(s) < 0.5 ? [any] : p.carried.filter(() => random(s) < 0.2).map((t) => t.id) }),
         () => ({ type: 'temper', id: any, to: pick(LEVELS) }),
         () => ({ type: 'temper', id: any, to: nextTemper(thingOf(p, any)!)?.to ?? 5 }),
-        () => ({ type: 'heart' }),
         () => ({ type: 'camp' }),
         () => (random(s) < 0.4 ? { type: pick(['leave', 'end'] as const) } : { type: pick(['begin', 'enter'] as const), dive: dive(7) }),
       ])()
@@ -283,7 +271,7 @@ test('no sequence of events loses or copies a thing, empties a hand or makes any
         const step = thing && nextTemper(thing)
         if (step?.to !== event.to || !atCamp(p) || !canPay(p, step.cost)) assert.equal(next, p)
         else assert.deepEqual([thingOf(next, event.id)!.temper, ...MATERIALS.map((m) => p[m] - next[m])], [event.to, ...MATERIALS.map((m) => step.cost[m] ?? 0)])
-      } else if (event.type === 'heart') assert.deepEqual([p.cores - next.cores, next.hearts - p.hearts], atCamp(p) && p.cores >= 6 ? [6, 1] : [0, 0])
+      }
       p = next
     }
     const found = diveOf(p)?.found ?? []

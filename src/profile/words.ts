@@ -109,6 +109,5 @@ export const foundIn = (kind: Item) => REGION_IDS.find((id) => Object.values(REG
 export const SOURCES: Record<Material, string> = {
   ore: 'From camps, and from armour and swords you dismantle.',
   scrap: 'From camps, and from guns you dismantle.',
-  cores: 'From crowned enemies and bosses.',
-  hearts: 'From deep dungeons, or from six core fragments.',
+  cores: 'From crowned enemies, bosses and deeper dungeons.',
 }

@@ -925,12 +925,6 @@ export const RECIPES = {
     ['tone', { hz, len: 0.7, wave: 'sine', db: -2 }],
     ['tone', { hz: [82, 110], len: 0.6, wave: 'sine', db: -3 }],
   ]) },
-  'falls-heart': { len: 0.85, drive: 1.3, takes: [[
-    ['tone', { hz: [78, 46], len: 0.42, wave: 'sine' }],
-    [hit(5), { rate: 0.5, hp: 45, lp: 220, len: 0.36, fade: 0.28, db: -3 }],
-    ...[330, 494].map((hz, i) => [GLASS, { voice: true, from: 1 + i * 2, rate: glass(hz), hp: 200, len: 0.8, fade: 0.6, db: -4 - i * 3 }]),
-    ['tone', { hz: 659, len: 0.7, wave: 'sine', db: -8 }],
-  ]] },
   // Taken: what it is for an instant, exactly as it goes in, and then the three notes gear has always had.
   'take-leather': { len: 0.55, drive: 1, takes: each([[15.03, 1.1], [17.7, 1.2]], ([from, rate]) => [
     [bench(770050), { from, rate, hp: 250, lp: 6000, len: 0.14, fade: 0.1 }],
@@ -959,12 +953,6 @@ export const RECIPES = {
     [gear('metal-ringing'), { rate: 0.75, hp: 700, lp: 9000, len: 0.6, fade: 0.5, db: -10 }],
     ['tone', { hz: [110, 220], len: 0.9, wave: 'sine', db: -4 }],
     ...[440, 659, 880, 1319].map((hz, i) => ['tone', { hz, len: 0.6, db: -5, ms: i * 80 }]),
-  ]] },
-  // The same with a heart in it, which beats once as it goes in and once more.
-  'take-heart': { len: 1.4, drive: 1.2, takes: [[
-    ...[[0, 0], [250, -4]].map(([ms, db]) => ['tone', { hz: [82, 48], len: 0.4, wave: 'sine', db: db + 1, ms }]),
-    [BOWL, { voice: true, from: 9, rate: bowl(165)[0], hp: 100, len: 1.3, fade: 0.9, db: -6 }],
-    ...[330, 440, 659, 880, 1319].map((hz, i) => ['tone', { hz, len: 0.8, db: -5, ms: i * 85 }]),
   ]] },
   // Held up over whoever won it. Three notes going up, over something that swells, to where the chord of a prize comes in. They are of that chord.
   raised: { len: 1.84, drive: 1.1, takes: [[
@@ -1104,13 +1092,6 @@ export const RECIPES = {
     [bench(858115), { rate: 494 / 466.2, hp: 300, lp: 9000, len: 3.8, fade: 2.4, db: -8, ms: 40 }],
     ...SHIMMER(-9), [bench(399234), { voice: true, from: 0.4, rate: 1, hp: 2500, len: 3.6, fade: 2.4, db: -13, ms: 200 }],
     ...HUM(3.9, -8),
-  ]] },
-  // Six pieces of glass find each other under one blow, and what they have become beats, twice.
-  'made-heart': { len: 1.9, drive: 1.5, takes: [[
-    [bench(386130), { rate: 0.8, hp: 300, lp: 6000, len: 0.3, fade: 0.24, db: -3 }],
-    ...[[2.77, 0], [1.13, 45], [2.55, 85], [1.63, 120], [2.77, 160], [1.13, 200]].map(([from, ms], i) => [bench(800114), { from, rate: 0.8 + i * 0.09, hp: 500, lp: 9000, len: 0.12, fade: 0.09, db: -4, ms }]),
-    ...[[420, 0], [640, -4], [1180, -5], [1400, -9]].flatMap(([ms, db]) => [['tone', { hz: [82, 48], len: 0.42, wave: 'sine', db: db + 2, ms }], ['tone', { hz: [330, 325], len: 0.26, db: db - 7, ms }]]),
-    ...[330, 494, 659].map((hz, i) => [GLASS, { voice: true, from: 1 + i, rate: glass(hz), hp: 200, len: 1.4, grow: 0.3, fade: 0.9, db: -8 - i * 2, ms: 230 }]),
   ]] },
 
   // ------------------------------------------------------------------ the rest

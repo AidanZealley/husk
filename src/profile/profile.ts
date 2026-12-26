@@ -4,7 +4,7 @@ import { type Level, type Look, type Slot, SLOTS } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
 import { FIRST_REGION, opensAfter, type RegionId } from '../sim/regions.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
-import { type Cost, costOf, ECONOMY, givesBack, isMaterial, type Material, MATERIALS, sum } from './economy.ts'
+import { type Cost, costOf, givesBack, isMaterial, type Material, MATERIALS, sum } from './economy.ts'
 import { bareOf, damageOf, GIFTS, isArm, isItem, type Item, ITEMS, idOf, type Place, PLACES, piecesOf, placeOf, takenWith, worthOf } from './items.ts'
 import { offersOf } from './trade.ts'
 
@@ -37,7 +37,6 @@ export type Profile = {
   ore: number
   scrap: number
   cores: number
-  hearts: number
   now: Whereabouts
   /** What was found on the latest dives that are over, oldest first. A friend's link can lead back into one, and it must not give the same again. */
   past: readonly { seed: number; found: Found }[]
@@ -70,8 +69,6 @@ export type ProfileEvent =
   | { type: 'dismantle'; ids: readonly number[] }
   /** Raises something to the next temper, for materials. It never fails, and is only done at the camp. It names the step it is for, so that the same one never counts twice. */
   | { type: 'temper'; id: number; to: Level }
-  /** Makes one heart out of core fragments, also only at the camp. */
-  | { type: 'heart' }
   /** Takes one of the trader's offers, by its id, and also only at the camp. */
   | { type: 'buy'; id: string }
 
@@ -80,7 +77,7 @@ const NOTHING_ON = Object.fromEntries(SLOTS.map((slot) => [slot, null])) as Reco
 /** A new player: the first sword and pistol, and no armour at all. */
 export const newProfile = (): Profile => ({
   worn: { ...NOTHING_ON, weapon: { id: 0, kind: FIRST.weapon, temper: 1 }, gun: { id: 1, kind: FIRST.gun, temper: 1 } }, carried: [], made: 2,
-  ore: 0, scrap: 0, cores: 0, hearts: 0, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
+  ore: 0, scrap: 0, cores: 0, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
 /** Someone who wears these, and carries whatever of them there was no place for, all at one temper. */
 export const having = (kinds: readonly Item[], level: Level): Profile => kinds.reduce((p, kind) => {
@@ -90,7 +87,7 @@ export const having = (kinds: readonly Item[], level: Level): Profile => kinds.r
   return { ...p, made: p.made + 1, ...(taken ? { carried: [...p.carried, thing] } : { worn: { ...p.worn, [place]: thing } }) }
 }, newProfile())
 /** One of everything there is, for judging sets, and plenty to temper it with. */
-export const everything = (level: Level): Profile => ({ ...having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), ore: 999, scrap: 999, cores: 99, hearts: 9 })
+export const everything = (level: Level): Profile => ({ ...having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), ore: 999, scrap: 999, cores: 99 })
 
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
@@ -133,11 +130,6 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const thing = thingOf(p, e.id)
       const next = thing && nextTemper(thing)
       return next && next.to === e.to && atCamp(p) && canPay(p, next.cost) ? { ...tempered(p, e.id), ...paid(p, next.cost) } : p
-    }
-    case 'heart': {
-      if (!atCamp(p) || !canPay(p, ECONOMY.heart)) return p
-      const less = { ...p, ...paid(p, ECONOMY.heart) }
-      return { ...less, ...gained(less, { hearts: 1 }) }
     }
     case 'buy': {
       const offer = atCamp(p) && offersOf(p).find(({ id }) => id === e.id)

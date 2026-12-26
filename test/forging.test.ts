@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { blowsFor, endOf, heroAt, landsAt, sceneOf } from '../src/render/forging.ts'
 
-const show = (temper: number, t = 0) => ({ blows: blowsFor(temper), worn: true, t })
+const show = (temper: number, t = 0) => ({ blows: blowsFor(temper), t })
 
 test('forging: each temper has one blow more than the one before, and takes longer to be shown', () => {
   assert.deepEqual([2, 3, 4, 5].map((to) => Number(endOf(show(to)).toFixed(2))), [2.5, 3.5, 4.5, 7])

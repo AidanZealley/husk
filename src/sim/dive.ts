@@ -101,7 +101,7 @@ export function findsOf(way: Way): Record<string, Placed[]> {
     const item = deal(hoard)
     const t = temper ? temper[0] + Math.floor(random(s) * (temper[1] - temper[0] + 1)) : 1
     return t > 1 ? { ...find, item, temper: t } : { ...find, item }
-  }), ...spoilsOn(area, seed).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.item}-${f.after}` }))]]))
+  }), ...spoilsOn(area, seed).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.prize ? 'prize' : f.item}-${f.after}` }))]]))
 }
 
 /** The run for the area a dive has reached, as it was left, without the finds already `taken`. The same dive always gives the same run. */

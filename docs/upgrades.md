@@ -91,10 +91,9 @@ Must always hold:
 | Material | How rare | Where it comes from |
 | --- | --- | --- |
 | **Ore** | Common | Every camp |
-| **Core** | Rare | Elites, the boss, and middle dungeons |
-| **Heart**, from a dead machine-god | Very rare | High dungeons, and the boss one time in four |
+| **Core fragment** | Rare | Elites, the boss, and middle and high dungeons. The boss has six more one time in four |
 
-Six cores can always be made into one heart, so bad luck has an end. The button is beside Temper, on anything that lacks only a heart.
+There were hearts as well, one more material that only the last temper took. Six core fragments made one, so they were only a dearer fragment, and Aidan dropped them in December 2026. Trophies may be the next rare thing.
 
 ## What each temper costs
 
@@ -103,7 +102,7 @@ Six cores can always be made into one heart, so bad luck has an end. The button 
 | 2 | Polished | 10 ore, or a copy |
 | 3 | Shimmering | 40 ore |
 | 4 | Glowing | 60 ore and a core |
-| 5 | Exalted | 150 ore, 3 cores and a heart |
+| 5 | Exalted | 150 ore and 9 cores |
 
 - **Copies carry an item to 2.** That happens by itself when you keep one. After that a copy melts into 10 ore. In the Crypt, half of all finds are copies before long, so they pay for a good part of the third temper.
 - **An upgrade never fails.** Luck belongs in dungeons and in making wings.
@@ -147,15 +146,15 @@ The sign at the entrance shows the kind of prize and the grade, never the prize.
 | --- | --- | --- |
 | Low | A piece | 40 ore |
 | Middle | A piece at temper 2 or 3 | 3 cores |
-| High | A piece at temper 4 | A heart |
+| High | A piece at temper 4 | 6 cores |
 
 ## Wings, later
 
-Wings are made from hearts and feathers. Feathers only come from high dungeons in the deeper stretches, and making wings is the one place where an attempt can fail. A failure uses up the materials, never the lesser wings, and raises the next chance.
+Wings are made from trophies and feathers. Feathers only come from high dungeons in the deeper stretches, and making wings is the one place where an attempt can fail. A failure uses up the materials, never the lesser wings, and raises the next chance.
 
 ## State
 
-The counts `ore`, `cores` and `hearts` are in the profile. `apply` is their only writer. `temper` raises an item, and `heart` turns cores into one. Each checks the cost and pays it in the same step. What a beaten group leaves is one table, `PAYS` in `src/sim/spoils.ts`, asked with who was in the group. Hearts come last in an area's list, so a dive without one counts the rest as before. Whether the boss has one is up to the dive's seed. What things cost is one table in `src/profile/items.ts`. Materials lie on the floor and are picked up as finds are, with the same ids, so they can't be lost or counted twice.
+The counts `ore`, `scrap` and `cores` are in the profile. `apply` is their only writer. `temper` raises an item, and checks the cost and pays it in the same step. What a beaten group leaves is one table, `PAYS` in `src/sim/spoils.ts`, asked with who was in the group. The boss's prize has an id of its own (`prize-`), so a dive without one counts the rest as before. Whether there is one is up to the dive's seed. What things cost is one table in `src/profile/items.ts`. Materials lie on the floor and are picked up as finds are, with the same ids, so they can't be lost or counted twice.
 
 ## In what order
 

@@ -22,7 +22,7 @@ test('what is thrown leaves at the height of a body, touches the floor, bounces 
 })
 
 test('materials that are common stay quiet, and whatever a dungeon keeps is a prize', () => {
-  assert.deepEqual([{ item: 'ore' }, { item: 'scrap' }, { item: 'helm/leather' }, { item: 'cores' }, { item: 'hearts' }, { item: 'ore', prize: true as const }].map(rankOf), ['common', 'common', 'gear', 'rare', 'rare', 'prize'])
+  assert.deepEqual([{ item: 'ore' }, { item: 'scrap' }, { item: 'helm/leather' }, { item: 'cores' }, { item: 'cores', prize: true as const }, { item: 'ore', prize: true as const }].map(rankOf), ['common', 'common', 'gear', 'rare', 'prize', 'prize'])
 })
 
 /** Drops these around the hero, plays on with the drawing at 60 frames a second, and tells what arrived, when and in what order. */

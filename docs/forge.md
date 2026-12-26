@@ -26,7 +26,7 @@ type Profile = {
   worn: Record<Slot, Thing | null> & Record<Hand, Thing>
   carried: readonly Thing[]
   made: number            // how many things there have been, which numbers the next one
-  ore, scrap, cores, hearts: number
+  ore, scrap, cores: number
   now, past, stall, open  // as they are
 }
 ```
@@ -36,8 +36,8 @@ type Profile = {
 | State | Only writer | Readers |
 | --- | --- | --- |
 | `worn`, `carried`, `made` | `apply` | `equipped` (look, arms, strength), both screens, the trader |
-| `ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader |
-| `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper`, `heart` and `buy`, which are refused anywhere but `camp`. The title |
+| `ore`, `scrap`, `cores` | `apply` | Crafting, the trader |
+| `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper` and `buy`, which are refused anywhere but `camp`. The title |
 | `Inventory.view`: the `whole` hero, one place `open` (which, what it was opened from, and whether it is asked about dismantling), or `clearing` the bag out, with the `marks` of what would go. `Inventory.at`: what is looked at, a carried thing by its number or a place | `Inventory` | Its page, and through `place` and `trying` the camera and the hero |
 | `Portrait`: what the camera is on, how far the hero was dragged round, and what they have on of what is looked at | `Portrait` | The stage, which draws one view and glides to it from wherever it was |
 | `Crafting.tab`, `at` and `made`. `made` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
@@ -53,7 +53,7 @@ Worked out when asked, never stored: the stacks of the bag, what is spare and wh
 | `takeOff { place }` | Moves it to what is carried | A hand, or a bare place |
 | `dismantle { ids }` | Takes all of them out of what is carried, and pays once | Any of them isn't carried. Then nothing happens at all |
 | `temper { id, to }` | Raises something worn or carried | Away from the camp, too little, or `to` isn't its next step |
-| `heart`, `buy` | As now | Away from the camp, or too little |
+| `buy` | As now | Away from the camp, or too little |
 | `seen { id }` | It is no longer new | |
 
 ### Must always hold
@@ -61,7 +61,7 @@ Worked out when asked, never stored: the stacks of the bag, what is spare and wh
 1. A thing is in one place, once. Its number is never used again.
 2. Only `dismantle` makes a thing go away, and it can't reach anything worn.
 3. Both hands always hold something.
-4. Tempering, hearts and trading happen only at the camp. `apply` asks `now`, not which screen is open.
+4. Tempering and trading happen only at the camp. `apply` asks `now`, not which screen is open.
 5. Whatever is drawn after a press can be skipped, and changes nothing that is owned.
 6. Going round always loses: buying or tempering something and then dismantling it never brings back what it cost.
 
@@ -118,7 +118,7 @@ As worth is counted now, the first temper of a kind is as good as the last of th
 
 Three tabs: Equipment, Skills, Spells. LB and RB go between them. Each gives the screen the same kind of list: a picture, a name, the level, and the next level with its cost and effects. Skills and Spells have nothing in them yet, and say so.
 
-One list from top to bottom: what is worn first, then what is carried, and a heart last, which is made of six core fragments. Beside it the piece lies on the anvil as it is and as it would be, with the effects and the materials. **Forge** can be pressed when there is enough of everything. What is missing says how much, and where it comes from.
+One list from top to bottom: what is worn first, then what is carried. Beside it the piece lies on the anvil as it is and as it would be, with the effects and the materials. **Forge** can be pressed when there is enough of everything. What is missing says how much, and where it comes from.
 
 While something is missing the button is dark, and what is missing is the brightest thing there. The piece looks at once as it would after the next temper, with a halo of the light it would give off, because temper 2 alone is hard to tell from 1.
 
@@ -132,7 +132,7 @@ After the press the materials run into their moulds, the smith strikes once for 
 
 Nothing waits for a sound, and what is heard is worked out from the same show and the same events. Every sound is in `SCREENS` and `FINDS` of `src/app/combat/layered/table.ts`.
 
-- **The smith**: the materials run in, each blow is a little higher, and the last blow is the piece itself. 2 is a clean ring, 3 has chimes running down it, 4 a core that hums on, and at 5 the room is drawn empty for as long as the dark lasts, until the light. A heart is six pieces of glass that begin to beat. All of it is one voice, so whatever comes next lets go of what still rings. A press that skips goes straight to the last sound, and at 5 to the light.
+- **The smith**: the materials run in, each blow is a little higher, and the last blow is the piece itself. 2 is a clean ring, 3 has chimes running down it, 4 a core that hums on, and at 5 the room is drawn empty for as long as the dark lasts, until the light. All of it is one voice, so whatever comes next lets go of what still rings. A press that skips goes straight to the last sound, and at 5 to the light.
 - **Gear**: leather, plate, a blade and a gun each go on their own way. Dismantling is metal, or a screw and a light going out for a gun, and many at once is one bigger sound of each.
 - **Moving about** is a fingertip on wood, softer still while the stick is held. "Not enough" is two soft knocks.
 - **Finds** land and go in as what they are. A prize that is held up has three notes that lead into its chord.
@@ -141,11 +141,11 @@ Nothing waits for a sound, and what is heard is worked out from the same show an
 
 A sword is compared with another kind of sword by what each does swung without a pause, because one blow of a slow weapon proves nothing. Another kind of gun is only said to be different.
 
-**Ore** for armour and swords. **Scrap** for guns, and later for skills and spells. **Core fragments** and **hearts** are the rare ones. Every number is in one table, `ECONOMY`, in `src/profile/economy.ts`. What fights leave is part of the simulation and stays in `PAYS`.
+**Ore** for armour and swords. **Scrap** for guns, and later for skills and spells. **Core fragments** are the rare one. Every number is in one table, `ECONOMY`, in `src/profile/economy.ts`. What fights leave is part of the simulation and stays in `PAYS`.
 
 | | |
 | --- | --- |
-| Reaching 2, 3, 4, 5 | As now: 10, 40, 60 and a core, 150 and 3 cores and a heart. In ore or scrap, by what it is made of |
+| Reaching 2, 3, 4, 5 | 10, 40, 60 and a core fragment, 150 and 9 core fragments. In ore or scrap, by what it is made of |
 | Dismantling something as made | 15 of what it is made of. At the 10 that a copy used to be worth, everything from Leather at 3 on came a dive later, because a copied gun no longer gives ore |
 | Dismantling something tempered | The same, and half of what its tempers cost, rounded down |
 | A camp | The ore it gave before, and `PAYS.scrap` scrap |
@@ -162,6 +162,8 @@ A sword is compared with another kind of sword by what each does swung without a
 One scrap a camp brings the gun to temper 2 after the first dive. From about the fourth dive on scrap is left over, which is what skills and spells are to be made with.
 
 ## Saves from before
+
+Version 8 becomes version 9. Each heart becomes the six core fragments it was made of. One found on a dive that goes on counts as the prize that is there now, so it can't be taken twice.
 
 Version 7 becomes version 8. Everything owned and everything in the bag becomes a thing at its temper. In each place the strongest is put on. In the hands it is what was held, unless there is a stronger one that fights in the same way. Nothing is dismantled. A dive in progress goes on.
 

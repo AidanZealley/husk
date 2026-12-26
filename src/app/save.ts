@@ -155,8 +155,10 @@ export function read(text: string): Profile | null {
     return null
   }
 }
+/** A profile as version 8 had it: there was one more material, which only the last temper took. */
+type Hearted = Profile & { hearts: number }
 /** A profile as versions 1 to 7 had it, give or take what each of them added. It had one temper for each kind, and a bag of what was not kept yet. */
-type Bagged = Pick<Profile, 'ore' | 'cores' | 'hearts' | 'past' | 'stall' | 'open'> & {
+type Bagged = Omit<Hearted, 'worn' | 'carried' | 'made' | 'scrap' | 'now'> & {
   owned: Record<string, Level>; bag: readonly Find[]; shown: Record<Place, string>; gift: string | null; dive: { at: Dive; found: readonly (Find | Haul)[] } | null
 }
 /** Each brings a save on by one version, from the first to the second and so on. Only ever add to the end. */
@@ -172,6 +174,7 @@ const SINCE = [
   // Dives were forgotten once they were over.
   (p: Bagged) => ({ ...p, past: [] }),
   fromBag,
+  fromHearts,
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
@@ -197,7 +200,7 @@ function fromBeforeRegions(p: Bagged): Bagged {
  * Version 7 knew kinds and not things. Everything owned becomes a thing at its temper, and so does everything in the bag. What counts now is what is worn,
  * so the best for each place is put on. The hands keep what they held, which was all that counted there, unless something that fights the same way is stronger.
  */
-function fromBag({ owned, bag, shown, gift: _, dive, ...rest }: Bagged): Profile {
+function fromBag({ owned, bag, shown, gift: _, dive, ...rest }: Bagged): Hearted {
   const all = [...Object.entries(owned).map(([kind, temper]) => ({ kind, temper })), ...bag.map(({ item, temper = 1 }) => ({ kind: item, temper, fresh: true as const }))].map((t, id) => ({ ...t, id }) as Thing)
   const blank = newProfile()
   const worn = Object.fromEntries(PLACES.map((place) => {
@@ -209,6 +212,14 @@ function fromBag({ owned, bag, shown, gift: _, dive, ...rest }: Bagged): Profile
   })) as Profile['worn']
   const on = Object.values(worn)
   return { ...rest, scrap: 0, worn, carried: all.filter((t) => !on.includes(t)), made: all.length + blank.made, now: dive ? { kind: 'dive', at: dive.at, found: dive.found } : { kind: 'away' } }
+}
+/**
+ * Version 8 had hearts. Core fragments took their place, six for each, which is what one was made of. One that was found on a dive counts as the prize that is there now, or
+ * whoever carries that dive on could take it again.
+ */
+function fromHearts({ hearts, ...p }: Hearted): Profile {
+  const found = (all: Found): Found => all.map((f) => ((f.item as string) === 'hearts' ? { id: f.id.replace(':hearts-', ':prize-'), item: 'cores', n: 6 * (f as Haul).n } : f))
+  return { ...p, cores: p.cores + 6 * hearts, now: p.now.kind === 'dive' ? { ...p.now, found: found(p.now.found) } : p.now, past: p.past.map((d) => ({ ...d, found: found(d.found) })) }
 }
 const isText = (s: unknown) => typeof s === 'string'
 const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0

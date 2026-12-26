@@ -1,4 +1,4 @@
-import { type Cost, ECONOMY, type Material, MATERIALS, say, wordFor } from '../profile/economy'
+import { type Cost, type Material, MATERIALS, wordFor } from '../profile/economy'
 import { isArm, type Item, PLACES, placeOf, plainly } from '../profile/items'
 import { apply, canPay, carriedOf, nextTemper, type Profile, type ProfileEvent, strengthOf, tempered, type Thing, thingOf, wornOf, worthForging } from '../profile/profile'
 import { changes, type Numbers, numberOf, SOURCES } from '../profile/words'
@@ -14,11 +14,11 @@ import { label, Tiles } from './tiles'
 
 const TABS = ['equipment', 'skills', 'spells'] as const
 type Tab = (typeof TABS)[number]
-type Key = number | 'heart'
+type Key = number
 /** What can be made better, or made: a line in the list. `next` is what comes of it, or null at the top. */
 type Line = {
   key: Key; face: Item | Material; name: string; temper?: number
-  group: 'You wear' | 'You carry' | 'You can make'
+  group: 'You wear' | 'You carry'
   next: { event: ProfileEvent; cost: Cost } | null
 }
 /** What each tab lists, and what it says while that is nothing. Skills and spells only need a list here, once it is settled how they are found. */
@@ -27,9 +27,9 @@ const LISTS: Record<Tab, { name: string; lines(p: Profile, at: Key): Line[]; emp
   skills: { name: 'Skills', lines: () => [], empty: 'You have no skills yet. Once you do, they are made better here.' },
   spells: { name: 'Spells', lines: () => [], empty: 'You have no spells yet. Once you do, they are made better here.' },
 }
-const GROUPS = ['You wear', 'You carry', 'You can make'] as const
+const GROUPS = ['You wear', 'You carry'] as const
 
-/** What is worn, then what is carried and can still go further, and a heart last. What is looked `at` is always there, so it stays when its last temper is made. */
+/** What is worn, then what is carried and can still go further. What is looked `at` is always there, so it stays when its last temper is made. */
 function equipment(p: Profile, at: Key): Line[] {
   const line = (group: Line['group']) => (t: Thing): Line => {
     const next = nextTemper(t)
@@ -39,11 +39,10 @@ function equipment(p: Profile, at: Key): Line[] {
   return [
     // A hand can hold something that this build does not know, and that can't be made better.
     ...wornOf(p).filter((t) => t.id >= 0).map(line('You wear')), ...carried.map(line('You carry')),
-    { key: 'heart', face: 'hearts', name: 'A heart', group: 'You can make', next: { event: { type: 'heart' }, cost: ECONOMY.heart } },
   ]
 }
 /** What was just made, for as long as it is shown: what it was before, what it cost, and how far the show has got. */
-type Made = { was: Line; cost: Cost; thing: Thing | null; show: Show }
+type Made = { was: Line; cost: Cost; thing: Thing; show: Show }
 /** Seconds left of a show that was cut short. Until they are over, no press can be meant for the next thing. */
 const REST = 0.35
 
@@ -54,7 +53,7 @@ const REST = 0.35
 export class Crafting {
   private profile!: Profile
   private tab: Tab = 'equipment'
-  private at: Key = 'heart'
+  private at: Key = 0
   private made: Made | null = null
   private tabs = new Tiles<Tab>($('#crafting .tabs div'), (tab) => this.turn(tab), true)
   private rows = GROUPS.map((group) => ({ group, tiles: new Tiles<Key>($(`#crafting [data-group="${group}"] div`), (key, keyed) => (keyed && key === this.at ? this.press('a') : this.look(key)), true) }))
@@ -94,7 +93,7 @@ export class Crafting {
   hole() { return $('#crafting .hole').getBoundingClientRect() }
 
   /** The hero wears what is looked at, because what lies on the anvil is taken from them. */
-  get trying(): Thing | null { return this.made ? this.made.thing : typeof this.at === 'number' && this.tab === 'equipment' ? thingOf(this.profile, this.at) ?? null : null }
+  get trying(): Thing | null { return this.made ? this.made.thing : this.tab === 'equipment' ? thingOf(this.profile, this.at) ?? null : null }
   /** Something was just made, so there is no doubt about what is looked at. */
   get making() { return !!this.made }
   /** What lies on the anvil of what the hero has `on`, if it is a thing. */
@@ -149,8 +148,8 @@ export class Crafting {
     const before = this.profile
     this.profile = this.send(was.next.event)
     if (this.profile === before) return
-    const thing = typeof was.key === 'number' ? thingOf(this.profile, was.key)! : null
-    this.made = { was, cost: was.next.cost, thing, show: { blows: thing ? blowsFor(thing.temper) : 1, worn: !!thing, t: 0 } }
+    const thing = thingOf(this.profile, was.key)!
+    this.made = { was, cost: was.next.cost, thing, show: { blows: blowsFor(thing.temper), t: 0 } }
     this.paint()
     this.fly(was.next.cost)
     this.cheer({ type: 'pour' })
@@ -161,8 +160,8 @@ export class Crafting {
     const { t: from } = show
     show.t += dt
     const passed = (at: number) => from < at && show.t >= at
-    for (let n = 0; n < show.blows; n++) if (passed(landsAt(n))) { if (n < show.blows - 1) this.cheer({ type: 'blow', n }); else { this.cheer({ type: 'made', temper: made.thing?.temper ?? null }); this.paint() } }
-    if (made.thing?.temper === 5 && passed(heroAt(show))) this.cheer({ type: 'light' })
+    for (let n = 0; n < show.blows; n++) if (passed(landsAt(n))) { if (n < show.blows - 1) this.cheer({ type: 'blow', n }); else { this.cheer({ type: 'made', temper: made.thing.temper }); this.paint() } }
+    if (made.thing.temper === 5 && passed(heroAt(show))) this.cheer({ type: 'light' })
     if (show.t >= endOf(show)) { this.made = null; this.paint(); this.focus() }
     else this.fill(made)
   }
@@ -173,7 +172,7 @@ export class Crafting {
     const end = endOf(made.show) - REST
     if (made.show.t < end) {
       // Nothing is heard twice, and what was not yet is heard once.
-      const temper = made.thing?.temper ?? null
+      const temper = made.thing.temper
       // The last temper is not over with its last blow. Its light is still to come.
       const heard = made.show.t >= (temper === 5 ? heroAt(made.show) : landsAt(made.show.blows - 1))
       made.show.t = end
@@ -213,14 +212,12 @@ export class Crafting {
       tiles.fill(own.map((l) => ({ key: l.key, face: l.face, name: l.name, temper: l.temper, marks: l.next && canPay(p, l.next.cost) ? ['ready' as const] : [] })), line?.key ?? null)
     }
     $('#crafting .empty').textContent = lines.length ? '' : LISTS[tab].empty
-    // On the anvil itself for a thing. What is no thing has only its picture.
-    $('#crafting .hole').replaceChildren(...(line && typeof line.key !== 'number' ? [icon(line.face)] : []))
     const cost = made?.cost ?? line?.next?.cost
     $('#crafting .moulds').replaceChildren(...(cost ? MATERIALS.filter((m) => cost[m]).map((m) => this.mould(m, cost[m]!)) : []))
     if (made) this.fill(made)
     $('#crafting .side').replaceChildren(...(line ? (made ? this.came(made) : this.about(line)) : []))
     const can = !!line?.next && canPay(p, line.next.cost)
-    const does = !line ? null : !line.next ? 'As good as it gets' : !can ? 'Not enough yet' : line.key === 'heart' ? 'Make a heart' : `Forge to temper ${line.temper! + 1}`
+    const does = !line ? null : !line.next ? 'As good as it gets' : !can ? 'Not enough yet' : `Forge to temper ${line.temper! + 1}`
     label($('#forge'), made ? 'Go on' : does, !!made || can)
     $('#forge').classList.toggle('main', can && !made)
   }
@@ -244,13 +241,7 @@ export class Crafting {
   /** What it is now beside what it would be, and what that means. */
   private about({ key, next }: Line): Node[] {
     const p = this.profile
-    if (key === 'heart') return [
-      el('div', { className: 'cards one' }, el('div', { className: 'card on' }, el('small', { textContent: 'You can make' }), icon('hearts'), el('h2', { textContent: 'A heart' }), el('p', { className: 'dim', textContent: `You have ${p.hearts}` }))),
-      el('p', { className: 'why better', textContent: `${say(ECONOMY.heart)} become one.`.replace(/^./, (c) => c.toUpperCase()) }),
-      el('p', { className: 'dim', textContent: 'It takes one to bring anything to temper 5. Deep dungeons hold them too.' }),
-      ...this.sources(ECONOMY.heart),
-    ]
-    const thing = thingOf(p, key as number)!
+    const thing = thingOf(p, key)!
     const heading = el('h2', { className: 'which' }, plainly(thing.kind), el('small', { textContent: aside(thing.kind) }))
     if (!next) return [heading, el('div', { className: 'cards one' }, this.card(thing, 'Now', null, true)), el('p', { className: 'why', textContent: 'Nothing the smith knows can make it better.' })]
     // What is only carried counts for nothing, so it is judged as if it were on.
@@ -277,7 +268,6 @@ export class Crafting {
   }
   /** What was just made, in as few words as can be read while looking at it. */
   private came({ thing, was, show }: Made): Node[] {
-    if (!thing) return [el('h2', { className: 'which', textContent: 'A heart' }), el('p', { className: 'why better', textContent: sceneOf(show).done ? `You have ${this.profile.hearts}.` : '' })]
     const { name, look } = TEMPER[thing.temper]
     return [el('h2', { className: 'which', textContent: plainly(thing.kind) }), el('p', { className: 'dim', textContent: aside(thing.kind) }),
       ...(sceneOf(show).done ? [el('p', { className: 'reached', textContent: `Temper ${thing.temper}` }), el('p', { className: 'why better', textContent: name }), el('p', { textContent: `${look}.` })] : [el('p', { className: 'dim', textContent: `From temper ${was.temper} to ${thing.temper}` })])]

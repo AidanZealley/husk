@@ -18,8 +18,8 @@ export function icon(item: Item | Material) {
   i.style.setProperty('--y', String(y))
   return i
 }
-/** What there is of each material, as a picture and a number. Hearts only show once there is one. */
-export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p[m]).map((m) => {
+/** What there is of each material, as a picture and a number. */
+export const purse = (p: Profile) => MATERIALS.map((m) => {
   const one = el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), wordFor(m, p[m]))
   one.dataset.of = m
   return one

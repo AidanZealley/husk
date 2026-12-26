@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Hearts are gone. Core fragments do their work: temper 5 takes nine, high dungeons hold six, and so does the Doorkeeper now and then. Every heart you had is six core fragments now.',
   'Clearing out your bag is two presses. Y, or G, says how much is spare and what it gives, and shows it apart from what is worth keeping, with a reason for each. Press it again and the spare things are gone. The best of each way of fighting stays, and so does whatever can become better than what you wear. Change your mind about any of them with A.',
   'The inventory has a new look. Your hero stands in the place you are in, with what you wear on both sides and your bag beside them. Pick a part of your body and the camera goes there: your bag shows only what fits, next to what you wear. LB and RB, or Q and E, go on to the next part. Copies are one picture with a number.',
   'Your gear has a sound. Leather, plate, blades and guns each land, are picked up and go on in their own way, and come apart in their own way too. At the smith every temper ends differently, and the last one is worth waiting for. A prize you hold up has a few notes of its own.',

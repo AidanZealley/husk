@@ -71,20 +71,6 @@ export const STUFF = {
     }],
     heap: [[0, 0, 0, 0, 1, 0.5]],
   },
-  // A machine's: a violet light in an iron cage with cut pipes, and nothing red, which is for warnings.
-  hearts: {
-    // Two lobes and a point, or it would be a pot.
-    bits: [(at) => {
-      for (const s of [-1, 1]) part(at, facet(ball(0.56, 7).scale(1, 1.05, 0.95)), VIOLET, s * 0.4, 0.26, 0)
-      part(at, facet(new THREE.ConeGeometry(0.93, 1.35, 6).rotateX(Math.PI).scale(1, 1, 0.72)), VIOLET, 0, -0.6, 0)
-      // Held by two bands, with what fed it cut off short.
-      part(at, ring(0.86, 0.12, 8), PIPE, 0, -0.12, 0, [Math.PI / 2 - 0.2, 0.42, 0])
-      block(at, CAGE, [0.2, 0.9, 1.1], [0, 0, 0], [0, 0, 0.1])
-      rod(at, PIPE, [0.12, 0.4, -0.1], [0.3, 1.25, -0.1], 0.22)
-      rod(at, CAGE, [-0.42, 0.6, 0], [-0.62, 1.12, 0], 0.18)
-    }],
-    heap: [[0, 0, -0.05, 0, 1, 0.2]],
-  },
   scrap: { bits: scraps, heap: [[0, -0.1, -0.35, 0, 1.12, 0], [1, 0.62, 0.42, -0.35, 0.68, 0.4], [2, -0.62, 0.4, -0.2, 0.66, 0]] },
 } satisfies Record<string, Stuff>
 export type StuffId = keyof typeof STUFF
