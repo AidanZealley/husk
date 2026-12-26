@@ -34,7 +34,7 @@ export class Dust {
 
   /** Somebody let go of so much. */
   leave(by: number, x: number, z: number, n: number) {
-    const many = Math.min(EACH, 3 + Math.ceil(n * 1.6))
+    const many = Math.min(EACH, 1 + Math.ceil(n * 1.6))
     for (let i = 0; i < many && this.grains.length < MOST; i++) {
       const [a, out] = [Math.random() * 6.283, 0.5 + Math.random() * 1.1]
       this.grains.push({ by, from: new THREE.Vector3(x + Math.sin(a) * 0.25, 0.5 + Math.random() * 0.9, z + Math.cos(a) * 0.25), out: new THREE.Vector3(Math.sin(a) * out, 0.5 + Math.random() * 1.2, Math.cos(a) * out), t: 0, long: FIRST + Math.random() * (LAST - FIRST), size: 0.16 + Math.random() * 0.16 })

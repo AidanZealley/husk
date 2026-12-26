@@ -29,8 +29,8 @@ export type Gyre = Adds & { wide: number; lasts: number; shuts: number; eats: bo
 export type Cinder = Adds & { wide: number; falls: number; burns: number; great: number }
 
 const lash = { jumps: 6, leap: 4.6, ends: 1, back: false, stuns: 0 }
-const gyre = { wide: 3.4, lasts: 2, shuts: 2.2, eats: false, holds: 0 }
-const cinder = { wide: 2.6, falls: 1, burns: 0, great: 1 }
+const gyre = { wide: 4.4, lasts: 2, shuts: 3, eats: false, holds: 0 }
+const cinder = { wide: 3.4, falls: 1, burns: 0, great: 1 }
 
 export const SPELLS = {
   lash: {
@@ -45,8 +45,8 @@ export const SPELLS = {
     name: 'Gyre', does: 'A whirl drags everyone toward its middle, then shuts with a clap.', range: 8, at: 0.12, chain: 0.22, time: 0.42,
     levels: [
       { ...gyre, adds: 'Drags them together for two seconds', damage: 11 },
-      { ...gyre, adds: 'Wider and longer, and swallows what they throw', wide: 4.6, lasts: 3, eats: true, damage: 14 },
-      { ...gyre, adds: 'Holds them helpless before it shuts', wide: 5, shuts: 2.8, lasts: 3, eats: true, holds: 1.1, damage: 20 },
+      { ...gyre, adds: 'Wider and longer, and swallows what they throw', wide: 5.2, lasts: 3, eats: true, damage: 14 },
+      { ...gyre, adds: 'Holds them helpless before it shuts', wide: 5.6, shuts: 3.4, lasts: 3, eats: true, holds: 1.1, damage: 20 },
     ],
   },
   cinder: {
@@ -54,7 +54,7 @@ export const SPELLS = {
     levels: [
       { ...cinder, adds: 'One falls', damage: 11 },
       { ...cinder, adds: 'Three fall, marching away from you', falls: 3, damage: 11 },
-      { ...cinder, adds: 'The last is a great one, and the floor burns', falls: 3, burns: 3, great: 1.9, damage: 12 },
+      { ...cinder, adds: 'The last is a great one, and the floor burns', falls: 3, burns: 3, great: 1.6, damage: 12 },
     ],
   },
 } as const satisfies { lash: Common<Lash>; gyre: Common<Gyre>; cinder: Common<Cinder> }

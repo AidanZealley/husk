@@ -107,7 +107,7 @@ try {
   // Open floor and nobody near, so neither a pillar nor a blow gets in the way.
   const clear = () => get(() => { const r = husk.run(); r.foes = []; r.shots = []; Object.assign(r.heroes[0], { hp: 1e6, x: 4.4, z: 4.4, vx: 0, vz: 0, action: { kind: 'free' }, buffer: null }) })
   await clear()
-  const dust = (share) => get((share) => { husk.run().strikes = []; husk.run().heroes[0].dust = husk.settings.tune.dustToFill * share }, share)
+  const dust = (share) => page.evaluate((share) => { husk.run().strikes = []; husk.run().heroes[0].dust = husk.settings.tune.dustToFill * share }, share)
   const share = () => get(() => Math.round((husk.run().heroes[0].dust / husk.settings.tune.dustToFill) * 100))
   const hold = (i, on) => page.evaluate(([i, on]) => { pad.buttons[i].pressed = on }, [i, on])
   const [Y, LB, RT] = [3, 4, 7]
@@ -701,20 +701,23 @@ async function lord(address, { kind, name, breaks, stages }) {
   await page.waitForTimeout(500)
   await shot('awake')
   ok('it has the large bar and its own name', (await page.getAttribute('#elites li', 'aria-label')) === name && (await page.textContent('#banner')) === name)
-  const seen = await get(async (kind) => {
+  const seen = await get(async ([kind, stages]) => {
     const { tune } = husk.settings
     husk.settings.tune = { ...tune, enemyDamage: 0 }
     await husk.dive('delve', 1)
     const seen = new Set()
+    const shown = (stage) => stage.filter((s) => seen.has(s)).length >= stage.length - 2
     for (let i = 0; i < 3000 && husk.mode() === 'playing'; i++) {
       const f = husk.run().foes.find((o) => o.kind === kind)
       if (f) seen.add(f.action.attack ?? f.action.kind)
+      // A bot that spends its dust well can end the second stage before it has shown what it does, so its health is held up until then.
+      if (f?.stage === 2 && !shown(stages[1])) f.hp = Math.max(f.hp, f.full * 0.4)
       husk.advance(24)
       await new Promise((done) => requestAnimationFrame(done))
     }
     husk.settings.tune = tune
     return [...seen]
-  }, kind)
+  }, [kind, stages])
   ok('a bot beats it, whatever it does, and walks out', (await get(() => husk.mode())) === 'done' && [breaks, 'dying'].every((s) => seen.includes(s)) && stages.every((stage) => stage.filter((s) => seen.includes(s)).length >= stage.length - 2), seen.join())
   ok('no shader is made in the fight', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.goto(`${url}${address}=2`)

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { canPay, dustIn, pay, WHOLE } from '../src/sim/dust.ts'
-import { FOES, specOf } from '../src/sim/foes.ts'
+import { canPay, pay, WHOLE } from '../src/sim/dust.ts'
+import { ELITES, FOES, specOf } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
-import { type CommonKind, type Foe, type Input, join, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
+import { type BossKind, type CommonKind, type Foe, type Input, join, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { OPEN } from './open.ts'
@@ -43,38 +43,45 @@ test('the dead let go of what they cost, however they die and whoever did it, to
     // Out of the way of the blast.
     if (name.startsWith('a bloat')) run.heroes[0].z = -20
     does(run)
-    const all = FOES.husk.cost + (name.startsWith('a bloat') ? FOES.bloat.cost : 0)
+    const all = FOES.husk.dust + (name.startsWith('a bloat') ? FOES.bloat.dust : 0)
     assert.equal(run.foes.length, 0, name)
     assert.deepEqual(had(run), [all, all], name)
   }
 })
 
-test('blows that do not kill give nothing, and bigger ones give more', () => {
+test('a blow that does not kill somebody ordinary gives nothing, and bigger ones hold more', () => {
   const run = meet()
-  run.foes = [foe('brute', 0, 1.8, { hp: 999, full: 999 })]
+  run.foes = [foe('husk', 0, 1.8, { hp: 999, full: 999 })]
   play(run, 2, (i) => still({ attack: i % 5 === 0 }))
   assert.deepEqual(had(run), [0])
-  assert.ok(FOES.brute.cost > FOES.husk.cost * 3)
+  assert.ok(FOES.brute.dust > FOES.husk.dust * 3)
+  assert.deepEqual([FOES.mite.dust, FOES.wasp.dust], [0.2, 0.2])
 })
 
-test('elites and bosses let go of theirs as their health goes, and never any of it twice', () => {
-  for (const f of [foe('brute', 0, 1.8, { elite: true as never }), { ...foe('husk', 0, 1.8), kind: 'doorkeeper', action: { kind: 'stuck', t: 0, time: 1e9, attack: 'wedge' } } as Foe]) {
-    Object.assign(f, { hp: 400, full: 400 })
-    const whole = dustIn(f, f.hp, tune)
-    assert.ok(Math.abs(whole - (f.kind === 'doorkeeper' ? tune.dustFromBoss * tune.dustToFill : specOf(f).cost)) < 1e-9)
-    const run = meet()
-    run.foes = [f]
-    const at: number[] = []
-    let got = 0
-    while (run.foes.includes(f) && f.hp > 0 && at.length < 200) {
-      run.heroes[0].dust = 0
-      hurtFoe(run, f, { x: 0, z: 1 }, 7, 0, 0, 'slam', tune, 1, 0)
-      got += run.heroes[0].dust
-      at.push(got)
+test('great ones let go of theirs as they are hurt, as much for each share of their health, and never more in all', () => {
+  const great = Object.keys(FOES).filter((kind) => FOES[kind as CommonKind].pays === 'hurt')
+  assert.deepEqual(great.sort(), ['bear', 'boar', 'brute', 'bulwark', 'ram', 'tortoise'])
+  assert.ok(Object.values(ELITES).every(({ pays }) => pays === 'hurt'))
+  const lord = (kind: BossKind, attack: string) => ({ ...foe('husk', 0, 1.8), kind, action: { kind: 'stuck', t: 0, time: 1e9, attack } }) as Foe
+  for (const make of [() => foe('brute', 0, 1.8), () => foe('husk', 0, 1.8, { elite: true }), () => lord('doorkeeper', 'wedge'), () => lord('stag', 'rake')]) {
+    // Hit harder, they let go of more at a time and of the same in all.
+    for (const harm of [3, 7, 150]) {
+      const f = Object.assign(make(), { hp: 400, full: 400 })
+      const run = meet()
+      run.foes = [f]
+      let got = 0
+      while (run.foes.includes(f) && f.hp > 0) {
+        const { hp } = f
+        Object.assign(run.heroes[0], { dust: 0 })
+        run.events = []
+        hurtFoe(run, f, { x: 0, z: 1 }, harm, 0, 0, 'slam', tune, 1, 0)
+        const blow = run.events.flatMap((e) => (e.type === 'dust' ? [e.size] : [])).reduce((a, b) => a + b, 0)
+        const share = (hp - Math.max(0, f.hp)) / 400
+        assert.ok(share > 0 && Math.abs(blow - Math.min(tune.dustToFill, share * specOf(f).dust)) < 1e-6, `${f.kind}: ${blow} for ${share}`)
+        got += share * specOf(f).dust
+      }
+      assert.ok(Math.abs(got - specOf(f).dust) < 1e-6, `${f.kind}: ${got} of ${specOf(f).dust}`)
     }
-    assert.ok(Math.abs(got - whole) < 1e-6, `${f.kind}: ${got.toFixed(2)} of ${whole}`)
-    const half = at[Math.floor(at.length / 2)] / whole
-    assert.ok(half > 0.35 && half < 0.65, `${f.kind}: ${half.toFixed(2)} of it half way`)
   }
 })
 
@@ -83,7 +90,7 @@ test('the bar holds no more than is needed, and tells each time it is enough for
     const run = meet(spell)
     const ready: [number, boolean][] = []
     for (let i = 0; i < 40; i++) {
-      run.foes = [foe('brute', 0, 1.8, { hp: 0.1 })]
+      run.foes = [foe('choir', 0, 1.8, { hp: 0.1 })]
       run.events = []
       hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 9, 0, 0, 'cut', tune, 1, 0)
       for (const e of run.events) if (e.type === 'ready') ready.push([e.n, !!e.spell])

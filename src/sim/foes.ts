@@ -78,12 +78,15 @@ export type FoeSpec = {
   /** What each costs to include in a wave, and how many arrive together. */
   cost: number
   pack: number
+  /** How much dust it holds in all, and when it lets go of it: all at once as it dies, or as it is hurt, a share for each share of its health. */
+  dust: number
+  pays: 'dying' | 'hurt'
 }
 
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
   warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, hole: 0, lanes: [0], lunge: 6, locks: 0.55, aims: 7, sticks: 0, steps: 0, bound: 0, nose: 0, calls: [], give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, stalks: 0, flies: false, apart: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1,
+  throws: 0, chases: 0, stalks: 0, flies: false, apart: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1, dust: 1, pays: 'dying',
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -91,36 +94,36 @@ const ROLES: Record<Role, FoeSpec> = {
   husk: HUSK,
   acolyte: {
     ...HUSK, speed: 2.6, damage: 12, range: 8.5, hold: 5.8, windup: 0.8, strike: 0.1, recover: 0.8, rest: 1.6,
-    warn: 'aim', reach: 0, arc: 0, lunge: 0, give: 1.1, casts: true, cost: 2,
+    warn: 'aim', reach: 0, arc: 0, lunge: 0, give: 1.1, casts: true, cost: 2, dust: 2,
   },
   brute: {
     ...HUSK, hp: 16, speed: 2, size: 0.85, damage: 26, range: 2.4, hold: 1.7, windup: 0.95, strike: 0.12, recover: 1.2, rest: 0.9,
-    reach: 3, arc: Math.PI, lunge: 0, give: 0.22, heals: true, cost: 5,
+    reach: 3, arc: Math.PI, lunge: 0, give: 0.22, heals: true, cost: 5, dust: 5, pays: 'hurt',
   },
   /** Vermin. One is nothing; the pack is the enemy. */
   mite: {
     ...HUSK, hp: 0.5, speed: 6.2, turn: 11, size: 0.27, damage: 6, range: 1.7, hold: 0.7, windup: 0.36, strike: 0.16, recover: 0.45, rest: 1.1,
-    reach: 1, arc: 0.8, lunge: 9, give: 1.3, cost: 0.4, pack: 5,
+    reach: 1, arc: 0.8, lunge: 9, give: 1.3, cost: 0.4, pack: 5, dust: 0.2,
   },
   /** Charges the length of its lane whether or not the hero is still there. */
   ram: {
     ...HUSK, hp: 9, speed: 2.9, turn: 5, size: 0.7, damage: 24, range: 8, hold: 5, windup: 0.8, strike: 0.72, recover: 1.15, rest: 0.8,
-    warn: 'lane', reach: 1.25, arc: 0.9, lunge: 12.5, give: 0.35, cost: 2.5,
+    warn: 'lane', reach: 1.25, arc: 0.9, lunge: 12.5, give: 0.35, cost: 2.5, dust: 2.5, pays: 'hurt',
   },
   /** Nothing gets through its shield from the front but a heavy blow. It turns slowly, and thrusting opens its guard. */
   bulwark: {
     ...HUSK, hp: 8, speed: 2.1, turn: 1.9, size: 0.55, damage: 17, range: 2.8, hold: 2, windup: 0.75, strike: 0.16, recover: 1, rest: 1.1,
-    reach: 3.3, arc: 0.4, lunge: 4, give: 0.4, guard: 1.25, cost: 2.5,
+    reach: 3.3, arc: 0.4, lunge: 4, give: 0.4, guard: 1.25, cost: 2.5, dust: 2.5, pays: 'hurt',
   },
   /** Lit by any blow, by another blast, or by whoever stays within its `range` for too long. The blast does not care whose side anyone is on. It flies a long way when hit. */
   bloat: {
     ...HUSK, hp: 4, speed: 2.4, turn: 6, size: 0.6, damage: 24, range: 2.7, hold: 0.8, windup: 1.15,
-    reach: 3, arc: Math.PI, lunge: 0, give: 1.5, blast: 6, cost: 2,
+    reach: 3, arc: Math.PI, lunge: 0, give: 1.5, blast: 6, cost: 2, dust: 2,
   },
   /** Sings to one great enemy, whom nothing can harm, and hides behind it. With none near, to three others, who take half the harm. They hurry and cannot be staggered, and killing it stuns them. Alone, it comes for the hero. */
   choir: {
     ...HUSK, hp: 5, speed: 2.7, turn: 5, size: 0.5, damage: 12, range: 2.6, hold: 6.4, windup: 0.85, strike: 0.14, recover: 1.1, rest: 1.4,
-    reach: 2.9, arc: Math.PI, lunge: 0, give: 0.9, tether: 3, cost: 3,
+    reach: 2.9, arc: Math.PI, lunge: 0, give: 0.9, tether: 3, cost: 3, dust: 3,
   },
 }
 /** The Overgrown Works. Each is the role it plays, but for what is its own. See `docs/creatures.md`. */
@@ -143,7 +146,7 @@ const WORKS: Record<WorksKind, FoeSpec> = {
   /** Circles out of reach in a pack, so that one of them is always behind the hero, and hardly dares to leap at anyone who faces it. A leap runs into stone and mire like any charge. */
   hound: {
     ...ROLES.husk, hp: 4.5, speed: 5, turn: 9, size: 0.5, damage: 19, range: 6, hold: 4.6, windup: 0.62, strike: 0.36, recover: 1.05, rest: 1.5,
-    warn: 'lane', reach: 0.9, arc: 0.9, lunge: 15.5, locks: 0.6, aims: 8, give: 1.1, stalks: 0.22, cost: 1.5, pack: 3,
+    warn: 'lane', reach: 0.9, arc: 0.9, lunge: 15.5, locks: 0.6, aims: 8, give: 1.1, stalks: 0.22, cost: 1.5, pack: 3, dust: 1.5,
   },
 }
 export const FOES: Record<CommonKind, FoeSpec> = { ...ROLES, ...WORKS }
@@ -156,7 +159,7 @@ export const ORB_SPEED = 6.5
 
 const crowned = (s: FoeSpec): FoeSpec => ({
   ...s, hp: s.hp * 2.2, speed: s.speed * 1.1, size: s.size * 1.3, damage: s.damage * 1.25, reach: s.reach * 1.25, wide: s.wide * 1.3, lunge: s.lunge * 1.1,
-  shock: s.shock && { ...s.shock, rings: s.shock.rings + 1, damage: s.shock.damage * 1.25 }, leaves: s.leaves && { ...s.leaves, size: s.leaves.size * 1.15, damage: s.leaves.damage * 1.25 }, give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2,
+  shock: s.shock && { ...s.shock, rings: s.shock.rings + 1, damage: s.shock.damage * 1.25 }, leaves: s.leaves && { ...s.leaves, size: s.leaves.size * 1.15, damage: s.leaves.damage * 1.25 }, give: s.give * 0.5, blast: s.blast * 1.5, cost: s.cost * 2.2, dust: s.dust * 2.2, pays: 'hurt',
 })
 export const ELITES = Object.fromEntries(Object.entries(FOES).map(([kind, s]) => [kind, crowned(s)])) as Record<CommonKind, FoeSpec>
 
@@ -169,9 +172,11 @@ const AGAIN = { plain: returned(FOES), elite: returned(ELITES) }
  * make it hopeless without armour, and fair in a whole set at the temper `regions.ts` asks for. Judge both by `pnpm pace boss`.
  */
 const HEAVY = 3.3
+/** The dust in a boss: four full bars at the `dustToFill` in `tune.ts`. */
+const LORDLY = 240
 /** The Doorkeeper between attacks. Nothing pushes it, so nothing knocks its door aside either. */
 export const BOSS: FoeSpec = {
-  ...HUSK, hp: 320, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5,
+  ...HUSK, hp: 320, speed: 2.3, turn: 2.4, size: 1.25, hold: 2, rest: 0.9, reach: 0, lunge: 0, give: 0, guard: 1.25, cost: 5, dust: LORDLY, pays: 'hurt',
 }
 /** The same once its door is broken: nothing to hide behind, and nothing to slow it down. */
 export const RAGE: FoeSpec = { ...BOSS, speed: 3.7, turn: 4, rest: 0.55, guard: 0 }
@@ -208,7 +213,7 @@ const DOORS: Record<AttacksOf['doorkeeper'], FoeSpec> = {
 /** The same for the stag. Not every blow counts in full on it, so it has less health than it seems to. */
 const WEIGHTY = 6.1
 /** The Iron Stag while the hill holds it: it only turns, and not far. */
-const HELD: FoeSpec = { ...HUSK, hp: 580, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.55, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5 }
+const HELD: FoeSpec = { ...HUSK, hp: 580, speed: 0, turn: 1.3, size: 1.6, hold: 0, rest: 0.55, reach: 0, lunge: 0, give: 0, bound: 1.05, cost: 5, dust: LORDLY, pays: 'hurt' }
 /** On its feet. */
 const LOOSE: FoeSpec = { ...HELD, speed: 3.3, turn: 1.9, size: 1.7, hold: 4.4, rest: 0.5, bound: 0, nose: 2.4 }
 const ANTLERS: Record<AttacksOf['stag'], FoeSpec> = {

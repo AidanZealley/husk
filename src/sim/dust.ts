@@ -1,5 +1,6 @@
-import { isBoss, specOf } from './foes.ts'
+import { specOf } from './foes.ts'
 import { emit, type Foe, type Hero, type Run } from './run.ts'
+import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
 import { SIGNATURES } from './weapons.ts'
 
@@ -12,8 +13,6 @@ import { SIGNATURES } from './weapons.ts'
 export const WHOLE = 1
 /** The share of a full bar a dive begins with, so that the first group can already be met with something. */
 export const BEGINS = 0.5
-/** In how many pieces a great one lets go of its dust as its health goes, because there may be nobody else in the fight to get any from. */
-const PIECES = { elite: 4, boss: 24 }
 /** Adding up tenths never comes out exactly. */
 const HAIR = 1e-6
 
@@ -22,21 +21,20 @@ export function pay(h: Hero, share: number, tune: Tune) {
   h.dust = Math.max(0, h.dust - share * tune.dustToFill)
 }
 
-/** How much dust an enemy still holds with so much health left. Someone ordinary holds all of it until they die. */
-export function dustIn(f: Foe, hp: number, tune: Tune) {
-  if (hp <= 0) return 0
-  const [all, pieces] = isBoss(f) ? [tune.dustFromBoss * tune.dustToFill, PIECES.boss] : [specOf(f).cost, f.elite ? PIECES.elite : 1]
-  return all * Math.ceil((hp / f.full) * pieces - HAIR) / pieces
+/** How much dust an enemy still holds with so much health left. How much there was, and when it lets go, is in its line in `foes.ts`. */
+export function dustIn(f: Foe, hp: number) {
+  const { dust, pays } = specOf(f)
+  return hp <= 0 ? 0 : pays === 'hurt' ? dust * Math.min(1, hp / f.full) : dust
 }
 
-/** Lets go of what an enemy no longer holds, now that it has `left` health of the `had` it had. All of it goes to every hero. */
-export function release(run: Run, f: Foe, had: number, left: number, tune: Tune) {
-  const n = dustIn(f, had, tune) - dustIn(f, left, tune)
+/** Lets go of what an enemy no longer holds, now that it has `left` health of the `had` it had. All of it goes to every hero, from `where` it was struck. */
+export function release(run: Run, f: Foe, had: number, left: number, tune: Tune, where: Vec = f) {
+  const n = dustIn(f, had) - dustIn(f, left)
   if (n > 0) run.heroes.forEach((h, hero) => {
     const before = h.dust
     h.dust = Math.min(tune.dustToFill, before + n)
     if (h.dust <= before) return
-    const at = { x: f.x, z: f.z, hero }
+    const at = { x: where.x, z: where.z, hero }
     emit(run, { type: 'dust', ...at, size: h.dust - before })
     // Said each time there is enough for one more heavy attack, and when there is enough for a spell.
     const { costs } = SIGNATURES[h.loadout.signature]

@@ -58,14 +58,14 @@ const fallen = (run: Run, h: Hero, tune: Tune): Hero['action'] => run.heroes.som
 const PIECES = 2
 
 /** Takes health from an enemy. What a hero takes also goes towards saving everyone else who is down. */
-function wound(run: Run, f: Foe, damage: number, tune: Tune, hero?: number) {
+function wound(run: Run, f: Foe, damage: number, tune: Tune, on: Vec, hero?: number) {
   // No more than there was to take, so that one great blow to something small is not worth a crowd.
   const harm = Math.min(damage, Math.max(0, f.hp))
   if (hero !== undefined) run.heroes.forEach(({ action }, i) => { if (action.kind === 'down' && i !== hero) action.done += harm * (f.elite || isBoss(f) ? PRIZED : 1) })
   const quarter = () => Math.ceil((f.hp / f.full) * PIECES)
   const [before, had] = [quarter(), f.hp]
   f.hp -= harm
-  release(run, f, had, f.hp, tune)
+  release(run, f, had, f.hp, tune, on)
   // Health comes out of a boss as it comes apart, because there is nobody else in the fight to get any from.
   if (isBoss(f)) for (let i = quarter(); i < before && f.hp > 0; i++) run.orbs.push({ id: run.nextId++, x: f.x + (random(run) - 0.5) * 3, z: f.z + (random(run) - 0.5) * 3, t: 0 })
 }
@@ -133,7 +133,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     hold(f, stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
-      wound(run, f, (damage * power * on.worth) / 2, tune, hero)
+      wound(run, f, (damage * power * on.worth) / 2, tune, on, hero)
       f.flash = 0.09
       if (f.hp <= 0) fell(run, f, at, stop, tune)
     }
@@ -142,7 +142,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   const held = heldBy(run, f)
   const set = isSet(f, tune)
   const braced = set && !stops
-  wound(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), tune, hero)
+  wound(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), tune, on, hero)
   f.flash = 0.09
   shove(braced ? BRACED : 1)
   hold(f, stop)

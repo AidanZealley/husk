@@ -112,7 +112,7 @@ test('the door stops blows from the front until it is overhead or stuck, and bei
     const { run, f } = facing(3, action)
     run.events = []
     hurtFoe(run, f, { x: 0, z: -from }, 1, 0, 0, 'cut', tune)
-    return [run.events[0].type, f.full - f.hp]
+    return [run.events.find((e) => e.type !== 'dust')!.type, f.full - f.hp]
   }
   const stuck: Foe['action'] = { kind: 'stuck', t: 0, time: 1, attack: 'wedge' }
   assert.deepEqual(struck({ kind: 'move', t: 0 }, 1), ['block', 0])
