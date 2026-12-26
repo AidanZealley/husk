@@ -122,7 +122,7 @@ try {
   await page.waitForFunction(() => husk.run().heroes[0].action.kind === 'free')
   await clear()
   await dust(1)
-  const readied = (is) => page.waitForFunction((is) => husk.run().heroes[0].readies === is, is, { timeout: 3000 }).then(() => true, () => false)
+  const readied = (is) => page.waitForFunction((is) => !!husk.run().heroes[0].readies === is, is, { timeout: 3000 }).then(() => true, () => false)
   await hold(Y, true); await tilt(1, 0, 0, 0)
   const aims = (await readied(true)) && (await page.waitForFunction(() => Math.cos(husk.run().heroes[0].facing - Math.PI * 0.75) > 0.99, null, { timeout: 3000 }).then(() => true, () => false))
   await shot('drawn')
