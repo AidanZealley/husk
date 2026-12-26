@@ -5,7 +5,7 @@ import { icon, pips } from './things'
 
 /** What a tile can say besides what it is, and how that is read out. */
 const MARKS = {
-  new: 'new', stronger: 'stronger than what you wear', ready: 'the smith can temper it', marked: 'marked to dismantle', precious: 'tempered',
+  new: 'new', stronger: 'stronger than what you wear', ready: 'the smith can temper it', marked: 'to be dismantled', precious: 'tempered',
 } as const
 export type Mark = keyof typeof MARKS
 export type Cell<K> = {
@@ -61,9 +61,9 @@ export class Tiles<K extends string | number> {
   }
 }
 
-/** Says what a button does, or takes it away. One that can't be used can still be reached, and says why. */
-export function label(where: HTMLElement, text: string | null, on = true) {
+/** Says what a button does, with `more` after it, or takes it away. One that can't be used can still be reached, and says why. */
+export function label(where: HTMLElement, text: string | null, on = true, ...more: (Node | string)[]) {
   where.hidden = text === null
   where.ariaDisabled = String(!on)
-  where.querySelector('span')!.textContent = text
+  where.querySelector('span')!.replaceChildren(text ?? '', ...more)
 }

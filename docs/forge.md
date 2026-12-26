@@ -38,11 +38,11 @@ type Profile = {
 | `worn`, `carried`, `made` | `apply` | `equipped` (look, arms, strength), both screens, the trader |
 | `ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader |
 | `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper`, `heart` and `buy`, which are refused anywhere but `camp`. The title |
-| `Inventory.view`: the `whole` hero, one place `open` (which, what it was opened from, and whether it is asked about dismantling), `marking` many, or `sure` about those. `Inventory.at`: what is looked at, a carried thing by its number or a place | `Inventory` | Its page, and through `place` and `trying` the camera and the hero |
+| `Inventory.view`: the `whole` hero, one place `open` (which, what it was opened from, and whether it is asked about dismantling), or `clearing` the bag out, with the `marks` of what would go. `Inventory.at`: what is looked at, a carried thing by its number or a place | `Inventory` | Its page, and through `place` and `trying` the camera and the hero |
 | `Portrait`: what the camera is on, how far the hero was dragged round, and what they have on of what is looked at | `Portrait` | The stage, which draws one view and glides to it from wherever it was |
 | `Crafting.tab`, `at` and `made`. `made` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
 
-Worked out when asked, never stored: the stacks of the bag, armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
+Worked out when asked, never stored: the stacks of the bag, what is spare and why, armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
 
 ### Events
 
@@ -67,7 +67,7 @@ Worked out when asked, never stored: the stacks of the bag, armour, damage, whic
 
 ### What runs at the same time
 
-The page steps the run or shows a screen, never both. With a friend the run goes on under the inventory, so a find can arrive while it is open. Both screens ask for the profile every frame, and each names things by their number, so nothing that arrives moves what is looked at or marked. A friend who starts a dive while somebody is at the smith closes that screen. Everything there was paid for in one step or not at all.
+The page steps the run or shows a screen, never both. With a friend the run goes on under the inventory, so a find can arrive while it is open. Both screens ask for the profile every frame, and each names things by their number, so nothing that arrives moves what is looked at. What arrives while the bag is being cleared out is never marked, so nothing goes that was not seen. A friend who starts a dive while somebody is at the smith closes that screen. Everything there was paid for in one step or not at all.
 
 A dive that waits is never ended without a word. While there is one, the title offers only **Carry on** and **Go home**, which says that the dive ends. A save closed at the camp opens as `away`.
 
@@ -84,15 +84,27 @@ Aidan chose this layout from drawings on the 26th of December 2026. The hero sta
 | In an open place: wear it, or take it off if it is what is worn | A | Enter | Its button, or press it again |
 | Dismantle one | X | X | Its button |
 | The next place | LB, RB | Q, E | The two buttons over the bag |
-| Dismantle many, in the whole view | Y | G | Its button |
+| Clear out the bag, in the whole view, and once more to do it | Y, Y | G, G | Its button |
+| While clearing out: keep it, or don't | A | Enter | Its button, or press it again |
 | Back | B | Esc | Its button |
 
 - **Copies are one tile with how many there are.** `stacksOf` in `src/profile/stacks.ts` works that out from the single things of the profile. What is stronger than what is worn comes first, with an arrow, and then the strongest. New things have a dot until they were looked at.
 - **The look stays with the thing.** Once worn it is looked at where it is worn, so the same button takes it off again. A hand can only swap what it holds, so there the button is not shown for what is in it.
-- **X takes one of a stack**, and the look stays there. It asks first if the thing is tempered, stronger than what is worn, or needed for a whole set. Everything else goes at once.
-- **Dismantle many** is over everything carried. A marks a stack, X goes through the quick picks and says what it would mark next: everything weaker than what is worn, copies that are only as good as well, or nothing. A quick pick leaves one of each piece of a whole set, so a stack can be marked in part, as in 3/4. A sword or a gun is only weaker than one that fights in the same way. Y shows the total, and asks once.
+- **X takes one of a stack**, and the look stays there. What is spare goes at once. It asks about what is worth keeping, and says why it is.
 - **Empty slots** fill up four rows of the bag, so that it reads as one. It holds any number of things, and scrolls.
 - **The hero tries on what is looked at**, once no direction is held, the look has rested for 0.15 s and the camera is there. Cutting them anew costs a slow machine a tenth of a second, which would be seen in anything that moves.
+
+### Clearing out
+
+Aidan found marking things by hand fiddly, and could not tell what was safe to dismantle. So **the game sorts and the player checks**. `src/profile/spare.ts` has the one rule: a thing is spare when something else that is owned does its job. That is something for the same place that fights in the same way, is at least as good now, and would be at least as good with every temper on both. Of two that are just as good, what is worn stays, and then the oldest.
+
+- Clearing out therefore always leaves something for each thing that is no worse, now or later. A test holds that for hundreds of bags.
+- The best sword and gun of each way of fighting always stay. So does the first of a better kind, however little it is tempered.
+- Owning a whole set in the bag means nothing. Only wearing it does.
+
+The button in the whole view says how many things are spare and what they give, before it is pressed. Pressed, it shows those already marked, above what is worth keeping. That view is the question, so the same button does it. The name, the temper, the number and one line of why are there for whatever is looked at. **A** changes one mind and leaves everything where it is, so A again takes it back. The reason is worked out beside all that stays, so marking the one thing that made another spare turns that other's line into a warning. Something tempered that would go has a `!` on it, and the heading counts them.
+
+As worth is counted now, the first temper of a kind is as good as the last of the kind before it (Hound at 1 has 5 armour, and so has Leather at 5). So a better kind is never weaker, only as good at worst. The rule and its words don't depend on that.
 
 ### The camera
 

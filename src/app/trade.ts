@@ -1,10 +1,10 @@
 import { TEMPER } from '../render/temper'
 import { MATERIALS, say } from '../profile/economy'
-import { isArm } from '../profile/items'
+import { isArm, plainly } from '../profile/items'
 import { canPay, type Profile, type ProfileEvent, type Thing, thingOf } from '../profile/profile'
 import { type Offer, offersOf } from '../profile/trade'
 import { $, el } from './page'
-import { aside, icon, plainly, purse } from './things'
+import { aside, icon, purse } from './things'
 
 /**
  * The trader: what is for sale. It holds only what has just been bought. What is for sale lives in the profile, and every press sends the

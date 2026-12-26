@@ -226,7 +226,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .stand::after { background: linear-gradient(90deg, rgb(var(--dark)) 4%, rgb(var(--dark) / 0) 17%); opacity: 0; transition: opacity .3s }
 .stand[data-view=open]::after { opacity: 1 }
 .stand h1, .stand h2 { font-size: calc(54 * var(--u)); line-height: 1; color: var(--ink) }
-.stand[data-view=many] h2 { font-size: calc(48 * var(--u)) }
+.stand[data-view=clearing] h2 { font-size: calc(46 * var(--u)) }
 .stand[data-view=open] h2 { font-size: calc(72 * var(--u)) }
 .stand small { font-size: calc(32 * var(--u)) }
 
@@ -252,7 +252,9 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .stand .heading { display: flex; align-items: baseline; gap: calc(14 * var(--u)); height: calc(66 * var(--u)) }
 /* Those that are looked at reach past their own edges, which must not be cut off. */
 .stand .bag { flex: none; display: grid; grid-template-columns: repeat(var(--across), var(--tile)); gap: var(--gap); align-content: start; width: max-content; max-height: calc((var(--tile) + var(--gap)) * 4 + 4 * var(--u)); margin: calc(-6 * var(--u)); padding: calc(6 * var(--u)); padding-right: calc(16 * var(--u)); scroll-padding: calc(6 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; pointer-events: auto }
-.stand[data-view=many] .bag { flex-shrink: 1; min-height: calc(var(--tile) * 1.5) }
+/* While clearing out, what is spare is above what is worth keeping, and each scrolls by itself, so that some of both is always in sight. */
+.stand .kept { display: none } .stand[data-view=clearing] h2.kept { display: block; margin: calc(14 * var(--u)) 0 calc(8 * var(--u)); font-size: calc(38 * var(--u)) } .stand[data-view=clearing] .bag { display: grid; flex-shrink: 1; min-height: calc(var(--tile) * 1.3); max-height: calc((var(--tile) + var(--gap)) * 2 + 4 * var(--u)) }
+.stand[data-view=clearing] .about { margin-top: calc(18 * var(--u)) } .stand .about .which { display: flex; align-items: center; gap: calc(18 * var(--u)) } .stand .heading .fine { align-self: center; gap: calc(8 * var(--u)); white-space: nowrap }
 .stand[data-view=open] .bag { max-height: calc((var(--tile) + var(--gap)) * 2 + 4 * var(--u)) }
 .stand .about { display: grid; justify-items: start; align-content: start; gap: calc(8 * var(--u)); margin-top: calc(30 * var(--u)); color: #e6d8c4 }
 .stand .about .pips { position: static; gap: calc(5 * var(--u)); padding: calc(3 * var(--u)) calc(2 * var(--u)) } .stand .about .pips b { width: calc(12 * var(--u)); height: calc(12 * var(--u)) } .pips b.off { background: #0008 }
@@ -261,7 +263,8 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 /* One number against another. */
 .versus { --size: calc(92 * var(--u)); display: flex; align-items: center; gap: calc(22 * var(--u)); margin: calc(8 * var(--u)) 0 }
 .versus div { display: grid; grid-template-columns: auto auto; column-gap: calc(12 * var(--u)); align-items: center } .versus .icon { grid-row: 1 / 3 } .versus b { align-self: end; font-weight: 400; font-size: calc(60 * var(--u)); line-height: .8; color: var(--ink) } .versus small { align-self: start; white-space: nowrap } .versus > i { font-style: normal; font-size: calc(70 * var(--u)); color: var(--dim) } .versus .better b { color: var(--found) } .versus .worse b { color: #8fb4d8 }
-.stand .gives { --size: calc(56 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); font-size: calc(42 * var(--u)); color: var(--ink) } .stand .gives .icon:not(:first-child) { margin-left: calc(20 * var(--u)) }
+.stand .gives { --size: calc(56 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); font-size: calc(42 * var(--u)); color: var(--ink) } .stand .gives .icon:not(:first-child) { margin-left: calc(20 * var(--u)) } .stand .heading .gives { align-self: center; margin-left: auto } .stand .gives:empty { display: none }
+.stand[data-view=whole] #many { flex-basis: 100%; order: -1; justify-content: flex-end } .stand footer span { display: flex; align-items: center; gap: calc(8 * var(--u)) } .stand footer .icon { --size: calc(44 * var(--u)); margin-left: calc(6 * var(--u)) }
 
 /* What each button does, as the letter on it and a word. */
 .stand footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(12 * var(--u)) calc(26 * var(--u)); margin: auto calc(-16 * var(--u)) 0 calc(-20 * var(--u)) }
@@ -275,13 +278,14 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 /* A finger has no keys to be told of, and needs something to press. */
 @media (hover: none) {
   body:not([data-device=pad]) .stand kbd { display: none }
-  .stand footer { gap: calc(12 * var(--u)); margin-right: 0 } .stand footer button, .stand .step button { justify-content: center; min-height: calc(72 * var(--u)); padding: 0 calc(22 * var(--u)); background: #2a2140; text-shadow: none } .stand footer #equip:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
+  .stand footer { gap: calc(12 * var(--u)); margin: auto 0 0 } .stand footer button, .stand .step button, .stand[data-view=whole] #many { justify-content: center; min-height: calc(72 * var(--u)); padding: 0 calc(22 * var(--u)); background: #2a2140; text-shadow: none } .stand footer #equip:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
   /* A press on a tile marks it, so what is left to press is this. */
-  .stand[data-view=many] footer:has(#many:not([hidden])) #equip:not([aria-disabled=true]) { background: #2a2140; color: var(--ink) } .stand[data-view=many] footer #many:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
+  .stand[data-view=clearing] footer #equip:not([aria-disabled=true]) { background: #2a2140; color: var(--ink) } .stand[data-view=clearing] footer #many:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
   body:not([data-device=pad]) .stand .step i { display: block; min-width: calc(30 * var(--u)) } .stand .step button { min-height: calc(56 * var(--u)) }
 }
 /* A phone on its side has little of everything, so what is to be read is larger there. */
 @media (max-height: 520px) and (orientation: landscape) { .stand { font-size: calc(40 * var(--u)) } }
+@media (hover: none) and (orientation: landscape) { .stand[data-view=whole] .bag { max-height: calc((var(--tile) + var(--gap)) * 3 + 4 * var(--u)) } }
 /* Upright: the hero above, and the bag below. */
 @media (max-aspect-ratio: 1) {
   .stand { --u: min(100vw / 620, 100dvh / 1240); grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr) auto }
@@ -290,6 +294,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   .stand header { left: calc(22 * var(--u)); right: calc(22 * var(--u)); top: calc(12 * var(--u) + env(safe-area-inset-top)); flex-direction: row-reverse; justify-content: space-between }
   .stand main { grid-area: 2 / 1 / 3 / 4; width: calc(568 * var(--u)); min-height: calc(670 * var(--u)); margin: calc(14 * var(--u)) auto 0; padding: 0 0 calc(20 * var(--u)) }
   .stand .bag { max-height: calc((var(--tile) + var(--gap)) * 3 + 4 * var(--u)) } .stand .about { margin-top: calc(18 * var(--u)) } .stand[data-view=open] h2 { font-size: calc(60 * var(--u)) }
+  .stand .heading .gives { --size: calc(44 * var(--u)); font-size: calc(36 * var(--u)) } .stand .heading .gives .icon:not(:first-child) { margin-left: calc(8 * var(--u)) }
   .stand footer { justify-content: stretch; margin: auto 0 0; padding-top: calc(12 * var(--u)) } .stand footer button { flex: 1 0 auto } .stand .blank:nth-child(n + 19) { display: none }
 }
 

@@ -51,6 +51,8 @@ export function kindOf(item: Item) {
   if (placeOf(item) === 'gun') return GUNS[ARSENAL.gun[idOf(item) as Arms['gun']].class].name
   return `${entry(idOf(item) as KnightId).name} ${placeOf(item)}`
 }
+/** A name that says what it is, where there is no room for two. */
+export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
 export const ideaOf = (item: Item) => (isArm(item) ? armOf(item).idea : '')
 /** What a weapon does when it is held back and let go. */
 export const heldFor = (item: Item) => (placeOf(item) === 'weapon' ? SIGNATURES[signatureIn(idOf(item) as Arms['weapon'])] : null)

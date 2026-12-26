@@ -232,8 +232,6 @@ export const trying = (p: Profile, { kind, temper }: Pick<Thing, 'kind' | 'tempe
 /** How good a thing is, to set beside another for the same place. */
 export const strengthOf = ({ kind, temper }: Thing) => worthOf(kind, temper)
 export const wearsAll = (p: Profile, set: KnightId) => piecesOf(set).every((kind) => p.worn[placeOf(kind)]?.kind === kind)
-/** The sets there is every piece of, worn or carried. */
-export const wholeSets = (p: Profile) => { const kinds = kindsOf(p); return KNIGHTS.filter((set) => piecesOf(set).every((kind) => kinds[kind])) }
 /** What protects the hero: everything they wear. */
 export const armour = (p: Profile) => SLOTS.reduce((n, slot) => n + (wornIn(p, slot) ? strengthOf(wornIn(p, slot)!) : 0), 0)
 /** The set whose gift is in use, which is the one that all of is worn. */

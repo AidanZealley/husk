@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { say, wordFor } from '../src/profile/economy.ts'
 import { type Item, piecesOf } from '../src/profile/items.ts'
-import { apply, armour, given, having, newProfile, type Profile, tempered, trying, wornOf } from '../src/profile/profile.ts'
-import { against, breaks, changes, fells, picked, regrets } from '../src/profile/words.ts'
+import { apply, armour, given, having, newProfile, type Profile, tempered, trying } from '../src/profile/profile.ts'
+import { changes, fells } from '../src/profile/words.ts'
 import { damageOf } from '../src/profile/items.ts'
 import { WEAPONS } from '../src/sim/weapons.ts'
 import { specOf } from '../src/sim/foes.ts'
@@ -57,31 +57,6 @@ test('a gift that is won or lost by a change is said', () => {
   const next = apply(p, { type: 'equip', id: p.carried[0].id })
   assert.equal(texts(p, next).at(-1), '- You no longer wear all of Leather, and lose its gift: your dash comes back sooner.')
   assert.equal(texts(next, p).at(-1), '+ You wear all of Leather. Your dash comes back sooner.')
-})
-
-test('quick picks mark what is weaker, and never what would break up a whole set', () => {
-  const p = carrying(having(piecesOf('leather'), 3), ['helm/leather', 1], ['helm/leather', 3], ['helm/leather', 4], ['gloves/leather', 2], ['weapon/worn', 1], ['weapon/houndstooth', 1])
-  const kinds = (pick: Parameters<typeof picked>[1]) => picked(p, pick).map((id) => p.carried.find((t) => t.id === id)!).map((t) => `${t.kind} ${t.temper}`)
-  assert.deepEqual(kinds('weaker'), ['helm/leather 1', 'gloves/leather 2'])
-  assert.deepEqual(kinds('copies'), ['helm/leather 1', 'helm/leather 3', 'gloves/leather 2', 'weapon/worn 1'])
-  assert.deepEqual(kinds('none'), [])
-  assert.equal(against(p, p.carried.find((t) => t.kind === 'weapon/houndstooth')!), null, 'a heavy sword is not a weaker everyday one')
-
-  // In Hound, with all of Leather carried, some of it twice.
-  const both = carrying(having(piecesOf('hound'), 1), ...piecesOf('leather').map((kind): [Item, Level] => [kind, 2]), ['boots/leather', 1], ['boots/leather', 3])
-  assert.deepEqual(picked(both, 'copies').map((id) => both.carried.find((t) => t.id === id)!).map((t) => `${t.kind} ${t.temper}`), ['boots/leather 2', 'boots/leather 1'], 'the best of each piece stays')
-  assert.deepEqual(breaks(both, picked(both, 'copies')), [])
-  const boots = both.carried.filter((t) => t.kind === 'boots/leather').map((t) => t.id)
-  assert.deepEqual([breaks(both, boots.slice(1)), breaks(both, boots)], [[], ['leather']])
-  assert.deepEqual(regrets(apply(both, { type: 'dismantle', ids: boots.slice(1) }), both.carried.find((t) => t.id === boots[0])!), ['It is at temper 2.', 'This breaks up Leather, whose gift is: your dash comes back sooner.'])
-  // Whatever is worn is out of reach, so no worn set can be broken up.
-  assert.deepEqual(breaks(both, both.carried.map((t) => t.id)), ['leather'])
-})
-
-test('only something plain that is no better than what is worn goes without a question', () => {
-  const p = carrying(having(piecesOf('leather'), 1), ['helm/leather', 1], ['helm/leather', 2], ['helm/hound', 1], ['weapon/houndstooth', 1])
-  assert.deepEqual(p.carried.map((t) => regrets(p, t)), [[], ['It is at temper 2.', 'It is stronger than what you wear.'], ['It is stronger than what you wear.'], ['It fights in another way than what you hold.']])
-  assert.equal(wornOf(p).length, 7)
 })
 
 test('one core fragment is one', () => {

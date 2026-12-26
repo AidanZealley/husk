@@ -10,7 +10,7 @@ const carrying = (...carried: Profile['carried'][number][]): Profile => ({ ...ha
 
 test('only what is of one kind at one temper is one stack, and every single thing is in one', () => {
   const p = carrying(thing(10, 'helm/leather'), thing(11, 'boots/leather'), thing(12, 'helm/leather', 2), thing(13, 'helm/leather', 1, true))
-  const all = stacksOf(p)
+  const all = stacksOf(p, p.carried)
   assert.deepEqual(all.map((s) => [...s.ids]).sort(), [[10, 13], [11], [12]].sort())
   assert.deepEqual(all.flatMap((s) => s.ids).sort(), p.carried.map((t) => t.id).sort())
   assert.ok(all.find((s) => s.ids.includes(10))!.fresh, 'one that is new makes it new')
@@ -19,6 +19,6 @@ test('only what is of one kind at one temper is one stack, and every single thin
 test('what is stronger than what is worn comes first, and then the strongest', () => {
   // Boots of Leather beat a bare place. A helm of Leather does not beat Hound.
   const p = carrying(thing(10, 'helm/leather', 3), thing(11, 'boots/leather'), thing(12, 'helm/leather'), thing(13, 'helm/drake'))
-  assert.deepEqual(stacksOf(p).map((s) => s.thing.id), [13, 11, 10, 12])
-  assert.deepEqual(stacksOf(p, 'helm').map((s) => s.thing.id), [13, 10, 12])
+  assert.deepEqual(stacksOf(p, p.carried).map((s) => s.thing.id), [13, 11, 10, 12])
+  assert.deepEqual(stacksOf(p, p.carried.filter((t) => t.kind.startsWith('helm'))).map((s) => s.thing.id), [13, 10, 12])
 })

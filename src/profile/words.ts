@@ -6,8 +6,8 @@ import { playerIn, REGION_IDS, REGIONS } from '../sim/regions.ts'
 import type { Tune } from '../sim/tune.ts'
 import { GUNS, WEAPONS } from '../sim/weapons.ts'
 import type { Material } from './economy.ts'
-import { GIFTS, idOf, isArm, type Item, piecesOf, placeOf, takenWith } from './items.ts'
-import { armour, carriedOf, equipped, giftOf, type Profile, strengthOf, type Thing, trying, wholeSets, wornIn } from './profile.ts'
+import { GIFTS, idOf, isArm, type Item, kindOf, placeOf, takenWith } from './items.ts'
+import { armour, equipped, giftOf, type Profile, strengthOf, type Thing, trying, wornIn } from './profile.ts'
 import { readyFor } from './ready.ts'
 
 /** What a choice means for the player. Everything here is worked out by comparing the profile as it is with the one it would be, so what is said can never disagree with the rules. */
@@ -23,6 +23,8 @@ const shots = (n: number) => (n === 1 ? 'one shot' : `${n} shots`)
 
 /** How something fights: its class. Two of the same class only differ in how good they are. */
 export const classOf = (kind: Item) => { const hand = placeOf(kind) as Hand; return hand === 'weapon' ? ARSENAL.weapon[idOf(kind) as Arms['weapon']].class : ARSENAL.gun[idOf(kind) as Arms['gun']].class }
+/** What that is called, to go on with in a sentence. */
+export const fightsAs = (kind: Item) => kindOf(kind).toLowerCase()
 /** The damage of each blow of a chain, or of each shot. */
 function blowsOf(hand: Hand, p: Profile, tune: Numbers) {
   const { arms, strength } = equipped(p)
@@ -62,7 +64,7 @@ export function changes(before: Profile, after: Profile, tune: Numbers): Change[
     const { kind } = ordinary(before)
     const [a, b] = [fells(hand, before, tune), fells(hand, after, tune)]
     if (classOf(from.kind) !== classOf(to.kind)) {
-      out.push({ text: `It fights as a ${(hand === 'weapon' ? WEAPONS[classOf(to.kind) as keyof typeof WEAPONS] : GUNS[classOf(to.kind) as keyof typeof GUNS]).name.toLowerCase()}, with another reach and speed.`, way: null })
+      out.push({ text: `It fights as a ${fightsAs(to.kind)}, with another reach and speed.`, way: null })
       const by = hand === 'weapon' ? steadily(after, tune) / steadily(before, tune) - 1 : 0
       if (Math.abs(by) > 0.005) say(by > 0, `Swung without a pause, it does ${asMuch(by)} damage.`)
       // One blow of a slow weapon is no better for being a large one.
@@ -91,8 +93,6 @@ export function numberOf({ kind, temper }: Thing, p: Profile, tune: Numbers) {
   return { n: Number(mean(blowsOf(hand, trying(p, { kind, temper }), tune)).toFixed(1)), unit: hand === 'weapon' ? 'a blow' : 'a shot' }
 }
 
-// ------------------------------------------------------------------ what can go
-
 /** Whether a carried thing is stronger, weaker or as good as what is worn there, from 1 to -1. Arms that fight in different ways can't be told apart by that, which is null. A bare place is worse than anything. */
 export function against(p: Profile, thing: Thing): number | null {
   const worn = wornIn(p, placeOf(thing.kind))
@@ -100,30 +100,6 @@ export function against(p: Profile, thing: Thing): number | null {
   if (isArm(thing.kind) && classOf(thing.kind) !== classOf(worn.kind)) return null
   return Math.sign(strengthOf(thing) - strengthOf(worn))
 }
-export type QuickPick = 'none' | 'weaker' | 'copies'
-/** What a quick pick marks: what is weaker than what is worn, and with `copies` also what is only as good. The best piece of each set that is whole is left out, unless one like it is worn. */
-export function picked(p: Profile, pick: QuickPick): number[] {
-  if (pick === 'none') return []
-  const spared = wholeSets(p).flatMap((set) => piecesOf(set)).flatMap((kind) => (wornIn(p, placeOf(kind))?.kind === kind ? [] : best(carriedOf(p).filter((t) => t.kind === kind))))
-  return carriedOf(p).filter((t) => { const by = against(p, t); return by !== null && by <= (pick === 'copies' ? 0 : -1) && !spared.includes(t) }).map((t) => t.id)
-}
-const best = (all: readonly Thing[]) => all.toSorted((a, b) => b.temper - a.temper).slice(0, 1)
-/** The sets that are whole now and would not be without these. */
-export function breaks(p: Profile, ids: readonly number[]): KnightId[] {
-  const left = wholeSets({ ...p, carried: p.carried.filter((t) => !ids.includes(t.id)) })
-  return wholeSets(p).filter((set) => !left.includes(set))
-}
-/** What somebody should know before one thing is dismantled. Without anything to say it goes at once. */
-export function regrets(p: Profile, thing: Thing): string[] {
-  const by = against(p, thing)
-  return [
-    ...(thing.temper > 1 ? [`It is at temper ${thing.temper}.`] : []),
-    ...(by === null ? ['It fights in another way than what you hold.'] : by > 0 ? ['It is stronger than what you wear.'] : []),
-    ...broken(p, [thing.id]),
-  ]
-}
-/** What it means for a set that is whole now to lose these. */
-export const broken = (p: Profile, ids: readonly number[]) => breaks(p, ids).map((set) => `This breaks up ${entry(set).name}${GIFTS[set].gives ? `, whose gift is: ${giftText(set)}` : ''}.`)
 
 // ------------------------------------------------------------------ where things come from
 

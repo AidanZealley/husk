@@ -1,7 +1,6 @@
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
-import { isItem } from '../profile/items'
-import { plainly } from './things'
+import { isItem, plainly } from '../profile/items'
 import { isOpen, lastOf } from '../sim/area'
 import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'

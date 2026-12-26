@@ -1,5 +1,5 @@
 import { type Cost, ECONOMY, type Material, MATERIALS, say, wordFor } from '../profile/economy'
-import { isArm, type Item, PLACES, placeOf } from '../profile/items'
+import { isArm, type Item, PLACES, placeOf, plainly } from '../profile/items'
 import { apply, canPay, carriedOf, nextTemper, type Profile, type ProfileEvent, strengthOf, tempered, type Thing, thingOf, wornOf, worthForging } from '../profile/profile'
 import { changes, type Numbers, numberOf, SOURCES } from '../profile/words'
 import type { OnAnvil } from '../render/bench'
@@ -9,7 +9,7 @@ import type { Way } from './menu'
 import type { Button } from './pad'
 import type { Handled } from './handled'
 import { $, el } from './page'
-import { aside, icon, plainly, purse } from './things'
+import { aside, icon, purse } from './things'
 import { label, Tiles } from './tiles'
 
 const TABS = ['equipment', 'skills', 'spells'] as const
