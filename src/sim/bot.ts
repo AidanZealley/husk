@@ -1,6 +1,6 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
 import { best } from './casting.ts'
-import { canPay, WHOLE } from './dust.ts'
+import { canPay, costOf } from './dust.ts'
 import { charges, type FoeSpec, isBoss, isGreat, isLit, isWarded, laneTo, middleOf, partsOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
@@ -87,7 +87,7 @@ const WORTH = 4
 /** Where a bot casts what it has saved up, or null if it is better kept. It keeps it for a boss, somebody great or a crowd. */
 export function mark(run: Run, h: Hero, tune: Tune): Aimed | null {
   const { loadout: { spell }, action } = h
-  if (!spell || !canPay(h, WHOLE) || (action.kind !== 'free' && action.kind !== 'swing')) return null
+  if (!spell || !canPay(h, costOf(h, 'cast', tune)) || (action.kind !== 'free' && action.kind !== 'swing')) return null
   const found = best(run, h, spell, { x: 0, z: 1 }, -1, tune)
   if (!found || asleep(run, found.foe) || !(isBoss(found.foe) || isGreat(found.foe) || found.struck >= WORTH)) return null
   return { way: { x: found.at.x - h.x, z: found.at.z - h.z }, lean: 0.9 }
@@ -163,7 +163,7 @@ export type Spends = 'both' | 'heavy' | 'spell' | 'none'
 export function heavyAt(run: Run, h: Hero, foes: Foe[], tune: Tune): Vec | null {
   const { action, loadout } = h
   const spec = signatureOf(loadout.signature.id)
-  if ((action.kind !== 'free' && action.kind !== 'swing') || !canPay(h, spec.costs)) return null
+  if ((action.kind !== 'free' && action.kind !== 'swing') || !canPay(h, costOf(h, 'heavy', tune))) return null
   const there = foes.filter((f) => dist(f, h) < spec.far && sees(run.area, h, f))
   const boss = there.find(isBoss)
   if (boss) { const at = markOf(boss, h); return at.d < BESIDE ? at : null }

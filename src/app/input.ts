@@ -3,8 +3,7 @@ import type { Pipeline } from '../render/pipeline'
 import { dist } from '../sim/math'
 import type { Aimed, Hero, Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
-import { canPay } from '../sim/dust'
-import { signatureOf } from '../sim/weapons'
+import { canPay, costOf } from '../sim/dust'
 import { Draw } from './draw'
 import { ahead, ATTACK, type Button, castAhead, DASH, HEAVY, Pad, padInput, pointed, SHOOT, world } from './pad'
 import { Press } from './press'
@@ -167,12 +166,12 @@ export class Controls {
   }
 
   /** What the player asks of `hero`, who is theirs. */
-  read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme }: Settings): Input {
+  read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme, tune }: Settings): Input {
     const { blind } = this
     // The one way out of an attack that is being aimed, and it costs nothing.
     if (this.tapped.dash) this.draw.callOff()
     const busy = hero.buffer?.want === 'heavy' || hero.action.kind === 'signature'
-    const drawn = this.draw.read(performance.now(), canPay(hero, signatureOf(hero.loadout.signature.id).costs), busy)
+    const drawn = this.draw.read(performance.now(), canPay(hero, costOf(hero, 'heavy', tune)), busy)
     const tapped = { ...this.tapped, heavy: this.tapped.heavy || drawn.heavy }
     this.tapped = NOTHING
     this.blind = false

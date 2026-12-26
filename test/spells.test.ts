@@ -151,18 +151,18 @@ test('a press in the same step as the hand takes up a spell still casts it', () 
 test('Arc Lash goes from one to the next, comes back, and stuns the one it was aimed at', () => {
   const seen = SKILL_LEVELS.map((level) => {
     const run = alone('lash', level)
-    run.foes = [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', 0, 4 + i * 2.5, { hp: 999, action: { kind: 'move', t: 0 } }))
+    run.foes = Array.from({ length: 18 }, (_, i) => foe('husk', 0, 4 + i * 0.9, { hp: 999, action: { kind: 'move', t: 0 } }))
     const [first] = run.foes
-    const hits = struck(play(run, 1.5, press({ at: { x: 0, z: 4 } })), 'zap')
+    const hits = struck(play(run, 2, press({ at: { x: 0, z: 4 } })), 'zap')
     return { hits: hits.length, reached: new Set(hits).size, stunned: first.action.kind === 'daze' }
   })
-  assert.deepEqual(seen.map((s) => s.reached), [6, 6, 7])
-  assert.deepEqual(seen.slice(0, 2).map((s) => s.hits), [6, 11])
-  assert.ok(seen[2].hits > 11)
+  assert.deepEqual(seen.map((s) => s.reached), [10, 10, 16])
+  assert.deepEqual(seen.slice(0, 2).map((s) => s.hits), [10, 19])
+  assert.ok(seen[2].hits > 19)
   assert.deepEqual(seen.map((s) => s.stunned), [false, true, true])
 })
 
-test('Arc Lash strikes somebody all alone three times, and goes back and forth between two', () => {
+test('Arc Lash strikes somebody all alone twice, and goes back and forth between two', () => {
   const hits = (level: SkillLevel, n: number) => {
     const run = alone('lash', level)
     run.foes = Array.from({ length: n }, (_, i) => foe('brute', i * 2, 5, { hp: 999, full: 999 }))
@@ -170,7 +170,7 @@ test('Arc Lash strikes somebody all alone three times, and goes back and forth b
     return run.foes.map((f) => all.filter((id) => id === f.id).length)
   }
   for (const level of SKILL_LEVELS) assert.deepEqual(hits(level, 1), [AGAIN])
-  assert.deepEqual(hits(1, 2), [3, 3])
+  assert.deepEqual(hits(1, 2), [2, 2])
   assert.deepEqual(hits(1, 3), [2, 2, 2])
 })
 

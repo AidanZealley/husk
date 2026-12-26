@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { fallsOf, nextJump, whereTo } from '../../sim/casting'
-import { canPay, WHOLE } from '../../sim/dust'
+import { canPay } from '../../sim/dust'
 import type { Vec } from '../../sim/math'
 import { type Aimed, type Hero, type Jump, type Run, stands } from '../../sim/run'
 import { gyreAt, lashAt } from '../../sim/spells'
@@ -81,11 +81,11 @@ export class Mark {
     if (this.held && to && spell) {
       const at = whereTo(run, hero, spell, to, tune)
       const a = { spell: spell.id, level: spell.level }
-      this.c.value.set(HUES[a.spell]).multiplyScalar(canPay(hero, WHOLE) ? 1 : 0.3)
+      this.c.value.set(HUES[a.spell]).multiplyScalar(canPay(hero, tune[`${spell.id}Cost`]) ? 1 : 0.3)
       // It grows out of the hero as the button goes down.
       const grown = 1 - (1 - Math.min(1, this.held / 0.12)) ** 3
       if (a.spell === 'lash') {
-        const spec = lashAt(a.level)
+        const spec = lashAt(a.level, tune)
         const hand = { x: hero.x, z: hero.z }
         const path: Jump[] = []
         for (let next = nextJump(run, { ...at, hand, path }, spec); next; next = nextJump(run, { ...at, hand, path }, spec)) path.push({ id: next.foe.id, x: next.on.x, z: next.on.z, from: next.from })

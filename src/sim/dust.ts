@@ -2,14 +2,13 @@ import { isBoss, specOf } from './foes.ts'
 import { emit, type Foe, type Hero, type Run, STEP } from './run.ts'
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
-import { SIGNATURES } from './weapons.ts'
 
 /**
  * Dust, which the dead release and which pays for heavy attacks and spells. `hero.dust` is a share of a full bar, from 0 to 1. `release` is the only thing
- * that adds to it and `pay` the only thing that takes from it, but for a camp's yard, where it comes by itself. What anything costs is in `SIGNATURES` and `WHOLE`. The model is in `docs/skills.md`.
+ * that adds to it and `pay` the only thing that takes from it, but for a camp's yard, where it comes by itself. What anything costs is in `tune.ts`. The model is in `docs/skills.md`.
  */
 
-/** What a spell costs. */
+/** A full bar. */
 export const WHOLE = 1
 /** What a dive begins with, so that the first group can already be met with something. */
 export const BEGINS = 0.5
@@ -40,17 +39,21 @@ export function dustIn(f: Foe, hp: number, tune: Tune) {
 /** Lets go of what an enemy no longer holds, now that it has `left` health of the `had` it had. All of it goes to every hero, from `where` it was struck. */
 export function release(run: Run, f: Foe, had: number, left: number, tune: Tune, where: Vec = f) {
   const n = dustIn(f, had, tune) - dustIn(f, left, tune)
-  if (n > 0) for (const h of run.heroes) gain(run, h, n, where)
+  if (n > 0) for (const h of run.heroes) gain(run, h, n, where, tune)
 }
+/** What a heavy attack or a spell of theirs costs. A spell they do not know costs more than anyone has. */
+export const costOf = ({ loadout: { signature, spell } }: Hero, want: 'heavy' | 'cast', tune: Tune) => (want === 'heavy' ? tune[`${signature.id}Cost`] : spell ? tune[`${spell.id}Cost`] : Infinity)
+
 /** So much comes to one hero, from somewhere. */
-export function gain(run: Run, h: Hero, n: number, where: Vec) {
+export function gain(run: Run, h: Hero, n: number, where: Vec, tune: Tune) {
   const before = h.dust
   const hero = run.heroes.indexOf(h)
   h.dust = Math.min(1, before + n)
   if (h.dust <= before) return
   emit(run, { type: 'dust', x: where.x, z: where.z, hero, size: h.dust - before })
   // Said each time there is enough for one more heavy attack, and when there is enough for a spell.
-  const { costs } = SIGNATURES[h.loadout.signature.id]
+  const costs = tune[`${h.loadout.signature.id}Cost`]
+  const { spell } = h.loadout
   const blows = (dust: number) => Math.floor(dust / costs + HAIR)
-  if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(h.loadout.spell && canPay(h, WHOLE) && { spell: h.loadout.spell.id }) })
+  if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(spell && canPay(h, tune[`${spell.id}Cost`]) && { spell: spell.id }) })
 }

@@ -298,7 +298,7 @@ export function specOf({ kind, elite, stage, action }: Kind): FoeSpec {
 export const blowOf = ({ kind, elite, attack }: Pick<Foe, 'kind' | 'elite'> & { attack?: AttackId }) => specOf({ kind, elite, action: { kind: 'strike', t: 0, attack } })
 
 /** What it starts with. Elites and bosses are given more in a dive with a partner. */
-export const healthOf = (f: Kind, tune: Tune) => specOf(f).hp * (f.elite || isBoss(f) ? tune.eliteHealth : 1)
+export const healthOf = (f: Kind, tune: Tune) => specOf(f).hp * (isBoss(f) ? tune.eliteHealth * tune.bossHealth : f.elite ? tune.eliteHealth : tune.enemyHealth)
 
 /** Whether its shield is up. A door is too big to get past until it is stuck. */
 export const guarding = (f: Foe) => specOf(f).guard > 0 && (isBoss(f) ? f.action.kind !== 'stuck' : f.action.kind === 'move' || f.action.kind === 'windup')

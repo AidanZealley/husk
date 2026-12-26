@@ -1,4 +1,5 @@
 import type { SkillLevel } from './skills.ts'
+import type { Tune } from './tune.ts'
 
 /** The spells there are. How each works is in `casting.ts`, how it looks is in `render/spells/`, and why each level is what it is is in `docs/skills.md`. */
 
@@ -28,7 +29,7 @@ export type Gyre = Adds & { wide: number; lasts: number; shuts: number; eats: bo
 /** Something that comes down. `falls` is how many, `wide` how far around each reaches, `great` what the last is multiplied by, and `burns` for how many seconds the floor does. */
 export type Cinder = Adds & { wide: number; falls: number; burns: number; great: number }
 
-const lash = { jumps: 6, leap: 4.6, ends: 1, back: false, stuns: 0 }
+const lash = { jumps: 10, leap: 4.6, ends: 1, back: false, stuns: 0 }
 const gyre = { wide: 4.8, lasts: 1.4, shuts: 3.4, eats: false, holds: 0 }
 const cinder = { wide: 3.4, falls: 1, burns: 0, great: 1 }
 
@@ -36,9 +37,9 @@ export const SPELLS = {
   lash: {
     name: 'Arc Lash', does: 'Lightning jumps from one to the next, and strikes again if there are few.', range: 8, at: 0.1, chain: 0.2, time: 0.34,
     levels: [
-      { ...lash, adds: 'Strikes six times', damage: 8 },
-      { ...lash, adds: 'Comes back through all of them, and stuns the last', back: true, stuns: 1.6, damage: 8.5 },
-      { ...lash, adds: 'Forks in two, and strikes ten times', jumps: 10, leap: 5.2, back: true, stuns: 1.6, ends: 2, damage: 10 },
+      { ...lash, adds: 'Strikes ten times', damage: 15 },
+      { ...lash, adds: 'Comes back through all of them, and stuns the last', back: true, stuns: 1.6, damage: 15 },
+      { ...lash, adds: 'Forks in two, and strikes sixteen times', jumps: 16, leap: 5.2, back: true, stuns: 1.6, ends: 2, damage: 17 },
     ],
   },
   gyre: {
@@ -60,9 +61,10 @@ export const SPELLS = {
 } as const satisfies { lash: Common<Lash>; gyre: Common<Gyre>; cinder: Common<Cinder> }
 /** The same numbers, for code that does not care which it has. */
 export const spellOf = (id: SpellId): Common<Adds> => SPELLS[id]
-export const lashAt = (level: SkillLevel): Lash => SPELLS.lash.levels[level - 1]
-export const gyreAt = (level: SkillLevel): Gyre => SPELLS.gyre.levels[level - 1]
-export const cinderAt = (level: SkillLevel): Cinder => SPELLS.cinder.levels[level - 1]
+/** What each is at a level, with what the sliders make of it. How wide something is has no slider, so whoever only draws it needs none. */
+export const lashAt = (level: SkillLevel, tune: Tune): Lash => { const l: Lash = SPELLS.lash.levels[level - 1]; return { ...l, damage: l.damage * tune.lashDamage, jumps: Math.max(1, l.jumps + tune.lashStrikes) } }
+export const gyreAt = (level: SkillLevel, tune?: Tune): Gyre => { const g: Gyre = SPELLS.gyre.levels[level - 1]; return { ...g, damage: g.damage * (tune?.gyreDamage ?? 1) } }
+export const cinderAt = (level: SkillLevel, tune?: Tune): Cinder => { const c: Cinder = SPELLS.cinder.levels[level - 1]; return { ...c, damage: c.damage * (tune?.cinderDamage ?? 1) } }
 
 /** Share of normal speed the hero may still move at while they cast. */
 export const CAST_PACE = 0.5

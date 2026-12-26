@@ -127,8 +127,9 @@ type Common = {
   for: 'sword' | 'heavy'
   /** For the player, in one short line. */
   does: string
-  /** The share of a full bar of dust it costs. */
+  /** The share of a full bar of dust it costs, and how many each of its blows does all its harm to, nearest first. Where their sliders start, which is what the simulation reads. */
   costs: number
+  full: number
   /** Seconds from the press until it goes off, until a cut or a dash may follow, and until the hero is free. Until `at` the player can still turn it. */
   at: number
   chain: number
@@ -186,7 +187,7 @@ export type Signature = Through | Drag | Front | Turns | Leap
 export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval' | 'millstone' | 'headsman'
 export const SIGNATURES = {
   line: {
-    name: 'Clean Line', for: 'sword', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
+    name: 'Clean Line', for: 'sword', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4, full: 5,
     at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 4.8, runs: 0.12, wide: 1.3, opens: 0.22,
     then: { back: { speed: 26, far: 5.6, wide: [1.3, 1.3], worth: 0.25 }, across: { speed: 26, far: 6.4, wide: [1.2, 1.2], worth: 0.25, waits: 0.2 } },
     levels: [
@@ -196,7 +197,7 @@ export const SIGNATURES = {
     ],
   },
   undertow: {
-    name: 'Undertow', for: 'sword', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4,
+    name: 'Undertow', for: 'sword', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4, full: 6,
     at: 0.44, chain: 0.64, time: 0.84, damage: 3.8, push: 2.6, stop: 3, far: 4.8, pulls: 0.12, tug: 0.25, heap: 1.5, wide: 3.2,
     levels: [
       { adds: 'Hooks them into a heap, then rips through it' },
@@ -205,7 +206,7 @@ export const SIGNATURES = {
     ],
   },
   wings: {
-    name: 'Oathwings', for: 'sword', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
+    name: 'Oathwings', for: 'sword', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4, full: 6,
     at: 0.14, chain: 0.34, time: 0.54, damage: 4, push: 2.4, stop: 1.2, far: 8, speed: 17, wide: [1.6, 3], round: 2,
     then: { back: { speed: 19, far: 8, wide: [2.4, 1.6], worth: 0.25 }, behind: { speed: 17, far: 8, wide: [1.6, 3], worth: 0.25 } },
     levels: [
@@ -215,7 +216,7 @@ export const SIGNATURES = {
     ],
   },
   upheaval: {
-    name: 'Upheaval', for: 'heavy', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
+    name: 'Upheaval', for: 'heavy', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2, full: 8,
     at: 0.3, chain: 0.66, time: 0.9, damage: 8, push: 2, stop: 2.6, far: 8.5, speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
     then: { after: { speed: 16, far: 8.5, wide: [1.6, 3], worth: 0.3, waits: 0.34, teeth: 7 } },
     levels: [
@@ -225,7 +226,7 @@ export const SIGNATURES = {
     ],
   },
   millstone: {
-    name: 'Millstone', for: 'heavy', does: 'Go round three times with everyone near caught in it. You can walk as you turn.', kind: 'turns', costs: 1 / 2,
+    name: 'Millstone', for: 'heavy', does: 'Go round three times with everyone near caught in it. You can walk as you turn.', kind: 'turns', costs: 1 / 2, full: 8,
     at: 0.3, chain: 1.14, time: 1.4, damage: 3, push: 2.6, stop: 1.4, far: 4.2, pace: 0.5, turns: [{ at: 0.3, wide: 3.6 }, { at: 0.65, wide: 3.8 }, { at: 1, wide: 4.2 }],
     levels: [
       { adds: 'Three turns, each wider than the last' },
@@ -234,7 +235,7 @@ export const SIGNATURES = {
     ],
   },
   headsman: {
-    name: 'Headsman', for: 'heavy', does: 'Leap at one enemy, the greatest one near, and bring the whole sword down on it.', kind: 'leap', costs: 1 / 2,
+    name: 'Headsman', for: 'heavy', does: 'Leap at one enemy, the greatest one near, and bring the whole sword down on it.', kind: 'leap', costs: 1 / 2, full: 2,
     at: 0.36, chain: 0.8, time: 1.1, damage: 12, push: 2.4, stop: 3.4, far: 5, lifts: 0.1, ahead: 1.3, wide: 1.1, shakes: 3, tug: 0.25,
     then: { after: { speed: 20, far: 6, wide: [0.8, 1.4], worth: 0.4, waits: 0.05, teeth: 5 } },
     levels: [

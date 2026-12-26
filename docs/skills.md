@@ -71,13 +71,25 @@ Built: four quick heavy attacks, two heavy ones, or one spell. `pnpm worth` spen
 
 | | How it is played | One alone | 12 close | 12 all round | 12 in a line |
 | --- | --- | --- | --- | --- | --- |
-| 4 × Clean Line | You run through them | 16 | 88 | 44 | 112 |
-| 4 × Undertow | Pulls them together | 16 | 81 | 97 | 61 |
-| 4 × Oathwings | From a little way off | 16 | 92 | 56 | 96 |
-| 2 × Upheaval | A widening row ahead of you | 16 | 152 | 96 | 176 |
-| Arc Lash, level 1 | Loose crowds, and one alone | 24 | 48 | 48 | 48 |
+| 4 × Clean Line | You run through them | 16 | 73 | 44 | 82 |
+| 4 × Undertow | Pulls them together | 16 | 64 | 74 | 52 |
+| 4 × Oathwings | From a little way off | 16 | 65 | 53 | 69 |
+| 2 × Upheaval | A widening row ahead of you | 16 | 134 | 84 | 140 |
+| Arc Lash, level 1 | Loose crowds, and one alone | 30 | 150 | 150 | 150 |
 | Gyre, level 1 | Drags them together, then shuts | 17 | 204 | 204 | 204 |
 | Cinderfall, level 1 | One spot, a beat later | 17 | 204 | 153 | 204 |
+
+**A heavy attack does all its harm only to the nearest few** (`full` in `weapons.ts`: 5 or 6 for a quick sword, 8 for a heavy one). Everyone past them is thrown as before and takes a quarter (`pastTargets`). Aidan played the Works with an Upheaval that killed tens at once, for half of what an Arc Lash cost that struck six, so saving up for a spell made no sense. Such a kill also paid for the next one. Each skill has sliders for its harm, its cost and how many it strikes, and what they say is what the simulation reads.
+
+Bots through the Works as far as the stag with the heavy sword, 32 dives each, good to about 9 either way (`pnpm survive works leather4 hound1 weapon=heavy signature=upheaval`, with `spell=lash1 spends=spell` for the last):
+
+| | Leather at 4, mashes | careful | Hound at 1, mashes | careful |
+| --- | --- | --- | --- | --- |
+| Upheaval, before | 25% | 81% | 81% | 97% |
+| Upheaval now | 13% | 66% | 56% | 97% |
+| Only Arc Lash now | 9% | 50% | 84% | 94% |
+
+The two tables below are from before this.
 
 What counts is whether it helps somebody live. Bots played 48 zones from a seed up to the Doorkeeper, with nothing on (`pnpm survive new`). The numbers are how many got there, and are good to about 7 either way.
 
@@ -133,7 +145,7 @@ Three for each skill, and none is only a wider version of the one before. All ar
 
 | | 1 | 2 | 3 |
 | --- | --- | --- | --- |
-| **Arc Lash** | Strikes six times | Comes back through them and stuns the last | Forks in two, through ten |
+| **Arc Lash** | Strikes ten times | Comes back through them and stuns the last | Forks in two, through sixteen |
 | **Gyre** | Drags them together, then claps | Swallows what they throw, and is wider | Holds them helpless before the clap |
 | **Cinderfall** | One falls | Three, marching away from you | The last is huge, and the floor burns |
 | **Clean Line** | Every cut opens at once | Your shadow runs back through them | A last cut crosses the first |

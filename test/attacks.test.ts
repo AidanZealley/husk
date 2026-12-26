@@ -187,7 +187,34 @@ test('Undertow drags everyone round the hero into a heap, and rips through it', 
   const events = release(run, 2, () => { if (partsOf(run.events).includes('rip')) near = run.events.filter((e) => e.type === 'kill' || e.type === 'hit').length })
   assert.deepEqual(partsOf(events), ['pull', 'rip'])
   assert.equal(near, 8, 'the second turn reaches all it gathered')
-  assert.equal(run.kills, 8)
+  assert.equal(run.kills, SIGNATURES.undertow.full)
+})
+
+test('a blow does all its harm to the nearest few, and throws the rest for a share of it', () => {
+  for (const id of ['line', 'undertow', 'wings', 'upheaval', 'millstone'] as const) for (const targets of [3, 40]) {
+    const run = alone(id)
+    run.heroes[0].dust = 1
+    const crowd = Array.from({ length: 10 }, (_, i) => foe('husk', (i % 2) - 0.5, 1.2 + i * 0.2, { hp: 99, full: 99 }))
+    run.foes = [...crowd].reverse()
+    const events: RunEvent[] = []
+    // Only its first blow, because each has a few of its own.
+    const mine = { ...tune, [`${id}Targets`]: targets }
+    for (let i = 0; i < 2 / STEP && crowd.every((f) => 99 - f.hp < 1); i++) { step(run, [still({ heavy: !i })], mine); events.push(...run.events) }
+    for (let i = 0; i < 0.3 / STEP && id !== 'millstone'; i++) step(run, [still()], mine)
+    const took = crowd.map((f) => Math.round((99 - f.hp - (id === 'undertow' ? SIGNATURES.undertow.tug : 0)) * 100) / 100)
+    const whole = SIGNATURES[id].damage
+    assert.equal(took.filter((n) => n === whole).length, Math.min(targets, crowd.length), `${id}: ${took}`)
+    assert.ok(took.every((n) => n === whole || n === Math.round(whole * tune.pastTargets * 100) / 100), `${id}: ${took}`)
+  }
+})
+
+test('a skill costs what its slider says', () => {
+  const run = alone('upheaval')
+  run.heroes[0].dust = 0.3
+  assert.deepEqual(names(play(run, 1, (i) => still({ heavy: !i }))), ['unready'])
+  const cheap = { ...tune, upheavalCost: 0.2 }
+  step(run, [still({ heavy: true })], cheap)
+  assert.deepEqual([names(run.events), Math.round(run.heroes[0].dust * 100)], [['signature'], 10])
 })
 
 test('Oathwings fly out through a long line, wider as they go, and Upheaval comes up tooth by tooth', () => {

@@ -55,7 +55,7 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 - The recordings are takes on one mp3, the tape. `pnpm tape <ffmpeg>` makes it from `tools/tape-recipes.mjs`. Every source must be CC0 and listed in `layered/SOURCES.md`, because the repo is public. Browsers leave different amounts of silence at the start of an mp3, so the tape opens with a click and everything is measured from there.
 - `acousticsOf` in `style.ts` says how each place echoes and what is underfoot. Never put echo in a recording. Heroes' footsteps are told by `stage.ts` when a foot is planted, as a brute's are.
 - The older directions (`thick.ts`, `crunch.ts`, `huge.ts`, with `cues.ts`, `layers.ts` and `synth.ts`) are made by code and only there to compare. Once Aidan settles on Layered, delete those six files, the setting, and the combat cases in `sound.ts` that Layered covers.
-- Any number worth feeling out by hand goes in `tune.ts`, which creates its slider.
+- Any number worth feeling out by hand goes in `tune.ts`, which creates its slider. A skill's cost, harm and how many it strikes in full are read from there (`costOf`, `blowOf`, `lashAt`), and `SIGNATURES` only says where those sliders start, so give a new skill its line in `TUNING`.
 
 ## Combat
 

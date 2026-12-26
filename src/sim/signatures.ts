@@ -52,7 +52,7 @@ export function unleash(run: Run, h: Hero, aim: Vec, at: Vec, tune: Tune) {
   const spec = signatureOf(signature.id)
   // Whoever aimed it knows where it should come down.
   const to = spec.kind === 'leap' ? (h.readies ? spotAt(h, at, spec) : preyOf(run, h, at, spec)) : null
-  pay(h, spec.costs)
+  pay(h, tune[`${h.loadout.signature.id}Cost`])
   h.facing = to ? Math.atan2(to.x - h.x, to.z - h.z) : Math.atan2(aim.x, aim.z)
   h.action = { kind: 'signature', signature: signature.id, level: signature.level, t: 0, ...(to && { to }) }
   h.combo = { next: 0, t: 0 }
@@ -166,9 +166,9 @@ function rip(run: Run, o: From & { facing: number }, spec: Drag, tune: Tune, wor
   const { stuns } = levelOf({ id: o.signature, level: o.level })
   tell(run, o.by, o, 'rip', o, o.facing, spec.wide, n)
   parry(run, (p) => dist(p, o) < spec.wide)
-  const there = around(run, o, spec.wide)
-  for (const { f, on } of there) {
-    land(run, run.heroes[o.by], f, toward(o, on) ?? { x: 0, z: 1 }, blowOf(spec, tune, o, worth), tune, worth === 1, on)
+  const there = inTurn(o, around(run, o, spec.wide))
+  for (const [i, { f, on }] of there.entries()) {
+    land(run, run.heroes[o.by], f, toward(o, on) ?? { x: 0, z: 1 }, blowOf(spec, tune, o, i, worth), tune, worth === 1, on)
     if (stuns && !isGreat(f)) daze(run, f, stuns)
   }
   return there.length
@@ -184,10 +184,10 @@ function sweep(run: Run, o: From, spec: Turns, tune: Tune, n: number) {
   const wide = n < turns.length ? turns[n].wide : turns.at(-1)!.wide + WIDER
   tell(run, o.by, o, 'turn', o, 0, wide, n)
   parry(run, (p) => dist(p, o) < wide)
-  const there = around(run, o, wide)
-  for (const { f, on } of there) {
+  const there = inTurn(o, around(run, o, wide))
+  for (const [i, { f, on }] of there.entries()) {
     const out = toward(o, on) ?? { x: 0, z: 1 }
-    const blow = blowOf(spec, tune, o, n < turns.length ? 1 : WHEEL)
+    const blow = blowOf(spec, tune, o, i, n < turns.length ? 1 : WHEEL)
     // Until the last they are only jostled, so that they are still there for the next.
     if (last) land(run, run.heroes[o.by], f, out, blow, tune, n === turns.length - 1, on)
     else if (pulls) land(run, run.heroes[o.by], f, { x: -out.x, z: -out.z }, { ...blow, push: (Math.max(0, dist(f, o) - 1.5) * DRAG) / Math.max(1, specOf(f).give) }, tune, !n, on)
@@ -210,10 +210,10 @@ function leap(run: Run, h: Hero, a: Doing, spec: Leap, comes: (t: number) => boo
   const { then = [], refunds } = levelOf({ id: a.signature, level: a.level })
   tell(run, by, a, 'land', h, h.facing, spec.wide)
   parry(run, (p) => dist(p, spot) < spec.wide)
-  const there = around(run, h, spec.ahead + spec.wide).filter(({ f }) => struckAt(f, (p, size) => dist(p, spot) < spec.wide + size))
-  for (const { f, on } of there) land(run, h, f, toward(h, on) ?? { x: 0, z: 1 }, blowOf(spec, tune, a), tune, true, on)
-  for (const { f, on } of around(run, spot, spec.shakes)) if (!there.some((o) => o.f === f)) land(run, h, f, toward(spot, on) ?? { x: 0, z: 1 }, { ...blowOf(spec, tune, a), damage: spec.tug, stop: 0 }, tune, true, on)
-  if (refunds && there.some(({ f }) => f.hp <= 0)) gain(run, h, spec.costs * refunds, spot)
+  const there = inTurn(spot, around(run, h, spec.ahead + spec.wide).filter(({ f }) => struckAt(f, (p, size) => dist(p, spot) < spec.wide + size)))
+  for (const [i, { f, on }] of there.entries()) land(run, h, f, toward(h, on) ?? { x: 0, z: 1 }, blowOf(spec, tune, a, i), tune, true, on)
+  for (const { f, on } of around(run, spot, spec.shakes)) if (!there.some((o) => o.f === f)) land(run, h, f, toward(spot, on) ?? { x: 0, z: 1 }, { ...blowOf(spec, tune, a, 0), damage: spec.tug, stop: 0 }, tune, true, on)
+  if (refunds && there.some(({ f }) => f.hp <= 0)) gain(run, h, tune[`${a.signature}Cost`] * refunds, spot, tune)
   // Whoever took the blow itself is spared the crack that runs on from there.
   if (then.includes('after')) send(run, { ...a, by, ...spot }, 'after', h.facing, undefined, there.map(({ f }) => f.id))
   if (there.length) hold(h, tune.hitstop * 2.4)
@@ -280,15 +280,16 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
     Object.assign(s, { x: h.x, z: h.z })
   }
   if (left > 0) return true
-  const there = run.foes.filter((f) => s.hit.includes(f.id) && canHit(f))
+  // In the order they were run past.
+  const there = s.hit.flatMap((id) => run.foes.find((f) => f.id === id && canHit(f)) ?? [])
   if (there.length) tell(run, s.by, s, 'open', s, s.facing, spec.wide, there.length)
   // To both sides of the way they went, so that it comes apart along the line.
-  for (const f of there) {
+  for (const [i, f] of there.entries()) {
     const side = seenFrom(s, s.facing, f).across < 0 ? -1 : 1
     const [x, z] = [Math.sin(s.facing), Math.cos(s.facing)]
     // Along the whole line, because where they are cut is where it went through.
     const on = struckAt(f, (p, size) => Math.abs(seenFrom(s, s.facing, p).across) < spec.wide + size)
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: x * 0.5 + z * side, z: z * 0.5 - x * side })!, blowOf(spec, tune, s), tune, true, on ?? undefined)
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: x * 0.5 + z * side, z: z * 0.5 - x * side })!, blowOf(spec, tune, s, i), tune, true, on ?? undefined)
   }
   const { then = [] } = levelOf({ id: s.signature, level: s.level })
   if (then.includes('back')) send(run, s, 'back', s.facing + Math.PI)
@@ -336,7 +337,7 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Signatur
     // Onward and a little apart, or straight off for whoever is beside them.
     const out = toward(s, f) ?? { x: 0, z: 1 }
     const on = first ? 0.4 : 1
-    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, tune, s, sent.worth), tune, s.as === 'out', at)
+    land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, tune, s, s.hit.length - 1, sent.worth), tune, s.as === 'out', at)
   }
   parry(run, (p) => reached(p, 0))
   for (let n = 0; n < (sent.teeth ?? 0); n++) {
@@ -354,8 +355,12 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Signatur
 
 // ------------------------------------------------------------------ what they share
 
-const blowOf = ({ damage, push, stop }: Signature, tune: Tune, { signature, level }: Pick<SignatureStrike, 'signature' | 'level'>, share = 1) =>
-  ({ damage: damage * share * (levelOf({ id: signature, level }).worth ?? 1) * tune.damage, push: push * tune.knockback, stop: stop * tune.hitstop * (share < 1 ? 0.5 : 1) })
+/** Whoever something reaches, nearest to its middle first. */
+const inTurn = <T extends { on: Vec }>(from: Vec, there: T[]) => there.sort((a, b) => dist(a.on, from) - dist(b.on, from))
+
+/** What a blow does to the `nth` one it strikes, counted from 0. There is only so much harm in it, so a big crowd is thrown about and thinned, and not wiped out. */
+const blowOf = ({ damage, push, stop }: Signature, tune: Tune, { signature, level }: Pick<SignatureStrike, 'signature' | 'level'>, nth: number, share = 1) =>
+  ({ damage: damage * tune[`${signature}Damage`] * (nth < tune[`${signature}Targets`] ? 1 : tune.pastTargets) * share * (levelOf({ id: signature, level }).worth ?? 1) * tune.damage, push: push * tune.knockback, stop: stop * tune.hitstop * (share < 1 ? 0.5 : 1) })
 
 /** The one place a signature hurts anyone. Only its `main` blow stops an attack that shows red, breaks a shield and pays in ammo, because what comes of itself after it would do all three for nothing. */
 function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, main: boolean, on?: Struck) {

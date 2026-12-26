@@ -6,7 +6,7 @@ import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
 import { casting, whereTo } from './casting.ts'
-import { canPay, refill, WHOLE } from './dust.ts'
+import { canPay, costOf, refill } from './dust.ts'
 import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
 import { signature, unleash } from './signatures.ts'
@@ -198,7 +198,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', hero, x: h.x, z: h.z })
-  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, h.buffer.want === 'cast' ? WHOLE : signatureOf(h.loadout.signature.id).costs)) {
+  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, costOf(h, h.buffer.want, tune))) {
     h.buffer = null
     emit(run, { type: 'unready', hero, x: h.x, z: h.z })
   // Both at once, out of anything a dash gets out of.
@@ -267,7 +267,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0)
       break
     case 'free':
-      h.readies = input.readies && canPay(h, signatureOf(h.loadout.signature.id).costs) ? { x: input.aim.x, z: input.aim.z } : null
+      h.readies = input.readies && canPay(h, costOf(h, 'heavy', tune)) ? { x: input.aim.x, z: input.aim.z } : null
       glide(h, want, h.readies ? pace * READY_PACE : pace)
       if (input.points || h.readies) h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 18)
       else if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)

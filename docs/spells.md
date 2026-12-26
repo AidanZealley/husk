@@ -13,7 +13,7 @@ Status: **how a spell is paid for, aimed and carried, and its levels, are in [sk
 
 | Spell | What it does | What it is for |
 | --- | --- | --- |
-| **Arc Lash** | Lightning jumps from one enemy to the next, up to six | Thin crowds, and reaching a choir behind its ward |
+| **Arc Lash** | Lightning jumps from one enemy to the next, up to ten | Thin crowds, and reaching a choir behind its ward |
 | **Gyre** | A slow whirl drags everyone toward its middle, then shuts | Setting up a heavy attack, or pulling bombs into a crowd |
 | **Cinderfall** | A marked spot bursts after a beat. It stops attacks and lights bombs | A crowd you know will stand still, or one you lead there |
 | **Rime** | A ring of cold slows everyone near for three seconds. The next heavy blow shatters whoever is weak enough | Making room when surrounded |

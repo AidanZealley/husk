@@ -12,7 +12,7 @@ import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { SPELLS } from '../sim/spells'
-import { canPay, WHOLE } from '../sim/dust'
+import { canPay, costOf } from '../sim/dust'
 import { GUNS } from '../sim/weapons'
 import { HUES } from '../render/spells/looks'
 import { type Material, wordFor } from '../profile/economy'
@@ -145,7 +145,7 @@ export class UI {
         const key = k as TuneKey
         const out = el('output')
         const paint = () => { out.textContent = String(tune[key]); out.className = tune[key] === starts[key] ? '' : 'changed' }
-        const step = max > 20 || key === 'lives' ? 1 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
+        const step = max > 20 || key === 'lives' ? 1 : key.endsWith('Cost') ? 0.05 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
         const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
         input.value = String(tune[key])
         input.oninput = () => { tune[key] = Number(input.value); paint(); this.hooks.change() }
@@ -284,7 +284,8 @@ export class UI {
     const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
     const { spell, signature } = hero.loadout
-    const { costs, name } = SIGNATURES[signature.id]
+    const { name } = SIGNATURES[signature.id]
+    const costs = costOf(hero, 'heavy', tune)
     const bar = $('#dust')
     const share = Math.min(1, hero.dust)
     // What is spent goes at once.
@@ -300,7 +301,7 @@ export class UI {
     $('#cast').hidden = !spell
     if (spell) {
       $('#cast').style.setProperty('--hue', HUES[spell.id])
-      says('#cast', SPELLS[spell.id].name, canPay(hero, WHOLE))
+      says('#cast', SPELLS[spell.id].name, canPay(hero, costOf(hero, 'cast', tune)))
     }
     $('#lives').hidden = !friend
     if (friend) {

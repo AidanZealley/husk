@@ -1,5 +1,5 @@
 import type { Area } from './area.ts'
-import { pay, WHOLE } from './dust.ts'
+import { pay } from './dust.ts'
 import { canHit, isBoss, isLit, isWarded, nearestOf, partsOf, specOf, type Struck } from './foes.ts'
 import { daze, hold, hurtFoe } from './harm.ts'
 import { asleep } from './horde.ts'
@@ -35,15 +35,17 @@ const NOBODY = 5
 const [STOPS_AT, COMES] = [1.6, 0.8]
 
 /** Whom a spell would strike from a spot, and where, as many times as it would. Of a whirl it is whoever its clap catches. */
-function struckFrom(run: Run, h: Hero, { id, level }: Spell, at: Vec): { foe: Foe; on: Struck; damage: number }[] {
-  const { damage } = spellOf(id).levels[level - 1]
-  if (id === 'lash') return pathFrom(run, { ...at, hand: h }, lashAt(level)).map(({ foe, on }) => ({ foe, on, damage }))
+function struckFrom(run: Run, h: Hero, { id, level }: Spell, at: Vec, tune: Tune): { foe: Foe; on: Struck; damage: number }[] {
+  if (id === 'lash') {
+    const spec = lashAt(level, tune)
+    return pathFrom(run, { ...at, hand: h }, spec).map(({ foe, on }) => ({ foe, on, damage: spec.damage }))
+  }
   if (id === 'gyre') {
-    const { wide, shuts } = gyreAt(level)
+    const { wide, shuts, damage } = gyreAt(level, tune)
     // Whoever can be dragged is there by the time it shuts.
     return around(run, at, wide * 0.85).filter(({ f }) => !isBoss(f) || nearestOf(f, at).d < shuts).map(({ f, on }) => ({ foe: f, on, damage }))
   }
-  const { great } = cinderAt(level)
+  const { great, damage } = cinderAt(level, tune)
   return fallsOf({ ...at, facing: Math.atan2(at.x - h.x, at.z - h.z) }, level, run.area).flatMap((c) => around(run, c, c.wide).map(({ f, on }) => ({ foe: f, on, damage: damage * (c.great ? great : 1) })))
 }
 
@@ -66,7 +68,7 @@ export function best(run: Run, h: Hero, spell: Spell, way: Vec, lean: number, tu
   for (const { foe, x, z, d, straight } of up.length ? up : all) {
     const left = new Map<Foe, number>()
     let harm = 0
-    for (const s of struckFrom(run, h, spell, { x, z })) {
+    for (const s of struckFrom(run, h, spell, { x, z }, tune)) {
       if (isWarded(run, s.foe) || specOf(s.foe).blast) continue
       const hp = left.get(s.foe) ?? s.foe.hp
       const takes = Math.min(hp, s.damage * power * s.on.worth)
@@ -104,7 +106,7 @@ export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast'
   const way = toward(h, a.at)
   if (way) h.facing = Math.atan2(way.x, way.z)
   if (before < spec.at && a.t >= spec.at) {
-    pay(h, WHOLE)
+    pay(h, tune[`${a.spell}Cost`])
     const by = run.heroes.indexOf(h)
     const { level, at } = a
     const more = {
@@ -120,8 +122,8 @@ export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast'
 
 /** Moves one on by a step, and says whether there is any more to come. */
 export function moveSpell(run: Run, s: Lashing | At<'gyre'> | Falling, tune: Tune): boolean {
-  if (s.kind === 'lash') return lash(run, s, lashAt(s.level), tune)
-  if (s.kind === 'gyre') return whirl(run, s, gyreAt(s.level), tune)
+  if (s.kind === 'lash') return lash(run, s, lashAt(s.level, tune), tune)
+  if (s.kind === 'gyre') return whirl(run, s, gyreAt(s.level, tune), tune)
   return fall(run, s, tune)
 }
 
@@ -138,7 +140,7 @@ export const JUMP = 0.07
 /** How far from the spot that was marked it finds its first. */
 export const CATCH = 2.6
 /** How many times it strikes the same one, with nobody else to go to. */
-export const AGAIN = 3
+export const AGAIN = 2
 
 /** The whole way it would go, if everyone stood still. */
 function pathFrom(run: Run, { x, z, hand }: Vec & { hand: Vec }, spec: Lash) {
@@ -296,7 +298,7 @@ export function fallsOf({ x, z, facing }: Vec & { facing: number }, level: Skill
 }
 
 function fall(run: Run, s: Falling, tune: Tune) {
-  const { damage, great } = cinderAt(s.level)
+  const { damage, great } = cinderAt(s.level, tune)
   const falls = fallsOf(s, s.level, run.area)
   for (const f of falls) if (comes(s, f.t)) {
     emit(run, { type: 'blast', hero: s.by, x: f.x, z: f.z, size: f.wide, spell: 'cinder', level: s.level })
@@ -307,7 +309,7 @@ function fall(run: Run, s: Falling, tune: Tune) {
     // Once each, however many fires they stand in, and where it counts for most.
     const there = new Map<Foe, Struck>()
     for (const { f, on } of burning.flatMap((b) => around(run, b, b.wide * 0.85))) if (on.worth > (there.get(f)?.worth ?? 0)) there.set(f, on)
-    for (const [f, on] of there) if (!isWarded(run, f)) hurt(run, s.by, f, { x: 0, z: 0 }, 'burn', SINGE, 0, 0, tune, on)
+    for (const [f, on] of there) if (!isWarded(run, f)) hurt(run, s.by, f, { x: 0, z: 0 }, 'burn', SINGE * tune.cinderDamage, 0, 0, tune, on)
   }
   const last = falls[falls.length - 1]
   return s.t < last.t + last.burns
