@@ -1,5 +1,5 @@
 // What each layer of combat is made from. tape.mjs says what the options mean, and what a layer is for is in src/app/combat/layered/table.ts.
-const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4', CAST = 'sound-sources-layered/clips5', HORN = 'sound-sources-layered/clips6'
+const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4', CAST = 'sound-sources-layered/clips5', HORN = 'sound-sources-layered/clips6', BENCH = 'sound-sources-layered/clips7'
 const hit = (n) => `${NEW}/punches/hits/hit${String(n).padStart(2, '0')}.mp3.flac`
 const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
 const rattle = (n) => `${NEW}/bones-rattle/${n}.ogg`
@@ -25,7 +25,29 @@ const GLASS = `${RUNG}/256251.mp3`, glass = (hz) => hz / 1478, THIN = `${RUNG}/3
 const wild = (n) => `${WILD}/${n}.mp3`
 const cast = (n) => `${CAST}/${n}.mp3`
 const horn = (n) => `${HORN}/${n}.mp3`
+const bench = (n) => `${BENCH}/${n}.mp3`
+const drawn = (n) => `${OLD}/rpg/RPG Sound Pack/battle/sword-unsheathe${n}.wav`
+/** The plain notes everything that is picked up has always had. */
+const notes = (hz, ms, apart, o = {}) => hz.map((hz, i) => ['tone', { hz, len: 0.34, ms: ms + i * apart, ...o }])
 const each = (list, make) => list.map(make)
+
+/** Cold iron struck clean: the anvil, and the piece on it ringing in E. For `len` seconds. */
+const RING = (len) => [
+  [`${BENCH}/270588.mp3`, { from: 0.4, rate: 1, hp: 400, lp: 10000, len: 0.45, fade: 0.36 }],
+  [hit(14), { rate: 0.8, hp: 75, lp: 700, len: 0.22, fade: 0.16, db: -3, drive: 2, cut: [650, -7, 0.7] }],
+  [gear('metal-ringing'), { rate: 1319 / 3513, hp: 500, lp: 9000, len, fade: len * 0.85, db: -5 }],
+  [sfx('gong_01'), { rate: 659 / 1010, hp: 400, lp: 8000, len, fade: len * 0.85, db: -8 }],
+]
+/** Small chimes running down, and a bowed edge of light behind them. */
+const SHIMMER = (db) => [
+  [`${BENCH}/796546.mp3`, { voice: true, rate: 0.95, hp: 2000, lp: 12000, len: 1.7, fade: 1, db, ms: 70 }],
+  [CYMBAL, { voice: true, from: 1, rate: 1.3, hp: 2500, lp: 10000, len: 1.7, grow: 0.4, fade: 1.1, db: db - 4, ms: 80 }],
+]
+/** A core that is awake: a low fifth of the drone's own note, with a slow beat in it. */
+const HUM = (len, db) => [
+  ...[[82.4, 0], [83.6, -2], [164.8, -2], [166.2, -4], [247, -9]].map(([hz, d]) => ['tone', { hz, len, wave: 'sine', db: db + d, ms: 30 }]),
+  [BOWL, { voice: true, from: 9, rate: bowl(165)[0], hp: 100, len, grow: 0.5, fade: len * 0.6, db: db - 3 }],
+]
 
 /** The hump that makes a blow sound like wood. Turned down wherever a body is struck. */
 const NO_WOOD = [650, -7, 0.7]
@@ -865,35 +887,230 @@ export const RECIPES = {
     [`${OLD}/cannon/cannon.ogg`, { hp: 45, lp: 900, len: 0.7, fade: 0.5, db: 1, ms: 1360 }],
     [sfx('slam_07'), { rate: 0.6, hp: 70, lp: 5000, len: 0.6, fade: 0.45, ms: 1360 }],
   ]] },
-  // Tossed up, then a clatter with a glint in it where it lands half a second later.
-  drop: { len: 0.95, takes: each([[3, 'item_misc_01', 1], [2, 'item_misc_04', 0.92], [3, 'item_misc_05', 1.08]], ([m, i, rate]) => [
-    [AIR, { from: 1.15, rate: [1.1, 1.8], hp: 700, lp: 7000, len: 0.35, fade: 0.25, db: -14 }],
-    [fall(`metal_falling_0${m}`), { rate: 0.85 * rate, hp: 350, lp: 8000, len: 0.35, fade: 0.2, ms: 480 }],
-    [rpg(i), { rate: 0.9 * rate, hp: 600, lp: 9000, len: 0.3, fade: 0.2, db: -4, ms: 590 }],
-    ['tone', { hz: 1180, len: 0.45, db: -6, ms: 490 }],
+  // ------------------------------------------------------------------ what can be found
+  // Thrown out of a body.
+  toss: { len: 0.35, drive: 1, takes: each([1.1, 1.25], (rate) => [[AIR, { from: 1.15, rate: [rate, rate * 1.6], hp: 700, lp: 7000, len: 0.35, fade: 0.25 }]]) },
+  // Landing. Gear has the glint in it that a find has always had, and what is common only lies down.
+  'falls-leather': { len: 0.42, takes: each([[467118, 0.35, 1, 14], [138087, 1.75, 0.8, 17]], ([f, from, rate, n]) => [
+    [bench(f), { from, rate, hp: 120, lp: 5000, len: 0.3, fade: 0.2 }],
+    [gear('cloth-heavy'), { rate: rate * 1.1, hp: 250, lp: 6000, len: 0.3, fade: 0.22, db: -4 }],
+    [hit(n), { rate: 0.9 * rate, hp: 90, lp: 500, len: 0.18, fade: 0.13, db: -5, cut: NO_WOOD }],
+    ['tone', { hz: 1180, len: 0.4, db: -11, ms: 10 }],
+  ]) },
+  'falls-metal': { len: 0.6, takes: each([[3, 514851, 1], [4, 523745, 0.92], [5, 514851, 1.1]], ([m, f, rate]) => [
+    [fall(`metal_falling_0${m}`), { rate: 0.85 * rate, hp: 300, lp: 8000, len: 0.35, fade: 0.22 }],
+    [bench(f), { rate, hp: 500, lp: 9000, len: 0.45, fade: 0.35, db: -6 }],
+    [hit(14), { rate: 0.85, hp: 90, lp: 600, len: 0.15, fade: 0.11, db: -6, cut: NO_WOOD }],
+    ['tone', { hz: 1180, len: 0.45, db: -8, ms: 10 }],
+  ]) },
+  'falls-gun': { len: 0.5, takes: each([[0.18, 1.1], [2.15, 1.05], [4.07, 1.15]], ([from, rate]) => [
+    [bench(854494), { from, rate, hp: 180, lp: 9000, len: 0.42, fade: 0.25 }],
+    [hit(17), { rate: 0.9, hp: 90, lp: 600, len: 0.14, fade: 0.1, db: -6, cut: NO_WOOD }],
+    ['tone', { hz: 1180, len: 0.4, db: -9, ms: 10 }],
+  ]) },
+  // A few pieces, one just after another, as they are drawn.
+  'falls-ore': { len: 0.36, takes: each([[1, 2, 3, 1], [3, 4, 2, 0.94], [2, 1, 4, 1.06]], ([a, b, c, rate]) => [
+    ...[[a, 0, 0], [b, 38, -3], [c, 75, -5], [a, 120, -9]].map(([n, ms, db], i) => [rpg(`item_stone_0${n}`), { rate: (0.62 + i * 0.05) * rate, hp: 180, lp: 6000, len: 0.13, fade: 0.09, ms, db }]),
+    [hit(15), { rate: 0.8, hp: 90, lp: 450, len: 0.12, fade: 0.09, db: -8, cut: NO_WOOD }],
+  ]) },
+  'falls-scrap': { len: 0.38, takes: each([[1.17, 1.25, 1], [0.92, 2.23, 0.94], [1.74, 1.17, 1.05]], ([a, b, rate]) => [
+    [bench(378670), { from: a, rate: 1.15 * rate, hp: 500, lp: 9000, len: 0.2, fade: 0.14 }],
+    [bench(378670), { from: b, rate: 1.35 * rate, hp: 700, lp: 9000, len: 0.2, fade: 0.14, ms: 55, db: -4 }],
+    [gear('metal-small2'), { rate: 1.1 * rate, hp: 900, lp: 9000, len: 0.1, fade: 0.07, ms: 105, db: -8 }],
+  ]) },
+  // It comes to a stop in the air and hums there.
+  'falls-core': { len: 0.75, drive: 1.1, takes: each([[1.1, 659], [2.55, 659.5]], ([from, hz]) => [
+    [bench(800114), { from, rate: 0.9, hp: 500, lp: 9000, len: 0.1, fade: 0.08, db: -3 }],
+    ['tone', { hz: hz * 2, len: 0.7, wave: 'sine', db: -4 }],
+    ['tone', { hz, len: 0.7, wave: 'sine', db: -2 }],
+    ['tone', { hz: [82, 110], len: 0.6, wave: 'sine', db: -3 }],
+  ]) },
+  'falls-heart': { len: 0.85, drive: 1.3, takes: [[
+    ['tone', { hz: [78, 46], len: 0.42, wave: 'sine' }],
+    [hit(5), { rate: 0.5, hp: 45, lp: 220, len: 0.36, fade: 0.28, db: -3 }],
+    ...[330, 494].map((hz, i) => [GLASS, { voice: true, from: 1 + i * 2, rate: glass(hz), hp: 200, len: 0.8, fade: 0.6, db: -4 - i * 3 }]),
+    ['tone', { hz: 659, len: 0.7, wave: 'sine', db: -8 }],
+  ]] },
+  // Taken: what it is for an instant, exactly as it goes in, and then the three notes gear has always had.
+  'take-leather': { len: 0.55, drive: 1, takes: each([[15.03, 1.1], [17.7, 1.2]], ([from, rate]) => [
+    [bench(770050), { from, rate, hp: 250, lp: 6000, len: 0.14, fade: 0.1 }],
+    ...notes([659, 880, 1319], 18, 75, { db: -2 }),
+  ]) },
+  'take-metal': { len: 0.55, drive: 1, takes: each([[1, 1], [2, 1.08]], ([n, rate]) => [
+    [gear(`chainmail${n}`), { rate: 1.1 * rate, hp: 700, lp: 9000, len: 0.13, fade: 0.09 }],
+    [metal(3), { rate: 1.5 * rate, hp: 1200, lp: 9000, len: 0.05, fade: 0.04, db: -6 }],
+    ...notes([659, 880, 1319], 18, 75, { db: -2 }),
+  ]) },
+  'take-gun': { len: 0.55, drive: 1, takes: each([[0.18, 1.1], [0.53, 1.15]], ([from, rate]) => [
+    [bench(804823), { from, rate, hp: 400, lp: 9000, len: 0.07, fade: 0.05 }],
+    ...notes([659, 880, 1319], 18, 75, { db: -2 }),
   ]) },
   // A chip of rock into the bag, then two of the notes a find has.
-  ore: { len: 0.36, drive: 1, takes: each([[2, 1], [3, 0.95], [4, 1.05]], ([n, rate]) => [
+  'take-ore': { len: 0.36, drive: 1, takes: each([[2, 1], [3, 0.95], [4, 1.05]], ([n, rate]) => [
     [rpg(`item_stone_0${n}`), { rate: 0.7 * rate, hp: 500, lp: 9000, len: 0.12, fade: 0.08 }],
-    ...[440, 659].map((hz, i) => ['tone', { hz, len: 0.26, db: -4, ms: 20 + i * 70 }]),
+    ...notes([440, 659], 20, 70, { len: 0.26, db: -4 }),
+  ]) },
+  'take-scrap': { len: 0.36, drive: 1, takes: each([['metal-small1', 1], ['metal-small2', 0.95], ['metal-small3', 1.05]], ([f, rate]) => [
+    [gear(f), { rate: 0.9 * rate, hp: 600, lp: 9000, len: 0.1, fade: 0.07 }],
+    ...notes([659, 988], 20, 70, { len: 0.26, db: -5 }),
   ]) },
   // Rare, so it hums under four of them.
-  core: { len: 1, drive: 1.1, takes: [[
+  'take-core': { len: 1, drive: 1.1, takes: [[
     [gear('metal-ringing'), { rate: 0.75, hp: 700, lp: 9000, len: 0.6, fade: 0.5, db: -10 }],
     ['tone', { hz: [110, 220], len: 0.9, wave: 'sine', db: -4 }],
     ...[440, 659, 880, 1319].map((hz, i) => ['tone', { hz, len: 0.6, db: -5, ms: i * 80 }]),
   ]] },
+  // The same with a heart in it, which beats once as it goes in and once more.
+  'take-heart': { len: 1.4, drive: 1.2, takes: [[
+    ...[[0, 0], [250, -4]].map(([ms, db]) => ['tone', { hz: [82, 48], len: 0.4, wave: 'sine', db: db + 1, ms }]),
+    [BOWL, { voice: true, from: 9, rate: bowl(165)[0], hp: 100, len: 1.3, fade: 0.9, db: -6 }],
+    ...[330, 440, 659, 880, 1319].map((hz, i) => ['tone', { hz, len: 0.8, db: -5, ms: i * 85 }]),
+  ]] },
+  // Held up over whoever won it. Three notes going up, over something that swells, to where the chord of a prize comes in. They are of that chord.
+  raised: { len: 1.84, drive: 1.1, takes: [[
+    ...[[294, 0], [392, 420], [494, 840], [587, 1260]].map(([hz, ms], i) => ['tone', { hz, len: 0.9, db: -4 + i, ms }]),
+    ...[[196, 0], [392, 420], [494, 840]].map(([hz, ms]) => ['tone', { hz: hz / 2, len: 1, wave: 'sine', db: -4, ms }]),
+    [BOWL, { voice: true, from: 9, rate: bowl(196)[0], hp: 90, len: 1.84, grow: 0.15, bend: 1.4, fade: 0.05, db: -5 }],
+    [CYMBAL, { voice: true, from: 0.6, rate: 1.1, hp: 1500, lp: 9000, len: 1.84, grow: 0, bend: 2, fade: 0.05, db: -9 }],
+    [bench(399234), { voice: true, from: 0.4, rate: 1.2, hp: 2500, len: 1.7, fade: 0.8, db: -14, ms: 100 }],
+  ]] },
+
+  // ------------------------------------------------------------------ the screens
+  // A fingertip on wood, over before it is noticed. Five of them, so that a held stick is not a machine.
+  look: { len: 0.05, drive: 1, takes: each([[2, 1], [3, 0.8], [2, 1.1], [3, 0.86], [2, 0.92]], ([n, rate]) => [
+    [rpg(`item_gem_0${n}`), { rate: 0.68 * rate, hp: 200, lp: 2000, len: 0.05, fade: 0.04 }],
+  ]) },
+  // Another page.
+  turn: { len: 0.13, drive: 1, takes: each([[1.5, 1], [1.4, 0.9]], ([rate, r]) => [
+    [gear('cloth'), { rate, hp: 350, lp: 4000, len: 0.13, fade: 0.09 }],
+    [rpg('item_gem_02'), { rate: 0.6 * r, hp: 250, lp: 2500, len: 0.05, fade: 0.04, db: -3 }],
+  ]) },
+  // Two soft knocks, the second lower: an empty box and not an alarm.
+  short: { len: 0.24, drive: 1, takes: each([[1, 1], [2, 0.95]], ([n, rate]) => [
+    [rpg(`item_wood_0${n}`), { rate: 0.8 * rate, hp: 120, lp: 1100, len: 0.09, fade: 0.07 }],
+    [rpg(`item_wood_0${n}`), { rate: 0.64 * rate, hp: 100, lp: 900, len: 0.12, fade: 0.1, ms: 95, db: -2 }],
+  ]) },
+  // On: pulled over, and a buckle. Off: the buckle first.
+  'don-leather': { len: 0.46, takes: each([[9.98, 6.12, 1], [6.38, 3.14, 1.05]], ([from, b, rate]) => [
+    [bench(770050), { from, rate, hp: 150, lp: 6000, len: 0.22, fade: 0.14 }],
+    [bench(536187), { voice: true, from: 1.5, rate: 1.2 * rate, hp: 300, lp: 5000, len: 0.3, fade: 0.12, db: -7, ms: 60 }],
+    [bench(805470), { from: b, rate: 0.95, hp: 600, lp: 8000, len: 0.1, fade: 0.07, db: -5, ms: 260 }],
+    [hit(14), { rate: 1, hp: 110, lp: 600, len: 0.12, fade: 0.09, db: -7, ms: 260, cut: NO_WOOD }],
+  ]) },
+  'doff-leather': { len: 0.38, takes: each([[5.77, 15.1, 1], [3.24, 17.7, 0.95]], ([b, from, rate]) => [
+    [bench(805470), { from: b, rate: 1.05, hp: 600, lp: 8000, len: 0.08, fade: 0.06, db: -4 }],
+    [bench(770050), { from, rate: [1.15 * rate, 0.85 * rate], hp: 150, lp: 5000, len: 0.26, fade: 0.18, ms: 70 }],
+  ]) },
+  'don-metal': { len: 0.55, takes: each([[5.6, 514851, 1], [8.26, 523745, 1.06]], ([from, f, rate]) => [
+    [bench(506148), { from, rate, hp: 250, lp: 8000, len: 0.26, fade: 0.16 }],
+    [bench(f), { rate: 1.1 * rate, hp: 500, lp: 9000, len: 0.3, fade: 0.22, db: -3, ms: 210 }],
+    [metal(4), { rate: 0.8 * rate, hp: 300, lp: 4500, len: 0.14, fade: 0.1, db: -4, ms: 210 }],
+    [hit(17), { rate: 0.9, hp: 100, lp: 600, len: 0.14, fade: 0.1, db: -5, ms: 210, cut: NO_WOOD }],
+  ]) },
+  'doff-metal': { len: 0.45, takes: each([[7.12, 1], [0.91, 1.08]], ([from, rate]) => [
+    [bench(805470), { from: 6.1, rate: 1.1 * rate, hp: 700, lp: 9000, len: 0.07, fade: 0.05, db: -4 }],
+    [bench(506148), { from, rate: [1.15 * rate, 0.8 * rate], hp: 250, lp: 7000, len: 0.34, fade: 0.24, ms: 60 }],
+    [gear('chainmail1'), { rate: 0.9 * rate, hp: 500, lp: 7000, len: 0.22, fade: 0.17, db: -7, ms: 90 }],
+  ]) },
+  'don-blade': { len: 0.6, takes: each([[2, 1], [4, 0.94]], ([n, rate]) => [
+    [drawn(n), { voice: true, rate, hp: 700, lp: 9000, len: 0.5, fade: 0.3 }],
+    [bench(770050), { from: 15.03, rate: 1.2, hp: 150, lp: 3000, len: 0.12, fade: 0.09, db: -4 }],
+    [gear('metal-ringing'), { rate: 0.75 * rate, hp: 1500, lp: 9000, len: 0.35, fade: 0.3, db: -13, ms: 180 }],
+  ]) },
+  // The slide back and home, and a small light coming on in it.
+  'don-gun': { len: 0.5, takes: each([[1, 0], [1.07, 0.5]], ([rate, hz]) => [
+    [bench(804823), { from: 0.18, rate, hp: 220, lp: 9000, len: 0.1, fade: 0.07 }],
+    [bench(804823), { from: 0.53, rate, hp: 220, lp: 9000, len: 0.12, fade: 0.09, ms: 170, db: 1 }],
+    [bench(323373), { from: 0.38, rate: 1.1 * rate, hp: 1500, lp: 9000, len: 0.06, fade: 0.05, ms: 172, db: -7 }],
+    ['tone', { hz: [494 + hz, 988 + hz], len: 0.24, wave: 'sine', db: -13, ms: 200 }],
+  ]) },
+  // Rivets, a groan, and plates apart on the bench.
+  'apart-metal': { len: 0.72, takes: each([[1.17, 1], [1.27, 0.93]], ([from, rate], i) => [
+    [bench(270589), { from: 0.26, rate: 1.3 * rate, hp: 500, lp: 6000, len: 0.1, fade: 0.08 }],
+    [horn(625616), { voice: true, from: 1 + i, rate: 1.3 * rate, hp: 300, lp: 5000, len: 0.22, fade: 0.08, db: -8, ms: 50 }],
+    [iron(`tools_0${i + 5}`), { rate: 0.95 * rate, hp: 300, lp: 8000, len: 0.2, fade: 0.14, db: -2, ms: 230 }],
+    [bench(378670), { from, rate: 0.9 * rate, hp: 350, lp: 8000, len: 0.34, fade: 0.25, db: -1, ms: 330 }],
+    [hit(17), { rate: 0.8, hp: 90, lp: 600, len: 0.16, fade: 0.12, db: -5, ms: 330, cut: NO_WOOD }],
+  ]) },
+  // A screw, a plug pulled, the light going out of it, and small parts.
+  'apart-gun': { len: 0.8, takes: each([[3.87, 9.38, 1], [8.13, 13.18, 1.06]], ([s, p, rate]) => [
+    [bench(496286), { from: s, rate: 1.3 * rate, hp: 700, lp: 9000, len: 0.16, fade: 0.05, db: -3 }],
+    [bench(683695), { from: p, rate: 1.2 * rate, hp: 250, lp: 6000, len: 0.09, fade: 0.07, ms: 190 }],
+    [bench(740246), { from: 0.1, rate: [1.3, 0.55], hp: 400, lp: 5000, len: 0.4, fade: 0.25, db: -12, ms: 200 }],
+    ['tone', { hz: [880, 165], len: 0.4, wave: 'sine', db: -9, ms: 195 }],
+    [bench(561010), { from: 3.47, rate: 1.05 * rate, hp: 500, lp: 9000, len: 0.2, fade: 0.14, db: -2, ms: 370 }],
+    [gear('metal-small1'), { rate: 1.2 * rate, hp: 1200, lp: 9000, len: 0.12, fade: 0.09, db: -6, ms: 450 }],
+    [gear('metal-small3'), { rate: 1.35 * rate, hp: 1200, lp: 9000, len: 0.12, fade: 0.09, db: -10, ms: 540 }],
+  ]) },
+  // A whole armful of it, let go over the bench.
+  'heap-metal': { len: 1.5, drive: 1.7, takes: [[
+    [bench(270588), { from: 0.4, rate: 1.05, hp: 350, lp: 6000, len: 0.18, fade: 0.14, db: -1 }],
+    [horn(625616), { voice: true, from: 1, rate: 0.95, hp: 250, lp: 5000, len: 0.35, fade: 0.1, db: -6, ms: 60 }],
+    [bench(847481), { voice: true, from: 1.22, rate: 1.1, hp: 200, lp: 8000, len: 0.95, fade: 0.5, ms: 260 }],
+    [bench(378670), { voice: true, from: 1.7, rate: 0.95, hp: 350, lp: 8000, len: 0.7, fade: 0.45, db: -2, ms: 380 }],
+    [iron('metal_slam_01'), { rate: 0.8, hp: 90, lp: 1800, len: 0.4, fade: 0.3, db: -3, ms: 270 }],
+    [hit(5), { rate: 0.7, hp: 75, lp: 500, len: 0.25, fade: 0.18, db: -2, ms: 270, cut: NO_WOOD }],
+    [gear('metal-small3'), { rate: 1, hp: 900, lp: 8000, len: 0.3, fade: 0.2, db: -9, ms: 1080 }],
+  ]] },
+  'heap-gun': { len: 1.5, drive: 1.5, takes: [[
+    [bench(496286), { from: 3.87, rate: 1.2, hp: 700, lp: 9000, len: 0.2, fade: 0.05, db: -5 }],
+    ...[[9.38, 150], [13.18, 235]].map(([from, ms]) => [bench(683695), { from, rate: 1.1, hp: 200, lp: 6000, len: 0.1, fade: 0.08, db: -2, ms }]),
+    [bench(348249), { voice: true, from: 1.1, rate: 1.5, hp: 150, lp: 6000, len: 0.7, fade: 0.4, db: -6, ms: 240 }],
+    ['tone', { hz: [988, 110], len: 0.6, wave: 'sine', db: -8, ms: 240 }],
+    [bench(883453), { voice: true, from: 0.5, rate: 1.25, hp: 220, lp: 8000, len: 0.8, fade: 0.5, db: -1, ms: 380 }],
+    [bench(561010), { from: 3.47, rate: 1.1, hp: 500, lp: 9000, len: 0.25, fade: 0.18, db: -3, ms: 560 }],
+    ...[[1, 760], [3, 900], [2, 1080]].map(([n, ms], i) => [gear(`metal-small${n}`), { rate: 1.2, hp: 1200, lp: 9000, len: 0.15, fade: 0.11, db: -7 - i * 2, ms }]),
+  ]] },
+
   // Hammer, anvil, and the weight of both.
   smith: { len: 0.7, takes: each([[0, 1], [0.05, 0.94], [0, 1.06]], ([from, rate]) => [
     [`${MORE}/anvil/forger.ogg`, { from, rate: 0.85 * rate, hp: 900, lp: 11000, len: 0.3, fade: 0.2 }],
     [`${MORE}/smith/hammer.wav`, { rate: 0.95 * rate, hp: 500, lp: 9000, len: 0.45, fade: 0.35, db: -9 }],
     [hit(14), { rate: 0.8, hp: 80, lp: 700, len: 0.2, fade: 0.15, db: -5, cut: NO_WOOD }],
   ]) },
-  // Into the water, and out again better.
-  forged: { len: 1.7, drive: 1.2, takes: [[
-    [rpg('spell_fire_04'), { rate: 0.9, hp: 700, lp: 10000, len: 1.2, fade: 0.9, db: -3 }],
-    [gear('metal-ringing'), { rate: 0.6, hp: 600, lp: 8000, len: 0.8, fade: 0.7, db: -10, ms: 60 }],
-    ...[294, 440, 587, 880].map((hz, i) => ['tone', { hz, len: 1.1, db: -5, ms: 380 + i * 90 }]),
+  // The show at the smith. The materials run into their moulds, for as long as they are seen to.
+  pour: { len: 0.8, drive: 1.1, takes: [[
+    ...[[0, 1], [90, 3], [180, 2], [270, 4]].map(([ms, n], i) => [rpg(`item_stone_0${n}`), { rate: 0.75 + i * 0.06, hp: 400, lp: 7000, len: 0.1, fade: 0.07, db: -5, ms: ms + 330 }]),
+    [rpg('spell_fire_04'), { voice: true, rate: [0.7, 1], hp: 350, lp: 5000, len: 0.75, grow: 0.15, fade: 0.12, db: -3 }],
+    [bench(567250), { voice: true, from: 0.6, rate: 1.6, hp: 700, lp: 6000, len: 0.7, grow: 0.2, fade: 0.2, db: -8, ms: 60 }],
+  ]] },
+  // Hot iron gives, so it knocks and hardly rings. That is left for the last blow.
+  blow: { len: 0.46, drive: 1.8, takes: each([[270589, 0.26, 1], [270588, 0.4, 0.94], [386130, 0, 0.97], [270589, 0.26, 0.9]], ([f, from, rate], i) => [
+    [bench(f), { from, rate: 0.9 * rate, hp: 350, lp: 8000, len: 0.3, fade: 0.22 }],
+    [`${MORE}/anvil/forger.ogg`, { from: 0.03, rate: 0.8 * rate, hp: 900, lp: 9000, len: 0.18, fade: 0.13, db: -7 }],
+    [hit(i % 2 ? 17 : 14), { rate: 0.75, hp: 70, lp: 700, len: 0.24, fade: 0.17, db: -2, drive: 2, cut: NO_WOOD }],
+    [rpg('spell_fire_04'), { from: 0.1, rate: 1.4, hp: 2500, lp: 10000, len: 0.3, fade: 0.25, db: -16, ms: 20 }],
+  ]) },
+  // The last blow, and what it has become. 2 is one clean ring.
+  'made-2': { len: 1.5, drive: 1.4, takes: [[...RING(1.2), ...notes([659, 988], 60, 110, { len: 1.2, db: -7 })]] },
+  // 3 is that, with something bright running down through it.
+  'made-3': { len: 2, drive: 1.4, takes: [[...RING(1.4), ...notes([659, 988, 1319], 60, 110, { len: 1.4, db: -7 }), ...SHIMMER(-8)]] },
+  // 4 has a core in it now, and it hums on under the ring.
+  'made-4': { len: 2.7, drive: 1.4, takes: [[...RING(1.5), ...notes([659, 988, 1319, 1976], 60, 110, { len: 1.5, db: -8 }), ...SHIMMER(-8), ...HUM(2.6, 0)]] },
+  // 5 is not over with its last blow. The sound is drawn out of the room for as long as the dark lasts, to where the light comes.
+  'made-5': { len: 0.8, drive: 1.6, takes: [[
+    ...RING(0.5),
+    ['tone', { hz: [165, 41], len: 0.7, wave: 'sine', db: 2 }],
+    [CYMBAL, { voice: true, from: 0.6, rate: [0.8, 1.9], hp: 500, lp: 9000, len: 0.78, grow: 0, bend: 2.2, fade: 0.02, db: 1 }],
+    [BOWL, { voice: true, from: 9, rate: bowl(165, 330), hp: 100, len: 0.78, grow: 0, bend: 1.8, fade: 0.02, db: -2 }],
+    [AIR, { voice: true, from: 1.1, rate: [0.5, 1.8], hp: 500, lp: 9000, len: 0.78, grow: 0, bend: 2, fade: 0.02, db: -4 }],
+  ]] },
+  light: { len: 4, drive: 1.6, takes: [[
+    ['tone', { hz: [110, 41], len: 1.1, wave: 'sine', db: 2 }],
+    [bang('cannon_02'), { rate: 0.6, hp: 70, lp: 2200, len: 0.8, fade: 0.6, db: -4, cut: NO_WOOD }],
+    [bench(270588), { from: 0.4, rate: 0.8, hp: 500, lp: 9000, len: 0.6, fade: 0.5, db: -6 }],
+    [sfx('gong_01'), { rate: 330 / 1010, hp: 120, lp: 6000, len: 2.6, fade: 2, db: -2 }],
+    ...[165, 247, 330, 415, 494, 659, 831, 988, 1319].map((hz, i) => ['tone', { hz, len: 3.6, db: -5 - i * 0.6, ms: i * 45 }]),
+    [bench(858115), { rate: 494 / 466.2, hp: 300, lp: 9000, len: 3.8, fade: 2.4, db: -8, ms: 40 }],
+    ...SHIMMER(-9), [bench(399234), { voice: true, from: 0.4, rate: 1, hp: 2500, len: 3.6, fade: 2.4, db: -13, ms: 200 }],
+    ...HUM(3.9, -8),
+  ]] },
+  // Six pieces of glass find each other under one blow, and what they have become beats, twice.
+  'made-heart': { len: 1.9, drive: 1.5, takes: [[
+    [bench(386130), { rate: 0.8, hp: 300, lp: 6000, len: 0.3, fade: 0.24, db: -3 }],
+    ...[[2.77, 0], [1.13, 45], [2.55, 85], [1.63, 120], [2.77, 160], [1.13, 200]].map(([from, ms], i) => [bench(800114), { from, rate: 0.8 + i * 0.09, hp: 500, lp: 9000, len: 0.12, fade: 0.09, db: -4, ms }]),
+    ...[[420, 0], [640, -4], [1180, -5], [1400, -9]].flatMap(([ms, db]) => [['tone', { hz: [82, 48], len: 0.42, wave: 'sine', db: db + 2, ms }], ['tone', { hz: [330, 325], len: 0.26, db: db - 7, ms }]]),
+    ...[330, 494, 659].map((hz, i) => [GLASS, { voice: true, from: 1 + i, rate: glass(hz), hp: 200, len: 1.4, grow: 0.3, fade: 0.9, db: -8 - i * 2, ms: 230 }]),
   ]] },
 
   // ------------------------------------------------------------------ the rest

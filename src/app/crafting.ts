@@ -7,6 +7,7 @@ import { blowsFor, endOf, heroAt, landsAt, sceneOf, type Show } from '../render/
 import { type Level, TEMPER } from '../render/temper'
 import type { Way } from './menu'
 import type { Button } from './pad'
+import type { Handled } from './handled'
 import { $, el } from './page'
 import { aside, icon, plainly, purse } from './things'
 import { label, Tiles } from './tiles'
@@ -43,7 +44,6 @@ function equipment(p: Profile): Line[] {
 }
 /** What was just made, for as long as it is shown: what it was before, what it cost, and how far the show has got. */
 type Made = { was: Line; cost: Cost; thing: Thing | null; show: Show }
-export type Cheer = 'blow' | 'last' | 'light'
 /** Seconds left of a show that was cut short. Until they are over, no press can be meant for the next thing. */
 const REST = 0.35
 
@@ -59,8 +59,8 @@ export class Crafting {
   private tabs = new Tiles<Tab>($('#crafting .tabs div'), (tab) => this.turn(tab), true)
   private rows = GROUPS.map((group) => ({ group, tiles: new Tiles<Key>($(`#crafting [data-group="${group}"] div`), (key, keyed) => (keyed && key === this.at ? this.press('a') : this.look(key)), true) }))
 
-  /** `cheer` is told of every blow, for what is seen and heard of it, and when the light of the last temper is to come. */
-  constructor(private send: (e: ProfileEvent) => Profile, private numbers: () => Numbers, private cheer: (what: Cheer) => void) {
+  /** `cheer` is told of every step of the show, for what is seen and heard of it, and of moving about. */
+  constructor(private send: (e: ProfileEvent) => Profile, private numbers: () => Numbers, private cheer: (what: Handled) => void) {
     $('#forge').onclick = () => { this.press('a'); this.focus() }
     for (const [id, button] of [['#crafting .tabs .before', 'lb'], ['#crafting .tabs .after', 'rb']] as const) $(id).onclick = () => this.press(button)
     // While something is shown, any press anywhere only gets it over with.
@@ -123,12 +123,14 @@ export class Crafting {
   private look(key: Key) {
     if (key === this.at) return this.focus()
     this.at = key
+    this.cheer({ type: 'look' })
     this.paint()
     this.focus()
   }
   private turn(tab: Tab) {
     if (tab === this.tab) return
     this.tab = tab
+    this.cheer({ type: 'turn' })
     if (!this.line && this.lines[0]) this.at = this.lines[0].key
     this.paint()
     this.focus()
@@ -141,7 +143,7 @@ export class Crafting {
 
   private forge() {
     const was = this.line
-    if (!was?.next) return
+    if (!was?.next) return this.cheer({ type: 'short' })
     const before = this.profile
     this.profile = this.send(was.next.event)
     if (this.profile === before) return
@@ -149,6 +151,7 @@ export class Crafting {
     this.made = { was, cost: was.next.cost, thing, show: { blows: thing ? blowsFor(thing.temper) : 1, worn: !!thing, t: 0 } }
     this.paint()
     this.fly(was.next.cost)
+    this.cheer({ type: 'pour' })
   }
   /** Goes on with the show, and tells what happens on the way. */
   private play(made: Made, dt: number) {
@@ -156,8 +159,8 @@ export class Crafting {
     const { t: from } = show
     show.t += dt
     const passed = (at: number) => from < at && show.t >= at
-    for (let n = 0; n < show.blows; n++) if (passed(landsAt(n))) { this.cheer(n === show.blows - 1 ? 'last' : 'blow'); if (n === show.blows - 1) this.paint() }
-    if (made.thing?.temper === 5 && passed(heroAt(show))) this.cheer('light')
+    for (let n = 0; n < show.blows; n++) if (passed(landsAt(n))) { if (n < show.blows - 1) this.cheer({ type: 'blow', n }); else { this.cheer({ type: 'made', temper: made.thing?.temper ?? null }); this.paint() } }
+    if (made.thing?.temper === 5 && passed(heroAt(show))) this.cheer({ type: 'light' })
     if (show.t >= endOf(show)) { this.made = null; this.paint(); this.focus() }
     else this.fill(made)
   }
@@ -168,10 +171,12 @@ export class Crafting {
     const end = endOf(made.show) - REST
     if (made.show.t < end) {
       // Nothing is heard twice, and what was not yet is heard once.
-      const quiet = made.show.t >= landsAt(made.show.blows - 1)
+      const temper = made.thing?.temper ?? null
+      // The last temper is not over with its last blow. Its light is still to come.
+      const heard = made.show.t >= (temper === 5 ? heroAt(made.show) : landsAt(made.show.blows - 1))
       made.show.t = end
       for (const a of $('#crafting').getAnimations({ subtree: true })) a.cancel()
-      if (!quiet) this.cheer('last')
+      if (!heard) this.cheer({ type: 'made', temper, cut: true })
       this.paint()
     }
     return true

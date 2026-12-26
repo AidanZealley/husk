@@ -1,4 +1,5 @@
 import type { Moment } from '../../render/crowd'
+import type { Handled } from '../handled'
 import type { Area } from '../../sim/area'
 import { isCamp } from '../../sim/camp.ts'
 import type { Vec } from '../../sim/math'
@@ -10,7 +11,7 @@ export type Fighter = Pick<Hero, 'x' | 'z' | 'loadout'>
 export type Scene = { heroes: Fighter[]; ears: number }
 
 /** Everything that can be heard. */
-export type Said = RunEvent | Moment
+export type Said = RunEvent | Moment | (Handled & Vec)
 
 /** How a sound sits among everything else that is heard. */
 export type Mix = {

@@ -2,10 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CUES, cuesOf } from '../src/app/combat/cues.ts'
-import { ATTACKS, MADE_OF, MIXES, notesOf, SAID, TAKEN } from '../src/app/combat/layered/table.ts'
+import { ATTACKS, MADE_OF, MIXES, matterOf, notesOf, SAID } from '../src/app/combat/layered/table.ts'
+import { type Handled, handled } from '../src/app/handled.ts'
 import { gather, isHeard } from '../src/app/combat/gather.ts'
 import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
 import { ATTACKS as BLOWN, ATTACKS_OF, BOSSES, FOES, isBoss, specOf } from '../src/sim/foes.ts'
+import { MATERIALS } from '../src/profile/economy.ts'
+import { isArm, ITEMS } from '../src/profile/items.ts'
+import { apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { heroAt, landsAt } from '../src/render/forging.ts'
+import { render } from './render.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { beatOf, beatsIn, blowsBetween } from '../src/render/kit/heart.ts'
@@ -19,6 +25,7 @@ import { aiming, aimOf } from '../src/render/spells/aiming.ts'
 import { OPEN } from './open.ts'
 import { gun as gunIn, type GunId, GUNS, type SignatureId, SIGNATURES, STARTER, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
 
+const { GATHER: DARK } = await render<typeof import('../src/render/temper.ts')>('temper')
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
 const blows: Record<Blow, true> = { cut: true, back: true, slam: true, heave: true, thrust: true, signature: true, bolt: true, blast: true, burst: true, zap: true, burn: true }
 const parts: Record<SignatureId, Part[]> = { line: ['stop', 'open'], undertow: ['pull', 'rip'], wings: ['fly'], upheaval: ['land', 'tooth'] }
@@ -183,14 +190,48 @@ test('a shockwave is loudest as it reaches whoever hears it', () => {
 })
 
 test('whatever else happens has its layers, and finds and health keep their notes', () => {
-  for (const [name, notes] of Object.entries({ ...SAID, ...TAKEN })) for (const { id } of notes!) assert.ok(id in MIXES, `${name} needs ${id}`)
-  for (const e of [{ x: 0, z: 0, type: 'heal', hero: 0 }, { x: 0, z: 0, type: 'drop', prize: true }, { x: 0, z: 0, type: 'find', id: '', item: '', hero: 0 }, { x: 0, z: 0, type: 'find', id: '', item: 'cores', prize: true, hero: 0 }] as const) assert.equal(layers(e), undefined)
+  for (const [name, notes] of Object.entries(SAID)) for (const { id } of notes!) assert.ok(id in MIXES, `${name} needs ${id}`)
+  for (const e of [{ x: 0, z: 0, type: 'heal', hero: 0 }, { x: 0, z: 0, type: 'drop', prize: true }, { x: 0, z: 0, type: 'find', id: '', item: 'cores', prize: true, hero: 0 }] as const) assert.equal(layers(e), undefined)
   // Whatever heats up is heard to, and whatever a blow leaves on the floor.
   for (const [foe, { blast, leaves }] of Object.entries(FOES)) for (const type of [...(blast ? ['prime', 'cool'] : []), ...(leaves ? ['sprout'] : [])])
     for (const id of layers({ ...at, type, id: 1, foe, heat: 0.5, size: 1 } as unknown as RunEvent)!) assert.ok(id in MIXES, `nothing sounds like ${id}`)
   const tread = (mire: boolean) => ({ type: 'tread', hero: 0, x: 0, z: 0, mire }) as const
   assert.deepEqual((['stone', 'grit', 'moss'] as const).map((floor) => layers(tread(false), undefined, floor)), [['tread-stone'], ['tread-stone', 'tread-grit'], ['tread-moss']])
   assert.deepEqual(layers(tread(true), undefined, 'moss'), ['tread-bog'])
+})
+
+test('whatever can be found is heard landing and being taken, as what it is', () => {
+  const [falls, takes] = (['falls', 'find'] as const).map((type) => (item: string) => notesOf({ x: 0, z: 0, type, id: '', item, hero: 0 } as Said, fighters[0], 'stone')!)
+  for (const item of [...ITEMS, ...MATERIALS]) for (const say of [falls, takes]) assert.ok(say(item).every(({ id }) => tape.takes[id]?.length), item)
+  assert.deepEqual(['chest/leather', 'cloak/hound', 'chest/hound', 'weapon/worn', 'gun/old', 'ore', 'scrap', 'cores', 'hearts'].map(matterOf), ['leather', 'leather', 'metal', 'metal', 'gun', 'ore', 'scrap', 'core', 'heart'])
+  // However much comes in, only so many ring: the next of a sort takes over from the last, and what is rare is not cut off by ore.
+  const voices = [...ITEMS, ...MATERIALS].map((item) => takes(item)[0].voice)
+  assert.ok(voices.every(Boolean) && new Set(voices).size === 3)
+  assert.notEqual(takes('hearts')[0].voice, takes('ore')[0].voice)
+})
+
+test('a press is heard as what came of it, and one that did nothing only when something was asked of the smith or the trader', () => {
+  const p: Profile = { ...newProfile(), carried: [{ id: 90, kind: 'chest/leather', temper: 1 }, { id: 91, kind: 'gun/old', temper: 1 }, { id: 92, kind: 'weapon/worn', temper: 1 }] }
+  const after = (e: ProfileEvent) => handled(e, p, apply(p, e))
+  assert.deepEqual(after({ type: 'equip', id: 90 }), { type: 'don', item: 'chest/leather' })
+  assert.deepEqual(after({ type: 'dismantle', ids: [90, 91] }), { type: 'apart', items: ['chest/leather', 'gun/old'] })
+  assert.deepEqual([after({ type: 'heart' }), after({ type: 'dismantle', ids: [12345] }), after({ type: 'equip', id: 12345 })], [{ type: 'short' }, null, null])
+  const ids = (e: Handled) => layers({ ...e, x: 0, z: 0 })
+  assert.deepEqual(ids({ type: 'apart', items: Array.from({ length: 20 }, (_, i) => (i % 2 ? 'gun/old' : 'chest/hound')) }), ['heap-metal', 'heap-gun'], 'many are one sound of each kind')
+  for (const item of ITEMS) for (const type of ['don', ...(isArm(item) ? [] : ['doff'])] as ('don' | 'doff')[]) assert.ok(tape.takes[ids({ type, item })![0]]?.length, `${type} ${item}`)
+})
+
+test('the show at the smith is one voice, so nothing of it is left once it is over', () => {
+  const at = { x: 0, z: 0 }
+  const voice = (e: Handled) => notesOf({ ...e, ...at }, fighters[0], 'stone')!.map(({ id, voice }) => { assert.ok(MIXES[id].held && tape.takes[id].length, id); return voice })
+  const all: Handled[] = [{ type: 'pour' }, { type: 'blow', n: 0 }, { type: 'light' }, ...[2, 3, 4, 5, null].flatMap((temper): Handled[] => [{ type: 'made', temper }, { type: 'made', temper, cut: true }])]
+  assert.deepEqual([...new Set(all.flatMap(voice))], ['smith'])
+  assert.deepEqual([2, 3, 4, 5].map((temper) => layers({ type: 'made', temper, cut: true, ...at })![0]), ['made-2', 'made-3', 'made-4', 'light'])
+  const long = (id: string) => tape.takes[id][0][1]
+  assert.ok(long('made-2') < long('made-3') && long('made-3') < long('made-4') && long('made-4') < long('light'), 'it grows with the temper')
+  // The materials are in their moulds before the first blow, and the dark of the last temper lasts until its light.
+  assert.ok(long('pour') < landsAt(0))
+  assert.ok(Math.abs(long('made-5') - (heroAt({ blows: 4, worn: true, t: 0 }) + DARK - landsAt(3))) < 0.08)
 })
 
 test('every place has its own echo, floor and bed', () => {

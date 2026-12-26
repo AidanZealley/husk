@@ -33,7 +33,8 @@ export class Inventory {
   private grid = new Tiles<number>($('#inventory .grid'), (id) => this.tap(id))
   private places = new Tiles<Place | 'all'>($('#inventory .places div'), (place) => this.filter(place === 'all' ? null : place))
 
-  constructor(private send: (e: ProfileEvent) => Profile, private numbers: () => Numbers) {
+  /** `say` is told of moving about. What a press does is heard from what it asks of the profile. */
+  constructor(private send: (e: ProfileEvent) => Profile, private numbers: () => Numbers, private say: (what: { type: 'look' | 'turn' }) => void) {
     for (const [id, button] of [['#equip', 'a'], ['#dismantle', 'x'], ['#many', 'y']] as const) $(id).onclick = () => { this.press(button); this.focus() }
     for (const [id, button] of [['#inventory .places .before', 'lb'], ['#inventory .places .after', 'rb']] as const) $(id).onclick = () => this.press(button)
   }
@@ -127,10 +128,12 @@ export class Inventory {
     if (at === this.at) return
     this.see()
     this.at = at
+    this.say({ type: 'look' })
     this.paint()
     this.focus()
   }
   private filter(only: Place | null) {
+    this.say({ type: 'turn' })
     this.only = only
     const { shown } = this
     if (!only || !shown.some((t) => t.id === this.at)) { this.see(); if (typeof this.at !== 'number' || only) this.at = shown[0]?.id ?? only ?? 'helm' }
@@ -138,6 +141,7 @@ export class Inventory {
     this.focus()
   }
   private turn(view: View) {
+    this.say({ type: 'turn' })
     this.view = view
     this.paint()
     this.focus()

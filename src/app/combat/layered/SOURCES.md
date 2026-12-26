@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page from 24 to 26 December 2026. Those in `clips3` to `clips6` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
+Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: free for any use, no credit required. The licence was checked on each one's own page from 24 to 26 December 2026. Those in `clips3` to `clips7` are the mp3s Freesound plays on that page. The recordings themselves are not in the repo. `tools/tape-recipes.mjs` names the ones used, by the folder in the first column.
 
 | Folder | What | By |
 | --- | --- | --- |
@@ -98,5 +98,32 @@ Every recording on `tape.mp3`, and in the beds in `src/app/ambience/`, is CC0: f
 | `cc0/creatures` | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck |
 | `cc0/cannon` | [Cannon Fire](https://opengameart.org/content/cannon-fire) | Thimras |
 | `cc0/bangs` | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck |
+| `clips7/138087` | [wallet_drop_on_table.wav](https://freesound.org/s/138087/) | daboy291 |
+| `clips7/270588` | [Anvil Hit 2](https://freesound.org/s/270588/) | michorvath |
+| `clips7/270589` | [Anvil Hit 1](https://freesound.org/s/270589/) | michorvath |
+| `clips7/323373` | [Metal Flick Reload](https://freesound.org/s/323373/) | WasabiWielder |
+| `clips7/348249` | [power-down-01.wav](https://freesound.org/s/348249/) | newagesoup |
+| `clips7/378670` | [Falling scrap metal](https://freesound.org/s/378670/) | 13FPanská_Tolar_David |
+| `clips7/386130` | [Anvil - Lokomo 125 kg - Hammer on 6mm steel 1 time short](https://freesound.org/s/386130/) | ldezem |
+| `clips7/399234` | [Bar chimes 01.wav](https://freesound.org/s/399234/) | ubik83 |
+| `clips7/467118` | [Backpack Drop.wav](https://freesound.org/s/467118/) | CalGre |
+| `clips7/496286` | [Screwdriver 1](https://freesound.org/s/496286/) | 16GPanskaToman_Kristian |
+| `clips7/506148` | [Lightmetal_armor](https://freesound.org/s/506148/) | mitchanary |
+| `clips7/514851` | [Armor 01.wav](https://freesound.org/s/514851/) | LilMati |
+| `clips7/523745` | [Armor 02.wav](https://freesound.org/s/523745/) | LilMati |
+| `clips7/536187` | [Leather Creak / Stretching](https://freesound.org/s/536187/) | IENBA |
+| `clips7/561010` | [Light Electronics Shaking](https://freesound.org/s/561010/) | TurboFool |
+| `clips7/567250` | [Dropping Rocks](https://freesound.org/s/567250/) | iwanPlays |
+| `clips7/683695` | [Plugging and Unplugging Cord.m4a](https://freesound.org/s/683695/) | sydneyfrencho |
+| `clips7/740246` | [Servo 8](https://freesound.org/s/740246/) | JoontheFloof |
+| `clips7/770050` | [Leather jacket - Dress undress](https://freesound.org/s/770050/) | Vrymaa |
+| `clips7/796546` | [Mark Tree Fast Down Scale](https://freesound.org/s/796546/) | mbthetd |
+| `clips7/800114` | [quartz crystal tapping ceramic plate-003.wav](https://freesound.org/s/800114/) | CVLTIV8R |
+| `clips7/804823` | [gun reload](https://freesound.org/s/804823/) | Filmsounduser |
+| `clips7/805470` | [Harness Armour straps - Baldric or military equipment](https://freesound.org/s/805470/) | Vrymaa |
+| `clips7/847481` | [Dropped Scrap Metal](https://freesound.org/s/847481/) | gettinsomegamesounds |
+| `clips7/854494` | [A submachine gun being dropped on the floor // very metallic sounding // 3 takes](https://freesound.org/s/854494/) | serøutōnin--deprivəd |
+| `clips7/858115` | [Crystal Bell — Bb4](https://freesound.org/s/858115/) | bassimat |
+| `clips7/883453` | [Computer Destruction Rattle And Smash](https://freesound.org/s/883453/) | IENBA |
 
 The two echoes, `open` and `deep`, are not recordings. `tools/tape.mjs` makes them.

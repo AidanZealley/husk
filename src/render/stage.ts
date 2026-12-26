@@ -201,7 +201,10 @@ export class Stage {
     this.signatures = new Signatures(heroes)
     this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.aimed.group, this.spells.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
-    this.finds = new Finds(this.scene, (at) => this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14), (by, rank, first) => this.given(by, rank, first))
+    this.finds = new Finds(this.scene, (at, item, first) => {
+      this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
+      if (first) this.tell({ type: 'falls', item, x: at.x, z: at.z })
+    }, ({ hero, x, z }) => this.tell({ type: 'raised', hero, x, z }), (by, rank, first) => this.given(by, rank, first))
     this.crowd.prepare()
     pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
     if (!later) this.first()
