@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Your gun stays on your hip until you aim or fire. The line you aim with turns about you now and not about the gun, and its end is no longer red. The great sword is carried low in your hand, standing and running, and not on your shoulder.',
   'The smith looks like your inventory now. The anvil stands where your hero did, and a green arrow is on everything you have enough for. Pick a piece and see it large, with what the next temper takes lying beside it: what you lack is gold, with how much more and where to find it.',
   'Hearts are gone. Core fragments do their work: temper 5 takes nine, high dungeons hold six, and so does the Doorkeeper now and then. Every heart you had is six core fragments now.',
   'Clearing out your bag is two presses. Y, or G, says how much is spare and what it gives, and shows it apart from what is worth keeping, with a reason for each. Press it again and the spare things are gone. The best of each way of fighting stays, and so does whatever can become better than what you wear. Change your mind about any of them with A.',

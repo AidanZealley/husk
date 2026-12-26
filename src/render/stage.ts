@@ -739,7 +739,7 @@ export class Stage {
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
     this.mark.draw(run, hero, opts.spell ?? null, opts.tune, dt)
-    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
+    this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {

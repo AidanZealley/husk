@@ -71,7 +71,7 @@ const CARRIES: Record<Slot | Hand, readonly (typeof JOINTS)[number][]> = {
 const SEEN: Record<Slot, readonly (typeof JOINTS)[number][]> = {
   helm: ['head'], chest: ['chest', 'head'], gloves: ['foreL', 'gun'], legs: ['hips', 'shinL', 'shinR'], boots: ['shinL', 'shinR', 'footL', 'footR'], cloak: ['head', 'hips', 'shinL', 'shinR'],
 }
-/** Where the gun waits while both hands are busy: hanging at the left hip. */
+/** Where the gun waits until it is pointed or fired: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
 const [AHEAD, WAY, TOP, SIDE] = [v(), v(), v(), v()]
@@ -114,9 +114,9 @@ export class HeroView {
   private shine: Shine
   /** The end of the gun's barrel, in the gun's own space. */
   private mouth = v()
-  /** Where the other hand is, in the hero's own space, and how far the gun has gone to the hip to leave it empty for a spell. */
+  /** Where the other hand is, in the hero's own space, and how far the gun is on the hip, where it is unless it is pointed or fired. */
   private free = v()
-  private stowed = 0
+  stowed = 1
   /** What the hero's temper gives them. */
   private finery = TEMPER[1]
   private show: { t: number; burst: () => void } | null = null
@@ -337,8 +337,6 @@ export class HeroView {
     if (place === 'gun') return [this.joints.gun.getWorldPosition(a), this.barrel(b)]
     return SEEN[place].map((name) => this.joints[name].getWorldPosition(v()))
   }
-  /** How far the gun is up to fire. */
-  get drawn() { return this.pose_.draw }
 
   private leaveGhost() {
     const g = this.ghosts.reduce((a, b) => (b.life < a.life ? b : a))
@@ -458,6 +456,9 @@ export class HeroView {
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
       for (const c in kick) want[c as Channel] += kick[c as Channel]! * k
+    } else if (hero.points) {
+      gunArm = 34
+      Object.assign(want, AIM, { pitch: RECOIL[hero.loadout.gun].pitch, lean: want.lean * .5 })
     } else if (act.kind === 'cast') {
       const { move, active } = CASTS[act.spell]
       const at = Math.min(1, act.t / spellOf(act.spell).time)
@@ -465,7 +466,9 @@ export class HeroView {
       strike(move, active, at, want)
     }
     if (act.kind !== 'dash' && act.kind !== 'signature') this.ghostWait = 0
-    this.stowed = mix(this.stowed, act.kind === 'cast' ? 1 : 0, 1 - Math.exp(-dt * (act.kind === 'cast' ? 60 : 14)))
+    // Out at once, because a pistol fires in the same picture, and back once the arm is on its way down.
+    const out = act.kind === 'shoot' || hero.points
+    this.stowed = mix(this.stowed, out ? 0 : 1, 1 - Math.exp(-dt * (out ? 120 : act.kind === 'free' ? 16 : 40)))
 
     const p = this.pose_
     // A turn only matters to the nearest whole one, so a spin never has to be undone.
@@ -643,8 +646,8 @@ export class HeroView {
     const left = reach(L.upperL, L.foreL, v(0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), free, m.upper, m.fore, v(.23, -.56, -.94))
     this.slip = both > 0.99 ? left.distanceTo(free) : 0
     this.free.copy(left)
-    // The gun is in the left hand, or at the hip while that hand is on the weapon or casts.
-    const away = Math.max(both, this.stowed)
+    // The gun is on the hip, or in the left hand to be pointed.
+    const away = this.stowed
     gun.position.copy(left).lerp(place(f, 'hips', P.copy(HOLSTER.at)).applyMatrix4(L.hips.matrix), away)
     carried(L.foreL.quaternion, chest, gun.quaternion).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), away)
   }

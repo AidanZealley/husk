@@ -76,7 +76,7 @@ export function play({ weapon = 'worn', gun = 'old', set = 'leather', heads = 6.
         t: t - 1.5, act: h.action.kind, blow: h.action.kind === 'swing' ? { n: h.action.n, t: h.action.t } : undefined, held: h.action.kind === 'signature' ? h.action.t : undefined, speed: Math.hypot(h.vx, h.vz), hero: { x: h.x, z: h.z, facing: h.facing },
         wrist: THREE.MathUtils.radToDeg(way_(hand, tip).angleTo(way_(at('foreR'), at('foreR', 0, 0, 1)))),
         blade: way_(hand, tip).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert()),
-        gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: (({ both, draw }) => both * (1 - draw))(joints.shown) },
+        gun: { at: at('gun'), way: way_(at('gun'), at('gun', 0, 0, 1)), top: way_(at('gun'), at('gun', 0, 1, 0)), hand: at('foreL', 0, 0, joints.size.fore), ahead: way_(at('chest').setY(0), at('chest', 0, 0, 1).setY(0)), holstered: hero.stowed },
         barrel: hero.barrel(new THREE.Vector3()), shots: { ...shots, true: run.shots.map((s) => ({ ...s })) }, foe: run.foes[0] && { x: run.foes[0].x, z: run.foes[0].z },
         slip: hero.slip, tip, hand, head: at('head'), chest: at('chest'), hips: at('hips'),
         feet: ['L', 'R'].map((s, i) => ({ down: !!joints.stride.places[i].planted, ball: at(`foot${s}`, 0, 0, .13 * joints.size.f.foot), ankle: at(`foot${s}`, 0, joints.size.ankle, 0), knee: at(`shin${s}`), hip: at(`thigh${s}`) })),
