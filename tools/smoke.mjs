@@ -710,8 +710,8 @@ async function lord(address, { kind, name, breaks, stages }) {
     for (let i = 0; i < 3000 && husk.mode() === 'playing'; i++) {
       const f = husk.run().foes.find((o) => o.kind === kind)
       if (f) seen.add(f.action.attack ?? f.action.kind)
-      // A bot that spends its dust well can end the second stage before it has shown what it does, so its health is held up until then.
-      if (f?.stage === 2 && !shown(stages[1])) f.hp = Math.max(f.hp, f.full * 0.4)
+      // A bot that spends its dust well can end a stage before it has shown what it does, so its health is held up until then.
+      if (f?.stage && !shown(stages[f.stage - 1])) f.hp = Math.max(f.hp, f.full * (f.stage === 1 ? 0.9 : 0.4))
       husk.advance(24)
       await new Promise((done) => requestAnimationFrame(done))
     }
