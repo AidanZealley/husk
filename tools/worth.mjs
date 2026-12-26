@@ -24,7 +24,7 @@ function spend(loadout, places, kind, hp) {
   const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', spell: null, signature: 'line', ...loadout })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   const [h] = run.heroes
-  Object.assign(h, { x: 0, z: 0, facing: 0, dust: tune.dustToFill })
+  Object.assign(h, { x: 0, z: 0, facing: 0, dust: 1 })
   run.foes = places.map(([x, z]) => foe(kind, [x, z], hp))
   const all = [...run.foes]
   const { costs } = signatureOf(h.loadout.signature)

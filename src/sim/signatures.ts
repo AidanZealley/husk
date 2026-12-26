@@ -23,7 +23,7 @@ const seenFrom = (o: Vec, facing: number, p: Vec) => {
 /** Begins the one in hand, and pays for it. Nothing can break it off before it lands, so what is paid for always happens. */
 export function unleash(run: Run, h: Hero, aim: Vec, tune: Tune) {
   const { signature } = h.loadout
-  pay(h, signatureOf(signature).costs, tune)
+  pay(h, signatureOf(signature).costs)
   h.facing = Math.atan2(aim.x, aim.z)
   h.action = { kind: 'signature', signature, t: 0 }
   h.combo = { next: 0, t: 0 }

@@ -278,7 +278,7 @@ export class UI {
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
     const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(2)}|${hero.loadout.signature}|${JSON.stringify(hero.loadout.spell)}|${tune.dustToFill}|${place}|${left}`
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(3)}|${hero.loadout.signature}|${JSON.stringify(hero.loadout.spell)}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     const full = `${(saved ?? hp) * 100}%`
@@ -294,7 +294,7 @@ export class UI {
     const { spell, signature } = hero.loadout
     const { costs, name } = SIGNATURES[signature]
     const bar = $('#dust')
-    const share = Math.min(1, hero.dust / tune.dustToFill)
+    const share = Math.min(1, hero.dust)
     // What is spent goes at once.
     bar.classList.toggle('spent', share * 100 < Number(bar.getAttribute('aria-valuenow')))
     bar.style.setProperty('--full', `${share * 100}%`)
@@ -304,11 +304,11 @@ export class UI {
       $(where).classList.toggle('ready', paid)
       $(where).setAttribute('aria-label', `${what}, ${paid ? 'ready' : 'not enough dust'}`)
     }
-    says('#heavy', name, canPay(hero, costs, tune))
+    says('#heavy', name, canPay(hero, costs))
     $('#cast').hidden = !spell
     if (spell) {
       $('#cast').style.setProperty('--hue', HUES[spell.id])
-      says('#cast', SPELLS[spell.id].name, canPay(hero, WHOLE, tune))
+      says('#cast', SPELLS[spell.id].name, canPay(hero, WHOLE))
     }
     $('#lives').hidden = !friend
     if (friend) {

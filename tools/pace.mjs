@@ -286,8 +286,8 @@ function mash(run) {
   const input = still(f ?? h)
   if (!f) return { ...input, move: steer(h, run.area.groups[run.groups.findIndex(({ kind }) => kind !== 'clear')]?.at ?? h, run.area, 0.4, Infinity) }
   // Everything they have, as soon as they have it.
-  if (h.loadout.spell ? canPay(h, WHOLE, defaultTune()) : false) { if (dist(f, h) < 5) input.cast = { at: { x: f.x, z: f.z } } }
-  else if (!h.loadout.spell && SPENDS !== 'none' && dist(f, h) < 4 && canPay(h, signatureOf(h.loadout.signature).costs, defaultTune())) input.heavy = true
+  if (h.loadout.spell ? canPay(h, WHOLE) : false) { if (dist(f, h) < 5) input.cast = { at: { x: f.x, z: f.z } } }
+  else if (!h.loadout.spell && SPENDS !== 'none' && dist(f, h) < 4 && canPay(h, signatureOf(h.loadout.signature).costs)) input.heavy = true
   if (dist(f, h) < 2.6 + (run.groups[boss.group].kind === 'awake' ? 0 : -1)) input.attack = true
   else input.move = steer(h, f, run.area, 0.4, Infinity)
   return input
@@ -319,7 +319,7 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
       if (['hurt', 'dead', 'down'].includes(e.type)) { r.hits++; const a = f?.action.attack; (r.did[a] ??= [0, 0])[1]++; if (run.shocks.some((s) => run.heroes.some((h) => covers(s, h, 1.2)))) r.shocked++ }
       if (e.type === 'spell') r.casts++
       if (e.type === 'signature' && !e.hero) r.heavies++
-      if (e.type === 'dust' && !e.hero) r.dust += e.size / tune.dustToFill
+      if (e.type === 'dust' && !e.hero) r.dust += e.size
       if (e.type === 'windup') (r.did[e.attack] ??= [0, 0])[0]++
       if (e.type === 'crash') r.crashes++
       if (e.type === 'kill' && isBoss({ kind: e.foe })) { r.won = true; r.time = run.time - r.woke }

@@ -1,44 +1,47 @@
-import { specOf } from './foes.ts'
+import { isBoss, specOf } from './foes.ts'
 import { emit, type Foe, type Hero, type Run } from './run.ts'
 import type { Vec } from './math.ts'
 import type { Tune } from './tune.ts'
 import { SIGNATURES } from './weapons.ts'
 
 /**
- * Dust, which the dead release and which pays for heavy attacks and spells. `release` is the only thing that adds to `hero.dust` and `pay` the only
- * thing that takes from it. What anything costs is a share of a full bar, in `SIGNATURES` and `WHOLE`. The model is in `docs/skills.md`.
+ * Dust, which the dead release and which pays for heavy attacks and spells. `hero.dust` is a share of a full bar, from 0 to 1. `release` is the only thing
+ * that adds to it and `pay` the only thing that takes from it. What anything costs is in `SIGNATURES` and `WHOLE`. The model is in `docs/skills.md`.
  */
 
 /** What a spell costs. */
 export const WHOLE = 1
-/** The share of a full bar a dive begins with, so that the first group can already be met with something. */
+/** What a dive begins with, so that the first group can already be met with something. */
 export const BEGINS = 0.5
 /** Adding up tenths never comes out exactly. */
 const HAIR = 1e-6
 
-export const canPay = (h: Hero, share: number, tune: Tune) => h.dust >= share * tune.dustToFill - HAIR
-export function pay(h: Hero, share: number, tune: Tune) {
-  h.dust = Math.max(0, h.dust - share * tune.dustToFill)
+export const canPay = (h: Hero, share: number) => h.dust >= share - HAIR
+export function pay(h: Hero, share: number) {
+  h.dust = Math.max(0, h.dust - share)
 }
 
-/** How much dust an enemy still holds with so much health left. How much there was, and when it lets go, is in its line in `foes.ts`. */
-export function dustIn(f: Foe, hp: number) {
-  const { dust, pays } = specOf(f)
-  return hp <= 0 ? 0 : pays === 'hurt' ? dust * Math.min(1, hp / f.full) : dust
+/**
+ * The share of a bar an enemy still holds with so much health left. In all it is what the health in its line in `foes.ts` is worth. A boss lets go of it
+ * as it is hurt, in proportion, and everyone else of all of it as they die.
+ */
+export function dustIn(f: Foe, hp: number, tune: Tune) {
+  const all = (specOf(f).hp * specOf(f).dust) / tune.healthToFill
+  return hp <= 0 ? 0 : isBoss(f) ? all * Math.min(1, hp / f.full) : all
 }
 
 /** Lets go of what an enemy no longer holds, now that it has `left` health of the `had` it had. All of it goes to every hero, from `where` it was struck. */
 export function release(run: Run, f: Foe, had: number, left: number, tune: Tune, where: Vec = f) {
-  const n = dustIn(f, had) - dustIn(f, left)
+  const n = dustIn(f, had, tune) - dustIn(f, left, tune)
   if (n > 0) run.heroes.forEach((h, hero) => {
     const before = h.dust
-    h.dust = Math.min(tune.dustToFill, before + n)
+    h.dust = Math.min(1, before + n)
     if (h.dust <= before) return
     const at = { x: where.x, z: where.z, hero }
     emit(run, { type: 'dust', ...at, size: h.dust - before })
     // Said each time there is enough for one more heavy attack, and when there is enough for a spell.
     const { costs } = SIGNATURES[h.loadout.signature]
-    const blows = (dust: number) => Math.floor(dust / (costs * tune.dustToFill) + HAIR)
-    if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(h.loadout.spell && canPay(h, WHOLE, tune) && { spell: h.loadout.spell.id }) })
+    const blows = (dust: number) => Math.floor(dust / costs + HAIR)
+    if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(h.loadout.spell && canPay(h, WHOLE) && { spell: h.loadout.spell.id }) })
   })
 }

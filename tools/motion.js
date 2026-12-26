@@ -54,7 +54,7 @@ class Take {
     const [x, z] = TO[this.aim]
     h.ammo = 8
     // Always enough dust for either, and a spell is sent at whoever is ahead.
-    if (cast || input.heavy) h.dust = TUNE.dustToFill
+    if (cast || input.heavy) h.dust = 1
     if (hurt) h.action = { kind: 'hurt', t: 0 }
     step(this.run, [{ goto: null, attack: false, shoot: false, dash: false, ...input, cast: cast && { way: { x, z }, lean: 0.6 }, move: { x: TO[move][0], z: TO[move][1] }, aim: { x: h.x + x * (far ?? 90), z: h.z + z * (far ?? 90) } }], TUNE)
     // Enemies here are only something to hit: they stand where they are, and give way to the hero.

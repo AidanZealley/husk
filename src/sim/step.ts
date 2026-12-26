@@ -191,7 +191,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
     h.action = { kind: 'dash', t: 0, dir: d }
     h.buffer = null
     emit(run, { type: 'dash', hero, x: h.x, z: h.z })
-  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, h.buffer.want === 'cast' ? WHOLE : signatureOf(h.loadout.signature).costs, tune)) {
+  } else if ((h.buffer?.want === 'heavy' || h.buffer?.want === 'cast') && !canPay(h, h.buffer.want === 'cast' ? WHOLE : signatureOf(h.loadout.signature).costs)) {
     h.buffer = null
     emit(run, { type: 'unready', hero, x: h.x, z: h.z })
   // Both at once, out of anything a dash gets out of.

@@ -243,7 +243,7 @@ export function crowd(seconds = 40, seed = 5, works = false, spell = null) {
   const script = []
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
-    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; if (spell && !((i * 2 + k) % 600)) run.heroes[0].dust = tune.dustToFill; step(run, [bot(run)], tune); all.push(...run.events) }
+    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; if (spell && !((i * 2 + k) % 600)) run.heroes[0].dust = 1; step(run, [bot(run)], tune); all.push(...run.events) }
     if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z, loadout: run.heroes[0].loadout } })
   }
   return { script, seconds }
@@ -533,7 +533,7 @@ function signed(id) {
   run.foes = group()
   for (let t = 0, i = 0; t < 6.8; i++, t = i * STEP) {
     const press = i === 24 || i === Math.round(3.6 / STEP)
-    if (press) h.dust = tune.dustToFill
+    if (press) h.dust = 1
     if (t > 3.4) run.foes = []
     step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: h.x, z: h.z + 99 }, attack: false, heavy: press, shoot: false, dash: false }], tune)
     if (run.events.length) script.push({ t, events: run.events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
@@ -546,7 +546,7 @@ function spelled(spell, level) {
   const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
-  Object.assign(h, { x: 0, z: 0, facing: 0, dust: tune.dustToFill })
+  Object.assign(h, { x: 0, z: 0, facing: 0, dust: 1 })
   const kinds = ['husk', 'mite', 'husk', 'brute', 'husk', 'husk', 'mite', 'husk']
   run.foes = kinds.map((kind, i) => {
     const [x, z] = spell === 'lash' ? [i % 2 ? 1 : -1, 3 + i * 1.6] : [2.4 * Math.sin(i * 0.8), 5 + 2.4 * Math.cos(i * 0.8)]

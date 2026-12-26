@@ -25,8 +25,8 @@ export const TUNING = {
     ammoPerHit: [1, 0, 4],
   },
   'Dust': {
-    /** What the dead have to release to fill the bar. Someone ordinary holds 1, one of a swarm 0.2, a brute 5, an elite twice as much as its kind and a boss 240. */
-    dustToFill: [60, 10, 200],
+    /** How much health the dead had between them for a full bar, as the table of enemies has it, whatever makes them tougher. */
+    healthToFill: [180, 30, 600],
   },
   'Enemies': {
     /** Takes effect on the next run. */

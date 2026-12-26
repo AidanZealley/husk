@@ -115,7 +115,7 @@ test('a lost fight takes back whoever it called, and leaves it whole in its hill
 const ALONE: Record<SpellId, { hits: number; leg: readonly [number, number] }> = { lash: { hits: AGAIN, leg: [1.5, 3.2] }, gyre: { hits: 1, leg: [1.8, 4.2] }, cinder: { hits: 1, leg: [2.6, 5.4] } }
 function castAt(spell: SpellId, level: SpellLevel, [ahead, side]: readonly [number, number], action: Foe['action'], stage: 1 | 2) {
   const { run, f, h } = meet(6, 4, action, stage)
-  Object.assign(h, { loadout: { ...h.loadout, spell: { id: spell, level } }, dust: tune.dustToFill })
+  Object.assign(h, { loadout: { ...h.loadout, spell: { id: spell, level } }, dust: 1 })
   const aim = by(f, ahead, side)
   const hits: { x: number; z: number; blow: string; rich?: true; leg?: true }[] = []
   let lost = 0

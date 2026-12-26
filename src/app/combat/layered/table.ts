@@ -414,7 +414,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     // The rush of the swing is loudest here already.
     case 'sweep': return []
     // As it is seen to arrive.
-    case 'dust': return [{ id: 'dust', crest: ARRIVES, loud: Math.min(1.6, 0.7 + e.size * 0.15) }]
+    case 'dust': return [{ id: 'dust', crest: ARRIVES, loud: Math.min(1.6, 0.7 + e.size * 9) }]
     case 'ready': return [e.spell ? { id: 'ready', crest: ARRIVES, pitch: READY[e.spell] } : { id: 'enough', crest: ARRIVES, pitch: ENOUGH[Math.min(e.n, ENOUGH.length) - 1] }]
     case 'unready': return [{ id: 'unready' }]
     case 'spell': {

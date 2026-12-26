@@ -81,7 +81,7 @@ export class Mark {
     if (this.held && to && spell) {
       const at = whereTo(run, hero, spell, to, tune)
       const a = { spell: spell.id, level: spell.level }
-      this.c.value.set(HUES[a.spell]).multiplyScalar(canPay(hero, WHOLE, tune) ? 1 : 0.3)
+      this.c.value.set(HUES[a.spell]).multiplyScalar(canPay(hero, WHOLE) ? 1 : 0.3)
       // It grows out of the hero as the button goes down.
       const grown = 1 - (1 - Math.min(1, this.held / 0.12)) ** 3
       if (a.spell === 'lash') {

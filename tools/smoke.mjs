@@ -107,8 +107,8 @@ try {
   // Open floor and nobody near, so neither a pillar nor a blow gets in the way.
   const clear = () => get(() => { const r = husk.run(); r.foes = []; r.shots = []; Object.assign(r.heroes[0], { hp: 1e6, x: 4.4, z: 4.4, vx: 0, vz: 0, action: { kind: 'free' }, buffer: null }) })
   await clear()
-  const dust = (share) => page.evaluate((share) => { husk.run().strikes = []; husk.run().heroes[0].dust = husk.settings.tune.dustToFill * share }, share)
-  const share = () => get(() => Math.round((husk.run().heroes[0].dust / husk.settings.tune.dustToFill) * 100))
+  const dust = (share) => page.evaluate((share) => { husk.run().strikes = []; husk.run().heroes[0].dust = share }, share)
+  const share = () => get(() => Math.round((husk.run().heroes[0].dust) * 100))
   const hold = (i, on) => page.evaluate(([i, on]) => { pad.buttons[i].pressed = on }, [i, on])
   const [Y, LB, RT] = [3, 4, 7]
   await get(() => { husk.run().heroes[0].ammo = 8 })

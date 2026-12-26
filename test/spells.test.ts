@@ -20,7 +20,7 @@ const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim
 function alone(spell: SpellId, level: SpellLevel = 1, area: Area = OPEN): Run {
   const run = newRun(area, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
-  Object.assign(run.heroes[0], AT, { facing: 0, dust: tune.dustToFill })
+  Object.assign(run.heroes[0], AT, { facing: 0, dust: 1 })
   return run
 }
 let ids = 100
@@ -53,9 +53,9 @@ test('one press casts at once and takes the whole bar, and whatever else is held
 
 test('pressed too early it costs nothing, says so once, and breaks nothing off', () => {
   const run = alone('gyre')
-  run.heroes[0].dust = tune.dustToFill - 1
+  run.heroes[0].dust = 0.98
   const events = play(run, 0.3, (i) => still({ attack: i === 0, ...(i === 6 && { cast: { at: { x: 0, z: 5 } } }) }))
-  assert.deepEqual([cast(events), events.filter((e) => e.type === 'unready').length, run.heroes[0].dust], [0, 1, tune.dustToFill - 1])
+  assert.deepEqual([cast(events), events.filter((e) => e.type === 'unready').length, run.heroes[0].dust], [0, 1, 0.98])
   assert.equal(run.heroes[0].action.kind, 'swing')
   // Somebody with no spell has nothing to ask for.
   run.heroes[0].loadout = { ...run.heroes[0].loadout, spell: null }
@@ -83,7 +83,7 @@ test('a dash may follow as soon as it has left the hand, never takes it back, an
 test('a hit before it has left the hand breaks it off, and the dust stays', () => {
   const run = alone('gyre')
   const events = play(run, 0.5, (i) => { if (i === 6) hurtHero(run, run.heroes[0], { x: 0, z: 1 }, 5, tune); return tap(i) })
-  assert.deepEqual([cast(events), run.heroes[0].dust], [0, tune.dustToFill])
+  assert.deepEqual([cast(events), run.heroes[0].dust], [0, 1])
   assert.equal(cast(play(run, 1, tap)), 1)
 })
 

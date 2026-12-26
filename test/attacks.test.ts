@@ -34,7 +34,7 @@ function play(run: Run, seconds: number, input: (i: number) => Input, each?: () 
 }
 /** One heavy attack, pressed at the first step, by somebody with a full bar. */
 function release(run: Run, seconds = 2, each?: () => void) {
-  run.heroes[0].dust = tune.dustToFill
+  run.heroes[0].dust = 1
   return play(run, seconds, (i) => still({ heavy: i === 0 }), each)
 }
 const names = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : ['signature', 'unready', 'down', 'dead', 'dash'].includes(e.type) ? [e.type] : []))
@@ -46,10 +46,10 @@ const lands = (id: SignatureId) => { const s = signatureOf(id); return s.at + (s
 test('one press is one heavy attack, at once, and takes its share of the bar', () => {
   for (const id of IDS) {
     const run = alone(id)
-    run.heroes[0].dust = tune.dustToFill
+    run.heroes[0].dust = 1
     step(run, [still({ heavy: true })], tune)
     assert.deepEqual(names(run.events), ['signature'], id)
-    assert.ok(Math.abs(run.heroes[0].dust - tune.dustToFill * (1 - signatureOf(id).costs)) < 1e-9, id)
+    assert.ok(Math.abs(run.heroes[0].dust - (1 - signatureOf(id).costs)) < 1e-9, id)
     assert.deepEqual(names(play(run, 2, () => still())), [], id)
   }
 })
@@ -57,7 +57,7 @@ test('one press is one heavy attack, at once, and takes its share of the bar', (
 test('what a full bar holds: four quick ones or two heavy ones, and then a soft no that breaks nothing off', () => {
   for (const id of IDS) {
     const run = alone(id)
-    run.heroes[0].dust = tune.dustToFill
+    run.heroes[0].dust = 1
     const many = 1 / signatureOf(id).costs
     const events = play(run, 7, (i) => still({ heavy: i % 150 === 0 && i / 150 < many + 1 }))
     assert.deepEqual(names(events), [...Array(many).fill('signature'), 'unready'], id)
@@ -69,10 +69,10 @@ test('what a full bar holds: four quick ones or two heavy ones, and then a soft 
 test('it comes straight out of a cut or a shot, and the chain begins again soon after it lands', () => {
   for (const id of IDS) {
     const run = alone(id)
-    run.heroes[0].dust = tune.dustToFill
+    run.heroes[0].dust = 1
     assert.deepEqual(names(play(run, 1.3, (i) => still({ attack: i === 0 || i > 40, heavy: i === 10 }))).slice(0, 3), ['swing 0', 'signature', 'swing 0'], id)
     const shooting = alone(id)
-    shooting.heroes[0].dust = tune.dustToFill
+    shooting.heroes[0].dust = 1
     assert.ok(names(play(shooting, 0.3, (i) => still({ shoot: true, heavy: i === 20 }))).includes('signature'), id)
   }
 })
@@ -81,7 +81,7 @@ test('nothing hurts them from the press until it has landed, and everything does
   const strike = (run: Run) => hurtHero(run, run.heroes[0], { x: 1, z: 9 }, 5, tune)
   for (const id of IDS) {
     const run = alone(id)
-    run.heroes[0].dust = tune.dustToFill
+    run.heroes[0].dust = 1
     const until = lands(id)
     let hurt = 0
     play(run, until - STEP * 1.5, (i) => still({ heavy: i === 0 }), () => { hurt += Number(strike(run)) })
@@ -94,11 +94,11 @@ test('nothing hurts them from the press until it has landed, and everything does
 test('a press just before they can is kept, one long before is not, and a dash gets them away soon after it lands', () => {
   for (const id of IDS) {
     const kept = alone(id)
-    kept.heroes[0].dust = tune.dustToFill
+    kept.heroes[0].dust = 1
     kept.heroes[0].action = { kind: 'hurt', t: 0 }
     assert.ok(names(play(kept, 1, (i) => still({ heavy: i === 0 }))).includes('signature'), `${id} out of a stagger`)
     const run = alone(id)
-    run.heroes[0].dust = tune.dustToFill
+    run.heroes[0].dust = 1
     let away = NaN
     play(run, 1.5, (i) => still({ heavy: i === 0, dash: i > 0, move: { x: 1, z: 0 } }), () => { if (run.events.some((e) => e.type === 'dash') && Number.isNaN(away)) away = run.time })
     const s = signatureOf(id)
@@ -167,7 +167,7 @@ test('a boss is solid: a Clean Line that sets off right against one goes no furt
 test('the cuts of a Clean Line open even if the hero is put out of it', () => {
   const run = alone('line')
   run.foes = [foe('husk', 0, 1.5)]
-  run.heroes[0].dust = tune.dustToFill
+  run.heroes[0].dust = 1
   play(run, lands('line') + 0.02, (i) => still({ heavy: i === 0 }))
   hurtHero(run, run.heroes[0], { x: 1, z: 9 }, 5, tune)
   assert.equal(run.heroes[0].action.kind, 'hurt')

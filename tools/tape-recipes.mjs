@@ -1,4 +1,6 @@
 // What each layer of combat is made from. tape.mjs says what the options mean, and what a layer is for is in src/app/combat/layered/table.ts.
+import { gyreAt } from '../src/sim/spells.ts'
+
 const OLD = 'sound-sources/cc0', NEW = 'sound-sources-layered/clips', MORE = 'sound-sources-layered/clips2', RUNG = 'sound-sources-layered/clips3', WILD = 'sound-sources-layered/clips4', CAST = 'sound-sources-layered/clips5', HORN = 'sound-sources-layered/clips6', BENCH = 'sound-sources-layered/clips7'
 const hit = (n) => `${NEW}/punches/hits/hit${String(n).padStart(2, '0')}.mp3.flac`
 const splat = (n) => `${NEW}/wet/impsplat/impactsplat0${n}.mp3.flac`
@@ -1152,7 +1154,7 @@ export const RECIPES = {
     [cast(189630), { rate: 0.6, hp: 300, lp: 6000, len: 0.1, fade: 0.08, db: -2 }],
   ]) },
   // A bullroarer: a blade of wood on a cord, swung faster and closer until it shuts.
-  ...Object.fromEntries([['pull', 2], ['long', 3]].map(([id, len]) => [`gyre-${id}`, { len, drive: 1.5, takes: each([[1.2, 1], [5, 0.95]], ([from, rate]) => [
+  ...Object.fromEntries([['pull', gyreAt(1).lasts], ['long', gyreAt(3).lasts]].map(([id, len]) => [`gyre-${id}`, { len, drive: 1.5, takes: each([[1.2, 1], [5, 0.95]], ([from, rate]) => [
     [cast(269049), { voice: true, from, rate: [0.5 * rate, 2.2 * rate], hp: 60, lp: 1100, len, grow: 0.35, bend: 1.3, fade: 0.05, drive: 2 }],
     [cast(420387), { voice: true, from: from + 4, rate: [0.6 * rate, 2.2 * rate], hp: 90, lp: 900, len, grow: 0.15, bend: 1.5, fade: 0.05, db: -5 }],
     [AIR, { voice: true, from: 0.4, rate: [0.25, 1.1 - len * 0.15], hp: 120, lp: 1000, len, grow: 0.03, bend: 2, fade: 0.05, db: -4 }],

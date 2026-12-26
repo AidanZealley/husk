@@ -65,7 +65,7 @@ if (isMainThread) {
       const near = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f)).sort((a, b) => dist(a, h) - dist(b, h))[0]
       if (!near) return input
       const far = dist(near, h)
-      return { ...input, move: { x: (near.x - h.x) / (far || 1), z: (near.z - h.z) / (far || 1) }, aim: near, attack: far < 4, shoot: !!gun && far < 7, heavy: far < 4 && (spends === 'heavy' || (spends === 'both' && !spell)) && canPay(h, signatureOf(h.loadout.signature).costs, tune), cast: spell && spends !== 'heavy' && spends !== 'none' && canPay(h, WHOLE, tune) && far < 7 ? { way: { x: near.x - h.x, z: near.z - h.z }, lean: 0.6 } : undefined, dash: false }
+      return { ...input, move: { x: (near.x - h.x) / (far || 1), z: (near.z - h.z) / (far || 1) }, aim: near, attack: far < 4, shoot: !!gun && far < 7, heavy: far < 4 && (spends === 'heavy' || (spends === 'both' && !spell)) && canPay(h, signatureOf(h.loadout.signature).costs), cast: spell && spends !== 'heavy' && spends !== 'none' && canPay(h, WHOLE) && far < 7 ? { way: { x: near.x - h.x, z: near.z - h.z }, lean: 0.6 } : undefined, dash: false }
     }
     while (stands(h) && !run.left && run.time < LONG && !run.foes.some((f) => isBoss(f) && !asleep(run, f)) && !isBeaten(dive, run)) {
       const { hp } = h
@@ -76,7 +76,7 @@ if (isMainThread) {
         if (e.type === 'windup' || e.type === 'strike') r[e.type === 'strike' ? 'landed' : 'warned']++
         else if (e.type === 'signature') r.heavies++
         else if (e.type === 'spell') r.spells++
-        else if (e.type === 'dust') r.bars += e.size / tune.dustToFill
+        else if (e.type === 'dust') r.bars += e.size
       }
     }
     rows.push({ ...r, lived: stands(h) && run.time < LONG ? 1 : 0, met: ['asleep', 'waiting'].includes(run.groups[last].kind) ? 0 : 1, time: run.time / 60, camps: run.groups.filter((g) => g.kind === 'clear').length })

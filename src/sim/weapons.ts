@@ -154,7 +154,7 @@ export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
 export const SIGNATURES = {
   line: {
     name: 'Clean Line', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
-    at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 6, runs: 0.14, wide: 1.3, opens: 0.22,
+    at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 4.8, runs: 0.12, wide: 1.3, opens: 0.22,
   },
   undertow: {
     name: 'Undertow', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4,

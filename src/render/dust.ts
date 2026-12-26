@@ -8,8 +8,8 @@ import { F, R, U } from './view'
 export const DUST = '#f6ecd0'
 /** Seconds from leaving whoever let it go to going into the hero. `ARRIVES` in the sound's table is when most of it does. */
 const [FIRST, LAST] = [0.34, 0.56]
-/** How many grains are in the air at once, and how many the most that one enemy gives is worth. */
-const [MOST, EACH] = [160, 14]
+/** How many grains are in the air at once, and how many the most that one enemy gives is worth, and how many a full bar would be. */
+const [MOST, EACH, ALL] = [160, 12, 90]
 
 type Grain = { by: number; from: THREE.Vector3; out: THREE.Vector3; t: number; long: number; size: number }
 const [M, P, W] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3()]
@@ -34,7 +34,7 @@ export class Dust {
 
   /** Somebody let go of so much. */
   leave(by: number, x: number, z: number, n: number) {
-    const many = Math.min(EACH, 1 + Math.ceil(n * 1.6))
+    const many = Math.min(EACH, 1 + Math.ceil(n * ALL))
     for (let i = 0; i < many && this.grains.length < MOST; i++) {
       const [a, out] = [Math.random() * 6.283, 0.5 + Math.random() * 1.1]
       this.grains.push({ by, from: new THREE.Vector3(x + Math.sin(a) * 0.25, 0.5 + Math.random() * 0.9, z + Math.cos(a) * 0.25), out: new THREE.Vector3(Math.sin(a) * out, 0.5 + Math.random() * 1.2, Math.cos(a) * out), t: 0, long: FIRST + Math.random() * (LAST - FIRST), size: 0.16 + Math.random() * 0.16 })

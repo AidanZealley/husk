@@ -26,9 +26,12 @@ function play(run: Run, seconds: number, input: (i: number) => Input = () => sti
   for (let i = 0; i < Math.round(seconds / STEP); i++) { step(run, [input(i), ...run.heroes.slice(1).map(() => still())], tune); events.push(...run.events) }
   return events
 }
-const had = (run: Run) => run.heroes.map((h) => Math.round(h.dust * 1e6) / 1e6)
+const round = (n: number) => Math.round(n * 1e6) / 1e6
+const had = (run: Run) => run.heroes.map((h) => round(h.dust))
+/** What so much health is worth. */
+const share = (hp: number) => round(hp / tune.healthToFill)
 
-test('the dead let go of what they cost, however they die and whoever did it, to everyone and once', () => {
+test('the dead let go of what their health is worth, however they die and whoever did it, to everyone and once', () => {
   const ways: Record<string, (run: Run) => void> = {
     'a cut': (run) => { play(run, 1, (i) => still({ attack: i % 5 === 0 })) },
     'a shell': (run) => { play(run, 3, () => still({ shoot: true, aim: { x: 0, z: 1.8 } })) },
@@ -43,44 +46,44 @@ test('the dead let go of what they cost, however they die and whoever did it, to
     // Out of the way of the blast.
     if (name.startsWith('a bloat')) run.heroes[0].z = -20
     does(run)
-    const all = FOES.husk.dust + (name.startsWith('a bloat') ? FOES.bloat.dust : 0)
+    const all = share(FOES.husk.hp + (name.startsWith('a bloat') ? FOES.bloat.hp : 0))
     assert.equal(run.foes.length, 0, name)
     assert.deepEqual(had(run), [all, all], name)
   }
 })
 
-test('a blow that does not kill somebody ordinary gives nothing, and bigger ones hold more', () => {
-  const run = meet()
-  run.foes = [foe('husk', 0, 1.8, { hp: 999, full: 999 })]
-  play(run, 2, (i) => still({ attack: i % 5 === 0 }))
-  assert.deepEqual(had(run), [0])
-  assert.ok(FOES.brute.dust > FOES.husk.dust * 3)
-  assert.deepEqual([FOES.mite.dust, FOES.wasp.dust], [0.2, 0.2])
+test('nobody but a boss gives anything before they die, and then it is what the health in the table is worth, however tough they were made', () => {
+  for (const kind of Object.keys(FOES) as CommonKind[]) for (const elite of [false, true]) {
+    if (kind === 'bloat' || kind === 'toad') continue
+    const f = foe(kind, 0, 1.8, { hp: 400, full: 400, ...(elite && { elite }) })
+    const run = meet()
+    run.foes = [f]
+    hurtFoe(run, f, { x: 0, z: 1 }, 390, 0, 0, 'slam', tune, 1, 0)
+    assert.deepEqual(had(run), [0], kind)
+    for (let i = 0; i < 9 && run.foes.includes(f); i++) hurtFoe(run, f, { x: 0, z: 1 }, 400, 0, 0, 'slam', tune, 1, 0)
+    assert.deepEqual(had(run), [share((elite ? ELITES : FOES)[kind].hp)], `${kind}${elite ? '+' : ''}`)
+  }
 })
 
-test('great ones let go of theirs as they are hurt, as much for each share of their health, and never more in all', () => {
-  const great = Object.keys(FOES).filter((kind) => FOES[kind as CommonKind].pays === 'hurt')
-  assert.deepEqual(great.sort(), ['bear', 'boar', 'brute', 'bulwark', 'ram', 'tortoise'])
-  assert.ok(Object.values(ELITES).every(({ pays }) => pays === 'hurt'))
-  const lord = (kind: BossKind, attack: string) => ({ ...foe('husk', 0, 1.8), kind, action: { kind: 'stuck', t: 0, time: 1e9, attack } }) as Foe
-  for (const make of [() => foe('brute', 0, 1.8), () => foe('husk', 0, 1.8, { elite: true }), () => lord('doorkeeper', 'wedge'), () => lord('stag', 'rake')]) {
-    // Hit harder, they let go of more at a time and of the same in all.
-    for (const harm of [3, 7, 150]) {
-      const f = Object.assign(make(), { hp: 400, full: 400 })
+test('a boss gives some with every blow, as much for each share of its health, and about four bars in all', () => {
+  for (const [kind, attack] of [['doorkeeper', 'wedge'], ['stag', 'rake']] as [BossKind, string][]) {
+    const whole = (specOf({ kind }).hp * specOf({ kind }).dust) / tune.healthToFill
+    assert.ok(Math.abs(whole - 4) < 0.1, `${kind}: ${whole}`)
+    // Hit harder, it lets go of more at a time and of the same in all.
+    for (const harm of [3, 7, 90]) {
+      const f = { ...foe('husk', 0, 1.8, { hp: 400, full: 400 }), kind, action: { kind: 'stuck', t: 0, time: 1e9, attack } } as Foe
       const run = meet()
       run.foes = [f]
       let got = 0
       while (run.foes.includes(f) && f.hp > 0) {
         const { hp } = f
-        Object.assign(run.heroes[0], { dust: 0 })
-        run.events = []
+        run.heroes[0].dust = 0
         hurtFoe(run, f, { x: 0, z: 1 }, harm, 0, 0, 'slam', tune, 1, 0)
-        const blow = run.events.flatMap((e) => (e.type === 'dust' ? [e.size] : [])).reduce((a, b) => a + b, 0)
-        const share = (hp - Math.max(0, f.hp)) / 400
-        assert.ok(share > 0 && Math.abs(blow - Math.min(tune.dustToFill, share * specOf(f).dust)) < 1e-6, `${f.kind}: ${blow} for ${share}`)
-        got += share * specOf(f).dust
+        const gone = (hp - Math.max(0, f.hp)) / 400
+        assert.ok(gone > 0 && Math.abs(run.heroes[0].dust - Math.min(1, gone * whole)) < 1e-6, `${kind}: ${run.heroes[0].dust} for ${gone}`)
+        got += gone * whole
       }
-      assert.ok(Math.abs(got - specOf(f).dust) < 1e-6, `${f.kind}: ${got} of ${specOf(f).dust}`)
+      assert.ok(Math.abs(got - whole) < 1e-6, `${kind}: ${got} of ${whole}`)
     }
   }
 })
@@ -89,19 +92,19 @@ test('the bar holds no more than is needed, and tells each time it is enough for
   for (const spell of [false, true]) {
     const run = meet(spell)
     const ready: [number, boolean][] = []
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       run.foes = [foe('choir', 0, 1.8, { hp: 0.1 })]
       run.events = []
       hurtFoe(run, run.foes[0], { x: 0, z: 1 }, 9, 0, 0, 'cut', tune, 1, 0)
       for (const e of run.events) if (e.type === 'ready') ready.push([e.n, !!e.spell])
     }
-    assert.deepEqual([had(run), ready], [[tune.dustToFill], [[1, false], [2, false], [3, false], [4, spell]]])
+    assert.deepEqual([had(run), ready], [[1], [[1, false], [2, false], [3, false], [4, spell]]])
   }
 })
 
 test('what is paid is a share of the bar, and never goes below nothing', () => {
   const [h] = meet().heroes
-  h.dust = tune.dustToFill
-  for (let i = 0; i < 4; i++) { assert.ok(canPay(h, 0.25, tune)); pay(h, 0.25, tune) }
-  assert.ok(!canPay(h, 0.25, tune) && !canPay(h, WHOLE, tune) && h.dust >= 0)
+  h.dust = 1
+  for (let i = 0; i < 4; i++) { assert.ok(canPay(h, 0.25)); pay(h, 0.25) }
+  assert.ok(!canPay(h, 0.25) && !canPay(h, WHOLE) && h.dust >= 0)
 })

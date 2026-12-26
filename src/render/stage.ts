@@ -729,7 +729,7 @@ export class Stage {
         p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
       }
       const { spell } = h.loadout
-      const full = !!spell && canPay(h, WHOLE, opts.tune) && stands(h)
+      const full = !!spell && canPay(h, WHOLE) && stands(h)
       p.full = full ? Math.min(1, p.full + dt * 5) : Math.max(0, p.full - dt * 9)
       p.mark.material.uniforms.q.value = p.full
       if (spell) p.mark.material.uniforms.s.value.set(HUES[spell.id])

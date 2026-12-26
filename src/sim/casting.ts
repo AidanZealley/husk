@@ -103,7 +103,7 @@ export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast'
   const way = toward(h, a.at)
   if (way) h.facing = Math.atan2(way.x, way.z)
   if (before < spec.at && a.t >= spec.at) {
-    pay(h, WHOLE, tune)
+    pay(h, WHOLE)
     const by = run.heroes.indexOf(h)
     const { level, at } = a
     const more = {

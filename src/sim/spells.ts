@@ -29,32 +29,32 @@ export type Gyre = Adds & { wide: number; lasts: number; shuts: number; eats: bo
 export type Cinder = Adds & { wide: number; falls: number; burns: number; great: number }
 
 const lash = { jumps: 6, leap: 4.6, ends: 1, back: false, stuns: 0 }
-const gyre = { wide: 4.4, lasts: 2, shuts: 3, eats: false, holds: 0 }
+const gyre = { wide: 4.8, lasts: 1.4, shuts: 3.4, eats: false, holds: 0 }
 const cinder = { wide: 3.4, falls: 1, burns: 0, great: 1 }
 
 export const SPELLS = {
   lash: {
     name: 'Arc Lash', does: 'Lightning jumps from one to the next, and strikes again if there are few.', range: 8, at: 0.1, chain: 0.2, time: 0.34,
     levels: [
-      { ...lash, adds: 'Strikes six times', damage: 5 },
-      { ...lash, adds: 'Comes back through all of them, and stuns the last', back: true, stuns: 1.6, damage: 5.5 },
-      { ...lash, adds: 'Forks in two, and strikes ten times', jumps: 10, leap: 5.2, back: true, stuns: 1.6, ends: 2, damage: 7 },
+      { ...lash, adds: 'Strikes six times', damage: 8 },
+      { ...lash, adds: 'Comes back through all of them, and stuns the last', back: true, stuns: 1.6, damage: 8.5 },
+      { ...lash, adds: 'Forks in two, and strikes ten times', jumps: 10, leap: 5.2, back: true, stuns: 1.6, ends: 2, damage: 10 },
     ],
   },
   gyre: {
     name: 'Gyre', does: 'A whirl drags everyone toward its middle, then shuts with a clap.', range: 8, at: 0.12, chain: 0.22, time: 0.42,
     levels: [
-      { ...gyre, adds: 'Drags them together for two seconds', damage: 11 },
-      { ...gyre, adds: 'Wider and longer, and swallows what they throw', wide: 5.2, lasts: 3, eats: true, damage: 14 },
-      { ...gyre, adds: 'Holds them helpless before it shuts', wide: 5.6, shuts: 3.4, lasts: 3, eats: true, holds: 1.1, damage: 20 },
+      { ...gyre, adds: 'Drags them together, then shuts', damage: 17 },
+      { ...gyre, adds: 'Wider and longer, and swallows what they throw', wide: 5.4, lasts: 2.4, eats: true, damage: 20 },
+      { ...gyre, adds: 'Holds them helpless before it shuts', wide: 5.8, shuts: 3.8, lasts: 2.4, eats: true, holds: 1.1, damage: 26 },
     ],
   },
   cinder: {
     name: 'Cinderfall', does: 'Something burning falls on them after a beat.', range: 9, at: 0.12, chain: 0.24, time: 0.42,
     levels: [
-      { ...cinder, adds: 'One falls', damage: 11 },
-      { ...cinder, adds: 'Three fall, marching away from you', falls: 3, damage: 11 },
-      { ...cinder, adds: 'The last is a great one, and the floor burns', falls: 3, burns: 3, great: 1.6, damage: 12 },
+      { ...cinder, adds: 'One falls', damage: 17 },
+      { ...cinder, adds: 'Three fall, marching away from you', falls: 3, damage: 17 },
+      { ...cinder, adds: 'The last is a great one, and the floor burns', falls: 3, burns: 3, great: 1.6, damage: 18 },
     ],
   },
 } as const satisfies { lash: Common<Lash>; gyre: Common<Gyre>; cinder: Common<Cinder> }

@@ -59,7 +59,7 @@ export type Hero = Vec & {
   facing: number
   hp: number
   ammo: number
-  /** What pays for heavy attacks and spells, up to `dustToFill` in `tune.ts`. See `dust.ts`. */
+  /** What pays for heavy attacks and spells, as a share of a full bar. See `dust.ts`. */
   dust: number
   loadout: Loadout
   strength: Strength
@@ -218,7 +218,7 @@ export type RunEvent = Vec &
      * Upheaval: `land`, then each `tooth`, where `n` counts from 0. `size` is how far to each side it reaches, in metres.
      */
     | ({ type: 'part'; signature: SignatureId; part: Part; n: number; size: number; facing: number } & Who)
-    /** An enemy lets go of so much dust, which flies to a hero from where it stood. */
+    /** An enemy lets go of so much dust, as a share of a full bar, which flies to a hero from where it stood. */
     | ({ type: 'dust'; size: number } & Who)
     /** Their dust has come to be enough for `n` heavy attacks, and for their spell if it says which. */
     | ({ type: 'ready'; n: number; spell?: SpellId } & Who)
@@ -302,7 +302,7 @@ export type Run = {
 export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 const newHero = (at: Vec, tune: Tune, loadout: Loadout): Hero => ({
-  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, dust: tune.dustToFill * BEGINS, loadout, strength: NO_GEAR,
+  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, dust: BEGINS, loadout, strength: NO_GEAR,
   action: { kind: 'free' }, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
 })
 /** Adds a hero beside the first. Only before the first step, because every machine has to agree on who is there. */
