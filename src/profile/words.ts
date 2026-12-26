@@ -6,8 +6,8 @@ import { playerIn, REGION_IDS, REGIONS } from '../sim/regions.ts'
 import type { Tune } from '../sim/tune.ts'
 import { GUNS, WEAPONS } from '../sim/weapons.ts'
 import type { Material } from './economy.ts'
-import { damageOf, GIFTS, idOf, isArm, type Item, piecesOf, placeOf, takenWith } from './items.ts'
-import { armour, carriedOf, equipped, giftOf, type Profile, strengthOf, type Thing, wholeSets, wornIn } from './profile.ts'
+import { GIFTS, idOf, isArm, type Item, piecesOf, placeOf, takenWith } from './items.ts'
+import { armour, carriedOf, equipped, giftOf, type Profile, strengthOf, type Thing, trying, wholeSets, wornIn } from './profile.ts'
 import { readyFor } from './ready.ts'
 
 /** What a choice means for the player. Everything here is worked out by comparing the profile as it is with the one it would be, so what is said can never disagree with the rules. */
@@ -26,6 +26,7 @@ function blowsOf(hand: Hand, p: Profile, tune: Numbers) {
   const { arms, strength } = equipped(p)
   return hand === 'weapon' ? WEAPONS[ARSENAL.weapon[arms.weapon].class].swings.map((s) => s.damage * tune.damage * strength.weapon) : [GUNS[ARSENAL.gun[arms.gun].class].damage * tune.boltDamage * strength.gun]
 }
+const mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / all.length
 /** Who there is most of in the region somebody has got to, and how many blows in a row one takes. */
 function ordinary(p: Profile) {
   const { world, foes } = REGIONS[p.open.at(-1)!]
@@ -55,8 +56,7 @@ export function changes(before: Profile, after: Profile, tune: Numbers): Change[
     if (from.kind === to.kind && from.temper === to.temper) continue
     const { kind } = ordinary(before)
     const [a, b] = [fells(hand, before, tune), fells(hand, after, tune)]
-    const mean = (p: Profile) => { const all = blowsOf(hand, p, tune); return all.reduce((x, y) => x + y, 0) / all.length }
-    const by = mean(after) / mean(before) - 1
+    const by = mean(blowsOf(hand, after, tune)) / mean(blowsOf(hand, before, tune)) - 1
     if (a !== b) say(b < a, `A ${kind} falls to ${hand === 'weapon' ? times(b) : shots(b)}, not ${a}.`)
     if (Math.abs(by) > 0.005) say(by > 0, `Each ${hand === 'weapon' ? 'blow' : 'shot'} does ${by >= 1 ? `${Number((by + 1).toFixed(1))} times the` : `${percent(by)} ${by > 0 ? 'more' : 'less'}`} damage.`)
     if (classOf(from.kind) !== classOf(to.kind)) out.push({ text: `It fights as a ${(hand === 'weapon' ? WEAPONS[classOf(to.kind) as keyof typeof WEAPONS] : GUNS[classOf(to.kind) as keyof typeof GUNS]).name.toLowerCase()}, with another reach and speed.`, way: null })
@@ -70,8 +70,12 @@ export function changes(before: Profile, after: Profile, tune: Numbers): Change[
 }
 /** A set's gift, to go on with in a sentence. */
 export const giftText = (set: KnightId) => `${GIFTS[set].text[0].toLowerCase()}${GIFTS[set].text.slice(1)}`
-/** The number on a thing's card: its armour, or how much damage its temper and its set add. */
-export const numberOf = ({ kind, temper }: Thing) => (isArm(kind) ? { n: Math.round((damageOf(kind, temper) - 1) * 100), unit: 'damage' } : { n: strengthOf({ id: 0, kind, temper }), unit: 'armour' }) as { n: number; unit: 'damage' | 'armour' }
+/** The number on a thing's card: its armour, or what each of its blows or shots does, which for a chain of blows is their middle. */
+export function numberOf({ kind, temper }: Thing, p: Profile, tune: Numbers) {
+  if (!isArm(kind)) return { n: strengthOf({ id: 0, kind, temper }), unit: 'armour' }
+  const hand = placeOf(kind) as Hand
+  return { n: Number(mean(blowsOf(hand, trying(p, { kind, temper }), tune)).toFixed(1)), unit: hand === 'weapon' ? 'a blow' : 'a shot' }
+}
 
 // ------------------------------------------------------------------ what can go
 

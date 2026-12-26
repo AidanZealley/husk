@@ -275,13 +275,13 @@ export class Inventory {
     ]
   }
   private card(thing: Thing, over: string, beside: Thing | null, on: boolean) {
-    const { n, unit } = numberOf(thing)
+    const [{ n, unit }, other] = [thing, beside ?? thing].map((t) => numberOf(t, this.profile, this.numbers()))
     const by = beside && against(this.profile, thing)
-    const than = beside && by !== null ? n - numberOf(beside).n : null
+    const than = beside && by !== null ? Number((n - other.n).toFixed(1)) : null
     return el('div', { className: `card ${on ? 'on' : ''}` }, el('small', { textContent: over }), icon(thing.kind), el('h2', { textContent: nameOf(thing.kind) }),
       el('p', { className: 'dim', textContent: `${kindOf(thing.kind)}, temper ${thing.temper}` }),
-      el('p', { className: 'number' }, unit === 'armour' ? `${n}` : `+${n}%`, el('small', { textContent: unit })),
-      ...(!beside ? [] : [el('p', { className: than ? (than > 0 ? 'better' : 'worse') : 'dim', textContent: than === null ? 'Another way to fight' : than ? `${than > 0 ? '▲' : '▼'} ${Math.abs(than)}${unit === 'armour' ? '' : '%'} ${than > 0 ? 'better' : 'worse'}` : 'Just as good' })]))
+      el('p', { className: 'number' }, String(n), el('small', { textContent: unit })),
+      ...(!beside ? [] : [el('p', { className: than ? (than > 0 ? 'better' : 'worse') : 'dim', textContent: than === null ? 'Another way to fight' : than ? `${than > 0 ? '▲' : '▼'} ${Math.abs(than)} ${than > 0 ? 'better' : 'worse'}` : 'Just as good' })]))
   }
   private bare(place: Place, on: boolean) {
     return el('div', { className: `card ${on ? 'on' : ''}` }, el('small', { textContent: 'You wear' }), el('i', { className: 'icon none' }), el('h2', { textContent: 'Nothing' }), el('p', { className: 'dim', textContent: PLACE_NAMES[place] }))
