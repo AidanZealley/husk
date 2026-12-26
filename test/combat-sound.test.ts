@@ -8,7 +8,7 @@ import { acousticsOf, type Floor, type Said } from '../src/app/combat/style.ts'
 import { ATTACKS as BLOWN, ATTACKS_OF, BOSSES, FOES, isBoss, specOf } from '../src/sim/foes.ts'
 import { CAMP } from '../src/sim/camp.ts'
 import { defaultTune } from '../src/sim/tune.ts'
-import { beatOf, blowsBetween } from '../src/render/kit/heart.ts'
+import { beatOf, beatsIn, blowsBetween } from '../src/render/kit/heart.ts'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places.ts'
 import { BEAT, fallsOf, MARCH } from '../src/sim/casting.ts'
 import { hurtHero } from '../src/sim/harm.ts'
@@ -124,18 +124,19 @@ const layers = (e: Said, hero = fighters[0], floor: Floor = 'stone') => notesOf(
 
 test('whatever is struck, with whatever, its layers are on the tape', () => {
   assert.deepEqual(Object.keys(MIXES).filter((id) => !tape.takes[id]?.length), [], 'every layer needs a take')
-  assert.deepEqual(Object.keys(MIXES).filter((id) => /^(hit|kill|warn|strike)-(?!doorkeeper)|-(air|edge|weight|shot)$/.test(id) && tape.takes[id].length < 2), [], 'what is heard over and over needs two')
+  assert.deepEqual(Object.keys(MIXES).filter((id) => /^(hit|kill|warn|strike)-(?!doorkeeper|stag$|stag-uproot)|-(air|edge|weight|shot)$/.test(id) && tape.takes[id].length < 2), [], 'what is heard over and over needs two')
   assert.deepEqual(Object.keys(tape.takes).filter((id) => !(id in MIXES)), ['open', 'deep'], 'nothing else is worth downloading')
   for (const hero of fighters) for (const foe of KINDS) for (const blow of BLOWS) {
-    const [hit, block, broken] = (['hit', 'block', 'break'] as const).map((type) => layers({ ...at, type, foe, blow }, hero))
+    const [hit, block, broken] = (['hit', 'block', 'break'] as const).map((type) => layers({ ...at, type, foe, blow } as RunEvent, hero))
     assert.ok(hit!.includes(`hit-${MADE_OF[foe]}`), `${foe} is not heard being hit`)
     assert.ok(block!.includes(foe === 'doorkeeper' ? 'gate' : foe === 'tortoise' ? 'shell' : 'shield') && !block!.some((id) => id.startsWith('hit')), 'a blocked blow never reaches the body')
     const kill = layers({ ...at, type: 'kill', foe, blow }, hero)
     // One that dies by exploding is heard to, and a boss bursts some time after the blow that felled it.
-    if (isBoss({ kind: foe })) assert.deepEqual(kill, [foe === 'stag' ? 'beat' : 'kill-doorkeeper'])
+    if (isBoss({ kind: foe })) assert.deepEqual(kill, [`kill-${foe}`])
     else if (specOf({ kind: foe }).blast) assert.deepEqual(kill, foe === 'toad' ? ['kill-toad'] : ['boom', 'gore'])
     else assert.deepEqual(kill, [...hit!, `kill-${MADE_OF[foe]}`])
-    for (const id of [...hit!, ...block!, ...broken!, ...(kill ?? [])]) assert.ok(id in MIXES, `nothing sounds like ${id}`)
+    // A stag hides behind nothing that could break.
+    for (const id of [...hit!, ...block!, ...(foe === 'stag' ? [] : broken!), ...(kill ?? [])]) assert.ok(id in MIXES, `nothing sounds like ${id}`)
   }
 })
 
@@ -219,18 +220,32 @@ test('of what a partner does, only what comes of it is heard', () => {
   assert.ok(isHeard(by('swing', 1), 1), 'someone who has fallen hears whoever they watch')
 })
 
-test('the heart is heard at the instants it is brightest, slow or fast', () => {
-  for (const fast of [false, true]) {
+test('a heart is heard at the instants it is brightest, however fast it beats', () => {
+  for (const [pace, count] of [['slow', 16], ['fast', 38], ['bare', 52]] as const) {
     let [heard, last] = [0, -1]
     for (let t = 1 / 60; t < 10; t += 1 / 60) {
-      const blows = blowsBetween(t - 1 / 60, t, fast)
+      const now = beatsIn(t, pace)
+      const blows = blowsBetween(beatsIn(t - 1 / 60, pace), now)
       heard += blows.length
-      for (const power of blows) { assert.ok(beatOf(t, fast) > power * 0.75, `it is dark at ${t}`); assert.ok(t - last > 0.1, 'one blow at a time'); last = t }
+      for (const power of blows) { assert.ok(beatOf(now) > power * 0.75, `it is dark at ${t}`); assert.ok(t - last > 0.08, 'one blow at a time'); last = t }
     }
-    assert.equal(heard, fast ? 38 : 16)
+    assert.equal(heard, count)
   }
   const from = (x: number) => notesOf({ type: 'beat', x: 0, z: 0, power: 1 }, { ...fighters[0], x }, 'stone')![0].loud!
   assert.ok(from(2) > from(6) && from(6) > from(14), 'louder for whoever comes near')
+})
+
+test('the stag is heard to be struck where it is, and its heart most of all', () => {
+  const on = (blow: Blow, more: { rich?: true; leg?: true } = {}) => notesOf({ ...at, type: 'hit', foe: 'stag', blow, ...more } as RunEvent, fighters[0], 'stone')!
+  const body = (notes: ReturnType<typeof on>) => notes.find(({ id }) => id.startsWith('hit-'))!
+  assert.deepEqual([{}, { leg: true }, { rich: true }].map((more) => body(on('cut', more as object)).id), ['hit-grown', 'hit-shank', 'hit-heart'])
+  const loud = (blow: Blow, more?: object) => { const { id, loud = 1 } = body(on(blow, more)); return loud * MIXES[id].gain }
+  for (const blow of BLOWS) assert.ok(loud(blow, { rich: true }) > loud(blow) * 1.3, `the heart is no more than its body to a ${blow}`)
+  // Bare, it is louder, and heard by those who hear nothing low.
+  const beat = (bare?: true) => notesOf({ type: 'beat', x: 0, z: 0, power: 1, bare }, fighters[0], 'stone')!
+  assert.ok(beat(true)[0].loud! > beat()[0].loud! && beat(true).length > beat().length)
+  // Nothing it does is borrowed from another boss.
+  for (const type of ['stirs', 'felled', 'loosed', 'step', 'crash']) assert.notDeepEqual(layers({ ...at, type, foe: 'stag' } as unknown as Said), layers({ ...at, type, foe: 'doorkeeper' } as unknown as Said), type)
 })
 
 test('whatever is held is let go by whatever its voice does next', () => {

@@ -9,14 +9,15 @@ import { CAMP } from '../src/sim/camp'
 import { DEEP, deepFrom, ZONE, zoneFrom } from '../src/sim/places'
 import { makeBot } from '../src/sim/bot'
 import { atBoss, beforeBoss, enter, halve } from '../src/sim/dive'
-import { ATTACKS as BLOWN, FOES, isBoss } from '../src/sim/foes'
+import { beatsIn, blowsBetween } from '../src/render/kit/heart'
+import { ATTACKS as BLOWN, BOSSES, FOES, isBare, isBoss } from '../src/sim/foes'
 import { newRun, STEP } from '../src/sim/run'
 import { SPELLS } from '../src/sim/spells'
 import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
 import { GATHER, GUNS, SIGNATURES, STARTER, WEAPONS } from '../src/sim/weapons'
 import { OPEN } from '../test/open'
-import { ARMS, ATTACKS, SAID, SPELLS as CAST, TAKEN } from '../src/app/combat/layered/table'
+import { ARMS, ATTACKS, MIXES, SAID, SPELLS as CAST, TAKEN } from '../src/app/combat/layered/table'
 import { acousticsOf } from '../src/app/combat/style'
 import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
@@ -246,22 +247,30 @@ export function crowd(seconds = 40, seed = 5, works = false, off = { kind: 'gun'
   return { script, seconds }
 }
 
-/** A bot against the Doorkeeper, from just before it breaks its door. It cannot die, so that everything is heard. */
-export function boss(seconds = 40, seed = 3) {
+/** A bot against a boss, in one half of its fight: from its first attack, or from just before it breaks into its second stage. Neither can die, so that everything is heard. A stag's heart and feet are told as its picture would tell them. */
+export function boss(seconds = 40, seed = 3, region = 'crypt', half = 2) {
   const tune = defaultTune()
-  const dive = atBoss('zone', seed, tune)
+  const dive = atBoss(region === 'crypt' ? 'zone' : 'delve', seed, tune, region)
   const run = enter(dive, tune, STARTER, beforeBoss(dive))
   const bot = makeBot(seed, 0.8)
   const script = []
-  let from = null
+  let [from, beats, feet] = [null, 0, 0]
   for (let i = 0; i < 120 * 120 && (from === null || run.time < from + seconds); i++) {
-    halve(run)
-    run.heroes[0].hp = 100
-    for (const f of run.foes) if (isBoss(f) && f.stage === 2) f.hp = Math.max(f.hp, 20)
+    if (half === 2) halve(run)
+    run.heroes[0].hp = region === 'crypt' ? 100 : 1e4
+    for (const f of run.foes) if (isBoss(f)) f.hp = Math.max(f.hp, half === 2 ? (f.stage === 2 ? 20 : 0) : f.full * 0.6)
     step(run, [bot(run)], tune)
-    if (from === null && run.events.some((e) => e.attack === 'shatter')) from = run.time - 0.1
+    const f = run.foes.find(isBoss)
+    if (from === null && f && run.events.some((e) => e.type === 'windup' && (half === 1 ? isBoss({ kind: e.foe }) : e.attack === BOSSES[f.kind].breaks))) from = run.time - 0.1
     const { x, z, loadout } = run.heroes[0]
-    if (from !== null && run.events.length) script.push({ t: run.time - from, events: run.events, hero: { x, z, loadout } })
+    const events = [...run.events]
+    if (f?.kind === 'stag' && from !== null) {
+      const [bare, was, stood] = [isBare(f), beats, Math.floor(feet * 2)]
+      beats += beatsIn(STEP, bare ? 'bare' : f.stage === 2 ? 'fast' : 'slow')
+      feet += (Math.hypot(f.vx, f.vz) * STEP) / 5.2
+      events.push(...blowsBetween(was, beats).map((power) => ({ type: 'beat', x: f.x, z: f.z, power, bare })), ...(Math.floor(feet * 2) > stood ? [{ type: 'step', foe: 'stag', x: f.x, z: f.z }] : []))
+    }
+    if (from !== null && events.length) script.push({ t: run.time - from, events, hero: { x, z, loadout } })
   }
   return { script: script.filter(({ t }) => t < seconds), seconds }
 }
@@ -317,11 +326,19 @@ export async function clarity(id, { script, seconds } = crowd()) {
   const only = await render(id, some(isWarning), seconds, { drone: false })
   const rest = id === 'layered' ? await render(id, script, seconds, { muted: true, air: AIR }) : await render(id, some((e) => !isWarning(e)), seconds, { air: AIR })
   const both = [full.left, full.right]
-  const stand = script.flatMap((s) => (s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
+  // One that begins as the recording ends has not been heard yet.
+  const stand = script.flatMap((s) => (s.t < seconds - 0.5 && s.events.some(isWarning) ? [clear([only.left, only.right], [rest.left, rest.right], s.t)] : [])).sort((a, b) => a - b)
   const { peak, low, body } = measure(both)
   return { peak, low, body, loud: loudness(both), clipped: full.clipped, warns: stand.length, middle: stand[stand.length >> 1], buried: stand.filter((d) => d < 0).length }
 }
 export const bossClarity = () => clarity('layered', boss())
+/** Half of a fight with the stag, and the same with all it does silenced but its warnings: what its own weight hides. */
+export async function stagClarity(half, seed) {
+  const fight = boss(40, seed, 'works', half)
+  const all = await clarity('layered', fight)
+  for (const [id, mix] of Object.entries(MIXES)) if (mix.lane !== 'warning' && /stag|grown|shank|heart|bare|^(beat|stirs|uproot|bellow|answer|hung|wrenched)$/.test(id)) Object.assign(mix, { gain: 1e-6, dip: 0 })
+  return { all, without: await clarity('layered', fight) }
+}
 /** A crowd with someone who casts this and aims all the while, which nobody could, and that very fight with the spell itself silenced: what it alone hides. */
 export async function spellClarity(spell, seed) {
   const { script, seconds } = crowd(40, seed, false, { kind: 'spell', spell, level: 5 })
@@ -409,6 +426,11 @@ function others(times) {
     // It falls, and bursts when the simulation lets go of it.
     { by: 'said', what: 'end-doorkeeper', script: [{ t: 0.05, events: [{ ...HERE, type: 'felled' }], hero }, { t: 1.95, events: [{ ...HERE, type: 'kill', foe: 'doorkeeper', blow: 'blast', hero: undefined }, { ...HERE, type: 'erupt' }], hero }] },
     { by: 'said', what: 'crash-doorkeeper', script: repeat(1.9, (t) => [{ t, events: [{ ...HERE, type: 'crash', foe: 'doorkeeper', attack: 'charge' }] }]) },
+    // The stag goes down, its heart slows and stops, and it is gone from the fight.
+    { by: 'said', what: 'end-stag', seconds: 11, script: [{ t: 0.05, events: [{ ...HERE, type: 'felled', foe: 'stag' }], hero }, ...[0.25, 1.15, 2.3, 3.7].map((t) => ({ t: 0.05 + t, events: [{ ...HERE, type: 'beat', power: 1.6 }], hero })), { t: 5.25, events: [{ ...HERE, type: 'kill', foe: 'stag', blow: 'cut' }], hero }] },
+    ...[['body'], ['leg', { leg: true }], ['heart', { rich: true }]].map(([what, more]) => ({ by: 'said', what: `stag-${what}`, script: repeat(1, (t) => [{ t, events: [{ ...HERE, type: 'swing', weapon: 'sword', n: 0 }] }, { t: t + 0.09, events: [{ ...HERE, type: 'hit', foe: 'stag', blow: 'cut', ...more }] }]) })),
+    // Its heart as it lies in the hill, once it is loose, and bare, with someone who goes in.
+    { by: 'said', what: 'stag-beats', seconds: 11, script: [['slow', 0.05, 3.6], ['fast', 3.8, 3], ['bare', 7, 3]].flatMap(([pace, from, long]) => Array.from({ length: Math.round(long * 60) }, (_, i) => ({ t: from + i / 60, events: blowsBetween(beatsIn(i / 60, pace), beatsIn((i + 1) / 60, pace)).map((power) => ({ type: 'beat', x: 0, z: -3, power, bare: pace === 'bare' })), hero })).filter(({ events }) => events.length)) },
     ...['owl', 'toad'].map((foe) => ({ by: 'said', what: `sprout-${foe}`, script: repeat(4, (t) => [{ t, events: [{ ...HERE, type: 'sprout', foe, size: 1.5 }] }]) })),
     { by: 'said', what: 'turned-over', script: repeat(1.4, (t) => [{ t, events: [{ ...HERE, type: 'break', foe: 'tortoise', blow: 'heavy' }] }]) },
     { by: 'said', what: 'gate', script: repeat(0.7, (t) => [{ t, events: [{ ...HERE, type: 'block', foe: 'doorkeeper', blow: 'cut' }] }]) },
@@ -504,7 +526,7 @@ function moments() {
 }
 /** Every combination through the game's own code in one place, each on its own. Three blows of each to listen to, or one to measure. */
 export async function layers(place, blows, only = '') {
-  const fights = blows === 1 ? [] : [{ by: 'boss', what: 'fight', ...boss(30) }]
+  const fights = blows === 1 ? [] : [{ by: 'boss', what: 'fight', ...boss(30) }, { by: 'boss', what: 'stag-1', ...boss(30, 4, 'works', 1) }, { by: 'boss', what: 'stag-2', ...boss(30, 4, 'works', 2) }]
   let end = 0
   const list = [...combos(blows), ...others(blows === 1 ? 1 : 2), ...moments(), ...fights].filter(({ by, what }) => `${by} ${what}`.startsWith(only))
     .map((one) => { const from = end; end += one.seconds ? one.seconds + 2 : blows === 1 ? 5 : 7; return { ...one, from, end } })

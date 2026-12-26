@@ -95,6 +95,11 @@ export class Sound {
     if (this.ctx) for (const g of [this.out, this.front]) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
   }
 
+  /** Whether the place holds its breath. Asked of the run at every frame, so it can never be left that way. */
+  hush(still: boolean) {
+    this.ambience?.hush(still)
+  }
+
   /** The bed of the place alone. The drone stays as it is. */
   setAmbience(v: number) {
     this.air = v

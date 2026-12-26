@@ -16,6 +16,7 @@ import { makePartner } from '../sim/partner'
 import { areasOf, type DiveId } from '../sim/places'
 import { FIRST_REGION, REGION_IDS, type RegionId, REGIONS } from '../sim/regions'
 import { carry, type Hero, type Input, isOver, join, newRun, type Placed, type Run, type RunEvent, STEP } from '../sim/run'
+import { asleep } from '../sim/horde'
 import { step } from '../sim/step'
 import { defaultTune, together } from '../sim/tune'
 import type { Loadout } from '../sim/weapons'
@@ -624,6 +625,7 @@ function advance(steps: number) {
     return
   }
   hear(...events)
+  sound.hush(run.foes.some((f) => f.kind === 'stag' && !asleep(run, f)))
   for (const e of events) {
     if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
     // With a friend, what was found is known from the run and not from what is seen of it.

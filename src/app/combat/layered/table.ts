@@ -70,14 +70,18 @@ export const MATERIALS = {
   copper: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.34, rank: 1, many: true } },
   /** Ribs over dark iron. */
   beast: { hit: { gain: 0.72, rank: 2, many: true }, end: { gain: 0.42, rank: 2, many: true } },
+  /** The Iron Stag: moss and bark, and dull iron under them. A foreleg is bare iron, and rings of how little it does. Its heart is what the whole fight is for. */
+  grown: { hit: { gain: 0.72, rank: 2, many: true } },
+  shank: { hit: { gain: 0.6, rank: 2, many: true } },
+  heart: { hit: { gain: 1.1, rank: 3, dip: 0.5, tuned: true, many: true } },
   /** The floor, when a blow ends in it. */
   stone: { hit: { gain: 1.15, rank: 3, dip: 1 } },
 } satisfies Record<string, { hit: Mix; end?: Mix }>
-type Body = Exclude<keyof typeof MATERIALS, 'stone'>
+type Body = Exclude<keyof typeof MATERIALS, 'stone' | 'shank' | 'heart'>
 
 /** What each enemy is made of, and the only place that says so. */
 export const MADE_OF: Record<FoeKind, Body> = {
-  husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron', stag: 'iron',
+  husk: 'flesh', acolyte: 'bone', mite: 'bone', bloat: 'flesh', ram: 'iron', brute: 'iron', bulwark: 'iron', choir: 'iron', doorkeeper: 'iron', stag: 'grown',
   briarling: 'thorn', doe: 'thorn', wasp: 'copper', owl: 'copper', toad: 'copper', tortoise: 'copper', hound: 'beast', boar: 'beast', bear: 'beast',
 }
 
@@ -86,7 +90,7 @@ const warning = (gain: number, dip = 0): Mix => ({ gain, rank: dip ? 3 : 2, dip,
 
 /**
  * What each enemy does to the hero, by its kind, or by kind and attack for one that has several. `warn` is the wind-up and `strike` the
- * instant it lands or lets go: a layer of its own, or a list of others. The stag has none of its own yet, and borrows the nearest.
+ * instant it lands or lets go: a layer of its own, or a list of others.
  */
 type Attacks = CommonKind | `doorkeeper-${AttacksOf['doorkeeper']}` | `stag-${AttacksOf['stag']}`
 export const ATTACKS: Record<Attacks, { warn: Mix | Note[]; /** Its warning when it comes round again, for one that does. */ again?: Mix; strike: Mix | Note[] }> = {
@@ -122,16 +126,18 @@ export const ATTACKS: Record<Attacks, { warn: Mix | Note[]; /** Its warning when
   'doorkeeper-backhand': { warn: warning(1.3, 1), strike: [{ id: 'strike-doorkeeper-cleave', pitch: 1.14 }] },
   'doorkeeper-quake': { warn: warning(1.4, 1), strike: { gain: 1.1, rank: 3, dip: 1 } },
   'doorkeeper-gore': { warn: warning(1.35, 1), strike: { gain: 0.75, rank: 3, dip: 0.6 } },
-  'stag-rake': { warn: [{ id: 'warn-doorkeeper-sweep', pitch: 0.82 }], strike: [{ id: 'strike-doorkeeper-sweep', pitch: 0.8 }, { id: 'hit-stone', loud: 0.7, pitch: 0.8 }] },
-  'stag-roots': { warn: [{ id: 'warn-bear', pitch: 0.9 }], strike: [{ id: 'hoof', loud: 1.2, pitch: 0.75 }, { id: 'sprout-owl', loud: 1.5, pitch: 0.6 }] },
-  'stag-sprouts': { warn: [{ id: 'warn-boar' }], strike: [{ id: 'hoof', pitch: 0.85 }, { id: 'sprout-owl', loud: 1.5, pitch: 0.7 }] },
-  'stag-paw': { warn: [{ id: 'warn-doorkeeper-stomp', pitch: 0.95 }], strike: [{ id: 'hoof', pitch: 0.9 }] },
-  'stag-call': { warn: [{ id: 'warn-doorkeeper-knock', pitch: 1.2 }], strike: [{ id: 'rage', pitch: 1.15 }] },
-  'stag-uproot': { warn: [{ id: 'warn-doorkeeper-shatter', pitch: 0.92 }], strike: [{ id: 'shatter', loud: 0.8, pitch: 0.75 }, { id: 'rage', crest: 1, pitch: 0.85 }] },
-  'stag-run': { warn: [{ id: 'warn-doorkeeper-charge' }], strike: [{ id: 'strike-doorkeeper-gore', pitch: 0.85 }] },
-  'stag-rear': { warn: [{ id: 'warn-doorkeeper-wedge', pitch: 0.9 }], strike: [{ id: 'door-land', pitch: 0.8 }, { id: 'hoof', pitch: 0.7 }] },
-  'stag-toss': { warn: [{ id: 'warn-doorkeeper-cleave', pitch: 0.95 }], strike: [{ id: 'strike-doorkeeper-cleave', pitch: 0.8 }] },
-  'stag-kick': { warn: [{ id: 'warn-doorkeeper-stamp', pitch: 1.05 }], strike: [{ id: 'hoof', loud: 0.9, pitch: 1.05 }] },
+  // The Iron Stag. Wood, roots and moss over iron, and each warning moves its own way: what drags, what climbs, what knocks.
+  'stag-rake': { warn: warning(1.3, 1), strike: { gain: 0.95, rank: 3, dip: 0.6 } },
+  'stag-roots': { warn: warning(1.35, 1), strike: { gain: 1.05, rank: 3, dip: 0.8 } },
+  'stag-sprouts': { warn: warning(1.3, 1), strike: [{ id: 'strike-stag-roots', loud: 0.9, pitch: 1.16 }] },
+  'stag-paw': { warn: warning(1.35, 1), strike: { gain: 0.9, rank: 3, dip: 0.7 } },
+  // It draws breath, and then the forest hears it, and answers.
+  'stag-call': { warn: warning(1.3, 1), strike: [{ id: 'bellow', crest: 0.3 }, { id: 'answer' }] },
+  'stag-uproot': { warn: warning(1.45, 1), strike: [{ id: 'uproot' }] },
+  'stag-run': { warn: warning(1.35, 1), strike: { gain: 0.8, rank: 3, dip: 0.6 } },
+  'stag-rear': { warn: warning(1.5, 1), strike: { gain: 1.2, rank: 3, dip: 1 } },
+  'stag-toss': { warn: warning(1.3, 1), strike: { gain: 0.8, rank: 3, dip: 0.5 } },
+  'stag-kick': { warn: warning(1.35, 1), strike: [{ id: 'strike-stag-paw', pitch: 1.12 }, { id: 'hit-shank', loud: 0.6, pitch: 0.8 }] },
 }
 /** How an enemy dies, if it leaves more than its material does. Not heard with the blow that did it. */
 const DEATHS: Partial<Record<FoeKind, Note[]>> = {
@@ -139,8 +145,8 @@ const DEATHS: Partial<Record<FoeKind, Note[]>> = {
   toad: [{ id: 'kill-toad' }],
   // Only the end of it. It fell a while before, and bursts now, which `felled` and `erupt` say.
   doorkeeper: [{ id: 'kill-doorkeeper' }],
-  // It lies down and stays, so all that is left is the last of its heart.
-  stag: [{ id: 'beat', pitch: 0.8 }],
+  // It lies down and stays. Its heart has stopped by now, and this is the forest coming back.
+  stag: [{ id: 'kill-stag' }],
 }
 
 /**
@@ -210,6 +216,18 @@ const OTHERS: Record<string, Mix> = {
   'roll-bear': { gain: 0.85, rank: 3, lane: 'warning' },
   /** The heart under the Works. Felt more than heard, and nothing makes way for it. */
   beat: { gain: 0.46, rank: 2, rests: 0.01 },
+  /** What is heard of it as well while it lies bare, by those whose speakers have nothing low. */
+  'beat-bare': { gain: 0.42, rank: 2, rests: 0.01, tuned: true },
+  /** The stag. It wakes, tears loose, calls, hangs in a wall and gets free of it, goes down, and the forest comes back. */
+  stirs: { gain: 1.2, rank: 3, dip: 0.6 },
+  uproot: { gain: 1.5, rank: 3, dip: 1 },
+  bellow: { gain: 1.05, rank: 3 },
+  answer: { gain: 0.3, rank: 2 },
+  hung: { gain: 1.2, rank: 3, dip: 0.8 },
+  wrenched: { gain: 0.7, rank: 2 },
+  'felled-stag': { gain: 1.1, rank: 3, dip: 0.8 },
+  'kill-stag': { gain: 0.6, rank: 3, tuned: true },
+  'step-stag': { gain: 0.34, rank: 1 },
   /** What a blow leaves on the floor, as it begins to hurt. */
   'sprout-owl': { gain: 0.5, rank: 2 },
   'sprout-toad': { gain: 0.4, rank: 2 },
@@ -263,19 +281,26 @@ const OTHERS: Record<string, Mix> = {
 
 /**
  * What everything that is not a blow sounds like, by the name of its event. An event with a line here is heard without anything else
- * being done. Gear, health and prizes have none, because they keep the notes they always had.
+ * being done, and one for a kind of enemy, as in `felled-stag`, is heard of theirs instead. Gear, health and prizes have none, because they keep the notes they always had.
  */
 export const SAID: Record<string, Note[]> = {
   blast: [{ id: 'boom' }, { id: 'shards' }],
   erupt: [{ id: 'boom', pitch: 0.88 }, { id: 'shards', pitch: 0.8 }, { id: 'kill-iron', pitch: 0.8 }],
   crash: [{ id: 'hit-stone', loud: 0.8, pitch: 1.1 }, { id: 'hit-iron', loud: 1.2, pitch: 0.75 }, { id: 'stunned' }],
+  // A whole door runs into the wall, and not only a head.
+  'crash-doorkeeper': [{ id: 'door-land', loud: 0.9, pitch: 1.1 }, { id: 'stunned', pitch: 0.75 }],
+  'crash-stag': [{ id: 'hung' }],
   felled: [{ id: 'felled' }],
+  'felled-stag': [{ id: 'felled-stag' }],
   loosed: [{ id: 'loosed' }],
+  'loosed-stag': [{ id: 'wrenched' }],
+  'stirs-stag': [{ id: 'stirs' }],
   // The strike has said it already.
   cast: [],
   snap: [{ id: 'snap' }],
   omen: [{ id: 'omen' }],
   step: [{ id: 'step' }],
+  'step-stag': [{ id: 'step-stag' }],
   land: [{ id: 'land' }],
   hurt: [{ id: 'hurt' }],
   dash: [{ id: 'dash' }],
@@ -376,7 +401,9 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       const force = arm ? ARMS[arm].force : 0.8
       const pitch = sizeOf(e.foe)
       // Whoever a signature catches is heard under it, so that Undertow's light pull is not as big as its rip.
-      const body: Note = { id: `hit-${MADE_OF[e.foe]}`, loud: CAUGHT[e.blow] ?? force ** 0.7, pitch: pitch * force ** -0.2 }
+      const loud = CAUGHT[e.blow] ?? force ** 0.7
+      // Wherever a boss is hurt most is heard whatever it was struck with, and a foreleg rings.
+      const body: Note = e.rich ? { id: 'hit-heart', loud: e.blow === 'burn' ? loud : Math.max(0.7, loud) } : { id: `hit-${e.leg ? 'shank' : MADE_OF[e.foe]}`, loud, pitch: pitch * force ** -0.2 }
       return [...struck(arm, e.blow === 'back' ? 1.06 : 1), body, ...(e.type === 'kill' ? [{ id: `kill-${MADE_OF[e.foe]}`, pitch }] : [])]
     }
     // The blade meets iron and stops there, so nothing of the body is heard.
@@ -400,20 +427,22 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'shock': {
       const shock = waveOf({ kind: e.foe, attack: e.attack })
       const off = Math.min(Math.hypot(e.x - x, e.z - z), shock.far) - e.from
-      const by = e.foe === 'stag' ? 'doorkeeper' : e.foe
+      // Roots roll out from a stag as they do from a root bear, so whoever has learned one knows the other.
+      const by = e.foe === 'stag' ? 'bear' : e.foe
       return [{ id: `shock-${by}` }, { id: `roll-${by}`, crest: Math.max(0, off / shock.speed), loud: off < 0 ? 0.5 : 1 }]
     }
-    // Halved for every ten metres or so, so that whoever goes nearer knows it.
-    case 'beat': return [{ id: 'beat', loud: (1.25 * e.power) / (1 + Math.hypot(e.x - x, e.z - z) / 10), pitch: e.power < 1 ? 1.18 : 1 }]
+    // Halved for every ten metres or so, so that whoever goes nearer knows it. A bare one calls them in.
+    case 'beat': {
+      const [loud, pitch] = [((e.bare ? 1.6 : 1.25) * e.power) / (1 + Math.hypot(e.x - x, e.z - z) / 10), e.power < 1 ? 1.18 : 1]
+      return [{ id: 'beat', loud, pitch }, ...(e.bare ? [{ id: 'beat-bare', loud, pitch: e.power < 1 ? 1.189 : 1 }] : [])]
+    }
     case 'sprout': return [{ id: `sprout-${e.foe}` }, { id: `linger-${e.foe}` }]
     // Loose grit lies on the zone's stones.
     case 'tread': return e.mire ? [{ id: 'tread-bog' }] : floor === 'moss' ? [{ id: 'tread-moss' }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
-    // A whole door runs into the wall, and not only a head.
-    case 'crash': return e.foe === 'doorkeeper' || e.foe === 'stag' ? [{ id: 'door-land', loud: 0.9, pitch: 1.1 }, { id: 'stunned', pitch: 0.75 }] : SAID.crash
     // What a dungeon was fought for keeps its chord.
     case 'drop':
     case 'find': return e.prize ? null : e.type === 'find' ? TAKEN[e.item] ?? null : SAID.drop
-    default: return SAID[e.type] ?? null
+    default: return ('foe' in e && SAID[`${e.type}-${e.foe}`]) || (SAID[e.type] ?? null)
   }
 }
 

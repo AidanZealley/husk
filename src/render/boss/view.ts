@@ -1,11 +1,11 @@
 import type * as THREE from 'three'
 import { denOf, lastOf } from '../../sim/area'
-import { ATTACKS, ATTACKS_OF, BOSSES, charges, isBoss, specOf } from '../../sim/foes'
+import { ATTACKS, ATTACKS_OF, BOSSES, charges, isBare, isBoss, specOf } from '../../sim/foes'
 import { asleep } from '../../sim/horde'
 import { type Vec, wrap } from '../../sim/math'
 import type { AttackId, BossKind, Foe, Run } from '../../sim/run'
-import type { Beating, CrowdMoment } from '../crowd'
-import { beatOf, blowsBetween } from '../kit/heart'
+import type { Beating, CrowdMoment, Stirring } from '../crowd'
+import { beatOf, beatsIn, blowsBetween } from '../kit/heart'
 import { clamp01, smooth } from '../rig'
 import { type Beat, Figure, type Posed, playTrack } from './figure'
 import { SHOWN } from './index'
@@ -42,12 +42,13 @@ export class BossView {
   private seethed = 0
   /** Since it woke, in seconds. */
   private woke = Infinity
-  /** The instant its heart was last listened to. */
+  /** The instant its heart was last listened to, and how many beats it had made. Counted, because it quickens in the middle of one. */
   private heard = 0
+  private beats = 0
   /** How much of it has burned away, from 0 to 1. */
   private burnt = 0
 
-  constructor(scene: THREE.Scene, private kind: BossKind, private tell: (m: CrowdMoment | Beating) => void) {
+  constructor(scene: THREE.Scene, private kind: BossKind, private tell: (m: CrowdMoment | Beating | Stirring) => void) {
     this.figure = new Figure<Pose>(SHOWN[kind]).addTo(scene)
     this.carry = { ...this.figure.look.rest }
     this.want = { ...this.figure.look.rest }
@@ -105,7 +106,10 @@ export class BossView {
     const runs = charges(spec)
     const stage = f.stage ?? 1
     if (sleeps) this.woke = 0
-    else this.woke += dt
+    else {
+      if (!this.woke) this.tell({ type: 'stirs', foe: this.kind, x: f.x, z: f.z })
+      this.woke += dt || 1e-9
+    }
 
     if (kind === 'windup' && track) playTrack(track, Math.min(1, t / (spec.windup * warning)) * spec.windup, want)
     else if (kind === 'strike' && track) {
@@ -140,7 +144,7 @@ export class BossView {
       for (const n in want) this.carry[n] = figure.now[n] - want[n]
       this.fade = FADE
     }
-    const say = (type: 'felled' | 'loosed' | 'seethe') => this.tell({ type, x: f.x, z: f.z, dx: 0, dz: 0 })
+    const say = (type: 'felled' | 'loosed' | 'seethe') => this.tell({ type, foe: this.kind, x: f.x, z: f.z, dx: 0, dz: 0 })
     if (doing !== this.doing && kind === 'dying') say('felled')
     else if (this.doing.startsWith('stuck') && kind !== 'stuck') say('loosed')
     this.doing = doing
@@ -158,21 +162,23 @@ export class BossView {
     this.stand(f, time, f.held > 0 && f.flash > 0 ? 1 : 0)
   }
 
-  /** How strongly its heart beats just now, which is told as it is seen: slowly, then fast once it is loose, and as it dies slower and slower. */
+  /** How strongly its heart beats just now, which is told as it is seen: slowly, then fast once it is loose, faster still while it is bare, and as it dies slower and slower. */
   private beat(f: Foe, time: number, dt: number, sleeps: boolean) {
     const { heart } = this.figure.look
-    const before = this.heard
+    const since = time - this.heard
     this.heard = time
     if (!heart || sleeps || !dt) return 0
-    const tell = (power: number) => this.tell({ type: 'beat', x: f.x, z: f.z, power })
+    const bare = f.action.kind !== 'dying' && isBare(f)
+    const tell = (power: number) => this.tell({ type: 'beat', x: f.x, z: f.z, power, ...(bare && { bare }) })
     if (f.action.kind === 'dying') {
       const { t } = f.action
       if (heart.some((at) => t >= at && t - dt < at)) tell(1.6)
       return heart.reduce((sum, at) => sum + Math.exp(-(((t - at) / 0.09) ** 2)), 0)
     }
-    const fast = f.stage === 2
-    if (time - before < 0.5) for (const power of blowsBetween(before, time, fast)) tell(power)
-    return beatOf(time, fast)
+    const before = this.beats
+    if (since < 0.5) this.beats += beatsIn(since, bare ? 'bare' : f.stage === 2 ? 'fast' : 'slow')
+    for (const power of blowsBetween(before, this.beats)) tell(power)
+    return beatOf(this.beats)
   }
 
   private stand(f: Foe, time: number, shudder = 0) {
@@ -187,7 +193,7 @@ export class BossView {
   private step(by: number, f: Foe) {
     const before = Math.floor(this.cycle * 2)
     this.cycle += by
-    if (Math.floor(this.cycle * 2) !== before) this.tell({ type: 'step', x: f.x, z: f.z, dx: 0, dz: 0 })
+    if (Math.floor(this.cycle * 2) !== before) this.tell({ type: 'step', foe: this.kind, x: f.x, z: f.z, dx: 0, dz: 0 })
   }
 }
 

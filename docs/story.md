@@ -35,6 +35,15 @@ What Husk is about, for whoever designs a place, a creature, a suit or a boss. I
 - **Why no dive is laid out like the last:** the dust keeps rebuilding these places from a damaged memory. It gathers up a boss's fragment again too.
 - **You hide what you are.** People would drive you out if they saw the light at the back of your neck. The smith uses core fragments and does not say what they are.
 
+- **How deep a fragment sits decides what it does.** Held or worn, it gives strength. In flesh or bone, growth and rage. Against the spine or skull, it lets you command the dust, and lets the mind reach you. Many at once give great power and leave little of the person.
+- **The mind in three states:** solid in fragments, drifting as dust, pooled at a nexus. A nexus was where broken things were brought to be mended, so the dust still carries you to one.
+- **What a player sees of it:** a small light at the back of the hero's neck, which spreads down the spine as they go on. More shards along a creature's spine means more dangerous.
+- **The regions are parts of one enormous body**, ending at the head.
+
+### Ways to bare a boss's fragment
+
+Make it get stuck. Break its cover. Lure it into a wall or a bomb. Stay close during its biggest attack. Break several small ones to reach the main one. Two of them together make a boss, and hitting anywhere else still does some harm. The Iron Stag bares its heart when it rears or hangs in a wall. The Doorkeeper's shield breaks halfway, and then its horn is what to go for.
+
 ### What the world gives away, and when
 
 | Stretch | What a player can notice |
@@ -50,6 +59,14 @@ What Husk is about, for whoever designs a place, a creature, a suit or a boss. I
 - Which part of the mind your own fragment came from, and how you got it.
 - Whether the Crypt's worshippers fit. If people hate machines, they have to be a hidden few who never stopped believing. The title screen says "The gods were machines. They are dead, and their congregation is not", which is no longer what most people would say.
 - How gear shows any of this.
+
+## Gear and skills, still being thought about
+
+Nothing here is decided. Aidan likes the upgrade system, but not one rigid set for each region and boss, because that leaves the player no choice.
+
+- **Weapons and skills apart** (Aidan's idea): the weapon decides the everyday attack and its speed, and the charged attack is a skill of its own. Bosses or a nexus could teach skills, kept for good and chosen at camp.
+- **Sets as a choice:** two or three in each region, each with its own perk. Thorn, Kestrel and Rook could be the first. A region would limit how far gear can be improved, not which suit is worn, and a boss would ask for strength, not for one set.
+- **Building armour from machine parts** (Aidan's idea): new, but hard to draw and balance. A smaller version is one suit with a few places for parts that show and change how you fight. Sockets that hold skills were considered and felt too complicated.
 
 ## Keep it our own
 
