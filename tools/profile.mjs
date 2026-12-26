@@ -1,5 +1,5 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre5] [partner] [boss] [below] [seed=123]
+// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre5] [partner] [boss] [below] [drops] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
@@ -21,6 +21,8 @@ const partner = words.includes('partner')
 const seed = words.find((w) => w.startsWith('seed='))?.slice(5) ?? 1
 const boss = words.includes('boss')
 const below = words.includes('below')
+// `drops` throws 24 finds around the hero again and again, which fall, lie and are picked up in the middle of the fight.
+const drops = words.includes('drops')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const [, off = 'own', level = 1] = words.find((w) => w.startsWith('spell='))?.match(/^spell=([a-z]+)(\d)$/) ?? []
@@ -38,7 +40,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, dives, rows, empty, off, level, partner, boss, below }) => {
+  await page.addInitScript(({ arena, dives, rows, empty, off, level, partner, boss, below, drops }) => {
     localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, off, level: Number(level) }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
@@ -78,12 +80,19 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       if (empty) { husk.run().foes = []; husk.run().groups = husk.run().groups.map(() => ({ kind: 'lull', wave: 1, t: 1e9 })) }
       await c.play(20)
     }
+    let thrown = 0
+    c.throw = () => {
+      if (!drops) return
+      const { x, z } = husk.run().heroes[0]
+      const kinds = ['ore', 'helm/leather', 'cores', 'chest/hound', 'weapon/worn', 'hearts']
+      for (let i = 0; i < 24; i++) { const a = i * 2.4, item = kinds[i % 6]; husk.run().finds.push({ id: `thrown-${thrown++}`, item, ...(item.includes('/') ? { temper: 1 } : { n: 4 }), at: { x, z }, now: { kind: 'lying', x, z, vx: Math.sin(a) * 3, vz: Math.cos(a) * 3, t: 0 } }) }
+    }
     c.play = (n) => new Promise((done) => {
       const end = c.frames + n
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, dives: DIVES.includes(arena), rows, empty, off, level, partner, boss, below })
+  }, { arena, dives: DIVES.includes(arena), rows, empty, off, level, partner, boss, below, drops })
   await page.goto(`http://localhost:${server.address().port}/?seed=${seed}${boss ? '&boss' : ''}`)
   await page.waitForFunction('window.husk')
   if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)
@@ -105,7 +114,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     husk.frames()
     bench.gaps = []
     let foes = 0
-    for (let i = 0; i < 8; i++) { await bench.play(25); foes += husk.run().foes.length / 8 }
+    for (let i = 0; i < 8; i++) { if (i % 4 === 0) bench.throw(); await bench.play(25); foes += husk.run().foes.length / 8 }
     const g = bench.gaps.sort((a, b) => a - b)
     const at = (q) => g[Math.floor(g.length * q)].toFixed(1)
     return { ...husk.frames(), gap: at(0.5), gap95: at(0.95), foes: foes.toFixed(1), links: bench.links }
@@ -130,6 +139,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     wrap('drawElementsInstanced', (a) => draw(a[0], a[1], a[4]))
     for (const n of ['bufferSubData', 'bufferData', 'texSubImage2D', 'texImage2D']) wrap(n, () => c.uploads++)
     for (const n of Object.getOwnPropertyNames(P)) if (/^uniform(\d|Matrix)/.test(n)) wrap(n, () => c.uniforms++)
+    bench.throw()
     const from = bench.frames
     await bench.play(100)
     const n = bench.frames - from
@@ -144,7 +154,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.links = bench.links - before
     return c
   })
-  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}${partner ? ' partner' : ''}${boss ? ' boss' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links}${loading ? `, on loading: ${loading}` : ''} | ${t.foes} foes`)
+  console.log(`${arena} ${rows}${jitless ? ' jitless' : ''}${empty ? ' empty' : ''}${partner ? ' partner' : ''}${boss ? ' boss' : ''}${drops ? ' drops' : ''}: script ${t.script} ms, p95 ${t.script95} | gap ${t.gap}, p95 ${t.gap95} | per frame: ${r.draws} draws, ${Math.round(r.tris / 1000)}k triangles, ${r.uniforms} uniforms, ${r.uploads} uploads | shader links during play: ${t.links}, on changing gear: ${r.links}${loading ? `, on loading: ${loading}` : ''} | ${t.foes} foes`)
 
   if (top) {
     const cdp = await page.context().newCDPSession(page)

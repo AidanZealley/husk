@@ -1,11 +1,10 @@
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
-import { isItem, isMaterial, kindOf, say } from '../profile/items'
+import { isArm, isItem, kindOf, nameOf } from '../profile/items'
 import { isOpen, lastOf } from '../sim/area'
-import { AIR } from '../sim/finds'
 import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
-import { dist } from '../sim/math'
+import { dist, type Vec } from '../sim/math'
 import { type Ready, warningOf } from '../profile/ready'
 import type { RegionId } from '../sim/regions'
 import { canDescend, HOLD } from '../sim/step'
@@ -16,12 +15,14 @@ import { $, el } from './page'
 const READ = 6
 /** And a gate at the camp. */
 const GATE = 5
+/** How near the hero is to gear on the floor when its name shows, and how many names at once. */
+const [NEAR, MOST] = [8, 3]
 /** How far from the crowd before a boss it is said how ready the hero is, while there is still time to turn round. */
 const AHEAD = 22
 
 const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' } }
 
-/** The words over doors and finds. Real text, because the picture's pixels are too coarse to read. */
+/** The words over doors and gear on the floor. Real text, because the picture's pixels are too coarse to read. */
 export class Signs {
   private pool: HTMLElement[] = []
   /** `ready` says how ready the player is for the boss of a region, if it has one. */
@@ -33,19 +34,26 @@ export class Signs {
     this.pit(run, hero, stage, on)
     this.talk(run, hero, stage, on)
     const { exits } = run.area
-    const all = !on ? [] : [
+    const all: { at: Vec; text: string; kind: string; top?: number }[] = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.region ? this.gate(e.sign, e.region, dist(e.at, hero) < GATE) : e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
       ...peopleIn(run.area).map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })),
-      ...run.finds.flatMap(({ now, item, n }) => (now.kind === 'lying' && now.t > AIR ? [{ at: now, text: isItem(item) ? kindOf(item) : isMaterial(item) ? say({ [item]: n }) : item, kind: 'find' }] : [])),
     ].filter((s) => stage.shows(s.at))
-    all.forEach(({ at, text, kind }, i) => {
+    // Gear says what it is until it is in the hero's hands, but never over a fight. What a material is can be seen.
+    if (on && !run.fight) for (const { item, top, ...at } of stage.finds.gearNear(hero, NEAR).slice(0, MOST)) if (isItem(item)) all.push({ at, text: isArm(item) ? nameOf(item) : kindOf(item), kind: 'find', top })
+    const named: [number, number][] = []
+    all.forEach(({ at, text, kind, top }, i) => {
       const p = (this.pool[i] ??= $('#signs').appendChild(el('p')))
       if (p.textContent !== text) p.textContent = text
       if (p.className !== kind) p.className = kind
-      const [x, y] = this.pipe.locate(at.x, at.z, stage.focus)
+      const [x, y] = this.pipe.locate(at.x, at.z, stage.focus, top)
       p.hidden = x < -100 || y < -100 || x > innerWidth + 100 || y > innerHeight + 200
-      // Above a door, which is taller than a find.
-      const up = Math.round(y - this.pipe.rise(kind === 'find' ? 0.13 : 0.18))
+      // Where several lie in a heap only the nearest are named, because names on top of each other say nothing.
+      if (kind === 'find' && !p.hidden) {
+        if (named.some(([a, b]) => Math.abs(x - a) < 190 && Math.abs(y - b) < 34)) p.hidden = true
+        else named.push([x, y])
+      }
+      // Above a door.
+      const up = Math.round(y - this.pipe.rise(top === undefined ? 0.18 : 0.012))
       // The camp is small enough that nobody in it should go without a name.
       p.style.transform = `translate(${Math.round(x)}px, ${isCamp(run.area) ? Math.max(p.offsetHeight + 8, up) : up}px) translate(-50%, -100%)`
     })

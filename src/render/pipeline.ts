@@ -122,6 +122,8 @@ export class Pipeline {
          vec4 fold=own*step(near+.1,vec4(d));
          c*=1.-.22*max(max(fold.x,fold.y),max(fold.z,fold.w));
          c=mix(c,rim*.55+c*2.4,lit);
+         // What lies about has a pale rim all round, or brown gear on a brown floor would be lost.
+         if(s.a>3.1) c=mix(c,rim*1.1,.85*max(max(bare.x,bare.y),max(bare.z,bare.w)));
        } else if(dot(own,step(near+.03,vec4(d)))>0.) c*=.1;
        // A boss gets the same, but dimmer, so that the hero in front of it still reads first.
        else if(boss){
@@ -271,10 +273,10 @@ export class Pipeline {
     return out.addScaledVector(F, -out.y / F.y)
   }
 
-  /** Point on the ground plane -> client pixel. */
-  locate(x: number, z: number, focus: THREE.Vector3) {
+  /** Point on the ground plane, or some way above it -> client pixel. */
+  locate(x: number, z: number, focus: THREE.Vector3, y = 0) {
     const k = innerHeight / this.height
-    const p = new THREE.Vector3(x, 0, z).sub(focus)
+    const p = new THREE.Vector3(x, y, z).sub(focus)
     return [innerWidth / 2 + p.dot(R) * k, innerHeight / 2 - p.dot(U) * k]
   }
 

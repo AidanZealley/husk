@@ -43,6 +43,10 @@ const WRIST = FORE - 0.06
 const ANKLE = 0.1
 const [CHEST, NECK, CROWN, STANDING] = [0.12, 0.674, 0.131, 1.041]
 
+/** Where the four flaps of a skirt hang from the hips of the pattern, and which way each faces: front, left, right and back. */
+export const FLAPS = [[0, 0.17, 0], [0.21, 0, Math.PI / 2], [-0.21, 0, -Math.PI / 2], [0, -0.17, Math.PI]] as const
+export const FLAP_UP = 0.06
+
 /** What the skeleton needs, worked out from the table. */
 export function measure(f: Frame) {
   const ankle = ANKLE * f.foot

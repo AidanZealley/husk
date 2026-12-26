@@ -6,6 +6,7 @@ import { Stage } from '../src/render/stage'
 import { makeBot } from '../src/sim/bot'
 import { campWith } from '../src/sim/camp'
 import { begin, enter, findsOf } from '../src/sim/dive'
+import { AIR } from '../src/sim/finds'
 import { placesOf, ZONE } from '../src/sim/places'
 import { REGION_IDS } from '../src/sim/regions'
 import { newRun, STEP } from '../src/sim/run'
@@ -37,9 +38,10 @@ window.tour = {
   /**
    * A new run with the hero in a cell. Camps named in `clear`, by their place in the list, are dead and robbed already.
    * `all` leaves those that keep the way out shut, because once it opens every find comes flying. `spent` has the dungeon beaten too.
+   * `camp` puts the hero in the middle of one instead.
    * `delve` is the seed of a zone to be in, and without it that is the one drawn by hand. `area` is one of the rooms under the zone, such as `low-2`, or one of the plans above. `region` is the crypt without one.
    */
-  begin({ at, set, seed = 5, clear = [], grade, spent, area, delve, region }) {
+  begin({ at, camp, set, seed = 5, clear = [], grade, spent, area, delve, region }) {
     gear = outfit(set)
     const [dive, arms] = [begin(delve === undefined ? 'zone' : 'delve', delve ?? seed, tune, area?.match(/^(low|middle|high)-/)?.[1] ?? grade, region), classesOf(gear.arms)]
     if (REPLANS[area]) run = newRun(REPLANS[area], seed, tune, arms, REPLANS[area].finds.length ? findsOf(dive).zone : [])
@@ -53,6 +55,7 @@ window.tour = {
     run.groups = run.groups.map((g, i) => (dead(i) ? { kind: 'clear' } : g))
     run.finds.forEach((f) => { if (f.after !== undefined && dead(f.after)) f.now = { kind: 'taken' } })
     if (at) Object.assign(run.heroes[0], place(at))
+    if (camp !== undefined) Object.assign(run.heroes[0], run.area.groups[camp].at)
     if (at && stops(run.area, run.heroes[0])) throw new Error(`Cell ${at} is wall, so the hero would see nothing from it`)
     bot = makeBot(seed, 0.95)
     been = []
@@ -72,6 +75,15 @@ window.tour = {
       draw(1 / fps)
       if (f % 10 === 0) been.push({ ...run.heroes[0] })
     }
+  },
+  /** Puts these things on the floor, each some metres right of the hero and further from the camera: as they lie there, or `t` seconds into falling out of whoever died at `from`. */
+  drop(list, from) {
+    const [h] = run.heroes, on = ([r, d]) => ({ x: h.x + (r - d) * Math.SQRT1_2, z: h.z + (-r - d) * Math.SQRT1_2 })
+    run.finds = list.map(({ at, t = 9, ...find }, i) => {
+      const to = on(at), o = from ? on(from) : to
+      return { id: `drop:${i}`, at: to, ...find, now: { kind: 'lying', ...o, vx: (to.x - o.x) / AIR, vz: (to.z - o.z) / AIR, t } }
+    })
+    if (from) stage.show(list.map((d) => ({ type: 'drop', ...on(from), ...(d.prize && { prize: true }) })))
   },
   /** Whether anybody is this near the hero. */
   near: (far) => run.foes.some((f) => Math.hypot(f.x - run.heroes[0].x, f.z - run.heroes[0].z) < far),
@@ -106,6 +118,23 @@ window.tour = {
     const view = { at: stage.focus.clone().set((a.x + b.x) / 2, 0, (a.z + b.z) / 2), height }
     for (let i = 0; i < 60; i++) draw(0.1, view)
     return [cols, rows]
+  },
+  /** Draws with this many rows of pixels from here on. */
+  rows(n) { pipe.setRows(n) },
+  /** Each of these alone beside the hero, cut out of the picture and set in rows. */
+  sheet(items, across = 6, times = 1, [w, h] = [320, 240]) {
+    const from = document.querySelector('canvas')
+    const sheet = Object.assign(document.createElement('canvas'), { width: w * times * across, height: h * times * Math.ceil(items.length / across) })
+    const g = sheet.getContext('2d')
+    g.imageSmoothingEnabled = false
+    items.forEach((item, i) => {
+      tour.drop([{ id: `sheet:${item}`, item, n: 9, at: [2, -0.6] }])
+      tour.stand(0.7)
+      draw(0)
+      const [x, y] = pipe.locate(run.heroes[0].x, run.heroes[0].z, stage.focus)
+      g.drawImage(from, x - w * 0.24, y - h * 0.62, w, h, (i % across) * w * times, Math.floor(i / across) * h * times, w * times, h * times)
+    })
+    return sheet.toDataURL('image/png')
   },
   frame() { draw(0); return document.querySelector('canvas').toDataURL('image/jpeg', 0.96) },
   look: () => ({ hero: run.heroes[0], foes: run.foes.length, awake: run.groups.filter((g) => g.kind === 'awake').length }),

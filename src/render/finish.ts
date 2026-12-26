@@ -50,7 +50,7 @@ export function worn(own: Lit) {
     grime: 0, outline: 'hero',
     vertexHead: 'attribute vec4 stuff; varying vec4 vStuff; varying vec3 vOwn;',
     vertex: 'vStuff = stuff; vOwn = position;',
-    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uSheen,uBright,uGlow,uShimmer,uBurn,uMark,uGone; uniform vec3 uTint,uSeam;
+    fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uSheen,uBright,uGlow,uShimmer,uBurn,uMark,uGone; uniform vec2 uGlint; uniform vec3 uTint,uSeam;
       const vec3 SKY = vec3(0., .819, .574);
       float room(vec3 n){
         vec3 r = reflect(vec3(0.,0.,-1.), n);
@@ -166,6 +166,7 @@ export function worn(own: Lit) {
         o = mix(o, uTint*.68*uBurn*run, alight*(1. - vStuff.z)*smoothstep(.27, .15, lay)*(shiny ? .78 : .45));
         o = mix(o, (uSeam + .03)*1.6*uBurn*run, vStuff.z*alight);
       }
+      if (uGlint.x > 0.) o += vec3(1.5, 2., .8)*uGlint.y*smoothstep(.42, .05, abs(vW.y - (1. - uGlint.x)*2.8));
       if (uGone > 0. && ash < .1) o = uSeam*2.6;`,
   }, own)
   m.vertexColors = true

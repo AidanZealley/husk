@@ -3,7 +3,7 @@ import type { Finish } from '../finish'
 import { type Ink, type Joints, mixPaint, type Paint, type Palette } from '../gear/kit'
 import type { SpellId } from '../../sim/spells'
 import { FOCI } from '../spells/looks'
-import { type Arms, type Hand, HANDS } from './catalogue'
+import type { Arms, Hand } from './catalogue'
 import { earlier } from './earlier'
 import { guns } from './guns'
 import { swords } from './swords'
@@ -34,11 +34,14 @@ const otherIn = ({ gun }: Arms, spell: SpellId | null) => (spell ? FOCI[spell] :
 export const barrelOf = (arms: Arms, spell: SpellId | null) => { const [y, z] = otherIn(arms, spell).barrel; return { x: 0, y, z } }
 
 const paints = new Map<Model, Paint>()
+function make(m: Model, at: THREE.Group, move: Joints['move']) {
+  if (!paints.has(m)) paints.set(m, mixPaint(m.colors, m.finish))
+  m.build(at, paints.get(m)!, move)
+}
 /** Puts both in the hero's hands. */
 export function wield(joints: Joints, arms: Arms, spell: SpellId | null = null) {
-  for (const hand of HANDS) {
-    const m = hand === 'gun' ? otherIn(arms, spell) : modelIn(hand, arms)
-    if (!paints.has(m)) paints.set(m, mixPaint(m.colors, m.finish))
-    m.build(hand === 'weapon' ? joints.hand : joints.gun, paints.get(m)!, joints.move)
-  }
+  make(modelIn('weapon', arms), joints.hand, joints.move)
+  make(otherIn(arms, spell), joints.gun, joints.move)
 }
+/** One of them by itself. */
+export const lay = (hand: Hand, id: string, at: THREE.Group, move: Joints['move']) => make((MODELS[hand] as Record<string, Model>)[id], at, move)

@@ -60,18 +60,20 @@ export type Palette = Record<Exclude<Ink, 'alloy' | 'glass' | 'spark'>, string> 
 /** Paints only carry a colour and a finish to the hero's mesh. They are never drawn. */
 export type Paint = Record<Ink, Dye>
 
+/** One paint by itself: a colour, and what it is made of. */
+export function dye(color: string, finish: Finish, seam = 0) {
+  const m = neon(color, finish === 'glow' || finish === 'ember' || finish === 'arc' ? 2.4 : 1)
+  m.userData = { finish, seam }
+  return m as Dye
+}
+
 /** Mixes a paint for each ink. What an ink is made of can differ from set to set. */
 export function mixPaint(c: Omit<Palette, 'aura'>, finish: Partial<Record<Ink, Finish>> = {}): Paint {
   const usual: Record<Ink, [color: string, finish: Finish]> = {
     body: [c.body, 'matte'], trim: [c.trim, 'metal'], edge: [c.edge, 'metal'], cloth: [c.cloth, 'cloth'], bone: [c.bone, 'matte'], glow: [c.glow, 'glow'],
     alloy: [c.alloy ?? c.edge, 'metal'], glass: [c.glass ?? c.glow, 'glass'], spark: [c.spark ?? c.glow, 'glow'],
   }
-  return Object.fromEntries(INKS.map((ink) => {
-    const [color, as] = [usual[ink][0], finish[ink] ?? usual[ink][1]]
-    const m = neon(color, as === 'glow' || as === 'ember' || as === 'arc' ? 2.4 : 1)
-    m.userData = { finish: as, seam: ink === 'edge' ? 1 : 0 }
-    return [ink, m]
-  })) as Paint
+  return Object.fromEntries(INKS.map((ink) => [ink, dye(usual[ink][0], finish[ink] ?? usual[ink][1], ink === 'edge' ? 1 : 0)])) as Paint
 }
 
 /** How a cloak hangs. Lengths are in the hero's own space. */

@@ -12,7 +12,7 @@ import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
 import { costOf } from '../sim/weapons'
-import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
+import { type Item, type Material, wordFor } from '../profile/items'
 import type { Find, Gain } from '../profile/profile'
 import { icon, newsOf, plainly } from './bag'
 import { type SignatureId, SIGNATURES } from '../sim/weapons'
@@ -35,7 +35,6 @@ export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** A find, and what it did for its kind. */
 export type Loot = { find: Find; gain: Gain }
-const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
 type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
@@ -213,20 +212,9 @@ export class UI {
     $('#keeping').textContent = keeping
   }
 
-  /** One line for something just picked up. It goes by itself, and only the last few stay. */
-  found(got: Loot | Stuff) {
-    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
-    const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
-    const list = $('#pickups')
-    list.append(line)
-    while (list.childElementCount > 4) list.firstElementChild!.remove()
-    line.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: 3400, easing: 'ease-out' }).onfinish = () => line.remove()
-  }
-
-  /** What a dungeon was fought for, large and in the middle. */
-  won(got: Loot | Stuff) {
-    if ('n' in got) this.card(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
-    else this.card(icon(got.find.item), el('strong', { textContent: nameOf(got.find.item) }), el('span', { textContent: `${kindOf(got.find.item)}. ${gained(got.gain)}` }))
+  /** What a dungeon was fought for is held up in the world. This only says its name, large. */
+  won(name: string) {
+    this.card(el('strong', { textContent: name }))
   }
 
   /** A new region, said as large as what a dungeon was fought for. */

@@ -284,14 +284,17 @@ async function finds() {
       escape()
     }
   })
-  await get(() => until(() => husk.run().finds.some(({ now }) => now.kind === 'lying' && now.t > 0.6)))
+  await get(() => until(() => husk.run().finds.some(({ now }) => now.kind === 'lying' && now.t > 0.75)))
+  await get(() => { const { now } = husk.run().finds.find((f) => f.now.kind === 'lying' && !f.n); Object.assign(husk.run().heroes[0], { x: now.x + 3.5, z: now.z }) })
   await page.waitForTimeout(100)
+  const signed = await get(() => ({ names: [...document.querySelectorAll('#signs .find')].filter((p) => !p.hidden).map((p) => p.textContent), bag: document.querySelector('.open-bag b').textContent }))
   await shot('find-lying')
   await get(() => until(() => husk.save().profile.bag.length && husk.save().profile.ore))
   await page.waitForTimeout(250)
   await shot('find-taken')
   const { bag, found } = await owned()
-  ok('a find is picked up, said and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/leather') && (await page.locator('#pickups li').count()) === 2 && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
+  ok('a find is picked up and saved', bag.length === 1 && found === 1 && bag[0].endsWith('/leather') && (await get(() => localStorage.getItem('husk.profile'))).includes(bag[0]), bag.join())
+  ok('gear is named where it lies, and counted on the bag once it is taken', signed.names.length === 1 && /leather/i.test(signed.names[0]) && signed.bag === '' && (await page.locator('.open-bag b').first().textContent()) === '1', JSON.stringify(signed))
   await get(() => { document.querySelector('#options').style.display = '' })
   await page.click('#resume')
   await page.keyboard.press('Tab')
@@ -446,7 +449,7 @@ async function dives() {
       await drawn(); await drawn()
       window.links = before
       const seen = []
-      for (let i = 0; i < 900 && husk.mode() === 'playing'; i++) {
+      for (let i = 0; i < 1200 && husk.mode() === 'playing'; i++) { // a bot takes about 900 seconds over the longest
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.heroes[0].hp = Math.max(region === 'works' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found

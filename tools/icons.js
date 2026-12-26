@@ -1,38 +1,17 @@
 // Runs in the page. Draws every piece of armour, weapon and gun by itself, small, with hard edges and a dark line round it.
 import * as THREE from 'three'
-import { idOf, isArm, ITEMS, MATERIALS, placeOf, setOf } from '../src/profile/items'
+import { idOf, isArm, ITEMS, placeOf, setOf } from '../src/profile/items'
 import { classesOf, FIRST_ARMS } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { HeroView } from '../src/render/hero'
-import { newLit } from '../src/render/temper'
+import { heapShape } from '../src/render/shape'
+import { STUFF } from '../src/render/stuff'
+import { worn } from '../src/render/finish'
+import { newLit, temper } from '../src/render/temper'
 
 const COLUMNS = 8
-const ALL = [...ITEMS, ...MATERIALS]
-/** Materials have no model of their own in the game, so these are only for their pictures. */
-const STUFF = {
-  ore: () => [[0, 0, 0, 1], [0.95, -0.35, 0.3, 0.62], [-0.8, -0.45, 0.5, 0.5], [0.15, 0.75, -0.1, 0.45]].flatMap(([x, y, z, r], i) => [
-    solid(new THREE.DodecahedronGeometry(r, 0).rotateY(i * 1.3).rotateZ(i), '#8d7f78', x, y, z),
-    solid(new THREE.OctahedronGeometry(r * 0.42, 0).rotateY(i), '#ffb03c', x - r * 0.35, y + r * 0.35, z + r * 0.72, 0.7),
-  ]),
-  cores: () => [
-    solid(new THREE.OctahedronGeometry(0.86, 0).scale(1, 1.3, 1), '#57d9ff', 0, 0, 0, 0.6),
-    ...[-0.62, 0.62].map((y) => solid(new THREE.CylinderGeometry(0.72, 0.72, 0.2, 6, 1), '#4a4a5c', 0, y, 0)),
-    ...[0, 1, 2].map((i) => solid(new THREE.BoxGeometry(0.17, 1.5, 0.17), '#6c6c82', Math.sin(i * 2.094 + 0.5) * 0.82, 0, Math.cos(i * 2.094 + 0.5) * 0.82)),
-  ],
-  // A machine's: a violet light in an iron cage with cut pipes, and nothing red, which is for warnings.
-  hearts: () => [
-    solid(new THREE.IcosahedronGeometry(0.8, 0).scale(1, 1.12, 0.9), '#c77bff', 0, -0.12, 0, 0.7),
-    solid(new THREE.ConeGeometry(0.62, 0.7, 6).rotateX(Math.PI), '#54506a', 0, -0.98, 0),
-    solid(new THREE.TorusGeometry(0.86, 0.13, 5, 8).rotateX(Math.PI / 2 - 0.35), '#8a86a4', 0, 0.05, 0),
-    solid(new THREE.TorusGeometry(0.86, 0.11, 5, 8).rotateY(0.75), '#6f6b88', 0, -0.1, 0),
-    ...[[-0.42, 0.95, 0.35], [0.2, 1.12, -0.1], [0.66, 0.8, -0.5]].map(([x, y, tilt], i) => solid(new THREE.CylinderGeometry(0.2, 0.2, 0.75, 6).rotateZ(tilt), i === 1 ? '#8a86a4' : '#6f6b88', x, y, 0)),
-  ],
-}
-function solid(geometry, color, x, y, z, glow = 0) {
-  const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: color, emissiveIntensity: glow }))
-  m.position.set(x, y, z)
-  return m
-}
+const STUFFS = Object.keys(STUFF)
+const ALL = [...ITEMS, ...STUFFS]
 /** Drawn this many times larger, then shrunk. */
 const OVER = 6
 /** Which joints a piece covers, the side it is seen from, and how high the camera stands. */
@@ -101,9 +80,12 @@ window.icons = (size) => {
     g.drawImage(renderer.domElement, (n % COLUMNS) * size, Math.floor(n / COLUMNS) * size, size, size)
   })
   stand.visible = false
-  MATERIALS.forEach((name, i) => {
+  const lit = newLit()
+  temper(1, '#ffffff', '#ffffff', lit)
+  const paint = worn(lit)
+  STUFFS.forEach((name, i) => {
     const n = ITEMS.length + i
-    const model = new THREE.Group().add(...STUFF[name]())
+    const model = new THREE.Mesh(heapShape(name), paint)
     scene.add(model)
     Object.assign(camera, { left: -1.55, right: 1.55, top: 1.55, bottom: -1.55 })
     camera.position.set(2.4, 2.6, 5)

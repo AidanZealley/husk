@@ -33,7 +33,8 @@ export const glowOf = (id: Worn) => MODELS[id].colors.glow
 export const auraOf = (id: Worn) => MODELS[id].colors.aura
 
 // Only geometry changes on equip. All pieces of a set can read the same paints.
-const paints = Object.fromEntries((Object.keys(MODELS) as Worn[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<Worn, Paint>
+/** What each set is painted with. */
+export const paints = Object.fromEntries((Object.keys(MODELS) as Worn[]).map((id) => [id, mixPaint(MODELS[id].colors, modelOf(id).finish)])) as Record<Worn, Paint>
 const PLAIN_BODY: Body = { size: 1, broad: 1 }
 
 /** Builds the chosen pieces onto the joints, and returns what the hero needs to finish the look. */

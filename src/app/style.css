@@ -39,7 +39,8 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 /* What a door or a marker says, pinned over it. */
 #signs p { position: fixed; left: 0; top: 0; width: max-content; max-width: 220px; padding: 2px 10px 4px; text-align: center; line-height: 1.05; white-space: pre-line; background: #0b0814c8; pointer-events: none }
 #signs .shut { color: var(--dim) }
-#signs .find { color: var(--found) }
+/* Over a thing on the floor, with nothing behind it, as if it were part of the place. */
+#signs .find { padding: 0; font-size: 30px; line-height: 1; background: none; color: var(--ink); text-shadow: 0 3px 0 var(--night), 3px 0 0 var(--night), -3px 0 0 var(--night), 0 -3px 0 var(--night), 0 0 12px var(--found) }
 
 /* Over a hero who is not the player, or anyone who is down: their health, or how long until they are up. At the edge of the window with an arrow when out of sight. */
 #marks > div { position: fixed; left: 0; top: 0; display: grid; justify-items: center; pointer-events: none }
@@ -76,7 +77,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #talk { position: fixed; left: 0; top: 0; min-height: 48px; width: max-content; padding: 6px 18px 8px; font-size: 28px; background: var(--ember); color: #1b0d08; touch-action: manipulation }
 #talk kbd { margin: 0 10px 0 0; color: inherit }
 /* Below the hero, because the names of places come above. */
-#won { position: fixed; inset: auto 0 9%; --size: 112px; display: grid; justify-items: center; opacity: 0; pointer-events: none; font-size: 32px; text-shadow: 0 4px 0 var(--night); color: var(--found) }
+#won { position: fixed; inset: auto 0 9%; display: grid; justify-items: center; opacity: 0; pointer-events: none; font-size: 32px; text-shadow: 0 4px 0 var(--night); color: var(--found) }
 #won strong { font-size: 72px; font-weight: 400; line-height: 1; color: var(--ink) }
 #dead .over { font-size: 26px }
 #hud { position: fixed; left: 24px; bottom: 24px; pointer-events: none }
@@ -84,12 +85,8 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 kbd { font: inherit; color: var(--dim); margin-left: 6px }
 .open-bag b { font-weight: 400; color: var(--found) }
 .big.open-bag:not(.quiet) b { color: inherit }
-/* The last things picked up, one line each. */
-#pickups { position: fixed; right: 24px; bottom: 24px; display: grid; gap: 6px; justify-items: end }
-#pickups li { --size: 48px; display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 8px; font-size: 28px; background: #0b0814d8; box-shadow: inset 5px 0 var(--found) }
-#pickups small { font-size: 24px; color: var(--found) }
 .found small { font-size: 20px; color: var(--found) }
-#pickups, .found { list-style: none; padding: 0 }
+.found { list-style: none; padding: 0 }
 .found { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(920px, 94vw) }
 .found li { --size: 64px; display: grid; justify-items: center; width: 108px; padding: 6px 4px; font-size: 20px; line-height: 1; text-align: center; background: #120e1fd0 }
 #dead p.safe, #done p.safe, #dead p.seed, #done p.seed { font-size: 24px; color: var(--dim) }

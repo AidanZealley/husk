@@ -66,6 +66,9 @@ export function toon(o: Opts = {}, uniforms: Record<string, THREE.IUniform> = {}
         ${o.vertex ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wq = vec4(transformed, 1.);
+        #ifdef USE_BATCHING
+          wq = batchingMatrix * wq;
+        #endif
         #ifdef USE_INSTANCING
           wq = instanceMatrix * wq;
         #endif
