@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Whatever bursts can be set off with your sword now. Any blow lights it and knocks it away from you, and nothing stops it after that, so send it into a crowd and stay clear. If you only stand near one it warms up more slowly than before.',
   'The inventory has a new look. Your hero stands in the place you are in, with what you wear on both sides and your bag beside them. Pick a part of your body and the camera goes there: your bag shows only what fits, next to what you wear. LB and RB, or Q and E, go on to the next part. Copies are one picture with a number.',
   'Your gear has a sound. Leather, plate, blades and guns each land, are picked up and go on in their own way, and come apart in their own way too. At the smith every temper ends differently, and the last one is worth waiting for. A prize you hold up has a few notes of its own.',
   'The smith has a workshop. Talk to them at the camp and see each thing you own as it is and as it would be, what that changes in a fight, and what it takes against what you have. If something is missing it says how much, and where to find it. Press once and watch it made, or press again to skip. Tabs for skills and spells are there too, and still empty.',

@@ -155,8 +155,8 @@ function pathFrom(run: Run, { x, z, hand }: Vec & { hand: Vec }, spec: Lash) {
  */
 export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path: readonly Jump[] }, { jumps, leap, ends }: Lash): { foe: Foe; on: Struck; from: number } | null {
   if (path.length >= jumps) return null
-  // Through those a choir protects too, because that is the way to the choir. What bursts is left alone, since it takes no harm from it.
-  const all = run.foes.filter((f) => canHit(f) && !specOf(f).blast)
+  // Through those a choir protects too, because that is the way to the choir. What bursts is struck once, which lights it.
+  const all = run.foes.filter((f) => canHit(f) && !isLit(f))
   const times = (f: Foe) => path.reduce((n, j) => n + (j.id === f.id ? 1 : 0), 0)
   const near = (at: Vec, far: number, eye: Vec, of = all.filter((f) => !times(f))) => of.reduce<{ foe: Foe; on: Struck; d: number } | null>((best, foe) => {
     const { d, on } = nearestOf(foe, at)
@@ -174,7 +174,7 @@ export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path
   if (best || !path.length) return best
   const from = path.length - 1
   const last = path[from]
-  const met = all.filter((f) => times(f) && times(f) < AGAIN)
+  const met = all.filter((f) => times(f) && times(f) < AGAIN && !specOf(f).blast)
   const others = met.filter((f) => f.id !== last.id)
   const least = Math.min(...others.map(times))
   const back = near(last, leap, last, others.filter((f) => times(f) === least))

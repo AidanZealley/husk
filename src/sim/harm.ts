@@ -80,8 +80,6 @@ function wound(run: Run, f: Foe, damage: number, hero?: number) {
 const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'signature', 'blast', 'burst']
 /** Blows that stop an attack that has begun. Not a heave: every blow of the heavy sword is one, so nothing would ever get to strike it. */
 const STOPS: Blow[] = ['slam', 'signature', 'blast', 'burst']
-/** Blows that set off whatever can burst. A blade only knocks it about. */
-const LIGHTS: Blow[] = ['bolt', 'blast', 'burst', 'burn']
 /** The most damage a shield soaks up entirely. Half of any stronger blow gets through: a piercing shot, or the far end of a staff. */
 const SOAKS = 1.5
 /** How much more harm someone takes while stuck. */
@@ -125,13 +123,11 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     return emit(run, { type: 'ward', ...at })
   }
   if (spec.blast) {
+    // It is never held still, as others are by a blow, because that would hold up its fuse for as long as somebody keeps striking.
     f.flash = 0.09
     shove(1)
-    hold(f, stop)
     emit(run, { type: 'hit', ...at })
-    if (LIGHTS.includes(blow)) light(run, f)
-    else if (!isLit(f) && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }
-    return
+    return light(run, f)
   }
   /** Too slight to make anyone flinch, and from below, where there is no shield. */
   const slight = blow === 'burn'

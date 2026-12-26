@@ -282,6 +282,16 @@ test('Cinderfall falls after a beat, where it was sent, stops attacks, breaks gu
   assert.equal(bomb.action.kind, 'windup')
 })
 
+test('lightning lights a bomb on its way, once, and goes on to somebody else', () => {
+  const run = alone('lash')
+  const [first, bomb, last] = [foe('husk', 0, 5), foe('bloat', 1.5, 5), foe('husk', 3, 5)]
+  run.foes = [first, bomb, last]
+  const zaps = struck(play(run, 0.7, tap), 'zap')
+  assert.equal(zaps.filter((id) => id === bomb.id).length, 1)
+  assert.ok(zaps.includes(last.id))
+  assert.equal(bomb.action.kind, 'windup')
+})
+
 test('the higher levels of Cinderfall march, burn without anybody flinching, and end in a great one', () => {
   const falls = fallsOf({ x: 0, z: 5, facing: 0 }, 3, OPEN)
   assert.equal(falls.length, 3)

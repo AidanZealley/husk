@@ -509,11 +509,11 @@ export const RECIPES = {
     [iron('metal_sheet_03'), { voice: true, rate: [0.8, 1.3], hp: 900, lp: 8000, len: 0.45, grow: 0.3, fade: 0.06, db: -11 }],
   ]) },
   // Before the fuse: a lid that begins to jump on a pot, faster and faster. Longer than it takes, so that the fuse always cuts it short.
-  'prime-bloat': { len: 1.25, drive: 1.3, takes: each([[4, 0.6], [16, 0.68]], ([from, rate]) => [
-    [`${RUNG}/493558.mp3`, { voice: true, from: 1.4, rate: [rate, rate * 2.2], hp: 350, lp: 6000, len: 1.3, grow: 0.03, fade: 0.05, db: -5 }],
-    [`${RUNG}/383370.mp3`, { voice: true, from, rate: [0.7, 1.4], hp: 1500, lp: 9000, len: 1.3, grow: 0.1, fade: 0.05, db: -7 }],
-    [voice('burble_02'), { voice: true, rate: [0.4, 0.75], hp: 150, lp: 2500, len: 1.3, grow: 0.3, fade: 0.05, db: -3 }],
-    ...[90, 330, 530, 690, 815, 915, 1000, 1070, 1130, 1185].map((ms, i) => [gear('metal-small2'), { rate: 0.5 + i * 0.03, hp: 900, lp: 8000, len: 0.06, fade: 0.05, db: -15 + i * 1.2, ms }]),
+  'prime-bloat': { len: 1.75, drive: 1.3, takes: each([[4, 0.6], [16, 0.68]], ([from, rate]) => [
+    [`${RUNG}/493558.mp3`, { voice: true, from: 1.4, rate: [rate, rate * 2.2], hp: 350, lp: 6000, len: 1.8, grow: 0.03, fade: 0.05, db: -5 }],
+    [`${RUNG}/383370.mp3`, { voice: true, from, rate: [0.7, 1.4], hp: 1500, lp: 9000, len: 1.8, grow: 0.1, fade: 0.05, db: -7 }],
+    [voice('burble_02'), { voice: true, rate: [0.4, 0.75], hp: 150, lp: 2500, len: 1.8, grow: 0.3, fade: 0.05, db: -3 }],
+    ...[126, 462, 742, 966, 1141, 1281, 1400, 1498, 1582, 1659].map((ms, i) => [gear('metal-small2'), { rate: 0.5 + i * 0.03, hp: 900, lp: 8000, len: 0.06, fade: 0.05, db: -15 + i * 1.2, ms }]),
   ]) },
   // The steam let out of it.
   'cool-bloat': { len: 1.8, drive: 1.1, takes: each([[1, 0.9], [2, 0.8]], ([n, rate]) => [
@@ -813,9 +813,9 @@ export const RECIPES = {
     [rpg('stones_04'), { rate: 0.8, hp: 800, lp: 8000, len: 0.3, fade: 0.2, db: -10, ms: 90 }],
   ]) },
   // The same of a toad: it swallows air, and gives it back.
-  'prime-toad': { len: 1.25, drive: 1.3, takes: each([[1, 0.4], [1.08, 0.45]], ([rate, b]) => [
-    ...[0, 260, 480, 660, 810, 935, 1040, 1130].map((ms, i) => [wild(251938), { rate: (0.62 + i * 0.05) * rate, hp: 150, lp: 4000, len: 0.13, fade: 0.08, db: -13 + i * 1.5, ms }]),
-    [voice('burble_02'), { voice: true, rate: [b, b * 1.9], hp: 150, lp: 2500, len: 1.3, grow: 0.25, fade: 0.05, db: -3 }],
+  'prime-toad': { len: 1.75, drive: 1.3, takes: each([[1, 0.4], [1.08, 0.45]], ([rate, b]) => [
+    ...[0, 364, 672, 924, 1134, 1309, 1456, 1582].map((ms, i) => [wild(251938), { rate: (0.62 + i * 0.05) * rate, hp: 150, lp: 4000, len: 0.13, fade: 0.08, db: -13 + i * 1.5, ms }]),
+    [voice('burble_02'), { voice: true, rate: [b, b * 1.9], hp: 150, lp: 2500, len: 1.8, grow: 0.25, fade: 0.05, db: -3 }],
   ]) },
   'cool-toad': { len: 1.2, drive: 1.1, takes: each([[1, 1], [2, 0.9]], ([n, rate]) => [
     [wild(502531), { voice: true, from: 0.6, rate: [0.9 * rate, 0.45 * rate], hp: 120, lp: 2500, len: 1.1, fade: 0.8 }],
