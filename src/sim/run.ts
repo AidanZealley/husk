@@ -202,8 +202,8 @@ export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 
 export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
-/** A blow, by a hero or by an enemy that burst. `rich` is one that met a boss where it is hurt most. */
-type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true }
+/** A blow, by a hero or by an enemy that burst. `rich` is one that met a boss where it is hurt most, and `leg` one that met its foreleg. */
+type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true; leg?: true }
 
 export type RunEvent = Vec &
   (

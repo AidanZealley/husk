@@ -14,15 +14,26 @@ const CROSS = 1.2
 /** The quiet bed under everything. Each kind of place has a voice that is always playing once it is loaded, and coming somewhere only turns them up and down. */
 export class Ambience {
   private out: GainNode
+  /** Turned down while everything there holds its breath. */
+  private breath: GainNode
+  private still = false
   private voices = new Map<Bed, GainNode>()
   constructor(private ctx: BaseAudioContext, to: AudioNode, level: number) {
     this.out = ctx.createGain()
     this.out.gain.value = level
-    this.out.connect(to)
+    this.breath = ctx.createGain()
+    this.out.connect(this.breath).connect(to)
   }
 
   setLevel(v: number) {
     this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03)
+  }
+
+  /** Whether something is up that a forest falls silent for. Birds stop at once, and are slow to come back. */
+  hush(still: boolean) {
+    if (still === this.still) return
+    this.still = still
+    this.breath.gain.setTargetAtTime(still ? 0.12 : 1, this.ctx.currentTime, still ? 0.25 : 1.6)
   }
 
   /** Resolves once the place can be heard. */

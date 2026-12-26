@@ -116,7 +116,7 @@ function castAt(spell: SpellId, level: SpellLevel, [ahead, side]: readonly [numb
   const { run, f, h } = meet(6, 4, action, stage)
   Object.assign(h, { loadout: { ...h.loadout, off: { kind: 'spell', spell, level } }, ammo: tune.ammo })
   const aim = by(f, ahead, side)
-  const hits: { x: number; z: number; blow: string; rich?: true }[] = []
+  const hits: { x: number; z: number; blow: string; rich?: true; leg?: true }[] = []
   let lost = 0
   const { x, z, facing } = f
   for (let i = 0; i < 4.5 / STEP; i++) {
@@ -140,6 +140,7 @@ for (const spell of Object.keys(SPELLS_ONCE) as SpellId[]) test(`${spell} counts
   // Beside a foreleg, out of reach of the head.
   const leg = castAt(spell, level, [1.5, 3.2], { kind: 'move', t: 0 }, 1)
   assert.equal(leg.hits.length, 1)
+  assert.ok(leg.hits[0].leg && !heart.hits[0].leg, 'and says so, because it is heard')
   assert.ok(!leg.hits[0].rich && dist(leg.hits[0], by(leg.f, 2.3, 1.9)) < 0.01, 'on the leg')
   assert.ok(Math.abs(leg.lost - leg.power * 0.5) < 1e-6, `${leg.lost} for ${leg.power}`)
   // Far from all of it.
