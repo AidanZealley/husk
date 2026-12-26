@@ -18,7 +18,7 @@ export const ECONOMY = {
   /** What it takes to reach each temper, in whatever the thing is made of and in the rare ones. */
   tempers: { 2: { basic: 10 }, 3: { basic: 40 }, 4: { basic: 60, cores: 1 }, 5: { basic: 150, cores: 3, hearts: 1 } } as Partial<Record<Level, { basic: number; cores?: number; hearts?: number }>>,
   /** What anything gives when it is dismantled, in what it is made of, and the share of what its tempers cost that comes back as well. */
-  dismantled: { made: 10, back: 0.5 },
+  dismantled: { made: 15, back: 0.5 },
   /** What one heart can always be made from, so that bad luck has an end. */
   heart: { cores: 6 } as Cost,
   trade: {

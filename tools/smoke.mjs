@@ -5,6 +5,9 @@ import { join } from 'node:path'
 const home = (process.env.HUSK_HOME = await mkdtemp(join(tmpdir(), 'husk-'))) // keep test notes away from real ones
 const { chromium } = await import('playwright-core')
 const { serve } = await import('./server.mjs')
+const { ECONOMY } = await import('../src/profile/economy.ts')
+/** What one thing gives when it is dismantled as it was made. */
+const EACH = ECONOMY.dismantled.made
 const out = process.argv[2]
 /** Nothing here takes this long, even with other checks running beside it, so a broken step still fails. */
 const PATIENCE = 20000
@@ -365,7 +368,7 @@ async function finds() {
   const count = async () => (await owned()).carried.length
   const [had, before] = [await count(), await get(() => husk.save().profile.ore)]
   await taps(DOWN, DOWN, DOWN, DOWN, X)
-  ok('X takes something plain apart at once', (await count()) === had - 1 && (await get(() => husk.save().profile.ore)) === before + 10, `${await count()} of ${had}`)
+  ok('X takes something plain apart at once', (await count()) === had - 1 && (await get(() => husk.save().profile.ore)) === before + EACH, `${await count()} of ${had}`)
   // The one at temper 3 is worth more than what is worn, so that has to be meant.
   await page.locator('#inventory .grid .tile.stronger').first().click()
   await taps(X)
@@ -381,9 +384,9 @@ async function finds() {
   await taps(A)
   ok('A marks and unmarks', (await page.locator('#inventory .marked').count()) === marks + 1 || (await page.locator('#inventory .marked').count()) === marks - 1)
   await taps(A, Y)
-  ok('Y asks once, with what they give', (await count()) === had - 1 && new RegExp(`\\+${marks * 10} ore`).test(await page.textContent('#inventory .side')))
+  ok('Y asks once, with what they give', (await count()) === had - 1 && new RegExp(`\\+${marks * EACH} ore`).test(await page.textContent('#inventory .side')))
   await taps(A)
-  ok('and then they are gone, and paid for', (await count()) === had - 1 - marks && (await get(() => husk.save().profile.ore)) === before + 10 + marks * 10)
+  ok('and then they are gone, and paid for', (await count()) === had - 1 - marks && (await get(() => husk.save().profile.ore)) === before + EACH + marks * EACH)
   await taps(B)
   await get(() => { navigator.getGamepads = () => [] })
   await page.setViewportSize({ width: 1280, height: 720 })

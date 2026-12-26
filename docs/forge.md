@@ -109,11 +109,20 @@ A sword is compared with another kind of sword by what each does swung without a
 | | |
 | --- | --- |
 | Reaching 2, 3, 4, 5 | As now: 10, 40, 60 and a core, 150 and 3 cores and a heart. In ore or scrap, by what it is made of |
-| Dismantling something as made | 10 of what it is made of. That is what a copy was worth |
+| Dismantling something as made | 15 of what it is made of. At the 10 that a copy used to be worth, everything from Leather at 3 on came a dive later, because a copied gun no longer gives ore |
 | Dismantling something tempered | The same, and half of what its tempers cost, rounded down |
 | A camp | The ore it gave before, and `PAYS.scrap` scrap |
 
-`pnpm climb` has to give what it gives now for a careful bot: Leather whole by dive 2, all of it at 3 by dive 4, Hound whole by dive 7.
+`pnpm climb` measures the pace. Dives until each step, for the middle one of 20 careful players and of 24 middling ones, in December 2026:
+
+| | Leather whole | All of it at 3 | Doorkeeper beaten | Hound whole |
+| --- | --- | --- | --- | --- |
+| Careful, before all this | 2 | 3 | 4 | 7 |
+| Careful, now | 2 | 3 | 4 | 7 |
+| Middling, before | 2 | 4 | 9 | 12 |
+| Middling, now | 2 | 3 | 9 | 12 |
+
+One scrap a camp brings the gun to temper 2 after the first dive. From about the fourth dive on scrap is left over, which is what skills and spells are to be made with.
 
 ## Saves from before
 

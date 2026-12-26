@@ -130,8 +130,9 @@ test('dismantling takes only what is carried, all of it or none, and pays for ea
   refuses(p, { type: 'dismantle', ids: [plain.id, p.worn.weapon.id] })
   refuses(p, { type: 'dismantle', ids: [plain.id, 99] })
   refuses(p, { type: 'dismantle', ids: [] })
+  const { made } = ECONOMY.dismantled
   const next = apply(p, { type: 'dismantle', ids: [plain.id, good.id, gun.id] })
-  assert.deepEqual([next.carried, next.worn, next.ore, next.scrap, next.cores, next.hearts], [[], p.worn, 10 + 35, 10 + (10 + 40 + 60 + 150) / 2, 2, 0])
+  assert.deepEqual([next.carried, next.worn, next.ore, next.scrap, next.cores, next.hearts], [[], p.worn, made * 2 + 25, made + (10 + 40 + 60 + 150) / 2, 2, 0])
   assert.equal(apply(next, find(4, 'helm/leather')).carried[0].id, p.made, 'and a number is never used again')
 })
 
