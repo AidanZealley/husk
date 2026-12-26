@@ -97,10 +97,31 @@ What counts is whether it helps somebody live. Bots played 48 zones from a seed 
 - **A masher still loses** two times in three. Before dust it was four in five.
 - For that, enemies hit harder: `enemyDamage` went from 1.3 to 1.5. Whoever never uses a heavy attack notices it: 42% now, 77% before.
 - A bar fills about every two camps, with either sword.
+- **With both to spend on, bots hardly ever cast.** Heavy attacks take the bar down a quarter at a time, so it is seldom full. Somebody who wants a spell has to save up for it. Whether that is a good choice to have, or means a spell is never chosen, only playing will tell.
 
 ### Bosses
 
-BOSSNUMBERS
+Careful bots, 48 fights each (`pnpm pace boss`). A masher never beats the Doorkeeper.
+
+| Gear, at temper | Wins before dust | Wins now | A win takes |
+| --- | --- | --- | --- |
+| Doorkeeper, Leather at 2, 3, 4 | 31, 69, 81% | 27, 69, 94% | 0:36 at 3, before 0:57 |
+| The same at 3, heavy sword | 81% | 65% | 0:34 |
+| Iron Stag, Hound at 2, 3, 4 | 27, 60, 92% | 23, 79, 100% | 0:43 at 3, before 0:54 |
+| The same at 3, heavy sword | 75% | 69% | 0:37 |
+
+- **A slow sword earns as much dust as a quick one:** 7.0 and 6.5 bars a minute from the Doorkeeper, 6.5 and 6.0 from the stag. They do about the same harm.
+- **Spells are good against a boss.** At level 1, Arc Lash wins 88% against the Doorkeeper and 92% against the stag, Gyre 67 and 63%, Cinderfall 71 and 67%. At level 3 all are between 79 and 100% (24 fights each). If Arc Lash feels like the only answer to a boss, its harm comes down first.
+
+### In better gear
+
+Mashing pays more in armour, now as before. 32 zones each, as far as the boss:
+
+| | Mashes, before | Mashes now | Careful, before | Careful now |
+| --- | --- | --- | --- | --- |
+| Crypt, Leather at 1 | 53% | 59% | 91% | 91% |
+| Works, Leather at 4 | 3% | 9% | 50% | 72% |
+| Works, Hound at 1 | 34% | 56% | 75% | 97% |
 
 ## Levels
 
