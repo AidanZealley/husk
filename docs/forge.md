@@ -16,6 +16,7 @@ Status: built in December 2026, for what Aidan asked for on the 26th. Skills and
 | "What would this change?" | **Compare two profiles**: the one there is, and the one there would be | One function answers for equipping, for taking off and for tempering. The words can never disagree with the rules |
 | The show at the smith | **A timeline worked out from one number**, started after the event | It can be skipped at any moment, because nothing waits for it |
 | Moving about with a controller | **Lists and a grid moved through by counting**, and one button for each action | Nothing is guessed from where something is on the screen |
+| A camera, a filter and words that must agree on what is looked at | **One value that says where the player is**, and everything else worked out from it every frame | Nothing has to be told to follow, so a press half way through a move only changes where it ends |
 
 ## State
 
@@ -37,10 +38,11 @@ type Profile = {
 | `worn`, `carried`, `made` | `apply` | `equipped` (look, arms, strength), both screens, the trader |
 | `ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader |
 | `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper`, `heart` and `buy`, which are refused anywhere but `camp`. The title |
-| `Inventory.view`: `looking` at something, `asking` about dismantling it, `marking` many, or `sure` about those | `Inventory` | Its page. The hero, who tries on what is looked at |
+| `Inventory.view`: the `whole` hero, one place `open` (which, what it was opened from, and whether it is asked about dismantling), `marking` many, or `sure` about those. `Inventory.at`: what is looked at, a carried thing by its number or a place | `Inventory` | Its page, and through `place` and `trying` the camera and the hero |
+| `Portrait`: what the camera is on, how far the hero was dragged round, and what they have on of what is looked at | `Portrait` | The stage, which draws one view and glides to it from wherever it was |
 | `Crafting.tab`, `at` and `made`. `made` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
 
-Worked out when asked, never stored: armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
+Worked out when asked, never stored: the stacks of the bag, armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
 
 ### Events
 
@@ -71,20 +73,34 @@ A dive that waits is never ended without a word. While there is one, the title o
 
 ## Inventory
 
-What is worn on the left with the hero, everything carried in a grid, and two cards: what is looked at, and what is worn there. Differences are marked better or worse, never in red. Under the cards it says in plain words what changes, starting with what matters most: how many blows of the boss fell you, how much blows hurt, how hard yours land, and any set's gift that is won or lost.
+Aidan chose this layout from drawings on the 26th of December 2026. The hero stands in the place they are in and fills the left half, with what they wear in two columns beside them. The bag is a grid on the right half. What is looked at is described under it, in few words.
+
+**The whole view** shows all of that. **An open place** is close up: the camera goes to that part of the body, the bag shows only what fits there, and the room it leaves sets what is looked at beside what is worn. It says one name, one number against another, and one line of what that means in a fight. A set's gift that is won or lost goes before anything else in that line, because nothing else there would tell of it. No line or arrow leads from the gear to the body.
 
 | | Controller | Keys | Pointer |
 | --- | --- | --- | --- |
-| Move | Stick or pad. Left out of the grid leads to what is worn, and right leads back | Arrows, WASD | Press it |
-| Only one place | LB, RB | Q, E | The row of places |
-| Equip, or take off | A | Enter | Its button, or press it again |
-| Dismantle | X | X | Its button |
-| Dismantle many | Y | G | Its button |
-| Back | B | Esc | Done |
+| Move | Stick or pad. From the left column to the right one, to the bag, and back | Arrows, WASD | Press it |
+| Open a place | A on what is worn, which goes to the best there is to put there. A on something in the bag opens its place and stays on it | Enter | Press either |
+| In an open place: wear it, or take it off if it is what is worn | A | Enter | Its button, or press it again |
+| Dismantle one | X | X | Its button |
+| The next place | LB, RB | Q, E | The two buttons over the bag |
+| Dismantle many, in the whole view | Y | G | Its button |
+| Back | B | Esc | Its button |
 
-- The grid is sorted by place and then by strength. New things have a mark until they were looked at, and an arrow marks what is stronger than what is worn.
-- Dismantling asks first if the thing is tempered or stronger than what is worn. Everything else goes at once.
-- **Dismantle many**: the same grid, where A marks. Two quick picks: everything weaker than what is worn, and copies that are only as good as well. A sword or a gun is only weaker than one that fights in the same way. It shows the total, and asks once.
+- **Copies are one tile with how many there are.** `stacksOf` in `src/profile/stacks.ts` works that out from the single things of the profile. What is stronger than what is worn comes first, with an arrow, and then the strongest. New things have a dot until they were looked at.
+- **The look stays with the thing.** Once worn it is looked at where it is worn, so the same button takes it off again. A hand can only swap what it holds, so there the button is not shown for what is in it.
+- **X takes one of a stack**, and the look stays there. It asks first if the thing is tempered, stronger than what is worn, or needed for a whole set. Everything else goes at once.
+- **Dismantle many** is over everything carried. A marks a stack, X goes through the quick picks and says what it would mark next: everything weaker than what is worn, copies that are only as good as well, or nothing. A quick pick leaves one of each piece of a whole set, so a stack can be marked in part, as in 3/4. A sword or a gun is only weaker than one that fights in the same way. Y shows the total, and asks once.
+- **Empty slots** fill up four rows of the bag, so that it reads as one. It holds any number of things, and scrolls.
+- **The hero tries on what is looked at**, once no direction is held, the look has rested for 0.15 s and the camera is there. Cutting them anew costs a slow machine a tenth of a second, which would be seen in anything that moves.
+
+### The camera
+
+`SHOTS` in `src/app/portrait.ts` has a line for each place: how far round the hero is turned, and how much is in sight round it. Where it is comes from the hero's own joints (`spots` in `hero.ts`), and for a sword or a gun from its two ends, so any stance, weapon and body is framed by the same line. The back turns them round. Dragging turns them by hand until another place is opened.
+
+### The layout, for whatever comes next
+
+`.stand` in `style.css` is the hero's side, the columns, the bag and the words. Everything in it is as large as in the drawings, 1440 by 810, in one unit `--u` that grows and shrinks with the window, so it fits any window of that shape without rules of its own. An upright phone has a drawing of its own, with the hero above and the bag below. `COLUMNS` in `inventory.ts` says which place is where. The right one has room for two more, a skill and a spell. The smith can take over `.stand`, `Tiles`, `stacksOf` and `Portrait.show` as they are.
 
 ## Crafting
 

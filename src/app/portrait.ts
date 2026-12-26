@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { type Arms, classesOf } from '../render/arms'
+import type { Place } from '../profile/items'
 import type { Thing } from '../profile/profile'
+import { FACING } from '../render/bench'
 import type { View } from '../render/stage'
 import { R, U } from '../render/view'
 import { ARENAS } from '../sim/arenas'
-import type { Vec } from '../sim/math'
+import { type Vec, wrap } from '../sim/math'
 import { newRun, type Run } from '../sim/run'
 import { defaultTune } from '../sim/tune'
 
@@ -14,12 +16,35 @@ const SPOT = { x: 4.4, z: 4.4 }
 /** Seconds that a look rests on something before the hero puts it on. */
 const REST = 0.15
 type Tried = Pick<Thing, 'kind' | 'temper'> | null
+/** Seconds the camera is taken to be on its way. Nothing is put on meanwhile, because a frame that takes long would be seen in it. */
+const GLIDE = 0.45
+/** What the camera is on: the whole hero, or one thing they wear or hold. */
+export type Shot = Place | 'whole'
+/**
+ * How each is shown: how far round the hero is turned from facing the eye, and how much is in sight round the points of it that `spots` gives, in
+ * metres across and up. `up` moves the middle of the picture from the middle of those.
+ */
+const SHOTS: Record<Shot, { turn: number; wide: number; tall: number; up?: number }> = {
+  whole: { turn: 0.12, wide: 1.7, tall: 2.9 },
+  helm: { turn: 0.3, wide: 0.85, tall: 1.2, up: -0.05 },
+  chest: { turn: 0.2, wide: 0.85, tall: 0.9, up: -0.12 },
+  gloves: { turn: 0.7, wide: 0.5, tall: 0.75 },
+  legs: { turn: 0.2, wide: 0.45, tall: 0.7 },
+  boots: { turn: 0.45, wide: 0.35, tall: 0.55, up: -0.05 },
+  cloak: { turn: Math.PI, wide: 0.75, tall: 0.6 },
+  weapon: { turn: 0.9, wide: 0.45, tall: 0.6 },
+  gun: { turn: 0.75, wide: 0.45, tall: 0.6 },
+}
 
-/** The hero on show for the inventory, the smith and the trader: alone on the floor of the current place, turning slowly until dragged. */
+/** The hero on show for the inventory, the smith and the trader: alone on the floor of the current place, turning slowly until dragged, or turned to show what is looked at. */
 export class Portrait {
   facing = 0.9
   spot: Vec = SPOT
   private held = false
+  /** What the camera is on, since when, and how far the hero was dragged round from how that shows them. */
+  private shot: Shot | undefined
+  private since = 0
+  private dragged = 0
   /** What the hero has on of what is looked at, or undefined while nobody is on show. */
   private on: Tried | undefined
   private wanted: Tried = null
@@ -29,21 +54,35 @@ export class Portrait {
     canvas.addEventListener('pointerdown', () => { this.held = true })
     addEventListener('pointerup', () => { this.held = false })
     addEventListener('pointercancel', () => { this.held = false })
-    addEventListener('pointermove', (e) => { if (this.held) this.facing += e.movementX * 0.012 })
+    addEventListener('pointermove', (e) => { if (!this.held) return; this.facing += e.movementX * 0.012; this.dragged += e.movementX * 0.012 })
   }
 
   /**
    * Says what the hero tries on, for what is looked at. Cutting them anew takes a slow machine a tenth of a second, so what is only passed by is never
-   * put on: it has to be rested on, with no direction held. The same thing at another temper is on at once, and so is anything that is `sure`. Call every frame.
+   * put on: it has to be rested on, with no direction held and the camera there. The same thing at another temper is on at once, and so is anything that is `sure`. Call every frame.
    */
   fit(looked: Tried, passing: boolean, sure: boolean, dt: number): Tried {
     this.rested = passing || looked?.kind !== this.wanted?.kind ? 0 : this.rested + dt
     this.wanted = looked
-    if (this.on === undefined || sure || this.rested >= REST || looked?.kind === this.on?.kind) this.on = looked
+    const there = !this.shot || this.since >= GLIDE
+    if (this.on === undefined || sure || (this.rested >= REST && there) || looked?.kind === this.on?.kind) this.on = looked
     return this.on
   }
   /** Nobody is on show any more. */
-  leave() { this.on = undefined }
+  leave() { this.on = this.shot = undefined }
+
+  /** The view of the whole hero or of one place of theirs, in one part of the window, and the hero turned to show it. `spots` is where it is. The stage glides there from wherever it was. Call every frame. */
+  show(shot: Shot, hole: DOMRect, spots: readonly THREE.Vector3[], dt: number): View {
+    const { turn, wide, tall, up = 0 } = SHOTS[shot]
+    if (shot !== this.shot) { this.dragged = this.since = 0; if (!this.shot) { this.facing = FACING + turn; this.since = GLIDE } }
+    this.shot = shot
+    this.since += dt
+    if (!this.held) this.facing += wrap(FACING + turn + this.dragged - this.facing) * (1 - Math.exp(-dt * 7))
+    if (!spots.length) return this.look(new THREE.Vector3(this.spot.x, 1.12, this.spot.z), hole, tall, wide)
+    const [across, high] = [R, U].map((axis) => { const all = spots.map((s) => s.dot(axis)); return Math.max(...all) - Math.min(...all) })
+    const middle = spots.reduce((sum, s) => sum.add(s), new THREE.Vector3()).divideScalar(spots.length)
+    return this.look(middle.addScaledVector(U, up), hole, high + tall, across + wide)
+  }
 
   /** The hero's own run with everything else taken out, which is all the stage needs to draw them. */
   run({ area, groups }: Run, hero: Vec, arms: Arms, dt: number, me = 0): Run {

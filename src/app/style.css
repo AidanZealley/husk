@@ -4,7 +4,7 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 [data-device=pad], [data-device=pad] * { cursor: none !important }
 /* The browser only marks focus moved by a keyboard. */
 [data-device=pad] :focus { outline: 4px solid var(--ink); outline-offset: 2px }
-#title, #dead, #done, #options, .counter, #hud, #banner { display: none }
+#title, #dead, #done, #options, .counter, .stand, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead, [data-mode=done] #done { display: flex }
 [data-mode=paused] #options { display: block }
@@ -91,6 +91,7 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 .found li { --size: 64px; display: grid; justify-items: center; width: 108px; padding: 6px 4px; font-size: 20px; line-height: 1; text-align: center; background: #120e1fd0 }
 #dead p.safe, #done p.safe, #dead p.seed, #done p.seed { font-size: 24px; color: var(--dim) }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
+[data-mode=inventory] #keeping { display: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }
 #hp { width: 300px; height: 24px; background: #0b0814d0; position: relative; box-shadow: 0 0 0 4px #0b0814 }
 #hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
@@ -153,14 +154,14 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 @media (prefers-reduced-motion: reduce) { .low #hp { animation: none } }
 #everything .button { padding: 2px 12px }
 
-/* What the inventory, the smith and the trader share. The hero stands behind them, in the space left free. */
+/* What the smith and the trader share. The hero stands behind them, in the space left free. */
 .counter { position: fixed; inset: 0; touch-action: manipulation; pointer-events: none; --gap: 10px; --edge: 16px }
 .counter > * { pointer-events: auto }
 .counter button { min-height: 44px }
 .counter header { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(var(--edge) + env(safe-area-inset-left)); background: var(--night) }
 .counter h1 { font-size: 34px; white-space: nowrap; margin-right: auto }
 .counter .hole { position: relative; pointer-events: none }
-:is([data-mode=inventory], [data-mode=trade]) canvas { cursor: grab }
+[data-mode=inventory] canvas, [data-mode=trade] canvas { cursor: grab }
 .counter [aria-disabled=true] { background: #1d1630; color: var(--dim); cursor: default; box-shadow: none }
 .purse { --size: 34px; display: flex; align-items: center; gap: 18px; font-size: 26px; white-space: nowrap }
 .purse span { display: flex; align-items: center; gap: 6px; color: var(--dim) }
@@ -214,28 +215,83 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .number { font-size: 44px; line-height: 1 } .number small { margin-left: 6px; font-size: 22px; color: inherit }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .cards.one { grid-template-columns: 1fr }
 .cards.one .card { grid-template-columns: var(--size) 1fr auto; column-gap: 14px; align-items: center } .cards.one small:first-child { grid-column: 1 / -1 } .cards.one .icon { grid-row: 2 / 4 } .cards.one .number { grid-area: 2 / 3 / 4 / 4 } .cards.one h2 { align-self: end } .cards.one .dim { grid-column: 2; align-self: start }
-.gives { --size: 44px } .gives p { display: flex; align-items: center; gap: 10px; font-size: 36px }
+
 .heed { color: var(--gold) } .fine { display: flex; align-items: center; gap: 10px }
 
-/* The inventory: what is worn, the hero, all that is carried, and what the difference would be. Every size that differs from screen to screen is in the first line. */
-#inventory { --face: 58px; --worn: 176px; --hero: 1fr; --side: 400px; grid-template: auto auto minmax(0, 1fr) auto / var(--worn) minmax(0, var(--hero)) minmax(0, 1.55fr) var(--side) }
-#inventory .worn { grid-area: 2 / 1 / 4 / 2; display: grid; grid-auto-rows: minmax(0, 78px); align-content: start; gap: 4px; padding: 10px 8px 10px calc(10px + env(safe-area-inset-left)); background: var(--panel) }
-#inventory .worn .tile { --size: min(52px, var(--face)); height: auto }
-#inventory .worn .pips { left: calc(18px + var(--size)); bottom: 9px } #inventory .worn .name { margin-top: -10px } #inventory .worn .mark-stronger { top: calc(50% - 7px); right: 8px }
-#inventory .hole { grid-area: 2 / 2 / 4 / 3 }
-/* The hero goes into the panels on both sides, and is not cut off by them. */
-#inventory .hole::before, #inventory .hole::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 22%; background: linear-gradient(90deg, var(--panel), #0000) } #inventory .hole::after { inset: 0 0 0 auto; background: linear-gradient(270deg, #120e1fd0, #0000) }
-#inventory .places { grid-area: 2 / 3; display: flex; align-items: center; gap: 4px; padding: 10px 10px 4px; background: #120e1fd0 }
-#inventory .places > button { padding: 0 8px; background: none; box-shadow: none } #inventory .places kbd { margin: 0 }
-#inventory .places div { display: flex; flex: 1; gap: 3px; min-width: 0 }
-#inventory .places .tile { --size: 30px; flex: 1; width: auto; min-width: 0; height: 44px; filter: grayscale(1) } #inventory .places .tile[aria-pressed=true] { filter: none }
-#inventory .places .tile:first-child .icon { box-shadow: none; width: auto; height: auto } #inventory .places .tile:first-child .icon::before { content: 'All'; font-style: normal; font-size: 22px }
-#inventory .grid { grid-area: 3 / 3; display: grid; grid-template-columns: repeat(auto-fill, calc(var(--face) + 14px)); align-content: start; gap: 5px; padding: 8px 12px; scroll-padding: 12px; overflow-y: auto; background: #120e1fd0; scrollbar-color: var(--line) transparent }
-#inventory .empty { grid-area: 3 / 3; align-self: start; margin: 18px 20px; max-width: 26ch; color: var(--dim); pointer-events: none }
-#inventory .side { grid-area: 2 / 4 / 4 / 5 }
-#inventory[data-view=many] :is(.worn, .places, .hole) { display: none }
-#inventory[data-view=many] .grid { grid-area: 2 / 1 / 4 / 4; padding: 14px 16px; background: #120e1ff2 }
-.picks { display: grid; gap: 8px } #inventory .side button { text-align: left } #inventory .side button[aria-pressed=true] { background: var(--ink); color: var(--night) }
+/* The hero in the place they are in, what they have on beside them, and what they carry on the other half. Everything here is as large as in the drawing it was made from, 1440 by 810, in units that shrink and grow with the window. A finger's phone held upright has a drawing of its own, 620 by 1240. */
+.stand { --u: min(100vw / 1440, 100dvh / 810); --tile: calc(88 * var(--u)); --gap: calc(8 * var(--u)); --dark: 11 8 20; position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto calc(690 * var(--u)); font-size: calc(36 * var(--u)); line-height: 1.05; text-shadow: 0 calc(3 * var(--u)) 0 var(--night); pointer-events: none; touch-action: manipulation }
+.stand button { pointer-events: auto }
+.stand::before, .stand::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(270deg, rgb(var(--dark) / .95), rgb(var(--dark) / .85) calc(620 * var(--u)), rgb(var(--dark) / 0) calc(806 * var(--u))), linear-gradient(0deg, rgb(var(--dark) / .75), rgb(var(--dark) / 0) 20%) }
+/* Close to one place, the others leave the hero in the dark they stood in. */
+.stand::after { background: linear-gradient(90deg, rgb(var(--dark)) 4%, rgb(var(--dark) / 0) 17%); opacity: 0; transition: opacity .3s }
+.stand[data-view=open]::after { opacity: 1 }
+.stand h1, .stand h2 { font-size: calc(54 * var(--u)); line-height: 1; color: var(--ink) }
+.stand[data-view=many] h2 { font-size: calc(48 * var(--u)) }
+.stand[data-view=open] h2 { font-size: calc(72 * var(--u)) }
+.stand small { font-size: calc(32 * var(--u)) }
+
+.stand .tile, .stand .blank { --size: calc(var(--tile) * .84); width: var(--tile); height: var(--tile); background: rgb(36 28 58 / .82); box-shadow: inset 0 0 0 calc(3 * var(--u)) #ffffff12; text-shadow: inherit }
+.stand .tile[aria-pressed=true] { background: #5b4a2a; box-shadow: 0 0 0 calc(5 * var(--u)) var(--gold) }
+.stand .tile:focus { outline: none }
+.stand .blank { background: rgb(26 20 43 / .45); box-shadow: inset 0 0 0 calc(3 * var(--u)) #ffffff0a }
+.stand .tile u { position: absolute; right: calc(6 * var(--u)); bottom: 0; font-size: calc(30 * var(--u)); text-decoration: none }
+.stand .pips { left: calc(6 * var(--u)); bottom: calc(6 * var(--u)); gap: calc(3 * var(--u)) } .stand .pips b { width: calc(9 * var(--u)); height: calc(9 * var(--u)); box-shadow: 0 0 0 max(1px, calc(2 * var(--u))) var(--night) }
+.stand .mark-stronger { right: calc(7 * var(--u)); top: calc(7 * var(--u)); width: calc(16 * var(--u)); height: calc(15 * var(--u)); clip-path: polygon(50% 0, 100% 100%, 0 100%) }
+.stand .mark-new { left: calc(8 * var(--u)); top: calc(8 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)) }
+.stand .mark-marked { box-shadow: inset 0 0 0 calc(5 * var(--u)) var(--ember) } .stand .mark-marked::after { right: calc(7 * var(--u)); top: 0; font-size: calc(32 * var(--u)) }
+.stand .mark-precious, .stand .fine::before { width: calc(26 * var(--u)); height: calc(26 * var(--u)); font-size: calc(28 * var(--u)); text-shadow: none } .stand .mark-precious { right: auto; left: calc(6 * var(--u)); top: calc(6 * var(--u)); bottom: auto }
+.stand .faint .icon { filter: brightness(0); opacity: .4 }
+.stand .away { opacity: 0; visibility: hidden } .stand .tile { transition: opacity .2s, visibility .2s }
+
+.stand .worn { grid-row: 1; display: grid; align-content: start; gap: calc(16 * var(--u)); padding: calc(118 * var(--u)) calc(28 * var(--u)) 0 }
+.stand .hole { grid-area: 1 / 2 }
+.stand[data-view=open] .worn .tile:not(.away, [aria-pressed=true]) { box-shadow: 0 0 0 calc(3 * var(--u)) rgb(255 178 76 / .6) }
+.stand header { position: absolute; right: calc(40 * var(--u) + env(safe-area-inset-right)); top: calc(24 * var(--u) + env(safe-area-inset-top)); display: flex; align-items: center; gap: calc(36 * var(--u)) }
+.stand .purse { --size: calc(44 * var(--u)); gap: calc(26 * var(--u)); font-size: 0 } .stand .purse b, .stand .got { font-size: calc(38 * var(--u)) }
+.stand main { grid-area: 1 / 4; display: flex; flex-direction: column; min-height: 0; padding: calc(104 * var(--u)) calc(60 * var(--u)) calc(28 * var(--u)) 0; margin-left: calc(62 * var(--u)) }
+.stand .heading { display: flex; align-items: baseline; gap: calc(14 * var(--u)); height: calc(66 * var(--u)) }
+/* Those that are looked at reach past their own edges, which must not be cut off. */
+.stand .bag { flex: none; display: grid; grid-template-columns: repeat(var(--across), var(--tile)); gap: var(--gap); align-content: start; width: max-content; max-height: calc((var(--tile) + var(--gap)) * 4 + 4 * var(--u)); margin: calc(-6 * var(--u)); padding: calc(6 * var(--u)); padding-right: calc(16 * var(--u)); scroll-padding: calc(6 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; pointer-events: auto }
+.stand[data-view=many] .bag { flex-shrink: 1; min-height: calc(var(--tile) * 1.5) }
+.stand[data-view=open] .bag { max-height: calc((var(--tile) + var(--gap)) * 2 + 4 * var(--u)) }
+.stand .about { display: grid; justify-items: start; align-content: start; gap: calc(8 * var(--u)); margin-top: calc(30 * var(--u)); color: #e6d8c4 }
+.stand .about .pips { position: static; gap: calc(5 * var(--u)); padding: calc(3 * var(--u)) calc(2 * var(--u)) } .stand .about .pips b { width: calc(12 * var(--u)); height: calc(12 * var(--u)) } .pips b.off { background: #0008 }
+.stand .why { font-size: inherit; text-wrap: pretty }
+.stand .by { font-size: calc(42 * var(--u)); color: var(--ink) } .stand .by.better { color: var(--found) } .stand .by.worse { color: #8fb4d8 }
+/* One number against another. */
+.versus { --size: calc(92 * var(--u)); display: flex; align-items: center; gap: calc(22 * var(--u)); margin: calc(8 * var(--u)) 0 }
+.versus div { display: grid; grid-template-columns: auto auto; column-gap: calc(12 * var(--u)); align-items: center } .versus .icon { grid-row: 1 / 3 } .versus b { align-self: end; font-weight: 400; font-size: calc(60 * var(--u)); line-height: .8; color: var(--ink) } .versus small { align-self: start; white-space: nowrap } .versus > i { font-style: normal; font-size: calc(70 * var(--u)); color: var(--dim) } .versus .better b { color: var(--found) } .versus .worse b { color: #8fb4d8 }
+.stand .gives { --size: calc(56 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); font-size: calc(42 * var(--u)); color: var(--ink) } .stand .gives .icon:not(:first-child) { margin-left: calc(20 * var(--u)) }
+
+/* What each button does, as the letter on it and a word. */
+.stand footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(12 * var(--u)) calc(26 * var(--u)); margin: auto calc(-16 * var(--u)) 0 calc(-20 * var(--u)) }
+.stand footer button, .stand .step button { display: flex; align-items: center; min-height: 0; padding: 0; font-size: calc(40 * var(--u)); line-height: 1; white-space: nowrap; background: none; box-shadow: none; text-shadow: inherit }
+.stand footer button:focus-visible { outline-offset: calc(6 * var(--u)) }
+.stand [aria-disabled=true] { opacity: .4; cursor: default }
+.stand kbd { display: grid; place-items: center; min-width: calc(44 * var(--u)); height: calc(44 * var(--u)); margin: 0 calc(12 * var(--u)) 0 0; padding: 0 calc(8 * var(--u)); font-size: calc(32 * var(--u)); text-shadow: none; color: var(--dim); background: var(--night); box-shadow: inset 0 0 0 calc(4 * var(--u)) currentColor }
+.stand footer kbd.pad { padding: 0; border-radius: 50% } .stand kbd.a { color: #7bd34f } .stand kbd.b { color: #f0564a } .stand kbd.x { color: #55a8ff } .stand kbd.y { color: var(--gold) }
+.stand .step { display: none; gap: calc(8 * var(--u)); margin-left: auto; align-self: center } .stand[data-view=open] .step { display: flex } .stand .step kbd { margin: 0; font-size: calc(28 * var(--u)); height: calc(38 * var(--u)) } .stand .step i { display: none; font-style: normal }
+@media (hover: hover) { .stand footer button:hover, .stand .step button:hover { background: none; color: var(--gold) } }
+/* A finger has no keys to be told of, and needs something to press. */
+@media (hover: none) {
+  body:not([data-device=pad]) .stand kbd { display: none }
+  .stand footer { gap: calc(12 * var(--u)); margin-right: 0 } .stand footer button, .stand .step button { justify-content: center; min-height: calc(72 * var(--u)); padding: 0 calc(22 * var(--u)); background: #2a2140; text-shadow: none } .stand footer #equip:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
+  /* A press on a tile marks it, so what is left to press is this. */
+  .stand[data-view=many] footer:has(#many:not([hidden])) #equip:not([aria-disabled=true]) { background: #2a2140; color: var(--ink) } .stand[data-view=many] footer #many:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
+  body:not([data-device=pad]) .stand .step i { display: block; min-width: calc(30 * var(--u)) } .stand .step button { min-height: calc(56 * var(--u)) }
+}
+/* A phone on its side has little of everything, so what is to be read is larger there. */
+@media (max-height: 520px) and (orientation: landscape) { .stand { font-size: calc(40 * var(--u)) } }
+/* Upright: the hero above, and the bag below. */
+@media (max-aspect-ratio: 1) {
+  .stand { --u: min(100vw / 620, 100dvh / 1240); grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr) auto }
+  .stand::before { background: linear-gradient(0deg, rgb(var(--dark) / .97) calc(660 * var(--u)), rgb(var(--dark) / 0) calc(780 * var(--u))), linear-gradient(180deg, rgb(var(--dark) / .7), rgb(var(--dark) / 0) calc(110 * var(--u))) } .stand::after { display: none }
+  .stand .worn { padding: calc(74 * var(--u)) calc(22 * var(--u)) 0; gap: calc(10 * var(--u)) }
+  .stand header { left: calc(22 * var(--u)); right: calc(22 * var(--u)); top: calc(12 * var(--u) + env(safe-area-inset-top)); flex-direction: row-reverse; justify-content: space-between }
+  .stand main { grid-area: 2 / 1 / 3 / 4; width: calc(568 * var(--u)); min-height: calc(670 * var(--u)); margin: calc(14 * var(--u)) auto 0; padding: 0 0 calc(20 * var(--u)) }
+  .stand .bag { max-height: calc((var(--tile) + var(--gap)) * 3 + 4 * var(--u)) } .stand .about { margin-top: calc(18 * var(--u)) } .stand[data-view=open] h2 { font-size: calc(60 * var(--u)) }
+  .stand footer { justify-content: stretch; margin: auto 0 0; padding-top: calc(12 * var(--u)) } .stand footer button { flex: 1 0 auto } .stand .blank:nth-child(n + 19) { display: none }
+}
 
 /* The smith: what can be made better, the anvil, what it takes under it, and what comes of it. What is missing is the brightest thing here, and the button is not. */
 #crafting { --list: 264px; --side: 400px; grid-template: auto minmax(0, 1fr) auto auto / var(--list) minmax(0, 1fr) var(--side) }
@@ -245,10 +301,10 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 #crafting .tabs .tile[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -4px var(--gold) }
 #crafting .list { grid-area: 2 / 1 / 4 / 2; overflow-y: auto; padding: 10px 8px 10px calc(10px + env(safe-area-inset-left)); scroll-padding: 40px 0; background: var(--panel); scrollbar-color: var(--line) transparent }
 #crafting .list section { margin-bottom: 14px } #crafting .list h2 { font-size: 22px; padding-left: 8px; color: var(--dim) } #crafting .empty { padding: 10px; color: var(--dim) } #crafting .empty:empty { display: none }
-#crafting .list .tile, #inventory .worn .tile { grid-template-columns: var(--size) 1fr; justify-items: start; gap: 10px; width: 100%; padding-left: 8px; background: none; box-shadow: none; color: var(--dim); font-size: 24px }
+#crafting .list .tile { grid-template-columns: var(--size) 1fr; justify-items: start; gap: 10px; width: 100%; padding-left: 8px; background: none; box-shadow: none; color: var(--dim); font-size: 24px }
 #crafting .list .tile { --size: 48px; height: 60px; margin-bottom: 3px }
-#crafting .list .tile[aria-pressed=true], #inventory .worn .tile[aria-pressed=true] { color: var(--ink); background: #3c3059; box-shadow: inset 5px 0 var(--gold) }
-#crafting .list .icon, #inventory .worn .icon:not(.none) { background-color: #5d5278 }
+#crafting .list .tile[aria-pressed=true] { color: var(--ink); background: #3c3059; box-shadow: inset 5px 0 var(--gold) }
+#crafting .list .icon { background-color: #5d5278 }
 #crafting .list .pips { left: calc(18px + var(--size)); bottom: 7px } #crafting .list .tile:has(.pips) .name { margin-top: -12px } #crafting .list .mark-ready { top: auto; bottom: 8px; right: 10px }
 #crafting .hole { grid-area: 2 / 2; display: grid; place-items: center } #crafting .hole .icon { --size: 176px }
 #crafting .moulds { grid-area: 3 / 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 10px }
@@ -290,11 +346,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   .counter footer { gap: 6px; padding-top: 4px; padding-bottom: calc(5px + env(safe-area-inset-bottom)) } .counter footer button { font-size: 22px; padding: 2px 12px }
   .counter .side { padding-top: 6px; padding-bottom: 6px; font-size: 19px; line-height: 1.1 } .why { font-size: 23px }
   .card { --size: 40px; padding: 5px 8px; gap: 1px } .card h2 { font-size: 21px } .card .dim, .card small { font-size: 16px } .number { font-size: 28px } .number small { font-size: 17px }
-  .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 } .gives { --size: 28px } .gives p { font-size: 24px }
-  .picks { grid-template-columns: 1fr 1fr 1fr; gap: 4px } .picks button { padding: 3px 6px; font-size: 17px; line-height: 1 }
-  #inventory { --face: 40px; --worn: 116px; --hero: .7fr; --side: 300px } #inventory .worn { gap: 1px; padding-top: 3px; padding-bottom: 3px; grid-auto-rows: minmax(0, 1fr); align-content: stretch }
-  #inventory .worn .tile { --size: 28px; gap: 6px; padding-left: 4px; font-size: 19px } #inventory .worn .name { margin-top: -6px } #inventory .worn .pips { left: 38px; bottom: 3px } #inventory .worn .pips b { width: 5px; height: 5px } #inventory .worn .mark-new { left: 2px; top: 2px }
-  #inventory .places { padding: 4px 6px 2px } #inventory .places .tile { --size: 22px; height: 34px } #inventory .places > button { min-height: 34px } #inventory .grid { padding: 5px 8px; gap: 4px }
+  .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 }
   #crafting { --list: 176px; --side: 276px } #crafting h1 { display: none } #crafting .tabs .tile { height: 36px; padding: 0 10px; font-size: 21px } #crafting .hole .icon { --size: 100px } #crafting .list { padding-top: 4px } #crafting .list h2 { font-size: 17px } #crafting .list section { margin-bottom: 5px } #crafting .list .tile { --size: 32px; height: 42px; font-size: 20px } #crafting .list .pips { bottom: 4px }
   .which { font-size: 25px } .which small { font-size: 18px } #crafting .cards .number { font-size: 32px } #crafting .temper { font-size: 19px } .reached { font-size: 46px } #crafting .moulds { gap: 4px; padding: 4px }
   .mould { --size: 32px; min-height: 54px; padding: 4px 7px; gap: 0 6px; font-size: 18px } .mould > strong { font-size: 27px } .mould.short > strong { font-size: 30px } .mould small { font-size: 15px } .moulds:has(> :nth-child(3)) .mould { --size: 24px; gap: 0 5px; padding: 5px } .moulds:has(> :nth-child(3)) .mould > strong { font-size: 26px } .source { --size: 24px } #forge { font-size: 24px }
@@ -303,20 +355,13 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 @media (max-width: 760px) and (min-height: 521px) {
   #trade { grid-template: auto minmax(0, 36fr) minmax(0, 64fr) / minmax(0, 1fr) }
   .counter { --edge: 12px; --gap: 6px } .counter header { flex-wrap: wrap; gap: 2px 12px; padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px } .counter h1 { font-size: 26px }
-  #inventory header { flex-wrap: nowrap; gap: 8px } #inventory h1 { font-size: 22px; white-space: nowrap } #inventory header button { padding-inline: 12px }
   /* The pictures say which is which, and the words would push the button off the screen. */
   .purse { --size: 24px; gap: 9px } .purse span { font-size: 0 } .purse b { font-size: 22px } .got { position: absolute; top: 60px; left: 50%; z-index: 1; padding: 2px 12px; background: var(--night) }
   .counter .side { padding: 8px 12px; font-size: 20px; line-height: 1.1 } .why { font-size: 25px } #trade .side { grid-area: 3 / 1; padding-bottom: calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
   .card { --size: 44px; padding: 6px 10px; gap: 2px } .card h2 { font-size: 23px } .card .dim, .card small { font-size: 17px } .number { font-size: 30px }
-  .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 } .gives { --size: 30px } .gives p { font-size: 26px }
+  .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 }
   .counter footer { padding-left: 12px } .counter footer button { flex: 1 0 auto; font-size: 23px; padding: 4px 10px }
   .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px }
-  .picks { grid-template-columns: 1fr 1fr 1fr; gap: 5px } .picks button { padding: 4px 8px; font-size: 19px; line-height: 1 }
-  #inventory { --face: 44px; grid-template: auto 27vh auto minmax(0, 1fr) 31vh auto / 116px minmax(0, 1fr) }
-  #inventory .worn { grid-area: 2 / 1; padding: 3px; gap: 1px; grid-auto-rows: minmax(0, 1fr); align-content: stretch } #inventory .worn .tile { --size: 25px; gap: 6px; padding-left: 4px; font-size: 19px } #inventory .worn .name { margin-top: -5px } #inventory .worn .pips { left: 35px; bottom: 2px } #inventory .worn .pips b { width: 5px; height: 5px }
-  #inventory .hole { grid-area: 2 / 2 } #inventory .places { grid-area: 3 / 1 / 4 / 3; padding: 4px 6px } #inventory .places .tile { --size: 26px } #inventory .grid, #inventory .empty { grid-area: 4 / 1 / 5 / 3 } #inventory .side { grid-area: 5 / 1 / 6 / 3 }
-  #inventory .places > button { display: none }
-  #inventory[data-view=many] .grid { grid-area: 2 / 1 / 5 / 3 }
   #crafting { grid-template: auto 23vh auto minmax(0, 1fr) minmax(0, 1.25fr) auto / minmax(0, 1fr) } #crafting h1 { margin-right: auto } #crafting .tabs { order: 1; width: 100% } #crafting .tabs > button { display: none } #crafting .tabs div { flex: 1 } #crafting .tabs .tile { flex: 1; padding: 0 4px; height: 38px; font-size: 22px }
   #crafting .hole { grid-area: 2 / 1 } #crafting .moulds { grid-area: 3 / 1; gap: 5px; padding: 5px } #crafting .list { grid-area: 4 / 1; padding: 4px 8px } #crafting .side { grid-area: 5 / 1 } #crafting .hole .icon { --size: 110px }
   #crafting .list section { margin-bottom: 4px } #crafting .list h2 { font-size: 18px } #crafting .list .tile { --size: 34px; height: 44px; font-size: 21px } #crafting .list .pips { bottom: 4px } .which { font-size: 26px } .which small { font-size: 19px } #crafting .cards .number { font-size: 34px } #crafting .temper { font-size: 20px } .reached { font-size: 48px }

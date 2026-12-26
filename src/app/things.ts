@@ -24,7 +24,8 @@ export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p
   one.dataset.of = m
   return one
 })
-export const pips = (level: number) => el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b')))
+/** A mark for every temper it has, and with `of` a dark one for each it could still get. */
+export const pips = (level: number, of = level) => el('span', { className: 'pips' }, ...Array.from({ length: of }, (_, i) => el('b', { className: i < level ? '' : 'off' })))
 /** A name that says what it is, where there is no room for two. */
 export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))
 /** The other thing there is to say about it, in small beside that: what an armour's piece is called, or how a weapon fights. */

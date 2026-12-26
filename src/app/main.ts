@@ -606,7 +606,11 @@ function draw(dt: number) {
     portrait.facing = FACING + (turned ?? 0) * Math.PI * 2
     const alone = portrait.run(run, { x: top.x - 1, z: top.z + 3.8 }, arms, 0, seat())
     stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.look(top.setY(top.y + 0.45), hole, 1.75, 2.5) : portrait.view(hole, true) })
-  } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole, mode === 'inventory') }) }
+  } else if (hole && mode === 'inventory') {
+    const { place } = inventory
+    const alone = portrait.run(run, me(), arms, 0, seat())
+    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, view: portrait.show(place ?? 'whole', hole, place ? stage.spots(place) : [], dt) })
+  } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole) }) }
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const named = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, named, dive?.region)

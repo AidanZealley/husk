@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Vector3 } from 'three'
 import { render } from './render.ts'
 
 const { Portrait } = await render<typeof import('../src/app/portrait.ts')>('../app/portrait')
@@ -31,4 +32,21 @@ test('what was just made, and the same thing at another temper, is on at once', 
   assert.equal(p.fit(better, true, false, FRAME), better)
   p.leave()
   assert.equal(p.fit(null, true, false, FRAME), null)
+})
+
+test('nothing is put on while the camera is on its way, and it goes to wherever it is sent last', () => {
+  const p = onShow()
+  const hole = { x: 100, y: 0, width: 400, height: 800 } as DOMRect
+  Object.assign(globalThis, { innerWidth: 1440, innerHeight: 810 })
+  const [head, foot] = [new Vector3(0, 1.9, 0), new Vector3(0, 0.1, 0)]
+  const whole = p.show('whole', hole, [], FRAME)
+  const facing = p.facing
+  let view = whole
+  for (let i = 0; i < 20; i++) { view = p.show('helm', hole, [head], FRAME); assert.equal(p.fit(HOUND, false, false, FRAME), LEATHER) }
+  assert.ok(view.height < whole.height / 1.5, 'close to the head')
+  assert.notEqual(p.facing, facing)
+  // Half way there it is sent elsewhere.
+  for (let i = 0; i < 120; i++) { view = p.show('cloak', hole, [head, foot], FRAME); p.fit(HOUND, false, false, FRAME) }
+  assert.ok(Math.cos(p.facing - Math.PI / 4) < -0.99, 'the back is turned to the eye')
+  assert.equal(p.fit(HOUND, false, false, FRAME), HOUND)
 })

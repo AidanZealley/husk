@@ -13,8 +13,8 @@ import { readyFor } from './ready.ts'
 /** What a choice means for the player. Everything here is worked out by comparing the profile as it is with the one it would be, so what is said can never disagree with the rules. */
 
 export type Numbers = Pick<Tune, 'health' | 'enemyDamage' | 'damage' | 'boltDamage'>
-/** One thing that changes. `way` is null for what is only different. */
-export type Change = { text: string; way: 'better' | 'worse' | null }
+/** One thing that changes. `way` is null for what is only different. A set's `gift` that is won or lost says so. */
+export type Change = { text: string; way: 'better' | 'worse' | null; gift?: true }
 const percent = (k: number) => `${Math.max(1, Math.round(Math.abs(k) * 100))}%`
 /** So much more or less of something, which past twice as much is easier to grasp as times. */
 const asMuch = (by: number) => (by >= 1 ? `${Number((by + 1).toFixed(1))} times the` : `${percent(by)} ${by > 0 ? 'more' : 'less'}`)
@@ -75,11 +75,13 @@ export function changes(before: Profile, after: Profile, tune: Numbers): Change[
   }
   const [lost, won] = [giftOf(before), giftOf(after)]
   if (lost !== won) {
-    if (won) say(true, `You wear all of ${entry(won).name}. ${GIFTS[won].text}.`)
-    if (lost) say(false, `You no longer wear all of ${entry(lost).name}, and lose its gift: ${giftText(lost)}.`)
+    if (won) out.push({ text: `You wear all of ${entry(won).name}. ${GIFTS[won].text}.`, way: 'better', gift: true })
+    if (lost) out.push({ text: `You no longer wear all of ${entry(lost).name}, and lose its gift: ${giftText(lost)}.`, way: 'worse', gift: true })
   }
   return out
 }
+/** The one thing to say where there is room for no more. A gift goes before all else, because nothing else on the screen would tell of it. */
+export const gist = (all: readonly Change[]): Change | undefined => all.find((c) => c.gift) ?? all[0]
 /** A set's gift, to go on with in a sentence. */
 export const giftText = (set: KnightId) => `${GIFTS[set].text[0].toLowerCase()}${GIFTS[set].text.slice(1)}`
 /** The number on a thing's card: its armour, or what each of its blows or shots does, which for a chain of blows is their middle. */

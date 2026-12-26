@@ -1,64 +1,82 @@
-import { entry } from '../render/gear/catalogue'
 import { givesBack, say, sum } from '../profile/economy'
-import { GIFTS, heldFor, ideaOf, isArm, type Item, type Place, PLACE_NAMES, PLACES, piecesOf, placeOf, setOf } from '../profile/items'
-import { apply, carriedOf, kindsOf, type Profile, type ProfileEvent, strengthOf, type Thing, thingOf, unseen, wearsAll, wornIn } from '../profile/profile'
-import { against, broken, changes, giftText, type Numbers, numberOf, picked, type QuickPick, regrets } from '../profile/words'
+import { isArm, type Item, kindOf, type Place, PLACE_NAMES, PLACES, placeOf } from '../profile/items'
+import { apply, carriedOf, type Profile, type ProfileEvent, type Thing, thingOf, wornIn } from '../profile/profile'
+import { type Stack, stacksOf } from '../profile/stacks'
+import { against, broken, changes, gist, type Numbers, numberOf, picked, type QuickPick, regrets } from '../profile/words'
+import { LEVELS } from '../render/gear/look'
 import type { Way } from './menu'
 import type { Button } from './pad'
 import { $, el } from './page'
-import { aside, icon, plainly, purse } from './things'
+import { icon, pips, plainly, purse } from './things'
 import { type Cell, label, type Mark, Tiles } from './tiles'
 
-/** What is going on, as one value: looking at something, being asked about dismantling it, marking many things to dismantle, or being asked about all of those. */
-type View = { is: 'looking' } | { is: 'asking' } | { is: 'marking' | 'sure'; marks: ReadonlySet<number>; pick: QuickPick | null }
-const PICKS: Record<QuickPick, string> = { none: 'Nothing', weaker: 'Weaker than what I wear', copies: 'Weaker, or only as good' }
-const NEXT: Record<QuickPick, QuickPick> = { none: 'weaker', weaker: 'copies', copies: 'none' }
-/** A picture for each place, whatever is worn there. */
-const FACES: Record<Place, Item> = { helm: 'helm/leather', chest: 'chest/leather', gloves: 'gloves/leather', legs: 'legs/leather', boots: 'boots/leather', cloak: 'cloak/hound', weapon: 'weapon/worn', gun: 'gun/old' }
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/**
+ * Where the player is, as one value. The camera, what the bag shows and what is said beside it all follow from it. It is the `whole` hero with
+ * everything, one place of theirs `open` close up, or the bag alone for `marking` many things to dismantle, and being asked about those.
+ */
+type View =
+  | { is: 'whole' }
+  /** `from` is what it was opened on, and so where going back leads. `asking` is whether what is looked at should really be dismantled. */
+  | { is: 'open'; place: Place; from: 'worn' | 'bag'; asking?: true }
+  | ({ is: 'marking' } | { is: 'sure' }) & { marks: ReadonlySet<number>; pick: QuickPick | null }
 /** Something carried is meant by its number, and what is worn by its place, bare or not. */
 type At = Place | number
 
+/** What is worn, on either side of the hero. A place that is still to come only needs a line here. */
+const COLUMNS: readonly (readonly Place[])[] = [['helm', 'chest', 'gloves', 'legs', 'boots'], ['cloak', 'weapon', 'gun']]
+/** How many tiles stand beside each other in the bag, and how many rows it has at least, so that it reads as a bag. */
+const [ACROSS, ROWS] = [6, 4]
+const NEXT: Record<QuickPick, QuickPick> = { none: 'weaker', weaker: 'copies', copies: 'none' }
+/** What the next quick pick would do. */
+const PICKS: Record<QuickPick, string> = { weaker: 'Mark all weaker', copies: 'Mark copies too', none: 'Mark none' }
+/** A picture for each place, whatever is worn there. */
+const FACES: Record<Place, Item> = { helm: 'helm/leather', chest: 'chest/leather', gloves: 'gloves/leather', legs: 'legs/leather', boots: 'boots/leather', cloak: 'cloak/hound', weapon: 'weapon/worn', gun: 'gun/old' }
+const MANY: Record<Place, string> = { helm: 'Helms', chest: 'Chests', gloves: 'Gloves', legs: 'Legs', boots: 'Boots', cloak: 'Cloaks', weapon: 'Swords', gun: 'Guns' }
+const p = (className: string, ...of: (Node | string)[]) => el('p', { className }, ...of)
+const named = (text: string) => el('h2', { textContent: text })
+/** As in "3 armour" or "12 damage a blow". */
+const worth = (n: number, unit: string) => (unit === 'armour' ? `${n} armour` : `${n} damage ${unit}`)
+
 /**
- * The inventory: what is worn, and everything carried, which can be put on or dismantled. It opens anywhere. It holds only what is being looked at
- * and marked. What there is lives in the profile, which is asked for every frame, because with a friend it can change meanwhile.
+ * The inventory: what is worn, and everything carried, which can be put on or dismantled. It opens anywhere. It holds only where the player is in it
+ * and what is looked at. What there is lives in the profile, which is asked for every frame, because with a friend it can change meanwhile.
  */
 export class Inventory {
   private profile!: Profile
-  private view: View = { is: 'looking' }
+  private view: View = { is: 'whole' }
   private at: At = 'helm'
-  /** The one place whose things are shown, if not all of them. */
-  private only: Place | null = null
-  private worn = new Tiles<Place>($('#inventory .worn'), (place) => this.tap(place), true)
-  private grid = new Tiles<number>($('#inventory .grid'), (id) => this.tap(id))
-  private places = new Tiles<Place | 'all'>($('#inventory .places div'), (place) => this.filter(place === 'all' ? null : place))
+  /** The last answer of `stacks`, which is asked for several times on every move. */
+  private sorted: { profile: Profile; place: Place | null; stacks: Stack[] } | null = null
+  private worn = COLUMNS.map((_, i) => new Tiles<Place>($(`#inventory .worn:nth-of-type(${i + 1})`), (place) => this.tap(place)))
+  private bag = new Tiles<number>($('#inventory .bag'), (id) => this.tap(id), false, ACROSS)
 
   /** `say` is told of moving about. What a press does is heard from what it asks of the profile. */
   constructor(private send: (e: ProfileEvent) => Profile, private numbers: () => Numbers, private say: (what: { type: 'look' | 'turn' }) => void) {
-    for (const [id, button] of [['#equip', 'a'], ['#dismantle', 'x'], ['#many', 'y']] as const) $(id).onclick = () => { this.press(button); this.focus() }
-    for (const [id, button] of [['#inventory .places .before', 'lb'], ['#inventory .places .after', 'rb']] as const) $(id).onclick = () => this.press(button)
+    for (const [id, button] of [['#equip', 'a'], ['#dismantle', 'x'], ['#many', 'y'], ['#inventory .before', 'lb'], ['#inventory .after', 'rb']] as const) $(id).onclick = () => { this.press(button); this.focus() }
   }
 
+  /** The place the camera is to be close to, or null for the whole hero. */
+  get place() { return this.view.is === 'open' ? this.view.place : null }
   /** What the hero tries on. */
-  get trying(): Thing | null { return this.view.is === 'looking' || this.view.is === 'asking' ? this.looked : null }
+  get trying(): Thing | null { return this.many ? null : this.looked }
+  private get many() { return this.view.is === 'marking' || this.view.is === 'sure' ? this.view : null }
   private get looked() { return typeof this.at === 'number' ? thingOf(this.profile, this.at) ?? null : wornIn(this.profile, this.at) }
-  /** What the grid shows, from the helm to the gun and the strongest first. While marking it is everything, so that nothing marked is out of sight. */
-  private get shown() {
-    const marking = this.view.is === 'marking' || this.view.is === 'sure'
-    return carriedOf(this.profile).filter((t) => marking || !this.only || placeOf(t.kind) === this.only)
-      .sort((a, b) => PLACES.indexOf(placeOf(a.kind)) - PLACES.indexOf(placeOf(b.kind)) || strengthOf(b) - strengthOf(a) || a.id - b.id)
+  /** What the bag shows: what goes in the open place, or everything. */
+  private get stacks() {
+    const { profile, place, sorted } = this
+    if (sorted?.profile !== profile || sorted.place !== place) this.sorted = { profile, place, stacks: stacksOf(profile, place) }
+    return this.sorted!.stacks
   }
+  /** The columns that can be gone to. Of an open place there is only what is worn there. */
+  private get columns(): typeof COLUMNS { return this.many ? [] : this.place ? [[this.place]] : COLUMNS }
 
-  /** Opens on something new, or else on what would be an improvement, or on whatever there is. */
+  /** Opens on something new, or else on what is worn. */
   open(profile: Profile) {
     this.profile = profile
-    this.view = { is: 'looking' }
-    this.only = null
-    const { shown } = this
-    const on = PLACES.find((place) => wornIn(profile, place)?.fresh)
-    this.at = shown.find((t) => t.fresh)?.id ?? on ?? shown.find((t) => against(profile, t) === 1)?.id ?? shown[0]?.id ?? 'helm'
+    this.view = { is: 'whole' }
+    this.at = this.stacks.find((s) => s.fresh)?.thing.id ?? PLACES.find((place) => wornIn(profile, place)?.fresh) ?? 'helm'
     this.paint()
-    $('#inventory .grid').scrollTop = 0
+    $('#inventory .bag').scrollTop = 0
     this.focus()
   }
   /** What was looked at last has been seen as well. */
@@ -66,8 +84,14 @@ export class Inventory {
   /** Goes back one step. False when there is none, and the whole screen is to be closed. */
   back() {
     const { view } = this
-    if (view.is === 'looking') return false
-    this.turn(view.is === 'sure' ? { ...view, is: 'marking' } : { is: 'looking' })
+    if (view.is === 'whole') return false
+    if (view.is === 'sure') this.turn({ ...view, is: 'marking' })
+    else if (view.is === 'marking') this.turn({ is: 'whole' })
+    else if (view.asking) this.turn({ ...view, asking: undefined })
+    else {
+      if (view.from === 'worn' && this.at !== view.place) { this.see(); this.at = view.place }
+      this.turn({ is: 'whole' })
+    }
     return true
   }
   /** Call every frame. Nothing is done unless something changed. */
@@ -81,48 +105,51 @@ export class Inventory {
 
   // ---------------------------------------------------------------- moving about
 
-  /** By counting: up and down a row, left and right one thing. Left of the grid is what is worn, and right of that the grid again. */
+  /** By counting: up and down a column or a row, left and right one thing. The columns of what is worn come first, and right of the last is the bag. */
   go(way: Way) {
-    const { view, at, shown } = this
-    if (view.is === 'asking' || view.is === 'sure') return
+    const { view, at, stacks, columns } = this
+    if (view.is === 'sure' || (view.is === 'open' && view.asking)) return
+    const on = (row: number, i: number) => { const column = columns[i]; if (column) this.look(column[Math.min(row, column.length - 1)]) }
     if (typeof at !== 'number') {
-      if (way === 'right') return void (shown.length && this.look((shown.find((t) => placeOf(t.kind) === at) ?? shown[0]).id))
-      if (way === 'left') return
-      return this.look(PLACES[(PLACES.indexOf(at) + (way === 'down' ? 1 : -1) + PLACES.length) % PLACES.length])
+      const i = columns.findIndex((c) => c.includes(at)), row = columns[i].indexOf(at)
+      if (way === 'up' || way === 'down') { const to = columns[i][row + (way === 'down' ? 1 : -1)]; return void (to && this.look(to)) }
+      if (way === 'left' || columns[i + 1]) return on(row, i + (way === 'left' ? -1 : 1))
+      const first = Math.min(row, Math.ceil(stacks.length / ACROSS) - 1) * ACROSS
+      return void (stacks[first] && this.look(stacks[first].thing.id))
     }
-    const n = shown.findIndex((t) => t.id === at)
-    const { across } = this.grid
-    if (way === 'left' && n % across === 0) return void (view.is === 'looking' && this.look(placeOf(shown[n].kind)))
-    if (way === 'right' && n % across === across - 1) return
-    const last = shown.length - 1
-    let to = n + { left: -1, right: 1, up: -across, down: across }[way]
+    const n = stacks.findIndex((s) => s.ids.includes(at))
+    if (way === 'left' && n % ACROSS === 0) return on(Math.floor(n / ACROSS), columns.length - 1)
+    if (way === 'right' && n % ACROSS === ACROSS - 1) return
+    const last = stacks.length - 1
+    let to = n + { left: -1, right: 1, up: -ACROSS, down: ACROSS }[way]
     // The last row may be short, and still has to be reached from every column.
-    if (way === 'down' && to > last && Math.floor(n / across) < Math.floor(last / across)) to = last
-    if (shown[to]) this.look(shown[to].id)
+    if (way === 'down' && to > last && Math.floor(n / ACROSS) < Math.floor(last / ACROSS)) to = last
+    if (stacks[to]) this.look(stacks[to].thing.id)
   }
   press(button: Button) {
     const { view } = this
-    if (view.is === 'asking' || view.is === 'sure') { if (button === 'a') this.dismantle(); if (button === 'x') this.back(); return }
-    if (view.is === 'marking') {
+    if (view.is === 'sure') { if (button === 'a') this.dismantle([...view.marks]) }
+    else if (view.is === 'marking') {
       if (button === 'a') this.mark()
       if (button === 'x') this.pick(NEXT[view.pick ?? 'copies'])
       if (button === 'y' && view.marks.size) this.turn({ ...view, is: 'sure' })
-      return
-    }
-    if (button === 'a') this.wear()
-    if (button === 'x' && typeof this.at === 'number') { if (regrets(this.profile, this.looked!).length) this.turn({ is: 'asking' }); else this.dismantle() }
-    if (button === 'y' && carriedOf(this.profile).length) this.start()
-    if (button === 'lb' || button === 'rb') {
-      const all = [null, ...PLACES]
-      this.filter(all[(all.indexOf(this.only) + (button === 'rb' ? 1 : -1) + all.length) % all.length])
+    } else if (view.is === 'whole') {
+      if (button === 'a') { if (typeof this.at === 'number') this.turn({ is: 'open', place: placeOf(this.looked!.kind), from: 'bag' }); else this.enter(this.at) }
+      if (button === 'y' && carriedOf(this.profile).length) this.start()
+    } else if (view.asking) { if (button === 'a') this.dismantle([this.one!]) }
+    else {
+      if (button === 'a') this.wear()
+      if (button === 'x' && this.one !== null) { if (regrets(this.profile, this.looked!).length) this.turn({ ...view, asking: true }); else this.dismantle([this.one]) }
+      if (button === 'lb' || button === 'rb') this.enter(PLACES[(PLACES.indexOf(view.place) + (button === 'rb' ? 1 : -1) + PLACES.length) % PLACES.length])
     }
   }
-  /** A finger looks first, and a second press does what the first button says. */
+  /** A press on the whole hero or their bag goes close to it. There a finger looks first, and a second press does what the first button says. */
   private tap(at: At) {
-    if (this.view.is === 'asking' || this.view.is === 'sure') return
-    const again = at === this.at
+    const { view } = this
+    if (view.is === 'sure' || (view.is === 'open' && view.asking)) return
+    const again = at === this.at || (typeof at === 'number' && this.stack?.ids.includes(at))
     if (!again) this.look(at)
-    if (again || this.view.is === 'marking') this.press('a')
+    if (again || view.is !== 'open') this.press('a')
   }
   private look(at: At) {
     if (at === this.at) return
@@ -132,13 +159,12 @@ export class Inventory {
     this.paint()
     this.focus()
   }
-  private filter(only: Place | null) {
-    this.say({ type: 'turn' })
-    this.only = only
-    const { shown } = this
-    if (!only || !shown.some((t) => t.id === this.at)) { this.see(); if (typeof this.at !== 'number' || only) this.at = shown[0]?.id ?? only ?? 'helm' }
-    this.paint()
-    this.focus()
+  /** Goes close to a place, and to the best there is to put there. */
+  private enter(place: Place) {
+    this.see()
+    const from = this.view.is === 'open' ? this.view.from : 'worn'
+    this.at = stacksOf(this.profile, place)[0]?.thing.id ?? place
+    this.turn({ is: 'open', place, from })
   }
   private turn(view: View) {
     this.say({ type: 'turn' })
@@ -147,60 +173,63 @@ export class Inventory {
     this.focus()
   }
   private focus() {
-    if (this.view.is === 'asking' || this.view.is === 'sure') $('#equip').focus()
-    else if (typeof this.at === 'number') this.grid.focus(this.at)
-    else this.worn.focus(this.at)
+    const { at, view, stack } = this
+    if (view.is === 'sure' || (view.is === 'open' && view.asking)) $('#equip').focus()
+    else if (typeof at === 'number') this.bag.focus(stack!.thing.id)
+    else this.worn.some((column) => column.focus(at))
   }
 
   // ---------------------------------------------------------------- doing
 
-  private see() { const t = this.looked; if (t?.fresh) this.profile = this.send({ type: 'seen', id: t.id }) }
-  /** Puts on what is looked at, takes off what is worn, or shows what else there is for a hand or a bare place. What came off is looked at next, so the same button swaps back. */
+  /** Those that what is looked at is one of. */
+  private get stack(): Stack | undefined { const { at } = this; return typeof at === 'number' ? this.stacks.find((s) => s.ids.includes(at)) : undefined }
+  /** The one of them that goes first when it is dismantled, or null for what is worn. */
+  private get one() { return this.stack?.ids.at(-1) ?? null }
+  private see() {
+    const fresh = this.stack ? this.stack.ids : this.looked ? [this.looked.id] : []
+    for (const id of fresh) if (thingOf(this.profile, id)?.fresh) this.profile = this.send({ type: 'seen', id })
+  }
+  /** Puts on what is looked at, or takes off what is worn. The look stays with the thing, so the same button takes it back. */
   private wear() {
     const { at } = this
+    this.see()
     if (typeof at === 'number') {
-      this.see()
       const place = placeOf(this.looked!.kind)
-      const off = wornIn(this.profile, place)
-      const near = this.neighbour([at])
       this.profile = this.send({ type: 'equip', id: at })
-      this.at = off && thingOf(this.profile, off.id) ? off.id : near ?? place
+      this.at = place
     } else {
       const thing = wornIn(this.profile, at)
-      if (thing && !isArm(thing.kind)) this.profile = this.send({ type: 'takeOff', place: at as never })
-      else if (carriedOf(this.profile).some((t) => placeOf(t.kind) === at)) return this.filter(at)
+      if (!thing || isArm(thing.kind)) return
+      this.profile = this.send({ type: 'takeOff', place: at as never })
+      this.at = thing.id
     }
     this.paint()
     this.focus()
   }
-  private dismantle() {
-    const { view } = this
-    const ids = view.is === 'sure' ? [...view.marks] : [this.at as number]
+  private dismantle(ids: readonly number[]) {
+    const { stacks, view, at } = this
     const got = say(sum(carriedOf(this.profile).filter((t) => ids.includes(t.id)).map(givesBack)))
-    const next = this.neighbour(ids)
     const before = this.profile
     this.profile = this.send({ type: 'dismantle', ids })
     if (this.profile !== before) this.cheer(`+${got}`)
-    if (typeof this.at === 'number' && !thingOf(this.profile, this.at)) this.at = next ?? this.only ?? 'helm'
-    this.turn({ is: 'looking' })
-  }
-  /** What is next to look at once some of the things in the grid are gone. */
-  private neighbour(gone: readonly number[]) {
-    const { shown } = this
-    const n = shown.findIndex((t) => t.id === this.at)
-    const left = (t: Thing) => !gone.includes(t.id)
-    return (shown.slice(Math.max(0, n)).find(left) ?? shown.slice(0, Math.max(0, n)).findLast(left))?.id
+    // What is next to look at: another one like it, or whatever is nearest of what is left.
+    const n = stacks.findIndex((s) => s.ids.includes(at as number))
+    const left = (s: Stack) => s.ids.find((id) => thingOf(this.profile, id))
+    this.at = [...stacks.slice(n), ...stacks.slice(0, n).reverse()].map(left).find((id) => id !== undefined) ?? this.place ?? 'helm'
+    this.turn(view.is === 'open' ? { ...view, asking: undefined } : { is: 'whole' })
   }
   private start() {
     this.see()
-    this.view = { is: 'marking', marks: new Set(), pick: 'none' }
-    if (typeof this.at !== 'number') this.at = this.shown[0].id
-    this.turn(this.view)
+    if (typeof this.at !== 'number') this.at = this.stacks[0].thing.id
+    this.turn({ is: 'marking', marks: new Set(), pick: 'none' })
   }
+  /** Marks all that are alike, or none of them if all are. */
   private mark() {
-    if (this.view.is !== 'marking') return
-    const marks = new Set(this.view.marks)
-    if (!marks.delete(this.at as number)) marks.add(this.at as number)
+    const { view, stack } = this
+    if (view.is !== 'marking' || !stack) return
+    const marks = new Set(view.marks)
+    const all = stack.ids.every((id) => marks.has(id))
+    for (const id of stack.ids) if (all) marks.delete(id); else marks.add(id)
     this.turn({ is: 'marking', marks, pick: null })
   }
   private pick(pick: QuickPick) { this.turn({ is: 'marking', marks: new Set(picked(this.profile, pick)), pick }) }
@@ -214,120 +243,110 @@ export class Inventory {
   // ---------------------------------------------------------------- what it says
 
   private paint() {
-    const p = this.profile
-    const { view, shown } = this
-    const marking = view.is === 'marking' || view.is === 'sure' ? view : null
-    $('#inventory').dataset.view = marking ? 'many' : view.is
-    $('#inventory h1').textContent = marking ? 'Dismantle many' : 'Inventory'
-    $('#inventory .purse').replaceChildren(...purse(p))
-    const carried = carriedOf(p)
-    if (!marking) this.worn.fill(PLACES.map((place): Cell<Place> => {
-      const thing = wornIn(p, place)
-      const better = carried.some((t) => placeOf(t.kind) === place && against(p, t) === 1)
-      return { key: place, name: PLACE_NAMES[place], face: thing?.kind ?? null, temper: thing?.temper, marks: [...(thing?.fresh ? ['new' as const] : []), ...(better ? ['stronger' as const] : [])] }
-    }), typeof this.at === 'number' ? null : this.at)
-    this.places.fill([{ key: 'all', name: 'Everything', face: null }, ...PLACES.map((place) => ({ key: place, name: PLACE_NAMES[place], face: FACES[place] }))], this.only ?? 'all')
-    this.grid.fill(shown.map((t): Cell<number> => {
-      const marks: Mark[] = marking ? (marking.marks.has(t.id) ? ['marked', ...(t.temper > 1 ? ['precious' as const] : [])] : []) : [...(t.fresh ? ['new' as const] : []), ...(against(p, t) === 1 ? ['stronger' as const] : [])]
-      return { key: t.id, face: t.kind, name: `${plainly(t.kind)}, ${aside(t.kind)}`, temper: t.temper, marks }
-    }), typeof this.at === 'number' ? this.at : null)
-    $('#inventory .empty').textContent = shown.length ? '' : this.only ? `You carry nothing for this place.` : 'You carry nothing. What you find on a dive comes here.'
-    $('#inventory .side').replaceChildren(...(marking ? this.many(marking) : view.is === 'asking' ? this.ask() : this.about()))
+    const { profile, view, many, place, stacks, stack, at } = this
+    $('#inventory').dataset.view = many ? 'many' : view.is
+    $('#inventory .purse').replaceChildren(...purse(profile))
+    COLUMNS.forEach((column, i) => this.worn[i].fill(column.map((here): Cell<Place> => {
+      const thing = wornIn(profile, here)
+      return {
+        key: here, name: thing ? `${PLACE_NAMES[here]}: ${plainly(thing.kind)}` : `${PLACE_NAMES[here]}: nothing`, face: thing?.kind ?? FACES[here], temper: thing?.temper,
+        marks: [...(thing?.fresh ? ['new' as const] : []), ...(this.better(here) ? ['stronger' as const] : [])],
+        look: many || (place && place !== here) ? 'away' : thing ? undefined : 'faint',
+      }
+    }), typeof at === 'number' ? null : at))
+    this.bag.fill(stacks.map(({ thing, ids, fresh, by }): Cell<number> => {
+      const marked = many ? ids.filter((id) => many.marks.has(id)).length : 0
+      const marks: Mark[] = many ? (marked ? ['marked', ...(thing.temper > 1 ? ['precious' as const] : [])] : []) : [...(fresh ? ['new' as const] : []), ...(by === 1 ? ['stronger' as const] : [])]
+      return { key: thing.id, face: thing.kind, name: plainly(thing.kind), temper: thing.temper, marks, count: ids.length < 2 ? undefined : marked && marked < ids.length ? `${marked}/${ids.length}` : `×${ids.length}` }
+    }), stack?.thing.id ?? null, place ? 1 : ROWS)
+    $('#inventory h1').textContent = many ? 'Dismantle' : place ? MANY[place] : 'Bag'
+    const n = stacks.reduce((all, { ids }) => all + ids.length, 0)
+    $('#inventory .heading small').textContent = many ? '' : place ? `${n || 'None'} in your bag` : String(n)
+    $('#inventory .about').replaceChildren(...(many ? this.total(many) : view.is === 'open' ? (view.asking ? this.ask() : this.compare(view.place)) : this.tell()))
     this.buttons()
   }
   private buttons() {
-    const { view, looked, at } = this
-    const p = this.profile
+    const { view, looked, at, stack } = this
     const [a, x, y] = [$('#equip'), $('#dismantle'), $('#many')]
-    if (view.is === 'asking' || view.is === 'sure') { label(a, view.is === 'asking' ? 'Dismantle it' : `Dismantle ${view.marks.size}`); label(x, view.is === 'asking' ? 'Keep it' : 'Keep them'); label(y, null) }
-    else if (view.is === 'marking') { label(a, view.marks.has(at as number) ? 'Unmark' : 'Mark'); label(x, 'Next quick pick'); label(y, `Dismantle ${view.marks.size || ''}`.trim(), view.marks.size > 0) }
+    label(x, null)
+    label(y, null)
+    if (view.is === 'sure') label(a, `Dismantle ${view.marks.size}`)
+    else if (view.is === 'marking') {
+      label(a, stack?.ids.every((id) => view.marks.has(id)) ? 'Unmark' : 'Mark')
+      label(x, PICKS[NEXT[view.pick ?? 'copies']])
+      label(y, `Dismantle ${view.marks.size || ''}`.trim(), view.marks.size > 0)
+    } else if (view.is === 'whole') {
+      label(a, typeof at === 'number' ? 'Compare' : 'Change')
+      if (this.stacks.length) label(y, 'Dismantle')
+    } else if (view.asking) label(a, 'Dismantle it')
     else {
-      const more = typeof at !== 'number' && carriedOf(p).some((t) => placeOf(t.kind) === at)
-      if (typeof at === 'number') label(a, isArm(looked!.kind) ? 'Take in hand' : 'Wear it')
-      else if (looked && !isArm(looked.kind)) label(a, 'Take it off')
-      else label(a, more ? (looked ? 'Swap it' : 'Choose one') : looked ? 'You have no other' : 'Nothing to wear here', more)
-      label(x, 'Dismantle', typeof at === 'number')
-      label(y, 'Dismantle many', carriedOf(p).length > 0)
+      if (typeof at === 'number') label(a, isArm(looked!.kind) ? 'Take' : 'Wear')
+      else label(a, looked && !isArm(looked.kind) ? 'Take off' : null)
+      if (typeof at === 'number') label(x, 'Dismantle')
     }
-    const main = view.is === 'marking' ? y : a
-    for (const b of [a, x, y]) b.classList.toggle('main', b === main)
-    $('#inventory .leave span').textContent = view.is === 'looking' ? 'Done' : 'Back'
+    $('#inventory .leave span').textContent = view.is === 'whole' ? 'Close' : view.is === 'sure' ? 'Keep them' : view.is === 'open' && view.asking ? 'Keep it' : 'Back'
   }
 
-  /** What is looked at beside what is worn there, and what the difference means. */
-  private about(): Node[] {
-    const p = this.profile
-    const { at, looked } = this
+  private number(thing: Thing) { return numberOf(thing, this.profile, this.numbers()) }
+  /** By how much something is better than what is worn there, or null if they can't be told apart by that or nothing is. */
+  private by(thing: Thing) {
+    const worn = wornIn(this.profile, placeOf(thing.kind))
+    return worn && against(this.profile, thing) !== null ? Number((this.number(thing).n - this.number(worn).n).toFixed(1)) : null
+  }
+  /** Whether something stronger is carried than what is worn in a place. */
+  private better(place: Place) { return this.stacks.some((s) => s.by === 1 && placeOf(s.thing.kind) === place) }
+  private head(thing: Thing) { return [named(plainly(thing.kind)), pips(thing.temper, LEVELS.length)] }
+
+  /** The whole hero: what is looked at, in one line. */
+  private tell(): Node[] {
+    const { profile, at, looked } = this
     const place = typeof at === 'number' ? placeOf(looked!.kind) : at
-    const worn = wornIn(p, place)
-    if (typeof at !== 'number') {
-      const off = worn && !isArm(worn.kind) ? changes(p, apply(p, { type: 'takeOff', place: at as never }), this.numbers()) : []
-      return [
-        el('div', { className: 'cards one' }, worn ? this.card(worn, 'You wear', null, true) : this.bare(place, true)),
-        ...(off.length ? [el('p', { className: 'dim', textContent: 'Without it:' }), ...off.map(({ text, way }) => el('p', { className: way ?? '', textContent: text }))] : []),
-        ...(worn ? this.more(worn.kind) : [el('p', { className: 'dim', textContent: place === 'cloak' ? 'A cloak protects as much as any other piece.' : 'Anything you put here makes blows hurt less.' })]),
-      ]
-    }
-    const says = changes(p, apply(p, { type: 'equip', id: at }), this.numbers())
-    const [first, ...rest] = says
+    const [verb, held] = [isArm(place) ? 'hold' : 'wear', wornIn(profile, place)]
+    if (!looked) return [named(PLACE_NAMES[place]), p('why', `You wear nothing here.${this.better(place) ? ' You carry something for it.' : ''}`)]
+    const { n, unit } = this.number(looked)
+    const is = worth(n, unit)
+    if (typeof at !== 'number') return [...this.head(looked), p('why', `${is}.${this.better(place) ? ' You carry something better.' : ''}`)]
+    const by = this.by(looked)
+    return [...this.head(looked), p('why', !held ? `${is}. You ${verb} nothing there.` : by === null ? `${is}. It fights in another way than yours.` : by ? `${is}, ${Math.abs(by)} ${by > 0 ? 'more' : 'less'} than you ${verb}.` : `${is}, as good as what you ${verb}.`)]
+  }
+  /** An open place: one number against another, and what that means in a fight. */
+  private compare(place: Place): Node[] {
+    const { profile, at, looked } = this
+    const worn = wornIn(profile, place)
+    const yours = isArm(place) ? 'You hold' : 'You wear'
+    const side = (thing: Thing | null, says: string, way = '') => el('div', { className: way }, thing ? icon(thing.kind) : el('i', { className: 'icon none' }), el('b', { textContent: String(thing ? this.number(thing).n : 0) }), el('small', { textContent: says }))
+    if (typeof at !== 'number') return !worn ? [named(PLACE_NAMES[place]), p('why', 'You wear nothing here.')] : [
+      ...this.head(worn), el('div', { className: 'versus' }, side(worn, this.number(worn).unit)),
+      p('why', !this.stacks.length ? 'You have no other.' : this.better(place) ? 'You carry something better.' : this.stacks.some((s) => s.by === null) ? 'You carry others that fight in another way.' : 'The best you have.'),
+    ]
+    const thing = looked!
+    const by = worn ? this.by(thing) : this.number(thing).n
+    const { unit } = this.number(thing)
+    const way = by ? (by > 0 ? 'better' : 'worse') : ''
+    const all = changes(profile, apply(profile, { type: 'equip', id: at }), this.numbers())
+    // How it fights is said already, so what is left is whether that does more.
+    const means = by === null ? all.find((c) => c.way)?.text ?? 'With another reach and speed.' : gist(all)?.text
     return [
-      el('div', { className: 'cards' }, this.card(looked!, 'Looking at', worn, true), worn ? this.card(worn, 'You wear', null, false) : this.bare(place, false)),
-      el('p', { className: `why ${first?.way ?? ''}`, textContent: first?.text ?? 'Exactly as good as what you wear.' }),
-      ...rest.map(({ text, way }) => el('p', { className: way ?? '', textContent: text })),
-      ...this.more(looked!.kind),
-      el('p', { className: 'dim last', textContent: `Dismantled it gives ${say(givesBack(looked!))}.` }),
+      ...this.head(thing),
+      el('div', { className: 'versus' }, side(worn, yours), el('i', { textContent: '›' }), side(thing, unit, way)),
+      p(`by ${way}`, by === null ? `Fights as a ${kindOf(thing.kind).toLowerCase()}` : by ? `${by > 0 ? '▲' : '▼'} ${Math.abs(by)} ${by > 0 ? 'more' : 'less'} ${unit === 'armour' ? unit : `damage ${unit}`}` : 'Just as good'),
+      ...(means ? [p('why', means)] : []),
     ]
   }
-  private card(thing: Thing, over: string, beside: Thing | null, on: boolean) {
-    const [{ n, unit }, other] = [thing, beside ?? thing].map((t) => numberOf(t, this.profile, this.numbers()))
-    const by = beside && against(this.profile, thing)
-    const than = beside && by !== null ? Number((n - other.n).toFixed(1)) : null
-    return el('div', { className: `card ${on ? 'on' : ''}` }, el('small', { textContent: over }), icon(thing.kind), el('h2', { textContent: plainly(thing.kind) }),
-      el('p', { className: 'dim', textContent: `${aside(thing.kind)}, temper ${thing.temper}` }),
-      el('p', { className: 'number' }, String(n), el('small', { textContent: unit })),
-      ...(!beside ? [] : [el('p', { className: than ? (than > 0 ? 'better' : 'worse') : 'dim', textContent: than === null ? 'Another way to fight' : than ? `${than > 0 ? '▲' : '▼'} ${Math.abs(than)} ${than > 0 ? 'better' : 'worse'}` : 'Just as good' })]))
-  }
-  private bare(place: Place, on: boolean) {
-    return el('div', { className: `card ${on ? 'on' : ''}` }, el('small', { textContent: 'You wear' }), el('i', { className: 'icon none' }), el('h2', { textContent: 'Nothing' }), el('p', { className: 'dim', textContent: PLACE_NAMES[place] }))
-  }
-  /** What there is to know besides what a swap changes: how it fights, or how its set comes along. */
-  private more(kind: Item): Node[] {
-    const p = this.profile
-    if (isArm(kind)) {
-      const held = heldFor(kind)
-      return [...(ideaOf(kind) ? [el('p', { className: 'dim', textContent: ideaOf(kind) })] : []), ...(held ? [el('p', {}, el('strong', { textContent: held.name }), ` Hold to gather, let go. ${held.does}`)] : [])]
-    }
-    const set = setOf(kind)
-    const pieces = piecesOf(set), kinds = kindsOf(p)
-    const have = pieces.filter((k) => kinds[k]).length
-    const { gives } = GIFTS[set]
-    return [el('p', {}, el('strong', { textContent: `${entry(set).name}, ${have} of ${pieces.length} found.` }), !gives ? '' : wearsAll(p, set) ? ` You wear it all: ${giftText(set)}.` : ` Wear it all, and ${giftText(set)}.`)]
-  }
-
   private ask(): Node[] {
     const thing = this.looked!
-    return [el('div', { className: 'cards one' }, this.card(thing, 'Dismantle this?', null, true)),
-      ...regrets(this.profile, thing).map((text) => el('p', { className: 'heed', textContent: text })),
-      el('p', { className: 'why', textContent: `It gives ${say(givesBack(thing))}.` })]
+    return [...this.head(thing), p('by', 'Dismantle this?'), ...regrets(this.profile, thing).map((text) => p('why heed', text)), p('why', `It gives ${say(givesBack(thing))}.`)]
   }
-  private many({ is, marks, pick }: Extract<View, { is: 'marking' | 'sure' }>): Node[] {
-    const p = this.profile
-    const things = carriedOf(p).filter((t) => marks.has(t.id))
+  private total({ is, marks }: NonNullable<Inventory['many']>): Node[] {
+    const things = carriedOf(this.profile).filter((t) => marks.has(t.id))
+    const n = things.length
     const total = sum(things.map(givesBack))
     const fine = things.filter((t) => t.temper > 1).length
-    const n = things.length
     return [
-      el('h2', { textContent: is === 'sure' ? `Dismantle ${count(n, 'thing')}?` : `${count(n, 'thing')} marked` }),
-      el('p', { className: 'dim', textContent: is === 'sure' ? 'They are gone for good.' : 'What you wear is not here, so it stays.' }),
-      ...(n ? [el('div', { className: 'card gives' }, el('small', { textContent: n === 1 ? 'It gives' : 'They give' }), ...(Object.keys(total) as (keyof typeof total)[]).map((m) => el('p', {}, icon(m), `+${say({ [m]: total[m] })}`)))] : []),
-      ...(fine ? [el('p', { className: 'heed fine', textContent: n === 1 ? 'It is tempered.' : `${fine === 1 ? 'One of them is' : `${fine} of them are`} tempered.` })] : []),
-      ...broken(p, [...marks]).map((text) => el('p', { className: 'heed', textContent: text })),
-      ...(is === 'sure' ? [] : [el('p', { className: 'dim last', textContent: 'Quick picks' }), el('div', { className: 'picks' }, ...(Object.keys(PICKS) as QuickPick[]).map((q) => {
-        const b = el('button', { type: 'button', textContent: PICKS[q], onclick: () => this.pick(q) })
-        b.setAttribute('aria-pressed', String(q === pick))
-        b.tabIndex = -1
-        return b
-      }))]),
+      named(is === 'sure' ? `Dismantle ${n === 1 ? 'one thing' : `${n} things`} for good?` : n ? `${n} marked` : 'Mark what can go'),
+      ...(n ? [p('gives', ...(Object.keys(total) as (keyof typeof total)[]).flatMap((m) => [icon(m), `+${say({ [m]: total[m] })}`]))] : []),
+      ...(fine ? [p('why heed fine', n === 1 ? 'It is tempered.' : `${fine} of them ${fine === 1 ? 'is' : 'are'} tempered.`)] : []),
+      ...broken(this.profile, [...marks]).map((text) => p('why heed', text)),
     ]
   }
 }

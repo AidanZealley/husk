@@ -9,14 +9,14 @@ import { inMire } from '../sim/space'
 import type { SpellId } from '../sim/spells'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
-import { type Arms, FIRST_ARMS, glowsOf } from './arms'
+import { type Arms, FIRST_ARMS, glowsOf, type Hand } from './arms'
 import { SHOWN } from './boss'
 import { BossView } from './boss/view'
 import { Bench, type OnAnvil } from './bench'
 import { ANVIL, rang } from './camp'
 import { type Beating, Crowd, type CrowdMoment, type Moment, type Stirring } from './crowd'
 import { Finds, FOUND, type Rank, type Taken } from './finds'
-import { auraOf, glowOf, type Look, PLAIN } from './gear'
+import { auraOf, glowOf, type Look, PLAIN, type Slot } from './gear'
 import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
@@ -828,6 +828,9 @@ export class Stage {
 
   /** Whether the player has seen this part of the floor. */
   shows = (p: { x: number; z: number }) => this.built.shift?.shows(p) ?? true
+
+  /** Where something the player's hero wears or holds is. */
+  spots = (place: Slot | Hand) => this.players[this.me].view.spots(place)
 
   /** How far the left hand has come off a weapon it should be holding, for tools/poses.mjs. */
   slip = () => this.players[this.me].view.slip
