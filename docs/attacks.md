@@ -21,7 +21,7 @@ Problem class: an action with an end, and blows that go on after the hand that s
 | --- | --- | --- |
 | `input.attack`, `input.heavy`: one was asked for since the last step. `input.readies`: a heavy attack is being aimed | Whoever plays: `Controls`, a bot, a tool | `step` |
 | Whether the heavy attack's button is up, down since when, or let go | `Draw` in `draw.ts` | Only itself |
-| `hero.readies`: where they are aiming one, if they are free and have the dust. They turn to `aim` and walk slowly | The hero's own turn | `sight.ts`, the pose, the light on the blade |
+| `hero.readies`: where they are aiming one, if they are free and have the dust. They turn to `aim` and walk slowly | The hero's own turn | `reach.ts`, the pose, the light on the blade |
 | What the button went down for: walking, going up to an enemy, or striking. Only for click-to-move and fingers | `Press` in `press.ts` | Only itself |
 | `hero.loadout.signature`: which one is in hand | The hero's own turn, from `input.equip`. `classesOf` works that out | The hero's own turn, bots, pictures |
 | `hero.buffer`: a press that came a moment early | `remember` and the hero's own turn. A wound clears it | The hero's own turn |
@@ -46,7 +46,7 @@ Worked out when asked, never stored: whether a wound would break it off (`isStea
 - **A Headsman that was tapped picks who it goes to, and one that was held goes where it was pointed.** `unleash` knows which by `hero.readies`, which still stands in the step the button is let go.
 - **On a controller the left stick aims a heavy attack**, because the thumb that holds Y is the one the right stick needs. It looks for no target then, and stays where it was pointed until the attack is over, even if the stick is let go with the button.
 - **A dash calls it off**, and nothing is paid until it goes. A cut or a shot in between does not: it goes on being aimed after.
-- **What it would reach is drawn on the floor** by `sight.ts`, from `floorOf` in `signatures.ts`. A test holds that against who is really struck. A new kind of heavy attack has to say its shape there before it compiles.
+- **What it would reach is drawn on the floor** by `reach.ts`, from `floorOf` in `signatures.ts`. A test holds that against who is really struck. The floor does what the attack is about to do, each in its own way, and never with a clean outline: Aidan chose that over a brushed and a burning edge. A new kind of heavy attack has to say its shape there before it compiles.
 - **Whoever a Clean Line cuts hangs still until it opens.** Otherwise they would hit back in the beat before, at a hero who has just run past them. A boss does not hang, and the hero slides off round it, because nobody may end up inside one.
 - **Clean Line opens to both sides**, so a shield in front counts for as much as it does against a slam.
 - **Undertow hardly hurts with its first turn.** All of it is in the second, so pulling a crowd together and missing it is worth nothing.

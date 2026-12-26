@@ -27,6 +27,7 @@ import { sceneOf } from './forging'
 import { Framing } from './framing'
 import { mix } from './rig'
 import { lit, newLit } from './temper'
+import { Reach } from './reach'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
 import { HUES } from './spells/looks'
@@ -121,6 +122,7 @@ export class Stage {
    */
   private deaths = 0
   private sight: Sight
+  private reach: Reach
   private signatures: Signatures
   private spells = new Spells()
   private flights = new Flights()
@@ -200,8 +202,9 @@ export class Stage {
     })
     this.bench = new Bench(this.scene, this.players[me].view)
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
+    this.reach = new Reach(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
-    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group)
+    this.scene.add(this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene, (at, item, first) => {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
@@ -758,6 +761,7 @@ export class Stage {
     })
     this.mark.draw(run, hero, opts.spell ?? null, opts.tune, dt)
     this.sight.draw(run, hero, !stands(hero) ? null : opts.sight ?? null)
+    this.reach.draw(run.area, hero, dt)
 
     for (const [pool, rate] of [[this.slashes, 7], [this.scars, 0.45]] as const)
       for (const f of pool) {
