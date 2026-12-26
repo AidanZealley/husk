@@ -22,20 +22,20 @@ type Line = {
   next: { event: ProfileEvent; cost: Cost } | null
 }
 /** What each tab lists, and what it says while that is nothing. Skills and spells only need a list here, once it is settled how they are found. */
-const LISTS: Record<Tab, { name: string; lines(p: Profile): Line[]; empty: string }> = {
+const LISTS: Record<Tab, { name: string; lines(p: Profile, at: Key): Line[]; empty: string }> = {
   equipment: { name: 'Equipment', lines: equipment, empty: '' },
   skills: { name: 'Skills', lines: () => [], empty: 'You have no skills yet. Once you do, they are made better here.' },
   spells: { name: 'Spells', lines: () => [], empty: 'You have no spells yet. Once you do, they are made better here.' },
 }
 const GROUPS = ['You wear', 'You carry', 'You can make'] as const
 
-/** What is worn, then what is carried and can still go further, and a heart last. */
-function equipment(p: Profile): Line[] {
+/** What is worn, then what is carried and can still go further, and a heart last. What is looked `at` is always there, so it stays when its last temper is made. */
+function equipment(p: Profile, at: Key): Line[] {
   const line = (group: Line['group']) => (t: Thing): Line => {
     const next = nextTemper(t)
     return { key: t.id, face: t.kind, name: plainly(t.kind), temper: t.temper, group, next: next && { event: { type: 'temper', id: t.id, to: next.to }, cost: next.cost } }
   }
-  const carried = carriedOf(p).filter(nextTemper).sort((a, b) => PLACES.indexOf(placeOf(a.kind)) - PLACES.indexOf(placeOf(b.kind)) || strengthOf(b) - strengthOf(a) || a.id - b.id)
+  const carried = carriedOf(p).filter((t) => nextTemper(t) || t.id === at).sort((a, b) => PLACES.indexOf(placeOf(a.kind)) - PLACES.indexOf(placeOf(b.kind)) || strengthOf(b) - strengthOf(a) || a.id - b.id)
   return [
     // A hand can hold something that this build does not know, and that can't be made better.
     ...wornOf(p).filter((t) => t.id >= 0).map(line('You wear')), ...carried.map(line('You carry')),
@@ -67,7 +67,7 @@ export class Crafting {
     addEventListener('click', (e) => { if (this.skip()) { e.stopPropagation(); e.preventDefault() } }, true)
   }
 
-  private get lines() { return LISTS[this.tab].lines(this.profile) }
+  private get lines() { return LISTS[this.tab].lines(this.profile, this.at) }
   private get line() { return this.lines.find((l) => l.key === this.at) }
 
   /** Opens on what the smith can make better of what is worn, or else on what of that is the least tempered. */

@@ -897,6 +897,7 @@ async function smith() {
     ok(`at the smith everything can be reached at ${w} by ${h}`, lost === 0 && !cut.length, `${lost} out of sight, cut off: ${cut}`)
     if (out) await page.screenshot({ path: join(out, `smith-${name}.png`) })
   }
+  await taps(...Array(12).fill(DOWN)) // past what is worn, to what is only carried
   const was = await get(() => document.activeElement.ariaLabel)
   await taps(RB)
   ok('RB goes to the skills, of which there are none yet', /no skills yet/.test(await page.textContent('#crafting .empty')) && await page.locator('#forge').isHidden())
@@ -909,6 +910,8 @@ async function smith() {
   if (out) await page.screenshot({ path: join(out, 'smith-five.png') })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForFunction(() => !document.querySelector('#crafting').classList.contains('showing'))
+  const kept = await get(() => ({ line: document.activeElement.ariaLabel, group: document.activeElement.closest('[data-group]')?.dataset.group, side: document.querySelector('#crafting .side').textContent, forge: document.querySelector('#forge').textContent }))
+  ok('what is carried stays in sight after its last temper', kept.group === 'You carry' && kept.line.split(',')[0] === was.split(',')[0] && /Temper 5/.test(kept.side) && /As good as it gets/.test(kept.forge), JSON.stringify(kept))
   ok('and no shader is made for any of it', (await get(() => links)) === 0, String(await get(() => links)))
   await taps(B)
   ok('B leaves', (await get(() => husk.mode())) === 'playing')
