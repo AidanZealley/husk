@@ -113,6 +113,10 @@ Careful bots, 48 fights each (`pnpm pace boss`). A masher never beats the Doorke
 - **A slow sword earns as much dust as a quick one:** 7.0 and 6.5 bars a minute from the Doorkeeper, 6.5 and 6.0 from the stag. They do about the same harm.
 - **Spells are good against a boss.** At level 1, Arc Lash wins 88% against the Doorkeeper and 92% against the stag, Gyre 67 and 63%, Cinderfall 71 and 67%. At level 3 all are between 79 and 100% (24 fights each). If Arc Lash feels like the only answer to a boss, its harm comes down first.
 
+### Whole careers
+
+Bots who use heavy attacks beat the Doorkeeper on their 4th dive if they are careful and on their 5th if they are middling (`pnpm climb 6`). It was meant to be about 5 and 8, so for them the game is not harder now, in spite of the harder blows.
+
 ### In better gear
 
 Mashing pays more in armour, now as before. 32 zones each, as far as the boss:
