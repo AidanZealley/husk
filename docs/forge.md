@@ -168,6 +168,8 @@ A sword is compared with another kind of sword by what each does swung without a
 | Middling, before | 2 | 4 | 9 | 12 |
 | Middling, now | 2 | 3 | 9 | 12 |
 
+Nine core fragments in place of three and a heart changed none of these, because no step here asks for temper 5.
+
 One scrap a camp brings the gun to temper 2 after the first dive. From about the fourth dive on scrap is left over, which is what skills and spells are to be made with.
 
 ## Saves from before

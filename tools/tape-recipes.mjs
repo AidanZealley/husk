@@ -1056,7 +1056,7 @@ export const RECIPES = {
     [`${MORE}/smith/hammer.wav`, { rate: 0.95 * rate, hp: 500, lp: 9000, len: 0.45, fade: 0.35, db: -9 }],
     [hit(14), { rate: 0.8, hp: 80, lp: 700, len: 0.2, fade: 0.15, db: -5, cut: NO_WOOD }],
   ]) },
-  // The show at the smith. The materials run into their moulds, for as long as they are seen to.
+  // The show at the smith. The materials run together, for as long as they are seen to.
   pour: { len: 0.8, drive: 1.1, takes: [[
     ...[[0, 1], [90, 3], [180, 2], [270, 4]].map(([ms, n], i) => [rpg(`item_stone_0${n}`), { rate: 0.75 + i * 0.06, hp: 400, lp: 7000, len: 0.1, fade: 0.07, db: -5, ms: ms + 330 }]),
     [rpg('spell_fire_04'), { voice: true, rate: [0.7, 1], hp: 350, lp: 5000, len: 0.75, grow: 0.15, fade: 0.12, db: -3 }],

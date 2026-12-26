@@ -235,7 +235,8 @@ export class Crafting {
     })), stack?.thing.id ?? null, place ? 1 : ROWS)
     $('#crafting h1').textContent = place ? MANY[place] : 'The smith'
     $('#crafting .about').replaceChildren(...(made ? this.came(made) : view.is === 'open' ? this.about(looked!) : this.tell()))
-    if (!made || !sceneOf(made.show).poured) $('#crafting .bill').replaceChildren(...(place && cost ? MATERIALS.filter((m) => cost[m]).map((m) => this.heap(m, cost[m]!)) : []))
+    // What it took is on its way as soon as the show has begun, and is gone after that.
+    $('#crafting .bill').replaceChildren(...(place && cost && !made?.show.t ? MATERIALS.filter((m) => cost[m]).map((m) => this.heap(m, cost[m]!)) : []))
     label($('#forge'), made ? 'Go on' : !place ? (looked ? 'Choose' : null) : next ? 'Forge' : null, !!made || !place || (!!next && canPay(profile, next.cost)))
     $('#crafting .leave span').textContent = place ? 'Back' : 'Leave'
   }
@@ -272,7 +273,7 @@ export class Crafting {
     return [
       ...head(thing), p('by better', `▲ ${arm ? `${Math.round((is / was - 1) * 100)}% more damage` : `${is - was} more armour`}`),
       ...(means ? [p('why', means.text)] : []),
-      ...(carried ? [p('why heed', 'It only counts once you wear it.'.replace('wear', arm ? 'hold' : 'wear'))] : []),
+      ...(carried ? [p('why heed', `It only counts once you ${arm ? 'hold' : 'wear'} it.`)] : []),
       ...(missing.length ? missing.map((m) => p('why source', icon(m), SOURCES[m])) : [p('why dim', `Temper ${next.to}: ${look[0].toLowerCase()}${look.slice(1)}.`)]),
     ]
   }

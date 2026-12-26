@@ -842,8 +842,8 @@ async function camp() {
   await page.keyboard.press('q'); await page.keyboard.press('Enter')
   await page.keyboard.press('Escape'); await page.waitForTimeout(500)
   ok('Escape only ends the show', await state().then((s) => s.mode === 'crafting' && s.sword === 3 && s.ore === 150))
-  await page.keyboard.press('Escape')
-  ok('and then leaves', (await state()).mode === 'playing')
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+  ok('and then goes back and leaves', (await state()).mode === 'playing')
   await get(() => {
     window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]

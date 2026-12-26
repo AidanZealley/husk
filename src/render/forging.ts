@@ -9,7 +9,7 @@ export type Show = {
   blows: number
   t: number
 }
-/** Seconds in which the materials run into their moulds, until the first blow after that, and between two. */
+/** Seconds in which the materials come to the anvil, until the first blow after that, and between two. */
 const [POUR, FIRST, BETWEEN] = [0.75, 0.3, 0.5]
 /** From the last blow until the hero is seen, and how long they are, by how many blows it took. The last temper has the dark before its light in that time. */
 const [CUT, TURN] = [0.25, [0, 1.2, 1.7, 2.2, 4.2]]
@@ -29,8 +29,6 @@ export function sceneOf(show: Show) {
   const next = all.find((at) => at > t)
   const from = landed.at(-1) ?? 0
   return {
-    /** How full the moulds are. */
-    poured: span(t, 0.1, POUR),
     landed: landed.length,
     done: next === undefined,
     /** What is left of the heat of the last blow. */
