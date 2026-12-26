@@ -139,8 +139,28 @@ type Common = {
   stop: number
   /** How far it goes, in metres. */
   far: number
-  /** What each level there is adds, for the player. */
-  levels: readonly { adds: string }[]
+  /** What each level there is adds, for the player and in numbers. */
+  levels: readonly SignatureLevel[]
+  /** What goes out along the floor besides the attack itself, once a level has it. */
+  then?: Partial<Record<Follows, Sent>>
+}
+/** What a heavy attack sends after itself: something that comes `back`, a cut `across` the first, a pair flying the other way, `behind`, or a second one `after` the first. */
+export type Follows = 'back' | 'across' | 'behind' | 'after'
+/** Something that goes out along the floor through everyone. `wide` is how far to each side it reaches as it sets off and at its end, `worth` its share of the damage, and `waits` how many seconds go by before it sets off. */
+export type Sent = { speed: number; far: number; wide: readonly [number, number]; worth: number; waits?: number; round?: number; teeth?: number }
+/** `worth` multiplies the damage. What the others mean is with the one kind that reads each. */
+export type SignatureLevel = {
+  adds: string
+  worth?: number
+  then?: readonly Follows[]
+  /** Reaches this far instead. */
+  far?: number
+  /** Seconds that whoever is left is stunned for. */
+  stuns?: number
+  /** It all happens once more by itself. */
+  again?: boolean
+  /** Teeth come up on every side, and strike whoever is this near. */
+  ring?: number
 }
 /** Runs through everyone in the way, and what it cut opens later. */
 export type Through = Common & { kind: 'through'; /** Seconds the run takes. */ runs: number; /** How far to each side it cuts. */ wide: number; /** Seconds from the end of the run until the cuts open. */ opens: number }
@@ -160,22 +180,41 @@ export const SIGNATURES = {
   line: {
     name: 'Clean Line', for: 'sword', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
     at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 4.8, runs: 0.12, wide: 1.3, opens: 0.22,
-    levels: [{ adds: 'Runs through them, and every cut opens at once' }],
+    then: { back: { speed: 26, far: 5.6, wide: [1.3, 1.3], worth: 0.4 }, across: { speed: 26, far: 6.4, wide: [1.2, 1.2], worth: 0.4, waits: 0.2 } },
+    levels: [
+      { adds: 'Runs through them, and every cut opens at once' },
+      { adds: 'Your shadow runs back through them', then: ['back'] },
+      { adds: 'A last cut crosses the first', then: ['back', 'across'] },
+    ],
   },
   undertow: {
     name: 'Undertow', for: 'sword', does: 'One turn hooks everyone around you into a heap. The next rips through it.', kind: 'drag', costs: 1 / 4,
     at: 0.44, chain: 0.64, time: 0.84, damage: 3.8, push: 2.6, stop: 3, far: 4.8, pulls: 0.12, tug: 0.25, heap: 1.5, wide: 3.2,
-    levels: [{ adds: 'Hooks them into a heap, then rips through it' }],
+    levels: [
+      { adds: 'Hooks them into a heap, then rips through it' },
+      { adds: 'Reaches further, and stuns whoever is left', worth: 1.15, far: 5.4, stuns: 1.4 },
+      { adds: 'The tide comes in again by itself', worth: 1.15, far: 5.4, stuns: 1.4, again: true },
+    ],
   },
   wings: {
     name: 'Oathwings', for: 'sword', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
     at: 0.14, chain: 0.34, time: 0.54, damage: 4, push: 2.4, stop: 1.2, far: 8, speed: 17, wide: [1.6, 3], round: 2,
-    levels: [{ adds: 'One pair flies out, through everyone' }],
+    then: { back: { speed: 19, far: 8, wide: [2.4, 1.6], worth: 0.4 }, behind: { speed: 17, far: 8, wide: [1.6, 3], worth: 1 } },
+    levels: [
+      { adds: 'One pair flies out, through everyone' },
+      { adds: 'They turn, and fly back to you', then: ['back'] },
+      { adds: 'A second pair flies out behind you', then: ['back', 'behind'] },
+    ],
   },
   upheaval: {
     name: 'Upheaval', for: 'heavy', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
     at: 0.3, chain: 0.66, time: 0.9, damage: 8, push: 2, stop: 2.6, far: 8.5, speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
-    levels: [{ adds: 'One row of teeth, straight ahead' }],
+    then: { after: { speed: 16, far: 8.5, wide: [1.6, 3], worth: 0.5, waits: 0.34, teeth: 7 } },
+    levels: [
+      { adds: 'One row of teeth, straight ahead' },
+      { adds: 'Teeth come up all round you too', worth: 1.15, ring: 4.2 },
+      { adds: 'A second row follows the first', worth: 1.15, ring: 4.2, then: ['after'] },
+    ],
   },
 } as const satisfies Record<SignatureId, Signature>
 /** What each class of weapon does before anything else is learned, and the class whose attacks it can use. */
@@ -183,6 +222,7 @@ export const KNOWN_FROM_THE_START = { sword: 'line', heavy: 'upheaval' } as cons
 export const swordKindOf = (weapon: WeaponId): Common['for'] => (weapon === 'heavy' ? 'heavy' : 'sword')
 /** The same numbers, for code that does not care which it has. */
 export const signatureOf = (id: SignatureId): Signature => SIGNATURES[id]
+export const levelOf = ({ id, level }: { id: SignatureId; level: number }): SignatureLevel => SIGNATURES[id].levels[level - 1]
 
 /** How long before a blow lands the hero steps into it. Until then the player can still turn it. */
 const STEP_IN = 0.08

@@ -12,7 +12,7 @@ import type { Strength } from '../sim/strength.ts'
 import { type Tune, type TuneKey, TUNING } from '../sim/tune.ts'
 import { SKILL_LEVELS } from '../sim/skills.ts'
 import { SPELLS } from '../sim/spells.ts'
-import { GUNS, type Loadout, SIGNATURES, swordKindOf, WEAPONS } from '../sim/weapons.ts'
+import { type Follows, GUNS, type Loadout, SIGNATURES, swordKindOf, WEAPONS } from '../sim/weapons.ts'
 import { both, flag, int, key, kinds, list, may, nil, num, one, pair, type Read, shape, text } from './read.ts'
 
 /**
@@ -144,6 +144,7 @@ const patchy = shape<Patch>({ ...at, id: whole, kind, elite: may(one(true)), fro
 const patch: Read<Patch> = (v) => { const p = patchy(v); if (!blowOf(p).leaves) throw new Error('Expected somebody who leaves something behind'); return p }
 const orb = shape<Orb>({ ...at, id: whole, t: time, rests: may(one(true)) })
 type Lashing = Extract<Strike, { kind: 'lash' }>
+const FOLLOWS = ['back', 'across', 'behind', 'after'] as const satisfies Follows[]
 const signed = { signature: key(SIGNATURES), level, facing: far, hit: list(whole, 500) }
 const jump = shape<Jump>({ ...at, id: whole, from: int(-1, 99) })
 const lash = shape({ level, hand: vec, path: list(jump, 100), now: kinds<Lashing['now']>({ out: shape({}), back: shape({ left: int(-1, 99) }) }) })
@@ -155,7 +156,7 @@ const lashing: typeof lash = (v) => {
 }
 const strike = both(
   shape({ ...at, by: seat, t: time }),
-  kinds({ cuts: shape(signed), front: shape({ ...signed, gone: amount }), lash: lashing, gyre: shape({ level }), cinder: shape({ level, facing: far }) }),
+  kinds({ cuts: shape(signed), front: shape({ ...signed, as: one('out', ...FOLLOWS), gone: num(-100, 1e6), far: amount }), tide: shape(signed), lash: lashing, gyre: shape({ level }), cinder: shape({ level, facing: far }) }),
 ) as Read<Strike>
 const group = kinds<GroupState>({
   waiting: shape({}), asleep: shape({}), clear: shape({}), awake: shape({ wave: nth }), lull: shape({ wave: nth, t: time }),
@@ -176,7 +177,7 @@ const truth = shape<Truth>({
 /** Everything an event may say, and how to read it. */
 const SAYS = {
   ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'bolt', 'blast', 'burst', 'zap', 'burn'),
-  hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'tooth'),
+  hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'ring', 'tooth', ...FOLLOWS),
   size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), leg: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
 const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const

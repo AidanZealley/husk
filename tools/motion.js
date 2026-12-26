@@ -227,6 +227,23 @@ window.held = async (id) => {
   }
   return film.done()
 }
+/** One heavy attack at every level, a row for each, `gap` seconds apart from the press on, against a crowd that nothing kills. */
+window.levels = async (id, cols = 12, gap = 0.1) => {
+  const [W, H] = [400, 300]
+  const [canvas, g] = board(cols * W, 3 * H)
+  const { foes, ...dressed } = HELD[id]
+  const t = new Take([800, 600], 'crypt')
+  for (const level of [1, 2, 3]) {
+    t.begin({ ...dressed, sig: { id, level }, foes: [...foes, [-3.4, .4], [-5, -.9]], hp: 1e4, loose: true, from: [-2, -4.6], wait: .3, height: 11 })
+    for (let n = 0, c = 0; c < cols; c++) {
+      for (const end = Math.round((0.08 + c * gap) / STEP); n <= end; n++) { t.step(at([PRESS], n * STEP)); if (n % 2) t.draw(STEP * 2) }
+      t.draw(0)
+      copy(g, t, c * W, (level - 1) * H, W, H, W / t.canvas.width)
+      if (!c) label(g, `Level ${level}`, 10, (level - 1) * H + 28, 20)
+    }
+  }
+  return canvas.toDataURL()
+}
 
 /**
  * One spell at the first level and then at the last, among the creatures of the Works, just as the game shows it. A Gyre is followed by a

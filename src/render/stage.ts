@@ -609,7 +609,17 @@ export class Stage {
       this.light(x + s * 1.5, z + c * 1.5, edge, 40 * big)
       this.jolt(0.5 * big)
       this.shove(s, c, 0.3 * big)
-    } else {
+    } else if (part === 'ring') {
+      this.signatures.ring(x, z, size, edge)
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; this.burst(x + Math.sin(a) * size * 0.8, 0.2, z + Math.cos(a) * size * 0.8, 3, dust, 4.5, Math.sin(a) * 0.7, Math.cos(a) * 0.7, 0.22) }
+    } else if (part === 'after') {
+      this.burst(x + s * 1.5, 0.2, z + c * 1.5, 14, dust, 5.5, s * 0.3, c * 0.3, 0.22)
+      this.jolt(0.24 * big)
+    } else if (part === 'back' || part === 'across') {
+      this.burst(x, 0.9, z, 12, edge, 6, s, c, 0.1)
+      this.light(x + s * 2, z + c * 2, edge, 24 * big)
+      this.jolt(0.14 * big)
+    } else if (part === 'tooth') {
       this.signatures.tooth(x, z, facing, size, n, edge)
       this.burst(x, 0.2, z, 9, dust, 5.5, s * 0.3, c * 0.3, 0.24)
       this.burst(x, 0.2, z, 4, edge, 6, s * 0.2, c * 0.2, 0.12)

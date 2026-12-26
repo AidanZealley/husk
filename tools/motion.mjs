@@ -1,5 +1,5 @@
 // Films how the hero moves. Needs no build.
-// Usage: pnpm motion <folder> <rest|heavy> [seconds] for how they rest from every side and what the heavy sword does, `held <line|undertow|wings|upheaval> ...` for the heavy attacks, `spell <lash|gyre|cinder> ...` for the spells (`spells` for frames of them), or `rows '<JSON>' [file.png]` for frames of anything, as `rows` in motion.js says.
+// Usage: pnpm motion <folder> <rest|heavy> [seconds] for how they rest from every side and what the heavy sword does, `held <line|undertow|wings|upheaval> ...` for the heavy attacks and `levels` with the same names for frames of all three levels, `spell <lash|gyre|cinder> ...` for the spells (`spells` for frames of them), or `rows '<JSON>' [file.png]` for frames of anything, as `rows` in motion.js says.
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -22,6 +22,7 @@ const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split('
 
 if (what === 'rows') await save(more[1] ?? 'rows.png', await page.evaluate((r) => rows(r), JSON.parse(more[0])))
 if (what === 'held') for (const id of more) await save(`signature-${id}.mp4`, await page.evaluate((id) => held(id), id))
+if (what === 'levels') for (const id of more) await save(`levels-${id}.png`, await page.evaluate((id) => levels(id), id))
 if (what === 'spell') for (const id of more) await save(`spell-${id}.mp4`, await page.evaluate((id) => spell(id), id))
 if (what === 'spells') for (const id of more) await save(`spell-${id}.png`, await page.evaluate((id) => spell(id, 12), id))
 if (what === 'rest' || what === 'heavy') await save(`${what}.mp4`, await page.evaluate(([w, s]) => window[w](...s), [what, more.map(Number)]))

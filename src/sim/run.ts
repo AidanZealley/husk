@@ -8,7 +8,7 @@ import { NO_GEAR, type Strength } from './strength.ts'
 import type { Tune } from './tune.ts'
 import type { SkillLevel } from './skills.ts'
 import type { SpellId } from './spells.ts'
-import { type GunId, type Loadout, type SignatureId, STARTER, type WeaponId } from './weapons.ts'
+import { type Follows, type GunId, type Loadout, type SignatureId, STARTER, type WeaponId } from './weapons.ts'
 
 export const STEP = 1 / 120
 
@@ -153,8 +153,10 @@ export type Strike = Vec & { by: number; t: number } & (SignatureStrike | SpellS
 export type SignatureStrike = { signature: SignatureId; level: SkillLevel; facing: number; hit: number[] } & (
   /** The cuts left by running through people. They follow the hero, whose last place is `x`, `z`, until the run is over, and open together later. */
   | { kind: 'cuts' }
-  /** Something going out along the floor from `x`, `z`, `gone` metres so far. */
-  | { kind: 'front'; gone: number }
+  /** Something going out along the floor from `x`, `z`, `gone` metres so far, until it has gone `far`. `as` is which: the attack itself, or what follows it. One that still waits has less than nothing behind it. */
+  | { kind: 'front'; as: 'out' | Follows; gone: number; far: number }
+  /** An Undertow that comes in again, where the first one was. */
+  | { kind: 'tide' }
 )
 /** Someone lightning went through, where they were then, and whom it came from by their place in the path. From the hand, that is -1. */
 export type Jump = Vec & { id: number; from: number }
@@ -209,7 +211,7 @@ export type GroupState =
 export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
 
 /** The moments of a signature. */
-export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'tooth'
+export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'ring' | 'tooth' | Follows
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
 /** A blow, by a hero or by an enemy that burst. `rich` is one that met a boss where it is hurt most, and `leg` one that met its foreleg. */
