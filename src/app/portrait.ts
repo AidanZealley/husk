@@ -11,7 +11,7 @@ const EMPTY = newRun(ARENAS.crypt, 0, defaultTune())
 /** Open floor in every arena, away from the strongest lamps. In a dive the hero stays where they are. */
 const SPOT = { x: 4.4, z: 4.4 }
 
-/** The hero on show for the wardrobe, the forge and the trader: alone on the floor of the current place, turning slowly until dragged. */
+/** The hero on show for the inventory, the smith and the trader: alone on the floor of the current place, turning slowly until dragged. */
 export class Portrait {
   facing = 0.9
   spot: Vec = SPOT
@@ -34,13 +34,16 @@ export class Portrait {
     return { ...EMPTY, area, groups, heroes }
   }
 
+  /** A place in the world in the middle of one part of the window, with at least so much of what is round it in sight. */
+  look(at: THREE.Vector3, { x, y, width, height }: DOMRect, tall: number, wide: number): View {
+    const unit = Math.max(tall / height, wide / width)
+    return { at: at.clone().addScaledVector(R, (innerWidth / 2 - x - width / 2) * unit).addScaledVector(U, (y + height / 2 - innerHeight / 2) * unit), height: unit * innerHeight }
+  }
+
   /** Seen from `height` world units, or from however far fits the hero in one part of the window, and centred there. `near` fills that part with them and lets what they hold go past its edges. */
   view(frame: number | DOMRect, near = false): View {
     if (typeof frame === 'number') return { at: new THREE.Vector3(this.spot.x, 0.95, this.spot.z), height: frame }
-    const { x, y, width, height } = frame
-    const unit = near ? Math.max(3.05 / height, 1.7 / width) : Math.max(4.7 / height, 2.9 / width)
-    const at = new THREE.Vector3(this.spot.x, 1.12, this.spot.z)
-      .addScaledVector(R, (innerWidth / 2 - x - width / 2) * unit).addScaledVector(U, (y + height / 2 - innerHeight / 2) * unit)
-    return { at, height: unit * innerHeight }
+    const [tall, wide] = near ? [3.05, 1.7] : [4.7, 2.9]
+    return this.look(new THREE.Vector3(this.spot.x, 1.12, this.spot.z), frame, tall, wide)
   }
 }

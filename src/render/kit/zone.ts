@@ -208,7 +208,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
     let beaten = 0
     return {
       unmirrored: [floor, meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
-      tick(t) { time = t; camp.tick(t) },
+      tick(t, hammer) { time = t; camp.tick(t, hammer) },
       shift: {
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)

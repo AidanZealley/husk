@@ -12,7 +12,8 @@ import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf } from './arms'
 import { SHOWN } from './boss'
 import { BossView } from './boss/view'
-import { rang } from './camp'
+import { Bench, type OnAnvil } from './bench'
+import { ANVIL, rang } from './camp'
 import { type Beating, Crowd, type CrowdMoment, type Moment, type Stirring } from './crowd'
 import { Finds, FOUND } from './finds'
 import { auraOf, glowOf, type Look, PLAIN } from './gear'
@@ -21,6 +22,7 @@ import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Fired, Flights } from './flights'
 import type { Pipeline } from './pipeline'
+import { sceneOf } from './forging'
 import { Framing } from './framing'
 import { mix } from './rig'
 import { lit, newLit } from './temper'
@@ -32,7 +34,7 @@ import { HUES } from './spells/looks'
 import { Mark } from './spells/mark'
 import { Spells } from './spells/view'
 import { threatTo } from './threat'
-import { F, R } from './view'
+import { F, R, U } from './view'
 import { WORLDS } from './worlds'
 
 type Struck = Extract<RunEvent, { type: 'hit' | 'kill' }>
@@ -81,6 +83,11 @@ type Player = {
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
 export type View = { at: THREE.Vector3; height: number }
 
+/** The light over the anvil while something is shown on it. */
+const WORKLIGHT = 14
+/** The middle of the anvil's top, where there is one. */
+export const anvilIn = (area: Area) => { const smith = peopleIn(area).find(({ id }) => id === 'smith'); return smith ? new THREE.Vector3(smith.at.x, ANVIL.y, smith.at.z + ANVIL.z) : null }
+
 /** Draws a run. Reads the run and its events, and never changes either. */
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
@@ -118,6 +125,7 @@ export class Stage {
   private aimed = new Mark()
   private spells = new Spells()
   private flights = new Flights()
+  private bench: Bench
   /** How strongly the effect being shown shakes the view: fully for what the player does or is near, and not at all for the rest. */
   private loud = 1
 
@@ -188,6 +196,7 @@ export class Stage {
       this.scene.add(group)
       return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), aims: null }
     })
+    this.bench = new Bench(this.scene, this.players[me].view)
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
     this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.aimed.group, this.spells.group)
@@ -639,6 +648,20 @@ export class Stage {
     })
   }
 
+  /** The smith strikes what is on the anvil. The last blow is the one that makes it. */
+  strike(area: Area, last: boolean) {
+    const at = anvilIn(area)
+    if (!at) return
+    // In front of the piece, which is drawn toward the eye.
+    at.addScaledVector(F, -2.8)
+    const { y } = at
+    this.loud = 1
+    this.burst(at.x, y + 0.3, at.z, last ? 30 : 14, '#ffb648', last ? 5 : 3.4, 0, 0, 0.05)
+    this.next(this.slashes, at.x, y + 0.5, at.z, last ? 0.75 : 0.45, '#ffcf8a', 0.3)
+    this.light(at.x + 0.4, at.z + 1.2, '#ffb648', last ? 40 : 22)
+    this.jolt(last ? 0.14 : 0.07)
+  }
+
   private shove(dx: number, dz: number, power: number) {
     this.kick.x += dx * power * this.loud
     this.kick.z += dz * power * this.loud
@@ -649,7 +672,7 @@ export class Stage {
   }
 
   /** `cursor` is in -1..1, and the camera leans toward it. */
-  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; tune: Tune; view?: View; sight?: Vec | null }) {
+  draw(run: Run, dt: number, cursor: { x: number; y: number }, opts: { /** In the run's order. */ kits: Kit[]; build: number; tune: Tune; view?: View; sight?: Vec | null; anvil?: OnAnvil | null }) {
     // Scenery keeps its own clock, so fire and water move through hit-stops and pauses.
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
@@ -742,9 +765,18 @@ export class Stage {
     this.finds.draw(run, this.time, this.shows)
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
-    this.built.tick(this.time)
+    const { anvil = null } = opts
+    this.built.tick(this.time, anvil && (anvil.show ? sceneOf(anvil.show).hammer : 0.25))
     const smith = peopleIn(run.area).find(({ id }) => id === 'smith')
-    if (smith && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...smith.at })
+    if (smith && !anvil && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...smith.at })
+    const top = anvilIn(run.area)
+    this.bench.draw(top ? anvil : null, this.players[this.me].kit, top ?? this.focus, this.time)
+    // The only light of its own that it has is the one for flashes, so that the number of lights stays as it is.
+    if (top && anvil && this.flash.intensity < WORKLIGHT) {
+      this.flash.position.copy(top).addScaledVector(F, -3.4).addScaledVector(R, -1.4).addScaledVector(U, 1.6)
+      this.flash.color.set('#fff1dc')
+      this.flash.intensity = WORKLIGHT
+    }
 
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
     const seen = this.seen(run)

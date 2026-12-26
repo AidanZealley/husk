@@ -34,6 +34,8 @@ const MODELS: Record<Person, Model> = {
   },
 }
 const SHOULDER = 1.42
+/** The middle of the anvil's top, from the smith's feet. The first of the smith's lights is the iron that lies there. */
+export const ANVIL = { y: 1.1, z: 1.4 }
 /** Seconds from one blow of the smith to the next, and how far through them the hammer lands. */
 const [BLOW, LANDS] = [1.5, 0.71]
 /** Whether the hammer came down between two moments. */
@@ -48,6 +50,10 @@ export class CampMark {
   private glow: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
   /** Which of the solid blocks are in the smith's raised arm, and where the shoulder is. */
   private arms: { from: number; at: THREE.Vector3; boxes: Box[] }[] = []
+
+  /** Which of the lights is the smith's own hot iron, and whether it is on the anvil. */
+  private iron = { i: 0, at: new THREE.Matrix4() }
+  private own = true
 
   constructor(scene: THREE.Scene) {
     const pool = (material: THREE.Material, n: number) => {
@@ -74,18 +80,28 @@ export class CampMark {
         mesh.setColorAt(i, C.set(color).multiplyScalar(power))
       }
       for (const b of all) put(this.solid, solid++, b)
+      if (id === 'smith') this.iron.i = glow
       for (const b of lit) put(this.glow, glow++, b, 1.7)
       if (arm.length) this.arms.push({ from: solid, at: new THREE.Vector3(at.x, SHOULDER, at.z), boxes: arm })
       for (const b of arm) put(this.solid, solid++, b)
     }
+    this.glow.getMatrixAt(this.iron.i, this.iron.at)
+    this.own = true
     for (const mesh of [this.solid, this.glow]) mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true
   }
 
-  tick(time: number) {
+  /** `hammer` is how high the smith holds it, from 0 to 1, while there is something of the player's on the anvil. Otherwise the smith has work of their own. */
+  tick(time: number, hammer: number | null = null) {
     if (!this.solid.visible) return
+    const own = hammer === null
+    if (own !== this.own) {
+      this.own = own
+      this.glow.setMatrixAt(this.iron.i, own ? this.iron.at : M.makeScale(0, 0, 0))
+      this.glow.instanceMatrix.needsUpdate = true
+    }
     // Slowly up, then down at once, and a moment's rest on the iron.
     const t = (time / BLOW) % 1
-    const lift = t < 0.62 ? Math.sin((t / 0.62) * (Math.PI / 2)) : Math.max(0, 1 - (t - 0.62) / (LANDS - 0.62))
+    const lift = hammer ?? (t < 0.62 ? Math.sin((t / 0.62) * (Math.PI / 2)) : Math.max(0, 1 - (t - 0.62) / (LANDS - 0.62)))
     Q.setFromAxisAngle(ACROSS, 0.28 - lift * 1.25)
     for (const { from, at, boxes } of this.arms) boxes.forEach(([x, y, z, w, h, d], i) => this.solid.setMatrixAt(from + i, M.compose(P.set(x, y, z).applyQuaternion(Q).add(at), Q, S.set(w, h, d))))
     this.solid.instanceMatrix.needsUpdate = true

@@ -11,7 +11,7 @@ import { type Cell, label, type Mark, Tiles } from './tiles'
 
 /** What is going on, as one value: looking at something, being asked about dismantling it, marking many things to dismantle, or being asked about all of those. */
 type View = { is: 'looking' } | { is: 'asking' } | { is: 'marking' | 'sure'; marks: ReadonlySet<number>; pick: QuickPick | null }
-const PICKS: Record<QuickPick, string> = { none: 'Nothing', weaker: 'Weaker than what I wear', copies: 'And what is only as good' }
+const PICKS: Record<QuickPick, string> = { none: 'Nothing', weaker: 'Weaker than what I wear', copies: 'Weaker, or only as good' }
 const NEXT: Record<QuickPick, QuickPick> = { none: 'weaker', weaker: 'copies', copies: 'none' }
 /** A picture for each place, whatever is worn there. */
 const FACES: Record<Place, Item> = { helm: 'helm/leather', chest: 'chest/leather', gloves: 'gloves/leather', legs: 'legs/leather', boots: 'boots/leather', cloak: 'cloak/hound', weapon: 'weapon/worn', gun: 'gun/old' }

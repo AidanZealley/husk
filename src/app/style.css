@@ -8,7 +8,7 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead, [data-mode=done] #done { display: flex }
 [data-mode=paused] #options { display: block }
-[data-mode=inventory] #inventory, [data-mode=trade] #trade { display: grid }
+[data-mode=inventory] #inventory, [data-mode=crafting] #crafting, [data-mode=trade] #trade { display: grid }
 [data-mode=playing] #hud, [data-mode=paused] #hud, [data-mode=dead] #hud { display: block }
 [data-mode=playing] #banner { display: block }
 
@@ -191,10 +191,11 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 @media (hover: none) { .counter .keys { display: none } }
 
 /* One thing, as a picture. */
-.tile { --size: var(--face); position: relative; display: grid; place-items: center; width: calc(var(--face) + 14px); height: calc(var(--face) + 14px); padding: 0; background: #1d1630; box-shadow: inset 0 0 0 2px var(--line) }
+/* Gear is dark, so what lies behind it is not. */
+.tile { --size: var(--face); --behind: radial-gradient(circle at 50% 45%, #7f7499, #4b4163 75%); position: relative; display: grid; place-items: center; width: calc(var(--face) + 14px); height: calc(var(--face) + 14px); padding: 0; background: var(--behind); box-shadow: inset 0 0 0 2px var(--line) }
 .counter .tile { min-height: 0 }
 .tile:active { transform: none }
-.tile[aria-pressed=true] { background: #3c3059; box-shadow: inset 0 0 0 4px var(--gold) }
+.tile[aria-pressed=true] { background: radial-gradient(circle at 50% 45%, #a99cc4, #6b5e88 75%); box-shadow: inset 0 0 0 4px var(--gold) }
 .counter .tile:focus { outline: none }
 .icon.none { background: none; box-shadow: inset 0 0 0 2px var(--line) }
 .pips { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 2px }
@@ -222,10 +223,11 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 /* The inventory: what is worn, the hero, all that is carried, and what the difference would be. Every size that differs from screen to screen is in the first line. */
 #inventory { --face: 58px; --worn: 176px; --hero: 1fr; --side: 400px; grid-template: auto auto minmax(0, 1fr) auto / var(--worn) minmax(0, var(--hero)) minmax(0, 1.55fr) var(--side) }
 #inventory .worn { grid-area: 2 / 1 / 4 / 2; display: grid; grid-auto-rows: minmax(0, 78px); align-content: start; gap: 4px; padding: 10px 8px 10px calc(10px + env(safe-area-inset-left)); background: var(--panel) }
-#inventory .worn .tile { --size: min(52px, var(--face)); width: auto; height: auto; grid-template-columns: var(--size) 1fr; justify-items: start; gap: 10px; padding-left: 8px; background: none; box-shadow: none; color: var(--dim); font-size: 24px }
-#inventory .worn .tile[aria-pressed=true] { color: var(--ink); background: #3c3059; box-shadow: inset 5px 0 var(--gold) }
+#inventory .worn .tile { --size: min(52px, var(--face)); height: auto }
 #inventory .worn .pips { left: calc(18px + var(--size)); bottom: 9px } #inventory .worn .name { margin-top: -10px } #inventory .worn .mark-stronger { top: calc(50% - 7px); right: 8px }
 #inventory .hole { grid-area: 2 / 2 / 4 / 3 }
+/* The hero goes into the panels on both sides, and is not cut off by them. */
+#inventory .hole::before, #inventory .hole::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 22%; background: linear-gradient(90deg, var(--panel), #0000) } #inventory .hole::after { inset: 0 0 0 auto; background: linear-gradient(270deg, #120e1fd0, #0000) }
 #inventory .places { grid-area: 2 / 3; display: flex; align-items: center; gap: 4px; padding: 10px 10px 4px; background: #120e1fd0 }
 #inventory .places > button { padding: 0 8px; background: none; box-shadow: none } #inventory .places kbd { margin: 0 }
 #inventory .places div { display: flex; flex: 1; gap: 3px; min-width: 0 }
@@ -234,9 +236,40 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 #inventory .grid { grid-area: 3 / 3; display: grid; grid-template-columns: repeat(auto-fill, calc(var(--face) + 14px)); align-content: start; gap: 5px; padding: 8px 12px; scroll-padding: 12px; overflow-y: auto; background: #120e1fd0; scrollbar-color: var(--line) transparent }
 #inventory .empty { grid-area: 3 / 3; align-self: start; margin: 18px 20px; max-width: 26ch; color: var(--dim); pointer-events: none }
 #inventory .side { grid-area: 2 / 4 / 4 / 5 }
-#inventory[data-view=many] .worn, #inventory[data-view=many] .places { display: none }
-#inventory[data-view=many] .hole { grid-area: 2 / 1 / 4 / 2 } #inventory[data-view=many] .grid { grid-area: 2 / 2 / 4 / 4; padding-top: 14px }
+#inventory[data-view=many] :is(.worn, .places, .hole) { display: none }
+#inventory[data-view=many] .grid { grid-area: 2 / 1 / 4 / 4; padding: 14px 16px; background: #120e1ff2 }
 .picks { display: grid; gap: 8px } #inventory .side button { text-align: left } #inventory .side button[aria-pressed=true] { background: var(--ink); color: var(--night) }
+
+/* The smith: what can be made better, the anvil, what it takes under it, and what comes of it. What is missing is the brightest thing here, and the button is not. */
+#crafting { --list: 264px; --side: 400px; grid-template: auto minmax(0, 1fr) auto auto / var(--list) minmax(0, 1fr) var(--side) }
+#crafting .tabs { display: flex; align-items: center; gap: 4px; margin-right: auto } #crafting h1 { margin-right: 14px }
+#crafting .tabs > button { padding: 0 8px; background: none; box-shadow: none } #crafting .tabs kbd { margin: 0 }
+#crafting .tabs div { display: flex; gap: 4px } #crafting .tabs .tile { width: auto; height: 44px; padding: 0 16px; background: none; box-shadow: none; color: var(--dim); font-size: 26px } #crafting .tabs .icon { display: none }
+#crafting .tabs .tile[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -4px var(--gold) }
+#crafting .list { grid-area: 2 / 1 / 4 / 2; overflow-y: auto; padding: 10px 8px 10px calc(10px + env(safe-area-inset-left)); scroll-padding: 40px 0; background: var(--panel); scrollbar-color: var(--line) transparent }
+#crafting .list section { margin-bottom: 14px } #crafting .list h2 { font-size: 22px; padding-left: 8px; color: var(--dim) } #crafting .empty { padding: 10px; color: var(--dim) } #crafting .empty:empty { display: none }
+#crafting .list .tile, #inventory .worn .tile { grid-template-columns: var(--size) 1fr; justify-items: start; gap: 10px; width: 100%; padding-left: 8px; background: none; box-shadow: none; color: var(--dim); font-size: 24px }
+#crafting .list .tile { --size: 48px; height: 60px; margin-bottom: 3px }
+#crafting .list .tile[aria-pressed=true], #inventory .worn .tile[aria-pressed=true] { color: var(--ink); background: #3c3059; box-shadow: inset 5px 0 var(--gold) }
+#crafting .list .icon, #inventory .worn .icon:not(.none) { background-color: #5d5278 }
+#crafting .list .pips { left: calc(18px + var(--size)); bottom: 7px } #crafting .list .tile:has(.pips) .name { margin-top: -12px } #crafting .list .mark-ready { top: auto; bottom: 8px; right: 10px }
+#crafting .hole { grid-area: 2 / 2; display: grid; place-items: center } #crafting .hole .icon { --size: 176px }
+#crafting .moulds { grid-area: 3 / 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 10px }
+#crafting .side { grid-area: 2 / 3 / 4 / 4 }
+.which { font-size: 38px; line-height: 1; color: var(--ink) } .which small { margin-left: 10px; font-size: 24px }
+#crafting .cards .number { font-size: 52px } #crafting .temper { font-size: 26px }
+.reached { font-size: 76px; line-height: .9; color: var(--gold) }
+.mould { --size: 54px; position: relative; display: grid; grid-template-columns: var(--size) 1fr; align-content: center; align-items: center; gap: 2px 12px; min-height: 92px; padding: 8px 12px; background: #120e1fe8; box-shadow: inset 0 0 0 2px var(--line); font-size: 26px; line-height: 1 }
+.mould > * { position: relative } .mould > strong { font-weight: 400; font-size: 44px; line-height: .8; white-space: nowrap } .mould .icon { grid-row: 1 / 3 } .mould small { margin-left: 8px; line-height: 1; white-space: nowrap } .mould .pour { position: absolute }
+.mould.short { background: #3b2a12f2; box-shadow: inset 0 0 0 4px var(--gold); color: var(--gold) } .mould.short > strong { font-size: 54px } .mould.short small { color: var(--ink) } .mould.short .icon { filter: grayscale(.7) }
+/* Three side by side have no room for the picture beside the words. */
+.moulds:has(> :nth-child(3)) small { display: block; margin: 0 } .moulds:has(> :nth-child(3)) .mould { --size: 38px; gap: 2px 8px; padding: 8px } .moulds:has(> :nth-child(3)) .mould > strong { font-size: 38px }
+/* It fills up from below while the material runs in. */
+.pour { position: absolute; inset: calc(100% * (1 - var(--full, 0))) 0 0; background: #ff9a3c66; box-shadow: inset 0 3px #ffd98a } #crafting:not(.showing) .pour { display: none }
+.flying { --size: 44px; position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none }
+#crafting footer { justify-content: center } #forge { min-width: min(420px, 60%); font-size: 32px }
+#crafting.showing :is(.list, .tabs) { filter: brightness(.45) }
+.source { --size: 34px; display: grid; grid-template-columns: var(--size) 1fr; align-items: center; gap: 10px; line-height: 1.05 }
 
 /* The trader. The hero stands beside the counter, trying things on. */
 #trade { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 500px }
@@ -265,13 +298,17 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   #inventory { --face: 40px; --worn: 116px; --hero: .7fr; --side: 300px } #inventory .worn { gap: 1px; padding-top: 3px; padding-bottom: 3px; grid-auto-rows: minmax(0, 1fr); align-content: stretch }
   #inventory .worn .tile { --size: 28px; gap: 6px; padding-left: 4px; font-size: 19px } #inventory .worn .name { margin-top: -6px } #inventory .worn .pips { left: 38px; bottom: 3px } #inventory .worn .pips b { width: 5px; height: 5px } #inventory .worn .mark-new { left: 2px; top: 2px }
   #inventory .places { padding: 4px 6px 2px } #inventory .places .tile { --size: 22px; height: 34px } #inventory .places > button { min-height: 34px } #inventory .grid { padding: 5px 8px; gap: 4px }
+  #crafting { --list: 176px; --side: 276px } #crafting h1 { display: none } #crafting .tabs .tile { height: 36px; padding: 0 10px; font-size: 21px } #crafting .hole .icon { --size: 100px } #crafting .list { padding-top: 4px } #crafting .list h2 { font-size: 17px } #crafting .list section { margin-bottom: 5px } #crafting .list .tile { --size: 32px; height: 42px; font-size: 20px } #crafting .list .pips { bottom: 4px }
+  .which { font-size: 25px } .which small { font-size: 18px } #crafting .cards .number { font-size: 32px } #crafting .temper { font-size: 19px } .reached { font-size: 46px } #crafting .moulds { gap: 4px; padding: 4px }
+  .mould { --size: 32px; min-height: 54px; padding: 4px 7px; gap: 0 6px; font-size: 18px } .mould > strong { font-size: 27px } .mould.short > strong { font-size: 30px } .mould small { font-size: 15px } .moulds:has(> :nth-child(3)) .mould { --size: 24px; gap: 0 5px; padding: 5px } .moulds:has(> :nth-child(3)) .mould > strong { font-size: 26px } .source { --size: 24px } #forge { font-size: 24px }
 }
 /* A phone held upright */
 @media (max-width: 760px) and (min-height: 521px) {
   #trade { grid-template: auto minmax(0, 36fr) minmax(0, 64fr) / minmax(0, 1fr) }
   .counter { --edge: 12px; --gap: 6px } .counter header { flex-wrap: wrap; gap: 2px 12px; padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px } .counter h1 { font-size: 26px }
+  #inventory header { flex-wrap: nowrap; gap: 8px } #inventory h1 { font-size: 22px; white-space: nowrap } #inventory header button { padding-inline: 12px }
   /* The pictures say which is which, and the words would push the button off the screen. */
-  .purse { --size: 26px; gap: 10px } .purse span { font-size: 0 } .purse b { font-size: 22px } .got { position: absolute; top: 60px; left: 50%; z-index: 1; padding: 2px 12px; background: var(--night) }
+  .purse { --size: 24px; gap: 9px } .purse span { font-size: 0 } .purse b { font-size: 22px } .got { position: absolute; top: 60px; left: 50%; z-index: 1; padding: 2px 12px; background: var(--night) }
   .counter .side { padding: 8px 12px; font-size: 20px; line-height: 1.1 } .why { font-size: 25px } #trade .side { grid-area: 3 / 1; padding-bottom: calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
   .card { --size: 44px; padding: 6px 10px; gap: 2px } .card h2 { font-size: 23px } .card .dim, .card small { font-size: 17px } .number { font-size: 30px }
   .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 } .gives { --size: 30px } .gives p { font-size: 26px }
@@ -282,5 +319,9 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   #inventory .worn { grid-area: 2 / 1; padding: 3px; gap: 1px; grid-auto-rows: minmax(0, 1fr); align-content: stretch } #inventory .worn .tile { --size: 25px; gap: 6px; padding-left: 4px; font-size: 19px } #inventory .worn .name { margin-top: -5px } #inventory .worn .pips { left: 35px; bottom: 2px } #inventory .worn .pips b { width: 5px; height: 5px }
   #inventory .hole { grid-area: 2 / 2 } #inventory .places { grid-area: 3 / 1 / 4 / 3; padding: 4px 6px } #inventory .places .tile { --size: 26px } #inventory .grid, #inventory .empty { grid-area: 4 / 1 / 5 / 3 } #inventory .side { grid-area: 5 / 1 / 6 / 3 }
   #inventory .places > button { display: none }
-  #inventory[data-view=many] .hole { display: none } #inventory[data-view=many] .grid { grid-area: 2 / 1 / 5 / 3 }
+  #inventory[data-view=many] .grid { grid-area: 2 / 1 / 5 / 3 }
+  #crafting { grid-template: auto 23vh auto minmax(0, 1fr) minmax(0, 1.25fr) auto / minmax(0, 1fr) } #crafting h1 { margin-right: auto } #crafting .tabs { order: 1; width: 100% } #crafting .tabs > button { display: none } #crafting .tabs div { flex: 1 } #crafting .tabs .tile { flex: 1; padding: 0 4px; height: 38px; font-size: 22px }
+  #crafting .hole { grid-area: 2 / 1 } #crafting .moulds { grid-area: 3 / 1; gap: 5px; padding: 5px } #crafting .list { grid-area: 4 / 1; padding: 4px 8px } #crafting .side { grid-area: 5 / 1 } #crafting .hole .icon { --size: 110px }
+  #crafting .list section { margin-bottom: 4px } #crafting .list h2 { font-size: 18px } #crafting .list .tile { --size: 34px; height: 44px; font-size: 21px } #crafting .list .pips { bottom: 4px } .which { font-size: 26px } .which small { font-size: 19px } #crafting .cards .number { font-size: 34px } #crafting .temper { font-size: 20px } .reached { font-size: 48px }
+  .mould { --size: 34px; min-height: 60px; padding: 5px 8px; gap: 0 7px; font-size: 19px } .mould > strong { font-size: 30px } .mould.short > strong { font-size: 32px } .mould small { font-size: 16px } .moulds:has(> :nth-child(3)) .mould { --size: 24px; gap: 0 5px; padding: 5px } .moulds:has(> :nth-child(3)) .mould > strong { font-size: 26px } .source { --size: 24px } #forge { min-width: 100% }
 }

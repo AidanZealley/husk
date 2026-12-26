@@ -3,10 +3,11 @@ import { isMaterial, type Material, MATERIALS } from '../profile/economy'
 import { isItem, piecesOf } from '../profile/items'
 import { diveOf, equipped, everything, type Find, type Found, having, isHaul, newProfile, type Profile, type ProfileEvent, type Thing, trying, unseen, worthForging } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
+import { FACING } from '../render/bench'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
-import { type Kit, Stage } from '../render/stage'
+import { anvilIn, type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
@@ -29,6 +30,7 @@ import { acousticsOf } from './combat/style'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
+import { type Cheer, Crafting } from './crafting'
 import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { openSave, Save } from './save'
@@ -106,9 +108,9 @@ const rules = () => {
 const paired = () => run.heroes.length > 1
 
 /** The screen that shows the hero off, if one is open. */
-const showing = () => (mode === 'inventory' ? inventory : mode === 'trade' ? trade : null)
+const showing = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'trade' ? trade : null)
 /** The one of those that is worked by counting through its own lists, with a button for each thing it does. */
-const worked = () => (mode === 'inventory' ? inventory : null)
+const worked = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : null)
 /** What tools have put on the hero, over what the profile shows. */
 let costume: { look?: Look; arms?: Arms } = {}
 /** Asked for several times a frame, so it is only worked out again when something changed. */
@@ -257,11 +259,11 @@ const goHome = () => travel(null, 1, () => {
 /** Deals with whoever the hero stands by. */
 function talk() {
   const who = mode === 'playing' ? beside(run.area, me()) : undefined
-  if (who?.id === 'trader' && save) {
-    under = mode
-    setMode('trade')
-    trade.open(profile())
-  }
+  if (!who || !save) return
+  under = mode
+  const screen = who.id === 'smith' ? 'crafting' : 'trade'
+  setMode(screen)
+  ;({ crafting, trade })[screen].open(profile())
 }
 /** Back to where a dive was left, after the page was closed. */
 function carryOn() {
@@ -287,16 +289,21 @@ function play(next: Run, of: Dive | null) {
 function keep() {
   if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
 }
-/**
- * The hero on show just got better: light, sparks and a sound of its own, since these screens are silent otherwise. Something bought has the bell of a
- * dungeon's prize, and so has the last temper, a moment after the hammer, when its light comes. That is the biggest thing that happens here.
- */
-function cheer(how: 'forged' | 'bought' | 'exalted') {
+/** A sound of a screen that shows the hero, which are silent otherwise. */
+function chime(type: 'smith' | 'forged' | 'bell') {
   const at = { x: portrait.spot.x, z: portrait.spot.z }
-  const heard = (type: 'forged' | 'bell') => sound.play([type === 'forged' ? { type, ...at } : { type: 'drop', prize: true, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
-  heard(how === 'bought' ? 'bell' : 'forged')
-  if (how === 'exalted') return stage.exalt(() => heard('bell'))
-  stage.show([{ type: 'find', id: '', item: '', prize: true, hero: seat(), ...at }])
+  sound.play([type === 'bell' ? { type: 'drop', prize: true, ...at } : { type, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
+}
+/** Something was bought: light, sparks, and the bell of a dungeon's prize. */
+function bought() {
+  chime('bell')
+  stage.show([{ type: 'find', id: '', item: '', prize: true, hero: seat(), x: portrait.spot.x, z: portrait.spot.z }])
+}
+/** The smith at work. The light of the last temper comes with the same bell, and is the biggest thing that happens in these screens. */
+function hammer(what: Cheer) {
+  if (what === 'light') return stage.exalt(() => chime('bell'))
+  stage.strike(run.area, what === 'last')
+  chime(what === 'last' ? 'forged' : 'smith')
 }
 /** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
 function become(before = false) {
@@ -442,7 +449,8 @@ const ui: UI = new UI(settings, {
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const inventory = new Inventory(record, () => settings.tune)
-const trade = new Trade(record, () => cheer('bought'))
+const crafting = new Crafting(record, () => settings.tune, hammer)
+const trade = new Trade(record, bought)
 controls.holds($('#pit button'))
 // Until it has been played across a real distance.
 $('#friend').hidden = !new URLSearchParams(location.search).has('online')
@@ -521,7 +529,7 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', trade: '#trade', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', crafting: '#crafting', trade: '#trade', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
   const panel = PANELS[mode]
@@ -573,7 +581,7 @@ addEventListener('resize', () => { if (away() && mode !== 'loading') draw(0) })
 function draw(dt: number) {
   const { build } = settings
   const tune = shared() ? rules() : settings.tune
-  worked()?.update(profile())
+  worked()?.update(profile(), dt)
   const { look, arms } = shown()
   const kits: Kit[] = [{ look, arms }, friend?.net.friend ?? PARTNER]
   if (seat()) kits.reverse()
@@ -581,7 +589,14 @@ function draw(dt: number) {
   const show = showing()
   const hole = show?.hole()
   // Where a screen leaves no room for the hero, as on a phone, there is nobody to draw.
-  if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole, mode === 'inventory') }) }
+  if (hole && mode === 'crafting') {
+    // The hero waits beside the picture, and comes into it to turn round once.
+    const top = anvilIn(run.area)!
+    const { turned } = crafting
+    portrait.facing = FACING + (turned ?? 0) * Math.PI * 2
+    const alone = portrait.run(run, { x: top.x - 1, z: top.z + 3.8 }, arms, 0, seat())
+    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil, view: turned === null ? portrait.look(top.setY(top.y + 0.45), hole, 1.75, 2.5) : portrait.view(hole, true) })
+  } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole, mode === 'inventory') }) }
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, on, dive?.region)

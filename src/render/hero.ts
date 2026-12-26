@@ -4,11 +4,11 @@ import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
 import { type SpellId, spellOf } from '../sim/spells'
 import { GATHER as HOLDING, GUNS, powerAt, SIGNATURES, WEAPONS } from '../sim/weapons'
-import { type Arms, barrelOf, FIRST_ARMS, glowsOf, wield } from './arms'
+import { type Arms, barrelOf, FIRST_ARMS, glowsOf, type Hand, wield } from './arms'
 import { Cape, tailor } from './cape'
 import { type Dye, fit, worn } from './finish'
 import { BUILD, frameOf, grade, measure, type Measures, place } from './frame'
-import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN, SHIN, THIGH } from './gear'
+import { type Body, dress, type Drive, JOINTS, type Joints, type Look, type Motion, MOVERS, PLAIN, SHIN, type Slot, THIGH } from './gear'
 import { additive } from './materials'
 import { lift, skeleton, skin } from './parts'
 import { Shine } from './shine'
@@ -61,6 +61,10 @@ const ghostly = () => new THREE.MeshBasicMaterial({
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 })
 
+/** The joints each piece hangs from. What is under it on them, as the arming suit is, belongs to its picture. A cloak has bones of its own. */
+const CARRIES: Record<Slot | Hand, readonly (typeof JOINTS)[number][]> = {
+  helm: ['head'], chest: ['chest', 'upperL', 'upperR'], gloves: ['foreL'], legs: ['hips', 'thighL', 'thighR'], boots: ['shinL', 'shinR', 'footL', 'footR'], cloak: [], weapon: ['hand'], gun: ['gun'],
+}
 /** Where the gun waits while both hands are busy: hanging at the left hip. */
 const HOLSTER = { at: v(0.27, -0.04, -0.04), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)) }
 
@@ -85,8 +89,8 @@ function carried(forearm: THREE.Quaternion, chest: THREE.Object3D, to: THREE.Qua
 }
 
 export class HeroView {
-  private root = new THREE.Group()
-  private joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
+  readonly root = new THREE.Group()
+  readonly joints = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Group()])) as Record<(typeof JOINTS)[number], THREE.Group>
   private skirt: THREE.Group[] = []
   /** Places that move by themselves, taken up in turn by whatever gear asks for one. */
   private movers = Array.from({ length: MOVERS }, () => new THREE.Group())
@@ -108,7 +112,7 @@ export class HeroView {
   private finery = TEMPER[1]
   private show: { t: number; burst: () => void } | null = null
   /** The whole hero in one mesh. The groups above are only its joints. */
-  private figure: THREE.SkinnedMesh
+  readonly figure: THREE.SkinnedMesh
   /** A flat copy that shows wherever scenery or a crowd covers the hero, but not through the floor. */
   private outline: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private bounds = new THREE.Sphere(undefined, 2.6)
@@ -291,6 +295,13 @@ export class HeroView {
     this.shoulders = cloak.width
   }
 
+  /** Which of the bones carry what is worn in a place, for showing that by itself. */
+  carries(place: Slot | Hand) {
+    const cloth = new Set<THREE.Object3D>(this.cape.bones)
+    const from = new Set<THREE.Object3D>(CARRIES[place].map((name) => this.joints[name]))
+    const under = (o: THREE.Object3D | null): boolean => !!o && (from.has(o) || under(o.parent))
+    return this.bones.map((b) => (cloth.has(b) ? place === 'cloak' : under(b)))
+  }
   /** The end of the gun's barrel in the world, or of what a spell is cast with, as last posed. */
   barrel(to: THREE.Vector3) {
     this.joints.gun.updateMatrix()

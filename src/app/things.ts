@@ -19,7 +19,11 @@ export function icon(item: Item | Material) {
   return i
 }
 /** What there is of each material, as a picture and a number. Hearts only show once there is one. */
-export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p[m]).map((m) => el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), wordFor(m, p[m])))
+export const purse = (p: Profile) => MATERIALS.filter((m) => m !== 'hearts' || p[m]).map((m) => {
+  const one = el('span', {}, icon(m), el('b', { textContent: String(p[m]) }), wordFor(m, p[m]))
+  one.dataset.of = m
+  return one
+})
 export const pips = (level: number) => el('span', { className: 'pips' }, ...Array.from({ length: level }, () => el('b')))
 /** A name that says what it is, where there is no room for two. */
 export const plainly = (item: Item) => (isArm(item) ? nameOf(item) : kindOf(item))

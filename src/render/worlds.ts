@@ -25,7 +25,8 @@ export type World = {
 }
 export type Built = {
   unmirrored: THREE.Object3D[]
-  tick(t: number): void
+  /** `hammer` is how high the smith of a camp holds it, where something else than their own work says so. */
+  tick(t: number, hammer?: number | null): void
   /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `shows` says what has been seen. */
   shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void; shows(p: Vec): boolean }
 }

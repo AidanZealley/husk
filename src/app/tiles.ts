@@ -13,15 +13,15 @@ export type Cell<K> = { key: K; face: Item | Material | null; name: string; temp
 /** A row, a column or a grid of buttons, one for each thing. They stay where they are and only change what they say, because a crowd of them is painted at once. */
 export class Tiles<K extends string | number> {
   private all: { button: HTMLButtonElement; said: string; key: K }[] = []
-  /** With `named`, what each is called is written beside its picture. */
-  constructor(private where: HTMLElement, private press: (key: K) => void, private named = false) {}
+  /** `press` is told whether a key did it, which is no finger that may only have wanted to look. With `named`, what each is called is written beside its picture. */
+  constructor(private where: HTMLElement, private press: (key: K, keyed: boolean) => void, private named = false) {}
 
   fill(cells: readonly Cell<K>[], chosen: K | null) {
     while (this.all.length > cells.length) this.all.pop()!.button.remove()
     cells.forEach((cell, i) => {
       if (!this.all[i]) {
         const tile = { button: el('button', { type: 'button', className: 'tile' }), said: '', key: cell.key }
-        tile.button.onclick = () => this.press(tile.key)
+        tile.button.onclick = (e) => this.press(tile.key, e.detail === 0)
         this.where.append(tile.button)
         this.all[i] = tile
       }

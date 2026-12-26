@@ -117,8 +117,8 @@ export const broken = (p: Profile, ids: readonly number[]) => breaks(p, ids).map
 export const foundIn = (kind: Item) => REGION_IDS.find((id) => Object.values(REGIONS[id].troves).some((trove) => (TROVES[trove] as readonly string[]).includes(kind)))
 /** Where more of a material comes from. */
 export const SOURCES: Record<Material, string> = {
-  ore: 'Every camp leaves some, and so does dismantling armour and swords.',
-  scrap: 'Every camp leaves some, and so does dismantling guns.',
-  cores: 'Crowned enemies and bosses leave them.',
-  hearts: 'Deep dungeons hold them, and the smith makes one from six core fragments.',
+  ore: 'From camps, and from armour and swords you dismantle.',
+  scrap: 'From camps, and from guns you dismantle.',
+  cores: 'From crowned enemies and bosses.',
+  hearts: 'From deep dungeons, or from six core fragments.',
 }

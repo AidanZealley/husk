@@ -138,6 +138,13 @@ The table is from the same sessions run in Node. `pnpm online <folder> 150 slow`
 
 The MacBook itself has not been tried.
 
+**Still weak: a friend too slow to catch up within a frame.** The test of that name in `test/online.test.ts` plays 20 seconds with a friend whose every frame is over before it began. It passes with its seed, 71, and that is partly luck. Of the seeds 70 to 81, tried in December 2026, five of twelve fail:
+
+- 73 and 76: the friend was 0.067 s behind the leader for a moment, where the test allows 0.05.
+- 70, 75 and 77: the two games went on well enough, but once everything had settled one of the heroes still stood 10 cm or more from where the leader had them.
+
+It was four of twelve before camps left scrap, so it is nothing new. Whoever takes this further can begin with those five seeds.
+
 ## Letting a friend in
 
 A plan for Aidan to approve. Nothing has been signed up for, published or opened.

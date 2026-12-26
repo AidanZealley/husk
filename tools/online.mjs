@@ -147,11 +147,20 @@ async function wholeDive() {
   const bags = await Promise.all([a, b].map((p) => p.evaluate(() => { const { now, past, ore, scrap } = husk.save().profile; return JSON.stringify([(now.found ?? past.at(-1).found).map((f) => f.id).sort(), ore, scrap]) })))
   ok('and have them in their own profile', bags[0] === bags[1] && bags[0].length > 10, bags[0].slice(0, 90))
   const open = await Promise.all([a, b].map((p) => p.evaluate(() => husk.save().profile.open.join('+'))))
-  ok('beating the region opens the next one for both', end && end[0].mode === 'done' && open.every((o) => o === 'crypt+second'), `${open}`)
+  ok('beating the region opens the next one for both', end && end[0].mode === 'done' && open.every((o) => o === 'crypt+works'), `${open}`)
 
+  // The friend goes on to their own camp, and is looking at something of the smith's as the next dive begins.
+  const spent = await b.evaluate(async () => {
+    await husk.camp()
+    for (let x = -14; x < 0 && husk.mode() === 'playing'; x++) for (let z = -12; z < 4 && husk.mode() === 'playing'; z++) { Object.assign(husk.run().heroes[0], { x, z }); husk.talk() }
+    const { ore, scrap, cores } = husk.save().profile
+    return [husk.mode(), ore, scrap, cores]
+  })
   // The leader starts another, and the friend is brought along. Then the leader leaves, and the friend plays on.
   await a.evaluate(() => document.querySelector('#done .again, #dead .again').click())
   ok('the next dive brings the friend along', !!(await until(async () => { const [p, q] = await both(); return p.seed !== now[0].seed && q.seed === p.seed && q.mode === 'playing' })))
+  const kept = await b.evaluate(() => { const { ore, scrap, cores } = husk.save().profile; return [ore, scrap, cores] })
+  ok('out of the smith\'s hands, with nothing spent', spent[0] === 'crafting' && `${spent.slice(1)}` === `${kept}` && await b.evaluate(() => document.querySelector('#crafting').getBoundingClientRect().width === 0), `${spent}, then ${kept}`)
   await a.evaluate(() => document.querySelector('#options .home').click())
   ok('leaving is heard', !!(await until(async () => (await state(b)).line.includes('gone'))))
   const left = (await state(b)).time

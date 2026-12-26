@@ -33,8 +33,8 @@ const go = async (page, button) => { await page.click(button); await page.waitFo
 
 try {
   // These share nothing with the page below, so they are checked at the same time as it.
-  const [phone, gear, below, two, door, between] = [gallery(), finds(), dungeon(), partner(), boss(), camp()]
-  for (const p of [phone, gear, below, two, door, between]) p.catch(() => {}) // reported below, where they are waited for
+  const [phone, gear, below, two, door, between, anvil] = [gallery(), finds(), dungeon(), partner(), boss(), camp(), smith()]
+  for (const p of [phone, gear, below, two, door, between, anvil]) p.catch(() => {}) // reported below, where they are waited for
   await page.goto(url)
   await page.waitForFunction('window.husk')
   ok('renderer', true, await get(() => { const g = document.createElement('canvas').getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) }))
@@ -214,6 +214,7 @@ try {
   await two
   await door
   await between
+  await anvil
   // After the rest, because it loads the page four times over.
   await character()
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
@@ -755,7 +756,7 @@ async function camp() {
     await husk.dive('zone')
     const s = husk.save(), { seed } = s.profile.now.at
     const find = (id, item, n) => s.apply({ type: 'find', find: { id: `${seed}:zone:${id}`, item, ...(n && { n }) } })
-    find('ore-1', 'ore', 200); find('cores-1', 'cores', 5)
+    find('ore-1', 'ore', 200); find('cores-1', 'cores', 7)
     find(0, 'helm/leather'); find(1, 'helm/leather')
   })
   await page.reload()
@@ -764,13 +765,30 @@ async function camp() {
   await go(page, '#title .to-camp')
   await page.waitForTimeout(2200)
   await shot('home')
-  ok('camp is home: no dive, and what was found is there', await state().then((s) => s.area === 'camp' && s.mode === 'playing' && s.now === 'camp' && s.ore === 200 && s.worn === 3 && s.carried === 1) && await page.isVisible('#hud .purse') && await page.locator('#hp').isHidden())
+  ok('camp is home: no dive, and what was found is there', await state().then((s) => s.area === 'camp' && s.mode === 'playing' && s.now === 'camp' && s.ore === 200 && s.cores === 7 && s.worn === 3 && s.carried === 1) && await page.isVisible('#hud .purse') && await page.locator('#hp').isHidden())
 
   const near = () => page.waitForFunction(() => !document.querySelector('#talk').hidden)
   await page.keyboard.down('w'); await near(); await page.keyboard.up('w')
   await page.waitForTimeout(400)
   await shot('smith')
   await page.keyboard.press('f')
+  await page.waitForTimeout(500)
+  await shot('anvil')
+  ok('F opens the smith on what is the least tempered, and Enter can forge it', (await state()).mode === 'crafting' && await get(() => /^Worn sword/.test(document.activeElement.ariaLabel)) && /temper 2/.test(await page.textContent('#forge')) && await get(() => document.querySelector('#forge').ariaDisabled) === 'false')
+  await page.keyboard.press('Enter')
+  ok('one press pays and makes it, before anything is shown', await state().then((s) => s.ore === 190 && s.sword === 2) && await get(() => document.querySelector('#crafting').classList.contains('showing')))
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter')
+  ok('any press gets the show over with, and makes nothing more', await state().then((s) => s.ore === 190 && s.sword === 2))
+  await page.waitForFunction(() => !document.querySelector('#crafting').classList.contains('showing'), null, { timeout: 1500 })
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter')
+  ok('without enough the button is off, and what is missing is said', await get(() => document.querySelector('#forge').ariaDisabled) === 'true' && /10 more\s*scrap/.test(await page.textContent('#crafting .mould.short')) && /camps/.test(await page.textContent('#crafting .source')) && (await state()).sword === 2)
+  await shot('anvil-short')
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter')
+  ok('six core fragments make a heart', await get(() => { const { cores, hearts } = husk.save().profile; return cores === 1 && hearts === 1 }))
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500)
+  ok('Escape only ends the show', (await state()).mode === 'crafting')
+  await page.keyboard.press('Escape')
+  ok('and then leaves', (await state()).mode === 'playing')
   await get(() => {
     window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
@@ -839,6 +857,56 @@ async function camp() {
   await page.click('#options .home')
   ok('from the pause screen it goes back to the title', (await state()).mode === 'title')
   await context.close()
+}
+
+/** The smith by controller, with far more things than fit on the screen, on every screen. Nothing of it is saved. */
+async function smith() {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+  page.setDefaultTimeout(PATIENCE)
+  watch(page)
+  const get = (f, a) => page.evaluate(f, a)
+  await page.goto(url + '?everything=4')
+  await page.waitForFunction('window.husk?.save()')
+  await get(async () => {
+    await husk.camp()
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    navigator.getGamepads = () => [pad]
+    window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
+    const p = WebGL2RenderingContext.prototype, link = p.linkProgram
+    window.links = 0
+    p.linkProgram = function (x) { window.links++; link.call(this, x) }
+    for (let x = -14; x < 0 && husk.mode() === 'playing'; x++) for (let z = -12; z < 4 && husk.mode() === 'playing'; z++) { Object.assign(husk.run().heroes[0], { x, z }); husk.talk() }
+  })
+  const [A, B, LB, RB, UP, DOWN] = [0, 1, 4, 5, 12, 13]
+  const taps = async (...all) => { for (const n of all) await get((n) => tap(n), n) }
+  const sees = () => get(() => { const b = document.activeElement.getBoundingClientRect(), g = document.querySelector('#crafting .list').getBoundingClientRect(); return document.activeElement.closest('.list') && b.top >= g.top - 1 && b.bottom <= g.bottom + 1 })
+  const all = await page.locator('#crafting .list .tile').count()
+  ok('the smith opens with everything there is', all > 40 && await sees(), String(all))
+  for (const [w, h, name] of [[1512, 860, 'mac'], [844, 390, 'phone'], [390, 844, 'upright'], [1280, 800, 'desk']]) {
+    await page.setViewportSize({ width: w, height: h })
+    await page.waitForTimeout(200)
+    let lost = 0
+    for (let i = 0; i < 14; i++) { await taps(name === 'mac' || name === 'upright' ? DOWN : UP); if (!(await sees())) lost++ }
+    const cut = await get(() => ['#forge', '#crafting .leave', '#crafting .tabs', '#crafting .moulds', ...[...document.querySelectorAll('#crafting .mould')].map((_, i) => `#crafting .mould:nth-child(${i + 1})`)].filter((w) => { const b = document.querySelector(w).getBoundingClientRect(); return !(b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && document.querySelector(w).scrollWidth <= document.querySelector(w).clientWidth + 1) }))
+    ok(`at the smith everything can be reached at ${w} by ${h}`, lost === 0 && !cut.length, `${lost} out of sight, cut off: ${cut}`)
+    if (out) await page.screenshot({ path: join(out, `smith-${name}.png`) })
+  }
+  const was = await get(() => document.activeElement.ariaLabel)
+  await taps(RB)
+  ok('RB goes to the skills, of which there are none yet', /no skills yet/.test(await page.textContent('#crafting .empty')) && await page.locator('#forge').isHidden())
+  await taps(LB)
+  ok('and LB back to the same thing', await get(() => document.activeElement.ariaLabel) === was)
+  await taps(A)
+  const made = await get(() => ({ five: Object.values(husk.save().profile.worn).concat(husk.save().profile.carried).filter((t) => t?.temper === 5).length, hearts: husk.save().profile.hearts }))
+  ok('A brings one thing to temper 5, for one heart', made.five === 1 && made.hearts === 8, JSON.stringify(made))
+  await page.waitForTimeout(4200)
+  if (out) await page.screenshot({ path: join(out, 'smith-five.png') })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForFunction(() => !document.querySelector('#crafting').classList.contains('showing'))
+  ok('and no shader is made for any of it', (await get(() => links)) === 0, String(await get(() => links)))
+  await taps(B)
+  ok('B leaves', (await get(() => husk.mode())) === 'playing')
+  await page.context().close()
 }
 
 /** The gear gallery on an upright phone, used only by touch. */
