@@ -1,5 +1,5 @@
 import { pay } from './dust.ts'
-import { canHit, isBoss, specOf, type Struck, struckAt } from './foes.ts'
+import { canHit, isBoss, isGreat, specOf, type Struck, struckAt } from './foes.ts'
 import { daze, hold, hurtFoe } from './harm.ts'
 import { dist, turn, type Vec } from './math.ts'
 import type { Area } from './area.ts'
@@ -112,7 +112,7 @@ function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boo
 /** Who does what, from where. */
 type From = Vec & Pick<SignatureStrike, 'signature' | 'level'> & { by: number }
 /** What it is worth when it comes in by itself, and how many seconds after the rip it pulls and rips. */
-const [TIDE, TIDE_PULLS, TIDE_RIPS] = [0.4, 0.2, 0.54]
+const [TIDE, TIDE_PULLS, TIDE_RIPS] = [0.25, 0.2, 0.54]
 
 /** Drags everyone near into a heap. */
 function pull(run: Run, o: From & { facing: number }, spec: Drag, tune: Tune, n = 0) {
@@ -121,9 +121,11 @@ function pull(run: Run, o: From & { facing: number }, spec: Drag, tune: Tune, n 
   tell(run, o.by, o, 'pull', o, o.facing, far, n)
   parry(run, (p) => dist(p, o) < far)
   for (const { f } of around(run, o, far)) {
+    // A tide by itself is too weak for anyone great.
+    if (n && isGreat(f)) continue
     // Straight to the heap. Whoever is heavy only comes part of the way, and nobody flies past it.
     const push = (dist(f, heap) * DRAG) / Math.max(1, specOf(f).give)
-    land(run, run.heroes[o.by], f, toward(f, heap) ?? { x: 0, z: 1 }, { damage: spec.tug, push, stop: 0 }, tune)
+    land(run, run.heroes[o.by], f, toward(f, heap) ?? { x: 0, z: 1 }, { damage: spec.tug, push, stop: 0 }, tune, !n)
   }
 }
 /** Goes through the heap, and says how many there were. */
@@ -134,7 +136,7 @@ function rip(run: Run, o: From & { facing: number }, spec: Drag, tune: Tune, wor
   const there = around(run, o, spec.wide)
   for (const { f, on } of there) {
     land(run, run.heroes[o.by], f, toward(o, on) ?? { x: 0, z: 1 }, blowOf(spec, tune, o, worth), tune, worth === 1, on)
-    if (stuns) daze(run, f, stuns)
+    if (stuns && !isGreat(f)) daze(run, f, stuns)
   }
   return there.length
 }
@@ -269,10 +271,10 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Signatur
 const blowOf = ({ damage, push, stop }: Signature, tune: Tune, { signature, level }: Pick<SignatureStrike, 'signature' | 'level'>, share = 1) =>
   ({ damage: damage * share * (levelOf({ id: signature, level }).worth ?? 1) * tune.damage, push: push * tune.knockback, stop: stop * tune.hitstop * (share < 1 ? 0.5 : 1) })
 
-/** The one place a signature hurts anyone. Only its main blow `pays` in ammo. */
-function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, pays = false, on?: Struck) {
-  if (pays) h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
-  hurtFoe(run, f, dir, damage, push, stop, 'signature', tune, h.strength.weapon, run.heroes.indexOf(h), on)
+/** The one place a signature hurts anyone. Only its `main` blow stops an attack that shows red, breaks a shield and pays in ammo, because what comes of itself after it would do all three for nothing. */
+function land(run: Run, h: Hero, f: Foe, dir: Vec, { damage, push, stop }: { damage: number; push: number; stop: number }, tune: Tune, main: boolean, on?: Struck) {
+  if (main && damage > 1) h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)
+  hurtFoe(run, f, dir, damage, push, stop, main ? 'signature' : 'echo', tune, h.strength.weapon, run.heroes.indexOf(h), on)
 }
 
 const tell = (run: Run, hero: number, { signature }: { signature: SignatureStrike['signature'] }, part: Part, { x, z }: Vec, facing: number, size: number, n = 0) =>

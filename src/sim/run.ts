@@ -211,8 +211,8 @@ export type GroupState =
   | { kind: 'lull'; wave: number; t: number }
   | { kind: 'clear' }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, a gun bolt, an explosion, a bloat bursting, lightning, or a floor on fire. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, whatever of one is not its main blow (`echo`), a gun bolt, an explosion, a bloat bursting, lightning, or a floor on fire. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'echo' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
 
 /** The moments of a signature. */
 export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'ring' | 'tooth' | Follows

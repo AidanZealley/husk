@@ -180,7 +180,7 @@ export const SIGNATURES = {
   line: {
     name: 'Clean Line', for: 'sword', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
     at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 4.8, runs: 0.12, wide: 1.3, opens: 0.22,
-    then: { back: { speed: 26, far: 5.6, wide: [1.3, 1.3], worth: 0.4 }, across: { speed: 26, far: 6.4, wide: [1.2, 1.2], worth: 0.4, waits: 0.2 } },
+    then: { back: { speed: 26, far: 5.6, wide: [1.3, 1.3], worth: 0.25 }, across: { speed: 26, far: 6.4, wide: [1.2, 1.2], worth: 0.25, waits: 0.2 } },
     levels: [
       { adds: 'Runs through them, and every cut opens at once' },
       { adds: 'Your shadow runs back through them', then: ['back'] },
@@ -192,14 +192,14 @@ export const SIGNATURES = {
     at: 0.44, chain: 0.64, time: 0.84, damage: 3.8, push: 2.6, stop: 3, far: 4.8, pulls: 0.12, tug: 0.25, heap: 1.5, wide: 3.2,
     levels: [
       { adds: 'Hooks them into a heap, then rips through it' },
-      { adds: 'Reaches further, and stuns whoever is left', worth: 1.15, far: 5.4, stuns: 1.4 },
-      { adds: 'The tide comes in again by itself', worth: 1.15, far: 5.4, stuns: 1.4, again: true },
+      { adds: 'Reaches further, and stuns whoever is left', far: 5, stuns: 0.9 },
+      { adds: 'The tide comes in again by itself', far: 5, stuns: 0.9, again: true },
     ],
   },
   wings: {
     name: 'Oathwings', for: 'sword', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
     at: 0.14, chain: 0.34, time: 0.54, damage: 4, push: 2.4, stop: 1.2, far: 8, speed: 17, wide: [1.6, 3], round: 2,
-    then: { back: { speed: 19, far: 8, wide: [2.4, 1.6], worth: 0.4 }, behind: { speed: 17, far: 8, wide: [1.6, 3], worth: 1 } },
+    then: { back: { speed: 19, far: 8, wide: [2.4, 1.6], worth: 0.25 }, behind: { speed: 17, far: 8, wide: [1.6, 3], worth: 0.25 } },
     levels: [
       { adds: 'One pair flies out, through everyone' },
       { adds: 'They turn, and fly back to you', then: ['back'] },
@@ -209,11 +209,11 @@ export const SIGNATURES = {
   upheaval: {
     name: 'Upheaval', for: 'heavy', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
     at: 0.3, chain: 0.66, time: 0.9, damage: 8, push: 2, stop: 2.6, far: 8.5, speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
-    then: { after: { speed: 16, far: 8.5, wide: [1.6, 3], worth: 0.5, waits: 0.34, teeth: 7 } },
+    then: { after: { speed: 16, far: 8.5, wide: [1.6, 3], worth: 0.3, waits: 0.34, teeth: 7 } },
     levels: [
       { adds: 'One row of teeth, straight ahead' },
-      { adds: 'Teeth come up all round you too', worth: 1.15, ring: 4.2 },
-      { adds: 'A second row follows the first', worth: 1.15, ring: 4.2, then: ['after'] },
+      { adds: 'Teeth come up all round you too', ring: 4.2 },
+      { adds: 'A second row follows the first', ring: 4.2, then: ['after'] },
     ],
   },
 } as const satisfies Record<SignatureId, Signature>

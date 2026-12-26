@@ -20,7 +20,7 @@ export function newBody(f: Foe, kind: BodyKind, parts: number): Body {
 }
 
 /** Any blow not listed lands like a cut. */
-const POWER: Partial<Record<Blow, number>> = { cut: 1, back: 1.1, slam: 1.9, heave: 1.7, signature: 2, thrust: 1.2, blast: 1.8, bolt: 0.55, burst: 1.9, zap: 0.9, burn: 0.12 }
+const POWER: Partial<Record<Blow, number>> = { cut: 1, back: 1.1, slam: 1.9, heave: 1.7, signature: 2, echo: 1.2, thrust: 1.2, blast: 1.8, bolt: 0.55, burst: 1.9, zap: 0.9, burn: 0.12 }
 
 /** Knocks a body in the direction of a blow. */
 export function impact(b: Body, blow: Blow, dx: number, dz: number) {

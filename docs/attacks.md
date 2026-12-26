@@ -40,6 +40,7 @@ Worked out when asked, never stored: whether a wound would break it off (`isStea
 
 ## Choices
 
+- **Only the attack itself stops what shows red**, breaks a shield and gives the gun its charge. What comes of itself after it, at levels 2 and 3, only hurts and pushes. The blow is called an `echo`.
 - **On a controller the left stick aims a heavy attack**, because the thumb that holds Y is the one the right stick needs. It looks for no target then, and stays where it was pointed until the attack is over, even if the stick is let go with the button.
 - **A dash calls it off**, and nothing is paid until it goes. A cut or a shot in between does not: it goes on being aimed after.
 - **What it would reach is drawn on the floor** by `sight.ts`, from `floorOf` in `signatures.ts`. A test holds that against who is really struck. A new kind of heavy attack has to say its shape there before it compiles.

@@ -124,7 +124,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     emit(run, { type: 'hit', ...at })
     return light(run, f)
   }
-  /** Too slight to make anyone flinch, and from below, where there is no shield. */
+  /** Too slight to make anyone flinch, and from below, where there is no shield. An echo makes nobody flinch either. */
   const slight = blow === 'burn'
   const shielded = !slight && covered(f, wrap(Math.atan2(-dir.x, -dir.z) - f.facing))
   // What nothing can push, nothing can knock aside.
@@ -154,7 +154,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   if (shielded) {
     f.action = { kind: 'daze', t: 0, time: BROKEN }
     emit(run, { type: 'break', ...at })
-  } else if (slight) return
+  } else if (slight || blow === 'echo') return
   else if (braced) {
     if (!isBoss(f)) emit(run, { type: 'resist', ...at })
   } else if (spec.give > 0.3 && !held && !isHelpless(f)) f.action = { kind: 'stagger', t: 0 }

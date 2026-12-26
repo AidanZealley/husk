@@ -143,7 +143,7 @@ Three for each skill, and none is only a wider version of the one before. Built 
 | **Millstone** | Below | Each turn pulls them in | A fourth turn |
 | **Headsman** | Below | The crack runs on, through whoever is behind | If it kills, half of its dust comes back |
 
-**What a level adds to a heavy attack happens by itself**, after the hand is done, so nothing about the press, its length or when you are safe changes with it. That is why it is a shadow that runs back and not you: running back yourself was the plan, but it needed a press of its own with a time to it. Each is a `Strike` that follows the first, with a share of its harm (`then` in `weapons.ts`), and only the first blow gives the gun its charge. The floor shows what the attack itself will reach while it is aimed, and not what follows.
+**What a level adds to a heavy attack happens by itself**, after the hand is done, so nothing about the press, its length or when you are safe changes with it. That is why it is a shadow that runs back and not you: running back yourself was the plan, but it needed a press of its own with a time to it. Each is a `Strike` that follows the first, with a share of its harm (`then` in `weapons.ts`), and only the attack itself gives the gun its charge, breaks a shield or stops an attack that shows red. What follows did all that too at first, and a masher in the Works then lived three to seven times as often. The floor shows what the attack itself will reach while it is aimed, and not what follows.
 
 ## Which skills, and where
 

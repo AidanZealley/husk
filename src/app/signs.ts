@@ -54,10 +54,18 @@ export class Signs {
       }
       // Above a door.
       const up = Math.round(y - this.pipe.rise(top === undefined ? 0.18 : 0.012))
-      // The camp is small enough that nobody in it should go without a name.
-      p.style.transform = `translate(${Math.round(x)}px, ${isCamp(run.area) ? Math.max(p.offsetHeight + 8, up) : up}px) translate(-50%, -100%)`
+      p.style.transform = `translate(${isCamp(run.area) && !p.hidden ? this.within(p, x, up) : `${Math.round(x)}px, ${up}px`}) translate(-50%, -100%)`
     })
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
+  }
+
+  /** The camp is small enough that nobody in it should go without a name, so a sign there stays on the window, and to the right of what the corner says. */
+  private within(p: HTMLElement, x: number, y: number) {
+    const [w, h, corner] = [p.offsetWidth / 2 + 8, p.offsetHeight + 8, $('#wave').getBoundingClientRect()]
+    const [low, left] = [$('#left').getBoundingClientRect(), Math.max(w, Math.min(innerWidth - w, x))]
+    const [right, bottom] = [Math.max(corner.right, low.right), Math.max(corner.bottom, low.bottom) + 8]
+    const top = Math.max(h, y)
+    return `${Math.round(top - h < bottom ? Math.max(right + w, left) : left)}px, ${Math.round(top)}px`
   }
 
   /** A gate names its region and says whether the hero is ready for its boss, and to whoever comes up to it, what to do about that. */

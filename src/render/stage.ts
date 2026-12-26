@@ -347,7 +347,7 @@ export class Stage {
         const kill = e.type === 'kill'
         if (kill) this.deaths++
         const k = kill ? this.room() : 1
-        const blow = e.blow === 'signature' ? KILLS[this.players[who ?? this.me].signature] : e.blow
+        const blow = e.blow === 'signature' || e.blow === 'echo' ? KILLS[this.players[who ?? this.me].signature] : e.blow
         if (kill) this.crowd.kill(e.id, blow, e.dx, e.dz, e.held)
         else this.crowd.hit(e.id, blow, e.dx, e.dz)
         // One that stays where it fell has already had its end.
@@ -378,7 +378,7 @@ export class Stage {
           this.burst(e.x, 1, e.z, kill ? 12 * k : 4, foe.glow, 4.5, e.dx * 0.8, e.dz * 0.8, 0.1)
           this.shove(e.dx, e.dz, 0.05)
         } else if (e.blow === 'burn') this.burst(e.x, 0.5, e.z, kill ? 12 * k : 2, HUES.cinder, 2.4, 0, 0, 0.08)
-        else if (e.blow === 'signature') this.struck(e, blow, k, edge)
+        else if (e.blow === 'signature' || e.blow === 'echo') this.struck(e, blow, k, edge)
         else if (e.blow === 'heave') {
           // A dull burst out of the far side, and the whole view goes with it.
           this.burst(e.x + e.dx * 0.3, 1, e.z + e.dz * 0.3, kill ? 20 * k : 10, foe.glow, kill ? 7 : 5, e.dx * 1.3, e.dz * 1.3, 0.14)

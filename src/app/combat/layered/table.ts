@@ -380,7 +380,7 @@ export const MIXES: Record<string, Mix> = {
 }
 
 /** What a blow was struck with. The blast of another enemy was not struck with anything, a spell is not either, and a signature is heard striking already, as one of its parts. */
-const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
+const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'echo' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
 /** Anything big sounds lower than something small made of the same. */
 const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind }).size) ** 0.4
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
@@ -391,7 +391,7 @@ const GUARDS: Partial<Record<FoeKind, Note>> = { doorkeeper: { id: 'gate' }, tor
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
 /** How loud whoever is caught by one of these is, beside anyone struck by hand. Each has a sound of its own already. */
-const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, zap: 0.4, burn: 0.2 }
+const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, echo: 0.4, zap: 0.4, burn: 0.2 }
 /** Seconds that dust takes to reach whoever gets it, as `render/dust.ts` draws it. */
 export const ARRIVES = 0.42
 /** The voice of a hero's blade, which does one thing at a time. */

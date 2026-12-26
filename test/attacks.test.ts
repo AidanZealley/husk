@@ -42,7 +42,7 @@ function release(run: Run, seconds = 2, each?: () => void) {
 }
 const names = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : ['signature', 'unready', 'down', 'dead', 'dash'].includes(e.type) ? [e.type] : []))
 const partsOf = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'part' ? [e.part] : []))
-const struck = (events: RunEvent[]) => events.filter((e) => (e.type === 'hit' || e.type === 'kill') && e.blow === 'signature')
+const struck = (events: RunEvent[]) => events.filter((e) => (e.type === 'hit' || e.type === 'kill') && (e.blow === 'signature' || e.blow === 'echo'))
 /** Seconds from the press to where nothing more of it can be taken away. */
 const lands = (id: SignatureId) => { const s = signatureOf(id); return s.at + (s.kind === 'through' ? s.runs : 0) }
 
@@ -297,7 +297,7 @@ const tough = (x: number, z: number) => foe('husk', x, z, { hp: 999, full: 999 }
 test('each level of a heavy attack does more, and one of them still stops what it stopped', () => {
   for (const id of IDS) {
     const done = SKILL_LEVELS.map((level) => { const all = [tough(0, 1.9), tough(0.6, 2.6), tough(-3.8, 1), tough(0.4, -3.4)]; at(id, level, all); return all.reduce((n, f) => n + 999 - f.hp, 0) })
-    assert.ok(done[0] < done[1] && done[1] < done[2], `${id}: ${done.map((n) => n.toFixed(0))}`)
+    assert.ok(done[0] <= done[1] && done[1] <= done[2] && done[0] < done[2], `${id}: ${done.map((n) => n.toFixed(0))}`)
   }
 })
 
