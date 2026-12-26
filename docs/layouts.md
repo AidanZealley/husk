@@ -104,7 +104,7 @@ The Works' line-ups (`OPEN` in `lineups.ts` and in `dungeon.ts`) are written wit
 | Charger | `ram` | The Works' own mark: 1 to 5, in two camps out of three. Goes in a straight line, and stone and mire both stop it helpless. That is what the standing stones and pools are for |
 | Heavy | `brute` | 1 to 3. Slow, great blows, and always leaves health, so more of them mostly feed a masher |
 | Shield | `bulwark` | 2 to 4. Has to be got round, and buys time for the casters behind it |
-| Bomb | `bloat` | 2 to 4 among at least 12 of the crowd or swarm. Lit by a shot, never put out |
+| Bomb | `bloat` | 2 to 4 among at least 12 of the crowd or swarm. Lit by any blow, never put out |
 | Keeper | `choir` | 1. Only means anything beside a great one (crowned, or `cost` of 2.5 and up, `isGreat`), so never more keepers than those |
 
 What each line-up asks for, which its creatures have to keep true:

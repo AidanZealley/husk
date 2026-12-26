@@ -53,11 +53,11 @@ function choose(run: Run, f: Foe) {
 }
 
 /** How long someone has to stay near a thing that can burst to light it, and how long it takes to cool from there once they back away. */
-const [HEATS, COOLS] = [1.1, 1.8]
+const [HEATS, COOLS] = [1.6, 1.8]
 /** How much further off someone must be before it cools than they had to come for it to heat, or it would dither at the edge. */
 const SLACK = 0.4
 
-/** Heats whatever can burst while a hero stays near, and cools it once they back away. At the top it is lit, and there is no way back. */
+/** Heats whatever can burst while a hero stays near without striking it, and cools it once they back away. At the top it is lit, and there is no way back. */
 function smoulder(run: Run, f: Foe) {
   const { at, rises } = f.heat ?? { at: 0, rises: false }
   const near = run.heroes.some((h) => stands(h) && dist(h, f) < specOf(f).range + (rises ? SLACK : 0))

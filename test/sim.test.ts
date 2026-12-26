@@ -221,17 +221,17 @@ test('a shield stops light blows from the front, but not from behind and not hea
   }
 })
 
-test('a blade only knocks a bloat about, a shot lights it, and the blast hurts its own side', () => {
+test('any blow lights a bloat, going on striking it does not hold it up, and the blast hurts its own side', () => {
   const run = duel('bloat', 12)
   const near = { ...duel('husk', 13.5).foes[0], id: 100 }
   const far = { ...duel('husk', 25).foes[0], id: 101 }
   run.foes.push(near, far)
-  for (const blow of ['cut', 'slam', 'heave'] as const) assert.deepEqual(strike(run, blow, 1, 99), ['hit'], blow)
-  assert.notEqual(run.foes[0].action.kind, 'windup')
-  Object.assign(run.foes[0], { x: 12, vx: 0 })
-  assert.deepEqual(strike(run, 'bolt', 1, 0.1), ['hit', 'windup'])
-  assert.deepEqual(strike(run, 'cut', 1, 99), ['hit'], 'nothing puts it out')
-  const events = play(run, FOES.bloat.windup)
+  for (const blow of ['cut', 'slam', 'heave', 'bolt', 'zap'] as const) assert.deepEqual(strike(duel('bloat', 12), blow, 1, 0.1), ['hit', 'windup'], blow)
+  const events = []
+  for (let t = 0; t < FOES.bloat.windup + 0.05; t += 0.1) {
+    if (run.foes[0].kind === 'bloat') strike(run, 'cut', 1, 0.1)
+    events.push(...play(run, 0.1))
+  }
   assert.deepEqual(events.filter((e) => e.type === 'kill').map((e) => e.type === 'kill' && e.foe), ['bloat', 'husk'])
   assert.deepEqual(run.foes.map((f) => f.id), [101])
   assert.equal(run.kills, 2)
@@ -244,10 +244,10 @@ test('staying near a bloat lights it, and backing away in time cools it', () => 
     run.heroes[0].x -= 12
     return { bloat: run.foes[0], events: [...events, ...play(run, then)].map((e) => e.type).filter((t) => ['prime', 'cool', 'windup'].includes(t)) }
   }
-  const left = close(0.7, 2)
+  const left = close(1, 2)
   assert.deepEqual(left.events, ['prime', 'cool'])
   assert.equal(left.bloat.heat?.at, 0)
-  assert.deepEqual(close(1.3, 0.2).events, ['prime', 'windup'], 'too late')
+  assert.deepEqual(close(1.8, 0.2).events, ['prime', 'windup'], 'too late')
 })
 
 test('a choir gives one great enemy the whole song, which nothing gets through, and hides behind it', () => {
