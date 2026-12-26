@@ -3,6 +3,7 @@ import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
 import { isBoss } from '../sim/foes'
 import { isCamp } from '../sim/camp'
+import { dist } from '../sim/math'
 import { asleep } from '../sim/horde'
 import type { Dive } from '../sim/dive'
 import type { DiveId } from '../sim/places'
@@ -23,7 +24,7 @@ import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
 import { plainly } from '../profile/items'
 import { hangSheet, icon } from './things'
-import { type SkillId, skillOf } from '../sim/skills'
+import { isSpell, type SkillId, skillOf } from '../sim/skills'
 
 const FOE_NAMES: Record<FoeKind, string> = { dummy: 'Dummy', husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir',
   briarling: 'Briarling', wasp: 'Rustwasp', owl: 'Lantern owl', bear: 'Root bear', boar: 'Stack boar', tortoise: 'Boiler tortoise', toad: 'Spore toad', doe: 'Moss doe', hound: 'Hound', doorkeeper: 'The Doorkeeper', stag: 'The Iron Stag' }
@@ -259,7 +260,9 @@ export class UI {
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
     const camp = isCamp(run.area)
-    const left = camp ? (trying ? `Trying ${skillOf(trying.id).name}, level ${trying.level}` : '') : awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
+    const left = camp ? (trying ? `Trying ${skillOf(trying.id).name}, level ${trying.level}. ` : '') : awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
+    // Whoever is about to try one on the dummies can do more with it than press it.
+    const hint = !!run.area.yard?.dummies.some((d) => dist(d, hero) < 6) && !(trying && isSpell(trying.id))
     const { action } = hero
     // While down the bar is what has been done to save them. The seconds are always a number.
     const saved = action.kind === 'down' ? Math.min(1, action.done / action.need) : null
@@ -267,7 +270,7 @@ export class UI {
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
     const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(3)}|${JSON.stringify(hero.loadout.signature)}|${JSON.stringify(hero.loadout.spell)}|${place}|${left}`
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(3)}|${JSON.stringify(hero.loadout.signature)}|${JSON.stringify(hero.loadout.spell)}|${place}|${left}|${hint}`
     if (now === this.shown) return
     this.shown = now
     const full = `${(saved ?? hp) * 100}%`
@@ -306,7 +309,7 @@ export class UI {
       $('#lives').setAttribute('aria-label', `${run.lives} of ${most} lives left`)
     }
     $('#wave').textContent = place
-    $('#left').textContent = left
+    $('#left').replaceChildren(left, ...(hint ? ['Hold ', el('kbd', { className: 'keys', textContent: 'E' }), el('kbd', { className: 'pad', textContent: 'Y' }), ' to aim it'] : []))
   }
 
   banner(text: string) {

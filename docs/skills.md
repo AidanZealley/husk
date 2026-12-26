@@ -1,6 +1,6 @@
 # Skills
 
-Status, 26 December 2026: **steps 1 to 3 are built**: the bar, four heavy attacks, three spells, and learning them from the teacher for trophies. Levels 2 and 3 of the heavy attacks, Millstone and Headsman are still a plan. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
+Status, 26 December 2026: **steps 1 to 4 are built**: the bar, four heavy attacks, three spells, learning them from the teacher for trophies, and three levels of each. Millstone and Headsman are still a plan. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
 
 **The game in one line:** the dead release dust, dust fills one bar, and the bar pays for heavy attacks (a quarter or half of it) or a spell (all of it).
 
@@ -129,19 +129,21 @@ Mashing pays more in armour, now as before. 32 zones each, as far as the boss:
 
 ## Levels
 
-Three for each skill, and none is only a wider version of the one before. Built for the spells.
+Three for each skill, and none is only a wider version of the one before. Built for all but the last two.
 
 | | 1 | 2 | 3 |
 | --- | --- | --- | --- |
 | **Arc Lash** | Strikes six times | Comes back through them and stuns the last | Forks in two, through ten |
 | **Gyre** | Drags them together, then claps | Swallows what they throw, and is wider | Holds them helpless before the clap |
 | **Cinderfall** | One falls | Three, marching away from you | The last is huge, and the floor burns |
-| **Clean Line** | As now | You can run back through within a second, for nothing | A second line opens across the first |
-| **Undertow** | As now | The first turn breaks guards | A third turn rips again |
-| **Oathwings** | As now | The wings come back | A second pair flies out behind you |
-| **Upheaval** | As now | Teeth come up all round you too | A second row follows the first |
+| **Clean Line** | Every cut opens at once | Your shadow runs back through them | A last cut crosses the first |
+| **Undertow** | Hooks them in, then rips | Reaches further, and stuns whoever is left | The tide comes in again by itself |
+| **Oathwings** | One pair flies out | They turn, and fly back to you | A second pair flies out behind you, and comes back as well |
+| **Upheaval** | One row of teeth | Teeth come up all round you too | A second row follows the first |
 | **Millstone** | Below | Each turn pulls them in | A fourth turn |
 | **Headsman** | Below | The crack runs on, through whoever is behind | If it kills, half of its dust comes back |
+
+**What a level adds to a heavy attack happens by itself**, after the hand is done, so nothing about the press, its length or when you are safe changes with it. That is why it is a shadow that runs back and not you: running back yourself was the plan, but it needed a press of its own with a time to it. Each is a `Strike` that follows the first, with a share of its harm (`then` in `weapons.ts`), and only the first blow gives the gun its charge. The floor shows what the attack itself will reach while it is aimed, and not what follows.
 
 ## Which skills, and where
 
@@ -248,11 +250,9 @@ Version 9 became version 10:
 | **1, built** | Dust, the heavy attacks at a press, a gun and a spell together, the buttons. The options still choose what is tried | A dive with each sword and spell | `dust.test.ts`, `survive`, `worth`, `pace boss`, `online` | It may not feel earned, or be too hard for whoever never presses Y |
 | **2, built** | Skills in the profile, heavy attacks by kind of sword, two places in the inventory, dust kept in the save | Change swords and attacks | `save.test.ts`, `saves`, `online` | Old saves |
 | **3, built** | Trophies, the teacher, the dummies. The options for trying are gone | From nothing to a first spell | `climb`, taught to shop for skills, `drops`, `camp.test.ts` | The pace, and dummies being the first enemies with no group |
-| 4 | Levels 2 and 3 of the heavy attacks | Each at the dummies | The same, and `sounds layers` | Twelve small things to draw and hear. Can be done a few at a time |
+| **4, built** | Levels 2 and 3 of the heavy attacks | Each at the dummies | The same, and `sounds layers` | Twelve small things to draw and hear. Can be done a few at a time |
 | 5 | Millstone and Headsman | At the dummies, then the stag | `attacks.test.ts`, `worth`, `pace boss works arms`, `poses` | Poses take longest. Headsman may be too good at bosses |
 | 6 | Choir's Shell and Rime | A boss with the Shell | As for step 1 | The Shell could make a boss harmless |
-
-Until step 4 the teacher has only the first level of heavy attacks.
 
 **Left out:** staffs, which would be a third kind beside quick and heavy, and skills that a boss teaches.
 

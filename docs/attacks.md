@@ -25,7 +25,7 @@ Problem class: an action with an end, and blows that go on after the hand that s
 | `hero.buffer`: a press that came a moment early | `remember` and the hero's own turn. A wound clears it | The hero's own turn |
 | `hero.action`: `swing` with its place in the chain, `signature` with which one and how long ago | The hero's own turn. `hurtHero` puts them out of it | Everything that draws, plays sounds or gives inputs |
 | `hero.combo`: which blow comes next, for half a second | The hero's own turn | The same |
-| `run.strikes`: what outlives the hand. `cuts` that hang on whoever was run past, and a `front` that goes out along the floor | `signature` adds one. `moveStrikes` in `strikes.ts` alone moves them on, notes whom they have reached, and ends them | `signatures/view.ts` |
+| `run.strikes`: what outlives the hand. `cuts` that hang on whoever was run past, a `front` that goes out along the floor, and a `tide` that does an Undertow again. A higher level is only more of these: `as` says which one a front is | `signature` adds one. `moveStrikes` in `strikes.ts` alone moves them on, notes whom they have reached, and ends them | `signatures/view.ts` |
 
 Worked out when asked, never stored: whether a wound would break it off (`isSteady`), whether they are safe because it has not landed yet (`isSure`), whether a hero is on the run of a Clean Line (`isRunning`), and all the light on the hero and the blade.
 
