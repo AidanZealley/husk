@@ -13,12 +13,12 @@ import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
 import { costOf } from '../sim/weapons'
 import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
-import type { Find, Gain } from '../profile/profile'
-import { icon, newsOf, plainly } from './bag'
+import type { Gain, Kept } from '../profile/profile'
 import { type SignatureId, SIGNATURES } from '../sim/weapons'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
+import { hangSheet, icon, plainly } from './things'
 
 const FOE_NAMES: Record<FoeKind, string> = { husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir',
   briarling: 'Briarling', wasp: 'Rustwasp', owl: 'Lantern owl', bear: 'Root bear', boar: 'Stack boar', tortoise: 'Boiler tortoise', toad: 'Spore toad', doe: 'Moss doe', hound: 'Hound', doorkeeper: 'The Doorkeeper', stag: 'The Iron Stag' }
@@ -27,22 +27,22 @@ const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'bag' | 'trade'
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'wardrobe' | 'trade'
 /** How a dive went, as the screens after a fall and at the end tell it. */
-export type Sum = { time: number; kills: number; falls: number; found: readonly Loot[]; stuff: readonly Stuff[] }
+export type Sum = { time: number; kills: number; falls: number; found: readonly Kept[]; stuff: readonly Stuff[] }
 /** So much of a material. */
 export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
-/** A find, and what it did for its kind. */
-export type Loot = { find: Find; gain: Gain }
-const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melts into ${ore} ore` : `Temper ${to}`)
-type Hooks = { change(): void; bag(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+/** What a find did for its kind. */
+const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melted into ${ore} ore` : `Temper ${to}`)
+type Hooks = { change(): void; wardrobe(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
   private painters: (() => void)[] = []
 
   constructor(private settings: Settings, private hooks: Hooks) {
+    hangSheet()
     $('#news').replaceChildren(...NEWS.map((n) => el('li', { textContent: n })))
     $('#version').textContent = `Build ${__VERSION__}`
     const arenas = (Object.keys(ARENAS) as ArenaId[]).map((id) => [id, ARENA_NAMES[id]] as const)
@@ -58,7 +58,7 @@ export class UI {
     this.spell()
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
-    for (const b of document.querySelectorAll<HTMLButtonElement>('.open-bag')) b.onclick = () => hooks.bag()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.open-wardrobe')) b.onclick = () => hooks.wardrobe()
     $('#carry').onclick = () => hooks.carryOn()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
@@ -198,24 +198,31 @@ export class UI {
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
     $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
     const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
-    $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map(({ find, gain }) => row(find.item, plainly(find.item), newsOf(gain))))
+    $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map(({ item, gain }) => row(item, plainly(item), gain ? gained(gain) : '')))
     $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
-  /** What the title and the bag buttons offer, which depends on the profile. Nothing can be played before there is one. */
-  offer(ready: boolean, carry: string | null, bag: number, keeping: string, stuff: Node[]) {
+  /**
+   * What the title, the end of a dive and the wardrobe's buttons offer, which depends on the profile. Nothing can be played before there is one. `carry` is the
+   * dive that was left, and while there is one the title offers nothing that would end it without a word. `smith` is something he could make better.
+   */
+  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Item | undefined) {
     $('#hud .purse').replaceChildren(...stuff)
-    $('#title .to-camp small').textContent = carry === null ? 'Temper, trade, then out by the gate' : 'Gives up the dive you left. What you found is yours'
+    const can = smith && `The smith can temper your ${plainly(smith)}`
+    $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Go home'
+    $('#title .to-camp small').textContent = carry === null ? (can ?? 'The smith, the trader, and the gate') : 'That dive ends. What you found is yours'
+    for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `${can}. He is at your camp.` }
+    $('#title').classList.toggle('left', carry !== null)
     for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
     $('#carry').hidden = carry === null
     $('#carry small').textContent = carry
-    for (const n of document.querySelectorAll('.open-bag b')) n.textContent = bag ? String(bag) : ''
+    for (const n of document.querySelectorAll('.open-wardrobe b')) n.textContent = fresh ? `${fresh} new` : ''
     $('#keeping').textContent = keeping
   }
 
   /** One line for something just picked up. It goes by itself, and only the last few stay. */
-  found(got: Loot | Stuff) {
-    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.find.item, plainly(got.find.item), gained(got.gain)]
+  found(got: Kept | Stuff) {
+    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.item, plainly(got.item), got.gain ? gained(got.gain) : '']
     const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     const list = $('#pickups')
     list.append(line)
@@ -224,9 +231,9 @@ export class UI {
   }
 
   /** What a dungeon was fought for, large and in the middle. */
-  won(got: Loot | Stuff) {
+  won(got: Kept | Stuff) {
     if ('n' in got) this.card(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
-    else this.card(icon(got.find.item), el('strong', { textContent: nameOf(got.find.item) }), el('span', { textContent: `${kindOf(got.find.item)}. ${gained(got.gain)}` }))
+    else this.card(icon(got.item), el('strong', { textContent: nameOf(got.item) }), el('span', { textContent: `${kindOf(got.item)}. ${got.gain ? gained(got.gain) : ''}` }))
   }
 
   /** A new region, said as large as what a dungeon was fought for. */

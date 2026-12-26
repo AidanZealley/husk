@@ -1,5 +1,5 @@
-import { isMaterial, MATERIALS, PLACES, piecesOf } from '../profile/items.ts'
-import { apply, type Find, type Haul, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
+import { MATERIALS, PLACES, piecesOf } from '../profile/items.ts'
+import { apply, type Find, type Found, type Gain, type Haul, isHaul, kept, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
 import { type Level, LEVELS } from '../render/gear/look.ts'
 import { type Dive, isDive, isNamed, type Way } from '../sim/dive.ts'
 import { FIRST_REGION, REGION_IDS } from '../sim/regions.ts'
@@ -110,7 +110,8 @@ function storage() {
 function leftIn(store: Storage): Way | null {
   try {
     // One from before there were regions was in the first.
-    const at = { region: FIRST_REGION, ...JSON.parse(store.getItem(KEY)!).profile.dive.at }
+    const { now, dive = now } = JSON.parse(store.getItem(KEY)!).profile
+    const at = { region: FIRST_REGION, ...dive.at }
     return isNamed(at) ? at : null
   } catch {
     return null
@@ -138,35 +139,39 @@ export function read(text: string): Profile | null {
   try {
     const { version, profile: written } = JSON.parse(text)
     if (!Number.isInteger(version) || version < 1 || version > VERSION) return null
-    const profile = SINCE.slice(version - 1).reduce((p, next) => next(p), written)
+    const profile = SINCE.slice(version - 1).reduce((p, next) => next(p), written as unknown) as Profile
     if (!sound(profile)) return null
-    const { dive } = profile
-    if (!dive) return profile
+    const { now } = profile
+    // The camp is never come back to, only gone to.
+    if (now.kind !== 'dive') return { ...profile, now: { kind: 'away' } }
     // Nobody can tell what was found on it, or which dive it was.
-    if (!areFinds(dive.found) || !Number.isSafeInteger(dive.at.seed)) return { ...profile, dive: null }
-    // A dive through a place that is gone, or that this build draws otherwise, cannot be carried on. It ends as if it was given up, with what was found in the bag.
-    return isDive(dive.at) ? profile : apply(profile, { type: 'end' })
+    if (!areFound(now.found) || !Number.isSafeInteger(now.at.seed)) return { ...profile, now: { kind: 'away' } }
+    // A dive through a place that is gone, or that this build draws otherwise, cannot be carried on. It ends as if it was given up, with what was found kept.
+    return isDive(now.at) ? profile : apply(profile, { type: 'end' })
   } catch {
     return null
   }
 }
+/** A profile as versions 1 to 7 had it, give or take what each of them added. */
+type Bagged = Omit<Profile, 'now' | 'fresh'> & { bag: readonly Find[]; dive: { at: Dive; found: readonly (Find | Haul)[] } | null }
 /** Each brings a save on by one version, from the first to the second and so on. Only ever add to the end. */
-const SINCE: readonly ((p: Profile) => Profile)[] = [
+const SINCE = [
   fromFirst,
   // There were no materials.
-  (p) => ({ ...p, ore: 0, cores: 0 }),
+  (p: Bagged) => ({ ...p, ore: 0, cores: 0 }),
   // There was no trader.
-  (p) => ({ ...p, stall: newProfile().stall }),
+  (p: Bagged) => ({ ...p, stall: newProfile().stall }),
   // There were no hearts.
-  (p) => ({ ...p, hearts: 0 }),
+  (p: Bagged) => ({ ...p, hearts: 0 }),
   fromBeforeRegions,
   // Dives were forgotten once they were over.
-  (p) => ({ ...p, past: [] }),
-]
+  (p: Bagged) => ({ ...p, past: [] }),
+  fromBag,
+] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
-function fromFirst(profile: Profile): Profile {
+function fromFirst(profile: Bagged): Bagged {
   if (!profile.dive) return profile
   const { path, ...at } = profile.dive.at as Dive & { path: string[] }
   return { ...profile, dive: { ...profile.dive, at: { ...at, grade: 'low', where: { kind: 'delve', path, kept: null } } } }
@@ -175,7 +180,7 @@ function fromFirst(profile: Profile): Profile {
  * Version 5 had one region, and nothing said whether its boss had been beaten. Only the Doorkeeper, the hardest dungeon and the trader gave
  * anything of Drake, so whoever has some is taken to have beaten it, and so is whoever has all of Hound. Everything they had is still theirs.
  */
-function fromBeforeRegions(p: Profile): Profile {
+function fromBeforeRegions(p: Bagged): Bagged {
   const has = [...Object.keys(p.owned), ...p.bag.map((f) => f.item)]
   const beaten = has.some((item) => /\/(drake|hookfang|firedrake)$/.test(item)) || piecesOf('hound').every((item) => has.includes(item))
   return {
@@ -183,13 +188,31 @@ function fromBeforeRegions(p: Profile): Profile {
     dive: p.dive && { ...p.dive, at: { ...p.dive.at, region: FIRST_REGION } },
   }
 }
+/**
+ * Version 7 had a bag, whose things counted for nothing until somebody kept them. All of it is kept now, oldest first, by the same rules. What
+ * it did is only written down for this. Of what was kept by hand before, nobody can tell any more.
+ */
+function fromBag({ bag, dive, ...rest }: Bagged): Profile {
+  const gains = new Map<string, Gain>()
+  let p: Profile = { ...rest, fresh: [], now: { kind: 'away' } }
+  for (const find of bag) {
+    const [next, gain] = kept(p, find)
+    p = next
+    gains.set(find.id, gain)
+  }
+  if (!dive) return p
+  const found = Array.isArray(dive.found) ? dive.found.map((f) => (!isHaul(f) && gains.has(f.id) ? { ...f, gain: gains.get(f.id) } : f)) : dive.found
+  return { ...p, now: { kind: 'dive', at: dive.at, found } }
+}
 const isText = (s: unknown) => typeof s === 'string'
 const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
 const isFind = (f: Find) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level))
-const areFinds = (all: readonly (Find | Haul)[]) => Array.isArray(all) && all.every((f) => isFind(f as Find) && (!isMaterial(f.item) || isCount((f as Haul).n)))
+const isGain = (g: Gain) => isCount(g.from) && LEVELS.includes(g.to) && isCount(g.ore)
+const areFound = (all: Found) => Array.isArray(all) && all.every((f) => isFind(f) && (isHaul(f) ? isCount(f.n) : f.gain === undefined || isGain(f.gain)))
+const isWhereabouts = (now: Profile['now']) => ['away', 'camp', 'dive'].includes(now.kind)
 const isRegion = (id: unknown) => (REGION_IDS as readonly unknown[]).includes(id)
-const sound = ({ owned, bag, shown, gift, stall, open, past, ...counts }: Profile) =>
-  Array.isArray(past) && past.every((d) => Number.isSafeInteger(d.seed) && areFinds(d.found)) &&
+const sound = ({ owned, fresh, now, shown, gift, stall, open, past, ...counts }: Profile) =>
+  Array.isArray(past) && past.every((d) => Number.isSafeInteger(d.seed) && areFound(d.found)) &&
   Array.isArray(open) && open.every(isRegion) && open.includes(FIRST_REGION) && isRegion(stall.region) && Number.isSafeInteger(stall.seed) && Array.isArray(stall.taken) && stall.taken.every(isCount) &&
-  MATERIALS.every((m) => isCount(counts[m])) && !bag.some((f) => isMaterial(f.item)) && Object.values(owned).every((level) => LEVELS.includes(level)) && areFinds(bag) && PLACES.every((place) => isText(shown[place])) &&
+  MATERIALS.every((m) => isCount(counts[m])) && isWhereabouts(now) && Array.isArray(fresh) && fresh.every(isText) && Object.values(owned).every((level) => LEVELS.includes(level)) && PLACES.every((place) => isText(shown[place])) &&
   (gift === null || isText(gift))

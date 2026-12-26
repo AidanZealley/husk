@@ -1,6 +1,6 @@
 import '@fontsource/jersey-10/latin.css'
-import { isItem, isMaterial, type Item, type Material, MATERIALS, piecesOf } from '../profile/items'
-import { equipped, everything, type Find, gainOf, having, isHaul, newProfile, type Profile, type ProfileEvent } from '../profile/profile'
+import { isItem, isMaterial, type Material, type Shown, MATERIALS, piecesOf } from '../profile/items'
+import { diveOf, equipped, everything, type Find, type Found, having, isHaul, type Kept, newProfile, type Profile, type ProfileEvent, unseen, worthForging } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
@@ -23,10 +23,10 @@ import { ready } from './ahead'
 import { Friend, findIn, invitation, invited, newRoom } from './friend'
 import type { Me } from '../net/session'
 import type { Seat, World } from '../net/wire'
-import { Bag, purse } from './bag'
 import { acousticsOf } from './combat/style'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
+import type { Button } from './pad'
 import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { openSave, Save } from './save'
@@ -35,8 +35,10 @@ import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
+import { purse } from './things'
 import { Trade } from './trade'
 import { type Mode, UI } from './ui'
+import { Wardrobe } from './wardrobe'
 
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
@@ -102,10 +104,12 @@ const rules = () => {
 const paired = () => run.heroes.length > 1
 
 /** The screen that shows the hero off, if one is open. */
-const showing = () => (mode === 'bag' ? bag : mode === 'trade' ? trade : null)
+const showing = () => (mode === 'wardrobe' ? wardrobe : mode === 'trade' ? trade : null)
+/** The one of those that is worked as a cross of two lists. */
+const crossed = () => (mode === 'wardrobe' ? wardrobe : null)
 /** What tools have put on the hero, over what the profile shows. */
 let costume: { look?: Look; arms?: Arms } = {}
-let dressed: { by: [Profile, Item | null, typeof costume]; gear: ReturnType<typeof equipped> } | null = null
+let dressed: { by: [Profile, Shown | null, typeof costume]; gear: ReturnType<typeof equipped> } | null = null
 /** How the hero looks and fights right now. Asked for several times a frame, so it is only worked out again when something changed. */
 function gear() {
   const by = [profile(), showing()?.trying ?? null, costume] as const
@@ -119,10 +123,10 @@ function record(e: ProfileEvent) {
   return profile()
 }
 function offer() {
-  const { dive, bag: loose } = profile()
+  const dive = diveOf(profile())
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
   const keeping = !save ? '' : practice ? `Practising in ${entry(practice).name}. Nothing is saved.` : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
-  ui.offer(!!save, carry, loose.length, keeping, purse(profile()))
+  ui.offer(!!save, carry, unseen(profile()).length, keeping, purse(profile()), worthForging(profile())[0])
 }
 
 /** The title screen and tests play silently. */
@@ -139,6 +143,7 @@ function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill)
   partner = null
+  record({ type: 'leave' })
   play(newRun(ARENAS[settings.arena], seed, settings.tune, loadout()), null)
   setMode(next)
 }
@@ -151,7 +156,7 @@ async function travel(to: Route | null, heroes: number, arrive: () => void) {
   ui.fade()
   arrive()
 }
-/** Starts a new dive, which gives up one still in progress. What was found on it is long in the bag. A bot may `dare` the dungeon. */
+/** Starts a new dive, which gives up one still in progress. What was found on it is owned already. A bot may `dare` the dungeon. */
 function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false, region = furthest()) {
   if (id === 'delve' && asked === 'drawn') id = 'zone'
   const to: Route = { id, region, seed: coming, grade: settings.grade }
@@ -169,7 +174,7 @@ function plunge({ id, region, seed, grade }: Route, beside: boolean, botSkill?: 
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
 function delve(next: Dive, from?: Run) {
-  const taken = [...(profile().dive?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])]
+  const taken = [...(diveOf(profile())?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])]
   const tune = rules()
   const run = enter(next, tune, loadout(), taken)
   // The partner comes along as they are, but what is found is the player's.
@@ -182,7 +187,7 @@ function delve(next: Dive, from?: Run) {
   setMode(distracted() ? mode : 'playing')
 }
 /** Whether the player is only looking at something else for a moment, while the run goes on without them. */
-const distracted = () => !!friend && (mode === 'paused' || mode === 'bag')
+const distracted = () => !!friend && (mode === 'paused' || mode === 'wardrobe')
 /** Goes to where the friend is: into their dive, or on with them into its next area. */
 function follow({ dive: { id, region, seed, grade } }: World) {
   const [from, was] = [mode, distracted() ? mode : 'playing']
@@ -202,7 +207,7 @@ function follow({ dive: { id, region, seed, grade } }: World) {
       start('title', 0.95)
       return ui.busy('Your friend is in a place this game does not know. Both of you, load the page again.')
     }
-    const mine = profile().dive?.at.seed === world.dive.seed
+    const mine = diveOf(profile())?.at.seed === world.dive.seed
     if (!mine) falls = []
     record({ type: mine ? 'enter' : 'begin', dive: world.dive })
     play(friend.net.run!, world.dive)
@@ -231,9 +236,9 @@ function myself(): Me {
 let hands: number | null = null
 /** How long this machine takes for a fixed calculation. Zero until it is asked for. */
 let sums = 0
-/** Home, where there is no dive in progress. One left half way is given up, and what was found on it is long in the bag. */
+/** Home, where there is no dive in progress. One left half way is given up, and what was found on it is owned already. */
 const goHome = () => travel(null, 1, () => {
-  record({ type: 'end' })
+  record({ type: 'camp' })
   bot = partner = null
   falls = []
   friend?.net.part()
@@ -243,7 +248,6 @@ const goHome = () => travel(null, 1, () => {
 /** Deals with whoever the hero stands by. */
 function talk() {
   const who = mode === 'playing' ? beside(run.area, me()) : undefined
-  if (who?.id === 'smith') openBag(true)
   if (who?.id === 'trader' && save) {
     under = mode
     setMode('trade')
@@ -252,7 +256,7 @@ function talk() {
 }
 /** Back to where a dive was left, after the page was closed. */
 function carryOn() {
-  const at = profile().dive?.at
+  const at = diveOf(profile())?.at
   if (!at) return
   void travel(at, friend ? 2 : 1, () => {
     bot = partner = null
@@ -272,10 +276,10 @@ function play(next: Run, of: Dive | null) {
 }
 /** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. A dive with a partner is not kept. */
 function keep() {
-  if (dive && !partner && !run.left && profile().dive) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
+  if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
 }
 /**
- * The hero on show just got better: light, sparks and a sound of its own, since the bag is silent otherwise. Something bought has the bell of a
+ * The hero on show just got better: light, sparks and a sound of its own, since these screens are silent otherwise. Something bought has the bell of a
  * dungeon's prize, and so has the last temper, a moment after the hammer, when its light comes. That is the biggest thing that happens here.
  */
 function cheer(how: 'forged' | 'bought' | 'exalted') {
@@ -292,7 +296,7 @@ function become(before = false) {
 }
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
-  if (partner && profile().dive) record({ type: 'end' })
+  if (partner && diveOf(profile())) record({ type: 'end' })
 }
 addEventListener('pagehide', () => { keep(); abandon(); friend?.hush(myself()) })
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
@@ -329,19 +333,18 @@ function leave() {
   setMode('done')
 }
 const total = () => ({ time: Math.round((dive?.time ?? 0) + run.time), kills: (dive?.kills ?? 0) + run.kills })
-const loot = (find: Find) => ({ find, gain: gainOf(profile(), find) })
-type Found = NonNullable<Profile['dive']>['found']
-const gearOf = (found: Found) => found.filter((f): f is Find => !isHaul(f))
+const gearOf = (found: Found) => found.filter((f): f is Kept => !isHaul(f))
 /** What this dive has brought so far: the gear, and how much of each material. */
 function haul() {
-  const found = (dive && profile().dive?.found) || []
+  const found = (dive && diveOf(profile())?.found) || []
   const much = (m: Material) => found.reduce((sum, f) => sum + (isHaul(f) && f.item === m ? f.n : 0), 0)
   return { gear: gearOf(found), stuff: MATERIALS.map((item) => ({ item, n: much(item) })).filter(({ n }) => n) }
 }
-const sum = () => ({ ...total(), falls: falls.length, found: haul().gear.map(loot), stuff: haul().stuff })
+const sum = () => ({ ...total(), falls: falls.length, found: haul().gear, stuff: haul().stuff })
 /** Falling in the open only costs a walk for now, so that a whole dive can be tried out. */
 const canStand = () => !!dive && !paired() && !isMortal(dive)
 function setMode(next: Mode) {
+  if (next !== mode) crossed()?.close()
   mode = next
   controls.release()
   if (next !== 'playing') sound.rest()
@@ -349,16 +352,16 @@ function setMode(next: Mode) {
   ui.seed(dive)
 }
 
-/** What the bag was opened over, and closes back onto. */
+/** What the wardrobe or the trader was opened over, and closes back onto. */
 let under: Mode = 'title'
-function openBag(smith = false) {
+function openWardrobe() {
   if (!save || showing() || mode === 'testing' || mode === 'loading') return
   under = mode
-  setMode('bag')
-  bag.open(profile(), smith)
+  setMode('wardrobe')
+  wardrobe.open(profile())
 }
-/** Closes the bag or the trader. */
-const closeBag = () => setMode(under)
+/** Closes whichever of them is open. */
+const closeScreen = () => setMode(under)
 
 function openWorld(id: Run['area']['world'], heroes: number, me: number = seat(), later = false) {
   if (stage.id === id && stage.heroes === heroes && stage.me === me) return false
@@ -381,9 +384,9 @@ const ui: UI = new UI(settings, {
   resume: () => { if (!isOver(run)) setMode('playing') },
   startOver: () => become(),
   bringBack: () => become(true),
-  bag: () => openBag(),
+  wardrobe: openWardrobe,
   camp: () => {
-    if (dive && profile().dive && mode !== 'title') {
+    if (dive && diveOf(profile()) && mode !== 'title') {
       finish('left')
       // They play on, and would only fetch the player back.
       unfriend()
@@ -392,7 +395,7 @@ const ui: UI = new UI(settings, {
     sound.start()
   },
   talk,
-  leave: closeBag,
+  leave: closeScreen,
   change() {
     saveSettings(settings)
     // Another grade has another dungeon.
@@ -425,9 +428,9 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, bag: profile().bag.length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const bag = new Bag(record, (last) => cheer(last ? 'exalted' : 'forged'), () => settings.tune)
+const wardrobe = new Wardrobe(record)
 const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
 // Until it has been played across a real distance.
@@ -474,7 +477,7 @@ const opened = (apart ? Promise.resolve(new Save(null, apart)) : openSave(comeBa
     befriend(at.room, at.seat)
     if (at.seat === 0) panel.made(at.room)
   } else if (at) panel.come()
-  ui.busy(left && !profile().dive ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
+  ui.busy(left && !diveOf(profile()) ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
 })
 offer()
 start('title', 0.95)
@@ -483,18 +486,22 @@ start('title', 0.95)
 function toggle() {
   if (mode === 'playing') setMode('paused')
   else if (mode === 'paused') setMode('playing')
-  else if (mode === 'trade' && trade.back()) return
-  else if (showing()) closeBag()
+  else if (showing()) closeScreen()
 }
-const toggleBag = () => (showing() ? closeBag() : openBag())
+const toggleWardrobe = () => (showing() ? closeScreen() : openWardrobe())
 const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
+const LETTERS: Record<string, Way> = { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' }
+/** Keys that do what a button of the controller does, where something is worked as a cross. */
+const DOES: Record<string, Button> = { KeyX: 'x', KeyG: 'y' }
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return toggle()
   if ((e.target as HTMLElement).closest?.('textarea, input')) return
-  // Tab moves between buttons everywhere else, so it only opens the bag from play.
+  // Tab moves between buttons everywhere else, so it only opens the wardrobe from play.
   if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
-  else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleBag()
-  else if (showing() && e.code in ARROWS) menu.go($(PANELS[mode]!), ARROWS[e.code])
+  else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleWardrobe()
+  else if (crossed() && (e.code in ARROWS || e.code in LETTERS)) crossed()!.go(ARROWS[e.code] ?? LETTERS[e.code])
+  else if (crossed() && e.code in DOES && !e.repeat) crossed()!.press(DOES[e.code])
+  else if (mode === 'trade' && e.code in ARROWS) menu.go($(PANELS[mode]!), ARROWS[e.code])
   else return
   e.preventDefault()
 })
@@ -503,15 +510,19 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', bag: '#bag', trade: '#trade', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', wardrobe: '#wardrobe', trade: '#trade', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
   const panel = PANELS[mode]
+  const way = menu.heading(controls.pad, now, !!panel)
+  const cross = crossed()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
   else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
-  else if (pressed.includes('select')) toggleBag()
-  else if (mode === 'bag' && (pressed.includes('lb') || pressed.includes('rb'))) bag.turn(pressed.includes('rb') ? 1 : -1)
-  else menu.update(panel ? $(panel) : null, controls.pad, pressed, now)
+  else if (pressed.includes('select')) toggleWardrobe()
+  else if (cross) {
+    if (way) cross.go(way)
+    for (const button of pressed) cross.press(button)
+  } else if (panel) menu.update($(panel), way, pressed)
 }
 addEventListener('blur', () => { if (mode === 'playing' && !bot) setMode('paused') })
 
@@ -551,12 +562,13 @@ addEventListener('resize', () => { if (away() && mode !== 'loading') draw(0) })
 function draw(dt: number) {
   const { build } = settings
   const tune = shared() ? rules() : settings.tune
+  crossed()?.update(profile())
   const { look, arms } = gear()
   const kits: Kit[] = [{ look, arms }, friend?.net.friend ?? PARTNER]
   if (seat()) kits.reverse()
   const opts = { kits, build, tune }
   const show = showing()
-  if (show) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole()) })
+  if (show) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole(), mode === 'wardrobe') })
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, on, dive?.region)
@@ -574,8 +586,8 @@ function meet() {
   const world = mode === 'loading' ? null : friend.net.calls(performance.now())
   if (world) follow(world)
   const { net } = friend
-  if (!net.dive || profile().dive?.at.seed !== net.dive.seed) return
-  const had = new Set(profile().dive!.found.map((f) => f.id))
+  if (!net.dive || diveOf(profile())?.at.seed !== net.dive.seed) return
+  const had = new Set(diveOf(profile())!.found.map((f) => f.id))
   for (const id of net.taken) if (!had.has(id)) {
     const find = findIn(net.dive, id)
     if (find) take(find)
@@ -644,8 +656,8 @@ function fell() {
 function take({ id, item, n = 0, temper, prize }: Pick<Placed, 'id' | 'item' | 'n' | 'temper' | 'prize'>) {
   const find = isMaterial(item) ? { id, item, n } : isItem(item) ? { id, item, ...(temper && { temper }) } : null
   if (!find) return
-  const got = isHaul(find) ? find : loot(find)
-  record({ type: 'find', find })
+  const got = diveOf(record({ type: 'find', find }))?.found.find((f) => f.id === id)
+  if (!got) return
   if (prize) ui.won(got)
   else ui.found(got)
 }

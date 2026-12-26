@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { read } from '../src/app/save.ts'
-import { equipped, apply, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { equipped, apply, diveOf, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, type Dive, enter, findsOf, isDive, isMortal, mark, onward } from '../src/sim/dive.ts'
@@ -18,8 +18,8 @@ const tune = defaultTune()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const wait = (run: Run, seconds: number, input = idle()) => { for (let i = 0; i < seconds / STEP; i++) step(run, [input], tune) }
 /** Through storage and back, as closing the page does. */
-const stored = (dive: Dive) => read(JSON.stringify({ version: 2, profile: { ...newProfile(), dive: { at: dive, found: [] } } }))!.dive!.at
-/** What `partway` counts as already in the bag. */
+const stored = (dive: Dive) => diveOf(read(JSON.stringify({ version: 8, profile: { ...newProfile(), now: { kind: 'dive', at: dive, found: [] } } }))!)!.at
+/** What `partway` counts as already picked up. */
 const had = (run: Run) => run.finds.filter((f) => f.now.kind === 'taken')
 const lying = (run: Run) => run.finds.flatMap(({ now }, n) => (now.kind === 'lying' ? [{ n, x: now.x, z: now.z }] : []))
 const clear = (run: Run) => run.groups.map((g) => g.kind === 'clear')
@@ -206,9 +206,9 @@ test('falling in a dungeon hands over what was won, and the dive cannot be carri
   step(last, [idle()], tune)
   for (const e of last.events) if (e.type === 'find') p = apply(p, { type: 'find', find: { id: e.id, item: e.item as never, temper: e.temper } })
   p = apply(p, { type: 'end' })
-  assert.equal(p.dive, null)
-  assert.equal(p.bag.length, 2)
-  assert.equal(apply(p, { type: 'enter', dive: down }).dive, null, 'nothing written later brings it back')
+  assert.equal(diveOf(p), null)
+  assert.equal(p.past.at(-1)!.found.length, 2)
+  assert.equal(diveOf(apply(p, { type: 'enter', dive: down })), null, 'nothing written later brings it back')
 })
 
 test('a dive out of a save has to fit the places there are', () => {
@@ -235,7 +235,7 @@ function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
   tell({ type: 'begin', dive: begin(id, seed, tune) })
   const places: string[] = []
   for (let runs = 0; runs < 60; runs++) {
-    const { at, found } = p.dive!
+    const { at, found } = diveOf(p)!
     const run = enter(at, tune, undefined, found)
     const beaten = clear(run)
     if (places.at(-1) !== run.area.id) places.push(run.area.id)
@@ -248,7 +248,7 @@ function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
     }
     clear(run).forEach((c, i) => assert.ok(c || !beaten[i]))
     const next = run.left ? onward(at, run) : mark(at, run, tune)
-    if (!next) return { found: p.dive!.found, ore: p.ore, places }
+    if (!next) return { found: diveOf(p)!.found, ore: p.ore, places }
     tell({ type: 'enter', dive: next })
   }
   assert.fail('the dive never ended')

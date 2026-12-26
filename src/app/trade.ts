@@ -1,20 +1,18 @@
 import { TEMPER } from '../render/temper'
-import { COPIED, isArm, type Item, kindOf, MATERIALS, nameOf, placeOf, say } from '../profile/items'
-import { canPay, type Find, gainOf, type Profile, type ProfileEvent, shownIn, sparesOf } from '../profile/profile'
+import { isArm, type Item, kindOf, MATERIALS, nameOf, placeOf, say } from '../profile/items'
+import { canPay, type Profile, type ProfileEvent, shownIn } from '../profile/profile'
 import { type Offer, offersOf } from '../profile/trade'
-import { icon, purse } from './bag'
 import { $, el } from './page'
+import { icon, purse } from './things'
 
 /**
- * The trader: what is for sale, and what spare copies fetch. It holds only what has just been bought and what is being asked. What is
- * for sale lives in the profile, and every press sends the profile an event.
+ * The trader: what is for sale. It holds only what has just been bought. What is for sale lives in the profile, and every press sends the
+ * profile an event.
  */
 export class Trade {
   private profile!: Profile
   /** The last thing bought, tried on until the hero leaves. */
   private bought: Item | null = null
-  /** The spare that is about to be handed over, if the player says yes. */
-  private asking: string | null = null
 
   /** `cheer` is told when some gear was bought, for the show and the sound of it. */
   constructor(private send: (e: ProfileEvent) => Profile, private cheer: () => void) {}
@@ -28,7 +26,7 @@ export class Trade {
 
   open(profile: Profile) {
     this.profile = profile
-    this.bought = this.asking = null
+    this.bought = null
     this.paint()
     const [first] = $('#trade').querySelectorAll<HTMLElement>('.offer button:not([aria-disabled=true])')
     ;(first ?? $('#trade .leave')).focus()
@@ -36,13 +34,6 @@ export class Trade {
 
   hole() {
     return $('#trade .hole').getBoundingClientRect()
-  }
-
-  /** Answers a question with no, and says whether there was one. */
-  back() {
-    if (!this.asking) return false
-    this.ask(null)
-    return true
   }
 
   private buy(offer: Offer) {
@@ -63,15 +54,6 @@ export class Trade {
     next.focus()
   }
 
-  private ask(id: string | null) {
-    const was = this.asking
-    this.asking = id
-    this.paint()
-    // The safe answer has the focus, so a press too many never gives anything away.
-    const at = id ? '[data-key=no]' : `[data-key="${was}"]`
-    ;($('#trade').querySelector<HTMLElement>(at) ?? $('#trade .leave')).focus()
-  }
-
   private paint() {
     const p = this.profile
     $('#trade .purse').replaceChildren(...purse(p))
@@ -84,9 +66,7 @@ export class Trade {
       el('h2', { textContent: 'For sale' }),
       ...offers.map((o) => this.offer(o)),
       ...(offers.length ? [] : [el('p', { textContent: 'Everything is sold.' })]),
-      el('p', { className: 'dim', textContent: 'New wares after your next dive.' }),
-      el('h2', { textContent: 'Your spares' }),
-      ...this.spares())
+      el('p', { className: 'dim', textContent: 'New wares after your next dive.' }))
   }
 
   private button(key: string, text: string, on: boolean, press: () => void, ...more: Node[]) {
@@ -106,21 +86,5 @@ export class Trade {
     const short = MATERIALS.filter((m) => p[m] < (cost[m] ?? 0)).map((m) => say({ [m]: cost[m]! - p[m] }))
     return el('section', { className: 'offer' }, face, el('div', {}, el('h2', { textContent: name }), el('p', { textContent: short.length ? `${text} You need ${short.join(' and ')} more.` : text })),
       this.button(o.id, gives.kind === 'swap' ? 'Swap' : 'Buy', canPay(p, cost), () => this.buy(o), el('small', { textContent: `for ${say(cost)}` })))
-  }
-
-  private spares() {
-    const p = this.profile
-    const spares = sparesOf(p)
-    if (!spares.length) return [el('p', { className: 'dim', textContent: `None. Loose copies turn up here once yours is temper ${COPIED}, which is as far as copies can take it. Nothing you own or wear is ever asked for.` })]
-    return spares.map((find: Find) => {
-      const { ore } = gainOf({ ...p, bag: [] }, find)
-      const { item, id } = find
-      const asked = this.asking === id
-      return el('section', { className: `offer ${asked ? 'asked' : ''}` }, icon(item),
-        el('div', {}, el('h2', { textContent: asked ? 'Give it away?' : nameOf(item) }), el('p', { textContent: asked ? `This loose ${kindOf(item).toLowerCase()} is gone for good. Your own stays yours, at temper ${p.owned[item]}.` : `${kindOf(item)}, a loose copy. Yours is temper ${p.owned[item]}.` })),
-        ...(asked
-          ? [this.button('no', 'Keep it', true, () => this.ask(null)), this.button('yes', `Give for ${ore} ore`, true, () => { this.profile = this.send({ type: 'keep', ids: [id] }); this.ask(null) })]
-          : [this.button(id, 'Trade', true, () => this.ask(id), el('small', { textContent: `for ${ore} ore` }))]))
-    })
   }
 }

@@ -41,13 +41,13 @@ function shuffled<T>(s: { rng: number }, all: readonly T[]) {
  * The three offers, all of the region the last dive was in. A piece of its set that the player does not have yet, while there is one, so bad luck has an end. A sealed
  * find. And one material for the other. Only what the player has can change them, and only for the better: a piece found since makes room for one that was not.
  */
-export function offersOf({ stall, owned, bag }: Pick<Profile, 'stall' | 'owned' | 'bag'>): Offer[] {
+export function offersOf({ stall, owned }: Pick<Profile, 'stall' | 'owned'>): Offer[] {
   const s = { rng: stall.seed ^ 0x7ade }
   const { set, arms: held } = REGIONS[stall.region].troves
   const [SET, ARMS] = [TROVES[set], TROVES[held]] as unknown as [Item[], Item[]]
   const [pieces, arms, hides] = [shuffled(s, SET), random(s) < 0.4, random(s)]
   const [from, to] = PRICES.swaps[random(s) < 0.65 ? 0 : 1]
-  const piece = pieces.find((item) => !owned[item] && !bag.some((f) => f.item === item))
+  const piece = pieces.find((item) => !owned[item])
   const inside = arms ? ARMS : SET
   // Of a kind that can still be raised, while there is one.
   const useful = inside.filter((item) => (owned[item] ?? 0) < SEALED)

@@ -16,16 +16,19 @@ export class Menu {
   private way: Way | null = null
   private next = 0
 
-  /** Call every frame. Without a panel nothing happens, and a stick still held when one opens does not count. */
-  update(panel: HTMLElement | null, pad: Pad, pressed: Button[], now: number) {
+  /** Which way to go this frame, if any. A direction that is held repeats. Call every frame, so that one still held when a screen opens does not count: nothing is `open` before that. */
+  heading(pad: Pad, now: number, open: boolean): Way | null {
     const way = pushed(pad)
     const fresh = way !== this.way
     this.way = way
-    if (!panel) { this.next = Infinity; return }
-    if (way && (fresh || now >= this.next)) {
-      this.next = now + (fresh ? DELAY : REPEAT)
-      this.go(panel, way)
-    }
+    if (!open) this.next = Infinity
+    if (!open || !way || (!fresh && now < this.next)) return null
+    this.next = now + (fresh ? DELAY : REPEAT)
+    return way
+  }
+  /** Works a panel with what the controller does this frame. */
+  update(panel: HTMLElement, way: Way | null, pressed: Button[]) {
+    if (way) this.go(panel, way)
     if (pressed.includes('a')) {
       const at = this.items(panel).find((e) => e === document.activeElement)
       if (at) at.click()
