@@ -112,7 +112,7 @@ const ROLES: Record<Role, FoeSpec> = {
     ...HUSK, hp: 8, speed: 2.1, turn: 1.9, size: 0.55, damage: 17, range: 2.8, hold: 2, windup: 0.75, strike: 0.16, recover: 1, rest: 1.1,
     reach: 3.3, arc: 0.4, lunge: 4, give: 0.4, guard: 1.25, cost: 2.5,
   },
-  /** Lit by a shot, by another blast, or by whoever stays within its `range` for too long. The blast does not care whose side anyone is on. It flies a long way when hit. */
+  /** Lit by any blow, by another blast, or by whoever stays within its `range` for too long. The blast does not care whose side anyone is on. It flies a long way when hit. */
   bloat: {
     ...HUSK, hp: 4, speed: 2.4, turn: 6, size: 0.6, damage: 24, range: 2.7, hold: 0.8, windup: 1.15,
     reach: 3, arc: Math.PI, lunge: 0, give: 1.5, blast: 6, cost: 2,

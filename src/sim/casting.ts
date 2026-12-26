@@ -70,8 +70,8 @@ export const CATCH = 2.6
 /** Whom it goes to next, where on them it lands, and from whom. Null when nobody is near enough. The mark on the floor asks this over and over to show the whole way. */
 export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path: readonly Jump[] }, { jumps, leap, ends }: Lash): { foe: Foe; on: Struck; from: number } | null {
   if (path.length >= jumps) return null
-  // Through those a choir protects too, because that is the way to the choir. What bursts is left alone, since it takes no harm from it.
-  const left = run.foes.filter((f) => canHit(f) && !specOf(f).blast && !path.some((j) => j.id === f.id))
+  // Through those a choir protects too, because that is the way to the choir.
+  const left = run.foes.filter((f) => canHit(f) && !isLit(f) && !path.some((j) => j.id === f.id))
   const near = (at: Vec, far: number, eye: Vec) => left.reduce<{ foe: Foe; on: Struck; d: number } | null>((best, foe) => {
     const { d, on } = nearestOf(foe, at)
     return d < (best?.d ?? far) && sees(run.area, eye, on) ? { foe, on, d } : best
