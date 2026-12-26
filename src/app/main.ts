@@ -605,7 +605,7 @@ function draw(dt: number) {
     const { turned } = crafting
     portrait.facing = FACING + (turned ?? 0) * Math.PI * 2
     const alone = portrait.run(run, { x: top.x - 1, z: top.z + 3.8 }, arms, 0, seat())
-    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.look(top.setY(top.y + 0.45), hole, 1.75, 2.5) : portrait.view(hole, true) })
+    stage.draw(alone, dt, { x: 0, y: 0 }, { ...opts, anvil: crafting.anvil(on), view: turned === null ? portrait.piece(top, hole, crafting.near, dt) : portrait.view(hole, true) })
   } else if (hole && mode === 'inventory') {
     const { place } = inventory
     const alone = portrait.run(run, me(), arms, 0, seat())

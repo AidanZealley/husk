@@ -5,7 +5,7 @@ import { icon, pips } from './things'
 
 /** What a tile can say besides what it is, and how that is read out. */
 const MARKS = {
-  new: 'new', stronger: 'stronger than what you wear', ready: 'the smith can temper it', marked: 'to be dismantled', precious: 'tempered',
+  new: 'new', yours: 'you have it on', stronger: 'stronger than what you wear', ready: 'the smith can temper it', marked: 'to be dismantled', precious: 'tempered',
 } as const
 export type Mark = keyof typeof MARKS
 export type Cell<K> = {

@@ -1,14 +1,14 @@
 import { givesBack, MATERIALS, say, sum } from '../profile/economy'
-import { isArm, type Item, kindOf, type Place, PLACE_NAMES, PLACES, placeOf, plainly } from '../profile/items'
+import { isArm, kindOf, type Place, PLACE_NAMES, PLACES, placeOf, plainly } from '../profile/items'
 import { apply, carriedOf, type Profile, type ProfileEvent, type Thing, thingOf, wornIn } from '../profile/profile'
 import { type Stack, stacksOf } from '../profile/stacks'
 import { spareOf, verdictOn } from '../profile/spare'
 import { against, changes, gist, type Numbers, numberOf } from '../profile/words'
-import { LEVELS } from '../render/gear/look'
-import type { Way } from './menu'
+import { onward, type Way } from './menu'
 import type { Button } from './pad'
 import { $, el } from './page'
-import { icon, pips, purse } from './things'
+import { ACROSS, COLUMNS, FACES, head, MANY, named, p, ROWS, worth } from './stand'
+import { icon, purse } from './things'
 import { type Cell, label, type Mark, Tiles } from './tiles'
 
 /**
@@ -24,17 +24,6 @@ type View =
 /** Something carried is meant by its number, and what is worn by its place, bare or not. */
 type At = Place | number
 
-/** What is worn, on either side of the hero. A place that is still to come only needs a line here. */
-const COLUMNS: readonly (readonly Place[])[] = [['helm', 'chest', 'gloves', 'legs', 'boots'], ['cloak', 'weapon', 'gun']]
-/** How many tiles stand beside each other in the bag, and how many rows it has at least, so that it reads as a bag. */
-const [ACROSS, ROWS] = [6, 4]
-/** A picture for each place, whatever is worn there. */
-const FACES: Record<Place, Item> = { helm: 'helm/leather', chest: 'chest/leather', gloves: 'gloves/leather', legs: 'legs/leather', boots: 'boots/leather', cloak: 'cloak/hound', weapon: 'weapon/worn', gun: 'gun/old' }
-const MANY: Record<Place, string> = { helm: 'Helms', chest: 'Chests', gloves: 'Gloves', legs: 'Legs', boots: 'Boots', cloak: 'Cloaks', weapon: 'Swords', gun: 'Guns' }
-const p = (className: string, ...of: (Node | string)[]) => el('p', { className }, ...of)
-const named = (text: string) => el('h2', { textContent: text })
-/** As in "3 armour" or "12 damage a blow". */
-const worth = (n: number, unit: string) => (unit === 'armour' ? `${n} armour` : `${n} damage ${unit}`)
 /** What dismantling these gives, as pictures and numbers. */
 const gives = (things: readonly Thing[]) => { const all = sum(things.map(givesBack)); return MATERIALS.filter((m) => all[m]).flatMap((m) => [icon(m), `+${all[m]}`]) }
 
@@ -108,29 +97,10 @@ export class Inventory {
 
   // ---------------------------------------------------------------- moving about
 
-  /** By counting: up and down a column or a row, left and right one thing. The columns of what is worn come first, and right of the last is the bag. Two grids are gone through as one. */
   go(way: Way) {
-    const { view, at, stacks, columns, sorted: { grids } } = this
+    const { view, at, stack, columns, sorted: { grids } } = this
     if (view.is === 'open' && view.asking) return
-    const on = (row: number, i: number) => { const column = columns[i]; if (column) this.look(column[Math.min(row, column.length - 1)]) }
-    if (typeof at !== 'number') {
-      const i = columns.findIndex((c) => c.includes(at)), row = columns[i].indexOf(at)
-      if (way === 'up' || way === 'down') { const to = columns[i][row + (way === 'down' ? 1 : -1)]; return void (to && this.look(to)) }
-      if (way === 'left' || columns[i + 1]) return on(row, i + (way === 'left' ? -1 : 1))
-      const first = Math.min(row, Math.ceil(stacks.length / ACROSS) - 1) * ACROSS
-      return void (stacks[first] && this.look(stacks[first].thing.id))
-    }
-    const g = grids.findIndex((all) => all.some((s) => s.ids.includes(at))), all = grids[g]
-    const n = all.findIndex((s) => s.ids.includes(at)), last = all.length - 1
-    if (way === 'left' && n % ACROSS === 0) return on(Math.floor(n / ACROSS), columns.length - 1)
-    if (way === 'right' && n % ACROSS === ACROSS - 1) return
-    const [above, below] = [grids[g - 1], grids[g + 1]]
-    if (way === 'up' && n < ACROSS && above?.length) return this.look(above[Math.min(above.length - 1, Math.floor((above.length - 1) / ACROSS) * ACROSS + n)].thing.id)
-    if (way === 'down' && Math.floor(n / ACROSS) === Math.floor(last / ACROSS) && below?.length) return this.look(below[Math.min(below.length - 1, n % ACROSS)].thing.id)
-    let to = n + { left: -1, right: 1, up: -ACROSS, down: ACROSS }[way]
-    // The last row may be short, and still has to be reached from every column.
-    if (way === 'down' && to > last && Math.floor(n / ACROSS) < Math.floor(last / ACROSS)) to = last
-    if (all[to]) this.look(all[to].thing.id)
+    this.look(onward(stack?.thing.id ?? at, way, columns, grids.map((all) => all.map((s) => s.thing.id)), ACROSS))
   }
   press(button: Button) {
     const { view } = this
@@ -156,7 +126,7 @@ export class Inventory {
     if (again || view.is === 'whole') this.press('a')
   }
   private look(at: At) {
-    if (at === this.at) return
+    if (at === this.at || (typeof at === 'number' && this.stack?.ids.includes(at))) return
     this.see()
     this.at = at
     this.say({ type: 'look' })
@@ -307,7 +277,6 @@ export class Inventory {
   }
   /** Whether something stronger is carried than what is worn in a place. */
   private better(place: Place) { return this.stacks.some((s) => s.by === 1 && placeOf(s.thing.kind) === place) }
-  private head(thing: Thing) { return [named(plainly(thing.kind)), pips(thing.temper, LEVELS.length)] }
 
   /** The whole hero: what is looked at, in one line. */
   private tell(): Node[] {
@@ -317,9 +286,9 @@ export class Inventory {
     if (!looked) return [named(PLACE_NAMES[place]), p('why', `You wear nothing here.${this.better(place) ? ' You carry something for it.' : ''}`)]
     const { n, unit } = this.number(looked)
     const is = worth(n, unit)
-    if (typeof at !== 'number') return [...this.head(looked), p('why', `${is}.${this.better(place) ? ' You carry something better.' : ''}`)]
+    if (typeof at !== 'number') return [...head(looked), p('why', `${is}.${this.better(place) ? ' You carry something better.' : ''}`)]
     const by = this.by(looked)
-    return [...this.head(looked), p('why', !held ? `${is}. You ${verb} nothing there.` : by === null ? `${is}. It fights in another way than yours.` : by ? `${is}, ${Math.abs(by)} ${by > 0 ? 'more' : 'less'} than you ${verb}.` : `${is}, as good as what you ${verb}.`)]
+    return [...head(looked), p('why', !held ? `${is}. You ${verb} nothing there.` : by === null ? `${is}. It fights in another way than yours.` : by ? `${is}, ${Math.abs(by)} ${by > 0 ? 'more' : 'less'} than you ${verb}.` : `${is}, as good as what you ${verb}.`)]
   }
   /** An open place: one number against another, and what that means in a fight. */
   private compare(place: Place): Node[] {
@@ -328,7 +297,7 @@ export class Inventory {
     const yours = isArm(place) ? 'You hold' : 'You wear'
     const side = (thing: Thing | null, says: string, way = '') => el('div', { className: way }, thing ? icon(thing.kind) : el('i', { className: 'icon none' }), el('b', { textContent: String(thing ? this.number(thing).n : 0) }), el('small', { textContent: says }))
     if (typeof at !== 'number') return !worn ? [named(PLACE_NAMES[place]), p('why', 'You wear nothing here.')] : [
-      ...this.head(worn), el('div', { className: 'versus' }, side(worn, this.number(worn).unit)),
+      ...head(worn), el('div', { className: 'versus' }, side(worn, this.number(worn).unit)),
       p('why', !this.stacks.length ? 'You have no other.' : this.better(place) ? 'You carry something better.' : this.stacks.some((s) => s.by === null) ? 'You carry others that fight in another way.' : 'The best you have.'),
     ]
     const thing = looked!
@@ -339,7 +308,7 @@ export class Inventory {
     // How it fights is said already, so what is left is whether that does more.
     const means = by === null ? all.find((c) => c.way)?.text ?? 'With another reach and speed.' : gist(all)?.text
     return [
-      ...this.head(thing),
+      ...head(thing),
       el('div', { className: 'versus' }, side(worn, yours), el('i', { textContent: '›' }), side(thing, unit, way)),
       p(`by ${way}`, by === null ? `Fights as a ${kindOf(thing.kind).toLowerCase()}` : by ? `${by > 0 ? '▲' : '▼'} ${Math.abs(by)} ${by > 0 ? 'more' : 'less'} ${unit === 'armour' ? unit : `damage ${unit}`}` : 'Just as good'),
       ...(means ? [p('why', means)] : []),
@@ -347,12 +316,12 @@ export class Inventory {
   }
   private ask(): Node[] {
     const thing = this.looked!
-    return [...this.head(thing), p('by', 'Dismantle this?'), p('why heed', this.verdict!.why), p('why', `It gives ${say(givesBack(thing))}.`)]
+    return [...head(thing), p('by', 'Dismantle this?'), p('why heed', this.verdict!.why), p('why', `It gives ${say(givesBack(thing))}.`)]
   }
   /** While clearing out: what is looked at, and why it is spare or worth keeping. Something marked with nothing left to do its job is a warning. */
   private sort(marks: ReadonlySet<number>): Node[] {
     const thing = this.looked!, { spare, why } = this.verdict!
     const { n, unit } = this.number(thing)
-    return [el('div', { className: 'which' }, ...this.head(thing)), p(`why ${marks.has(thing.id) && !spare ? 'heed' : ''}`, `${worth(n, unit)}. ${why}`)]
+    return [el('div', { className: 'which' }, ...head(thing)), p(`why ${marks.has(thing.id) && !spare ? 'heed' : ''}`, `${worth(n, unit)}. ${why}`)]
   }
 }

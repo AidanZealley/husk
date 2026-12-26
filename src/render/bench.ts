@@ -10,12 +10,12 @@ import { type Level, type Lit, newLit, temper } from './temper'
 import type { Kit } from './stage'
 import { F, R, U } from './view'
 
-/** What lies on the anvil: one piece of what the hero is trying on, as it is and, if there is more to come, as it would be. */
-export type OnAnvil = { place: Slot | Hand; now: Level; next: Level | null; show: Show | null }
+/** What lies on the anvil: one piece of what the hero is trying on, at the temper it has, and what it was just `made` into. */
+export type OnAnvil = { place: Slot | Hand; temper: Level; made: { to: Level; show: Show } | null }
 
-/** From the anvil's middle to either side, and how high over it a piece hangs. */
-const [APART, OVER] = [0.6, 0.5]
-/** How far they are drawn toward the eye, in front of the smith and the hammer, and where between those hangs the dusk that sets them off. The view has no depth, so neither moves them in the picture. */
+/** How high over the anvil a piece hangs. */
+const OVER = 0.5
+/** How far it is drawn toward the eye, in front of the smith and the hammer, and where between those hangs the dusk that sets it off. The view has no depth, so neither moves it in the picture. */
 const [NEAR, DUSK] = [2.4, 1.6]
 /** How wide the dusk is. */
 const WIDE = 16
@@ -50,27 +50,23 @@ const RAISED = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0
  * stage out of the hero's one material, so showing it compiles nothing.
  */
 export class Bench {
-  private pair: { mesh: THREE.SkinnedMesh; own: Lit }[]
+  private own: Lit = newLit(3)
+  private mesh: THREE.SkinnedMesh
   /** The hero's own points, and which of them are in the piece. */
   private cut = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1))
-  private dusk = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), decal(`uniform float a; uniform vec3 c; void main(){ vec2 p=(vUv-.5)*${WIDE}.; float r=length(p)/8.;
-    float glow=max(0.,1.-length(p-vec2(${APART},${OVER}))/.95); gl_FragColor=vec4(vec3(.02,.014,.045)+c*glow*glow,a*(1.-.35*smoothstep(.1,.6,r))); }`, { a: { value: 0 }, c: { value: new THREE.Color() } }))
+  private dusk = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), decal(`uniform float a; void main(){ vec2 p=(vUv-.5)*${WIDE}.; gl_FragColor=vec4(.02,.014,.045,a*(1.-.35*smoothstep(.1,.6,length(p)/8.))); }`, { a: { value: 0 } }))
   private of: { geometry: THREE.BufferGeometry; place: Slot | Hand } | null = null
 
   constructor(scene: THREE.Object3D, private hero: HeroView) {
-    this.pair = [0, 1].map(() => {
-      const own = newLit(3)
-      const mesh = new THREE.SkinnedMesh(this.cut, worn(own))
-      // Detached, so that the bones put it where the hero is, and its own place moves it from there.
-      mesh.bindMode = THREE.DetachedBindMode
-      mesh.bind(hero.figure.skeleton, new THREE.Matrix4())
-      mesh.boundingSphere = new THREE.Sphere(undefined, Infinity)
-      mesh.frustumCulled = mesh.matrixAutoUpdate = false
-      mesh.castShadow = mesh.receiveShadow = true
-      mesh.renderOrder = 2
-      scene.add(mesh)
-      return { mesh, own }
-    })
+    const mesh = (this.mesh = new THREE.SkinnedMesh(this.cut, worn(this.own)))
+    // Detached, so that the bones put it where the hero is, and its own place moves it from there.
+    mesh.bindMode = THREE.DetachedBindMode
+    mesh.bind(hero.figure.skeleton, new THREE.Matrix4())
+    mesh.boundingSphere = new THREE.Sphere(undefined, Infinity)
+    mesh.frustumCulled = mesh.matrixAutoUpdate = false
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.renderOrder = 2
+    scene.add(mesh)
     this.dusk.quaternion.setFromRotationMatrix(BASIS.makeBasis(R, U, P.copy(F).negate()))
     this.dusk.scale.setScalar(WIDE)
     this.dusk.frustumCulled = false
@@ -98,23 +94,20 @@ export class Bench {
 
   /** `kit` is what the hero has on, and `at` the middle of the anvil's top. Call after the hero was posed. */
   draw(on: OnAnvil | null, { look, arms }: Kit, at: THREE.Vector3, time: number) {
-    for (const { mesh } of this.pair) mesh.visible = !!on
-    this.dusk.visible = !!on
+    const { mesh, own } = this
+    this.dusk.visible = mesh.visible = !!on
     if (!on) return
-    const { place, now, next, show } = on
+    const { place, temper: now, made } = on
     this.take(place)
     const { joint, middle, size, way, turn = 0 } = SHOWN[place]
     const set = isSlot(place) ? look[place] : null
     const tint = set ? glowOf(set) : glowsOf(arms)[place as Hand]
     const aura = set ? auraOf(set) : tint
-    const scene = show && sceneOf(show)
+    const scene = made && sceneOf(made.show)
     // The smith is seen at work, and otherwise only what lies there.
-    const { a, c } = this.dusk.material.uniforms
-    // Light behind the one to come, in its own colour and more of it for every temper.
-    c.value.set(aura).multiplyScalar(show || !next ? 0 : 0.035 * next ** 1.6)
-    a.value = mix(a.value, show ? 0.42 : 0.8, 0.12)
+    const { a } = this.dusk.material.uniforms
+    a.value = mix(a.value, made ? 0.42 : 0.7, 0.12)
     this.dusk.position.copy(at).addScaledVector(F, -DUSK)
-    // Both turn alike, so that they differ in nothing but their temper.
     const sway = Math.sin(time * 0.7) * 0.55
     if (way === 'across') Q.copy(ACROSS).multiply(T.setFromAxisAngle(P.set(0, 0, 1), sway * 0.7))
     else { Q.setFromAxisAngle(UP, FACING + turn + sway); if (way === 'raised') Q.multiply(RAISED) }
@@ -124,21 +117,15 @@ export class Bench {
     root.matrixWorld.decompose(P, T, S)
     if (way === 'upright') HOLD.compose(P.setFromMatrixPosition(joints[joint].matrixWorld), T, S).invert()
     else HOLD.copy(joints[joint].matrixWorld).invert()
-    this.pair.forEach(({ mesh, own }, i) => {
-      const alone = !!show || next === null
-      mesh.visible = !i || !alone
-      if (!mesh.visible) return
-      const side = alone ? 0 : i ? APART : -APART
-      const sunk = scene && !scene.done ? -0.12 : 0
-      P.copy(at).addScaledVector(R, side).addScaledVector(UP, OVER + sunk + (scene ? 0 : Math.sin(time * 1.3 + i) * 0.015)).addScaledVector(F, -NEAR)
-      mesh.matrix.compose(P, Q, S.setScalar(size)).multiply(M.compose(P.set(-middle[0], -middle[1], -middle[2]), T.identity(), ONE)).multiply(HOLD)
-      mesh.matrixWorldNeedsUpdate = true
-      const row = temper(i || scene?.done ? next! : now, tint, aura, own)
-      if (!scene) return
-      // Every blow leaves it glowing, and the last one leaves it as it will be from now on.
-      own.uGlow.value = row.glow * (1 + 1.5 * scene.heat)
-      own.uBright.value = row.bright * mix(1, 2.6, scene.heat)
-      own.uBurn.value = row.burn + 1.4 * scene.heat
-    })
+    const sunk = scene && !scene.done ? -0.12 : 0
+    P.copy(at).addScaledVector(UP, OVER + sunk + (scene ? 0 : Math.sin(time * 1.3) * 0.015)).addScaledVector(F, -NEAR)
+    mesh.matrix.compose(P, Q, S.setScalar(size)).multiply(M.compose(P.set(-middle[0], -middle[1], -middle[2]), T.identity(), ONE)).multiply(HOLD)
+    mesh.matrixWorldNeedsUpdate = true
+    const row = temper(scene?.done ? made!.to : now, tint, aura, own)
+    if (!scene) return
+    // Every blow leaves it glowing, and the last one leaves it as it will be from now on.
+    own.uGlow.value = row.glow * (1 + 1.5 * scene.heat)
+    own.uBright.value = row.bright * mix(1, 2.6, scene.heat)
+    own.uBurn.value = row.burn + 1.4 * scene.heat
   }
 }

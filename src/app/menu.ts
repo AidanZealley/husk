@@ -4,6 +4,29 @@ export type Way = 'up' | 'down' | 'left' | 'right'
 /** Milliseconds a direction is held before it repeats, and between repeats. */
 const [DELAY, REPEAT] = [350, 90]
 
+/**
+ * Where one step leads, by counting: up and down a column or a row, left and right one thing. The columns come first, and right of the last is the first
+ * grid, which is `across` wide. Two grids are gone through as one. Where nothing is that way it stays.
+ */
+export function onward<K>(at: K, way: Way, columns: readonly (readonly K[])[], grids: readonly (readonly K[])[], across: number): K {
+  const on = (row: number, i: number) => { const column = columns[i]; return column ? column[Math.min(row, column.length - 1)] : at }
+  const i = columns.findIndex((c) => c.includes(at))
+  if (i >= 0) {
+    const row = columns[i].indexOf(at)
+    if (way === 'up' || way === 'down') return columns[i][row + (way === 'down' ? 1 : -1)] ?? at
+    if (way === 'left' || columns[i + 1]) return on(row, i + (way === 'left' ? -1 : 1))
+    return grids[0]?.[Math.min(row, Math.ceil(grids[0].length / across) - 1) * across] ?? at
+  }
+  const g = grids.findIndex((all) => all.includes(at)), all = grids[g] ?? []
+  const n = all.indexOf(at), last = all.length - 1
+  const rowOf = (k: number) => Math.floor(k / across)
+  if (way === 'left') return n % across ? all[n - 1] : on(rowOf(n), columns.length - 1)
+  if (way === 'right') return n % across === across - 1 ? at : all[n + 1] ?? at
+  if (way === 'up') { const above = grids[g - 1]; return all[n - across] ?? above?.[Math.min(above.length - 1, rowOf(above.length - 1) * across + n)] ?? at }
+  // The last row may be short, and still has to be reached from every column.
+  return all[n + across] ?? (rowOf(n) < rowOf(last) ? all[last] : grids[g + 1]?.[Math.min(grids[g + 1].length - 1, n % across)]) ?? at
+}
+
 function pushed(pad: Pad): Way | null {
   for (const way of ['up', 'down', 'left', 'right'] as const) if (pad.held(way)) return way
   const { x, y } = pad.move

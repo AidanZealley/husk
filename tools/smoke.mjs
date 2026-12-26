@@ -828,16 +828,18 @@ async function camp() {
   await page.keyboard.press('f')
   await page.waitForTimeout(500)
   await shot('anvil')
-  ok('F opens the smith on what is the least tempered, and Enter can forge it', (await state()).mode === 'crafting' && await get(() => /^Worn sword/.test(document.activeElement.ariaLabel)) && /temper 2/.test(await page.textContent('#forge')) && await get(() => document.querySelector('#forge').ariaDisabled) === 'false')
+  ok('F opens the smith on what can be made better', (await state()).mode === 'crafting' && await get(() => /Worn sword/.test(document.activeElement.ariaLabel)) && /Ready for temper 2/.test(await page.textContent('#crafting .about')))
+  await page.keyboard.press('Enter')
+  ok('Enter goes close to it and spends nothing, and says what it takes', await state().then((s) => s.ore === 200 && s.sword === 1) && await get(() => document.querySelector('#forge').ariaDisabled) === 'false' && await page.textContent('#crafting .bill') === '10')
   await page.keyboard.press('Enter')
   ok('one press pays and makes it, before anything is shown', await state().then((s) => s.ore === 190 && s.sword === 2) && await get(() => document.querySelector('#crafting').classList.contains('showing')))
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter')
   ok('any press gets the show over with, and makes nothing more', await state().then((s) => s.ore === 190 && s.sword === 2))
   await page.waitForFunction(() => !document.querySelector('#crafting').classList.contains('showing'), null, { timeout: 1500 })
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter')
-  ok('without enough the button is off, and what is missing is said', await get(() => document.querySelector('#forge').ariaDisabled) === 'true' && /10 more\s*scrap/.test(await page.textContent('#crafting .mould.short')) && /camps/.test(await page.textContent('#crafting .source')) && (await state()).sword === 2)
+  await page.keyboard.press('e'); await page.keyboard.press('Enter')
+  ok('without enough the button is off, and what is missing is said', await get(() => document.querySelector('#forge').ariaDisabled) === 'true' && await page.textContent('#crafting .bill .short') === '10 more' && /camps/.test(await page.textContent('#crafting .source')) && (await state()).sword === 2)
   await shot('anvil-short')
-  await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter')
+  await page.keyboard.press('q'); await page.keyboard.press('Enter')
   await page.keyboard.press('Escape'); await page.waitForTimeout(500)
   ok('Escape only ends the show', await state().then((s) => s.mode === 'crafting' && s.sword === 3 && s.ore === 150))
   await page.keyboard.press('Escape')
@@ -930,26 +932,36 @@ async function smith() {
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
     for (let x = -14; x < 0 && husk.mode() === 'playing'; x++) for (let z = -12; z < 4 && husk.mode() === 'playing'; z++) { Object.assign(husk.run().heroes[0], { x, z }); husk.talk() }
   })
-  const [A, B, LB, RB, UP, DOWN] = [0, 1, 4, 5, 12, 13]
+  const [A, B, LB, RB, UP, DOWN, RIGHT] = [0, 1, 4, 5, 12, 13, 15]
   const taps = async (...all) => { for (const n of all) await get((n) => tap(n), n) }
-  const sees = () => get(() => { const b = document.activeElement.getBoundingClientRect(), g = document.querySelector('#crafting .list').getBoundingClientRect(); return document.activeElement.closest('.list') && b.top >= g.top - 1 && b.bottom <= g.bottom + 1 })
-  const all = await page.locator('#crafting .list .tile').count()
-  ok('the smith opens with everything there is', all > 40 && await sees(), String(all))
+  const sees = () => get(() => { const b = document.activeElement.getBoundingClientRect(), g = document.querySelector('#crafting .bag').getBoundingClientRect(); return !!document.activeElement.closest('#crafting .bag') && b.top >= g.top - 1 && b.bottom <= g.bottom + 1 })
+  /** Which of these are not wholly on the screen. */
+  const cut = (...all) => get((all) => all.filter((w) => [...document.querySelectorAll(w)].some((e) => { const b = e.getBoundingClientRect(); return !(b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight) })), all)
+  const all = await page.locator('#crafting .tile').count()
+  ok('the smith opens with everything there is', all > 40 && await get(() => !!document.activeElement.closest('#crafting .worn')), String(all))
   for (const [w, h, name] of [[1512, 860, 'mac'], [844, 390, 'phone'], [390, 844, 'upright'], [1280, 800, 'desk']]) {
     await page.setViewportSize({ width: w, height: h })
     await page.waitForTimeout(200)
+    if (name === 'mac') await taps(RIGHT, RIGHT)
     let lost = 0
-    for (let i = 0; i < 14; i++) { await taps(name === 'mac' || name === 'upright' ? DOWN : UP); if (!(await sees())) lost++ }
-    const cut = await get(() => ['#forge', '#crafting .leave', '#crafting .tabs', '#crafting .moulds', ...[...document.querySelectorAll('#crafting .mould')].map((_, i) => `#crafting .mould:nth-child(${i + 1})`)].filter((w) => { const b = document.querySelector(w).getBoundingClientRect(); return !(b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && document.querySelector(w).scrollWidth <= document.querySelector(w).clientWidth + 1) }))
-    ok(`at the smith everything can be reached at ${w} by ${h}`, lost === 0 && !cut.length, `${lost} out of sight, cut off: ${cut}`)
+    for (let i = 0; i < 9; i++) { await taps(name === 'mac' || name === 'upright' ? DOWN : UP); if (!(await sees())) lost++ }
+    const out1 = await cut('#forge', '#crafting .leave', '#crafting .worn .tile', '#crafting .about > *', '#crafting .purse')
     if (out) await page.screenshot({ path: join(out, `smith-${name}.png`) })
+    await taps(A)
+    const out2 = await cut('#forge', '#crafting .leave', '#crafting .bill div', '#crafting .about > *', '#crafting .step')
+    await page.waitForTimeout(700)
+    if (out) await page.screenshot({ path: join(out, `smith-${name}-open.png`) })
+    await taps(B)
+    ok(`at the smith everything can be reached at ${w} by ${h}`, lost === 0 && !out1.length && !out2.length, `${lost} out of sight, cut off: ${out1}, and close up: ${out2}`)
   }
-  await taps(...Array(12).fill(DOWN)) // past what is worn, to what is only carried
-  const was = await get(() => document.activeElement.ariaLabel)
+  await taps(A)
+  const was = await get(() => document.activeElement.ariaLabel), title = () => page.textContent('#crafting h1'), first = await title()
   await taps(RB)
-  ok('RB goes to the skills, of which there are none yet', /no skills yet/.test(await page.textContent('#crafting .empty')) && await page.locator('#forge').isHidden())
+  ok('RB goes to the next place', await title() !== first)
   await taps(LB)
-  ok('and LB back to the same thing', await get(() => document.activeElement.ariaLabel) === was)
+  ok('and LB back', await title() === first)
+  await taps(B, A) // to the thing worn there, and close to it
+  while (await get(() => document.activeElement.ariaLabel) !== was) { const at = await get(() => document.activeElement.ariaLabel); await taps(RIGHT); if (await get(() => document.activeElement.ariaLabel) === at) break }
   await taps(A)
   const made = await get(() => ({ five: Object.values(husk.save().profile.worn).concat(husk.save().profile.carried).filter((t) => t?.temper === 5).length, cores: husk.save().profile.cores }))
   ok('A brings one thing to temper 5, for nine core fragments', made.five === 1 && made.cores === 90, JSON.stringify(made))
@@ -957,11 +969,11 @@ async function smith() {
   if (out) await page.screenshot({ path: join(out, 'smith-five.png') })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForFunction(() => !document.querySelector('#crafting').classList.contains('showing'))
-  const kept = await get(() => ({ line: document.activeElement.ariaLabel, group: document.activeElement.closest('[data-group]')?.dataset.group, side: document.querySelector('#crafting .side').textContent, forge: document.querySelector('#forge').textContent }))
-  ok('what is carried stays in sight after its last temper', kept.group === 'You carry' && kept.line.split(',')[0] === was.split(',')[0] && /Temper 5/.test(kept.side) && /As good as it gets/.test(kept.forge), JSON.stringify(kept))
+  const kept = await get(() => ({ line: document.activeElement.ariaLabel, about: document.querySelector('#crafting .about').textContent, forge: document.querySelector('#forge').checkVisibility() }))
+  ok('what was made stays in sight after its last temper', kept.line.split(',')[0] === was.split(',')[0] && /As good as it gets/.test(kept.about) && !kept.forge, JSON.stringify(kept))
   ok('and no shader is made for any of it', (await get(() => links)) === 0, String(await get(() => links)))
-  await taps(B)
-  ok('B leaves', (await get(() => husk.mode())) === 'playing')
+  await taps(B, B)
+  ok('B goes back and then leaves', (await get(() => husk.mode())) === 'playing')
   await page.context().close()
 }
 

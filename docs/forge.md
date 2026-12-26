@@ -1,6 +1,6 @@
 # Inventory and crafting
 
-Status: built in December 2026, for what Aidan asked for on the 26th. Skills and Spells are only tabs so far. Where it disagrees with [upgrades.md](upgrades.md) or [camps.md](camps.md), this is newer.
+Status: built in December 2026, for what Aidan asked for on the 26th. Where it disagrees with [upgrades.md](upgrades.md) or [camps.md](camps.md), this is newer.
 
 - **Things are single items.** Each find stays a thing of its own until it is dismantled. Nothing merges or melts by itself.
 - **What is worn is what counts**, for armour, damage and a set's gift. A set gives its gift when all of it is worn.
@@ -40,7 +40,7 @@ type Profile = {
 | `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper` and `buy`, which are refused anywhere but `camp`. The title |
 | `Inventory.view`: the `whole` hero, one place `open` (which, what it was opened from, and whether it is asked about dismantling), or `clearing` the bag out, with the `marks` of what would go. `Inventory.at`: what is looked at, a carried thing by its number or a place | `Inventory` | Its page, and through `place` and `trying` the camera and the hero |
 | `Portrait`: what the camera is on, how far the hero was dragged round, and what they have on of what is looked at | `Portrait` | The stage, which draws one view and glides to it from wherever it was |
-| `Crafting.tab`, `at` and `made`. `made` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
+| `Crafting.view`: the `whole` of it, or one place `open`, and what was `made` there, if it is still being shown, and for how long. `Crafting.at`, as in the inventory | `Crafting` | Its page, the anvil and the camera on it, the smith, the hero |
 
 Worked out when asked, never stored: the stacks of the bag, what is spare and why, armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
 
@@ -116,13 +116,22 @@ As worth is counted now, the first temper of a kind is as good as the last of th
 
 ## Crafting
 
-Three tabs: Equipment, Skills, Spells. LB and RB go between them. Each gives the screen the same kind of list: a picture, a name, the level, and the next level with its cost and effects. Skills and Spells have nothing in them yet, and say so.
+Laid out as the inventory is, so that whoever knows one knows the other. Aidan chose it from drawings on the 26th of December 2026, for now. Skills and spells will have a teacher of their own.
 
-One list from top to bottom: what is worn first, then what is carried. Beside it the piece lies on the anvil as it is and as it would be, with the effects and the materials. **Forge** can be pressed when there is enough of everything. What is missing says how much, and where it comes from.
+**The whole view** has the anvil where the hero stands in the inventory, with what is looked at on it, what is worn on both sides and what is carried in the grid. A green arrow is on everything there is enough for, except what is spare. It opens on the best of those, what is worn first. Under the grid is a name, its temper, and one line: ready, what it is short of, or as good as it gets.
 
-While something is missing the button is dark, and what is missing is the brightest thing there. The piece looks at once as it would after the next temper, with a halo of the light it would give off, because temper 2 alone is hard to tell from 1.
+**An open place** is close up: everything there is for that place, with what is worn first and a line under it. Beside it are how much better the next temper makes it, what that means in a fight, and what it will look like. In front of the anvil lies what it takes, as a heap with a number under it. As much of the heap is grey as is missing and its number is gold and says how much, as in "25 more", and where to find it takes the place of the look. **Forge** is dim then.
 
-After the press the materials run into their moulds, the smith strikes once for each temper above the first, and the hero turns once with it on. Any press skips to the end, and until it is over no press buys anything.
+The piece is shown as it is. The next temper is told in words, because side by side 2 is hard to tell from 1, and what 5 looks like is worth finding out.
+
+| | Controller | Keys | Pointer |
+| --- | --- | --- | --- |
+| Open a place, on what is looked at | A | Enter | Press it |
+| Forge it | A | Enter | Its button only, because it costs something |
+| The next place there is anything for | LB, RB | Q, E | The two buttons over the grid |
+| Back, and out | B | Esc | Its button |
+
+After the press the materials fly onto the anvil, the smith strikes once for each temper above the first, and the hero turns once with it on. Any press skips to the end, and until it is over no press buys anything.
 
 | Reaching | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- |
