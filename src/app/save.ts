@@ -1,5 +1,8 @@
-import { MATERIALS, PLACES, piecesOf } from '../profile/items.ts'
-import { apply, type Find, type Found, type Gain, type Haul, isHaul, kept, newProfile, type Profile, type ProfileEvent } from '../profile/profile.ts'
+import { HANDS } from '../render/arms/catalogue.ts'
+import { MATERIALS } from '../profile/economy.ts'
+import { isArm, isItem, type Item, type Place, PLACES, piecesOf, placeOf } from '../profile/items.ts'
+import { apply, type Find, type Found, type Haul, isHaul, newProfile, type Profile, type ProfileEvent, strengthOf, type Thing } from '../profile/profile.ts'
+import { classOf } from '../profile/words.ts'
 import { type Level, LEVELS } from '../render/gear/look.ts'
 import { type Dive, isDive, isNamed, type Way } from '../sim/dive.ts'
 import { FIRST_REGION, REGION_IDS } from '../sim/regions.ts'
@@ -152,8 +155,10 @@ export function read(text: string): Profile | null {
     return null
   }
 }
-/** A profile as versions 1 to 7 had it, give or take what each of them added. */
-type Bagged = Omit<Profile, 'now' | 'fresh'> & { bag: readonly Find[]; dive: { at: Dive; found: readonly (Find | Haul)[] } | null }
+/** A profile as versions 1 to 7 had it, give or take what each of them added. It had one temper for each kind, and a bag of what was not kept yet. */
+type Bagged = Pick<Profile, 'ore' | 'cores' | 'hearts' | 'past' | 'stall' | 'open'> & {
+  owned: Record<string, Level>; bag: readonly Find[]; shown: Record<Place, string>; gift: string | null; dive: { at: Dive; found: readonly (Find | Haul)[] } | null
+}
 /** Each brings a save on by one version, from the first to the second and so on. Only ever add to the end. */
 const SINCE = [
   fromFirst,
@@ -189,30 +194,36 @@ function fromBeforeRegions(p: Bagged): Bagged {
   }
 }
 /**
- * Version 7 had a bag, whose things counted for nothing until somebody kept them. All of it is kept now, oldest first, by the same rules. What
- * it did is only written down for this. Of what was kept by hand before, nobody can tell any more.
+ * Version 7 knew kinds and not things. Everything owned becomes a thing at its temper, and so does everything in the bag. What counts now is what is worn,
+ * so the best for each place is put on. The hands keep what they held, which was all that counted there, unless something that fights the same way is stronger.
  */
-function fromBag({ bag, dive, ...rest }: Bagged): Profile {
-  const gains = new Map<string, Gain>()
-  let p: Profile = { ...rest, fresh: [], now: { kind: 'away' } }
-  for (const find of bag) {
-    const [next, gain] = kept(p, find)
-    p = next
-    gains.set(find.id, gain)
-  }
-  if (!dive) return p
-  const found = Array.isArray(dive.found) ? dive.found.map((f) => (!isHaul(f) && gains.has(f.id) ? { ...f, gain: gains.get(f.id) } : f)) : dive.found
-  return { ...p, now: { kind: 'dive', at: dive.at, found } }
+function fromBag({ owned, bag, shown, gift: _, dive, ...rest }: Bagged): Profile {
+  const all = [...Object.entries(owned).map(([kind, temper]) => ({ kind, temper })), ...bag.map(({ item, temper = 1 }) => ({ kind: item, temper, fresh: true as const }))].map((t, id) => ({ ...t, id }) as Thing)
+  const blank = newProfile()
+  const worn = Object.fromEntries(PLACES.map((place) => {
+    const known = all.filter((t) => isItem(t.kind) && placeOf(t.kind) === place)
+    const held = known.find((t) => t.kind === `${place}/${shown[place]}`)
+    const fits = held && isArm(held.kind) ? known.filter((t) => classOf(t.kind) === classOf(held.kind)) : known
+    // Of two that are as good, the one that showed.
+    return [place, fits.toSorted((a, b) => strengthOf(b) - strengthOf(a) || Number(b === held) - Number(a === held))[0] ?? (blank.worn[place] && { ...blank.worn[place], id: all.length + blank.worn[place].id })]
+  })) as Profile['worn']
+  const on = Object.values(worn)
+  return { ...rest, scrap: 0, worn, carried: all.filter((t) => !on.includes(t)), made: all.length + blank.made, now: dive ? { kind: 'dive', at: dive.at, found: dive.found } : { kind: 'away' } }
 }
 const isText = (s: unknown) => typeof s === 'string'
 const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0
 const isFind = (f: Find) => isText(f.id) && isText(f.item) && (f.temper === undefined || LEVELS.includes(f.temper as Level))
-const isGain = (g: Gain) => isCount(g.from) && LEVELS.includes(g.to) && isCount(g.ore)
-const areFound = (all: Found) => Array.isArray(all) && all.every((f) => isFind(f) && (isHaul(f) ? isCount(f.n) : f.gain === undefined || isGain(f.gain)))
+const areFound = (all: Found) => Array.isArray(all) && all.every((f) => isFind(f) && (!isHaul(f) || isCount(f.n)))
+const isThing = (t: Thing | null) => !!t && isCount(t.id) && isText(t.kind) && LEVELS.includes(t.temper)
+/** Every thing has a number of its own, below that of the next one. */
+const areThings = ({ worn, carried, made }: Profile) => {
+  const all = [...PLACES.flatMap((place) => worn[place] ?? []), ...carried]
+  return HANDS.every((hand) => worn[hand]) && all.every(isThing) && new Set(all.map((t) => t.id)).size === all.length && all.every((t) => t.id < made) && PLACES.every((place) => worn[place] === null || placeOf(worn[place]!.kind) === place)
+}
 const isWhereabouts = (now: Profile['now']) => ['away', 'camp', 'dive'].includes(now.kind)
 const isRegion = (id: unknown) => (REGION_IDS as readonly unknown[]).includes(id)
-const sound = ({ owned, fresh, now, shown, gift, stall, open, past, ...counts }: Profile) =>
-  Array.isArray(past) && past.every((d) => Number.isSafeInteger(d.seed) && areFound(d.found)) &&
-  Array.isArray(open) && open.every(isRegion) && open.includes(FIRST_REGION) && isRegion(stall.region) && Number.isSafeInteger(stall.seed) && Array.isArray(stall.taken) && stall.taken.every(isCount) &&
-  MATERIALS.every((m) => isCount(counts[m])) && isWhereabouts(now) && Array.isArray(fresh) && fresh.every(isText) && Object.values(owned).every((level) => LEVELS.includes(level)) && PLACES.every((place) => isText(shown[place])) &&
-  (gift === null || isText(gift))
+const sound = (p: Profile) =>
+  areThings(p) && MATERIALS.every((m) => isCount(p[m])) && isWhereabouts(p.now) &&
+  Array.isArray(p.past) && p.past.every((d) => Number.isSafeInteger(d.seed) && areFound(d.found)) &&
+  Array.isArray(p.open) && p.open.every(isRegion) && p.open.includes(FIRST_REGION) &&
+  isRegion(p.stall.region) && Number.isSafeInteger(p.stall.seed) && Array.isArray(p.stall.taken) && p.stall.taken.every(isCount)

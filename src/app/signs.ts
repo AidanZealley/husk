@@ -1,6 +1,7 @@
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
-import { isItem, isMaterial, kindOf, say } from '../profile/items'
+import { isMaterial, say } from '../profile/economy'
+import { isItem, kindOf } from '../profile/items'
 import { isOpen, lastOf } from '../sim/area'
 import { AIR } from '../sim/finds'
 import type { Hero, Run } from '../sim/run'

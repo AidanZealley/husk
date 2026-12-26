@@ -4,20 +4,19 @@ import { type Level, type Look, type Slot, SLOTS } from '../render/gear/look.ts'
 import type { Dive } from '../sim/dive.ts'
 import { FIRST_REGION, opensAfter, type RegionId } from '../sim/regions.ts'
 import { NO_GEAR, type Strength } from '../sim/strength.ts'
-import { armourAt, bareOf, COPIED, type Cost, damageOf, GIFTS, HEART, isBare, isItem, isMaterial, type Item, ITEMS, idOf, type Material, MATERIALS, MELTS, type Place, PLACES, piecesOf, placeOf, type Shown, takenWith, TEMPERS, worthOf } from './items.ts'
+import { type Cost, costOf, ECONOMY, givesBack, isMaterial, type Material, MATERIALS, sum } from './economy.ts'
+import { bareOf, damageOf, GIFTS, isArm, isItem, type Item, ITEMS, idOf, type Place, PLACES, piecesOf, placeOf, takenWith, worthOf } from './items.ts'
 import { offersOf } from './trade.ts'
 
-/** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. */
+/** What the player owns. `apply` is its only writer, and this file knows nothing of browsers or drawing. The model is in `docs/forge.md`. */
 
+/** One thing that is owned. Every find is a thing of its own until it is dismantled, and its number is never used again. */
+export type Thing = { id: number; kind: Item; temper: Level; /** Nobody has looked at it yet. */ fresh?: true }
 /** Something picked up. Its id comes from the dive's seed and where it lay, so the same one is never taken twice. */
-export type Find = { id: string; item: Item; /** Its temper, if it is not as made. It counts as that many copies. */ temper?: number }
-/** A find as it is remembered, with what it did for its kind. Those from before that was written down have none. */
-export type Kept = Find & { gain?: Gain }
-/** What a find did: the temper before, with 0 for something new, the temper after, and the ore from what melted. */
-export type Gain = { from: number; to: Level; ore: number }
+export type Find = { id: string; item: Item; /** Its temper, if it is not as made. */ temper?: number }
 /** Some of a material, picked up the same way. */
 export type Haul = { id: string; item: Material; n: number }
-export type Found = readonly (Kept | Haul)[]
+export type Found = readonly (Find | Haul)[]
 export const isHaul = (f: Find | Haul): f is Haul => isMaterial(f.item)
 /**
  * Where the character is, as one value, so that nobody is at the camp and on a dive at once. The smith and the trader only deal with someone at
@@ -25,19 +24,20 @@ export const isHaul = (f: Find | Haul): f is Haul => isMaterial(f.item)
  */
 export type Whereabouts = { kind: 'away' } | { kind: 'camp' } | { kind: 'dive'; at: Dive; found: Found }
 const [AWAY, CAMP]: Whereabouts[] = [{ kind: 'away' }, { kind: 'camp' }]
-/** Names of things may come from another build, so a save can hold some that this one does not know. They are kept, and count for nothing. */
+/**
+ * Every thing is in exactly one place: worn, or carried. `worn` holds the thing itself, so nothing can be worn twice, or worn and dismantled, and
+ * the hands are never empty. Kinds may come from another build, so a save can hold some that this one does not know. They are kept, and count for nothing.
+ */
 export type Profile = {
-  /** The temper of everything owned, which is everything ever picked up. */
-  owned: Readonly<Record<string, Level>>
-  /** What is owned and has not been looked at yet, oldest first. */
-  fresh: readonly string[]
+  worn: Readonly<Record<Slot, Thing | null> & Record<Hand, Thing>>
+  /** Everything else, oldest first. */
+  carried: readonly Thing[]
+  /** How many things there have been, which numbers the next one. */
+  made: number
   ore: number
+  scrap: number
   cores: number
   hearts: number
-  /** What the hero shows in each place, and carries in each hand. For armour this is only looks, and may be `bare`. */
-  shown: Readonly<Record<Place, string>>
-  /** The whole set whose gift the player chose, if they did. `giftOf` says which one is in use. */
-  gift: string | null
   now: Whereabouts
   /** What was found on the latest dives that are over, oldest first. A friend's link can lead back into one, and it must not give the same again. */
   past: readonly { seed: number; found: Found }[]
@@ -58,32 +58,39 @@ export type ProfileEvent =
   | { type: 'leave' }
   /** The way home at the end of the region this dive is in has opened, which opens whatever comes after it. */
   | { type: 'beaten' }
-  /** Picks something up, which is owned at once. Copies raise its temper to `COPIED`, and melt into ore after that. */
+  /** Picks something up. The first thing for a bare place puts itself on. */
   | { type: 'find'; find: Find | Haul }
   /** Something new has been looked at. */
-  | { type: 'seen'; item: string }
-  | { type: 'show'; items: readonly Shown[] }
-  | { type: 'gift'; set: KnightId }
-  /** Raises something owned to the next temper, for materials. It never fails, and is only done at the camp. It names the step it is for, so that the same one never counts twice. */
-  | { type: 'temper'; item: Item; to: Level }
-  /** Makes one heart out of cores, also only at the camp. */
+  | { type: 'seen'; id: number }
+  /** Puts on something carried, and carries what was there. */
+  | { type: 'equip'; id: number }
+  /** Bares a place. A hand can only swap what it holds. */
+  | { type: 'takeOff'; place: Slot }
+  /** Takes carried things apart for what they are made of, all of them or, if one is not carried, none. */
+  | { type: 'dismantle'; ids: readonly number[] }
+  /** Raises something to the next temper, for materials. It never fails, and is only done at the camp. It names the step it is for, so that the same one never counts twice. */
+  | { type: 'temper'; id: number; to: Level }
+  /** Makes one heart out of core fragments, also only at the camp. */
   | { type: 'heart' }
-  /** Takes one of the trader's offers, by its id. What it gives is owned at once, and also only at the camp. */
+  /** Takes one of the trader's offers, by its id, and also only at the camp. */
   | { type: 'buy'; id: string }
 
-const FIRST: readonly Item[] = [`weapon/${FIRST_ARMS.weapon}`, `gun/${FIRST_ARMS.gun}`]
-const showing = (items: readonly Shown[]) => Object.fromEntries(items.map((item) => [placeOf(item), idOf(item)]))
+const FIRST: Record<Hand, Item> = { weapon: `weapon/${FIRST_ARMS.weapon}`, gun: `gun/${FIRST_ARMS.gun}` }
+const NOTHING_ON = Object.fromEntries(SLOTS.map((slot) => [slot, null])) as Record<Slot, null>
 /** A new player: the first sword and pistol, and no armour at all. */
 export const newProfile = (): Profile => ({
-  owned: Object.fromEntries(FIRST.map((item) => [item, 1])), fresh: [], ore: 0, cores: 0, hearts: 0, shown: showing([...FIRST, ...SLOTS.map(bareOf)]) as Profile['shown'], gift: null, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
+  worn: { ...NOTHING_ON, weapon: { id: 0, kind: FIRST.weapon, temper: 1 }, gun: { id: 1, kind: FIRST.gun, temper: 1 } }, carried: [], made: 2,
+  ore: 0, scrap: 0, cores: 0, hearts: 0, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
-/** Someone who has these and nothing else, all at one temper. */
-export const having = (items: readonly Item[], level: Level): Profile => {
-  const p = newProfile()
-  return { ...p, owned: { ...p.owned, ...Object.fromEntries(items.map((item) => [item, level])) }, shown: { ...p.shown, ...showing(items) } }
-}
-/** Everything there is, for judging sets, and plenty to temper it with. */
-export const everything = (level: Level): Profile => ({ ...having(piecesOf('leather'), level), ore: 999, cores: 99, hearts: 9, owned: Object.fromEntries(ITEMS.map((item) => [item, level])) })
+/** Someone who wears these, and carries whatever of them there was no place for, all at one temper. */
+export const having = (kinds: readonly Item[], level: Level): Profile => kinds.reduce((p, kind) => {
+  const thing: Thing = { id: p.made, kind, temper: level }
+  const place = placeOf(kind)
+  const taken = kinds.find((k) => placeOf(k) === place) !== kind
+  return { ...p, made: p.made + 1, ...(taken ? { carried: [...p.carried, thing] } : { worn: { ...p.worn, [place]: thing } }) }
+}, newProfile())
+/** One of everything there is, for judging sets, and plenty to temper it with. */
+export const everything = (level: Level): Profile => ({ ...having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), ore: 999, scrap: 999, cores: 99, hearts: 9 })
 
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {
@@ -105,24 +112,31 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       const dive = diveOf(p)
       // Ids start with the seed of their dive, so nothing from an earlier one can be handed in again.
       if (!dive || !e.find.id.startsWith(`${dive.at.seed}:`) || dive.found.some((f) => f.id === e.find.id)) return p
-      const found = (f: Kept | Haul) => ({ now: { ...dive, found: [...dive.found, f] } })
-      if (isHaul(e.find)) return { ...p, ...gained(p, { [e.find.item]: e.find.n }), ...found(e.find) }
-      const [next, gain] = kept(p, e.find)
-      return { ...next, ...found({ ...e.find, gain }) }
+      const now = { ...dive, found: [...dive.found, e.find] }
+      return isHaul(e.find) ? { ...p, ...gained(p, { [e.find.item]: e.find.n }), now } : { ...given(p, e.find.item, (e.find.temper ?? 1) as Level), now }
     }
-    case 'seen': return p.fresh.includes(e.item) ? { ...p, fresh: p.fresh.filter((item) => item !== e.item) } : p
-    case 'show': {
-      const now = showing(e.items.filter((item) => isBare(item) || p.owned[item]))
-      return Object.entries(now).some(([place, id]) => p.shown[place as Place] !== id) ? { ...p, shown: { ...p.shown, ...now } } : p
+    case 'seen': return thingOf(p, e.id)?.fresh ? changed(p, e.id, ({ fresh, ...thing }) => thing) : p
+    case 'equip': {
+      const thing = p.carried.find((t) => t.id === e.id && isItem(t.kind))
+      return thing ? wearing(p, thing) : p
     }
-    case 'gift': return isWhole(p, e.set) && giftOf(p) !== e.set ? { ...p, gift: e.set } : p
+    case 'takeOff': {
+      const thing = p.worn[e.place]
+      return thing && !isArm(thing.kind) ? { ...p, worn: { ...p.worn, [e.place]: null }, carried: [...p.carried, thing] } : p
+    }
+    case 'dismantle': {
+      const gone = carriedOf(p).filter((t) => e.ids.includes(t.id))
+      if (!gone.length || gone.length !== new Set(e.ids).size) return p
+      return { ...p, ...gained(p, sum(gone.map(givesBack))), carried: p.carried.filter((t) => !gone.includes(t)) }
+    }
     case 'temper': {
-      const next = nextTemper(p, e.item)
-      return next && next.to === e.to && atCamp(p) && canPay(p, next.cost) ? { ...tempered(p, e.item), ...paid(p, next.cost) } : p
+      const thing = thingOf(p, e.id)
+      const next = thing && nextTemper(thing)
+      return next && next.to === e.to && atCamp(p) && canPay(p, next.cost) ? { ...tempered(p, e.id), ...paid(p, next.cost) } : p
     }
     case 'heart': {
-      if (!canMakeHeart(p)) return p
-      const less = { ...p, ...paid(p, HEART) }
+      if (!atCamp(p) || !canPay(p, ECONOMY.heart)) return p
+      const less = { ...p, ...paid(p, ECONOMY.heart) }
       return { ...less, ...gained(less, { hearts: 1 }) }
     }
     case 'buy': {
@@ -130,9 +144,7 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
       if (!offer || !canPay(p, offer.cost)) return p
       const { gives } = offer
       const less = { ...p, ...paid(p, offer.cost), stall: { ...p.stall, taken: [...p.stall.taken, offer.n] } }
-      if (gives.kind === 'swap') return { ...less, ...gained(less, gives.stuff) }
-      const { to, ore } = merged(p.owned[gives.item] ?? 0, gives.kind === 'sealed' ? gives.temper : 1)
-      return { ...less, ...gained(less, { ore }), owned: { ...p.owned, [gives.item]: to }, shown: { ...p.shown, ...firsts(p, gives.item) } }
+      return gives.kind === 'swap' ? { ...less, ...gained(less, gives.stuff) } : given(less, gives.item, gives.kind === 'sealed' ? gives.temper : 1)
     }
   }
 }
@@ -153,22 +165,25 @@ function ended(p: Profile): Profile {
 const change = (p: Profile, cost: Cost, by: 1 | -1) => Object.fromEntries(MATERIALS.map((m) => [m, p[m] + by * (cost[m] ?? 0)])) as Record<Material, number>
 const gained = (p: Profile, more: Cost) => change(p, more, 1)
 const paid = (p: Profile, cost: Cost) => change(p, cost, -1)
-/** The profile with something more to own, and what that did for its kind. A place with nothing in it yet has it put on. */
-export function kept(p: Profile, { item, temper = 1 }: Find): [Profile, Gain] {
-  const gain = merged(p.owned[item] ?? 0, temper)
-  return [{ ...p, owned: { ...p.owned, [item]: gain.to }, ...gained(p, { ore: gain.ore }), shown: { ...p.shown, ...firsts(p, item) }, fresh: gain.from ? p.fresh : [...p.fresh, item] }, gain]
+/** The profile with one more thing. It puts itself on where nothing is worn or carried for its place, unless the back is bare because the suit is made so. */
+export function given(p: Profile, kind: Item, temper: Level): Profile {
+  const place = placeOf(kind)
+  const thing: Thing = { id: p.made, kind, temper, fresh: true }
+  const first = isItem(kind) && !p.worn[place] && !carriedOf(p).some((t) => placeOf(t.kind) === place) && !(place === 'cloak' && inBareSuit(p))
+  return { ...p, made: p.made + 1, ...(first ? { worn: { ...p.worn, [place]: thing } } : { carried: [...p.carried, thing] }) }
 }
-/** The first thing there ever is for a bare place is put on by itself. After that what shows is the player's to choose, and so it is with the back of a suit that is made to be bare. */
-function firsts(p: Profile, item: string): Partial<Profile['shown']> {
-  const place = placeOf(item)
-  return isItem(item) && !known(p).some((had) => placeOf(had) === place) && !(place === 'cloak' && inBareSuit(p)) ? { [place]: idOf(item) } : {}
+/** Whether all of a set that has no cloak is on. A cloak would take that look away. */
+const inBareSuit = (p: Profile) => KNIGHTS.some((set) => entry(set).noCloak && wearsAll(p, set))
+/** Something put on that was carried, in the place of what is worn there. */
+function wearing(p: Profile, thing: Thing): Profile {
+  const place = placeOf(thing.kind)
+  const off = p.worn[place]
+  return { ...p, worn: { ...p.worn, [place]: thing }, carried: p.carried.flatMap((t) => (t.id !== thing.id ? [t] : off ? [off] : [])) }
 }
-/** Whether all of a set that has no cloak is on, and nothing on the back. A cloak would take that look away. */
-const inBareSuit = (p: Profile) => KNIGHTS.some((set) => entry(set).noCloak && piecesOf(set).every((item) => shownIn(p, placeOf(item)) === item))
-/** Something at temper `from`, or 0 for nothing yet, joined by a find that is worth `copies`. None of them is lost: what does not raise it melts. */
-function merged(from: number, copies: number): Gain {
-  const to = Math.max(from, copies, Math.min(COPIED, from + copies)) as Level
-  return { from, to, ore: (from + copies - to) * MELTS }
+/** One thing made into another, wherever it is. */
+function changed(p: Profile, id: number, to: (thing: Thing) => Thing): Profile {
+  const on = PLACES.find((place) => p.worn[place]?.id === id)
+  return on ? { ...p, worn: { ...p.worn, [on]: to(p.worn[on]!) } } : { ...p, carried: p.carried.map((t) => (t.id === id ? to(t) : t)) }
 }
 
 // ------------------------------------------------------------------ worked out, never stored
@@ -178,69 +193,65 @@ export const diveOf = (p: Profile) => (p.now.kind === 'dive' ? p.now : null)
 /** Whether the smith and the trader will deal. */
 export const atCamp = (p: Profile) => p.now.kind === 'camp'
 export const canPay = (p: Profile, cost: Cost) => MATERIALS.every((m) => p[m] >= (cost[m] ?? 0))
-export const canMakeHeart = (p: Profile) => atCamp(p) && canPay(p, HEART)
-/** The next temper of something owned and what it costs, or null at the top. */
-export function nextTemper(p: Profile, item: Item) {
-  const to = ((p.owned[item] ?? NaN) + 1) as Level
-  const cost = TEMPERS[to]
-  return cost ? { to, cost } : null
+
+/** What is worn in a place, if this build knows it. A hand holds what a new player has where it does not. */
+export function wornIn(p: Profile, place: Hand): Thing
+export function wornIn(p: Profile, place: Place): Thing | null
+export function wornIn(p: Profile, place: Place): Thing | null {
+  const thing = p.worn[place]
+  return thing && isItem(thing.kind) ? thing : place in FIRST ? { id: -1, kind: FIRST[place as Hand], temper: 1 } : null
 }
-/** Whether what there is of everything would pay for the next temper of something owned. Where the smith is does not matter here. */
-export const forgeable = (p: Profile, item: Item) => { const next = nextTemper(p, item); return !!next && canPay(p, next.cost) }
+/** Everything worn, from the helm to the gun. */
+export const wornOf = (p: Profile): Thing[] => PLACES.flatMap((place) => wornIn(p, place) ?? [])
+/** Everything carried that this build knows. */
+export const carriedOf = (p: Profile) => p.carried.filter((t) => isItem(t.kind))
+export const thingOf = (p: Profile, id: number) => [...wornOf(p), ...carriedOf(p)].find((t) => t.id === id)
+/** The kinds that are owned, each with the best temper there is of it. */
+export function kindsOf(p: Pick<Profile, 'worn' | 'carried'>): Partial<Record<Item, Level>> {
+  const best: Partial<Record<Item, Level>> = {}
+  for (const t of [...Object.values(p.worn), ...p.carried]) if (t && isItem(t.kind)) best[t.kind] = Math.max(best[t.kind] ?? 1, t.temper) as Level
+  return best
+}
+/** What is new and has not been looked at. */
+export const unseen = (p: Profile) => [...wornOf(p), ...carriedOf(p)].filter((t) => t.fresh)
+
+/** The next temper of something and what it costs, or null at the top. */
+export function nextTemper({ kind, temper }: Thing) {
+  const cost = costOf(kind, temper + 1)
+  return cost ? { to: (temper + 1) as Level, cost } : null
+}
+/** Whether what there is of everything would pay for the next temper of something. Where the smith is does not matter here. */
+export const forgeable = (p: Profile, thing: Thing) => { const next = nextTemper(thing); return !!next && canPay(p, next.cost) }
 /** What the smith could do for what is worn, the least tempered first, and the sword before the rest of those. */
-export const worthForging = (p: Profile) => PLACES.map((place) => shownIn(p, place)).filter((item): item is Item => !isBare(item) && forgeable(p, item))
-  .sort((a, b) => p.owned[a] - p.owned[b] || Number(placeOf(b) === 'weapon') - Number(placeOf(a) === 'weapon'))
+export const worthForging = (p: Profile) => wornOf(p).filter((t) => forgeable(p, t)).sort((a, b) => a.temper - b.temper || Number(placeOf(b.kind) === 'weapon') - Number(placeOf(a.kind) === 'weapon'))
 /** The profile as it would be with something one temper higher, whatever that costs. */
-export const tempered = (p: Profile, item: Item): Profile => ({ ...p, owned: { ...p.owned, [item]: (p.owned[item] + 1) as Level } })
+export const tempered = (p: Profile, id: number): Profile => changed(p, id, (t) => ({ ...t, temper: (t.temper + 1) as Level }))
+/** The profile as it would be with something on that may not even be owned, for trying it. */
+export const trying = (p: Profile, { kind, temper }: Pick<Thing, 'kind' | 'temper'>): Profile => ({ ...p, worn: { ...p.worn, [placeOf(kind)]: { id: -1, kind, temper } } })
 
-/** What is new and has not been looked at. Something this build does not know cannot be looked at, so it is not one of them. */
-export const unseen = (p: Profile) => p.fresh.filter(isItem)
-export const ownedOf = (p: Profile, items: readonly Item[]) => items.filter((item) => p.owned[item])
-export const isWhole = (p: Profile, set: KnightId) => piecesOf(set).every((item) => p.owned[item])
-const known = (p: Profile) => ownedOf(p, ITEMS)
-/** What protects the hero: the best owned in each place, whatever shows, and a little of the rest. */
-export function armour(p: Profile) {
-  const worths: Partial<Record<Place, number[]>> = {}
-  for (const item of known(p)) (worths[placeOf(item)] ??= []).push(worthOf(item, p.owned[item]))
-  return SLOTS.reduce((sum, slot) => sum + armourAt(worths[slot] ?? []), 0)
-}
-/** The piece that protects a place: the best one owned for it, and of equals the one that shows. */
-export function guardOf(p: Profile, place: Place): Item | null {
-  const worth = (item: Item) => worthOf(item, p.owned[item]) + (shownIn(p, place) === item ? 0.5 : 0)
-  return known(p).filter((item) => placeOf(item) === place).sort((a, b) => worth(b) - worth(a))[0] ?? null
-}
-/** The set whose gift is in use: the one that was chosen, and until then the highest that is whole. */
-export function giftOf(p: Profile): KnightId | null {
-  const whole = KNIGHTS.filter((set) => GIFTS[set].gives && isWhole(p, set))
-  return whole.find((set) => set === p.gift) ?? whole.at(-1) ?? null
-}
-/** What is shown in a place. Where that is gone, or was never owned, it is what a new player has. */
-export function shownIn(p: Profile, place: Place): Shown {
-  const item = `${place}/${p.shown[place]}`
-  return isItem(item) && p.owned[item] ? item : FIRST.find((f) => placeOf(f) === place) ?? bareOf(place as Slot)
-}
-/** What is in a hand, which always has something in it. */
-export const heldIn = (p: Profile, hand: Hand) => shownIn(p, hand) as Item
+/** How good a thing is, to set beside another for the same place. */
+export const strengthOf = ({ kind, temper }: Thing) => worthOf(kind, temper)
+export const wearsAll = (p: Profile, set: KnightId) => piecesOf(set).every((kind) => p.worn[placeOf(kind)]?.kind === kind)
+/** The sets there is every piece of, worn or carried. */
+export const wholeSets = (p: Profile) => { const kinds = kindsOf(p); return KNIGHTS.filter((set) => piecesOf(set).every((kind) => kinds[kind])) }
+/** What protects the hero: everything they wear. */
+export const armour = (p: Profile) => SLOTS.reduce((n, slot) => n + (wornIn(p, slot) ? strengthOf(wornIn(p, slot)!) : 0), 0)
+/** The set whose gift is in use, which is the one that all of is worn. */
+export const giftOf = (p: Profile): KnightId | null => KNIGHTS.find((set) => GIFTS[set].gives && wearsAll(p, set)) ?? null
 
-/** How the hero looks and fights, with one more thing tried on. */
-export function equipped(p: Profile, trying: Shown | null = null): { look: Look; arms: Arms; strength: Strength } {
-  const items = PLACES.map((place) => (trying && placeOf(trying) === place ? trying : shownIn(p, place)))
-  const { weapon, gun, ...worn } = showing(items)
-  const level = (item: Shown) => p.owned[item] ?? 1
-  // The hero has one temper for the whole body so far: the average of all that shows, rounded up, so that the first thing raised past the rest is seen at once.
+/** How the hero looks and fights. */
+export function equipped(p: Profile): { look: Look; arms: Arms; strength: Strength } {
+  const all = wornOf(p)
+  const { weapon, gun, ...worn } = Object.fromEntries(PLACES.map((place) => [place, idOf(wornIn(p, place)?.kind ?? bareOf(place as Slot))])) as Record<Place, string>
+  // The hero has one temper for the whole body so far: the average of all they wear, rounded up, so that the first thing raised past the rest is seen at once.
   // A bare place holds it down, except the back, where nothing is a choice.
-  const levels = items.filter((item) => item !== bareOf('cloak')).map(level)
+  const places = PLACES.length - (wornIn(p, 'cloak') ? 0 : 1)
+  const tempers = all.reduce((n, t) => n + t.temper, 0) + places - all.length
   const gift = giftOf(p)
-  const damage = (hand: Hand) => { const item = items[PLACES.indexOf(hand)] as Item; return damageOf(item, level(item)) }
+  const damage = (hand: Hand) => { const { kind, temper } = wornIn(p, hand); return damageOf(kind, temper) }
   return {
-    look: { ...(worn as Omit<Look, 'level'>), level: Math.ceil(levels.reduce((a, b) => a + b, 0) / levels.length) as Level },
+    look: { ...(worn as Omit<Look, 'level'>), level: Math.ceil(tempers / places) as Level },
     arms: { weapon, gun } as Arms,
-    strength: {
-      ...NO_GEAR,
-      taken: takenWith(armour(p)),
-      weapon: damage('weapon'),
-      gun: damage('gun'),
-      ...(gift && GIFTS[gift].gives),
-    },
+    strength: { ...NO_GEAR, taken: takenWith(armour(p)), weapon: damage('weapon'), gun: damage('gun'), ...(gift && GIFTS[gift].gives) },
   }
 }

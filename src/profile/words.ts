@@ -1,40 +1,120 @@
-import { entry } from '../render/gear/catalogue.ts'
+import { ARSENAL, type Arms, type Hand, HANDS } from '../render/arms/catalogue.ts'
+import { entry, type KnightId } from '../render/gear/catalogue.ts'
+import { specOf } from '../sim/foes.ts'
 import { TROVES } from '../sim/loot.ts'
-import { REGION_IDS, REGIONS } from '../sim/regions.ts'
-import { damageOf, isArm, isBare, type Item, kindOf, nameOf, piecesOf, placeOf, setOf, type Shown } from './items.ts'
-import { armour, guardOf, ownedOf, type Profile, shownIn } from './profile.ts'
+import { playerIn, REGION_IDS, REGIONS } from '../sim/regions.ts'
+import type { Tune } from '../sim/tune.ts'
+import { GUNS, WEAPONS } from '../sim/weapons.ts'
+import type { Material } from './economy.ts'
+import { damageOf, GIFTS, idOf, isArm, type Item, piecesOf, placeOf, takenWith } from './items.ts'
+import { armour, carriedOf, equipped, giftOf, type Profile, strengthOf, type Thing, wholeSets, wornIn } from './profile.ts'
+import { readyFor } from './ready.ts'
 
-/** What a choice changes, said against what is so now. Worked out from the profile, and never stored. */
+/** What a choice means for the player. Everything here is worked out by comparing the profile as it is with the one it would be, so what is said can never disagree with the rules. */
 
-const percent = (k: number) => `${Math.round(k * 100)}%`
-export const round = (n: number) => String(Number(n.toFixed(1)))
-/** A name that says what it is, with its temper. */
-const called = (p: Profile, item: Item) => `${isArm(item) ? nameOf(item) : kindOf(item)}, temper ${p.owned[item]}`
+export type Numbers = Pick<Tune, 'health' | 'enemyDamage' | 'damage' | 'boltDamage'>
+/** One thing that changes. `way` is null for what is only different. */
+export type Change = { text: string; way: 'better' | 'worse' | null }
+const percent = (k: number) => `${Math.max(1, Math.round(Math.abs(k) * 100))}%`
+const times = (n: number) => (n === 1 ? 'one blow' : `${n} blows`)
+const shots = (n: number) => (n === 1 ? 'one shot' : `${n} shots`)
 
-/** What putting something on changes. Armour is nearly always only a look, because the best piece owned protects whatever is worn. */
-export function changes(p: Profile, item: Shown): string[] {
-  const now = shownIn(p, placeOf(item))
-  const lines: string[] = []
-  if (isBare(item)) lines.push(now === item ? 'Your back is bare.' : 'Your back is bared. Only your look changes.')
-  else if (isArm(item)) {
-    if (now === item) lines.push(`It is in your hand. Damage +${percent(damageOf(item, p.owned[item]) - 1)}.`)
-    else {
-      const by = damageOf(item, p.owned[item]) / damageOf(now as Item, p.owned[now]) - 1
-      const than = `the ${nameOf(now as Item)} in your hand`
-      lines.push(Math.abs(by) < 0.005 ? `Hits as hard as ${than}.` : by >= 1 ? `Hits ${round(by + 1)} times as hard as ${than}.` : `Hits ${percent(Math.abs(by))} ${by > 0 ? 'harder' : 'softer'} than ${than}.`)
-    }
-  } else lines.push(now === item ? 'You are wearing it.' : `Only your look changes. Your armour stays ${round(armour(p))}.`)
-  const guard = isArm(item) || isBare(item) ? null : guardOf(p, placeOf(item))
-  if (guard) lines.push(guard === item ? 'It is the best you own for this place, so it protects you even when you wear another.' : `Your ${called(p, guard)}, protects you here, whatever you wear.`)
-  return lines
+/** How something fights: its class. Two of the same class only differ in how good they are. */
+export const classOf = (kind: Item) => { const hand = placeOf(kind) as Hand; return hand === 'weapon' ? ARSENAL.weapon[idOf(kind) as Arms['weapon']].class : ARSENAL.gun[idOf(kind) as Arms['gun']].class }
+/** The damage of each blow of a chain, or of each shot. */
+function blowsOf(hand: Hand, p: Profile, tune: Numbers) {
+  const { arms, strength } = equipped(p)
+  return hand === 'weapon' ? WEAPONS[ARSENAL.weapon[arms.weapon].class].swings.map((s) => s.damage * tune.damage * strength.weapon) : [GUNS[ARSENAL.gun[arms.gun].class].damage * tune.boltDamage * strength.gun]
 }
+/** Who there is most of in the region somebody has got to, and how many blows in a row one takes. */
+function ordinary(p: Profile) {
+  const { world, foes } = REGIONS[p.open.at(-1)!]
+  const kind = playerIn(world, 'husk')
+  return { kind, hp: specOf({ kind }).hp * foes.health }
+}
+export function fells(hand: Hand, p: Profile, tune: Numbers) {
+  const blows = blowsOf(hand, p, tune)
+  let { hp } = ordinary(p)
+  for (let n = 1; ; n++) if ((hp -= blows[(n - 1) % blows.length]) <= 1e-6) return n
+}
+
+/** Everything that is different for the player between two profiles, with what matters most first. */
+export function changes(before: Profile, after: Profile, tune: Numbers): Change[] {
+  const out: Change[] = []
+  const say = (better: boolean, text: string) => out.push({ text, way: better ? 'better' : 'worse' })
+  const [was, is] = [armour(before), armour(after)]
+  if (was !== is) {
+    const region = before.open.at(-1)!
+    const [a, b] = [readyFor(before, region, tune), readyFor(after, region, tune)]
+    if (a && b && a.blows !== b.blows) say(is > was, `${a.boss[0].toUpperCase()}${a.boss.slice(1)} fells you in ${times(b.blows)}, not ${a.blows}.`)
+    const by = takenWith(is) / takenWith(was) - 1
+    say(is > was, `Blows hurt ${percent(by)} ${by < 0 ? 'less' : 'more'}.`)
+  }
+  for (const hand of HANDS) {
+    const [from, to] = [wornIn(before, hand), wornIn(after, hand)]
+    if (from.kind === to.kind && from.temper === to.temper) continue
+    const { kind } = ordinary(before)
+    const [a, b] = [fells(hand, before, tune), fells(hand, after, tune)]
+    const mean = (p: Profile) => { const all = blowsOf(hand, p, tune); return all.reduce((x, y) => x + y, 0) / all.length }
+    const by = mean(after) / mean(before) - 1
+    if (a !== b) say(b < a, `A ${kind} falls to ${hand === 'weapon' ? times(b) : shots(b)}, not ${a}.`)
+    if (Math.abs(by) > 0.005) say(by > 0, `Each ${hand === 'weapon' ? 'blow' : 'shot'} does ${by >= 1 ? `${Number((by + 1).toFixed(1))} times the` : `${percent(by)} ${by > 0 ? 'more' : 'less'}`} damage.`)
+    if (classOf(from.kind) !== classOf(to.kind)) out.push({ text: `It fights as a ${(hand === 'weapon' ? WEAPONS[classOf(to.kind) as keyof typeof WEAPONS] : GUNS[classOf(to.kind) as keyof typeof GUNS]).name.toLowerCase()}, with another reach and speed.`, way: null })
+  }
+  const [lost, won] = [giftOf(before), giftOf(after)]
+  if (lost !== won) {
+    if (won) say(true, `You wear all of ${entry(won).name}. ${GIFTS[won].text}.`)
+    if (lost) say(false, `You no longer wear all of ${entry(lost).name}, and lose its gift: ${giftText(lost)}.`)
+  }
+  return out
+}
+/** A set's gift, to go on with in a sentence. */
+export const giftText = (set: KnightId) => `${GIFTS[set].text[0].toLowerCase()}${GIFTS[set].text.slice(1)}`
+/** The number on a thing's card: its armour, or how much damage its temper and its set add. */
+export const numberOf = ({ kind, temper }: Thing) => (isArm(kind) ? { n: Math.round((damageOf(kind, temper) - 1) * 100), unit: 'damage' } : { n: strengthOf({ id: 0, kind, temper }), unit: 'armour' }) as { n: number; unit: 'damage' | 'armour' }
+
+// ------------------------------------------------------------------ what can go
+
+/** Whether a carried thing is stronger, weaker or as good as what is worn there, from 1 to -1. Arms that fight in different ways can't be told apart by that, which is null. A bare place is worse than anything. */
+export function against(p: Profile, thing: Thing): number | null {
+  const worn = wornIn(p, placeOf(thing.kind))
+  if (!worn) return 1
+  if (isArm(thing.kind) && classOf(thing.kind) !== classOf(worn.kind)) return null
+  return Math.sign(strengthOf(thing) - strengthOf(worn))
+}
+export type QuickPick = 'none' | 'weaker' | 'copies'
+/** What a quick pick marks: what is weaker than what is worn, and with `copies` also what is only as good. The best piece of each set that is whole is left out, unless one like it is worn. */
+export function picked(p: Profile, pick: QuickPick): number[] {
+  if (pick === 'none') return []
+  const spared = wholeSets(p).flatMap((set) => piecesOf(set)).flatMap((kind) => (wornIn(p, placeOf(kind))?.kind === kind ? [] : best(carriedOf(p).filter((t) => t.kind === kind))))
+  return carriedOf(p).filter((t) => { const by = against(p, t); return by !== null && by <= (pick === 'copies' ? 0 : -1) && !spared.includes(t) }).map((t) => t.id)
+}
+const best = (all: readonly Thing[]) => all.toSorted((a, b) => b.temper - a.temper).slice(0, 1)
+/** The sets that are whole now and would not be without these. */
+export function breaks(p: Profile, ids: readonly number[]): KnightId[] {
+  const left = wholeSets({ ...p, carried: p.carried.filter((t) => !ids.includes(t.id)) })
+  return wholeSets(p).filter((set) => !left.includes(set))
+}
+/** What somebody should know before one thing is dismantled. Without anything to say it goes at once. */
+export function regrets(p: Profile, thing: Thing): string[] {
+  const by = against(p, thing)
+  return [
+    ...(thing.temper > 1 ? [`It is at temper ${thing.temper}.`] : []),
+    ...(by === null ? ['It fights in another way than what you hold.'] : by > 0 ? ['It is stronger than what you wear.'] : []),
+    ...broken(p, [thing.id]),
+  ]
+}
+/** What it means for a set that is whole now to lose these. */
+export const broken = (p: Profile, ids: readonly number[]) => breaks(p, ids).map((set) => `This breaks up ${entry(set).name}${GIFTS[set].gives ? `, whose gift is: ${giftText(set)}` : ''}.`)
+
+// ------------------------------------------------------------------ where things come from
+
 /** The region where something turns up, if there is one. */
-export const foundIn = (item: Item) => REGION_IDS.find((id) => Object.values(REGIONS[id].troves).some((trove) => (TROVES[trove] as readonly string[]).includes(item)))
-/** How much of a piece's set is owned, and what is missing of it. */
-export function setSoFar(p: Profile, item: Item) {
-  const set = setOf(item)
-  const pieces = piecesOf(set)
-  const missing = pieces.filter((piece) => !p.owned[piece])
-  const region = missing.length ? foundIn(missing[0]) : undefined
-  return { set, name: entry(set).name, own: ownedOf(p, pieces).length, of: pieces.length, missing, where: region && REGIONS[region].name.replace(/^The/, 'the') }
+export const foundIn = (kind: Item) => REGION_IDS.find((id) => Object.values(REGIONS[id].troves).some((trove) => (TROVES[trove] as readonly string[]).includes(kind)))
+/** Where more of a material comes from. */
+export const SOURCES: Record<Material, string> = {
+  ore: 'Every camp leaves some, and so does dismantling armour and swords.',
+  scrap: 'Every camp leaves some, and so does dismantling guns.',
+  cores: 'Crowned enemies and bosses leave them.',
+  hearts: 'Deep dungeons hold them, and the smith makes one from six core fragments.',
 }

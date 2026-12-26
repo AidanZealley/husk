@@ -27,8 +27,8 @@ try {
     return page
   }
   const holds = (page) => page.waitForFunction(() => husk.save())
-  const pick = (page, id) => page.evaluate((id) => { if (!husk.save().profile.dive) husk.save().apply({ type: 'begin', dive: { id: 'rooms', region: 'crypt', seed: 1, grade: 'low', where: { kind: 'delve', path: ['way-in'], kept: null }, hp: 100, ammo: 8, time: 0, kills: 0 } }); husk.save().apply({ type: 'find', find: { id: `1:way-in:${id}`, item: 'helm/hound' } }) }, id)
-  const owns = (page) => page.evaluate(() => husk.save().profile.bag.map((f) => f.id.split(':')[2]).join())
+  const pick = (page, id) => page.evaluate((id) => { if (husk.save().profile.now.kind !== 'dive') husk.save().apply({ type: 'begin', dive: { id: 'rooms', region: 'crypt', seed: 1, grade: 'low', where: { kind: 'delve', path: ['way-in'], kept: null }, hp: 100, ammo: 8, time: 0, kills: 0 } }); husk.save().apply({ type: 'find', find: { id: `1:way-in:${id}`, item: 'helm/hound' } }) }, id)
+  const owns = (page) => page.evaluate(() => husk.save().profile.now.found.map((f) => f.id.split(':')[2]).join())
   const stored = (page, key = 'husk.profile') => page.evaluate((key) => localStorage.getItem(key), key)
 
   const settings = '{"rows":540,"volume":0}'
@@ -71,33 +71,23 @@ try {
   await holds(second)
   await pick(second, 'f')
   ok('a damaged save is set aside', (await stored(second, 'husk.profile.aside.1')) === 'broken' && (await owns(second)) === 'f')
-  // As the live game stored it before there were materials.
-  await second.evaluate(() => {
-    const { ore, cores, hearts, stall, ...before } = husk.save().profile
-    localStorage.setItem('husk.profile', JSON.stringify({ version: 2, profile: { ...before, owned: { ...before.owned, 'weapon/fang': 5, 'helm/hound': 4 } } }))
-  })
+  // As the live game stored it before there were materials: a temper for each kind, and a bag.
+  const old = { owned: { 'weapon/worn': 1, 'gun/old': 1, 'weapon/fang': 5, 'helm/hound': 4 }, bag: [{ id: '1:way-in:f', item: 'helm/hound' }], shown: { helm: 'hound', chest: 'bare', gloves: 'bare', legs: 'bare', boots: 'bare', cloak: 'bare', weapon: 'worn', gun: 'old' }, gift: null, dive: null }
+  const load = async (version, profile) => {
+    await second.evaluate((text) => localStorage.setItem('husk.profile', text), JSON.stringify({ version, profile }))
+    await second.reload()
+    await holds(second)
+    return second.evaluate(() => { const { worn, carried, ore, cores, hearts } = husk.save().profile; return [`${worn.helm.kind} ${worn.helm.temper}`, worn.weapon.kind, ...carried.map((t) => `${t.kind} ${t.temper}`), ore, cores, hearts].join() })
+  }
+  const two = await load(2, old)
+  ok('a save from before there were materials keeps every single thing', two.includes('helm/hound 4') && two.includes('helm/hound 1') && two.includes('weapon/fang') && two.endsWith(',0,0,0'), two)
+  const four = await load(4, { ...old, ore: 1600, cores: 41, stall: { seed: 1, taken: [] } })
+  ok('and so does one from before there were hearts', four === two.replace(/0,0,0$/, '1600,41,0'), four)
+  await second.evaluate(() => { const s = husk.save(); s.apply({ type: 'camp' }); s.apply({ type: 'temper', id: s.profile.worn.weapon.id, to: s.profile.worn.weapon.temper + 1 }); s.apply({ type: 'equip', id: s.profile.carried[0].id }) })
+  const [spent] = [await second.evaluate(() => JSON.stringify({ ...husk.save().profile, now: { kind: 'away' } }))]
   await second.reload()
   await holds(second)
-  const old = await second.evaluate(() => { const { owned, bag, ore, cores } = husk.save().profile; return [owned['weapon/fang'], owned['helm/hound'], bag.length, ore, cores].join() })
-  ok('a save from before there were materials keeps everything', old === '5,4,1,0,0', old)
-  // And before there were hearts, by someone well on their way.
-  await second.evaluate(() => {
-    const { hearts, ...before } = husk.save().profile
-    localStorage.setItem('husk.before', localStorage.getItem('husk.profile'))
-    localStorage.setItem('husk.profile', JSON.stringify({ version: 4, profile: { ...before, ore: 1600, cores: 41 } }))
-  })
-  await second.reload()
-  await holds(second)
-  const rich = await second.evaluate(() => { const { owned, bag, ore, cores, hearts } = husk.save().profile; return [owned['weapon/fang'], owned['helm/hound'], bag.length, ore, cores, hearts].join() })
-  ok('and so does one from before there were hearts', rich === '5,4,1,1600,41,0', rich)
-  await second.evaluate(() => { localStorage.setItem('husk.profile', localStorage.getItem('husk.before')); localStorage.removeItem('husk.before') })
-  await second.reload()
-  await holds(second)
-  await second.evaluate(() => { const s = husk.save(); for (let n = 0; n < 3; n++) s.apply({ type: 'find', find: { id: `1:way-in:ore-${n}`, item: 'ore', n: 4 } }); s.apply({ type: 'end' }); s.apply({ type: 'temper', item: 'weapon/worn' }) })
-  await second.reload()
-  await holds(second)
-  const now = await second.evaluate(() => { const { owned, ore } = husk.save().profile; return [owned['weapon/worn'], ore].join() })
-  ok('materials and what they paid for are kept', now === '2,2', now)
+  ok('what was paid for and put on is kept, and nobody is at the camp', (await second.evaluate(() => JSON.stringify(husk.save().profile))) === spent && JSON.parse(spent).ore < 1600, String(JSON.parse(spent).ore))
   ok('settings are left alone', (await stored(second, 'husk.settings')) === settings)
   ok('no browser errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (e) {

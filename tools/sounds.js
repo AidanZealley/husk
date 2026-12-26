@@ -434,7 +434,7 @@ function others(times) {
     ...['owl', 'toad'].map((foe) => ({ by: 'said', what: `sprout-${foe}`, script: repeat(4, (t) => [{ t, events: [{ ...HERE, type: 'sprout', foe, size: 1.5 }] }]) })),
     { by: 'said', what: 'turned-over', script: repeat(1.4, (t) => [{ t, events: [{ ...HERE, type: 'break', foe: 'tortoise', blow: 'heavy' }] }]) },
     { by: 'said', what: 'gate', script: repeat(0.7, (t) => [{ t, events: [{ ...HERE, type: 'block', foe: 'doorkeeper', blow: 'cut' }] }]) },
-    ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
+    ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' || item === 'scrap' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
     ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),
     // The boar runs, turns, and runs once more.
     { by: 'said', what: 'boar-twice', script: [[0.05, 'windup'], [0.77, 'strike'], [1.49, 'windup', { again: true }], [2.3, 'strike']].map(([t, type, more]) => ({ t, events: [{ ...HERE, type, foe: 'boar', ...more }], hero })) },

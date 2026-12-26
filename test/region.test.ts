@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Area, denOf, lastOf, type Plan } from '../src/sim/area.ts'
 import { atBoss, begin, enter, findsOf, isBeaten, isDive, placeOf } from '../src/sim/dive.ts'
+import { MATERIALS } from '../src/profile/economy.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { type FoeKind, type Input, newRun, STEP } from '../src/sim/run.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
@@ -85,7 +86,7 @@ test('the last fight can be tried by itself', () => {
 test('the second region holds its own things and is drawn as its own place, above and below', () => {
   const dive = begin('delve', 5, tune, 'middle', 'works')
   assert.equal(placeOf(dive).world, 'wilds-zone')
-  const own: string[] = [...TROVES.hound, ...TROVES.houndArms, 'ore', 'cores', 'hearts']
+  const own: string[] = [...TROVES.hound, ...TROVES.houndArms, ...MATERIALS]
   const all = Object.values(findsOf(dive)).flat()
   assert.ok(all.length > 10 && all.every((f) => own.includes(f.item)), all.map((f) => f.item).join())
 })

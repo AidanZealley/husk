@@ -1,6 +1,7 @@
 import { TEMPER } from '../render/temper'
-import { isArm, type Item, kindOf, MATERIALS, nameOf, placeOf, say } from '../profile/items'
-import { canPay, type Profile, type ProfileEvent, shownIn } from '../profile/profile'
+import { MATERIALS, say } from '../profile/economy'
+import { isArm, kindOf, nameOf } from '../profile/items'
+import { canPay, type Profile, type ProfileEvent, type Thing, thingOf } from '../profile/profile'
 import { type Offer, offersOf } from '../profile/trade'
 import { $, el } from './page'
 import { icon, purse } from './things'
@@ -12,16 +13,16 @@ import { icon, purse } from './things'
 export class Trade {
   private profile!: Profile
   /** The last thing bought, tried on until the hero leaves. */
-  private bought: Item | null = null
+  private bought: Thing | null = null
 
   /** `cheer` is told when some gear was bought, for the show and the sound of it. */
   constructor(private send: (e: ProfileEvent) => Profile, private cheer: () => void) {}
 
   /** What the hero has on: what was just bought, or the piece on offer. */
-  get trying(): Item | null {
+  get trying(): Pick<Thing, 'kind' | 'temper'> | null {
     if (this.bought) return this.bought
     const piece = offersOf(this.profile).find((o) => o.gives.kind === 'piece')
-    return piece?.gives.kind === 'piece' ? piece.gives.item : null
+    return piece?.gives.kind === 'piece' ? { kind: piece.gives.item, temper: 1 } : null
   }
 
   open(profile: Profile) {
@@ -42,9 +43,10 @@ export class Trade {
     if (this.profile === before) return this.paint()
     const { gives } = offer
     if (gives.kind !== 'swap') {
-      this.bought = gives.item
-      const [from, to] = [before.owned[gives.item] ?? 0, this.profile.owned[gives.item]]
-      const words = el('p', { className: 'forged' }, el('strong', { textContent: from ? `Temper ${to}` : 'New' }), el('span', { textContent: `${nameOf(gives.item)}, ${kindOf(gives.item).toLowerCase()}` }))
+      // The newest thing there is.
+      this.bought = thingOf(this.profile, before.made)!
+      const { temper } = this.bought
+      const words = el('p', { className: 'forged' }, el('strong', { textContent: temper > 1 ? `Temper ${temper}` : 'New' }), el('span', { textContent: `${nameOf(gives.item)}, ${kindOf(gives.item).toLowerCase()}` }))
       $('#trade .hole').replaceChildren(words)
       words.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'none' }], { duration: 3400, easing: 'ease-out' }).onfinish = () => words.remove()
       this.cheer()
@@ -58,11 +60,11 @@ export class Trade {
     const p = this.profile
     $('#trade .purse').replaceChildren(...purse(p))
     const offers = offersOf(p)
-    const [item] = [this.bought]
-    const worn = item && shownIn(p, placeOf(item)) === item
+    const { bought } = this
+    const worn = bought && !p.carried.some((t) => t.id === bought.id)
     $('#trade .side').replaceChildren(
-      ...(item ? [el('section', { className: 'offer bought' }, icon(item), el('div', {}, el('h2', { textContent: nameOf(item) }), el('p', { textContent: `${kindOf(item)}, temper ${p.owned[item]}. It is yours.` })),
-        this.button('wear', worn ? (isArm(item) ? 'In hand' : 'Showing') : isArm(item) ? 'Take in hand' : 'Wear it', !worn, () => { this.profile = this.send({ type: 'show', items: [item] }); this.paint(); $('#trade .leave').focus() }))] : []),
+      ...(bought ? [el('section', { className: 'offer bought' }, icon(bought.kind), el('div', {}, el('h2', { textContent: nameOf(bought.kind) }), el('p', { textContent: `${kindOf(bought.kind)}, temper ${bought.temper}. It is yours.` })),
+        this.button('wear', worn ? (isArm(bought.kind) ? 'In hand' : 'Worn') : isArm(bought.kind) ? 'Take in hand' : 'Wear it', !worn, () => { this.profile = this.send({ type: 'equip', id: bought.id }); this.paint(); $('#trade .leave').focus() }))] : []),
       el('h2', { textContent: 'For sale' }),
       ...offers.map((o) => this.offer(o)),
       ...(offers.length ? [] : [el('p', { textContent: 'Everything is sold.' })]),

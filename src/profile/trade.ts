@@ -3,8 +3,9 @@ import type { Level } from '../render/gear/look.ts'
 import { TROVES } from '../sim/loot.ts'
 import { REGIONS } from '../sim/regions.ts'
 import { random } from '../sim/math.ts'
-import { type Cost, type Item, type Material, MATERIALS, setOf } from './items.ts'
-import type { Profile } from './profile.ts'
+import { type Cost, ECONOMY, type Material, MATERIALS } from './economy.ts'
+import { type Item, setOf } from './items.ts'
+import { kindsOf, type Profile } from './profile.ts'
 
 /** What the trader has. It is worked out from the profile whenever it is asked for, and never stored. */
 
@@ -21,14 +22,8 @@ export type Offer = {
     | { kind: 'swap'; stuff: Cost }
 }
 
-/** Everything the trader charges, and what comes back. */
-const PRICES = {
-  piece: { ore: 60, cores: 1 },
-  sealed: { ore: 80 },
-  /** Out and back again always costs something, so there is nothing to be made by going round. */
-  swaps: [[{ ore: 40 }, { cores: 1 }], [{ cores: 1 }, { ore: 25 }]],
-} as const
-/** A sealed find is further on than copies can bring anything, because nobody can choose it. */
+const PRICES = ECONOMY.trade
+/** A sealed find is well on already, because nobody can choose it. */
 const SEALED: Level = 3
 
 function shuffled<T>(s: { rng: number }, all: readonly T[]) {
@@ -41,7 +36,9 @@ function shuffled<T>(s: { rng: number }, all: readonly T[]) {
  * The three offers, all of the region the last dive was in. A piece of its set that the player does not have yet, while there is one, so bad luck has an end. A sealed
  * find. And one material for the other. Only what the player has can change them, and only for the better: a piece found since makes room for one that was not.
  */
-export function offersOf({ stall, owned }: Pick<Profile, 'stall' | 'owned'>): Offer[] {
+export function offersOf(p: Pick<Profile, 'stall' | 'worn' | 'carried'>): Offer[] {
+  const { stall } = p
+  const owned = kindsOf(p)
   const s = { rng: stall.seed ^ 0x7ade }
   const { set, arms: held } = REGIONS[stall.region].troves
   const [SET, ARMS] = [TROVES[set], TROVES[held]] as unknown as [Item[], Item[]]

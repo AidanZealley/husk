@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isItem, isMaterial, TEMPERS } from '../src/profile/items.ts'
-import { apply, diveOf, equipped, isHaul, type Kept, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { ECONOMY, isMaterial } from '../src/profile/economy.ts'
+import { isItem } from '../src/profile/items.ts'
+import { apply, diveOf, equipped, type Find, isHaul, kindsOf, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import type { Wave } from '../src/sim/area.ts'
 import { makeBot } from '../src/sim/bot.ts'
@@ -63,45 +64,47 @@ test('the same seed always gives the same finds, and one dive never gives the sa
   assert.ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => items('rooms', seed)[0].item)).size > 2, 'seeds differ')
 })
 
-test('every camp leaves ore, one with an elite or a boss leaves a core too, and a dungeon only its prize', () => {
+test('every camp leaves ore and scrap, one with an elite or a boss leaves a core too, and a dungeon only its prize', () => {
   for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
-    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'hearts'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores'] : ['ore']))
+    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'hearts', 'scrap'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores', 'scrap'] : ['ore', 'scrap']))
   }
   for (const id of ['delve', 'zone'] as const) for (let seed = 1; seed <= 60; seed++) {
     const { above: [zone], deep } = placesOf({ id, seed, grade: 'high', region: 'crypt' })
     const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item ? f.n! : 0), 0)
     assert.ok(sum('ore') > 80 && sum('ore') < 100 && sum('cores') === 2, `${id} ${seed}: ${sum('ore')} ore, ${sum('cores')} cores`)
     const camps = spoilsOf(zone).filter((f) => f.item === 'ore').map((f) => f.n!).sort((a, b) => a - b)
-    assert.ok(camps[0] + camps[1] + camps[2] >= TEMPERS[2]!.ore!, 'any three camps pay for a first upgrade')
+    assert.ok(camps[0] + camps[1] + camps[2] >= ECONOMY.tempers[2]!.basic, 'any three camps pay for a first upgrade')
     for (const area of [...Object.values(DEEP).flat(), ...deep]) assert.deepEqual(spoilsOf(area), [])
   }
 })
 
 test('a boss leaves a core, and now and then a heart that moves nothing else in the list', () => {
   const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low', region: 'crypt' })
-  const rest = spoilsOf(zone).slice(0, -1)
-  assert.deepEqual([spoilsOf(zone).at(-1)!.item, rest.some((f) => f.item === 'hearts')], ['hearts', false])
-  let hearts = 0
+  const all = spoilsOf(zone), hearts = all.findIndex((f) => f.item === 'hearts')
+  const [rest, scrap] = [all.slice(0, hearts), all.slice(hearts + 1)]
+  assert.ok(rest.length > 10 && rest.every((f) => f.item !== 'scrap') && scrap.every((f) => f.item === 'scrap'), 'scrap is after everything a dive saved before it was there can count')
+  let won = 0
   for (let seed = 1; seed <= 400; seed++) {
     const on = spoilsOn(zone, seed)
     assert.deepEqual(on, spoilsOn(zone, seed))
     assert.deepEqual(on.slice(0, rest.length), rest)
-    hearts += on.length - rest.length
+    assert.deepEqual(on.slice(-scrap.length), scrap)
+    won += on.length - all.length + 1
   }
-  assert.ok(hearts > 70 && hearts < 130, `${hearts} hearts in 400 dives`)
+  assert.ok(won > 70 && won < 130, `${won} hearts in 400 dives`)
 })
 
 test('a find springs from the last to fall, and comes to a hero who is near', () => {
   const run = lastOne(1.5)
   assert.equal(run.finds[0].now.kind, 'guarded')
   step(run, [idle()], tune)
-  assert.deepEqual(run.events.filter((e) => e.type === 'drop').map((e) => Math.round((e.x - run.heroes[0].x) * 10) / 10), [1.5, 1.5], 'the piece and the ore')
+  assert.deepEqual(run.events.filter((e) => e.type === 'drop').map((e) => Math.round((e.x - run.heroes[0].x) * 10) / 10), [1.5, 1.5, 1.5], 'the piece, the ore and the scrap')
   const found = play(run, 0.5)
   assert.equal(found.length, 0, 'it is in the air first')
   const then = play(run, 2)
-  assert.deepEqual(then.map((e) => e.item).sort(), [items('rooms', 5)[0].item, 'ore'].sort())
+  assert.deepEqual(then.map((e) => e.item).sort(), [items('rooms', 5)[0].item, 'ore', 'scrap'].sort())
   assert.equal(play(run, 2).length, 0, 'only once')
 })
 
@@ -129,7 +132,7 @@ test('falling or leaving hands over what was won, and nothing else', () => {
     run.heroes[0].held = 0
     if (end === 'fall') run.heroes[0].action = { kind: 'dead', t: 0 }
     else Object.assign(run.heroes[0], run.area.exits[0].at)
-    assert.equal(play(run, 2 * STEP).length, 2, end)
+    assert.equal(play(run, 2 * STEP).length, 3, end)
   }
   const run = enter(begin('zone', 5, tune), tune)
   run.heroes[0].action = { kind: 'dead', t: 0 }
@@ -164,9 +167,8 @@ function journey(id: DiveId, seed: number, reload?: number, won: string[] = []) 
   }
   return p
 }
-/** The gear of the dive that somebody has just played, and the ore that spare copies in it melted into. */
-const broughtBy = (p: Profile) => diveOf(p)!.found.filter((f) => !isHaul(f)) as readonly Kept[]
-const melted = (p: Profile) => broughtBy(p).reduce((n, f) => n + f.gain!.ore, 0)
+/** The gear of the dive that somebody has just played. */
+const broughtBy = (p: Profile) => diveOf(p)!.found.filter((f) => !isHaul(f)) as readonly Find[]
 for (const id of DIVES)
   test(`a bot brings home everything on its way through the ${id}, even when the tab is closed on the way`, () => {
     const won: string[] = []
@@ -178,14 +180,14 @@ for (const id of DIVES)
     const sorted = (finds: readonly { id: string }[]) => finds.map((f) => f.id).sort()
     const again = journey(id, 4, id === 'rooms' ? 30 : 150)
     const [had, more] = [p, again].map(broughtBy)
-    for (const f of had) assert.ok(p.owned[f.item], 'and it is owned')
+    for (const f of had) assert.ok(kindsOf(p)[f.item], 'and it is owned')
     assert.deepEqual(sorted(had), sorted(passed))
     assert.ok(had.length >= 3)
     for (const f of had) assert.equal(f.item, all.find((o) => o.id === f.id)!.item)
     assert.equal(new Set(more.map((f) => f.id)).size, more.length, 'nothing twice')
     for (const f of more) assert.equal(f.item, all.find((o) => o.id === f.id)!.item, 'the same things')
     const sum = (item: string) => items(id, 4).reduce((n, f) => n + (f.item === item && won.includes(f.id) ? f.n! : 0), 0)
-    assert.deepEqual([p.ore - melted(p), p.cores], [sum('ore'), sum('cores')])
+    assert.deepEqual([p.ore, p.scrap, p.cores], [sum('ore'), sum('scrap'), sum('cores')])
     if (id === 'zone') assert.deepEqual(sorted(more), sorted(had))
     if (id !== 'delve') assert.deepEqual([again.ore, again.cores], [p.ore, p.cores])
   })

@@ -32,7 +32,7 @@
   <p id="wave"></p>
   <p id="left"></p>
   <ul id="pickups" aria-live="polite"></ul>
-  <button class="open-wardrobe">Wardrobe <b></b><kbd class="keys">Tab</kbd><kbd class="pad">View</kbd></button>
+  <button class="open-inventory">Inventory <b></b><kbd class="keys">Tab</kbd><kbd class="pad">View</kbd></button>
 </div>
 <div id="banner" aria-live="polite"></div>
 <div id="won" aria-live="polite"></div>
@@ -68,7 +68,7 @@
       <button id="join" class="big needs-save">Join them</button>
     </div>
   </section>
-  <div class="choice"><button class="open-wardrobe needs-save">Wardrobe <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
+  <div class="choice"><button class="open-inventory needs-save">Inventory <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd class="keys">WASD</dd><dd class="pad">Left stick</dd></div>
     <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
@@ -90,7 +90,7 @@
   <p class="safe">All of it is yours.</p>
   <p class="smith-can" hidden></p>
   <p class="seed"></p>
-  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="to-camp big">To camp</button><button class="open-wardrobe big quiet">Wardrobe <b></b></button><button class="again big quiet">Go again</button><button class="home big quiet">Title</button></div>
+  <div class="choice"><button id="stand" class="big">Stand up and carry on</button><button class="to-camp big">To camp</button><button class="open-inventory big quiet">Inventory <b></b></button><button class="again big quiet">Go again</button><button class="home big quiet">Title</button></div>
 </section>
 
 <section id="done">
@@ -105,30 +105,32 @@
     <div><button>Send</button> <span role="status"></span></div>
   </form>
   <p class="seed"></p>
-  <div class="choice"><button class="to-camp big">To camp</button><button class="again big quiet">Go again</button><button class="open-wardrobe big quiet">Wardrobe <b></b></button><button class="home big quiet">Title</button></div>
+  <div class="choice"><button class="to-camp big">To camp</button><button class="again big quiet">Go again</button><button class="open-inventory big quiet">Inventory <b></b></button><button class="home big quiet">Title</button></div>
 </section>
 
-<section id="wardrobe" class="cross" aria-label="Wardrobe">
-  <header><h1>Wardrobe</h1><p class="worth"></p><button class="leave"><kbd class="pad">B</kbd><kbd class="keys">Esc</kbd><span>Done</span></button></header>
-  <div class="spine" role="group" aria-label="Places"></div>
-  <div class="shelf" role="group" aria-label="What you have for it"></div>
+<section id="inventory" class="counter" aria-label="Inventory">
+  <header><h1>Inventory</h1><p class="got" role="status"></p><p class="purse"></p><button class="leave"><kbd class="pad">B</kbd><kbd class="keys">Esc</kbd><span>Done</span></button></header>
+  <div class="worn" role="group" aria-label="What you wear"></div>
   <div class="hole"></div>
-  <div class="about" aria-live="polite"></div>
+  <div class="places" role="group" aria-label="Which place"><button class="before" tabindex="-1" aria-label="The place before"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd></button><div></div><button class="after" tabindex="-1" aria-label="The next place"><kbd class="pad">RB</kbd><kbd class="keys">E</kbd></button></div>
+  <div class="grid" role="group" aria-label="What you carry"></div>
+  <p class="empty"></p>
+  <div class="side" aria-live="polite"></div>
   <footer>
-    <button id="wear"><kbd class="pad">A</kbd><kbd class="keys">Enter</kbd><span></span></button>
-    <button id="suit"><kbd class="pad">X</kbd><kbd class="keys">X</kbd><span></span></button>
-    <button id="gift"><kbd class="pad">Y</kbd><kbd class="keys">G</kbd><span></span></button>
+    <button id="equip"><kbd class="pad">A</kbd><kbd class="keys">Enter</kbd><span></span></button>
+    <button id="dismantle"><kbd class="pad">X</kbd><kbd class="keys">X</kbd><span></span></button>
+    <button id="many"><kbd class="pad">Y</kbd><kbd class="keys">G</kbd><span></span></button>
   </footer>
 </section>
 
-<section id="trade" aria-label="The trader">
+<section id="trade" class="counter" aria-label="The trader">
   <header><h1>The trader</h1><p class="purse"></p><button class="leave">Done</button></header>
   <div class="hole"></div>
   <div class="side"></div>
 </section>
 
 <section id="options" class="panel" aria-label="Options">
-  <header><h1>Paused</h1><div class="choice"><button class="open-wardrobe big quiet">Wardrobe <b></b></button><button class="to-camp big quiet in-dive">Go home</button><button class="home big quiet in-camp">Title</button><button id="resume" class="big">Resume</button></div></header>
+  <header><h1>Paused</h1><div class="choice"><button class="open-inventory big quiet">Inventory <b></b></button><button class="to-camp big quiet in-dive">Go home</button><button class="home big quiet in-camp">Title</button><button id="resume" class="big">Resume</button></div></header>
   <p class="seed"></p>
   <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Difficulty</h2><div id="difficulty" class="build"></div></div>

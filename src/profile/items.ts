@@ -4,7 +4,7 @@ import { type Level, type Slot, SLOTS } from '../render/gear/look.ts'
 import { GUNS, SIGNATURES, WEAPONS } from '../sim/weapons.ts'
 import type { Strength } from '../sim/strength.ts'
 
-/** Everything that can be owned, as plain data: what each thing is called, and what it is worth. */
+/** Every kind of thing that can be owned, as plain data: what each thing is called, and what it is worth. */
 
 export type Place = Slot | Hand
 export const PLACES: readonly Place[] = [...SLOTS, ...HANDS]
@@ -57,18 +57,16 @@ export const heldFor = (item: Item) => (placeOf(item) === 'weapon' ? SIGNATURES[
 
 // ------------------------------------------------------------------ what it is worth
 
-/** Every number that says what gear is worth. */
+/** Every number that says what gear is worth. What it costs is in `economy.ts`. */
 const NUMBERS = {
   /** How many tempers higher each tier starts than the one before it. */
   tier: 4,
   /** Every so much armour halves how hard blows hurt. */
   halved: 15,
-  /** What a piece still adds when there is a better one for the same place. */
-  spare: 0.1,
   /** What each step multiplies the damage of a weapon or gun by. */
   damage: 1.25,
 } as const
-/** What a whole set can lend. Only one is in use at a time. One without numbers is still to be made. */
+/** What a set lends while all of it is worn. One without numbers is still to be made. */
 export const GIFTS: Record<KnightId, { text: string; gives?: Partial<Strength> }> = {
   thorn: { text: '' },
   kestrel: { text: '' },
@@ -82,33 +80,7 @@ export const GIFTS: Record<KnightId, { text: string; gives?: Partial<Strength> }
 const tierOf = (item: Item) => entry(setOf(item)).rung?.tier ?? 1
 /** How good something is: its temper, and what its set starts with on top. For armour that is its armour. */
 export const worthOf = (item: Item, level: Level) => level + NUMBERS.tier * (tierOf(item) - 1)
-/** The armour of what is owned in one place: the best of it in full, and a little of the rest. */
-export function armourAt(worths: readonly number[]) {
-  const best = Math.max(0, ...worths)
-  return best + NUMBERS.spare * (worths.reduce((a, b) => a + b, 0) - best)
-}
 /** What a weapon or gun multiplies its damage by. */
 export const damageOf = (item: Item, level: Level) => NUMBERS.damage ** (worthOf(item, level) - 1)
 /** What armour multiplies the harm of a blow by. */
 export const takenWith = (armour: number) => 0.5 ** (armour / NUMBERS.halved)
-
-// ------------------------------------------------------------------ materials, and what tempering takes
-
-/** What gear is tempered and traded with. Each is also the name of its count in the profile. */
-export const MATERIALS = ['ore', 'cores', 'hearts'] as const
-export type Material = (typeof MATERIALS)[number]
-export const isMaterial = (name: string): name is Material => (MATERIALS as readonly string[]).includes(name)
-export type Cost = Partial<Record<Material, number>>
-const ONE: Record<Material, string> = { ore: 'ore', cores: 'core', hearts: 'heart' }
-/** What so many of them are called. */
-export const wordFor = (m: Material, n: number) => (n === 1 ? ONE[m] : m)
-/** As in "10 ore" or "150 ore, 3 cores and 1 heart". */
-export const say = (cost: Cost) => MATERIALS.filter((m) => cost[m]).map((m) => `${cost[m]} ${wordFor(m, cost[m]!)}`).join(', ').replace(/, (?=[^,]*$)/, ' and ')
-
-/** How far copies carry an item. One more than that is spare, and melts. */
-export const COPIED: Level = 2
-export const MELTS = 10
-/** What it takes to reach each temper, the same for every item. */
-export const TEMPERS: Partial<Record<Level, Cost>> = { 2: { ore: 10 }, 3: { ore: 40 }, 4: { ore: 60, cores: 1 }, 5: { ore: 150, cores: 3, hearts: 1 } }
-/** What one heart can always be made from, so that bad luck has an end. */
-export const HEART: Cost = { cores: 6 }

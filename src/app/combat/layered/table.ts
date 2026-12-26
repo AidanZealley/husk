@@ -315,7 +315,7 @@ export const SAID: Record<string, Note[]> = {
 }
 
 /** What is picked up and is not gear. */
-export const TAKEN: Partial<Record<string, Note[]>> = { ore: [{ id: 'ore' }], cores: [{ id: 'core' }] }
+export const TAKEN: Partial<Record<string, Note[]>> = { ore: [{ id: 'ore' }], scrap: [{ id: 'ore', pitch: 1.5 }], cores: [{ id: 'core' }] }
 
 /** Every layer there is, by its id on the tape. */
 export const MIXES: Record<string, Mix> = {

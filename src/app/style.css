@@ -4,11 +4,11 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 [data-device=pad], [data-device=pad] * { cursor: none !important }
 /* The browser only marks focus moved by a keyboard. */
 [data-device=pad] :focus { outline: 4px solid var(--ink); outline-offset: 2px }
-#title, #dead, #done, #options, .cross, #trade, #hud, #banner { display: none }
+#title, #dead, #done, #options, .counter, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead, [data-mode=done] #done { display: flex }
 [data-mode=paused] #options { display: block }
-[data-mode=wardrobe] #wardrobe, [data-mode=trade] #trade { display: grid }
+[data-mode=inventory] #inventory, [data-mode=trade] #trade { display: grid }
 [data-mode=playing] #hud, [data-mode=paused] #hud, [data-mode=dead] #hud { display: block }
 [data-mode=playing] #banner { display: block }
 
@@ -80,10 +80,10 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #won strong { font-size: 72px; font-weight: 400; line-height: 1; color: var(--ink) }
 #dead .over { font-size: 26px }
 #hud { position: fixed; left: 24px; bottom: 24px; pointer-events: none }
-#hud .open-wardrobe { position: fixed; right: 24px; top: 20px; pointer-events: auto }
+#hud .open-inventory { position: fixed; right: 24px; top: 20px; pointer-events: auto }
 kbd { font: inherit; color: var(--dim); margin-left: 6px }
-.open-wardrobe b { font-weight: 400; color: var(--found) }
-.big.open-wardrobe:not(.quiet) b { color: inherit }
+.open-inventory b { font-weight: 400; color: var(--found) }
+.big.open-inventory:not(.quiet) b { color: inherit }
 /* The last things picked up, one line each. */
 #pickups { position: fixed; right: 24px; bottom: 24px; display: grid; gap: 6px; justify-items: end }
 #pickups li { --size: 48px; display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 8px; font-size: 28px; background: #0b0814d8; box-shadow: inset 5px 0 var(--found) }
@@ -156,70 +156,92 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 @media (prefers-reduced-motion: reduce) { .low #hp { animation: none } }
 #everything .button { padding: 2px 12px }
 
-/* What the wardrobe, the forge and the trader share. The hero stands behind them, in the space left free. */
-:is(.cross, #trade) { position: fixed; inset: 0; touch-action: manipulation; pointer-events: none }
-:is(.cross, #trade) > * { pointer-events: auto }
-:is(.cross, #trade) button { min-height: 44px }
-:is(.cross, #trade) header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left)); background: var(--night) }
-:is(.cross, #trade) h1 { font-size: 34px; white-space: nowrap }
-:is(.cross, #trade) .hole { position: relative; pointer-events: none }
-:is([data-mode=wardrobe], [data-mode=trade]) canvas { cursor: grab }
-:is(.cross, #trade) [aria-disabled=true] { background: #2a2140; color: var(--dim); cursor: default; box-shadow: none }
-.purse { --size: 34px; display: flex; align-items: center; gap: 18px; font-size: 26px }
+/* What the inventory, the smith and the trader share. The hero stands behind them, in the space left free. */
+.counter { position: fixed; inset: 0; touch-action: manipulation; pointer-events: none; --gap: 10px; --edge: 16px }
+.counter > * { pointer-events: auto }
+.counter button { min-height: 44px }
+.counter header { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(var(--edge) + env(safe-area-inset-left)); background: var(--night) }
+.counter h1 { font-size: 34px; white-space: nowrap; margin-right: auto }
+.counter .hole { position: relative; pointer-events: none }
+:is([data-mode=inventory], [data-mode=trade]) canvas { cursor: grab }
+.counter [aria-disabled=true] { background: #1d1630; color: var(--dim); cursor: default; box-shadow: none }
+.purse { --size: 34px; display: flex; align-items: center; gap: 18px; font-size: 26px; white-space: nowrap }
 .purse span { display: flex; align-items: center; gap: 6px; color: var(--dim) }
 .purse b { font-weight: 400; color: var(--ink) }
-.better { color: var(--found) }
+/* Better is green and worse is cold and pale. Red is for warnings. */
+.better { color: var(--found) } .worse { color: #8fb4d8 }
 .dim { color: var(--dim) }
+.got { opacity: 0; font-size: 28px; color: var(--found); white-space: nowrap }
 /* What was just bought, over the feet of the hero. */
 #trade .hole { display: grid; align-items: end; justify-items: center }
 .forged { display: grid; justify-items: center; margin-bottom: 14px; padding: 2px 18px 6px; font-size: 26px; line-height: 1; background: #0b0814c8 }
 .forged strong { font-weight: 400; font-size: 76px; color: var(--gold) }
 
-/* A cross: the places from top to bottom, and what is owned for one of them from left to right. Every size that differs from screen to screen is up here. */
-.cross { --side: 236px; --about: 372px; --row: minmax(0, 72px); --face: 56px; --size: var(--face); grid-template: auto auto minmax(0, 1fr) auto / var(--side) minmax(0, 1fr) var(--about) }
-.cross .spine { grid-area: 2 / 1 / 5 / 2; display: grid; grid-auto-rows: var(--row); align-content: start; gap: 4px; padding: 10px 10px 10px calc(12px + env(safe-area-inset-left)); background: var(--panel) }
-.cross .shelf { grid-area: 2 / 2; display: flex; gap: 6px; padding: 10px; overflow-x: auto; scrollbar-width: none; background: #120e1fc0 }
-.cross .hole { grid-area: 3 / 2 }
-.cross .about { grid-area: 2 / 3 / 5 / 4; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 14px calc(16px + env(safe-area-inset-right)) 14px 16px; background: var(--panel); scrollbar-color: var(--line) transparent }
-.cross footer { grid-area: 4 / 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 10px calc(12px + env(safe-area-inset-bottom)) }
-.cross :focus { z-index: 1 }
-.cross .tile { position: relative; flex: none; display: grid; place-items: center; width: calc(var(--face) + 16px); height: calc(var(--face) + 16px); min-height: 0; padding: 0; background: #1d1630; box-shadow: inset 0 0 0 2px var(--line) }
-.cross .tile[aria-pressed=true] { background: #3c3059; box-shadow: inset 0 0 0 4px var(--gold) }
-.cross .spine .tile { width: auto; height: auto; grid-template-columns: var(--size) 1fr; justify-items: start; gap: 10px; padding-left: 8px; --size: min(48px, var(--face)); font-size: 26px; background: none; box-shadow: none; color: var(--dim) }
-.cross .spine .tile[aria-pressed=true] { color: var(--ink); background: #3c3059; box-shadow: inset 5px 0 var(--gold) }
+.counter .side { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; padding: 14px calc(16px + env(safe-area-inset-right)) 14px 16px; background: var(--panel); scrollbar-color: var(--line) transparent }
+.counter .side > * { flex: none }
+.counter .side strong { font-weight: 400; color: var(--gold) }
+.counter .last { margin-top: auto }
+.why { font-size: 32px; line-height: 1.05 }
+.counter footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) calc(var(--edge) + env(safe-area-inset-left)); background: var(--night) }
+.counter footer button { font-size: 28px; padding: 4px 18px }
+.counter .main:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
+.counter kbd { margin: 0 8px 0 0; color: var(--gold) }
+.counter .main:not([aria-disabled=true]) kbd { color: inherit }
+/* A finger has no keys to be told of. */
+@media (hover: none) { .counter .keys { display: none } }
+
+/* One thing, as a picture. */
+.tile { --size: var(--face); position: relative; display: grid; place-items: center; width: calc(var(--face) + 14px); height: calc(var(--face) + 14px); padding: 0; background: #1d1630; box-shadow: inset 0 0 0 2px var(--line) }
+.counter .tile { min-height: 0 }
+.tile:active { transform: none }
+.tile[aria-pressed=true] { background: #3c3059; box-shadow: inset 0 0 0 4px var(--gold) }
+.counter .tile:focus { outline: none }
 .icon.none { background: none; box-shadow: inset 0 0 0 2px var(--line) }
-.name { white-space: nowrap }
 .pips { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 2px }
 .pips b { width: 7px; height: 7px; background: var(--gold); box-shadow: 0 0 0 1px var(--night) }
-.spine .pips { left: calc(18px + var(--size)); bottom: 7px }
-.cross em { position: absolute; font-style: normal; line-height: 1 }
-.cross .shelf .on { background: #2c3a2b }
-.cross .shelf .on::before { content: ''; position: absolute; inset: auto 0 0; height: 5px; background: var(--ember) }
-.mark-on { display: none }
-.mark-new { left: 5px; top: 1px; font-size: 20px; color: var(--found); text-shadow: 0 2px 0 var(--night), 2px 0 0 var(--night), -2px 0 0 var(--night) }
-.spine .mark-new { left: auto; right: 26px; top: calc(50% - 10px) }
-/* A small shield, and an arrow for what the smith can raise. */
-.mark-guards { right: 6px; bottom: 6px; width: 14px; height: 16px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%) }
-.mark-ready { right: 6px; top: 6px; width: 14px; height: 14px; background: var(--gold); clip-path: polygon(50% 0, 100% 60%, 68% 60%, 68% 100%, 32% 100%, 32% 60%, 0 60%) }
-.spine .mark-ready { top: calc(50% - 7px) }
-.cross .worth { font-size: 26px }
-.about h2 { font-size: 36px; line-height: 1; color: var(--ink) }
-.about .kind { margin-top: -6px; color: var(--dim) }
-.about strong { font-weight: 400; color: var(--gold) }
-.about .smith { margin-top: auto; padding-left: 24px; color: var(--gold); position: relative }
-.about .smith::before { content: ''; position: absolute; left: 2px; top: 6px; width: 14px; height: 14px; background: var(--gold); clip-path: polygon(50% 0, 100% 60%, 68% 60%, 68% 100%, 32% 100%, 32% 60%, 0 60%) }
-.cross footer button { font-size: 28px; padding: 4px 16px }
-.cross footer button:first-child:not([aria-disabled=true]) { background: var(--ember); color: #1b0d08 }
-.cross kbd, .leave kbd { margin: 0 8px 0 0; color: var(--gold) }
-.cross footer button:first-child:not([aria-disabled=true]) kbd { color: inherit }
-/* A finger has no keys to be told of. */
-@media (hover: none) { .cross .keys { display: none } }
+.tile em { position: absolute; font-style: normal; line-height: 1 }
+.mark-new { left: 6px; top: 6px; width: 10px; height: 10px; border-radius: 9px; background: var(--found); box-shadow: 0 0 0 2px var(--night) }
+.mark-stronger, .mark-ready { right: 6px; top: 6px; width: 14px; height: 14px; background: var(--found); clip-path: polygon(50% 0, 100% 60%, 68% 60%, 68% 100%, 32% 100%, 32% 60%, 0 60%) }
+.mark-ready { background: var(--gold) }
+.mark-marked { inset: 0; background: #f3833538; box-shadow: inset 0 0 0 4px var(--ember) }
+.mark-marked::after { content: '✕'; position: absolute; right: 7px; top: 3px; font-size: 26px; color: var(--ember); text-shadow: 0 2px 0 var(--night), 2px 0 0 var(--night) }
+/* What was worked on is not marked quietly: it says so here and beside the words about it. */
+.mark-precious, .fine::before { width: 22px; height: 22px; display: grid; place-items: center; background: var(--gold); color: #1b0d08; font-size: 22px; line-height: 1 }
+.mark-precious { right: 4px; bottom: 4px } .mark-precious::before, .fine::before { content: '!' }
+
+.card { --size: 72px; display: grid; gap: 4px; align-content: start; padding: 10px 12px; background: #1d1630; box-shadow: inset 0 0 0 2px var(--line); line-height: 1.05 }
+.card.on { background: #251c3b; box-shadow: inset 0 0 0 4px var(--gold) }
+.card.on > small { color: var(--gold) }
+.card h2 { font-size: 28px; line-height: 1; color: var(--ink) }
+.number { font-size: 44px; line-height: 1 } .number small { margin-left: 6px; font-size: 22px; color: inherit }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .cards.one { grid-template-columns: 1fr }
+.cards.one .card { grid-template-columns: var(--size) 1fr auto; column-gap: 14px; align-items: center } .cards.one small:first-child { grid-column: 1 / -1 } .cards.one .icon { grid-row: 2 / 4 } .cards.one .number { grid-area: 2 / 3 / 4 / 4 } .cards.one h2 { align-self: end } .cards.one .dim { grid-column: 2; align-self: start }
+.gives { --size: 44px } .gives p { display: flex; align-items: center; gap: 10px; font-size: 36px }
+.heed { color: var(--gold) } .fine { display: flex; align-items: center; gap: 10px }
+
+/* The inventory: what is worn, the hero, all that is carried, and what the difference would be. Every size that differs from screen to screen is in the first line. */
+#inventory { --face: 58px; --worn: 176px; --hero: 1fr; --side: 400px; grid-template: auto auto minmax(0, 1fr) auto / var(--worn) minmax(0, var(--hero)) minmax(0, 1.55fr) var(--side) }
+#inventory .worn { grid-area: 2 / 1 / 4 / 2; display: grid; grid-auto-rows: minmax(0, 78px); align-content: start; gap: 4px; padding: 10px 8px 10px calc(10px + env(safe-area-inset-left)); background: var(--panel) }
+#inventory .worn .tile { --size: min(52px, var(--face)); width: auto; height: auto; grid-template-columns: var(--size) 1fr; justify-items: start; gap: 10px; padding-left: 8px; background: none; box-shadow: none; color: var(--dim); font-size: 24px }
+#inventory .worn .tile[aria-pressed=true] { color: var(--ink); background: #3c3059; box-shadow: inset 5px 0 var(--gold) }
+#inventory .worn .pips { left: calc(18px + var(--size)); bottom: 9px } #inventory .worn .name { margin-top: -10px } #inventory .worn .mark-stronger { top: calc(50% - 7px); right: 8px }
+#inventory .hole { grid-area: 2 / 2 / 4 / 3 }
+#inventory .places { grid-area: 2 / 3; display: flex; align-items: center; gap: 4px; padding: 10px 10px 4px; background: #120e1fd0 }
+#inventory .places > button { padding: 0 8px; background: none; box-shadow: none } #inventory .places kbd { margin: 0 }
+#inventory .places div { display: flex; flex: 1; gap: 3px; min-width: 0 }
+#inventory .places .tile { --size: 30px; flex: 1; width: auto; min-width: 0; height: 44px; filter: grayscale(1) } #inventory .places .tile[aria-pressed=true] { filter: none }
+#inventory .places .tile:first-child .icon { box-shadow: none; width: auto; height: auto } #inventory .places .tile:first-child .icon::before { content: 'All'; font-style: normal; font-size: 22px }
+#inventory .grid { grid-area: 3 / 3; display: grid; grid-template-columns: repeat(auto-fill, calc(var(--face) + 14px)); align-content: start; gap: 5px; padding: 8px 12px; scroll-padding: 12px; overflow-y: auto; background: #120e1fd0; scrollbar-color: var(--line) transparent }
+#inventory .empty { grid-area: 3 / 3; align-self: start; margin: 18px 20px; max-width: 26ch; color: var(--dim); pointer-events: none }
+#inventory .side { grid-area: 2 / 4 / 4 / 5 }
+#inventory[data-view=many] .worn, #inventory[data-view=many] .places { display: none }
+#inventory[data-view=many] .hole { grid-area: 2 / 1 / 4 / 2 } #inventory[data-view=many] .grid { grid-area: 2 / 2 / 4 / 4; padding-top: 14px }
+.picks { display: grid; gap: 8px } #inventory .side button { text-align: left } #inventory .side button[aria-pressed=true] { background: var(--ink); color: var(--night) }
 
 /* The trader. The hero stands beside the counter, trying things on. */
 #trade { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 500px }
 #trade .hole { grid-area: 2 / 1 }
-#trade .side { grid-area: 2 / 2; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--panel); scrollbar-color: var(--line) transparent }
-#trade .side > * { flex: none }
+#trade .side { grid-area: 2 / 2 }
 #trade .side > h2 { margin-top: 6px }
 .offer { --size: 60px; display: grid; grid-template-columns: var(--size) 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 12px; background: var(--night) }
 .offer h2 { font-size: 28px; line-height: 1; color: var(--ink) }
@@ -232,26 +254,33 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 
 /* A phone on its side, and any other window that is short. */
 @media (max-height: 520px) {
-  .cross { --side: 150px; --about: 270px; --row: minmax(0, 1fr); --face: 34px }
-  :is(.cross, #trade) header { padding-top: calc(2px + env(safe-area-inset-top)); padding-bottom: 2px }
-  :is(.cross, #trade) h1 { font-size: 26px } .cross .worth { font-size: 22px }
-  .cross .spine { gap: 1px; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); align-content: stretch }
-  .cross .spine .tile { --size: 26px; gap: 6px; font-size: 20px } .cross .spine .mark-new { font-size: 0; left: 34px; right: auto; top: 4px; width: 9px; height: 9px; background: var(--found) } .spine .pips { bottom: 1px } .spine .pips b { width: 5px; height: 5px }
-  .cross .shelf { padding: 4px 6px } .cross .about { gap: 4px; padding-top: 6px; font-size: 19px; line-height: 1.1 } .about h2 { font-size: 26px } .about .kind { margin: 0 }
-  .cross footer { gap: 5px; padding: 4px 4px calc(6px + env(safe-area-inset-bottom)) } .cross footer button { font-size: 22px; padding: 2px 10px }
+  .counter { --gap: 5px } .counter header { padding-top: calc(2px + env(safe-area-inset-top)); padding-bottom: 2px } .counter h1 { font-size: 26px }
+  .counter header button { min-height: 38px } .counter footer button { min-height: 40px }
+  .purse { --size: 26px; gap: 12px; font-size: 22px } .purse span { font-size: 0 } .purse b { font-size: 22px } .got { font-size: 22px }
+  .counter footer { gap: 6px; padding-top: 4px; padding-bottom: calc(5px + env(safe-area-inset-bottom)) } .counter footer button { font-size: 22px; padding: 2px 12px }
+  .counter .side { padding-top: 6px; padding-bottom: 6px; font-size: 19px; line-height: 1.1 } .why { font-size: 23px }
+  .card { --size: 40px; padding: 5px 8px; gap: 1px } .card h2 { font-size: 21px } .card .dim, .card small { font-size: 16px } .number { font-size: 28px } .number small { font-size: 17px }
+  .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 } .gives { --size: 28px } .gives p { font-size: 24px }
+  .picks { grid-template-columns: 1fr 1fr 1fr; gap: 4px } .picks button { padding: 3px 6px; font-size: 17px; line-height: 1 }
+  #inventory { --face: 40px; --worn: 116px; --hero: .7fr; --side: 300px } #inventory .worn { gap: 1px; padding-top: 3px; padding-bottom: 3px; grid-auto-rows: minmax(0, 1fr); align-content: stretch }
+  #inventory .worn .tile { --size: 28px; gap: 6px; padding-left: 4px; font-size: 19px } #inventory .worn .name { margin-top: -6px } #inventory .worn .pips { left: 38px; bottom: 3px } #inventory .worn .pips b { width: 5px; height: 5px } #inventory .worn .mark-new { left: 2px; top: 2px }
+  #inventory .places { padding: 4px 6px 2px } #inventory .places .tile { --size: 22px; height: 34px } #inventory .places > button { min-height: 34px } #inventory .grid { padding: 5px 8px; gap: 4px }
 }
 /* A phone held upright */
 @media (max-width: 760px) and (min-height: 521px) {
   #trade { grid-template: auto minmax(0, 36fr) minmax(0, 64fr) / minmax(0, 1fr) }
-  /* The pictures say which is which, and three words would push the button off the screen. */
-  :is(.cross, #trade) .purse span { font-size: 0 } :is(.cross, #trade) .purse b { font-size: 24px }
-  :is(.cross, #trade) header { padding: calc(4px + env(safe-area-inset-top)) 12px 4px } :is(.cross, #trade) header h1 { font-size: 26px } .purse { gap: 10px } #trade .purse { font-size: 22px }
-  #trade .side { grid-area: 3 / 1; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
-  .cross { --side: 122px; --row: minmax(0, 1fr); --face: 44px; grid-template: auto auto minmax(0, 1fr) auto auto / var(--side) minmax(0, 1fr) }
-  .cross .worth { font-size: 20px; line-height: 1 }
-  .cross .spine { grid-area: 3 / 1; align-content: stretch; padding: 4px } .cross .spine .tile { --size: 32px; gap: 6px; padding-left: 5px; font-size: 21px } .spine .pips { bottom: 3px } .spine .pips b { width: 5px; height: 5px } .cross .spine em { right: 4px } .cross .spine .mark-new { font-size: 0; left: 34px; right: auto; top: 4px; width: 9px; height: 9px; background: var(--found) }
-  .cross .shelf { grid-area: 2 / 1 / 3 / 3; padding: 6px } .cross .hole { grid-area: 3 / 2 }
-  .cross .about { grid-area: 4 / 1 / 5 / 3; height: 34vh; gap: 5px; padding: 8px 12px; font-size: 20px; line-height: 1.1 } .about h2 { font-size: 28px } .about .kind { margin: 0 }
-  .cross footer { grid-area: 5 / 1 / 6 / 3; background: var(--night); padding-top: 6px } .cross footer button { font-size: 24px; padding: 4px 12px }
+  .counter { --edge: 12px; --gap: 6px } .counter header { flex-wrap: wrap; gap: 2px 12px; padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px } .counter h1 { font-size: 26px }
+  /* The pictures say which is which, and the words would push the button off the screen. */
+  .purse { --size: 26px; gap: 10px } .purse span { font-size: 0 } .purse b { font-size: 22px } .got { position: absolute; top: 60px; left: 50%; z-index: 1; padding: 2px 12px; background: var(--night) }
+  .counter .side { padding: 8px 12px; font-size: 20px; line-height: 1.1 } .why { font-size: 25px } #trade .side { grid-area: 3 / 1; padding-bottom: calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
+  .card { --size: 44px; padding: 6px 10px; gap: 2px } .card h2 { font-size: 23px } .card .dim, .card small { font-size: 17px } .number { font-size: 30px }
+  .cards:not(.one) .card { grid-template-columns: var(--size) 1fr; column-gap: 8px } .cards:not(.one) small:first-child, .cards:not(.one) .card > p { grid-column: 1 / -1 } .gives { --size: 30px } .gives p { font-size: 26px }
+  .counter footer { padding-left: 12px } .counter footer button { flex: 1 0 auto; font-size: 23px; padding: 4px 10px }
   .forged { margin-bottom: 4px; padding: 0 12px 4px; font-size: 20px } .forged strong { font-size: 38px }
+  .picks { grid-template-columns: 1fr 1fr 1fr; gap: 5px } .picks button { padding: 4px 8px; font-size: 19px; line-height: 1 }
+  #inventory { --face: 44px; grid-template: auto 27vh auto minmax(0, 1fr) 31vh auto / 116px minmax(0, 1fr) }
+  #inventory .worn { grid-area: 2 / 1; padding: 3px; gap: 1px; grid-auto-rows: minmax(0, 1fr); align-content: stretch } #inventory .worn .tile { --size: 25px; gap: 6px; padding-left: 4px; font-size: 19px } #inventory .worn .name { margin-top: -5px } #inventory .worn .pips { left: 35px; bottom: 2px } #inventory .worn .pips b { width: 5px; height: 5px }
+  #inventory .hole { grid-area: 2 / 2 } #inventory .places { grid-area: 3 / 1 / 4 / 3; padding: 4px 6px } #inventory .places .tile { --size: 26px } #inventory .grid, #inventory .empty { grid-area: 4 / 1 / 5 / 3 } #inventory .side { grid-area: 5 / 1 / 6 / 3 }
+  #inventory .places > button { display: none }
+  #inventory[data-view=many] .hole { display: none } #inventory[data-view=many] .grid { grid-area: 2 / 1 / 5 / 3 }
 }

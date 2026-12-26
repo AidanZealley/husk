@@ -1,6 +1,7 @@
 // Runs in the page. Draws every piece of armour, weapon and gun by itself, small, with hard edges and a dark line round it.
 import * as THREE from 'three'
-import { idOf, isArm, ITEMS, MATERIALS, placeOf, setOf } from '../src/profile/items'
+import { MATERIALS } from '../src/profile/economy'
+import { idOf, isArm, ITEMS, placeOf, setOf } from '../src/profile/items'
 import { classesOf, FIRST_ARMS } from '../src/render/arms'
 import { outfit } from '../src/render/gear'
 import { HeroView } from '../src/render/hero'
@@ -14,6 +15,13 @@ const STUFF = {
     solid(new THREE.DodecahedronGeometry(r, 0).rotateY(i * 1.3).rotateZ(i), '#8d7f78', x, y, z),
     solid(new THREE.OctahedronGeometry(r * 0.42, 0).rotateY(i), '#ffb03c', x - r * 0.35, y + r * 0.35, z + r * 0.72, 0.7),
   ]),
+  // A broken circuit board with a few parts still on it, and its cut wires.
+  scrap: () => [
+    solid(new THREE.BoxGeometry(1.7, 1.15, 0.16).rotateZ(0.35), '#2f8f6b', 0, 0, 0),
+    solid(new THREE.BoxGeometry(0.62, 0.62, 0.26).rotateZ(0.35), '#39364a', -0.12, 0.05, 0.16),
+    ...[[-0.72, -0.05], [-0.5, 0.42], [0.42, 0.42], [0.62, 0]].map(([x, y]) => solid(new THREE.BoxGeometry(0.24, 0.3, 0.24).rotateZ(0.35), '#ffc75e', x, y, 0.15, 0.5)),
+    ...[[0.95, -0.42, -1.1, '#d8dbe8'], [0.75, -0.72, -0.6, '#ffb03c'], [-0.92, -0.62, 0.7, '#d8dbe8']].map(([x, y, tilt, color]) => solid(new THREE.CylinderGeometry(0.075, 0.075, 0.7, 5).rotateZ(tilt), color, x, y, 0)),
+  ],
   cores: () => [
     solid(new THREE.OctahedronGeometry(0.86, 0).scale(1, 1.3, 1), '#57d9ff', 0, 0, 0, 0.6),
     ...[-0.62, 0.62].map((y) => solid(new THREE.CylinderGeometry(0.72, 0.72, 0.2, 6, 1), '#4a4a5c', 0, y, 0)),

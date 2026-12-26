@@ -10,6 +10,8 @@ const PAYS = {
   /** Ore, for the camp itself and for each of its waves. The first three camps always come to enough for one first upgrade. */
   camp: 3,
   wave: 1,
+  /** Scrap electronics, for each camp, however big. */
+  scrap: 1,
   /** Cores, for one with an elite in it, however many there are. */
   elite: 1,
   /** Cores for one with a boss in it, by which boss, and how often there is a heart as well. */
@@ -20,21 +22,23 @@ export type Spoil = Omit<Placed, 'id'> & { /** How often it is there at all, if 
 
 /**
  * Everything the groups of an area can leave behind. It is worked out from who is in them, so a new layout pays without being told to.
- * The order never changes, because a saved dive counts by it, and whatever is only there sometimes comes last, so that it moves nothing else.
+ * The order never changes, because a saved dive counts by it. Whatever is only there sometimes comes after what always is, so that it moves nothing else, and scrap
+ * comes last of all, because it was the last to be added.
  */
 export function spoilsOf(area: Area): Spoil[] {
   if (area.deep) return []
-  const hearts: Spoil[] = []
+  const hearts: Spoil[] = [], scrap: Spoil[] = []
   const rest = area.groups.flatMap(({ at, waves }, after): Spoil[] => {
     if (!Array.isArray(waves)) return []
     const boss = waves.flatMap((w) => Object.keys(w)).map((who) => PAYS.bosses[who as FoeKind]).find(Boolean)
     // It rises before everyone, as a dungeon's prize does.
     if (boss?.heart) hearts.push({ item: 'hearts', n: 1, at, after, prize: true, chance: boss.heart })
+    scrap.push({ item: 'scrap', n: PAYS.scrap, at, after })
     const cores = boss?.cores ?? (waves.some((w) => w.elite) ? PAYS.elite : 0)
     const ore = { item: 'ore', n: PAYS.camp + PAYS.wave * waves.length, at, after }
     return cores ? [ore, { item: 'cores', n: cores, at, after }] : [ore]
   })
-  return [...rest, ...hearts]
+  return [...rest, ...hearts, ...scrap]
 }
 
 /** What they leave on the dive with this seed. It has dice of its own, so it never changes what else that dive has to find. */

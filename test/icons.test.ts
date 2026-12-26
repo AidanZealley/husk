@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { ITEMS, MATERIALS } from '../src/profile/items.ts'
+import { MATERIALS } from '../src/profile/economy.ts'
+import { ITEMS } from '../src/profile/items.ts'
 
 test('everything that can be owned or picked up has an icon, and its own', () => {
   const { cells } = JSON.parse(readFileSync(new URL('../src/render/icons.json', import.meta.url), 'utf8'))

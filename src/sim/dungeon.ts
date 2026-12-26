@@ -40,7 +40,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   middle: {
-    prize: 'Gear already tempered', danger: 'Harder', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Cores' },
+    prize: 'Gear already tempered', danger: 'Harder', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Core fragments' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 6, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],

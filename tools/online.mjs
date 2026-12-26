@@ -40,7 +40,7 @@ const state = (page) => page.evaluate(() => {
   const { net } = husk.friend() ?? {}
   const run = husk.run()
   return { mode: husk.mode(), area: run.area.id, seed: run.seed, time: run.time, kills: run.kills, lives: run.lives, foes: run.foes.length, heroes: run.heroes.map(({ x, z, hp, loadout, action }) => ({ x, z, hp, weapon: loadout.weapon, action: action.kind })),
-    taken: net?.taken.length, made: net?.made, found: husk.save().profile.dive?.found.map((f) => f.id), line: document.querySelector('#line').textContent, leads: net?.leads(performance.now()) }
+    taken: net?.taken.length, made: net?.made, found: husk.save().profile.now.found?.map((f) => f.id), line: document.querySelector('#line').textContent, leads: net?.leads(performance.now()) }
 })
 const both = async () => Promise.all([state(a), state(b)])
 let n = 0
@@ -54,18 +54,18 @@ const until = async (what, seconds = 20) => {
   return null
 }
 
-/** One opens the bag, and each loads the page again in the middle of a fight. */
+/** One opens the inventory, and each loads the page again in the middle of a fight. */
 async function comeAndGo() {
-  // The friend opens the bag, and the fight goes on.
-  await b.evaluate(() => document.querySelector('#hud .open-bag').click())
+  // The friend opens the inventory, and the fight goes on.
+  await b.evaluate(() => document.querySelector('#hud .open-inventory').click())
   await b.waitForTimeout(1500)
   const busy = await state(a)
-  ok('with the bag open a bot plays for them', busy.line.includes('busy') && (await state(b)).mode === 'bag', busy.line)
+  ok('with the inventory open a bot plays for them', busy.line.includes('busy') && (await state(b)).mode === 'inventory', busy.line)
   const before = (await state(b)).time
   await b.waitForTimeout(1000)
   ok('and the run goes on behind it', (await state(b)).time > before + 0.5)
-  await shoot('bag')
-  await b.evaluate(() => document.querySelector('#bag .leave').click())
+  await shoot('inventory')
+  await b.evaluate(() => document.querySelector('#inventory .leave').click())
 
   // The friend loads the page again.
   await b.reload()
@@ -127,7 +127,7 @@ async function wholeDive() {
   // The friend goes home with what there is so far, and comes back by the same link. At the end both must have the same, and all of it once.
   ok('something is found', !!(await until(async () => (await both()).every((s) => s.taken > 0), 90)))
   await b.evaluate(() => document.querySelector('#options .to-camp').click())
-  ok('the friend is at home', !!(await until(() => b.evaluate(() => !husk.save().profile.dive))))
+  ok('the friend is at home', !!(await until(() => b.evaluate(() => husk.save().profile.now.kind !== 'dive'))))
   await b.goto(theirLink)
   await b.reload()
   await ready(b)
@@ -144,7 +144,7 @@ async function wholeDive() {
   ok('both come to the end of the dive', !!end && end[0].mode === end[1].mode, `${now.map((s) => s.mode)} after ${now[0].time.toFixed(0)} s, ${[...areas]}`)
   ok('they went down into the dungeon and came back up', areas.size === 4, `${areas.size} areas`)
   ok('both were given the same finds', now[0].taken > 0 && now[0].taken === now[1].taken, `${now.map((s) => s.taken)}`)
-  const bags = await Promise.all([a, b].map((p) => p.evaluate(() => { const { bag, ore } = husk.save().profile; return JSON.stringify([bag.map((f) => f.id), ore]) })))
+  const bags = await Promise.all([a, b].map((p) => p.evaluate(() => { const { now, past, ore, scrap } = husk.save().profile; return JSON.stringify([(now.found ?? past.at(-1).found).map((f) => f.id).sort(), ore, scrap]) })))
   ok('and have them in their own profile', bags[0] === bags[1] && bags[0].length > 10, bags[0].slice(0, 90))
   const open = await Promise.all([a, b].map((p) => p.evaluate(() => husk.save().profile.open.join('+'))))
   ok('beating the region opens the next one for both', end && end[0].mode === 'done' && open.every((o) => o === 'crypt+second'), `${open}`)

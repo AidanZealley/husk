@@ -1,6 +1,7 @@
 import '@fontsource/jersey-10/latin.css'
-import { isItem, isMaterial, type Material, type Shown, MATERIALS, piecesOf } from '../profile/items'
-import { diveOf, equipped, everything, type Find, type Found, having, isHaul, type Kept, newProfile, type Profile, type ProfileEvent, unseen, worthForging } from '../profile/profile'
+import { isMaterial, type Material, MATERIALS } from '../profile/economy'
+import { isItem, piecesOf } from '../profile/items'
+import { diveOf, equipped, everything, type Find, type Found, having, isHaul, newProfile, type Profile, type ProfileEvent, type Thing, trying, unseen, worthForging } from '../profile/profile'
 import { madeFor, readyFor } from '../profile/ready'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
@@ -37,9 +38,9 @@ import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
 import { purse } from './things'
+import { Inventory } from './inventory'
 import { Trade } from './trade'
 import { type Mode, UI } from './ui'
-import { Wardrobe } from './wardrobe'
 
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
@@ -105,18 +106,25 @@ const rules = () => {
 const paired = () => run.heroes.length > 1
 
 /** The screen that shows the hero off, if one is open. */
-const showing = () => (mode === 'wardrobe' ? wardrobe : mode === 'trade' ? trade : null)
-/** The one of those that is worked as a cross of two lists. */
-const crossed = () => (mode === 'wardrobe' ? wardrobe : null)
+const showing = () => (mode === 'inventory' ? inventory : mode === 'trade' ? trade : null)
+/** The one of those that is worked by counting through its own lists, with a button for each thing it does. */
+const worked = () => (mode === 'inventory' ? inventory : null)
 /** What tools have put on the hero, over what the profile shows. */
 let costume: { look?: Look; arms?: Arms } = {}
-let dressed: { by: [Profile, Shown | null, typeof costume]; gear: ReturnType<typeof equipped> } | null = null
-/** How the hero looks and fights right now. Asked for several times a frame, so it is only worked out again when something changed. */
-function gear() {
-  const by = [profile(), showing()?.trying ?? null, costume] as const
-  if (!dressed || by.some((v, i) => v !== dressed!.by[i])) dressed = { by: [...by], gear: { ...equipped(by[0], by[1]), ...costume } }
-  return dressed.gear
+/** Asked for several times a frame, so it is only worked out again when something changed. */
+function dressing() {
+  let last: { by: [Profile, string, typeof costume]; gear: ReturnType<typeof equipped> } | null = null
+  return (p: Profile, on: Pick<Thing, 'kind' | 'temper'> | null = null) => {
+    const by = [p, on ? `${on.kind} ${on.temper}` : '', costume] as const
+    if (!last || by.some((v, i) => v !== last!.by[i])) last = { by: [...by], gear: { ...equipped(on ? trying(p, on) : p), ...costume } }
+    return last.gear
+  }
 }
+const [worn, tried] = [dressing(), dressing()]
+/** How the hero looks and fights right now. With a friend the run goes on under an open screen, so what is only tried on there is never in this. */
+const gear = () => worn(profile())
+/** How the hero on show looks, with what is being tried on. */
+const shown = () => tried(profile(), showing()?.trying)
 /** Everything that happens to the profile goes through here, so that what is said about it always follows. */
 function record(e: ProfileEvent) {
   save?.apply(e)
@@ -188,7 +196,7 @@ function delve(next: Dive, from?: Run) {
   setMode(distracted() ? mode : 'playing')
 }
 /** Whether the player is only looking at something else for a moment, while the run goes on without them. */
-const distracted = () => !!friend && (mode === 'paused' || mode === 'wardrobe')
+const distracted = () => !!friend && (mode === 'paused' || mode === 'inventory')
 /** Goes to where the friend is: into their dive, or on with them into its next area. */
 function follow({ dive: { id, region, seed, grade } }: World) {
   const [from, was] = [mode, distracted() ? mode : 'playing']
@@ -334,7 +342,7 @@ function leave() {
   setMode('done')
 }
 const total = () => ({ time: Math.round((dive?.time ?? 0) + run.time), kills: (dive?.kills ?? 0) + run.kills })
-const gearOf = (found: Found) => found.filter((f): f is Kept => !isHaul(f))
+const gearOf = (found: Found) => found.filter((f): f is Find => !isHaul(f))
 /** What this dive has brought so far: the gear, and how much of each material. */
 function haul() {
   const found = (dive && diveOf(profile())?.found) || []
@@ -345,7 +353,7 @@ const sum = () => ({ ...total(), falls: falls.length, found: haul().gear, stuff:
 /** Falling in the open only costs a walk for now, so that a whole dive can be tried out. */
 const canStand = () => !!dive && !paired() && !isMortal(dive)
 function setMode(next: Mode) {
-  if (next !== mode) crossed()?.close()
+  if (next !== mode) worked()?.close()
   mode = next
   controls.release()
   if (next !== 'playing') sound.rest()
@@ -353,16 +361,18 @@ function setMode(next: Mode) {
   ui.seed(dive)
 }
 
-/** What the wardrobe or the trader was opened over, and closes back onto. */
+/** What the inventory or the trader was opened over, and closes back onto. */
 let under: Mode = 'title'
-function openWardrobe() {
+function openInventory() {
   if (!save || showing() || mode === 'testing' || mode === 'loading') return
   under = mode
-  setMode('wardrobe')
-  wardrobe.open(profile())
+  setMode('inventory')
+  inventory.open(profile())
 }
 /** Closes whichever of them is open. */
 const closeScreen = () => setMode(under)
+/** One step back in it, or out of it. */
+function back() { if (!worked()?.back()) closeScreen() }
 
 function openWorld(id: Run['area']['world'], heroes: number, me: number = seat(), later = false) {
   if (stage.id === id && stage.heroes === heroes && stage.me === me) return false
@@ -385,7 +395,7 @@ const ui: UI = new UI(settings, {
   resume: () => { if (!isOver(run)) setMode('playing') },
   startOver: () => become(),
   bringBack: () => become(true),
-  wardrobe: openWardrobe,
+  inventory: openInventory,
   camp: () => {
     if (dive && diveOf(profile()) && mode !== 'title') {
       finish('left')
@@ -396,7 +406,7 @@ const ui: UI = new UI(settings, {
     sound.start()
   },
   talk,
-  leave: closeScreen,
+  leave: () => back(),
   change() {
     saveSettings(settings)
     // Another grade has another dungeon.
@@ -431,7 +441,7 @@ const ui: UI = new UI(settings, {
   note: (text) =>
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const wardrobe = new Wardrobe(record)
+const inventory = new Inventory(record, () => settings.tune)
 const trade = new Trade(record, () => cheer('bought'))
 controls.holds($('#pit button'))
 // Until it has been played across a real distance.
@@ -487,21 +497,21 @@ start('title', 0.95)
 function toggle() {
   if (mode === 'playing') setMode('paused')
   else if (mode === 'paused') setMode('playing')
-  else if (showing()) closeScreen()
+  else if (showing()) back()
 }
-const toggleWardrobe = () => (showing() ? closeScreen() : openWardrobe())
+const toggleInventory = () => (showing() ? closeScreen() : openInventory())
 const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 const LETTERS: Record<string, Way> = { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' }
-/** Keys that do what a button of the controller does, where something is worked as a cross. */
-const DOES: Record<string, Button> = { KeyX: 'x', KeyG: 'y' }
+/** Keys that do what a button of the controller does, where a screen has a button for each thing it does. */
+const DOES: Record<string, Button> = { KeyX: 'x', KeyG: 'y', KeyQ: 'lb', KeyE: 'rb' }
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return toggle()
   if ((e.target as HTMLElement).closest?.('textarea, input')) return
-  // Tab moves between buttons everywhere else, so it only opens the wardrobe from play.
+  // Tab moves between buttons everywhere else, so it only opens the inventory from play.
   if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
-  else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleWardrobe()
-  else if (crossed() && (e.code in ARROWS || e.code in LETTERS)) crossed()!.go(ARROWS[e.code] ?? LETTERS[e.code])
-  else if (crossed() && e.code in DOES && !e.repeat) crossed()!.press(DOES[e.code])
+  else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleInventory()
+  else if (worked() && (e.code in ARROWS || e.code in LETTERS)) worked()!.go(ARROWS[e.code] ?? LETTERS[e.code])
+  else if (worked() && e.code in DOES && !e.repeat) worked()!.press(DOES[e.code])
   else if (mode === 'trade' && e.code in ARROWS) menu.go($(PANELS[mode]!), ARROWS[e.code])
   else return
   e.preventDefault()
@@ -511,18 +521,18 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', wardrobe: '#wardrobe', trade: '#trade', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', trade: '#trade', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
   const panel = PANELS[mode]
   const way = menu.heading(controls.pad, now, !!panel)
-  const cross = crossed()
+  const screen = worked()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
   else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
-  else if (pressed.includes('select')) toggleWardrobe()
-  else if (cross) {
-    if (way) cross.go(way)
-    for (const button of pressed) cross.press(button)
+  else if (pressed.includes('select')) toggleInventory()
+  else if (screen) {
+    if (way) screen.go(way)
+    for (const button of pressed) screen.press(button)
   } else if (panel) menu.update($(panel), way, pressed)
 }
 addEventListener('blur', () => { if (mode === 'playing' && !bot) setMode('paused') })
@@ -563,13 +573,15 @@ addEventListener('resize', () => { if (away() && mode !== 'loading') draw(0) })
 function draw(dt: number) {
   const { build } = settings
   const tune = shared() ? rules() : settings.tune
-  crossed()?.update(profile())
-  const { look, arms } = gear()
+  worked()?.update(profile())
+  const { look, arms } = shown()
   const kits: Kit[] = [{ look, arms }, friend?.net.friend ?? PARTNER]
   if (seat()) kits.reverse()
   const opts = { kits, build, tune }
   const show = showing()
-  if (show) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(show.hole(), mode === 'wardrobe') })
+  const hole = show?.hole()
+  // Where a screen leaves no room for the hero, as on a phone, there is nobody to draw.
+  if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole, mode === 'inventory') }) }
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, sight: mode === 'playing' && !bot ? controls.sight(me()) : null })
   const on = mode === 'playing' || mode === 'paused'
   signs.draw(run, me(), stage, on, dive?.region)

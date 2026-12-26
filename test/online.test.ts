@@ -38,7 +38,7 @@ test('online: both pages end with the same run, over a slow line that loses mess
 test('online: a friend too slow to catch up in one frame takes fewer truths, and never stands still or falls behind', () => {
   // Every look at the clock finds the time used up, so each frame takes only the steps it has to.
   let clock = 0
-  const pair = quiet(BAD, { seed: 77, clock: () => (clock += 1000) })
+  const pair = quiet(BAD, { seed: 71, clock: () => (clock += 1000) })
   const { a, b, world } = pair
   world.run(3)
   const truths = new Set<number>()

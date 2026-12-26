@@ -12,8 +12,9 @@ import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
 import { costOf } from '../sim/weapons'
-import { type Item, kindOf, type Material, nameOf, say, wordFor } from '../profile/items'
-import type { Gain, Kept } from '../profile/profile'
+import { type Material, say, wordFor } from '../profile/economy'
+import { type Item, kindOf, nameOf } from '../profile/items'
+import type { Find, Thing } from '../profile/profile'
 import { type SignatureId, SIGNATURES } from '../sim/weapons'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
@@ -27,15 +28,15 @@ const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'wardrobe' | 'trade'
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'inventory' | 'trade'
 /** How a dive went, as the screens after a fall and at the end tell it. */
-export type Sum = { time: number; kills: number; falls: number; found: readonly Kept[]; stuff: readonly Stuff[] }
+export type Sum = { time: number; kills: number; falls: number; found: readonly Find[]; stuff: readonly Stuff[] }
 /** So much of a material. */
 export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
-/** What a find did for its kind. */
-const gained = ({ from, to, ore }: Gain) => (!from ? (to > 1 ? `New, temper ${to}` : 'New') : to === from ? `Melted into ${ore} ore` : `Temper ${to}`)
-type Hooks = { change(): void; wardrobe(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+/** What there is to say about a find besides its name. */
+const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
+type Hooks = { change(): void; inventory(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -58,7 +59,7 @@ export class UI {
     this.spell()
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
-    for (const b of document.querySelectorAll<HTMLButtonElement>('.open-wardrobe')) b.onclick = () => hooks.wardrobe()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.open-inventory')) b.onclick = () => hooks.inventory()
     $('#carry').onclick = () => hooks.carryOn()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
@@ -198,17 +199,17 @@ export class UI {
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
     $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
     const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
-    $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map(({ item, gain }) => row(item, plainly(item), gain ? gained(gain) : '')))
+    $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map((f) => row(f.item, plainly(f.item), tempered(f))))
     $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
   /**
-   * What the title, the end of a dive and the wardrobe's buttons offer, which depends on the profile. Nothing can be played before there is one. `carry` is the
+   * What the title, the end of a dive and the inventory's buttons offer, which depends on the profile. Nothing can be played before there is one. `carry` is the
    * dive that was left, and while there is one the title offers nothing that would end it without a word. `smith` is something he could make better.
    */
-  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Item | undefined) {
+  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Thing | undefined) {
     $('#hud .purse').replaceChildren(...stuff)
-    const can = smith && `The smith can temper your ${plainly(smith)}`
+    const can = smith && `The smith can temper your ${plainly(smith.kind)}`
     $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Go home'
     $('#title .to-camp small').textContent = carry === null ? (can ?? 'The smith, the trader, and the gate') : 'That dive ends. What you found is yours'
     for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `${can}. He is at your camp.` }
@@ -216,13 +217,13 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
     $('#carry').hidden = carry === null
     $('#carry small').textContent = carry
-    for (const n of document.querySelectorAll('.open-wardrobe b')) n.textContent = fresh ? `${fresh} new` : ''
+    for (const n of document.querySelectorAll('.open-inventory b')) n.textContent = fresh ? `${fresh} new` : ''
     $('#keeping').textContent = keeping
   }
 
   /** One line for something just picked up. It goes by itself, and only the last few stay. */
-  found(got: Kept | Stuff) {
-    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.item, plainly(got.item), got.gain ? gained(got.gain) : '']
+  found(got: Find | Stuff) {
+    const [item, name, news] = 'n' in got ? [got.item, stuffOf(got), `+${got.n}`] : [got.item, plainly(got.item), tempered(got)]
     const line = el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     const list = $('#pickups')
     list.append(line)
@@ -231,9 +232,9 @@ export class UI {
   }
 
   /** What a dungeon was fought for, large and in the middle. */
-  won(got: Kept | Stuff) {
+  won(got: Find | Stuff) {
     if ('n' in got) this.card(icon(got.item), el('strong', { textContent: say({ [got.item]: got.n }) }), el('span', { textContent: 'For the smith' }))
-    else this.card(icon(got.item), el('strong', { textContent: nameOf(got.item) }), el('span', { textContent: `${kindOf(got.item)}. ${got.gain ? gained(got.gain) : ''}` }))
+    else this.card(icon(got.item), el('strong', { textContent: nameOf(got.item) }), el('span', { textContent: [kindOf(got.item), tempered(got).toLowerCase()].filter(Boolean).join(', ') }))
   }
 
   /** A new region, said as large as what a dungeon was fought for. */

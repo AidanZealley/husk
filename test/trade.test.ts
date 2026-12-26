@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Cost, isItem, ITEMS, MATERIALS, MELTS } from '../src/profile/items.ts'
-import { apply, everything, diveOf, newProfile, nextTemper, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
+import { type Cost, MATERIALS } from '../src/profile/economy.ts'
+import { isItem, ITEMS, placeOf } from '../src/profile/items.ts'
+import { apply, everything, diveOf, given, kindsOf, newProfile, type Profile, type ProfileEvent, thingOf, nextTemper } from '../src/profile/profile.ts'
 import { type Offer, offersOf } from '../src/profile/trade.ts'
 import { begin } from '../src/sim/dive.ts'
 import { random } from '../src/sim/math.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
 /** Someone at the camp who has only what everyone begins with, and plenty to pay with. */
-const at = (seed: number): Profile => ({ ...newProfile(), owned: { 'weapon/worn': 1, 'gun/old': 1 }, ore: 500, cores: 50, now: { kind: 'camp' }, stall: { seed, region: 'crypt', taken: [] } })
+const at = (seed: number): Profile => ({ ...newProfile(), ore: 500, cores: 50, now: { kind: 'camp' }, stall: { seed, region: 'crypt', taken: [] } })
 const buy = (p: Profile, o: Offer) => apply(p, { type: 'buy', id: o.id })
 const of = <K extends Offer['gives']['kind']>(p: Profile, kind: K) => offersOf(p).find((o) => o.gives.kind === kind) as (Offer & { gives: Extract<Offer['gives'], { kind: K }> }) | undefined
 
@@ -30,14 +31,13 @@ test('buying pays and hands over at once, and only once', () => {
     assert.equal(buy(next, o), next)
     assert.ok(!offersOf(next).some(({ n }) => n === o.n))
     const { gives } = o
-    const had = 'item' in gives ? (p.owned[gives.item] ?? 0) : 0
-    // One already owned comes to what the sealed one is, and what that leaves over melts.
-    const back: Cost = gives.kind === 'swap' ? gives.stuff : gives.kind === 'sealed' ? { ore: had * MELTS } : {}
+    const back: Cost = gives.kind === 'swap' ? gives.stuff : {}
     for (const m of MATERIALS) assert.equal(next[m], p[m] - (o.cost[m] ?? 0) + (back[m] ?? 0))
-    if (gives.kind === 'piece') assert.deepEqual([p.owned[gives.item], next.owned[gives.item]], [undefined, 1])
-    if (gives.kind === 'sealed') assert.equal(next.owned[gives.item], gives.temper)
-    const [place, id] = 'item' in gives ? gives.item.split('/') : []
-    assert.deepEqual(next.shown, place && p.shown[place as 'helm'] === 'bare' ? { ...p.shown, [place]: id } : p.shown, 'a bare place is filled, and otherwise what is worn is the player’s to choose')
+    if (gives.kind === 'swap') { assert.deepEqual([next.worn, next.carried], [p.worn, p.carried]); continue }
+    // A bare place is filled, and otherwise what is worn is the player's to choose.
+    const got = thingOf(next, p.made)!
+    assert.deepEqual([got.kind, got.temper, got.fresh], [gives.item, gives.kind === 'sealed' ? gives.temper : 1, true])
+    assert.equal(next.worn[placeOf(gives.item)] === got, !p.worn[placeOf(gives.item)])
   }
 })
 
@@ -69,8 +69,8 @@ test('the piece on offer is always one the player lacks, and it stops once there
   let p: Profile = { ...at(3), ore: 1e6, cores: 1e6 }
   for (let seed = 0; of(p, 'piece'); seed++) {
     const o = of(p, 'piece')!
-    assert.ok(!p.owned[o.gives.item])
-    const found: Profile = { ...p, owned: { ...p.owned, [o.gives.item]: 1 } }
+    assert.ok(!kindsOf(p)[o.gives.item])
+    const found = given(p, o.gives.item, 1)
     assert.notEqual(of(found, 'piece')?.gives.item, o.gives.item, 'nor one found since')
     p = { ...buy(p, o), stall: { seed, region: 'crypt', taken: [] } }
     assert.ok(seed < 12, 'all of Hound and Drake in twelve')
@@ -83,9 +83,10 @@ test('whatever is bought and tempered in whatever order, nothing owned is lost a
   const pick = <T>(all: readonly T[]) => all[Math.floor(random(s) * all.length)]
   let p = at(1), bought = 0
   for (let i = 0; i < 4000; i++) {
-    const [offer, item, seed] = [pick(offersOf(p)), pick(ITEMS), diveOf(p)?.at.seed]
+    const all = [...Object.values(p.worn).flatMap((t) => t ?? []), ...p.carried]
+    const [offer, item, thing, seed] = [pick(offersOf(p)), pick(ITEMS), pick(all), diveOf(p)?.at.seed]
     const events: (ProfileEvent | null)[] = [
-      offer ? { type: 'buy', id: offer.id } : null, { type: 'temper', item, to: nextTemper(p, item)?.to ?? 5 },
+      offer ? { type: 'buy', id: offer.id } : null, { type: 'temper', id: thing.id, to: nextTemper(thing)?.to ?? 5 },
       { type: 'begin', dive: begin('zone', i, defaultTune()) }, { type: 'find', find: { id: `${seed}:zone:ore-${i}`, item: 'ore', n: 30 } },
       { type: 'find', find: { id: `${seed}:zone:${i}`, item } }, { type: 'end' }, { type: 'camp' }, { type: 'camp' },
     ]
@@ -93,7 +94,7 @@ test('whatever is bought and tempered in whatever order, nothing owned is lost a
     if (!e) continue
     const next = apply(p, e)
     if (e.type === 'buy' && next !== p) bought++
-    for (const [item, level] of Object.entries(p.owned)) assert.ok(next.owned[item] >= level)
+    for (const t of all) assert.ok(thingOf(next, t.id)!.temper >= t.temper)
     assert.ok(MATERIALS.every((m) => next[m] >= 0))
     p = next
   }

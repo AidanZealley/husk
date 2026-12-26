@@ -5,10 +5,10 @@ import { TROVES } from '../sim/loot.ts'
 import { type RegionId, REGIONS } from '../sim/regions.ts'
 import type { BossKind } from '../sim/run.ts'
 import type { Tune } from '../sim/tune.ts'
-import { type Item, setOf, takenWith, worthOf } from './items.ts'
-import { armour, having, heldIn, ownedOf, type Profile } from './profile.ts'
+import { type Item, placeOf, setOf, takenWith } from './items.ts'
+import { armour, having, kindsOf, type Profile, strengthOf, wornIn } from './profile.ts'
 
-/** How ready someone is for the boss of a region, worked out from what they own whenever it is asked for. Nothing is shut to anyone who is not. */
+/** How ready someone is for the boss of a region, worked out from what they wear whenever it is asked for. Nothing is shut to anyone who is not. */
 export type Ready = {
   /** Who it is about, as in "the Doorkeeper". */
   boss: string
@@ -34,11 +34,12 @@ export function readyFor(p: Profile, region: RegionId, tune: Pick<Tune, 'health'
   const asks = madeFor(region)
   const set = TROVES[troves.set] as readonly string[] as readonly Item[]
   const { name } = entry(setOf(set[0]))
-  const owned = ownedOf(p, set).length
+  const kinds = kindsOf(p)
+  const [owned, worn] = [set.filter((kind) => kinds[kind]).length, set.every((kind) => wornIn(p, placeOf(kind))?.kind === kind)]
   const share = Math.min(1, armour(p) / armour(asks))
-  const inHand = (of: Profile) => { const item = heldIn(of, 'weapon'); return worthOf(item, of.owned[item]) }
+  const inHand = (of: Profile) => strengthOf(wornIn(of, 'weapon'))
   const sword = Math.min(1, inHand(p) / inHand(asks))
-  const next = share < 1 ? (owned < set.length ? `Find all of ${name} first. You have ${owned} of ${set.length}` : `Temper your ${name} to ${boss.temper} first`)
+  const next = share < 1 ? (owned < set.length ? `Find all of ${name} first. You have ${owned} of ${set.length}` : !worn ? `Wear all of your ${name} first` : `Temper your ${name} to ${boss.temper} first`)
     : sword < 1 ? `Temper your sword to ${boss.temper} first` : null
   return { boss: boss.name, armour: share, sword, blows: Math.ceil(tune.health / (blowOf(boss.kind) * foes.damage * tune.enemyDamage * takenWith(armour(p))) - 1e-9), next }
 }
