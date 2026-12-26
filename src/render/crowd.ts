@@ -4,7 +4,6 @@ import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
 import type { Blow, BossKind, CommonKind, Foe, Run } from '../sim/run'
-import type { SpellId } from '../sim/spells'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
 import { Growth } from './foes/works/growth'
@@ -35,8 +34,8 @@ export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed
 export type Beating = { type: 'beat'; power: number; bare?: true; x: number; z: number }
 /** A boss wakes. */
 export type Stirring = { type: 'stirs'; foe: BossKind; x: number; z: number }
-/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, and `aim`s a spell until they `unaim`, `smith` is the hammer on the anvil, a find `falls` to the floor and a prize is `raised` over whoever took it, and the heart under the Works `beat`s. */
-export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'aim'; spell: SpellId; hero: number; x: number; z: number } | { type: 'unaim'; hero: number; x: number; z: number } | { type: 'smith'; x: number; z: number } | { type: 'falls'; item: string; x: number; z: number } | { type: 'raised'; hero: number; x: number; z: number }
+/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, `smith` is the hammer on the anvil, a find `falls` to the floor and a prize is `raised` over whoever took it, and the heart under the Works `beat`s. */
+export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'smith'; x: number; z: number } | { type: 'falls'; item: string; x: number; z: number } | { type: 'raised'; hero: number; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {

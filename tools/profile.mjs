@@ -25,7 +25,7 @@ const below = words.includes('below')
 const drops = words.includes('drops')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
-const [, off = 'own', level = 1] = words.find((w) => w.startsWith('spell='))?.match(/^spell=([a-z]+)(\d)$/) ?? []
+const [, spell = 'none', level = 1] = words.find((w) => w.startsWith('spell='))?.match(/^spell=([a-z]+)(\d)$/) ?? []
 const pick = words.find((w) => [...ALL, 'all'].includes(w)) ?? 'crypt'
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
@@ -40,8 +40,8 @@ const browser = await chromium.launch({ executablePath: exe, args })
 
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
-  await page.addInitScript(({ arena, dives, rows, empty, off, level, partner, boss, below, drops }) => {
-    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, off, level: Number(level) }))
+  await page.addInitScript(({ arena, dives, rows, empty, spell, level, partner, boss, below, drops }) => {
+    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows, spell, spellLevel: Number(level) }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
     Math.random = () => {
@@ -92,7 +92,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       const look = () => (c.frames >= end ? done() : setTimeout(look, 5))
       look()
     })
-  }, { arena, dives: DIVES.includes(arena), rows, empty, off, level, partner, boss, below, drops })
+  }, { arena, dives: DIVES.includes(arena), rows, empty, spell, level, partner, boss, below, drops })
   await page.goto(`http://localhost:${server.address().port}/?seed=${seed}${boss ? '&boss' : ''}`)
   await page.waitForFunction('window.husk')
   if (set) await page.evaluate((id) => husk.wear(husk.outfit(id)), set)

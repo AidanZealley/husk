@@ -1,17 +1,19 @@
 import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
-import { charges, type FoeSpec, isBoss, isLit, isWarded, laneTo, middleOf, partsOf, specOf, threatens } from './foes.ts'
+import { best } from './casting.ts'
+import { isFull } from './fill.ts'
+import { charges, type FoeSpec, isBoss, isGreat, isLit, isWarded, laneTo, middleOf, partsOf, specOf, threatens } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
-import { type Foe, type Hero, type Input, type Run, stands } from './run.ts'
+import { type Aimed, type Foe, type Hero, type Input, type Run, stands } from './run.ts'
 import { inPatch, landed } from './patches.ts'
 import { inGap, rolls, waveOf } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
-import { cinderAt, gyreAt, lashAt, spellOf } from './spells.ts'
+import { defaultTune, type Tune } from './tune.ts'
 import { GATHER, GUNS, signatureOf, WEAPONS } from './weapons.ts'
 
-/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes, and `spare` leaves the last crowd and the boss behind it alone. `who` is the hero it plays. */
-type Route = { direct?: boolean; dare?: boolean; spare?: boolean; who?: number }
+/** Where a bot goes: `direct` is only for the groups that keep the way out shut, and `dare` goes down into a dungeon it passes, and `spare` leaves the last crowd and the boss behind it alone. `who` is the hero it plays, and `tune` the sliders, if they are not where they start. */
+type Route = { direct?: boolean; dare?: boolean; spare?: boolean; who?: number; tune?: Tune }
 /** With less health than this it looks for camps and orbs first. */
 const BOLD = 70
 
@@ -79,26 +81,18 @@ function markOf(f: Foe, h: Hero): Vec & { d: number } {
 /** How big whoever a blade was measured against is. */
 const EVERYDAY = 1.25
 
-/** The pips it takes to pull the trigger, if there is one. */
-export const shotCost = ({ loadout: { off } }: Hero) => (off.kind === 'gun' ? GUNS[off.gun].cost : Infinity)
+/** The pips it takes to pull the trigger. */
+export const shotCost = ({ loadout: { gun } }: Hero) => GUNS[gun].cost
 
-/** How many a spell has to be good for. With every pip there is, fewer will do. */
-const [WORTH, SPARE] = [3, 8]
-/** Where a bot casts what it has, or null if it is not worth the pips. A boss is always worth it, to a spell that does harm. It never holds one to aim, because it knows where it wants it. */
-export function mark(run: Run, h: Hero, foes: Foe[]): Vec | null {
-  const { loadout: { off }, action } = h
-  if (off.kind !== 'spell' || h.ammo < spellOf(off.spell).cost || (action.kind !== 'free' && action.kind !== 'swing')) return null
-  // One at a time.
-  if (run.strikes.some((s) => s.kind === off.spell && run.heroes[s.by] === h)) return null
-  const boss = foes.find(isBoss)
-  if (boss && spellOf(off.spell).levels[off.level - 1].damage) {
-    const at = markOf(boss, h)
-    if (dist(at, h) < spellOf(off.spell).range) return at
-  }
-  const near = foes.filter((f) => !specOf(f).blast && !isWarded(run, f) && !isBoss(f) && dist(f, h) < spellOf(off.spell).range && sees(run.area, f, h))
-  const wide = off.spell === 'lash' ? lashAt(off.level).leap : off.spell === 'gyre' ? gyreAt(off.level).wide * 0.8 : cinderAt(off.level).wide
-  const best = near.reduce<{ f: Foe; n: number } | null>((best, f) => { const n = near.filter((o) => dist(o, f) < wide).length; return best && best.n >= n ? best : { f, n } }, null)
-  return best && best.n >= (h.ammo >= SPARE && off.spell !== 'gyre' ? WORTH - 1 : WORTH) ? best.f : null
+/** How many a spell has to be good for, if none of them is anybody much. */
+const WORTH = 4
+/** Where a bot casts what it has saved up, or null if it is better kept. It keeps it for a boss, somebody great or a crowd. */
+export function mark(run: Run, h: Hero, tune: Tune): Aimed | null {
+  const { loadout: { spell }, action } = h
+  if (!spell || !isFull(h, tune) || (action.kind !== 'free' && action.kind !== 'swing')) return null
+  const found = best(run, h, spell, { x: 0, z: 1 }, -1, tune)
+  if (!found || asleep(run, found.foe) || !(isBoss(found.foe) || isGreat(found.foe) || found.struck >= WORTH)) return null
+  return { way: { x: found.at.x - h.x, z: found.at.z - h.z }, lean: 0.9 }
 }
 
 /** Whoever fights from far off, and so is worth going for first. */
@@ -186,7 +180,7 @@ export function holds(run: Run, h: Hero, foes: Foe[]) {
 }
 
 /** A stand-in player. `skill` is the chance it reacts to each attack it could dodge. It goes for the nearest group left. */
-export function makeBot(seed: number, skill: number, { direct, dare, spare, who = 0 }: Route = {}) {
+export function makeBot(seed: number, skill: number, { direct, dare, spare, who = 0, tune = defaultTune() }: Route = {}) {
   const s = { rng: seed }
   const dodge = makeDodge(s, () => skill)
   const lastOut = makeLastOut(s, () => skill)
@@ -239,8 +233,8 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     if (holds(run, h, live)) return { ...input, aim: heart(run, h, live) ?? near, hold: true, move: h.action.kind === 'charge' && dist(near, h) > 3 ? steer(h, near, area, 0.4, Infinity) : input.move }
     if (h.action.kind === 'charge') return { ...input, aim: heart(run, h, live) ?? near }
     const cost = shotCost(h)
-    const spot = mark(run, h, live)
-    if (spot) return { ...input, aim: spot, cast: true }
+    const to = mark(run, h, tune)
+    if (to) return { ...input, cast: to }
     // One shot into something that bursts is worth most with others around it, and only from out of its reach.
     const bomb = live.find((f) => specOf(f).blast && !isLit(f) && dist(f, h) > specOf(f).reach + 0.8 && sees(area, f, h) && live.some((o) => o !== f && dist(o, f) < specOf(f).reach))
     const target = h.ammo < cost ? null : (bomb ?? caster ?? (h.ammo >= Math.max(6, cost) || h.action.kind === 'shoot' ? near : null))

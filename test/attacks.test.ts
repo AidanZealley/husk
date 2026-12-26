@@ -19,7 +19,7 @@ const heldBy = (id: SignatureId): WeaponId => (id === 'upheaval' ? 'heavy' : 'sw
 const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim: { x: 0, z: 99 }, attack: false, shoot: false, dash: false, ...more })
 
 function alone(signature: SignatureId = 'line', area: Area = OPEN, weapon = heldBy(signature)): Run {
-  const run = newRun(area, 1, tune, { weapon, off: { kind: 'gun', gun: 'pistol' }, signature })
+  const run = newRun(area, 1, tune, { weapon, gun: 'pistol', spell: null, signature })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
   Object.assign(run.heroes[0], AT, { facing: 0 })
   return run

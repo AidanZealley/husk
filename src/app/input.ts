@@ -3,7 +3,7 @@ import type { Pipeline } from '../render/pipeline'
 import { dist, type Vec } from '../sim/math'
 import type { Hero, Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
-import { ATTACK, type Button, DASH, Pad, padInput, pointed, SHOOT, world } from './pad'
+import { ATTACK, type Button, CAST, castAhead, DASH, Pad, padInput, pointed, world } from './pad'
 import { Press } from './press'
 import type { Settings } from './settings'
 
@@ -25,10 +25,12 @@ export class Controls {
   private held = 0
   /** The last press was a finger's, and no key since. A finger has no keys to walk with, so wherever it presses, the hero goes. */
   private finger = false
-  /** A second finger, while the first is down. It is the right button: it aims where it is, and casts or stops shooting as it lifts. */
+  /** A second finger, while the first is down. It is the right button: it shoots where it is, until it lifts. */
   private second: { id: number; x: number; y: number } | null = null
   /** Presses since the last step, so a tap shorter than a frame still counts. */
   private tapped = { attack: false, cast: false, dash: false }
+  /** The press for a spell came from the button on the page, which says nothing of where. */
+  private ahead = false
   /** A pointer is held on the button that goes down into a dungeon. */
   private pressing = false
   /** For whoever walks by pressing. */
@@ -44,7 +46,7 @@ export class Controls {
       this.keys.add(e.code)
       this.finger = false
       if (e.code === 'Space') this.tapped.dash = true
-      if (e.code === 'KeyQ') this.tapped.cast = true
+      if (e.code === 'KeyE') this.tapped.cast = true
     })
     addEventListener('keyup', (e) => this.keys.delete(e.code))
     addEventListener('blur', () => this.release())
@@ -52,7 +54,6 @@ export class Controls {
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' && !e.isPrimary) {
         this.second ??= { id: e.pointerId, x: e.clientX, y: e.clientY }
-        this.tapped.cast = true
         return
       }
       this.point(e)
@@ -69,6 +70,7 @@ export class Controls {
     this.keys.clear()
     this.held = 0
     this.tapped = { attack: false, cast: false, dash: false }
+    this.ahead = false
     this.second = null
     this.pressing = false
     this.press.forget()
@@ -85,6 +87,16 @@ export class Controls {
     button.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
+  /** Makes a button on the page cast, at whoever is ahead. */
+  casts(button: HTMLElement) {
+    button.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      this.use('keys')
+      this.tapped.cast = this.ahead = true
+    })
+    button.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+
   /** Takes in which buttons are down. One only counts if it went down on the game. */
   private hear({ buttons, pointerType, isPrimary }: PointerEvent, here: boolean) {
     if (pointerType === 'touch' && !isPrimary) return
@@ -93,7 +105,6 @@ export class Controls {
     this.held = (this.held & buttons) | pressed
     if (pressed) this.use('keys')
     this.tapped.attack ||= !!(pressed & LEFT)
-    this.tapped.cast ||= !!(pressed & RIGHT)
   }
 
   private use(device: Controls['device']) {
@@ -112,7 +123,7 @@ export class Controls {
     if (this.device === 'pad') this.look = this.pad.aim
     // Kept until the next step, because a frame may pass without one.
     this.tapped.attack ||= pressed.some((b) => ATTACK.includes(b))
-    this.tapped.cast ||= pressed.some((b) => SHOOT.includes(b))
+    this.tapped.cast ||= pressed.some((b) => CAST.includes(b))
     this.tapped.dash ||= pressed.some((b) => DASH.includes(b))
     return pressed
   }
@@ -134,8 +145,9 @@ export class Controls {
 
   /** What the player asks of `hero`, who is theirs. */
   read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme }: Settings): Input {
-    const { tapped } = this
+    const { tapped, ahead } = this
     this.tapped = { attack: false, cast: false, dash: false }
+    this.ahead = false
     if (this.device === 'pad') return padInput(this.pad, run, hero, tapped)
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const on = ({ x, y }: { x: number; y: number }) => { const at = this.pipe.ground(x, y, focus, this.aim); return { x: at.x, z: at.z } }
@@ -147,7 +159,7 @@ export class Controls {
       attack: tapped.attack,
       hold: !!(this.held & LEFT),
       shoot: !!(this.held & RIGHT) || !!down('KeyQ') || !!this.second,
-      cast: tapped.cast,
+      ...(tapped.cast && { cast: ahead ? castAhead(this.pad, hero) : { at } }),
       dash: tapped.dash,
       use: this.pressing || !!down('KeyF'),
     }

@@ -7,11 +7,11 @@ import { GRADES } from '../sim/dungeon.ts'
 import { ATTACKS, blowOf, BOSSES, FOES } from '../sim/foes.ts'
 import { DIVES } from '../sim/places.ts'
 import { REGIONS } from '../sim/regions.ts'
-import type { Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, Jump, LyingFind, Orb, Patch, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
+import type { Aimed, Fight, Foe, FoeAction, FoeKind, GroupState, Hero, HeroAction, Input, Jump, LyingFind, Orb, Patch, Pit, Run, RunEvent, Shock, Shot, Strike } from '../sim/run.ts'
 import type { Strength } from '../sim/strength.ts'
 import { type Tune, type TuneKey, TUNING } from '../sim/tune.ts'
 import { SPELL_LEVELS, SPELLS } from '../sim/spells.ts'
-import { GUNS, type Loadout, type OffHand, SIGNATURES, WEAPONS } from '../sim/weapons.ts'
+import { GUNS, type Loadout, SIGNATURES, WEAPONS } from '../sim/weapons.ts'
 import { both, flag, int, key, kinds, list, may, nil, num, one, pair, type Read, shape, text } from './read.ts'
 
 /**
@@ -91,8 +91,7 @@ const name = text(80)
 // ------------------------------------------------------------------ a run
 
 const spell = { spell: key(SPELLS), level: one(...SPELL_LEVELS) }
-const offHand = kinds<OffHand>({ gun: shape({ gun: key(GUNS) }), spell: shape(spell) })
-const loadout = shape<Loadout>({ weapon: key(WEAPONS), off: offHand, signature: key(SIGNATURES) })
+const loadout = shape<Loadout>({ weapon: key(WEAPONS), gun: key(GUNS), signature: key(SIGNATURES), spell: nil(shape({ id: spell.spell, level: spell.level })) })
 /** No gear does more than this, so whoever says so is making it up. */
 const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000), gun: num(1, 1000), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
 
@@ -102,16 +101,18 @@ const heroAction = kinds<HeroAction>({
   charge: shape({ t: time }),
   signature: shape({ signature: key(SIGNATURES), power: share, t: time }),
   shoot: shape({ gun: key(GUNS), t: time, live: flag }),
-  aim: shape({ ...spell, at: vec, t: time }),
   cast: shape({ ...spell, at: vec, t: time }),
   dash: shape({ t: time, dir: vec }),
   hurt: shape({ t: time }),
   down: shape({ t: time, done: amount, need: amount }),
   dead: shape({ t: time }),
 })
+/** A place, or a way. */
+const aimed: Read<Aimed> = (v) => (typeof v === 'object' && v !== null && 'at' in v ? shape({ at: vec })(v) : shape({ way: vec, lean: num(-1, 0.999) })(v))
+const buffer: Read<NonNullable<Hero['buffer']>> = (v) => ((v as { want?: unknown } | null)?.want === 'cast' ? shape({ want: one('cast'), t: time, to: aimed })(v) : shape({ want: one('dash', 'attack'), t: time })(v))
 const hero = shape<Hero>({
-  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, loadout, strength, action: heroAction, held: time, gathers: flag, safe: time, dashWait: time,
-  buffer: nil(shape({ want: one('dash', 'attack', 'cast'), t: time })), combo: shape({ next: int(0, 20), t: time }),
+  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, fill: amount, loadout, strength, action: heroAction, held: time, gathers: flag, safe: time, dashWait: time,
+  buffer: nil(buffer), combo: shape({ next: int(0, 20), t: time }),
 })
 
 const attack = key(ATTACKS)
@@ -181,7 +182,7 @@ const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const
 const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
   swing: ['weapon', 'n', 'facing', 'hero'], sweep: ['weapon', 'n', 'facing', 'hero'], charge: ['hero'], charged: ['hero'], uncharge: ['hero'],
   signature: ['signature', 'power', 'facing', 'hero'], part: ['signature', 'part', 'n', 'power', 'size', 'facing', 'hero'],
-  spell: ['spell', 'level', 'facing', 'hero'], zap: ['dx', 'dz', 'n', 'hero'], stun: ['hero'],
+  ready: ['spell', 'hero'], unready: ['spell', 'hero'], spell: ['spell', 'level', 'facing', 'hero'], zap: ['dx', 'dz', 'n', 'hero'], stun: ['hero'],
   slam: ['size', 'hero'], blast: ['size', 'hero'], shot: ['gun', 'facing', 'hero'],
   hit: struck, kill: [...struck, 'held'], block: struck, break: struck, ward: struck, resist: struck,
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],
@@ -203,7 +204,7 @@ const kept = shape<Kept>({ at: vec, clear: list(nth, 200), orbs: list(shape({ ..
 const spot = { path: list(name, 40), kept: nil(kept) }
 /** Only its shape. Whether there is such a place takes drawing it, and then `isDive` can tell. */
 const dive = shape<Dive>({
-  id: one(...DIVES), region: key(REGIONS), seed, grade: one(...GRADES), hp: amount, ammo: amount, time, kills: nth,
+  id: one(...DIVES), region: key(REGIONS), seed, grade: one(...GRADES), hp: amount, ammo: amount, fill: may(amount), time, kills: nth,
   where: kinds<Where>({ delve: shape(spot), dungeon: shape({ ...spot, above: shape<Spot>(spot) }) }),
 })
 /** Within what the sliders allow, doubled for two. */
@@ -211,7 +212,7 @@ const tune = shape<Tune>(Object.fromEntries(Object.values(TUNING).flatMap((g) =>
 
 // ------------------------------------------------------------------ the whole
 
-const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, hold: may(flag), shoot: flag, cast: may(flag), dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
+const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, hold: may(flag), shoot: flag, cast: may(aimed), dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
 const built = one(...BUILT, 'bare')
 const knight = one(...KNIGHTS, 'bare')
 const kit = shape<Kit>({

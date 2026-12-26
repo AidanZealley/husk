@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Area } from '../src/sim/area.ts'
-import { BEAT, fallsOf, nextJump, spotFor } from '../src/sim/casting.ts'
-import { FOES } from '../src/sim/foes.ts'
+import { AGAIN, BEAT, fallsOf, spotFor, whereTo } from '../src/sim/casting.ts'
+import { begin, enter, mark, onward } from '../src/sim/dive.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
-import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
-import { gyreAt, type SpellId, type SpellLevel, SPELL_LEVELS, spellOf, SPELLS } from '../src/sim/spells.ts'
+import { type Aimed, type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
+import { type SpellId, type SpellLevel, SPELL_LEVELS, spellOf, SPELLS } from '../src/sim/spells.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
+import type { Loadout } from '../src/sim/weapons.ts'
 import { OPEN } from './open.ts'
 
 const tune = defaultTune()
@@ -17,9 +18,9 @@ const IDS = Object.keys(SPELLS) as SpellId[]
 const still = (more: Partial<Input> = {}): Input => ({ move: AT, goto: null, aim: { x: 0, z: 5 }, attack: false, shoot: false, dash: false, ...more })
 
 function alone(spell: SpellId, level: SpellLevel = 1, area: Area = OPEN): Run {
-  const run = newRun(area, 1, tune, { weapon: 'sword', off: { kind: 'spell', spell, level }, signature: 'line' })
+  const run = newRun(area, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
   for (const g of run.groups) Object.assign(g, { t: 1e9 })
-  Object.assign(run.heroes[0], AT, { facing: 0 })
+  Object.assign(run.heroes[0], AT, { facing: 0, fill: tune.spellCharge })
   return run
 }
 let ids = 100
@@ -31,85 +32,194 @@ function play(run: Run, seconds: number, input: (i: number) => Input = () => sti
   for (let i = 0; i < Math.round(seconds / STEP); i++) { step(run, [input(i)], tune); events.push(...run.events); each?.() }
   return events
 }
-/** The button goes down at the first step and up again after so many seconds. */
-const held = (seconds: number, more: Partial<Input> = {}) => (i: number) => still({ cast: i === 0, shoot: i < seconds / STEP, ...more })
-const tap = held(STEP)
+/** One press at the first step. */
+const press = (to: Aimed = { at: { x: 0, z: 5 } }) => (i: number) => still(i ? {} : { cast: to })
+const tap = press()
+const ahead = press({ way: { x: 0, z: 1 }, lean: 0.6 })
 const cast = (events: RunEvent[]) => events.filter((e) => e.type === 'spell').length
 const struck = (events: RunEvent[], blow: string) => events.filter((e) => (e.type === 'hit' || e.type === 'kill') && e.blow === blow).map((e) => ('id' in e ? e.id : -1))
 
-test('a tap casts at once, and holding casts as it is let go, for the same pips', () => {
-  for (const id of IDS) for (const [input, when] of [[tap, 0], [held(1.5), 1.5]] as const) {
+test('one press casts at once and takes the whole charge, and whatever else is held or shot changes nothing', () => {
+  for (const id of IDS) for (const input of [tap, (i: number) => ({ ...tap(i), shoot: true, hold: true })]) {
     const run = alone(id)
     let at = 0
-    const events = play(run, 2.5, input, () => { if (run.events.some((e) => e.type === 'spell')) at = run.time })
+    const { ammo } = run.heroes[0]
+    const events = play(run, 0.3, input, () => { if (run.events.some((e) => e.type === 'spell')) at = run.time })
     assert.equal(cast(events), 1, id)
-    assert.ok(Math.abs(at - when - spellOf(id).at) < 0.03, `${id} leaves the hand at ${at.toFixed(2)}`)
-    assert.equal(run.heroes[0].ammo, tune.ammo - spellOf(id).cost)
+    assert.ok(Math.abs(at - spellOf(id).at) < 0.03 && at < 0.15, `${id} leaves the hand at ${at.toFixed(2)}`)
+    assert.deepEqual([run.heroes[0].fill, run.heroes[0].ammo], [0, ammo])
   }
 })
 
-test('a dash, a cut or a hit breaks an aim off, and the pips stay', () => {
-  for (const [name, stop] of Object.entries({
-    dash: (i: number) => ({ dash: i === 60 }), cut: (i: number) => ({ attack: i === 60 }), hit: (i: number) => { if (i === 60) hurtHero(run, run.heroes[0], { x: 0, z: 1 }, 5, tune); return {} },
-  })) {
-    var run = alone('gyre')
-    const events = play(run, 3, (i) => ({ ...held(1.5)(i), ...stop(i) }))
-    assert.equal(cast(events), 0, `${name}: nothing is cast, though the button was let go later`)
-    assert.equal(run.heroes[0].ammo, tune.ammo)
-    // Another press is another spell.
-    assert.equal(cast(play(run, 1, tap)), 1)
+test('pressed too early it costs nothing, says so once, and breaks nothing off', () => {
+  const run = alone('gyre')
+  run.heroes[0].fill = tune.spellCharge - 1
+  const events = play(run, 0.3, (i) => still({ attack: i === 0, ...(i === 6 && { cast: { at: { x: 0, z: 5 } } }) }))
+  assert.deepEqual([cast(events), events.filter((e) => e.type === 'unready').length, run.heroes[0].fill], [0, 1, tune.spellCharge - 1])
+  assert.equal(run.heroes[0].action.kind, 'swing')
+  // Somebody with no spell has nothing to ask for.
+  run.heroes[0].loadout = { ...run.heroes[0].loadout, spell: null }
+  assert.ok(!play(run, 1, tap).some((e) => e.type === 'unready' || e.type === 'spell'))
+})
+
+test('it comes straight out of a cut, a gathered blow or a shot, and the chain goes on after it', () => {
+  const names = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : ['spell', 'charge', 'uncharge', 'signature'].includes(e.type) ? [e.type] : []))
+  const at = { cast: { at: { x: 0, z: 5 } } }
+  assert.deepEqual(names(play(alone('lash'), 1.4, (i) => still({ attack: i === 0 || i === 40, ...(i === 6 && at) }))), ['swing 0', 'spell', 'swing 1'])
+  assert.deepEqual(names(play(alone('lash'), 1.4, (i) => still({ attack: i === 0, hold: i < 80, ...(i === 60 && at) }))), ['swing 0', 'charge', 'uncharge', 'spell'])
+  assert.equal(cast(play(alone('lash'), 0.5, (i) => still({ shoot: true, ...(i === 20 && at) }))), 1)
+})
+
+test('a dash may follow as soon as it has left the hand, never takes it back, and never swallows a press', () => {
+  for (const id of IDS) {
+    // Pressed one after the other, in either order.
+    for (const [first, then] of [['cast', 'dash'], ['dash', 'cast']] as const) {
+      const run = alone(id)
+      const events = play(run, 0.6, (i) => still({ ...((first === 'cast' ? i === 0 : i === 4) && { cast: { at: { x: 0, z: 5 } } }), dash: then === 'dash' ? i === 4 : i === 0 }))
+      assert.deepEqual(events.flatMap((e) => (e.type === 'spell' || e.type === 'dash' ? [e.type] : [])), first === 'cast' ? ['spell', 'dash'] : ['dash', 'spell'], id)
+    }
   }
 })
 
-test('it comes straight out of a cut, the chain goes on after it, and nothing is cast without the pips', () => {
-  const run = alone('lash')
-  const events = play(run, 1.4, (i) => still({ attack: i === 0 || i === 62, cast: i === 6, shoot: i >= 6 && i < 40 }))
-  const names = events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : e.type === 'spell' ? ['spell'] : []))
-  assert.deepEqual(names, ['swing 0', 'spell', 'swing 1'])
-  const poor = alone('gyre')
-  poor.heroes[0].ammo = 2
-  const said = play(poor, 1, tap)
-  assert.deepEqual([cast(said), said.filter((e) => e.type === 'empty').length, poor.heroes[0].ammo], [0, 1, 2])
+test('a hit before it has left the hand breaks it off, and the charge stays', () => {
+  const run = alone('gyre')
+  const events = play(run, 0.5, (i) => { if (i === 6) hurtHero(run, run.heroes[0], { x: 0, z: 1 }, 5, tune); return tap(i) })
+  assert.deepEqual([cast(events), run.heroes[0].fill], [0, tune.spellCharge])
+  assert.equal(cast(play(run, 1, tap)), 1)
 })
 
-test('a spell in the hand is taken up in the middle of anything, once the hero is free', () => {
+test('blows that land fill the charge, once for each swing, and nothing else does', () => {
+  const fill = (hits: number, input: (i: number) => Input, seconds: number, more: Partial<Loadout> = {}) => {
+    const run = alone('lash')
+    Object.assign(run.heroes[0], { fill: 0, loadout: { ...run.heroes[0].loadout, ...more } })
+    run.foes = Array.from({ length: hits }, (_, i) => foe('brute', i * 0.5 - 0.5, 1.8, { hp: 999, full: 999 }))
+    const events = play(run, seconds, input)
+    return [run.heroes[0].fill, events.filter((e) => e.type === 'hit').length > 0]
+  }
+  const mash = (i: number) => still({ attack: i % 5 === 0 })
+  // Two cuts and a slam of the quick sword are worth 4, and a chain of the heavy one 7.
+  assert.deepEqual(fill(1, mash, 1), [4, true])
+  assert.deepEqual(fill(4, mash, 1), [4, true])
+  assert.deepEqual(fill(1, mash, 1.9, { weapon: 'heavy' }), [7, true])
+  assert.deepEqual(fill(0, mash, 1), [0, false])
+  assert.deepEqual(fill(1, () => still({ shoot: true, aim: { x: 0, z: 1.8 } }), 1), [0, true])
+  assert.deepEqual(fill(1, mash, 1, { spell: null }), [0, true])
+  // A held attack is worth 3, after the cut that began it, whomever it goes through.
+  for (const [signature, weapon] of [['line', 'sword'], ['undertow', 'sword'], ['wings', 'sword'], ['upheaval', 'heavy']] as const)
+    assert.deepEqual(fill(3, (i) => still({ attack: i === 0, hold: i < 200 }), 4, { signature, weapon }), [(weapon === 'heavy' ? 2 : 1) + 3, true], signature)
+})
+
+test('it says once that it is full, and stays there', () => {
   const run = alone('lash')
-  play(run, 0.5, held(9))
-  const equip = { ...run.heroes[0].loadout, off: { kind: 'spell', spell: 'cinder', level: 5 } } as const
-  play(run, 0.2, () => still({ shoot: true, equip }))
-  assert.equal(run.heroes[0].action.kind === 'aim' && run.heroes[0].action.spell, 'lash')
+  run.heroes[0].fill = tune.spellCharge - 1
+  run.foes = [foe('brute', 0, 1.8, { hp: 999, full: 999 })]
+  const events = play(run, 3, (i) => still({ attack: i % 5 === 0 }))
+  assert.deepEqual([events.filter((e) => e.type === 'ready').length, run.heroes[0].fill], [1, tune.spellCharge])
+})
+
+test('no spell of its own ever fills it', () => {
+  for (const id of IDS) for (const level of SPELL_LEVELS) {
+    const run = alone(id, level)
+    run.foes = [0, 1, 2].map((i) => foe('brute', i - 1, 5, { hp: 999, full: 999 }))
+    const events = play(run, 6, tap)
+    assert.ok(events.some((e) => e.type === 'hit'), `${id} ${level}`)
+    assert.equal(run.heroes[0].fill, 0)
+  }
+})
+
+test('a spell is as strong as the weapon that charged it', () => {
+  for (const id of IDS) {
+    const lost = (weapon: number) => {
+      const run = alone(id)
+      run.heroes[0].strength = { ...run.heroes[0].strength, weapon }
+      run.foes = [foe('brute', 0, 5, { hp: 9999, full: 9999 })]
+      play(run, 3, tap)
+      return 9999 - run.foes[0].hp
+    }
+    assert.ok(lost(1) > 5 && Math.abs(lost(3) - 3 * lost(1)) < 1e-6, id)
+  }
+})
+
+test('with no cursor it goes for whoever it does most to, near the way it was sent', () => {
+  for (const id of IDS) {
+    const run = alone(id)
+    const spot = (to: Aimed) => { const { x, z } = whereTo(run, run.heroes[0], run.heroes[0].loadout.spell!, to, tune); return { x, z } }
+    // Nobody there: straight ahead, whichever way that is.
+    assert.ok(dist(spot({ way: { x: 2, z: 0 }, lean: 0.6 }), { x: 5, z: 0 }) < 1e-6)
+    const [small, great, behind] = [foe('husk', -1.5, 3, { hp: 2 }), foe('brute', 4.5, 5.5, { hp: 60, elite: true }), foe('brute', 0, -4, { hp: 500 })]
+    run.foes = [small, great, behind]
+    assert.ok(dist(spot({ way: { x: 0, z: 1 }, lean: 0.6 }), great) < 0.01, `${id}: somebody great before somebody small`)
+    // A cursor is taken at its word.
+    assert.ok(dist(spot({ at: { x: -3, z: 2 } }), { x: -3, z: 2 }) < 1e-6)
+    // A crowd before one of the same kind who stands nearer.
+    run.foes = [foe('husk', -2, 3, { hp: 9 }), ...[0, 1, 2, 3].map((i) => foe('husk', 2 + (i % 2), 6 + (i >> 1), { hp: 9 }))]
+    assert.ok(dist(spot({ way: { x: 0, z: 1 }, lean: 0.6 }), { x: 2.5, z: 6.5 }) < 1.2, `${id}: a crowd before one alone`)
+    // Nobody a choir protects from everything, if there is anybody else.
+    const [warded, choir] = [foe('brute', 0, 4, { hp: 90 }), foe('choir', 0, -6)]
+    choir.holds = [warded.id]
+    run.foes = [warded, choir, small]
+    if (id !== 'lash') assert.ok(dist(spot({ way: { x: 0, z: 1 }, lean: 0.6 }), small) < 2)
+  }
+})
+
+test('Cinderfall is sent to where somebody running at the hero will be, and lands on them', () => {
+  const run = alone('cinder')
+  const husk = foe('husk', 0, 8, { action: { kind: 'move', t: 0 }, vz: -3 })
+  run.foes = [husk]
+  const events = play(run, 1.2, ahead, () => { if (husk.hp === 99) Object.assign(husk, { vx: 0, vz: -3, action: { kind: 'move', t: 0 } }) })
+  assert.equal(struck(events, 'blast').length, 1)
+})
+
+test('a spell is taken up in the middle of anything, once the hero is free', () => {
+  const run = alone('lash')
+  const equip = { ...run.heroes[0].loadout, spell: { id: 'cinder', level: 3 } } as const
+  play(run, 0.1, (i) => still({ attack: i === 0, equip: i ? equip : undefined }))
+  assert.equal(run.heroes[0].loadout.spell?.id, 'lash')
   play(run, 1, () => still({ equip }))
-  assert.deepEqual(run.heroes[0].loadout.off, equip.off)
+  assert.deepEqual(run.heroes[0].loadout.spell, equip.spell)
 })
 
 test('a press in the same step as the hand takes up a spell still casts it', () => {
   const run = alone('gyre')
   const equip = run.heroes[0].loadout
-  run.heroes[0].loadout = { ...equip, off: { kind: 'gun', gun: 'pistol' } }
+  run.heroes[0].loadout = { ...equip, spell: null }
   assert.equal(cast(play(run, 1, (i) => ({ ...tap(i), equip }))), 1)
 })
 
 test('Arc Lash goes from one to the next, comes back, and stuns the one it was aimed at', () => {
-  const line = () => [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', 0, 4 + i * 2.5, { action: { kind: 'move', t: 0 } }))
   const seen = SPELL_LEVELS.map((level) => {
     const run = alone('lash', level)
-    run.foes = line()
+    run.foes = [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', 0, 4 + i * 2.5, { hp: 999, action: { kind: 'move', t: 0 } }))
     const [first] = run.foes
-    const hits = struck(play(run, 1.5, held(STEP, { aim: { x: 0, z: 4 } })), 'zap')
+    const hits = struck(play(run, 1.5, press({ at: { x: 0, z: 4 } })), 'zap')
     return { hits: hits.length, reached: new Set(hits).size, stunned: first.action.kind === 'daze' }
   })
-  assert.deepEqual(seen.map((s) => s.reached), [4, 6, 6, 6, 7])
-  assert.deepEqual(seen.map((s) => s.hits), [4, 6, 11, 11, 12])
-  assert.deepEqual(seen.map((s) => s.stunned), [false, false, false, true, true])
+  assert.deepEqual(seen.map((s) => s.reached), [6, 6, 7])
+  assert.deepEqual(seen.slice(0, 2).map((s) => s.hits), [6, 11])
+  assert.ok(seen[2].hits > 11)
+  assert.deepEqual(seen.map((s) => s.stunned), [false, true, true])
+})
+
+test('Arc Lash strikes somebody all alone three times, and goes back and forth between two', () => {
+  const hits = (level: SpellLevel, n: number) => {
+    const run = alone('lash', level)
+    run.foes = Array.from({ length: n }, (_, i) => foe('brute', i * 2, 5, { hp: 999, full: 999 }))
+    const all = struck(play(run, 2, ahead), 'zap')
+    return run.foes.map((f) => all.filter((id) => id === f.id).length)
+  }
+  for (const level of SPELL_LEVELS) assert.deepEqual(hits(level, 1), [AGAIN])
+  assert.deepEqual(hits(1, 2), [3, 3])
+  assert.deepEqual(hits(1, 3), [2, 2, 2])
 })
 
 test('Arc Lash says which of its jumps go back, which are its other end, and whom it stuns', () => {
-  const run = alone('lash', 5)
-  run.foes = [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', i % 2, 4 + i * 2, { action: { kind: 'move', t: 0 } }))
-  const events = play(run, 1.6, held(STEP, { aim: { x: 0, z: 4 } }))
+  const run = alone('lash', 3)
+  run.foes = [0, 1, 2, 3, 4, 5, 6].map((i) => foe('husk', i % 2, 4 + i * 2, { hp: 999, action: { kind: 'move', t: 0 } }))
+  const events = play(run, 1.6, press({ at: { x: 0, z: 4 } }))
   const zaps = events.flatMap((e) => (e.type === 'zap' ? [e] : []))
   const [out, back] = [zaps.filter((e) => e.back === undefined), zaps.filter((e) => e.back !== undefined)]
-  assert.deepEqual(out.map(({ n }) => n), [0, 1, 2, 3, 4, 5, 6])
+  assert.deepEqual(out.map(({ n }) => n), out.map((_, i) => i))
+  assert.ok(out.length >= 7 && out.length <= SPELLS.lash.levels[2].jumps)
   assert.ok(out.some((e) => e.fork) && !out[0].fork)
   for (const fork of [undefined, true] as const) {
     const places = back.filter((e) => e.fork === fork).map((e) => e.back!)
@@ -120,12 +230,12 @@ test('Arc Lash says which of its jumps go back, which are its other end, and who
 
 test('Arc Lash reaches a choir through whoever it protects, and does them no harm', () => {
   const run = alone('lash')
-  const [brute, choir] = [foe('brute', 0, 4), foe('choir', 0, 7, { hp: FOES.choir.hp, action: { kind: 'move', t: 0 } })]
+  const [brute, choir] = [foe('brute', 0, 4), foe('choir', 0, 7, { hp: 99, action: { kind: 'move', t: 0 } })]
   choir.holds = [brute.id]
   run.foes = [brute, choir]
-  play(run, 1, held(STEP, { aim: { x: 0, z: 4 } }))
+  play(run, 1, press({ at: { x: 0, z: 4 } }))
   assert.equal(brute.hp, 99)
-  assert.ok(choir.hp < FOES.choir.hp)
+  assert.ok(choir.hp < 99)
 })
 
 test('Gyre brings everyone together, the heavy ones and bombs too, but neither a boss nor the protected', () => {
@@ -135,15 +245,17 @@ test('Gyre brings everyone together, the heavy ones and bombs too, but neither a
   choir.holds = [warded.id]
   run.foes = [...spread, warded, choir, boss]
   const at = { ...boss, x: boss.x }
-  play(run, 2.3, tap)
+  play(run, SPELLS.gyre.at + SPELLS.gyre.levels[0].lasts - 0.05, tap)
   for (const f of spread) assert.ok(dist(f, { x: 0, z: 5 }) < 1.7, `${f.kind} is ${dist(f, { x: 0, z: 5 }).toFixed(1)} m off`)
   assert.ok(dist(boss, at) < 0.6)
   assert.ok(dist(warded, { x: 2, z: 3.5 }) < 0.9)
+  // And shuts on them, from the first level on.
+  assert.ok(play(run, 0.2).some((e) => e.type === 'blast'))
   assert.equal(run.strikes.length, 0)
 })
 
 test('a higher Gyre holds whoever reaches its middle, swallows what they throw, and shuts on them', () => {
-  const run = alone('gyre', 5)
+  const run = alone('gyre', 3)
   const husk = foe('husk', 1.5, 5, { action: { kind: 'move', t: 0 } })
   run.foes = [husk]
   const events = play(run, 2.8, tap, () => { if (run.strikes[0]?.t > 2) assert.ok(husk.held > 0) })
@@ -155,7 +267,7 @@ test('a higher Gyre holds whoever reaches its middle, swallows what they throw, 
   assert.deepEqual([end.filter((e) => e.type === 'blast').length, husk.hp < 99, run.strikes.length], [1, true, 0])
 })
 
-test('Cinderfall falls after a beat, where the mark said, stops attacks, breaks guards and lights bombs', () => {
+test('Cinderfall falls after a beat, where it was sent, stops attacks, breaks guards and lights bombs', () => {
   const run = alone('cinder')
   const winds = foe('brute', 0.8, 5, { action: { kind: 'windup', t: 0.7 }, facing: Math.PI })
   const guard = foe('bulwark', 0, 6, { action: { kind: 'move', t: 0 }, facing: Math.PI })
@@ -171,10 +283,10 @@ test('Cinderfall falls after a beat, where the mark said, stops attacks, breaks 
 })
 
 test('the higher levels of Cinderfall march, burn without anybody flinching, and end in a great one', () => {
-  const falls = fallsOf({ x: 0, z: 5, facing: 0 }, 5, OPEN)
+  const falls = fallsOf({ x: 0, z: 5, facing: 0 }, 3, OPEN)
   assert.equal(falls.length, 3)
   assert.ok(falls[2].great && falls[2].wide > falls[1].wide * 1.5 && falls[2].z > falls[1].z && falls[1].z > falls[0].z)
-  const run = alone('cinder', 4)
+  const run = alone('cinder', 3)
   play(run, 1.6, tap)
   const late = foe('brute', 0, 5, { action: { kind: 'windup', t: 0 }, facing: Math.PI, hp: 9, full: 9 })
   run.foes = [late]
@@ -186,18 +298,21 @@ test('the higher levels of Cinderfall march, burn without anybody flinching, and
   assert.equal(run.strikes.length, 0)
 })
 
-test('what is drawn on the floor is where it goes: within reach, and on this side of a wall', () => {
-  const run = alone('gyre')
-  const h = run.heroes[0]
-  assert.ok(dist(h, spotFor(h, 'gyre', { x: 0, z: 50 }, run.area)) <= SPELLS.gyre.range + 1e-6)
-  run.foes = [foe('husk', 0, 4)]
-  assert.equal(nextJump(run, { x: 0, z: 5, hand: h, path: [] }, SPELLS.lash.levels[0])?.foe, run.foes[0])
+test('it goes no further than it reaches, and stays on this side of a wall', () => {
+  const h = alone('gyre').heroes[0]
+  assert.ok(dist(h, spotFor(h, 'gyre', { x: 0, z: 50 }, OPEN)) <= SPELLS.gyre.range + 1e-6)
 })
 
-test('every level is told in its own words, and the third and fifth change what it can do', () => {
-  for (const id of IDS) {
-    const { levels } = spellOf(id)
-    assert.equal(new Set(levels.map((l) => l.adds)).size, SPELL_LEVELS.length)
-  }
-  assert.ok(!gyreAt(2).shuts && gyreAt(3).shuts && !gyreAt(4).holds && gyreAt(5).holds)
+test('every level is told in its own words', () => {
+  for (const id of IDS) assert.equal(new Set(spellOf(id).levels.map((l) => l.adds)).size, SPELL_LEVELS.length)
+})
+
+test('the charge goes along from area to area, and is not kept when the page closes', () => {
+  const dive = begin('rooms', 3, tune)
+  const run = enter(dive, tune)
+  run.heroes[0].fill = 17
+  const next = onward(dive, Object.assign(run, { left: run.area.exits[0] }))!
+  assert.equal(enter(next, tune).heroes[0].fill, 17)
+  assert.ok(!('fill' in mark(next, enter(next, tune), tune)))
+  assert.equal(begin('rooms', 3, tune).fill, undefined)
 })

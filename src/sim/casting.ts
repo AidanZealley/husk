@@ -1,16 +1,17 @@
 import type { Area } from './area.ts'
-import { canHit, isBoss, isLit, isWarded, nearestOf, specOf, type Struck } from './foes.ts'
+import { canHit, isBoss, isLit, isWarded, nearestOf, partsOf, specOf, type Struck } from './foes.ts'
 import { daze, hold, hurtFoe } from './harm.ts'
+import { asleep } from './horde.ts'
 import { dist, type Vec } from './math.ts'
-import { emit, type Foe, type Hero, type HeroAction, type Jump, type Run, STEP, type Strike } from './run.ts'
+import { type Aimed, emit, type Foe, type Hero, type HeroAction, type Jump, type Run, STEP, type Strike } from './run.ts'
 import { ahead, around } from './signatures.ts'
 import { contain, inTheWay, sees, toward } from './space.ts'
-import { cinderAt, type Gyre, gyreAt, type Lash, lashAt, spellOf, type SpellId, type SpellLevel } from './spells.ts'
+import { cinderAt, type Gyre, gyreAt, type Lash, lashAt, type Spell, spellOf, type SpellId, type SpellLevel } from './spells.ts'
 import type { Tune } from './tune.ts'
 
 /**
- * Spells, from where they are aimed until the last of them is gone. `casting` is what puts one in `run.strikes`, and `moveSpell` what
- * becomes of it there. The state model is in `docs/spells.md` and the numbers are in `spells.ts`.
+ * Spells, from the press until the last of them is gone. `whereTo` says where one goes, `casting` puts it in `run.strikes`, and `moveSpell` is
+ * what becomes of it there. The state model is in `docs/skills.md` and the numbers are in `spells.ts`.
  */
 
 type Lashing = Extract<Strike, { kind: 'lash' }>
@@ -26,6 +27,73 @@ export function spotFor(h: Vec & { facing: number }, spell: SpellId, aim: Vec, a
   return at
 }
 
+/** How far ahead a spell goes when there is nobody to go for. */
+const NOBODY = 5
+/** How near a hero somebody running at them stops, and how much of the way there they come while something falls. */
+const [STOPS_AT, COMES] = [1.6, 0.8]
+
+/** Whom a spell would strike from a spot, and where, as many times as it would. Of a whirl it is whoever its clap catches. */
+function struckFrom(run: Run, h: Hero, { id, level }: Spell, at: Vec): { foe: Foe; on: Struck; damage: number }[] {
+  const { damage } = spellOf(id).levels[level - 1]
+  if (id === 'lash') return pathFrom(run, { ...at, hand: h }, lashAt(level)).map(({ foe, on }) => ({ foe, on, damage }))
+  if (id === 'gyre') {
+    const { wide, shuts } = gyreAt(level)
+    // Whoever can be dragged is there by the time it shuts.
+    return around(run, at, wide * 0.85).filter(({ f }) => !isBoss(f) || nearestOf(f, at).d < shuts).map(({ f, on }) => ({ foe: f, on, damage }))
+  }
+  const { great } = cinderAt(level)
+  return fallsOf({ ...at, facing: Math.atan2(at.x - h.x, at.z - h.z) }, level, run.area).flatMap((c) => around(run, c, c.wide).map(({ f, on }) => ({ foe: f, on, damage: damage * (c.great ? great : 1) })))
+}
+
+/**
+ * The spot where a spell does most harm, of those near one way, and whom it goes for. Harm counts only as far as there is health to take, so one
+ * great enemy is worth more than two small ones, and a crowd more than either. Null when nobody there can be harmed.
+ */
+export function best(run: Run, h: Hero, spell: Spell, way: Vec, lean: number, tune: Tune): { at: Vec; foe: Foe; harm: number; struck: number } | null {
+  const { range } = spellOf(spell.id)
+  const power = tune.damage * h.strength.weapon
+  const l = Math.hypot(way.x, way.z) || 1
+  const all = run.foes.filter((f) => canHit(f) && !specOf(f).blast).flatMap((foe) => (isBoss(foe) ? partsOf(foe).filter((p) => p.worth) : [foe]).flatMap(({ x, z }) => {
+    const d = dist(h, { x, z })
+    const cos = d < 0.5 ? 1 : ((x - h.x) * way.x + (z - h.z) * way.z) / (d * l)
+    return d < range && cos >= lean && sees(run.area, h, { x, z }) ? [{ foe, x, z, d, straight: (cos - lean) / (1 - lean) }] : []
+  }))
+  // Nobody who still sleeps, while anybody is awake.
+  const up = all.filter(({ foe }) => !asleep(run, foe))
+  let most: { at: Vec; foe: Foe; harm: number; struck: number; score: number } | null = null
+  for (const { foe, x, z, d, straight } of up.length ? up : all) {
+    const left = new Map<Foe, number>()
+    let harm = 0
+    for (const s of struckFrom(run, h, spell, { x, z })) {
+      if (isWarded(run, s.foe) || specOf(s.foe).blast) continue
+      const hp = left.get(s.foe) ?? s.foe.hp
+      const takes = Math.min(hp, s.damage * power * s.on.worth)
+      left.set(s.foe, hp - takes)
+      harm += takes
+    }
+    // What lies straight that way comes before what is only near it, and near before far.
+    const score = harm * (0.35 + 0.65 * straight) * (1 - 0.03 * d)
+    if (score > (most?.score ?? 0)) most = { at: { x, z }, foe, harm, struck: left.size, score }
+  }
+  return most
+}
+
+/** Where someone will be by the time something has fallen on them, which is no nearer the hero than they would stop. */
+function met(h: Hero, { x, z, vx, vz, action }: Foe, seconds: number): Vec {
+  const far = action.kind === 'move' ? Math.min(seconds * COMES, Math.max(0, dist(h, { x, z }) - STOPS_AT) / (Math.hypot(vx, vz) || 1)) : 0
+  return { x: x + vx * far, z: z + vz * far }
+}
+
+/** Where a spell goes for what was asked: to the very spot, or to whoever it is best for that way, or straight that way if there is nobody. */
+export function whereTo(run: Run, h: Hero, spell: Spell, to: Aimed, tune: Tune): Vec {
+  if ('at' in to) return spotFor(h, spell.id, to.at, run.area)
+  const found = best(run, h, spell, to.way, to.lean, tune)
+  const l = Math.hypot(to.way.x, to.way.z) || 1
+  const at = !found ? { x: h.x + (to.way.x / l) * NOBODY, z: h.z + (to.way.z / l) * NOBODY }
+    : spell.id === 'cinder' && !isBoss(found.foe) ? met(h, found.foe, spellOf(spell.id).at + BEAT) : found.at
+  return spotFor(h, spell.id, at, run.area)
+}
+
 /** One step of a cast. It is paid for as it leaves the hand, so whatever breaks it off before then costs nothing. */
 export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast' }>) {
   const spec = spellOf(a.spell)
@@ -34,7 +102,7 @@ export function casting(run: Run, h: Hero, a: Extract<HeroAction, { kind: 'cast'
   const way = toward(h, a.at)
   if (way) h.facing = Math.atan2(way.x, way.z)
   if (before < spec.at && a.t >= spec.at) {
-    h.ammo -= spec.cost
+    h.fill = 0
     const by = run.heroes.indexOf(h)
     const { level, at } = a
     const more = {
@@ -57,8 +125,9 @@ export function moveSpell(run: Run, s: Lashing | At<'gyre'> | Falling, tune: Tun
 
 /** Whether this is the step on which something so old is `t` seconds old. */
 const comes = (s: { t: number }, t: number) => s.t - STEP < t && s.t >= t
+/** The one place a spell hurts anyone. It is as strong as the weapon that charged it. */
 const hurt = (run: Run, by: number, f: Foe, dir: Vec, blow: 'zap' | 'blast' | 'burn', damage: number, push: number, stop: number, tune: Tune, on: Struck) =>
-  hurtFoe(run, f, dir, damage * tune.damage, push, stop * tune.hitstop, blow, tune, 1, by, on)
+  hurtFoe(run, f, dir, damage * tune.damage, push, stop * tune.hitstop, blow, tune, run.heroes[by].strength.weapon, by, on)
 
 // ------------------------------------------------------------------ Arc Lash
 
@@ -66,13 +135,30 @@ const hurt = (run: Run, by: number, f: Foe, dir: Vec, blow: 'zap' | 'blast' | 'b
 export const JUMP = 0.07
 /** How far from the spot that was marked it finds its first. */
 export const CATCH = 2.6
+/** How many times it strikes the same one, with nobody else to go to. */
+export const AGAIN = 3
 
-/** Whom it goes to next, where on them it lands, and from whom. Null when nobody is near enough. The mark on the floor asks this over and over to show the whole way. */
+/** The whole way it would go, if everyone stood still. */
+function pathFrom(run: Run, { x, z, hand }: Vec & { hand: Vec }, spec: Lash) {
+  const path: Jump[] = []
+  const all: { foe: Foe; on: Struck }[] = []
+  for (let next = nextJump(run, { x, z, hand, path }, spec); next; next = nextJump(run, { x, z, hand, path }, spec)) {
+    path.push({ id: next.foe.id, x: next.on.x, z: next.on.z, from: next.from })
+    all.push(next)
+  }
+  return all
+}
+
+/**
+ * Whom it goes to next, where on them it lands, and from whom. Null when nobody is near enough, or it has struck as often as it can. With nobody new
+ * in reach it goes back and forth between those it has met, and into somebody who is all alone it comes from the hand again.
+ */
 export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path: readonly Jump[] }, { jumps, leap, ends }: Lash): { foe: Foe; on: Struck; from: number } | null {
   if (path.length >= jumps) return null
   // Through those a choir protects too, because that is the way to the choir. What bursts is left alone, since it takes no harm from it.
-  const left = run.foes.filter((f) => canHit(f) && !specOf(f).blast && !path.some((j) => j.id === f.id))
-  const near = (at: Vec, far: number, eye: Vec) => left.reduce<{ foe: Foe; on: Struck; d: number } | null>((best, foe) => {
+  const all = run.foes.filter((f) => canHit(f) && !specOf(f).blast)
+  const times = (f: Foe) => path.reduce((n, j) => n + (j.id === f.id ? 1 : 0), 0)
+  const near = (at: Vec, far: number, eye: Vec, of = all.filter((f) => !times(f))) => of.reduce<{ foe: Foe; on: Struck; d: number } | null>((best, foe) => {
     const { d, on } = nearestOf(foe, at)
     return d < (best?.d ?? far) && sees(run.area, eye, on) ? { foe, on, d } : best
   }, null)
@@ -85,7 +171,17 @@ export function nextJump(run: Run, { x, z, hand, path }: Vec & { hand: Vec; path
     const next = near(path[from], best?.d ?? leap, path[from])
     if (next) best = { ...next, from }
   }
-  return best
+  if (best || !path.length) return best
+  const from = path.length - 1
+  const last = path[from]
+  const met = all.filter((f) => times(f) && times(f) < AGAIN)
+  const others = met.filter((f) => f.id !== last.id)
+  const least = Math.min(...others.map(times))
+  const back = near(last, leap, last, others.filter((f) => times(f) === least))
+  if (back) return { ...back, from }
+  // The way back ends here, because this one came from nobody.
+  const lone = near(last, leap, hand, met.filter((f) => f.id === last.id))
+  return lone && { ...lone, from: -1 }
 }
 
 function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
@@ -126,7 +222,7 @@ function lash(run: Run, s: Lashing, spec: Lash, tune: Tune) {
     return true
   }
   // Back where it began, that is the one it was aimed at.
-  if (spec.stuns) for (const f of s.path.flatMap(({ id }) => run.foes.filter((o) => o.id === id)).slice(0, spec.ends)) {
+  if (spec.stuns) for (const f of run.foes.filter((o) => s.path.slice(0, spec.ends).some(({ id }) => id === o.id))) {
     daze(run, f, spec.stuns)
     if (f.action.kind === 'daze') emit(run, { type: 'stun', hero: s.by, x: f.x, z: f.z })
   }
@@ -184,7 +280,7 @@ function whirl(run: Run, s: At<'gyre'>, spec: Gyre, tune: Tune) {
 /** Seconds until the first comes down, and between one and the next. */
 export const [BEAT, MARCH] = [0.8, 0.27]
 /** Seconds between one hurt from a burning floor and the next, and how much each is. */
-const [SINGES, SINGE] = [0.4, 0.4]
+const [SINGES, SINGE] = [0.4, 1.6]
 
 /** Where and when each comes down, counted from the cast. None goes on past a wall. */
 export function fallsOf({ x, z, facing }: Vec & { facing: number }, level: SpellLevel, area: Area) {

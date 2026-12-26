@@ -11,7 +11,9 @@ import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { SPELL_LEVELS, type SpellId, type SpellLevel, SPELLS } from '../sim/spells'
-import { costOf } from '../sim/weapons'
+import { isFull } from '../sim/fill'
+import { GUNS } from '../sim/weapons'
+import { HUES } from '../render/spells/looks'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
 import type { Find, Thing } from '../profile/profile'
@@ -53,8 +55,8 @@ export class UI {
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
     this.choice<Settings['signature']>('#signature', [['own', "The weapon's own"], ...(Object.keys(SIGNATURES) as SignatureId[]).map((id) => [id, SIGNATURES[id].name] as const)], () => settings.signature, (v) => { settings.signature = v })
-    this.choice<Settings['off']>('#off', [['own', 'Your own gun'], ...(Object.keys(SPELLS) as SpellId[]).map((id) => [id, SPELLS[id].name] as const)], () => settings.off, (v) => { settings.off = v })
-    this.choice<SpellLevel>('#level', SPELL_LEVELS.map((n) => [n, String(n)]), () => settings.level, (v) => { settings.level = v })
+    this.choice<Settings['spell']>('#spells', [['none', 'None'], ...(Object.keys(SPELLS) as SpellId[]).map((id) => [id, SPELLS[id].name] as const)], () => settings.spell, (v) => { settings.spell = v })
+    this.choice<SpellLevel>('#level', SPELL_LEVELS.map((n) => [n, String(n)]), () => settings.spellLevel, (v) => { settings.spellLevel = v })
     this.painters.push(() => this.spell())
     this.spell()
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
@@ -91,11 +93,11 @@ export class UI {
 
   /** What the spell being tried does, and what each level up to the one it is at has added. */
   private spell() {
-    const { off, level } = this.settings
-    $('#level').closest<HTMLElement>('.row')!.hidden = off === 'own'
-    if (off === 'own') return $('#spell').replaceChildren('A spell takes the place of your gun, and the same pips. Hold the right button to see where it will go, and let go to cast it.')
-    const { does, cost, levels } = SPELLS[off]
-    $('#spell').replaceChildren(`${does} ${cost} pips.`, el('ol', {}, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < level ? 'has' : '' }))))
+    const { spell, spellLevel } = this.settings
+    $('#level').closest<HTMLElement>('.row')!.hidden = spell === 'none'
+    if (spell === 'none') return $('#spell').replaceChildren('Landing blows with your sword charges a spell. Once it is full, one press casts it and takes all of it. You keep your gun.')
+    const { does, levels } = SPELLS[spell]
+    $('#spell').replaceChildren(does, el('ol', {}, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < spellLevel ? 'has' : '' }))))
   }
 
   private paint() {
@@ -275,7 +277,7 @@ export class UI {
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
     const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${costOf(hero.loadout.off)}|${tune.ammo}|${place}|${left}`
+    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.fill}|${JSON.stringify(hero.loadout.spell)}|${tune.spellCharge}|${place}|${left}`
     if (now === this.shown) return
     this.shown = now
     const full = `${(saved ?? hp) * 100}%`
@@ -284,10 +286,19 @@ export class UI {
     $('#hp em').textContent = mine
     $('#hp').setAttribute('aria-valuenow', String(Math.ceil(hero.hp)))
     document.body.classList.toggle('low', hp > 0 && hp < 0.3)
-    const cost = costOf(hero.loadout.off)
-    // Only what the other hand can spend is lit, so an empty mortar looks empty.
+    const { cost } = GUNS[hero.loadout.gun]
+    // Only what the gun can spend is lit, so an empty mortar looks empty.
     const shots = Math.floor(hero.ammo / cost) * cost
     $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
+    const { spell } = hero.loadout
+    const charge = $('#charge')
+    charge.hidden = !spell
+    if (spell) {
+      charge.style.setProperty('--full', `${Math.min(1, hero.fill / tune.spellCharge) * 100}%`)
+      charge.style.setProperty('--hue', HUES[spell.id])
+      charge.classList.toggle('ready', isFull(hero, tune))
+      charge.setAttribute('aria-label', `${SPELLS[spell.id].name}, ${isFull(hero, tune) ? 'ready' : 'charging'}`)
+    }
     $('#lives').hidden = !friend
     if (friend) {
       const most = Math.max(run.lives, Math.round(tune.lives))

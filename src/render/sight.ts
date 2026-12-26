@@ -90,11 +90,11 @@ export class Sight {
 
   /** For whoever is aiming a gun, which is only ever the player. It starts at `barrel` once the gun is up, and where that would be until then. */
   draw({ area }: Run, hero: Hero, aim: Vec | null, barrel: THREE.Vector3, drawn: number) {
-    const { off } = hero.loadout
-    this.group.visible = !!aim && off.kind === 'gun'
-    if (!aim || off.kind !== 'gun') return
+    const gun = GUNS[hero.loadout.gun]
+    this.group.visible = !!aim
+    if (!aim) return
     const facing = Math.atan2(aim.x - hero.x, aim.z - hero.z)
-    const lob = !!GUNS[off.gun].blast
+    const lob = !!gun.blast
     this.lance.visible = !lob
     this.arc.visible = this.zone.visible = lob
     const [s, c] = [Math.sin(facing), Math.cos(facing)]

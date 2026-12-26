@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
-import { type SpellId, spellOf } from '../sim/spells'
+import { spellOf } from '../sim/spells'
 import { GATHER as HOLDING, GUNS, powerAt, SIGNATURES, WEAPONS } from '../sim/weapons'
 import { type Arms, barrelOf, FIRST_ARMS, glowsOf, type Hand, wield } from './arms'
 import { Cape, tailor } from './cape'
@@ -47,7 +47,7 @@ const weight = (u: number) => Math.tanh(1.7 * Math.sin(u * Math.PI * 2)) / Math.
 const LAG: Partial<Record<Channel, number>> = { roll: .05, lean: .05, twist: .08, look: .12, nod: .12 }
 const lagOf = (c: Channel) => (isArms(c) ? .13 : LAG[c] ?? 0)
 /** What is done with the other hand, while the legs walk and the sword waits. */
-const USES_OTHER = new Set<Hero['action']['kind']>(['shoot', 'aim', 'cast'])
+const USES_OTHER = new Set<Hero['action']['kind']>(['shoot', 'cast'])
 /** A blow being drawn, whether it is one of a chain or a signature: `t` is the share of its `time` that has gone by. */
 type Blow = { move: Act; active: readonly [number, number]; t: number; time: number; trails: (Trail & { reach: number })[]; legs: Legs }
 /** How long the line of light takes to run up them. */
@@ -114,6 +114,9 @@ export class HeroView {
   private shine: Shine
   /** The end of the gun's barrel, in the gun's own space. */
   private mouth = v()
+  /** Where the other hand is, in the hero's own space, and how far the gun has gone to the hip to leave it empty for a spell. */
+  private free = v()
+  private stowed = 0
   /** What the hero's temper gives them. */
   private finery = TEMPER[1]
   private show: { t: number; burst: () => void } | null = null
@@ -249,8 +252,8 @@ export class HeroView {
   }
 
   /** Dresses the hero. Only shapes and colours change, so it never compiles a shader. */
-  wear(look: Look, arms: Arms, build = BUILD.base, spell: SpellId | null = null) {
-    const key = JSON.stringify([look, arms, build, spell, exalted.way])
+  wear(look: Look, arms: Arms, build = BUILD.base) {
+    const key = JSON.stringify([look, arms, build, exalted.way])
     if (key === this.worn) return
     this.worn = key
     for (const g of this.movers) {
@@ -280,8 +283,8 @@ export class HeroView {
     }
     const joints = { ...this.joints, skirt: this.skirt, move }
     const colors = dress(joints, look)
-    wield(joints, arms, spell)
-    place(size.f, 'gun', this.mouth.copy(barrelOf(arms, spell)))
+    wield(joints, arms)
+    place(size.f, 'gun', this.mouth.copy(barrelOf(arms)))
     this.body = colors.body
     this.root.scale.setScalar(SCALE * this.body.size * size.scale)
     const cloak = { ...colors.cloak, width: colors.cloak.width * size.f.wide, length: colors.cloak.length * mix(size.f.leg, size.f.torso, .4) * size.scale }
@@ -313,7 +316,11 @@ export class HeroView {
     const under = (o: THREE.Object3D | null): boolean => !!o && (from.has(o) || under(o.parent))
     return this.bones.map((b) => (cloth.has(b) ? place === 'cloak' : under(b)))
   }
-  /** The end of the gun's barrel in the world, or of what a spell is cast with, as last posed. */
+  /** The palm of the other hand in the world, as last posed, which is what a spell leaves. */
+  palm(to: THREE.Vector3) {
+    return to.copy(this.free).applyMatrix4(this.root.matrix)
+  }
+  /** The end of the gun's barrel in the world, as last posed. */
   barrel(to: THREE.Vector3) {
     this.joints.gun.updateMatrix()
     return to.copy(this.mouth).applyMatrix4(this.joints.gun.matrix).applyMatrix4(this.root.matrix)
@@ -464,12 +471,6 @@ export class HeroView {
       // Snaps to the full kick, then settles.
       const k = fired ? 1 - span(act.t, fires, fires + fade) : 0
       for (const c in kick) want[c as Channel] += kick[c as Channel]! * k
-    } else if (act.kind === 'aim') {
-      ;[ease, gunArm] = [20, 24]
-      Object.assign(want, CASTS[act.spell].aim)
-      // It strains in the hand, as if it wanted to go.
-      want.offY += Math.sin(t * 37) * .008
-      want.offX += Math.sin(t * 29) * .008
     } else if (act.kind === 'cast') {
       const { move, active } = CASTS[act.spell]
       const at = Math.min(1, act.t / spellOf(act.spell).time)
@@ -477,6 +478,7 @@ export class HeroView {
       strike(move, active, at, want)
     }
     if (act.kind !== 'dash' && act.kind !== 'signature') this.ghostWait = 0
+    this.stowed = mix(this.stowed, act.kind === 'cast' ? 1 : 0, 1 - Math.exp(-dt * (act.kind === 'cast' ? 60 : 14)))
 
     const p = this.pose_
     // A turn only matters to the nearest whole one, so a spin never has to be undone.
@@ -653,9 +655,11 @@ export class HeroView {
     free.lerp(grip, both)
     const left = reach(L.upperL, L.foreL, v(0.224 * broad * f.wide, 0.46 * f.torso, 0).applyMatrix4(chest.matrix), free, m.upper, m.fore, v(.23, -.56, -.94))
     this.slip = both > 0.99 ? left.distanceTo(free) : 0
-    // The gun is in the left hand, or at the hip while that hand is on the weapon.
-    gun.position.copy(left).lerp(place(f, 'hips', P.copy(HOLSTER.at)).applyMatrix4(L.hips.matrix), both)
-    carried(L.foreL.quaternion, chest, gun.quaternion).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), both).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw)
+    this.free.copy(left)
+    // The gun is in the left hand, or at the hip while that hand is on the weapon or casts.
+    const away = Math.max(both, this.stowed)
+    gun.position.copy(left).lerp(place(f, 'hips', P.copy(HOLSTER.at)).applyMatrix4(L.hips.matrix), away)
+    carried(L.foreL.quaternion, chest, gun.quaternion).slerp(Q.setFromAxisAngle(ACROSS, -p.pitch), p.draw).slerp(Q.copy(L.hips.quaternion).multiply(HOLSTER.turn), away)
   }
 
   /** The trail is evaluated from the swing itself instead of sampled per frame, so it stays smooth at any frame rate. */

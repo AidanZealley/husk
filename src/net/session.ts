@@ -45,7 +45,7 @@ type Branch = { world: World; run: Run; tick: number; still: boolean }
 /** One being brought up to date. `jump` is how far from the guess it should end, if not level with it, and `events` all that happened since the last truth. */
 type Fresh = Branch & { jump: number | null; events: [number, RunEvent][] }
 
-const held = (i: Input): Input => ({ ...i, attack: false, cast: false, dash: false, rise: false })
+const held = (i: Input): Input => ({ ...i, attack: false, cast: undefined, dash: false, rise: false })
 
 export class Session {
   /** What the page draws and asks about. One object for each run, whoever leads it. */
@@ -191,7 +191,7 @@ export class Session {
       this.tick++
       this.last = ([0, 1] as const).map((seat) => {
         if (manned[seat]) this.bots[seat] = null
-        else this.bots[seat] ??= makePartner(this.made + this.tick + seat, () => tune.partnerSkill, seat, seat ? 0 : 1)
+        else this.bots[seat] ??= makePartner(this.made + this.tick + seat, () => tune.partnerSkill, seat, seat ? 0 : 1, tune)
         const input = this.bots[seat]?.(run) ?? (seat === this.seat ? me.read(run) : this.next())
         // Bots aim with a whole enemy.
         return { ...input, aim: { x: input.aim.x, z: input.aim.z }, ...gear[seat] }

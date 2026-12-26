@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { gun as gunIn, GUNS, type GunId, STARTER, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
+import { GUNS, type GunId, STARTER, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
 import { middleWave } from './bots.ts'
 
 /** Middle wave a careful bot reaches in four minutes when nothing can hurt it, so only how fast the class clears counts. How well each keeps a bot alive is for `pnpm balance`. */
 const pace = (weapon: WeaponId, gun: GunId) =>
-  middleWave(9, { skill: 0.9, id: 'crypt', minutes: 4, loadout: { ...STARTER, weapon, off: gunIn(gun) }, moved: { enemyDamage: 0 } })
+  middleWave(9, { skill: 0.9, id: 'crypt', minutes: 4, loadout: { ...STARTER, weapon, gun }, moved: { enemyDamage: 0 } })
 
 test('every class clears at a similar pace', async (t) => {
   const pistol = 'pistol'

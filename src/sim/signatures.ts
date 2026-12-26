@@ -1,10 +1,11 @@
+import { earn } from './fill.ts'
 import { canHit, isBoss, specOf, type Struck, struckAt } from './foes.ts'
 import { hold, hurtFoe } from './harm.ts'
 import { dist, turn, type Vec } from './math.ts'
 import { emit, type Foe, type Hero, type HeroAction, type Part, type Run, type SignatureStrike, STEP, type Strike } from './run.ts'
 import { glide, sees, stops, toward } from './space.ts'
 import type { Tune } from './tune.ts'
-import { between, type Drag, type Front, powerAt, type Signature, signatureOf, type Through } from './weapons.ts'
+import { between, type Drag, type Front, powerAt, type Signature, SIGNATURE_FILLS, signatureOf, type Through } from './weapons.ts'
 
 /**
  * What a held blow does when it is let go. `signature` moves the hero through one, and adds to `run.strikes` what goes on without
@@ -85,7 +86,10 @@ function drag(run: Run, h: Hero, a: Doing, spec: Drag, comes: (t: number) => boo
     parry(run, (p) => dist(p, h) < wide)
     const there = around(run, h, wide)
     for (const { f, on } of there) land(run, h, f, toward(h, on) ?? { x: 0, z: 1 }, blowOf(spec, a.power, tune), tune, true, on)
-    if (there.length) hold(h, tune.hitstop * 1.6)
+    if (there.length) {
+      earn(run, h, SIGNATURE_FILLS, tune)
+      hold(h, tune.hitstop * 1.6)
+    }
   }
 }
 
@@ -125,7 +129,10 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
   }
   if (left > 0) return true
   const there = run.foes.filter((f) => s.hit.includes(f.id) && canHit(f))
-  if (there.length) tell(run, s.by, s, 'open', s, s.facing, spec.wide, there.length)
+  if (there.length) {
+    earn(run, h, SIGNATURE_FILLS, tune)
+    tell(run, s.by, s, 'open', s, s.facing, spec.wide, there.length)
+  }
   // To both sides of the way they went, so that it comes apart along the line.
   for (const f of there) {
     const side = seenFrom(s, s.facing, f).across < 0 ? -1 : 1
@@ -157,6 +164,7 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Front, t
     if (s.hit.includes(f.id) || !canHit(f)) continue
     const at = struckAt(f, reached)
     if (!at || !sees(run.area, s, at)) continue
+    if (!s.hit.length) earn(run, h, SIGNATURE_FILLS, tune)
     s.hit.push(f.id)
     // Onward and a little apart, or straight off for whoever is beside them.
     const out = toward(s, f) ?? { x: 0, z: 1 }

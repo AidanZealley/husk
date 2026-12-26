@@ -1139,23 +1139,19 @@ export const RECIPES = {
     [GLASS, { voice: true, from: 1 + i, rate: [glass(3300 * rate), glass(1900 * rate)], hp: 1200, lp: 9000, len: 0.36, fade: 0.33, db: -13, ms: 35 }],
   ]) },
   // ------------------------------------------------------------------ spells
-  // Aiming. Three hums that nobody could take for a gathered blade, or for each other: a thin high buzz, a deep hollow round, and embers.
-  'lash-aim': { len: 3, drive: 1, loop: 0.5, takes: [[
-    [THIN, { voice: true, from: 2, rate: thin(1976), hp: 900, len: 3.1, fade: 0.01 }],
-    [GLASS, { voice: true, from: 1, rate: glass(988), hp: 500, len: 3.1, fade: 0.01, db: -5 }],
-    [cast(871766), { voice: true, from: 3, rate: 0.7, hp: 900, lp: 4500, len: 3.1, fade: 0.01, db: -5 }],
+  // The charge is full: a breath drawn in, then an open fifth over the drone's own note that swells and stays a moment. Nothing else rises and then rings.
+  ready: { len: 1.1, drive: 1.2, takes: [[
+    [AIR, { voice: true, from: 0.4, rate: [0.5, 1.3], hp: 300, lp: 4500, len: 0.2, grow: 0.1, bend: 1.6, fade: 0.05, db: -8 }],
+    ['tone', { hz: 330, len: 0.9, ms: 110 }],
+    ['tone', { hz: 494, len: 0.9, ms: 170 }],
+    ['tone', { hz: 988, len: 0.7, wave: 'sine', db: -7, ms: 230 }],
+    [GLASS, { voice: true, from: 2, rate: glass(659), hp: 300, lp: 7000, len: 1, grow: 0.3, fade: 0.7, db: -4, ms: 110 }],
   ]] },
-  'gyre-aim': { len: 3, drive: 1, loop: 0.5, takes: [[
-    [BOWL, { voice: true, from: 8, rate: bowl(123.5)[0], hp: 60, len: 3.1, fade: 0.01 }],
-    [GLASS, { voice: true, from: 3, rate: glass(247), hp: 120, len: 3.1, fade: 0.01, db: -4 }],
-    [`${MORE}/wind1/wind1.wav`, { voice: true, from: 12, rate: 0.7, hp: 120, lp: 700, len: 3.1, fade: 0.01, db: -5 }],
-  ]] },
-  'cinder-aim': { len: 3, drive: 1, loop: 0.5, takes: [[
-    [GLASS, { voice: true, from: 2, rate: glass(392), hp: 150, len: 3.1, fade: 0.01 }],
-    [GLASS, { voice: true, from: 4, rate: glass(494), hp: 150, len: 3.1, fade: 0.01, db: -5 }],
-    [cast(410404), { voice: true, from: 2, rate: 0.8, hp: 600, lp: 2500, len: 3.1, fade: 0.01, db: -8 }],
-  ]] },
-  unaim: { len: 0.22, drive: 1, takes: each([1.15, 1.25], (from) => [[AIR, { voice: true, from, rate: [1.1, 0.5], hp: 250, lp: 3000, len: 0.22, fade: 0.18 }]]) },
+  // Not yet: a little air, and a note that sinks. It must not sound like a mistake, because everybody will press too early.
+  unready: { len: 0.24, drive: 1, takes: each([1.15, 1.25], (from) => [
+    [AIR, { voice: true, from, rate: [1.1, 0.5], hp: 250, lp: 3000, len: 0.22, fade: 0.18 }],
+    ['tone', { hz: [247, 220], len: 0.2, wave: 'sine', db: -6 }],
+  ]) },
   // Air split open, with a little thunder under it.
   'lash-go': { len: 0.55, drive: 2, takes: each([[1, 0.7, 5], [0.92, 1.6, 26], [1.06, 2.15, 10]], ([rate, from, n]) => [
     [cast(189630), { rate: 0.8 * rate, hp: 250, lp: 11000, len: 0.2, fade: 0.15, drive: 3 }],

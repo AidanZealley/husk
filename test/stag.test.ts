@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { denOf } from '../src/sim/area.ts'
 import { MOVES } from '../src/sim/boss.ts'
 import { atBoss, enter } from '../src/sim/dive.ts'
+import { AGAIN } from '../src/sim/casting.ts'
 import { ATTACKS, ATTACKS_OF, bodyOf, isBoss, partsOf, struckAt, threatens } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { startBossAgain } from '../src/sim/horde.ts'
@@ -110,11 +111,11 @@ test('a lost fight takes back whoever it called, and leaves it whole in its hill
   assert.deepEqual([run.foes.length, stagOf(run).hp === stagOf(run).full, stagOf(run).stage], [1, true, 1])
 })
 
-/** A spell cast at a spot from the middle of the stag, at the first step. `level` is one that strikes once. */
-const SPELLS_ONCE = { lash: 1, gyre: 3, cinder: 1 } as const
+/** A spell of the first level cast at a spot from the middle of the stag, at the first step: how often each strikes something that is all alone, and a spot from which it only reaches a foreleg. */
+const ALONE: Record<SpellId, { hits: number; leg: readonly [number, number] }> = { lash: { hits: AGAIN, leg: [1.5, 3.2] }, gyre: { hits: 1, leg: [1.5, 3.2] }, cinder: { hits: 1, leg: [2.3, 4.2] } }
 function castAt(spell: SpellId, level: SpellLevel, [ahead, side]: readonly [number, number], action: Foe['action'], stage: 1 | 2) {
   const { run, f, h } = meet(6, 4, action, stage)
-  Object.assign(h, { loadout: { ...h.loadout, off: { kind: 'spell', spell, level } }, ammo: tune.ammo })
+  Object.assign(h, { loadout: { ...h.loadout, spell: { id: spell, level } }, fill: tune.spellCharge })
   const aim = by(f, ahead, side)
   const hits: { x: number; z: number; blow: string; rich?: true; leg?: true }[] = []
   let lost = 0
@@ -123,7 +124,7 @@ function castAt(spell: SpellId, level: SpellLevel, [ahead, side]: readonly [numb
     // It stays as it is and where it is for as long as this takes.
     Object.assign(f, { x, z, facing, action: { ...action } })
     const { hp } = f
-    step(run, [{ ...still, aim, cast: i === 0 }], tune)
+    step(run, [{ ...still, cast: i ? undefined : { at: aim } }], tune)
     const here = run.events.filter((e) => e.type === 'hit' && e.id === f.id) as unknown as typeof hits
     if (here.length && !hits.length) lost = hp - f.hp
     hits.push(...here)
@@ -131,15 +132,16 @@ function castAt(spell: SpellId, level: SpellLevel, [ahead, side]: readonly [numb
   return { hits, lost: lost / tune.damage, f, power: spellOf(spell).levels[level - 1].damage, aim }
 }
 
-for (const spell of Object.keys(SPELLS_ONCE) as SpellId[]) test(`${spell} counts for whatever part of the stag it lands on`, () => {
-  const level = SPELLS_ONCE[spell]
+for (const spell of Object.keys(ALONE) as SpellId[]) test(`${spell} counts for whatever part of the stag it lands on`, () => {
+  const { hits, leg: beside } = ALONE[spell]
+  const level = 1
   const heart = castAt(spell, level, [1.2, 0], { kind: 'windup', t: 0.1, attack: 'rear' }, 2)
-  assert.equal(heart.hits.length, 1)
+  assert.equal(heart.hits.length, hits)
   assert.ok(heart.hits[0].rich && dist(heart.hits[0], by(heart.f, 0.9)) < 0.01, 'on the heart')
   assert.ok(Math.abs(heart.lost - heart.power * 2.4) < 1e-6, `${heart.lost} for ${heart.power}`)
   // Beside a foreleg, out of reach of the head.
-  const leg = castAt(spell, level, [1.5, 3.2], { kind: 'move', t: 0 }, 1)
-  assert.equal(leg.hits.length, 1)
+  const leg = castAt(spell, level, beside, { kind: 'move', t: 0 }, 1)
+  assert.equal(leg.hits.length, hits)
   assert.ok(leg.hits[0].leg && !heart.hits[0].leg, 'and says so, because it is heard')
   assert.ok(!leg.hits[0].rich && dist(leg.hits[0], by(leg.f, 2.3, 1.9)) < 0.01, 'on the leg')
   assert.ok(Math.abs(leg.lost - leg.power * 0.5) < 1e-6, `${leg.lost} for ${leg.power}`)
@@ -148,7 +150,7 @@ for (const spell of Object.keys(SPELLS_ONCE) as SpellId[]) test(`${spell} counts
 })
 
 test('a floor that burns under the heart burns the heart', () => {
-  const burns = castAt('cinder', 4, [1.2, 0], { kind: 'windup', t: 0.1, attack: 'rear' }, 2).hits.filter((e) => e.blow === 'burn')
+  const burns = castAt('cinder', 3, [1.2, 0], { kind: 'windup', t: 0.1, attack: 'rear' }, 2).hits.filter((e) => e.blow === 'burn')
   assert.ok(burns.length > 4 && burns.every((e) => e.rich))
 })
 
@@ -165,7 +167,7 @@ test('no whirl moves the stag or holds it, though it drags whoever is beside it'
     const husk = run.foes.find((o) => o.id === 999)!
     return { at: { x: f.x, z: f.z, facing: f.facing }, held: Math.max(...held), dragged: dist(husk, p) }
   }
-  for (const stage of [1, 2] as const) for (const level of [1, 5] as const) {
+  for (const stage of [1, 2] as const) for (const level of [1, 3] as const) {
     const [with_, without] = [spot(level, stage), spot(null, stage, gyreAt(level).lasts)]
     assert.ok(dist(with_.at, without.at) < 1e-9 && with_.at.facing === without.at.facing, `stage ${stage}`)
     assert.equal(with_.held, 0)

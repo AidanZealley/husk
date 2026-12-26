@@ -4,9 +4,9 @@ import { type Act, all, lead, type Pose, slowOut } from '../swings'
 
 /**
  * What the body does for a spell. It is all in the left arm and the back, so that the legs can walk under it and the sword waits where it is.
- * `aim` is held for as long as the button is, and beat 1 of `move` is the instant it leaves the hand.
+ * The hand is thrown back in the first picture, because there is no other warning of it, and beat 1 is the instant it leaves.
  */
-type Show = { aim: Partial<Pose>; move: Act; active: readonly [number, number] }
+type Show = { move: Act; active: readonly [number, number] }
 const quick = { arms: (k: number) => k ** 1.6, hips: lead(1.8), sink: lead(1.6), body: lead(1.3) }
 const slow = all((k: number) => k * k * (3 - 2 * k))
 const beats = (id: SpellId, holds = 0.05): readonly [number, number] => [SPELLS[id].at / SPELLS[id].time, (SPELLS[id].at + holds) / SPELLS[id].time]
@@ -20,7 +20,7 @@ const RAISED: Partial<Pose> = { draw: 1, both: 0, pitch: 1.3, offX: 0.3, offY: 1
 
 export const CASTS: Record<SpellId, Show> = {
   lash: {
-    aim: COCKED, active: beats('lash'),
+    active: beats('lash'),
     move: { keys: [
       [0, COCKED],
       // The hips are through before the hand is, and it stops dead at arm's length.
@@ -30,7 +30,7 @@ export const CASTS: Record<SpellId, Show> = {
     ] },
   },
   gyre: {
-    aim: HOVER, active: beats('gyre', 0.08),
+    active: beats('gyre', 0.08),
     move: { keys: [
       [0, HOVER],
       // Once round overhead, and the whole back goes with it.
@@ -41,7 +41,7 @@ export const CASTS: Record<SpellId, Show> = {
     ] },
   },
   cinder: {
-    aim: RAISED, active: beats('cinder', 0.07),
+    active: beats('cinder', 0.07),
     move: { keys: [
       [0, RAISED],
       [.35, { offY: 1.92, lean: -0.22, hipY: 0.97 }, slowOut],

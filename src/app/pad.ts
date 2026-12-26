@@ -1,5 +1,5 @@
 import { dist, type Vec } from '../sim/math.ts'
-import type { Hero, Input, Run } from '../sim/run.ts'
+import type { Aimed, Hero, Input, Run } from '../sim/run.ts'
 
 const K = Math.SQRT1_2
 /** Screen-relative (right, up) to world axes. */
@@ -8,7 +8,8 @@ export const world = (r: number, u: number) => ({ x: (r - u) * K, z: (-r - u) * 
 /** In the order of the browser's standard layout. */
 const BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'] as const
 export type Button = (typeof BUTTONS)[number]
-export const DASH: Button[] = ['a', 'lb', 'lt']
+export const DASH: Button[] = ['a', 'lt']
+export const CAST: Button[] = ['lb']
 export const ATTACK: Button[] = ['x', 'rb']
 export const SHOOT: Button[] = ['rt', 'y']
 const USE: Button[] = ['b']
@@ -54,11 +55,19 @@ export class Pad {
 const REACH = 9
 /** How far to either side of where the hero is heading a blow finds its own target, as a cosine. */
 const LEAN = 0.6
+/** The same for a spell that is pointed with the right stick, which is meant more exactly. */
+const POINTED = 0.85
 
 /** The place the right stick points at. */
 export const pointed = (pad: Pad, h: Vec): Vec => {
   const way = world(pad.aim.x, pad.aim.y)
   return { x: h.x + way.x * REACH, z: h.z + way.z * REACH }
+}
+
+/** Where a spell goes for whoever has no cursor: to someone near the way the right stick points, or else near the way they are heading. */
+export function castAhead(pad: Pad, h: Hero): Aimed {
+  if (pad.aiming) return { way: world(pad.aim.x, pad.aim.y), lean: POINTED }
+  return { way: pad.moving ? world(pad.move.x, pad.move.y) : { x: Math.sin(h.facing), z: Math.cos(h.facing) }, lean: LEAN }
 }
 
 /**
@@ -77,6 +86,6 @@ export function padInput(pad: Pad, run: Run, h: Hero, tapped: { attack: boolean;
   }
   return {
     move, goto: null, aim: { x: aim.x, z: aim.z },
-    attack: tapped.attack, hold: pad.held(...ATTACK), shoot: pad.held(...SHOOT), cast: tapped.cast, dash: tapped.dash, use: pad.held(...USE),
+    attack: tapped.attack, hold: pad.held(...ATTACK), shoot: pad.held(...SHOOT), ...(tapped.cast && { cast: castAhead(pad, h) }), dash: tapped.dash, use: pad.held(...USE),
   }
 }

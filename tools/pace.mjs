@@ -17,6 +17,7 @@ import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
+import { isFull } from '../src/sim/fill.ts'
 import { ATTACKS, ATTACKS_OF, healthOf, isBoss, partsOf } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { deal, linesOf, PARTS } from '../src/sim/lineups.ts'
@@ -58,7 +59,7 @@ const copyOf = (run) => ({ ...structuredClone({ ...run, area: null }), area: run
 const mid = (l) => l.toSorted((a, b) => a - b)[l.length >> 1]
 const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
-const handOf = ({ off }) => (off.kind === 'gun' ? off.gun : `${off.spell}${off.level}`)
+const handOf = ({ gun, spell }) => (spell ? `${gun}+${spell.id}${spell.level}` : gun)
 
 const words = process.argv.slice(2)
 const REGION = words.includes('works') ? 'works' : 'crypt'
@@ -282,6 +283,7 @@ function mash(run) {
   const f = boss && partsOf(boss).filter((p) => p.worth).sort((a, b) => dist(a, h) - a.r - dist(b, h) + b.r)[0]
   const input = still(f ?? h)
   if (!f) return { ...input, move: steer(h, run.area.groups[run.groups.findIndex(({ kind }) => kind !== 'clear')]?.at ?? h, run.area, 0.4, Infinity) }
+  if (isFull(h, defaultTune()) && dist(f, h) < 5) input.cast = { at: { x: f.x, z: f.z } }
   if (dist(f, h) < 2.6 + (run.groups[boss.group].kind === 'awake' ? 0 : -1)) input.attack = true
   else input.move = steer(h, f, run.area, 0.4, Infinity)
   return input
@@ -295,7 +297,7 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
   const run = enter(dive, tune, loadout, beforeBoss(dive))
   const plays = [bot === 'masher' ? mash : makeBot(seed, BOTS[bot])]
   if (skill !== undefined) { join(run, tune, undefined, { gathers: false }); plays.push(makePartner(seed, () => skill)) }
-  const r = { woke: null, won: false, hits: 0, did: {}, crashes: 0, stuck: 0, open: 0, harm: 0, least: 100, half: null, shocked: 0, chained: 0, turns: [0, 0], left: 1 }
+  const r = { woke: null, won: false, hits: 0, did: {}, crashes: 0, stuck: 0, open: 0, harm: 0, least: 100, half: null, shocked: 0, chained: 0, turns: [0, 0], left: 1, casts: 0 }
   let hp = null
   while (!isOver(run) && !r.won && run.time < 300) {
     step(run, plays.map((f) => ({ ...f(run), strength })), tune)
@@ -311,6 +313,7 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
     }
     for (const e of run.events) {
       if (['hurt', 'dead', 'down'].includes(e.type)) { r.hits++; const a = f?.action.attack; (r.did[a] ??= [0, 0])[1]++; if (run.shocks.some((s) => run.heroes.some((h) => covers(s, h, 1.2)))) r.shocked++ }
+      if (e.type === 'spell') r.casts++
       if (e.type === 'windup') (r.did[e.attack] ??= [0, 0])[0]++
       if (e.type === 'crash') r.crashes++
       if (e.type === 'kill' && isBoss({ kind: e.foe })) { r.won = true; r.time = run.time - r.woke }
@@ -324,16 +327,19 @@ function bout({ seed, bot, gear, place, loadout, skill }) {
 async function boss(runs) {
   const GEARS = REGION === 'works' ? ['leather4', 'hound1', 'hound2', 'hound3', 'hound4'] : ['bare', 'set 1', 'set 2', 'set 3', 'set 4']
   const kinds = [
-    ...GEARS.map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' } })),
-    { gear: GEARS[3], place: OVER, loadout: { weapon: 'heavy', off: { kind: 'gun', gun: 'piercer' }, signature: 'upheaval' } }, { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'mortar' }, signature: 'line' } },
-    ...(REGION === 'works' ? [] : [{ gear: GEARS[3], place: 'rooms', loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' } }]),
-    { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' }, skill: 0.55 },
+    ...GEARS.map((gear) => ({ gear, place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null } })),
+    { gear: GEARS[3], place: OVER, loadout: { weapon: 'heavy', gun: 'piercer', signature: 'upheaval', spell: null } }, { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'mortar', signature: 'line', spell: null } },
+    ...(REGION === 'works' ? [] : [{ gear: GEARS[3], place: 'rooms', loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null } }]),
+    { gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }, skill: 0.55 },
   ]
-  const spells = ['lash', 'gyre', 'cinder'].flatMap((spell) => [1, 5].map((level) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', off: { kind: 'spell', spell, level }, signature: 'line' } })))
+  // Without one first, to see what each adds. A word such as `lash3` or `none` plays only that.
+  const all = [null, ...['lash', 'gyre', 'cinder'].flatMap((id) => [1, 3].map((level) => ({ id, level })))]
+  const named = all.filter((s) => words.includes(s ? `${s.id}${s.level}` : 'none'))
+  const spells = (named.length ? named : all).map((spell) => ({ gear: GEARS[3], place: OVER, loadout: { weapon: 'sword', gun: 'pistol', signature: 'line', spell } }))
   const chosen = words.includes('spells') ? spells : words.includes('arms') ? kinds.slice(5, 7) : words.includes('quick') ? kinds.slice(0, 5) : kinds
   const rows = chosen.flatMap((k) => [...(k.skill === undefined ? ['masher'] : []), ...Object.keys(BOTS)].map((bot) => ({ ...k, bot }))).filter(({ bot, gear }) => (![...Object.keys(BOTS), 'masher'].some((b) => words.includes(b)) || words.includes(bot)) && (!GEARS.some((g) => words.includes(g)) || words.includes(gear)))
   const done = await share(rows.flatMap((k, row) => Array.from({ length: runs }, (_, i) => ({ ...k, row, seed: 100 + i, boss: true }))))
-  console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  attacks: how many, and how many of them hit')
+  console.log('gear   place  weapon          bot        wins  time to win  for Aidan  2nd stage at  hits taken  health at the end  a minute  stuck  harm while stuck  walls  casts  attacks: how many, and how many of them hit')
   for (const [row, k] of rows.entries()) {
     const all = done.filter((r) => r.row === row)
     const won = all.filter((r) => r.won)
@@ -341,7 +347,7 @@ async function boss(runs) {
     const sum = (f) => all.reduce((n, r) => n + f(r), 0)
     const attacks = ATTACKS_OF[REGIONS[REGION].boss.kind].map((a) => { const n = sum((r) => r.did[a]?.[0] ?? 0); return `${a} ${(n / runs).toFixed(1)}, ${percent(Array(n).fill(0).map((_, i) => i < sum((r) => r.did[a]?.[1] ?? 0)), Boolean)}` })
     console.log([k.gear.padEnd(6), k.place.padEnd(6), `${k.loadout.weapon}/${handOf(k.loadout)}`.padEnd(15), `${k.bot}${k.skill === undefined ? '' : ' +1'}`.padEnd(10), percent(all, (r) => r.won).padStart(5), (time ? clock(time) : '-').padStart(12), (time ? clock(time * AIDAN) : '-').padStart(10),
-      (won.length ? clock(mid(won.map((r) => r.half ?? r.time)) * AIDAN) : '-').padStart(13), String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), String(won.length ? Math.round(mid(won.map((r) => r.end))) : '-').padStart(18), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), ` ${attacks.join('; ')}`].join(' '))
+      (won.length ? clock(mid(won.map((r) => r.half ?? r.time)) * AIDAN) : '-').padStart(13), String(won.length ? mid(won.map((r) => r.hits)) : '-').padStart(11), String(won.length ? Math.round(mid(won.map((r) => r.end))) : '-').padStart(18), (sum((r) => r.hits) / (sum((r) => r.time) / 60)).toFixed(1).padStart(9), `${Math.round((sum((r) => r.stuck) / sum((r) => r.time)) * 100)}%`.padStart(6), `${Math.round((sum((r) => r.open) / sum((r) => r.harm)) * 100)}%`.padStart(17), (sum((r) => r.crashes) / runs).toFixed(1).padStart(6), (sum((r) => r.casts) / runs).toFixed(1).padStart(6), ` ${attacks.join('; ')}`].join(' '))
   }
 }
 

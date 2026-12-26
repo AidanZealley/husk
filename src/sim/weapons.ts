@@ -1,5 +1,5 @@
 import type { Blow } from './run.ts'
-import { type SpellId, type SpellLevel, spellOf } from './spells.ts'
+import type { Spell } from './spells.ts'
 
 /**
  * One blow of a weapon's chain. `active` is the part of the swing that hurts and `chain` is when the next press may cut it short.
@@ -17,6 +17,8 @@ export type Swing = {
   push: number
   stop: number
   lunge: number
+  /** What it adds to the charge for a spell, if it reaches anybody. */
+  fills: number
   blow: Blow
   /** Leaves the ground, so the lunge carries the hero until it lands. */
   leap?: boolean
@@ -68,9 +70,9 @@ const SWORD: Weapon = {
   name: 'Sword',
   drift: 0.2,
   swings: [
-    { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, reach: 1, damage: 1, push: 1, stop: 1, lunge: 1, blow: 'cut' },
-    { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, reach: 1, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1, blow: 'back' },
-    { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, reach: 1, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5, blow: 'slam', leap: true, ground: { ahead: 1.3, size: 1 } },
+    { time: 0.36, active: [0.22, 0.5], chain: 0.66, arc: 1.75, reach: 1, damage: 1, push: 1, stop: 1, lunge: 1, fills: 1, blow: 'cut' },
+    { time: 0.36, active: [0.2, 0.48], chain: 0.66, arc: 1.75, reach: 1, damage: 1.2, push: 1.1, stop: 1.1, lunge: 1, fills: 1, blow: 'back' },
+    { time: 0.66, active: [0.46, 0.56], chain: 0.86, arc: Math.PI, reach: 1, damage: 3, push: 2.1, stop: 2.4, lunge: 1.5, fills: 2, blow: 'slam', leap: true, ground: { ahead: 1.3, size: 1 } },
   ],
 }
 
@@ -83,9 +85,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     drift: 0.12,
     steady: true,
     swings: [
-      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 1.05, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, blow: 'heave' },
-      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 1.05, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, blow: 'heave' },
-      { time: 1, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
+      { time: 0.74, active: [0.42, 0.56], chain: 0.84, arc: 1.8, reach: 1.05, damage: 3, push: 1.8, stop: 1.7, lunge: 1.2, fills: 2, blow: 'heave' },
+      { time: 0.68, active: [0.36, 0.5], chain: 0.8, arc: 1.6, reach: 1.05, damage: 3, push: 2.1, stop: 1.9, lunge: 1.1, fills: 2, blow: 'heave' },
+      { time: 1, active: [0.5, 0.57], chain: 0.86, arc: Math.PI, reach: 1.3, damage: 6, push: 2.8, stop: 3, lunge: 1.1, fills: 3, blow: 'slam', ground: { ahead: 2.1, size: 1.45 } },
     ],
   },
   /** Long and rhythmic. Two thrusts, a wide sweep, then a whirl that clears the ring. The point hits hardest. Nobody can carry one until there are spells. */
@@ -93,10 +95,10 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     name: 'Staff',
     drift: 0.3,
     swings: [
-      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.4, stop: 0.9, lunge: 0.7, blow: 'thrust' },
-      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.5, stop: 0.9, lunge: 0.7, blow: 'thrust' },
-      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.6, stop: 1.2, lunge: 0.5, blow: 'cut' },
-      { time: 0.9, active: [0.36, 0.62], chain: 0.84, arc: Math.PI, reach: 1.25, damage: 2.4, tip: 1.5, push: 2.4, stop: 2, lunge: 0.9, blow: 'heave', leap: true },
+      { time: 0.4, active: [0.34, 0.5], chain: 0.68, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.4, stop: 0.9, lunge: 0.7, fills: 1, blow: 'thrust' },
+      { time: 0.36, active: [0.3, 0.46], chain: 0.7, arc: 0.32, reach: 1.38, damage: 1.2, tip: 1.5, push: 1.5, stop: 0.9, lunge: 0.7, fills: 1, blow: 'thrust' },
+      { time: 0.56, active: [0.32, 0.54], chain: 0.76, arc: 2, reach: 1.25, damage: 1.2, tip: 1.5, push: 1.6, stop: 1.2, lunge: 0.5, fills: 1, blow: 'cut' },
+      { time: 0.9, active: [0.36, 0.62], chain: 0.84, arc: Math.PI, reach: 1.25, damage: 2.4, tip: 1.5, push: 2.4, stop: 2, lunge: 0.9, fills: 2, blow: 'heave', leap: true },
     ],
   },
 }
@@ -114,14 +116,9 @@ export const GUNS: Record<GunId, Gun> = {
   mortar: { name: 'Mortar', gap: 6, fires: 0.22, cost: 4, pace: 0.35, speed: 0, life: 0.5, spread: 0, muzzle: 1, damage: 3, push: 13, stop: 1.8, kick: 7, pierce: 0, blast: 2.4 },
 }
 
-/** What the other hand holds. `moveHero` is the one place that asks which, as a right click begins something. After that the action, the shot or the strike says what it is itself. */
-export type OffHand = { kind: 'gun'; gun: GunId } | { kind: 'spell'; spell: SpellId; level: SpellLevel }
-/** The pips that a right click takes. */
-export const costOf = (off: OffHand) => (off.kind === 'gun' ? GUNS[off.gun].cost : spellOf(off.spell).cost)
-export const gun = (id: GunId): OffHand => ({ kind: 'gun', gun: id })
-/** The parts of the equipment that change how the hero fights: what left click does, held and not, and what right click does. */
-export type Loadout = { weapon: WeaponId; off: OffHand; signature: SignatureId }
-export const STARTER: Loadout = { weapon: 'sword', off: gun('pistol'), signature: 'line' }
+/** The parts of the equipment that change how the hero fights: what left click does, held and not, what right click does, and the spell their blows charge, if they know one. */
+export type Loadout = { weapon: WeaponId; gun: GunId; signature: SignatureId; spell: Spell | null }
+export const STARTER: Loadout = { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }
 
 // ------------------------------------------------------------------ signatures
 
@@ -175,6 +172,8 @@ export const SIGNATURES = {
 /** The same numbers, for code that does not care which it has. */
 export const signatureOf = (id: SignatureId): Signature => SIGNATURES[id]
 
+/** What one that reaches anybody adds to the charge for a spell. */
+export const SIGNATURE_FILLS = 3
 /** Holding on gathers. Anything shorter than `least` comes to nothing, and from `full` on it gets no stronger. The hero walks at `pace` meanwhile. */
 export const GATHER = { least: 0.18, full: 0.7, pace: 0.35 }
 /** How strong it has got after so many seconds, from 0 to 1. */

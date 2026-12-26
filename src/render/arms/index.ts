@@ -1,8 +1,6 @@
 import type * as THREE from 'three'
 import type { Finish } from '../finish'
 import { type Ink, type Joints, mixPaint, type Paint, type Palette } from '../gear/kit'
-import type { SpellId } from '../../sim/spells'
-import { FOCI } from '../spells/looks'
 import type { Arms, Hand } from './catalogue'
 import { earlier } from './earlier'
 import { guns } from './guns'
@@ -28,10 +26,8 @@ const modelIn = (hand: Hand, arms: Arms) => (MODELS[hand] as Record<string, Mode
 /** The colour of the light each one gives off. */
 export const glowsOf = (arms: Arms) => ({ weapon: modelIn('weapon', arms).colors.glow, gun: modelIn('gun', arms).colors.glow })
 
-/** What is in the other hand: a spell, if there is one, and otherwise the gun. */
-const otherIn = ({ gun }: Arms, spell: SpellId | null) => (spell ? FOCI[spell] : MODELS.gun[gun])
-/** Where a shot or a spell leaves it, in the space of the joint it is built on. */
-export const barrelOf = (arms: Arms, spell: SpellId | null) => { const [y, z] = otherIn(arms, spell).barrel; return { x: 0, y, z } }
+/** Where a shot leaves the gun, in the space of the joint it is built on. */
+export const barrelOf = (arms: Arms) => { const [y, z] = MODELS.gun[arms.gun].barrel; return { x: 0, y, z } }
 
 const paints = new Map<Model, Paint>()
 function make(m: Model, at: THREE.Group, move: Joints['move']) {
@@ -39,9 +35,9 @@ function make(m: Model, at: THREE.Group, move: Joints['move']) {
   m.build(at, paints.get(m)!, move)
 }
 /** Puts both in the hero's hands. */
-export function wield(joints: Joints, arms: Arms, spell: SpellId | null = null) {
+export function wield(joints: Joints, arms: Arms) {
   make(modelIn('weapon', arms), joints.hand, joints.move)
-  make(otherIn(arms, spell), joints.gun, joints.move)
+  make(modelIn('gun', arms), joints.gun, joints.move)
 }
 /** One of them by itself. */
 export const lay = (hand: Hand, id: string, at: THREE.Group, move: Joints['move']) => make((MODELS[hand] as Record<string, Model>)[id], at, move)

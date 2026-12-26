@@ -28,10 +28,10 @@ class Take {
     this.stage = new Stage(this.pipe, this.area.world, () => {})
   }
   /** Puts the hero down, standing. `from` is where, along the screen and up it, and `foes` are placed from the hero, ahead and to the side. */
-  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 7.2, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0, loose = false, off, sig }) {
+  begin({ set = 'leather', weapon = 'worn', gun = 'old', heads = 7.2, face = 'right', from = [0, 0], foes = [], hp = 40, sight, height = 13, wait = 1.2, come = 0, loose = false, spell, sig }) {
     Math.random = seeded(7)
     Object.assign(this, { come, loose, sight, look: outfit(set).look, arms: { weapon, gun }, heads, aim: face })
-    this.run = newRun({ ...this.area }, 3, TUNE, { ...classesOf(this.arms), ...(off && { off: { kind: 'spell', spell: off[0], level: off[1] } }), ...(sig && { signature: sig }) })
+    this.run = newRun({ ...this.area }, 3, TUNE, { ...classesOf(this.arms), ...(spell && { spell }), ...(sig && { signature: sig }) })
     this.run.groups = this.run.groups.map((_, i) => (i ? { kind: 'clear' } : { kind: 'lull', wave: 1, t: 1e9 }))
     const [r, u, d] = [TO.right, TO.up, TO[face]]
     const [x, z] = [r[0] * from[0] + u[0] * from[1], r[1] * from[0] + u[1] * from[1]]
@@ -47,14 +47,16 @@ class Take {
     this.play({}, wait)
   }
   /** One step of play. `move` and `aim` are ways on the screen. */
-  step({ move = 'none', aim, hurt, far, ...input } = {}) {
+  step({ move = 'none', aim, hurt, far, cast, ...input } = {}) {
     const h = this.run.heroes[0]
     if (aim) this.aim = aim
     else if (move !== 'none') this.aim = move
     const [x, z] = TO[this.aim]
     h.ammo = 8
+    // Always charged, and sent at whoever is ahead.
+    if (cast) h.fill = TUNE.spellCharge
     if (hurt) h.action = { kind: 'hurt', t: 0 }
-    step(this.run, [{ goto: null, attack: false, shoot: false, dash: false, ...input, move: { x: TO[move][0], z: TO[move][1] }, aim: { x: h.x + x * (far ?? 90), z: h.z + z * (far ?? 90) } }], TUNE)
+    step(this.run, [{ goto: null, attack: false, shoot: false, dash: false, ...input, cast: cast && { way: { x, z }, lean: 0.6 }, move: { x: TO[move][0], z: TO[move][1] }, aim: { x: h.x + x * (far ?? 90), z: h.z + z * (far ?? 90) } }], TUNE)
     // Enemies here are only something to hit: they stand where they are, and give way to the hero.
     if (!this.loose) for (const f of this.run.foes) {
       const s = this.still.find((o) => o.id === f.id)
@@ -233,12 +235,13 @@ window.held = async (id) => {
  * charge. `sheet` gives frames of it instead of a film.
  */
 const at4 = { far: 4.6 }
-const aimed = (s, more = at4) => [[STEP, { ...more, cast: true, shoot: true }], [s, { ...more, shoot: true }], [STEP, more]]
+/** One press, straight ahead of them, and then so long. */
+const sent = (s, more = at4) => [[STEP, { ...more, cast: true }], [s, more]]
 const cuts = [1, 2, 3].flatMap(() => [[STEP, { ...at4, attack: true }], [.42, at4]])
 const SPELL = {
-  lash: { acts: [[.35, at4], ...aimed(.55), [.9, at4], ...cuts, [.3, at4]], more: [[.35, at4], ...aimed(.55), [1.4, at4], ...cuts, [.5, at4]] },
-  gyre: { acts: [[.3, at4], ...aimed(.5), [.35, at4], [STEP, { ...at4, attack: true, hold: true }], [1.38, { ...at4, hold: true }], [1, at4]], more: [[.3, at4], ...aimed(.5), [1.1, at4], [STEP, { ...at4, attack: true, hold: true }], [1.38, { ...at4, hold: true }], [1.1, at4]] },
-  cinder: { acts: [[.3, at4], ...aimed(.5), [1.1, at4], ...cuts, [.1, at4]], more: [[.3, at4], ...aimed(.5), [1.6, at4], ...cuts, [.7, at4]] },
+  lash: { acts: [[.35, at4], ...sent(.55), [.9, at4], ...cuts, [.3, at4]], more: [[.35, at4], ...sent(.55), [1.4, at4], ...cuts, [.5, at4]] },
+  gyre: { acts: [[.3, at4], ...sent(.5), [.35, at4], [STEP, { ...at4, attack: true, hold: true }], [1.38, { ...at4, hold: true }], [1, at4]], more: [[.3, at4], ...sent(.5), [1.1, at4], [STEP, { ...at4, attack: true, hold: true }], [1.38, { ...at4, hold: true }], [1.1, at4]] },
+  cinder: { acts: [[.3, at4], ...sent(.5), [1.1, at4], ...cuts, [.1, at4]], more: [[.3, at4], ...sent(.5), [1.6, at4], ...cuts, [.7, at4]] },
 }
 const PACK = [[4.4, -.2, 'briarling'], [5.8, -1.7, 'briarling'], [6.2, 1.5, 'boar'], [7.4, .2, 'briarling'], [8, -2.6, 'hound'], [5.2, 3.2, 'briarling'], [8.6, 1.9, 'briarling'], [9.6, -.6, 'toad'], [7, 3.9, 'briarling'], [4.4, -3.6, 'briarling']]
 window.spell = async (id, sheet = 0) => {
@@ -252,9 +255,9 @@ window.spell = async (id, sheet = 0) => {
   const middle = works.area.groups.map((o) => o.at).sort((a, b) => room(b) - room(a))[0]
   AREAS.works = works.area
   const t = new Take([W, H], 'works')
-  for (const [n, [level, acts]] of [[1, SPELL[id].acts], [5, SPELL[id].more]].entries()) {
+  for (const [n, [level, acts]] of [[1, SPELL[id].acts], [3, SPELL[id].more]].entries()) {
     t.shake = 1
-    t.begin({ set: 'hound', weapon: 'houndstooth', gun: 'scent', off: [id, level], face: 'right', loose: true, hp: 6, foes: PACK, wait: .2, from: [(middle.x - middle.z) / 2 / K - 4.5, -(middle.x + middle.z) / 2 / K] })
+    t.begin({ set: 'hound', weapon: 'houndstooth', gun: 'scent', spell: { id, level }, face: 'right', loose: true, hp: 6, foes: PACK, wait: .2, from: [(middle.x - middle.z) / 2 / K - 4.5, -(middle.x + middle.z) / 2 / K] })
     t.run.foes.forEach((f, i) => { f.wait = 1.9 + (i % 5) * .6 })
     t.view = undefined
     const long = acts.reduce((n, [s]) => n + s, 0)

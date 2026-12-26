@@ -6,7 +6,6 @@ import { GATHER as DARK } from '../src/render/temper'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { outfit } from '../src/render/gear'
-import { aiming, aimOf } from '../src/render/spells/aiming'
 import { ARENAS } from '../src/sim/arenas'
 import { REGIONS } from '../src/sim/regions'
 import { CAMP } from '../src/sim/camp'
@@ -181,10 +180,10 @@ export async function fight(canvas, film) {
     run.foes.push(f)
   }
   const many = (kind, n, r, d, more) => { for (let i = 0; i < n; i++) foe(kind, r + (i % 4) * 0.75 - 1.1, d + Math.floor(i / 4) * 0.8 + (i % 2) * 0.3, more) }
-  const swordpistol = { weapon: 'sword', off: { kind: 'gun', gun: 'pistol' }, signature: 'line' }
+  const swordpistol = { weapon: 'sword', gun: 'pistol', signature: 'line', spell: null }
   const keep = { attack: false, shoot: false, equip: swordpistol, aim: [3, 0] }
   let hold = { ...keep }
-  const heavy = { weapon: 'heavy', off: { kind: 'gun', gun: 'mortar' }, signature: 'upheaval' }
+  const heavy = { weapon: 'heavy', gun: 'mortar', signature: 'upheaval', spell: null }
   const beats = [
     [0, () => { hold = { ...keep, aim: [-3, 0.4] }; many('husk', 3, -2.2, 0.2, { wait: 9, hp: 5 }) }],
     // Quick cuts on a few, and the slam that ends them.
@@ -236,16 +235,15 @@ export async function fight(canvas, film) {
 }
 
 /** A bot in the thick of it, for what a crowd costs and whether it stays clear. */
-export function crowd(seconds = 40, seed = 5, works = false, off = { kind: 'gun', gun: 'mortar' }) {
+export function crowd(seconds = 40, seed = 5, works = false, spell = null) {
   const tune = defaultTune()
-  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', off, signature: 'upheaval' })
+  const run = newRun(works ? { ...ARENAS.crypt, groups: [{ ...ARENAS.crypt.groups[0], waves: { endless: Object.fromEntries(REGIONS.works.cast.map((kind) => [kind, 1])) } }] } : ARENAS.crypt, seed, tune, { weapon: 'heavy', gun: 'mortar', signature: 'upheaval', spell })
   run.groups[0].wave = 11
   const bot = makeBot(seed, 1)
   const script = []
-  let aims = null
   for (let i = 0; i < (seconds + 4) * 60; i++) {
     const all = []
-    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; step(run, [bot(run)], tune); all.push(...run.events, ...aiming(aims, aims = aimOf(run.heroes[0]), HERE)) }
+    for (let k = 0; k < 2; k++) { run.heroes[0].hp = 100; if (spell && !((i * 2 + k) % 600)) run.heroes[0].fill = tune.spellCharge; step(run, [bot(run)], tune); all.push(...run.events) }
     if (all.length && i >= 240) script.push({ t: (i - 240) / 60 + 1e-4, events: all, hero: { x: run.heroes[0].x, z: run.heroes[0].z, loadout: run.heroes[0].loadout } })
   }
   return { script, seconds }
@@ -343,11 +341,10 @@ export async function stagClarity(half, seed) {
   for (const [id, mix] of Object.entries(MIXES)) if (mix.lane !== 'warning' && /stag|grown|shank|heart|bare|^(beat|stirs|uproot|bellow|answer|hung|wrenched)$/.test(id)) Object.assign(mix, { gain: 1e-6, dip: 0 })
   return { all, without: await clarity('layered', fight) }
 }
-/** A crowd with someone who casts this and aims all the while, which nobody could, and that very fight with the spell itself silenced: what it alone hides. */
+/** A crowd with someone who has this charged every five seconds, far more often than anybody could, and that very fight with the spell itself silenced: what it alone hides. */
 export async function spellClarity(spell, seed) {
-  const { script, seconds } = crowd(40, seed, false, { kind: 'spell', spell, level: 5 })
-  const count = script.flatMap((s) => s.events).filter((e) => e.type === 'spell').length
-  const fight = { seconds, script: [{ ...script[0], t: 0.01, events: [{ ...HERE, type: 'aim', spell }] }, ...script.map((s) => ({ ...s, events: s.events.filter((e) => !/aim/.test(e.type)) }))] }
+  const fight = crowd(40, seed, false, { id: spell, level: 3 })
+  const count = fight.script.flatMap((s) => s.events).filter((e) => e.type === 'spell').length
   const all = await clarity('layered', fight)
   // Silenced and not left out, so that chance picks the same takes for all the rest.
   for (const mix of Object.values(CAST[spell])) Object.assign(mix, { gain: 1e-6, dip: 0 })
@@ -527,7 +524,7 @@ export async function foundLevels() {
 function signed(id, power = 1) {
   const weapon = id === 'upheaval' ? 'heavy' : 'sword'
   const tune = defaultTune()
-  const run = newRun(OPEN, 1, tune, { weapon, off: { kind: 'gun', gun: 'pistol' }, signature: id })
+  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: id })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0 })
@@ -549,24 +546,23 @@ function signed(id, power = 1) {
   }
   return { by: 'moment', what: power === 1 ? id : `${id}-weak`, script }
 }
-/** Aimed for a second, let go, and all that comes of it, played through the real `step` with nobody fighting back. */
+/** The last blow of a charge, the press, and all that comes of it, played through the real `step` with nobody fighting back. */
 function spelled(spell, level) {
   const tune = defaultTune()
-  const run = newRun(OPEN, 1, tune, { weapon: 'sword', off: { kind: 'spell', spell, level }, signature: 'line' })
+  const run = newRun(OPEN, 1, tune, { weapon: 'sword', gun: 'pistol', signature: 'line', spell: { id: spell, level } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
-  Object.assign(h, { x: 0, z: 0, facing: 0 })
+  Object.assign(h, { x: 0, z: 0, facing: 0, fill: tune.spellCharge })
   const kinds = ['husk', 'mite', 'husk', 'brute', 'husk', 'husk', 'mite', 'husk']
   run.foes = kinds.map((kind, i) => {
     const [x, z] = spell === 'lash' ? [i % 2 ? 1 : -1, 3 + i * 1.6] : [2.4 * Math.sin(i * 0.8), 5 + 2.4 * Math.cos(i * 0.8)]
     return { id: 900 + i, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp: FOES[kind].hp * 3, full: FOES[kind].hp * 3, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } }
   })
-  const script = []
+  const script = [{ t: 0, events: [{ ...HERE, type: 'ready', spell }], hero: { x: 0, z: 0, loadout: h.loadout } }]
   const seconds = 7
-  for (let i = 0, aims = null; i < seconds / STEP; i++) {
-    step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: spell === 'lash' ? 3 : 5 }, attack: false, cast: i === 6, shoot: i >= 6 && i < 1.1 / STEP, dash: false }], tune)
-    const events = [...run.events, ...aiming(aims, aims = aimOf(h), { hero: 0, x: h.x, z: h.z })]
-    if (events.length) script.push({ t: i * STEP, events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
+  for (let i = 0; i < seconds / STEP; i++) {
+    step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 5 }, attack: false, cast: i === 1.2 / STEP ? { at: { x: 0, z: spell === 'lash' ? 3 : 5 } } : undefined, shoot: false, dash: false }], tune)
+    if (run.events.length) script.push({ t: i * STEP, events: run.events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
   }
   return { by: 'moment', what: `${spell}-${level}`, script, seconds }
 }

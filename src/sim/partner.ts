@@ -1,10 +1,11 @@
 import { isOpen } from './area.ts'
-import { FAINT, heart, holds, makeDodge, makeLastOut, mark as spotOf, shotCost, still } from './bot.ts'
+import { FAINT, heart, holds, makeDodge, makeLastOut, mark as saved, shotCost, still } from './bot.ts'
 import { isLit, isWarded, specOf } from './foes.ts'
 import { asleep } from './horde.ts'
 import { dist, random } from './math.ts'
 import { type Foe, type Input, nearest, type Run, stands } from './run.ts'
 import { sees, steer, toward } from './space.ts'
+import { defaultTune } from './tune.ts'
 import { WEAPONS } from './weapons.ts'
 
 /** It fights only what is this near to its friend. */
@@ -24,7 +25,7 @@ const GLANCE = 0.3
  * A friend to fight beside. It only gives inputs, so the simulation cannot tell it from a person. It stays near one hero, fights what they
  * are not already fighting, and fights on by itself when they fall, because that is what saves them. `skill` runs from 0 to 1: how many attacks it dodges, and how soon it strikes again.
  */
-export function makePartner(seed: number, skill: () => number, me = 1, friend = 0) {
+export function makePartner(seed: number, skill: () => number, me = 1, friend = 0, tune = defaultTune()) {
   const s = { rng: seed }
   /** Nobody else is standing, so it pays more attention. */
   let alone = false
@@ -62,8 +63,8 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     const holding = holds(run, h, foes)
     if (holding || h.action.kind === 'charge') return Object.assign(input, { aim: heart(run, h, foes) ?? input.aim, hold: holding })
 
-    const spot = spotOf(run, h, foes)
-    if (spot && (alone || dist(spot, pal) < LEASH)) return Object.assign(input, { aim: spot, cast: true })
+    const to = saved(run, h, tune)
+    if (to) return Object.assign(input, { cast: to })
 
     if (time >= glance || !mark || !run.foes.includes(mark)) {
       glance = time + GLANCE

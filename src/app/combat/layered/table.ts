@@ -165,11 +165,10 @@ export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, 
   upheaval: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.15, rank: 3, dip: 1 }, tooth: { gain: 0.72, rank: 3, rests: 0.01 } },
 }
 
-/** What each spell sounds like: held while it is aimed, and then what comes of it. All but what must be timed by is low or short, so that a warning is heard through it. */
-export const SPELLS: Record<SpellId, { aim: Mix } & Record<string, Mix>> = {
+/** What each spell sounds like: what comes of it. All but what must be timed by is low or short, so that a warning is heard through it. */
+export const SPELLS: Record<SpellId, Record<string, Mix>> = {
   /** Arc Lash: a crack, and a note for each it jumps to. */
   lash: {
-    aim: { gain: 0.1, rank: 2, held: true, loop: true, tuned: true },
     go: { gain: 0.6, rank: 3, dip: 0.5 },
     jump: { gain: 0.4, rank: 2, rests: 0.01, tuned: true },
     fork: { gain: 0.3, rank: 2, rests: 0.01, tuned: true },
@@ -178,14 +177,12 @@ export const SPELLS: Record<SpellId, { aim: Mix } & Record<string, Mix>> = {
   },
   /** Gyre: something heavy swung round and round, faster and closer, and hands that shut. */
   gyre: {
-    aim: { gain: 0.12, rank: 2, held: true, loop: true, tuned: true },
     pull: { gain: 0.45, rank: 3, tuned: true },
     long: { gain: 0.45, rank: 3, tuned: true },
     clap: { gain: 0.9, rank: 3, dip: 0.8 },
   },
   /** Cinderfall: a whistle that lands exactly when it does. */
   cinder: {
-    aim: { gain: 0.08, rank: 2, held: true, loop: true, tuned: true },
     go: { gain: 0.3, rank: 2 },
     fall: { gain: 0.2, rank: 3, tuned: true },
     march: { gain: 0.2, rank: 3, tuned: true },
@@ -193,6 +190,8 @@ export const SPELLS: Record<SpellId, { aim: Mix } & Record<string, Mix>> = {
     burn: { gain: 0.06, rank: 0 },
   },
 }
+/** How high the notes of a spell that is ready are: bright for lightning and low for the whirl. */
+const READY: Record<SpellId, number> = { lash: 1, gyre: 0.749, cinder: 0.891 }
 /** The notes lightning climbs by, from the drone's own: E, G, A, B, D and on. */
 const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
 
@@ -297,8 +296,9 @@ const OTHERS: Record<string, Mix> = {
   charged: { gain: 0.55, rank: 3, dip: 0.5, lane: 'warning', tuned: true },
   hum: { gain: 0.14, rank: 3, held: true, loop: true, tuned: true },
   uncharge: { gain: 0.24, rank: 1, held: true, tuned: true },
-  /** A spell is no longer aimed, whether it is cast or not. */
-  unaim: { gain: 0.07, rank: 1 },
+  /** Their blows have charged a spell, which has to be heard through a crowd. Asked for too early, it only sighs. */
+  ready: { gain: 0.5, rank: 3, dip: 0.4, lane: 'warning', tuned: true },
+  unready: { gain: 0.16, rank: 1 },
   /** Whatever bursts, heating up before it is lit and cooling down again. Never as loud as its fuse. */
   'prime-bloat': { gain: 0.4, rank: 2, lane: 'warning', held: true },
   'cool-bloat': { gain: 0.2, rank: 1, lane: 'warning', held: true },
@@ -379,7 +379,7 @@ export const MIXES: Record<string, Mix> = {
 }
 
 /** What a blow was struck with. The blast of another enemy was not struck with anything, a spell is not either, and a signature is heard striking already, as one of its parts. */
-const armOf = (blow: Blow, { weapon, off }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? (off.kind === 'gun' ? off.gun : 'pistol') : weapon)
+const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
 /** Anything big sounds lower than something small made of the same. */
 const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind }).size) ** 0.4
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
@@ -395,8 +395,6 @@ const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, zap: 0.4, burn:
 const strong = (power: number) => 0.6 + 0.4 * power
 /** The voice of a hero's blade, which can only gather, hum, fall silent or swing. */
 const bladeOf = ({ hero = 0 }: { hero?: number }) => `blade ${hero}`
-/** The voice of a hero's other hand, which holds a tone for as long as they aim. */
-const handOf = ({ hero = 0 }: { hero?: number }) => `hand ${hero}`
 /** The voice of one enemy, if it says which it is. */
 const bodyOf = ({ id }: { id?: number }) => (id === undefined ? undefined : `foe ${id}`)
 
@@ -422,8 +420,8 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]
     // The rush of the swing is loudest here already.
     case 'sweep': return []
-    case 'aim': return [{ id: `${e.spell}-aim`, voice: handOf(e) }]
-    case 'unaim': return [{ id: 'unaim', voice: handOf(e) }]
+    case 'ready': return [{ id: 'ready', pitch: READY[e.spell] }]
+    case 'unready': return [{ id: 'unready' }]
     case 'spell': {
       if (e.spell === 'lash') return [{ id: 'lash-go' }]
       // It tightens for exactly as long as it lasts.

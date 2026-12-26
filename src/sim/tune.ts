@@ -24,6 +24,10 @@ export const TUNING = {
     ammo: [8, 2, 20],
     ammoPerHit: [1, 0, 4],
   },
+  'Spells': {
+    /** What has to be landed before a spell can be cast: a cut is worth 1 or 2 and a slam 2 or 3. */
+    spellCharge: [30, 5, 90],
+  },
   'Enemies': {
     /** Takes effect on the next run. */
     startingWave: [1, 1, 25],

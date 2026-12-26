@@ -20,6 +20,8 @@ export type Dive = {
   where: Where
   hp: number
   ammo: number
+  /** The charge for a spell, where there is any. It goes from area to area, and is not kept when the page closes. */
+  fill?: number
   /** Totals so far, from before the run that `enter` makes. */
   time: number
   kills: number
@@ -106,14 +108,14 @@ export function findsOf(way: Way): Record<string, Placed[]> {
 
 /** The run for the area a dive has reached, as it was left, without the finds already `taken`. The same dive always gives the same run. */
 export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly { id: string }[] = []): Run {
-  const { region, seed, grade, where: { kind, path, kept }, hp, ammo } = dive
+  const { region, seed, grade, where: { kind, path, kept }, hp, ammo, fill = 0 } = dive
   const area = placeOf(dive)
   const finds = findsOf(dive)
   const has = (f: Placed) => taken.some(({ id }) => id === f.id)
   const run = newRun(area, (seed + (path.length + (kind === 'dungeon' ? 50 : 0)) * 7919) | 0, tune, loadout, finds[area.id])
   run.harder = REGIONS[region].foes
   const [hero] = run.heroes
-  Object.assign(hero, { hp, ammo })
+  Object.assign(hero, { hp, ammo, fill })
   if (kept) {
     Object.assign(hero, kept.at)
     for (const i of kept.clear) run.groups[i] = { kind: 'clear' }
@@ -147,7 +149,8 @@ function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
  * the least health the hero has had in it. A dive is one player's, so whoever keeps it says which hero is theirs with `me`. So closing the page never gives anything that playing on would not.
  */
 export function mark(dive: Dive, run: Run, tune: Tune, me = 0): Dive {
-  const now = { ...dive, ...totals(dive, run, me), where: { ...dive.where, kept: keep(run, me) } }
+  const { fill: _, ...rest } = dive
+  const now = { ...rest, ...totals(dive, run, me), where: { ...dive.where, kept: keep(run, me) } }
   // Loading does for the fallen what standing up does.
   if (!stands(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
   const had = run.fight?.heroes[me]
@@ -165,7 +168,7 @@ export function onward(dive: Dive, run: Run, me = 0): Dive | null {
   const { left } = run
   if (!left) return null
   const { where } = dive
-  const gone = { ...dive, ...totals(dive, run, me) }
+  const gone = { ...dive, ...totals(dive, run, me), fill: run.heroes[me].fill }
   if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
   if (left.to) return { ...gone, where: { ...where, path: [...where.path, left.to], kept: null } }
   return where.kind === 'dungeon' ? { ...gone, where: { kind: 'delve', ...where.above } } : null

@@ -5,8 +5,8 @@ import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
 import { type AttackId, type Blow, type BossKind, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
+import { isFull } from '../sim/fill'
 import { inMire } from '../sim/space'
-import type { SpellId } from '../sim/spells'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS, type SignatureId } from '../sim/weapons'
 import { type Arms, FIRST_ARMS, glowsOf, type Hand } from './arms'
@@ -29,9 +29,7 @@ import { lit, newLit } from './temper'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
 import { Reach } from './signatures/reach'
-import { aiming, aimOf } from './spells/aiming'
 import { HUES } from './spells/looks'
-import { Mark } from './spells/mark'
 import { Spells } from './spells/view'
 import { threatTo } from './threat'
 import { F, R, U } from './view'
@@ -76,8 +74,8 @@ type Player = {
   signature: SignatureId
   hilt: THREE.Vector3
   point: THREE.Vector3
-  /** The spell they were aiming when they were last drawn. */
-  aims: SpellId | null
+  /** How far the ring that says a spell is ready has opened. */
+  full: number
 }
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
@@ -122,7 +120,6 @@ export class Stage {
   private deaths = 0
   private sight: Sight
   private signatures: Signatures
-  private aimed = new Mark()
   private spells = new Spells()
   private flights = new Flights()
   private bench: Bench
@@ -174,16 +171,20 @@ export class Stage {
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40 * heroes)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
     const under = (radius: number, fragment: string) => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, p: { value: 0 }, q: { value: 0 } }))
+      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, s: { value: new THREE.Color() }, p: { value: 0 }, q: { value: 0 } }))
       m.renderOrder = 1
       return m
     }
     this.scene.add(this.reach.mesh)
     this.players = Array.from({ length: heroes }, (_, i) => {
       const group = new THREE.Group()
-      const mark = under(0.85, `uniform vec3 c; void main(){
-        float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); float tip=smoothstep(.5,.0,a)*.16;
-        if(r<.6||r>.67+tip) discard; gl_FragColor=vec4(c*2.,.9); }`)
+      // Outside it, once their blows have charged a spell, three arcs of its colour that go round. They open from the middle as it fills up.
+      const mark = under(1.16, `uniform vec3 c,s; uniform float q; void main(){
+        float r=length(vP.xz), t=atan(vP.x,vP.z), a=abs(t); float tip=smoothstep(.5,.0,a)*.16;
+        if(r>.6&&r<.67+tip){ gl_FragColor=vec4(c*2.,.9); return; }
+        float R=mix(.5,1.06,q), arc=abs(fract(t*.4775+uTime*.45)-.5), w=.075*smoothstep(.43,.2,arc);
+        float hot=step(abs(r-R),w), f=q*max(hot,.3*max(0.,1.-abs(r-R)/.13)); if(f<.04) discard;
+        gl_FragColor=vec4(s*(hot>.5?1.9:1.),f); }`)
       // Two things that must not be mistaken for each other. The time left is a thin ring that runs out clockwise, from the top of the
       // screen. What has been done to save them is a disc that grows from the middle until it touches the ring.
       const clock = under(1.7, `uniform vec3 c; uniform float p,q; void main(){
@@ -194,12 +195,12 @@ export class Stage {
       // Nobody can save someone alone, so a stage for one leaves it out.
       group.add(mark, ...(heroes > 1 ? [clock] : []))
       this.scene.add(group)
-      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), aims: null }
+      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), full: 0 }
     })
     this.bench = new Bench(this.scene, this.players[me].view)
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
-    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.aimed.group, this.spells.group)
+    this.scene.add(this.sight.group, this.sparks.mesh, this.signatures.group, this.spells.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene, (at, item, first) => {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
@@ -243,8 +244,6 @@ export class Stage {
     this.signatures.clear()
     this.spells.clear()
     this.finds.clear()
-    // Every held sound is let go of on the way, so whoever still aims is told of again.
-    for (const p of this.players) p.aims = null
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -415,20 +414,27 @@ export class Stage {
         this.signatures.begin(e.hero, e.x, e.z)
       } else if (e.type === 'part') this.part(e, edge)
       else if (e.type === 'spell') {
-        const at = this.players[e.hero].view.barrel(new THREE.Vector3())
+        const at = this.players[e.hero].view.palm(new THREE.Vector3())
         const color = HUES[e.spell]
         const [s, c] = [Math.sin(e.facing), Math.cos(e.facing)]
-        this.burst(at.x, at.y, at.z, 16, color, 3.6, s * 0.7, c * 0.7, 0.08)
-        this.burst(e.x, 0.12, e.z, 8, this.world.dust, 2.8, -s * 0.4, -c * 0.4, 0.16)
-        this.next(this.slashes, at.x, at.y, at.z, 0.7, color, 0.3)
-        this.light(at.x, at.z, color, 26)
-        this.jolt(0.1)
-        this.shove(-s, -c, 0.16)
+        // The ring they have stood in for so long flies outward, because all of it goes at once.
+        this.ring(e.x, e.z, 3, color)
+        this.burst(at.x, at.y, at.z, 30, color, 5, s * 0.7, c * 0.7, 0.1)
+        this.burst(e.x, 0.12, e.z, 18, this.world.dust, 4, -s * 0.4, -c * 0.4, 0.18)
+        this.next(this.slashes, at.x, at.y, at.z, 1.1, color, 0.3)
+        this.light(at.x, at.z, color, 40)
+        this.jolt(0.2)
+        this.shove(-s, -c, 0.3)
+      } else if (e.type === 'ready') {
+        const color = HUES[e.spell]
+        this.ring(e.x, e.z, 1.7, color)
+        this.burst(e.x, 0.3, e.z, 14, color, 2.8, 0, 0, 0.09)
+        this.light(e.x, e.z, color, 22)
       } else if (e.type === 'zap') {
         const [x, z] = [e.x - e.dx, e.z - e.dz]
         const { view, mark } = this.players[e.hero]
         // The first leaves the hand, wherever that is in this picture.
-        const from = dist(mark.position, { x, z }) < 0.8 ? view.barrel(new THREE.Vector3()) : new THREE.Vector3(x, 1.15, z)
+        const from = dist(mark.position, { x, z }) < 0.8 ? view.palm(new THREE.Vector3()) : new THREE.Vector3(x, 1.15, z)
         this.spells.arc(from, new THREE.Vector3(e.x, 1.1, e.z))
         this.next(this.slashes, e.x, 1.1, e.z, 0.5, HUES.lash, e.n * 1.3)
         this.light(e.x, e.z, HUES.lash, 13)
@@ -722,16 +728,17 @@ export class Stage {
         p.clock.material.uniforms.p.value = secondsLeft(h, opts.tune) / opts.tune.secondsDown
         p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
       }
-      const { off } = h.loadout
-      p.view.wear(look, arms, opts.build, off.kind === 'spell' ? off.spell : null)
+      const { spell } = h.loadout
+      const full = !!spell && isFull(h, opts.tune) && stands(h)
+      p.full = full ? Math.min(1, p.full + dt * 5) : Math.max(0, p.full - dt * 9)
+      p.mark.material.uniforms.q.value = p.full
+      if (spell) p.mark.material.uniforms.s.value.set(HUES[spell.id])
+      p.view.wear(look, arms, opts.build)
       p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
       p.view.blade(p.hilt, p.point)
-      for (const m of aiming(p.aims, aimOf(h), { hero: i, x: h.x, z: h.z })) this.tell(m)
-      p.aims = aimOf(h)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
     this.reach.draw(hero, glowsOf(this.players[this.me].kit.arms).weapon)
-    this.aimed.draw(run, hero)
     // One area at a time: whoever gathers is not about to shoot.
     this.sight.draw(run, hero, !stands(hero) || hero.action.kind === 'charge' ? null : opts.sight ?? null, this.players[this.me].view.barrel(new THREE.Vector3()), this.players[this.me].view.drawn)
 

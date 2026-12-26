@@ -151,11 +151,11 @@ function offer() {
 function hear(...heard: Parameters<Sound['play']>[0]) {
   if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
 }
-/** What the player fights with, and the signature and the spell being tried in their place, if there are any. */
+/** What the player fights with, and the signature and the spell being tried, if there are any. */
 const loadout = (): Loadout => ({
   ...classesOf(gear().arms),
   ...(settings.signature !== 'own' && { signature: settings.signature }),
-  ...(settings.off !== 'own' && { off: { kind: 'spell', spell: settings.off, level: settings.level } }),
+  ...(settings.spell !== 'none' && { spell: { id: settings.spell, level: settings.spellLevel } }),
 })
 function start(next: Mode, botSkill?: number) {
   const seed = freshSeed()
@@ -184,7 +184,7 @@ function plunge({ id, region, seed, grade }: Route, beside: boolean, botSkill?: 
   coming = nextSeed()
   foresee()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
-  partner = beside && !friend ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, 0) : null
+  partner = beside && !friend ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, 0, settings.tune) : null
   falls = []
   const next = bossFirst ? atBoss(id, seed, rules(), region) : begin(id, seed, rules(), grade, region)
   record({ type: 'begin', dive: next })
@@ -459,6 +459,7 @@ const inventory = new Inventory(act, () => settings.tune, chime)
 const crafting = new Crafting(act, () => settings.tune, hammer)
 const trade = new Trade(act, bought)
 controls.holds($('#pit button'))
+controls.casts($('#charge'))
 // Until it has been played across a real distance.
 $('#friend').hidden = !new URLSearchParams(location.search).has('online')
 const panel: ReturnType<typeof invitation> = invitation({
@@ -660,7 +661,10 @@ function advance(steps: number) {
   if (!showing() && !away()) stage.show(events)
   if (mode === 'testing') return
   // Felt as well as seen and heard, because the eyes are on the crowd.
-  if (controls.device === 'pad' && events.some((e) => e.type === 'charged' && e.hero === seat())) controls.pad.knock(0.35, 0.9, 110)
+  const felt = (type: RunEvent['type']) => controls.device === 'pad' && events.some((e) => e.type === type && 'hero' in e && e.hero === seat())
+  if (felt('charged')) controls.pad.knock(0.35, 0.9, 110)
+  if (felt('ready')) controls.pad.knock(0.6, 0.6, 160)
+  if (felt('spell')) controls.pad.knock(1, 0.5, 200)
   if (mode === 'title') {
     if (lost(2)) start('title', 0.95)
     return

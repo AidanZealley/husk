@@ -9,6 +9,9 @@ import { type GunId, type Loadout, type SignatureId, STARTER, type WeaponId } fr
 
 export const STEP = 1 / 120
 
+/** Where a spell should go: a place, as a cursor has, or only a way, as a stick or a tap has. Then it finds whom it does most to, no further to either side of that way than `lean`, a cosine. */
+export type Aimed = { at: Vec } | { way: Vec; lean: number }
+
 export type Input = {
   move: Vec
   /** Click-to-move destination. Used only when `move` is zero. */
@@ -18,10 +21,10 @@ export type Input = {
   attack: boolean
   /** The same button is still down, which gathers. */
   hold?: boolean
-  /** The other button is down: a gun goes on firing, and a spell is aimed until it is let go. */
+  /** The gun's button is down, and it goes on firing. */
   shoot: boolean
-  /** It went down since the last step, which is one spell at most. */
-  cast?: boolean
+  /** The spell's button went down since the last step. One press is one spell, and there is nothing to hold. */
+  cast?: Aimed
   dash: boolean
   /** Held to go down into a dungeon. */
   use?: boolean
@@ -42,9 +45,7 @@ export type HeroAction =
   | { kind: 'signature'; signature: SignatureId; power: number; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
   | { kind: 'shoot'; gun: GunId; t: number; live: boolean }
-  /** Showing where a spell will go, which is `at` for now. It costs nothing yet, and can be held for as long as they like. */
-  | { kind: 'aim'; spell: SpellId; level: SpellLevel; at: Vec; t: number }
-  /** Casting it there, `t` seconds after it was let go. It is paid for as it leaves the hand. */
+  /** Casting a spell at a spot, `t` seconds after the press. It is paid for as it leaves the hand. */
   | { kind: 'cast'; spell: SpellId; level: SpellLevel; at: Vec; t: number }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
@@ -59,6 +60,8 @@ export type Hero = Vec & {
   facing: number
   hp: number
   ammo: number
+  /** The charge for a spell, up to `spellCharge` in `tune.ts`. See `fill.ts`. */
+  fill: number
   loadout: Loadout
   strength: Strength
   action: HeroAction
@@ -70,7 +73,7 @@ export type Hero = Vec & {
   safe: number
   dashWait: number
   /** The latest press, held briefly so an early press still counts. */
-  buffer: { want: 'dash' | 'attack' | 'cast'; t: number } | null
+  buffer: { want: 'dash' | 'attack'; t: number } | { want: 'cast'; t: number; to: Aimed } | null
   /** Which blow of the chain comes next, while the chain is still alive. */
   combo: { next: number; t: number }
 }
@@ -218,6 +221,8 @@ export type RunEvent = Vec &
      * Upheaval: `land`, then each `tooth`, where `n` counts from 0. `size` is how far to each side it reaches, in metres.
      */
     | ({ type: 'part'; signature: SignatureId; part: Part; n: number; power: number; size: number; facing: number } & Who)
+    /** Their blows have charged a spell, and one is asked for before they have. */
+    | ({ type: 'ready' | 'unready'; spell: SpellId } & Who)
     /** A spell leaves the hand. */
     | ({ type: 'spell'; spell: SpellId; level: SpellLevel; facing: number } & Who)
     /** Lightning reaches its `n`th here, from as far off as `dx`, `dz` says. */
@@ -296,11 +301,11 @@ export type Run = {
 export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 const newHero = (at: Vec, tune: Tune, loadout: Loadout): Hero => ({
-  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, loadout, strength: NO_GEAR,
+  ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, fill: 0, loadout, strength: NO_GEAR,
   action: { kind: 'free' }, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
 })
 /** Adds a hero beside the first. Only before the first step, because every machine has to agree on who is there. */
-export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'gathers'>> = {}) {
+export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'fill' | 'gathers'>> = {}) {
   const at = { x: run.heroes[0].x - 1.2, z: run.heroes[0].z + 1.2 }
   contain(at, HERO_SIZE, run.area)
   run.heroes.push({ ...newHero(at, tune, loadout), ...more })
@@ -311,8 +316,8 @@ export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick
 export function carry(run: Run, { lives, heroes }: Run) {
   run.lives = lives
   run.heroes.forEach((h, i) => {
-    const { hp, ammo, action } = heroes[i]
-    Object.assign(h, { hp, ammo }, action.kind === 'dead' && { action: { ...action } })
+    const { hp, ammo, fill, action } = heroes[i]
+    Object.assign(h, { hp, ammo, fill }, action.kind === 'dead' && { action: { ...action } })
   })
   return run
 }

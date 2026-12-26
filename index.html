@@ -26,6 +26,7 @@
 <div id="hud">
   <div id="hp" role="progressbar" aria-label="Health"><b></b><i></i><em></em></div>
   <div id="ammo" aria-label="Gun charge"></div>
+  <button id="charge" type="button" tabindex="-1" hidden><i></i><kbd class="keys">E</kbd><kbd class="pad">LB</kbd></button>
   <p id="lives" hidden></p>
   <p class="purse"></p>
   <ul id="elites"></ul>
@@ -73,6 +74,7 @@
     <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
     <div><dt>Charged attack</dt><dd>Hold attack, let go</dd></div>
     <div><dt>Shoot</dt><dd class="keys">Right click</dd><dd class="pad">Right stick and RT</dd></div>
+    <div><dt>Spell, once charged</dt><dd class="keys">E</dd><dd class="pad">LB</dd></div>
     <div><dt>Dash</dt><dd class="keys">Space</dd><dd class="pad">A or LT</dd></div>
     <div><dt>Drop in</dt><dd class="keys">Hold F</dd><dd class="pad">Hold B</dd></div>
     <div><dt>Inventory</dt><dd class="keys">Tab</dd><dd class="pad">View</dd></div>
@@ -165,7 +167,7 @@
   <div class="row"><h2>Charged attack</h2><div id="signature" class="choice"></div></div>
   <small>What holding the attack button gathers for. Every weapon has its own, and here you can try any of them with whatever is in your hand.</small>
   <h2>For trying spells</h2>
-  <div class="row"><h2>Other hand</h2><div id="off" class="choice"></div></div>
+  <div class="row"><h2>Spell</h2><div id="spells" class="choice"></div></div>
   <div class="row"><h2>Level</h2><div id="level" class="choice"></div></div>
   <small id="spell"></small>
   <div class="row"><h2>Temper 5</h2><div id="exalted" class="choice"></div></div>
