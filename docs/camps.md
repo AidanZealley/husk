@@ -26,6 +26,7 @@ Every region has a meeting place of its own, right beside its delve. You wake th
 Two or three people with a use, never a street of shops.
 
 - **The smith** tempers gear, at the costs in [upgrades.md](upgrades.md). Seeing a piece start to glow belongs in front of you, not in a menu.
+- **The teacher** stands in the open beside three dummies, and teaches heavy attacks and spells: [skills.md](skills.md).
 - **The trader** has three offers, new after each delve. One is always a piece of this region's sets that you don't own, while there is one, so bad luck has an end. One is sealed: like a dungeon's sign, it shows the class of prize and not the prize.
 - **The gate** shows where you can go and how hard it is.
 
@@ -51,7 +52,7 @@ Problem class: a hub between runs, with a shop. Patterns: the camp is **one more
 | State | Only writer | Readers |
 | --- | --- | --- |
 | `profile.now`: `away`, `camp`, or the `dive` in progress | `apply(profile, event)` | The title, the camp, whether the smith and the trader will deal |
-| `profile.ore`, `scrap`, `cores` | `apply` | Crafting, the trader, the inventory, the words in the corner |
+| `profile.ore`, `scrap`, `cores`, `trophies` | `apply` | Crafting, the trader, the inventory, the words in the corner |
 | `profile.owned`, the temper of everything kept | `apply` | As before |
 | `profile.stall`: `seed`, of the last dive that brought back any ore or cores, which every beaten camp gives, and `taken`, which of that seed's offers are gone. One value, so a new seed can't come with old marks | `apply`: `end` and `begin` close the dive before them and set it, `buy` adds to `taken` | `offersOf` |
 | Where the hero walks: a run of the area `CAMP`, with no groups and one exit | `step` | Renderer, signs, prompt |

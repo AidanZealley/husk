@@ -1,6 +1,6 @@
 # Skills
 
-Status, 26 December 2026: **step 1 is built** (the bar, the four heavy attacks, the three spells and the buttons). The teacher, trophies and saves are still a plan. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
+Status, 26 December 2026: **steps 1 to 3 are built**: the bar, four heavy attacks, three spells, and learning them from the teacher for trophies. Levels 2 and 3 of the heavy attacks, Millstone and Headsman are still a plan. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
 
 **The game in one line:** the dead release dust, dust fills one bar, and the bar pays for heavy attacks (a quarter or half of it) or a spell (all of it).
 
@@ -10,7 +10,7 @@ Status, 26 December 2026: **step 1 is built** (the bar, the four heavy attacks, 
 - **A heavy attack** is one press and lands almost at once. A quick sword's costs a quarter of the bar, a heavy sword's costs half and is bigger.
 - **A spell** is a heavy attack from further off. It takes the whole bar. You have one beside your gun.
 - **Skills are different, not better.** All of one kind are worth about the same dust, and differ in how they are played. A new zone adds choices. Levels are how a skill you like gets better.
-- **The teacher**, new in the camp, will teach them and raise their levels for **trophies**, which elites and bosses leave.
+- **The teacher**, new in the camp, teaches them and raises their levels for **trophies**, which elites and bosses leave.
 - The sword's temper still says how hard everything hits, so nothing is paid for twice.
 
 ## Dust: the state model
@@ -51,7 +51,7 @@ Two things are worked out when asked and never stored: where a spell would land 
 6. LB alone changes nothing in the run. Only RT does, and a trigger that has cast never goes on to shoot until it is let go.
 7. The mark is where it goes.
 8. The simulation has the dust at once. Seeing it fly in is only a picture, so a press is never refused because of it.
-9. Closing the page never gives more than playing on would. Until the save has a place for it, a dive opened again begins with an empty bar.
+9. Closing the page never gives more than playing on would. The save keeps the least dust there was since the fight began, as it does with health.
 
 A dive begins with half a bar, so there is something to press in the first camp.
 
@@ -153,7 +153,7 @@ A new zone adds one or two choices, and may favour another kind than the last. I
 | **Crypt**: crowds that come up close | Undertow | Millstone | Arc Lash, Gyre |
 | **Overgrown Works**: open country and great beasts | Oathwings | Headsman | Cinderfall |
 
-The teacher shows what a zone adds once you have got that far. Later: Choir's Shell, which helps against a boss, and Rime. Both have to be worth a whole bar.
+The teacher has a card for everything from the start, and those of a zone you haven't reached are dark and only say where they are taught. Later: Choir's Shell, which helps against a boss, and Rime. Both have to be worth a whole bar.
 
 ### Millstone: when they are all round you
 
@@ -172,33 +172,22 @@ It was made around gathering, which moved the spot further off. Now it is one pr
 - **Its price:** you end up beside something dangerous, in the open, for most of a second. A miss costs half a bar.
 - **What to watch:** it is the only one that is worth more on one enemy than the rest. If the heavy sword then beats a boss clearly more often than now, its harm comes down first.
 
-## Skills in the profile (not built)
+## Skills in the profile
 
-```ts
-type Kind = 'sword' | 'heavy'                 // quick and heavy
-type Skill = SignatureId | SpellId            // each signature's row says which Kind it is for
-type SkillLevel = 1 | 2 | 3
-type Profile = { …
-  known: Partial<Record<Skill, SkillLevel>>
-  chosen: { sword: Held<'sword'>; heavy: Held<'heavy'>; spell: SpellId | null }
-  trophies: number
-}
-```
-
-`Held<'heavy'>` is only the heavy attacks, so a choice that does not fit does not compile.
+`src/sim/skills.ts` says what a skill is, over the tables that say what each does: `SIGNATURES` and `SPELLS`. `known` in the profile has the level of each that was learned, `chosen` one for each kind (`sword`, `heavy` and `spell`), and `trophies` is a count like ore. `src/profile/skills.ts` works out the rest: what the teacher shows, what the next level costs, what is in use. A save can name a skill that this build does not have. It is kept, and what everybody starts with is used in its place.
 
 | Problem | Pattern |
 | --- | --- |
 | Learning and choosing | One event to the profile's **reducer** (`apply`), which checks, pays and gives, as tempering does |
 | An attack that must fit the sword | **Worked out, never stored**: `loadoutOf(profile)` looks up the choice for the class in hand, so changing sword needs no second step |
-| Trying before paying | **The profile as it would be** (`trying`), as at the smith |
+| Trying before paying | **The profile as it would be** (`lent`), as at the smith |
 
 | State | Where | Only writer | Readers |
 | --- | --- | --- | --- |
 | `known`, `chosen`, `trophies` | Profile | `apply` | `loadoutOf`, the teacher, the inventory |
 | `hero.loadout` | Run | The hero's own turn, from `input.equip`, when free | As now |
 | `dive.dust`, and the least of it in `run.fight` | Dive | The same functions that keep `ammo` | `enter` |
-| `lent`: what is being tried at the dummies, or null | Page, in the camp only | The teacher's screen sets it, leaving the camp clears it | The page's `loadout()` |
+| `trial`: what is being tried at the dummies, or null | Page, in the camp only | The teacher's screen sets it. Going anywhere, talking to the teacher or changing anything clears it | `gear()` in `main.ts`, the words in the corner |
 
 | New event | Does | Refused |
 | --- | --- | --- |
@@ -209,7 +198,7 @@ type Profile = { …
 
 **Online:** each brings their own skills. `readSay` refuses an attack that does not fit its sword. Trophies are finds, so both players get them.
 
-## Trophies (not built)
+## Trophies
 
 | Material | From | For |
 | --- | --- | --- |
@@ -220,22 +209,15 @@ type Profile = { …
 
 - **The name** is plain and says why only the great ones leave them. "Fragment", "shard" and "crown" would touch the story.
 - **The last level also takes one core fragment**, because the story has agreed that those improve spells.
-- **Elites in dungeons leave them too**, although a dungeon gives only its prize today. One who leaves nothing would look like a mistake.
+- **Elites in dungeons leave them too**, beside the dungeon's one prize. One who leaves nothing would look like a mistake.
 
 | | Learn it | To level 2 | To level 3 |
 | --- | --- | --- | --- |
 | Trophies | 2 | 6 | 12, and a core fragment |
 
-**Learning is cheap and levels are not**, so you try many and commit to a few. Counted before dust in `pnpm climb` (7 careful and 4 middling players): a dive brings **4 trophies**, or 2 for whoever stays out of the dungeon, and 4 more if the boss falls.
+**Learning is cheap and levels are not**, so you try many and commit to a few. A dive brings about **4 trophies**, or 2 for whoever stays out of the dungeon, and 4 more if the boss falls. `pnpm climb` has bots shop at the teacher, and says what they have as they set out for the second region: after 4 dives, 20 trophies. That is a spell and two attacks learned and two of them at 2, or one at 3 and nothing else.
 
-| By then | Dives, careful | Trophies in all | Which pays for, as an example |
-| --- | --- | --- | --- |
-| The first dive | 1 | 2 to 4 | A first spell |
-| Doorkeeper beaten | 4 | 20 | A spell and two attacks learned, two of them at 2 |
-| Hound whole | 7 | 32 | The spell at 3, one attack at 2, and three more learned |
-| Every skill at 3 | About 40 | 176 | |
-
-## The teacher (not built)
+## The teacher
 
 **Where:** a third person in both camps, in sight of where you wake, with open floor beside them.
 
@@ -245,16 +227,16 @@ type Profile = { …
 - For an attack of the other kind, you are lent a plain sword to go with it.
 - Dummies are enemies to `step`, so every blow, sound and number is the real one. They have no group, so no fight begins and nothing is paid. They can't be felled and never strike.
 
-**The screen** is laid out as the inventory is, worked by the same counting and tiles.
+**A skill is a card**, not a thing in the bag. A heavy attack is a forged plate and a spell a window in its own colour. `src/app/cards.ts` and `cards.css` alone say how one looks. The pictures and how to get more of them are in [cards.md](cards.md).
 
-- **Teacher:** three places beside the hero: quick, heavy, spell. The grid shows every skill for that place, unknown ones dark. Below it are the name, three marks for the level, what the next one adds, and its price. A learns or improves, X tries, B goes back.
-- **Inventory:** the last two places in the right column are the heavy attack for the sword in hand, and the spell. Opening one lists what you know, and A chooses it.
+- **Teacher** (`src/app/teaching.ts`): every card there is, in a column for each kind, and the one you look at large, with what it does, what each level adds and what the next one takes. A learns or raises it, X tries it, Y uses it, B closes.
+- **Inventory:** the last two places in the right column are small cards: the heavy attack for the sword in hand, and the spell. Opening one shows the cards you know where the bag is, and A uses one.
 
-## Saves (not built)
+## Saves
 
-Version 9 becomes version 10:
+Version 9 became version 10:
 
-- **All four heavy attacks built today are known at 1.** The options let anyone use any of them, so nobody loses one. Upheaval on a quick sword, or a quick attack on a heavy one, does end, because an attack now belongs to its kind of sword.
+- **All four heavy attacks built today are known at 1.** The options had let anyone use any of them, so nobody loses one. Upheaval on a quick sword, or a quick attack on a heavy one, does end, because an attack now belongs to its kind of sword.
 - The attack of the sword in hand is chosen for its kind. The other kind gets Clean Line or Upheaval.
 - **No spell is known,** because none was ever owned, only tried in the options. Two trophies come with the save, which is one lesson.
 - A dive in progress goes on, and keeps its dust from then on. Trophies come last in the list of what an area leaves, because a saved dive counts by that order.
@@ -264,13 +246,13 @@ Version 9 becomes version 10:
 | | What | To play | To check | Risk |
 | --- | --- | --- | --- | --- |
 | **1, built** | Dust, the heavy attacks at a press, a gun and a spell together, the buttons. The options still choose what is tried | A dive with each sword and spell | `dust.test.ts`, `survive`, `worth`, `pace boss`, `online` | It may not feel earned, or be too hard for whoever never presses Y |
-| 2 | Skills in the profile, heavy attacks by kind of sword, two places in the inventory, dust kept in the save | Change swords and attacks | `save.test.ts`, `saves`, `online` | Old saves |
-| 3 | Trophies, the teacher, the dummies. The options for trying go | From nothing to a first spell | `climb`, taught to shop for skills, `drops`, `camp.test.ts` | The pace, and dummies being the first enemies with no group |
-| 4 | Millstone and Headsman | At the dummies, then the stag | `attacks.test.ts`, `worth`, `pace boss works arms`, `poses` | Poses take longest. Headsman may be too good at bosses |
-| 5 | Levels 2 and 3 of the heavy attacks | Each at the dummies | The same, and `sounds layers` | Twelve small things to draw and hear. Can be done a few at a time |
+| **2, built** | Skills in the profile, heavy attacks by kind of sword, two places in the inventory, dust kept in the save | Change swords and attacks | `save.test.ts`, `saves`, `online` | Old saves |
+| **3, built** | Trophies, the teacher, the dummies. The options for trying are gone | From nothing to a first spell | `climb`, taught to shop for skills, `drops`, `camp.test.ts` | The pace, and dummies being the first enemies with no group |
+| 4 | Levels 2 and 3 of the heavy attacks | Each at the dummies | The same, and `sounds layers` | Twelve small things to draw and hear. Can be done a few at a time |
+| 5 | Millstone and Headsman | At the dummies, then the stag | `attacks.test.ts`, `worth`, `pace boss works arms`, `poses` | Poses take longest. Headsman may be too good at bosses |
 | 6 | Choir's Shell and Rime | A boss with the Shell | As for step 1 | The Shell could make a boss harmless |
 
-Until step 5 the teacher sells only the first level of heavy attacks.
+Until step 4 the teacher has only the first level of heavy attacks.
 
 **Left out:** staffs, which would be a third kind beside quick and heavy, and skills that a boss teaches.
 
