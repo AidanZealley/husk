@@ -1,116 +1,118 @@
-# The wardrobe and the forge
+# Inventory and crafting
 
-Status: asked for by Aidan on 2026-12-26, in place of the bag, which did both and explained neither. Prices, what a temper is worth and the balance are as they were ([upgrades.md](upgrades.md)).
+Status: a proposal from 2026-12-26, for what Aidan asked for that day. Nothing of it is built. It replaces the first plan in this file, and the bag. Where it disagrees with [upgrades.md](upgrades.md) or [camps.md](camps.md), this is newer.
 
-- **The wardrobe** answers one question: what am I wearing? It opens anywhere. It spends nothing.
-- **The forge** makes one thing better, at the camp's smith and nowhere else. It takes a held button, so that nobody tempers by accident and everybody sees what it took.
+- **Things are single items.** Each find stays a thing of its own until it is dismantled. Nothing merges or melts by itself.
+- **What is worn is what counts**, for armour, damage and a set's gift. A set gives its gift when all of it is worn.
+- **The inventory** opens anywhere, also on a dive. It compares, equips and dismantles.
+- **Crafting** makes one thing better, at the camp's smith and nowhere else. One press, one upgrade.
 
 ## Problem class and patterns
 
 | Problem | Pattern | Why |
 | --- | --- | --- |
-| Spending things with a held button that may be let go | **A single commit point.** The hold is a preview that belongs to the screen. One event to the profile's reducer pays and raises in the same step, when the last material is in | Nothing has to be given back, because nothing was taken. No refund can be forgotten |
-| What the forge is doing | **State machine**, one value with a `kind` | Filling, striking and wearing can never be true together |
-| What is on the screen | **A view worked out from the profile and what is chosen**, painted again only when one of them changed | No screen keeps a copy of what is owned |
-| Moving about with a controller | **A cross of two lists.** Up and down change the place, left and right what is in it | Every direction means one thing, so nothing is guessed from where buttons are |
-
-The hold is not a new state in the profile and not an event with a beginning and an end. Two events would have needed a third for every way a hold can break off.
+| Things that are worn, carried or gone | **Every thing is in exactly one container.** `worn` holds the thing itself and not a pointer to it. Equipping swaps two things | A thing can't be worn twice or worn and dismantled, and no pointer can lead to something gone. The hands can't be empty, because their type has no null |
+| Spending materials | **One event that checks, pays and gives** in the same step of the reducer | Nothing to give back, nothing half done |
+| "What would this change?" | **Compare two profiles**: the one there is, and the one there would be | One function answers for equipping, for taking off and for tempering. The words can never disagree with the rules |
+| The show at the smith | **A timeline worked out from one number**, started after the event | It can be skipped at any moment, because nothing waits for it |
+| Moving about with a controller | **Lists and a grid moved through by counting**, and one button for each action | Nothing is guessed from where something is on the screen |
 
 ## State
 
+```ts
+type Thing = { id: number; kind: Item; temper: Level; fresh?: true }
+type Profile = {
+  worn: Record<Slot, Thing | null> & Record<Hand, Thing>
+  carried: readonly Thing[]
+  made: number            // how many things there have been, which numbers the next one
+  ore, scrap, cores, hearts: number
+  now, past, stall, open  // as they are
+}
+```
+
+`owned`, `shown`, `gift` and `bag` go. Things of one kind can differ later by a new field on `Thing`.
+
 | State | Only writer | Readers |
 | --- | --- | --- |
-| `profile.now`: where the character is. `away` (title, end screens, arena), `camp`, or `dive` with how far it got and what was found. **One value, so nobody is at the camp and on a dive at once** | `apply`: `begin`, `enter` and `find` in a dive, `end`, `camp`, `leave` | `temper`, `heart` and `buy`, which are refused anywhere but `camp`. The title. The page, when it makes the run |
-| `profile.owned`, `ore`, `cores`, `hearts` | `apply` | Both screens, the trader, `equipped` |
-| `profile.fresh`: things owned and not looked at yet | `apply`: `find` adds the first of a kind, `seen` takes away | The marks in the wardrobe, the number on its button |
-| `gain`, beside each find of a dive: what it did for its kind | `apply`, in `find` | The line when it is picked up, the end of the dive |
-| `place` and `item`, what is being looked at | The screen itself, `Wardrobe` or `Forge` | What the hero tries on, or what lies on the anvil |
-| `Forge.work`, what the forge is doing | `Forge` | The moulds, the anvil, the smith, the hero |
-| `Controls.grip`: what holds the button on the screen, if anything: a pointer, a key or the controller's A | `Controls`. A fresh press begins it. Letting go, a lost window, a lost controller and leaving the screen end it | `Forge.tick`, once a frame |
-| What is on the anvil: two shapes and the light of each | `Bench` in the renderer, from what `Forge` shows | The pipeline |
+| `worn`, `carried`, `made` | `apply` | `equipped` (look, arms, strength), both screens, the trader |
+| `ore`, `scrap`, `cores`, `hearts` | `apply` | Crafting, the trader |
+| `now`: `away`, `camp`, or the `dive` with what was found on it | `apply` | `temper`, `heart` and `buy`, which are refused anywhere but `camp`. The title |
+| `Inventory.view`: `looking` at something, `asking` about dismantling it, `marking` many, or `sure` about those | `Inventory` | Its page. The hero, who tries on what is looked at |
+| `Crafting.tab`, `at` and `show`. `show` is null, or what was made and for how long it has been shown | `Crafting` | Its page, the anvil, the smith, the hero |
 
-Worked out when asked, never stored: whether something can be paid for, what is still missing, what a temper changes, what the smith could do now (`forgeable`), which piece protects.
+Worked out when asked, never stored: armour, damage, which gift is in use, what is better or weaker, what something dismantles into, what can be paid for.
 
-### `Forge.work`
+### Events
 
-```
-choosing { load }          0 is empty moulds, 1 is all in
-   │  held: load rises. let go: it falls back, faster. Choosing something else empties it
-   │  load reaches 1  →  THE COMMIT: one `temper` or `heart` event
-   ▼
-striking { made, t }       one blow for each temper reached. Only drawn
-   ▼
-wearing { made, t }        the hero turns once with it on, and numbers count up. Only drawn
-   ▼
-choosing { load: 0 }
-```
-
-`made` is what the event did: the thing, and the profile before it. Any fresh press while striking or wearing goes straight to `choosing`. A heart has no `wearing`.
-
-### When materials are spent
-
-At one instant: the frame in which `load` reaches 1. `apply` checks the place, the cost and the step, pays and raises, and `Save` writes that to storage before the frame goes on.
-
-| What happens | During the hold | After it |
+| Event | Does | Refused |
 | --- | --- | --- |
-| The page is closed or crashes | Nothing was spent | The temper is saved. Only the show is lost |
-| The window loses focus | `grip` ends. The page stands still, and what was in runs out again when it is back. It takes a new press to go on | The show waits, and goes on |
-| The controller drops out or runs flat | `grip` ends in the next frame, and what was in runs out | The show goes on |
-| Another thing is chosen, or the screen is left | The moulds are empty at once | Any press ends the show |
-| Storage is full | As ever | It counts, and is written with the next change that fits (`behind`) |
+| `find` | Makes a thing, or adds a material. It puts itself on if that place is bare and nothing is carried for it. The back of a suit made to have no cloak stays bare, so `?practice=` keeps its suit | Twice for one find |
+| `equip { id }` | Swaps it with what is worn there | It isn't carried |
+| `takeOff { place }` | Moves it to what is carried | A hand, or a bare place |
+| `dismantle { ids }` | Takes all of them out of what is carried, and pays once | Any of them isn't carried. Then nothing happens at all |
+| `temper { id, to }` | Raises something worn or carried | Away from the camp, too little, or `to` isn't its next step |
+| `heart`, `buy` | As now | Away from the camp, or too little |
+| `seen { id }` | It is no longer new | |
 
-Must always hold:
+### Must always hold
 
-1. **Nothing is spent until the last of it is in**, and then all of it at once. The numbers that fall during a hold are only shown.
-2. **Only at the camp.** `apply` asks `profile.now` and not which screen is open. The title is not the camp, and neither is a dive.
-3. **One hold, one temper.** The event names the step it is for (`to`), so one that comes twice changes nothing the second time. The next needs a new press.
-4. **Whatever is drawn can be skipped** and changes nothing about what is owned.
-5. **A find is owned from the moment it is picked up.** No event leaves one waiting, so none can be forgotten.
-6. No event lowers a temper or takes away anything owned.
-7. **Nothing at the forge is red**, and nothing in it makes a shader: both shapes on the anvil are made with the stage and use the hero's own material.
+1. A thing is in one place, once. Its number is never used again.
+2. Only `dismantle` makes a thing go away, and it can't reach anything worn.
+3. Both hands always hold something.
+4. Tempering, hearts and trading happen only at the camp. `apply` asks `now`, not which screen is open.
+5. Whatever is drawn after a press can be skipped, and changes nothing that is owned.
+6. Going round always loses: buying or tempering something and then dismantling it never brings back what it cost.
 
 ### What runs at the same time
 
-The page's frame loop steps the run or a screen, never both. With a friend the shared run goes on under the wardrobe, and what they find may change the profile. Both screens ask for the profile each frame, so they see it.
+The page steps the run or shows a screen, never both. With a friend the run goes on under the inventory, so a find can arrive while it is open. Both screens ask for the profile every frame, and each names things by their number, so nothing that arrives moves what is looked at or marked. A friend who starts a dive while somebody is at the smith closes that screen. Everything there was paid for in one step or not at all.
 
-## Saves from before
+A dive that waits is never ended without a word. While there is one, the title offers only **Carry on** and **Go home**, which says that the dive ends. A save closed at the camp opens as `away`.
 
-A save with things still in its bag loses nothing: they are kept in the order they were found, by the same rules as pressing Keep all. Copies raise to temper 2, and melt into 10 ore after that. The first of each kind is marked as new.
+## Inventory
 
-Loose copies no longer exist, so the trader has no spares to buy. They fetched exactly what melting gives.
-
-## The wardrobe
+What is worn on the left with the hero, everything carried in a grid, and two cards: what is looked at, and what is worn there. Differences are marked better or worse, never in red. Under the cards it says in plain words what changes, starting with what matters most: how many blows of the boss fell you, how much blows hurt, how hard yours land, and any set's gift that is won or lost.
 
 | | Controller | Keys | Pointer |
 | --- | --- | --- | --- |
-| Change the place | Up, down | Up, down, W, S | Press it |
-| Look at a piece | Left, right | Left, right, A, D | Press it |
-| Wear it | A | Enter, Space | Press it again, or its button |
-| Wear all there is of its set | X | X | Its button |
-| Use its set's gift | Y | G | Its button |
-| Leave | B, View | Esc, Tab | Done |
+| Move | Stick or pad. Left out of the grid leads to what is worn, and right leads back | Arrows, WASD | Press it |
+| Only one place | LB, RB | Q, E | The row of places |
+| Equip, or take off | A | Enter | Its button, or press it again |
+| Dismantle | X | X | Its button |
+| Dismantle many | Y | G | Its button |
+| Back | B | Esc | Done |
 
-What it says of a piece is always against what is worn there now. **Your best piece for each place protects you, whatever you show**, so for armour that is nearly always "only looks change", and it says which piece protects.
+- The grid is sorted by place and then by strength. New things have a mark until they were looked at, and an arrow marks what is stronger than what is worn.
+- Dismantling asks first if the thing is tempered or stronger than what is worn. Everything else goes at once.
+- **Dismantle many**: the same grid, where A marks. Two quick picks: everything weaker than what is worn, and copies that are only as good as well. A sword or a gun is only weaker than one that fights in the same way. It shows the total, and asks once.
 
-## The forge
+## Crafting
 
-The same cross, so there is one thing to learn. The list has one more line, **a heart**, which is made of six cores with the same hold. Improving spells can be another line one day.
+Three tabs: Equipment, Skills, Spells. LB and RB go between them. Each gives the screen the same kind of list: a picture, a name, the level, and the next level with its cost and effects. Skills and Spells have nothing in them yet, and say so.
 
-| Reaching temper | Hold | Then | In all |
-| --- | --- | --- | --- |
-| 2 | 1.2 s | 2 blows and a turn | About 4 s |
-| 3 | 1.8 s | 3 blows | About 5 s |
-| 4 | 2.4 s | 4 blows | About 6.5 s |
-| 5 | 3 s | 5 blows, the dark before the light, and the bell | About 9 s |
-| A heart | 1.8 s | 1 blow | About 2.5 s |
+One list from top to bottom: what is worn first, then what is carried, and a heart last, which is made of six core fragments. Beside it the piece lies on the anvil as it is and as it would be, with the effects and the materials. **Forge** can be pressed when there is enough of everything. What is missing says how much, and where it comes from.
 
-## Sounds to be made
+After the press the materials go into their moulds, the smith strikes once for each temper reached, and the hero turns once with it on. Any press skips to the end.
 
-It uses what there is: ore and cores as they are picked up, the smith's hammer, the bell of a dungeon's prize. These would be better, in order:
+| Reaching | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- |
+| About | 2.5 s | 3.5 s | 4.5 s | 7 s, with the dark before the light and the bell |
 
-1. **Ore pouring** into a mould for as long as it is held, held by a voice, so that letting go stops it. It should rise as the mould fills.
-2. **A core locking in**: a short heavy click with a note, one step higher for each.
-3. **A heart lighting**: a breath in and a low hum that stays until the first blow.
-4. **All of it running back** when let go: short and soft, never a failure.
-5. **The smith's blow**, large and near, in five strengths. The one there is was made to be heard from across the camp.
-6. **The last blow at 5**, before the bell.
+## Materials
+
+**Ore** for armour and swords. **Scrap** for guns, and later for skills and spells. **Core fragments** and **hearts** are the rare ones. Every number is in one table, `ECONOMY`, in `src/profile/economy.ts`. What fights leave is part of the simulation and stays in `PAYS`.
+
+| | Starting point |
+| --- | --- |
+| Reaching 2, 3, 4, 5 | As now: 10, 40, 60 and a core, 150 and 3 cores and a heart. In ore or scrap, by what it is made of |
+| Dismantling something as made | 10 of what it is made of. That is what a copy was worth |
+| Dismantling something tempered | The same, and half of what its tempers cost, rounded down |
+| A camp | The ore it gives now, and about a third as much scrap |
+
+`pnpm climb` has to give what it gives now for a careful bot: Leather whole by dive 2, all of it at 3 by dive 4, Hound whole by dive 7.
+
+## Saves from before
+
+Version 7 becomes version 8. Everything owned and everything in the bag becomes a thing at its temper. In each place the strongest is put on. In the hands it is what was held, unless there is a stronger one that fights in the same way. Nothing is dismantled. A dive in progress goes on.
+
+**One thing is lost:** the tenth that pieces lying about used to add. For whoever has all of Hound at 1 and Leather at 4, blows hurt about 10% more than before.
