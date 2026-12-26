@@ -2,6 +2,44 @@
 
 Status: a plan, 26 December 2026. Nothing here is built. Where it disagrees with [spells.md](spells.md) (a gun or a spell, pips, five levels, "Overload") or [forge.md](forge.md) (the tabs for skills and spells, scrap for skills), this is newer. [attacks.md](attacks.md) stays true apart from the table that ties each attack to one sword.
 
+## Dust: the state model
+
+Written before the code, 26 December, after Aidan had played held attacks. Where the rest of this page says otherwise, this is newer.
+
+**The game in one line:** the dead release dust, dust fills one bar, and the bar pays for a heavy attack (a quarter or half of it) or a spell (all of it).
+
+**Class of problem:** one resource with several ways to earn it and several to spend it. **Pattern:** an account. One number, one place that adds to it, one that takes from it, and both refuse rather than go below nothing or above full. What it buys is the **state machine the hero already has**: `signature` and `cast` are values of `hero.action`, so a hero can't be doing both.
+
+**What goes**
+
+- Gathering: the `charge` action, `input.hold`, `GATHER`, every range from weak to full, `power` on strikes and events, the events `charge`, `charged` and `uncharge`, the hum, the light on the floor while gathering, and what a bot knew about holding on.
+- Blows filling the bar: `fills` on each swing.
+- `letDrop`, because there is no longer anything to drop.
+
+**What is new**
+
+| State | Only writer | Readers |
+| --- | --- | --- |
+| `hero.dust`, from 0 to `dustToFill` | `src/sim/dust.ts`: `release` adds, `pay` takes. A new area is given what was carried in | The hero's own turn, bots, the bar on the screen |
+| `input.heavy`: pressed since the last step | Whoever plays | `step` |
+| `hero.action: signature`, with only which one and for how long | The hero's own turn | Everything that draws, sounds or plays |
+| `pad.loaded`: the trigger belongs to the spell until it is let go | `Pad`, as it is looked at | `padInput` |
+| Where a spell would land | **Never stored.** Worked out by `whereTo` for each picture while LB is held, and again by the same function when it is cast | The mark on the floor |
+
+How much dust someone still holds is not stored either: it follows from their health (`heldBy` in `dust.ts`). Someone ordinary lets go of all of it as they die. Elites and bosses let go of it piece by piece as their health goes, so the bar isn't dead in a fight with only one enemy.
+
+**What must always hold**
+
+1. Every enemy releases what it held once, however it dies: by a blow, a bomb, a burning floor or its boss.
+2. Each hero has a bar of their own, and all of them get everything.
+3. Nothing is paid without enough, and asking for it anyway breaks nothing off.
+4. **What is paid for happens.** A heavy attack is paid for as it begins, and from then until it lands nothing can hurt the hero or put them out of it. A spell is paid for as it leaves the hand, a tenth of a second after the press, so whatever breaks it off before then costs nothing.
+5. One press is one attack. Nothing repeats, and nothing is held.
+6. LB alone changes nothing in the run. Only RT does, and a trigger that has cast never goes on to shoot until it is let go.
+7. The mark is where it goes.
+8. The simulation has the dust at once. Seeing it fly in is only a picture, so a press is never refused because of it.
+9. Closing the page never gives more than playing on would. Until the save has a place for it (version 10), a dive opened again begins with an empty bar.
+
 ## For Aidan to decide
 
 You can answer with the numbers alone, as in "yes to all but 3".
