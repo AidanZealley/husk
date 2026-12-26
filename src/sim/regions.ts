@@ -32,13 +32,13 @@ export type Region = {
 export const REGIONS: Record<RegionId, Region> = {
   crypt: {
     name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, cast: [], troves: { set: 'leather', arms: 'wornArms' },
-    teaches: ['undertow', 'lash', 'gyre'],
+    teaches: ['undertow', 'millstone', 'lash', 'gyre'],
     boss: { kind: 'doorkeeper', name: 'the Doorkeeper', temper: 3 }, after: null,
   },
   /** Dead machinery that the forest has swallowed. */
   works: {
     name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 1.4, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
-    teaches: ['wings', 'cinder'],
+    teaches: ['wings', 'headsman', 'cinder'],
     boss: { kind: 'stag', name: 'the Iron Stag', temper: 3 }, after: 'crypt',
     cast: ['briarling', 'hound', 'boar', 'bear', 'tortoise', 'owl', 'toad', 'wasp', 'doe'],
   },

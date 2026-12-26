@@ -40,15 +40,17 @@ export function dustIn(f: Foe, hp: number, tune: Tune) {
 /** Lets go of what an enemy no longer holds, now that it has `left` health of the `had` it had. All of it goes to every hero, from `where` it was struck. */
 export function release(run: Run, f: Foe, had: number, left: number, tune: Tune, where: Vec = f) {
   const n = dustIn(f, had, tune) - dustIn(f, left, tune)
-  if (n > 0) run.heroes.forEach((h, hero) => {
-    const before = h.dust
-    h.dust = Math.min(1, before + n)
-    if (h.dust <= before) return
-    const at = { x: where.x, z: where.z, hero }
-    emit(run, { type: 'dust', ...at, size: h.dust - before })
-    // Said each time there is enough for one more heavy attack, and when there is enough for a spell.
-    const { costs } = SIGNATURES[h.loadout.signature.id]
-    const blows = (dust: number) => Math.floor(dust / costs + HAIR)
-    if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(h.loadout.spell && canPay(h, WHOLE) && { spell: h.loadout.spell.id }) })
-  })
+  if (n > 0) for (const h of run.heroes) gain(run, h, n, where)
+}
+/** So much comes to one hero, from somewhere. */
+export function gain(run: Run, h: Hero, n: number, where: Vec) {
+  const before = h.dust
+  const hero = run.heroes.indexOf(h)
+  h.dust = Math.min(1, before + n)
+  if (h.dust <= before) return
+  emit(run, { type: 'dust', x: where.x, z: where.z, hero, size: h.dust - before })
+  // Said each time there is enough for one more heavy attack, and when there is enough for a spell.
+  const { costs } = SIGNATURES[h.loadout.signature.id]
+  const blows = (dust: number) => Math.floor(dust / costs + HAIR)
+  if (blows(h.dust) > blows(before)) emit(run, { type: 'ready', hero, x: h.x, z: h.z, n: blows(h.dust), ...(h.loadout.spell && canPay(h, WHOLE) && { spell: h.loadout.spell.id }) })
 }

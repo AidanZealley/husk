@@ -162,6 +162,10 @@ export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, 
   wings: { go: { gain: 0.45, rank: 3, tuned: true }, fly: { gain: 1.15, rank: 3, dip: 0.8, tuned: true }, back: { gain: 0.6, rank: 3, dip: 0.3, tuned: true, rests: 0.1 } },
   /** Upheaval: a great weight goes up, comes down, and the floor answers tooth by tooth. */
   upheaval: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.15, rank: 3, dip: 1 }, ring: { gain: 0.5, rank: 2 }, after: { gain: 0.8, rank: 3, dip: 0.6 }, tooth: { gain: 0.72, rank: 3, rests: 0.01 } },
+  /** Millstone: a great weight that goes round, each time lower and nearer. */
+  millstone: { go: { gain: 0.4, rank: 3, tuned: true }, turn: { gain: 0.95, rank: 3, dip: 0.7 } },
+  /** Headsman: a breath as they leave the floor, nothing at all, and then the hardest single blow there is. */
+  headsman: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.3, rank: 3, dip: 1 }, after: { gain: 0.6, rank: 3, dip: 0.3 }, tooth: { gain: 0.5, rank: 2, rests: 0.01 } },
 }
 
 /** What each spell sounds like: what comes of it. All but what must be timed by is low or short, so that a warning is heard through it. */
@@ -380,7 +384,7 @@ export const MIXES: Record<string, Mix> = {
 }
 
 /** What a blow was struck with. The blast of another enemy was not struck with anything, a spell is not either, and a signature is heard striking already, as one of its parts. */
-const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
+const armOf = (blow: Blow, { weapon, gun }: Loadout) => (blow === 'burst' || blow === 'signature' || blow === 'echo' || blow === 'zap' || blow === 'burn' ? null : blow === 'blast' ? 'mortar' : blow === 'bolt' ? gun : weapon)
 /** Anything big sounds lower than something small made of the same. */
 const sizeOf = (kind: FoeKind) => (specOf({ kind: 'husk' }).size / specOf({ kind }).size) ** 0.4
 /** A shield sounds as it was recorded on a bulwark, and lower on anything bigger. */
@@ -391,7 +395,7 @@ const GUARDS: Partial<Record<FoeKind, Note>> = { doorkeeper: { id: 'gate' }, tor
 const attackOf = ({ foe, attack }: { foe: FoeKind; attack?: AttackId }) => (attack ? `${foe}-${attack}` : foe) as keyof typeof ATTACKS
 
 /** How loud whoever is caught by one of these is, beside anyone struck by hand. Each has a sound of its own already. */
-const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, zap: 0.4, burn: 0.2 }
+const CAUGHT: Partial<Record<Blow, number>> = { signature: 0.55, echo: 0.4, zap: 0.4, burn: 0.2 }
 /** Seconds that dust takes to reach whoever gets it, as `render/dust.ts` draws it. */
 export const ARRIVES = 0.42
 /** The voice of a hero's blade, which does one thing at a time. */
@@ -414,7 +418,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     // More cuts are a bigger sound, and each tooth is bigger than the one before. A tide that comes in again is smaller.
     case 'part': {
       const again = (e.part === 'pull' || e.part === 'rip') && e.n > 0
-      return [{ id: `${e.signature}-${e.part}`, loud: e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : again ? 0.65 : 1, pitch: e.part === 'tooth' ? 1.2 - 0.06 * e.n : again ? 1.12 : 1 }]
+      return [{ id: `${e.signature}-${e.part}`, loud: e.part === 'turn' ? 0.8 + 0.12 * Math.min(e.n, 3) : e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : again ? 0.65 : 1, pitch: e.part === 'turn' ? 1.12 - 0.08 * Math.min(e.n, 2) + (e.n > 2 ? 0.2 : 0) : e.part === 'tooth' ? 1.2 - 0.06 * e.n : again ? 1.12 : 1 }]
     }
     case 'down':
     case 'dead':

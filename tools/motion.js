@@ -196,6 +196,8 @@ const HELD = {
   undertow: { weapon: 'hookfang', set: 'drake', foes: [[4.4, .4], [3.2, 3.6], [.4, 4.8], [-3.4, 3], [-4.6, -.4], [-2.6, -3.8], [1.2, -4.6], [4, -2.6], [5.4, 1.6, 'bloat']] },
   wings: { weapon: 'oathbreaker', set: 'wyrm', foes: [[4.4, 0], [5.4, -1.2], [5.8, 1.4], [6.8, .2], [7.6, -2], [7.9, 1.8], [9.2, 0, 'choir']] },
   upheaval: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[3.6, .4, 'brute'], [4.2, -1.4], [5, 1.6], [5.8, -.4], [6.6, 1.2], [7.2, -1.4], [8, .3], [3.8, 2.6], [2.8, -2.4]] },
+  millstone: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[2.2, .4, 'brute'], [1.6, -1.8], [.2, 2.4], [-1.8, 1.4], [-2.4, -.8], [-.4, -2.6], [3.3, -1], [2.6, 2.4], [4, 1]] },
+  headsman: { weapon: 'houndstooth', set: 'hound', hp: 9, foes: [[2.2, -.6], [2.6, .9], [4.6, .1, 'brute'], [5.6, 1.4], [6, -1], [7, .2], [8, -.4]] },
 }
 window.held = async (id) => {
   const [W, H, FPS] = [1280, 720, 60]

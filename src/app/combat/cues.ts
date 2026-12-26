@@ -77,7 +77,7 @@ export const CUES: Record<string, Cue> = {
   dead: { parts: (k) => [[k.boom({ note: 80, size: 1.6, edge: 0.8 })], [k.cry({ from: 230, to: 34, length: 1.3, rough: 1 })]], gain: 0.85, rank: 3, dip: 1 },
 }
 // Signatures came after these, so in them one lands like a slam.
-CUES['hit-signature'] = CUES['hit-slam']
+CUES['hit-signature'] = CUES['hit-echo'] = CUES['hit-slam']
 CUES['hit-zap'] = CUES['hit-burn'] = CUES['hit-bolt']
 CUES.zap = CUES.spark
 

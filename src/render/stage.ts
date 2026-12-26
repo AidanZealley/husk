@@ -54,7 +54,7 @@ const SKIN = 1
 /** Bright dust, for the marks a boss leaves. It must never be near the red of a warning. */
 const BONE = '#ffe3ad'
 /** How each signature leaves a body: in halves, batted away, blown apart, or up in the air. */
-const KILLS: Record<SignatureId, Blow> = { line: 'cut', undertow: 'heave', wings: 'slam', upheaval: 'signature' }
+const KILLS: Record<SignatureId, Blow> = { line: 'cut', undertow: 'heave', wings: 'slam', upheaval: 'signature', millstone: 'heave', headsman: 'cut' }
 
 /** How long ago a hero fell. */
 const fell = ({ action }: Hero) => (action.kind === 'down' || action.kind === 'dead' ? action.t : 0)
@@ -347,7 +347,7 @@ export class Stage {
         const kill = e.type === 'kill'
         if (kill) this.deaths++
         const k = kill ? this.room() : 1
-        const blow = e.blow === 'signature' ? KILLS[this.players[who ?? this.me].signature] : e.blow
+        const blow = e.blow === 'signature' || e.blow === 'echo' ? KILLS[this.players[who ?? this.me].signature] : e.blow
         if (kill) this.crowd.kill(e.id, blow, e.dx, e.dz, e.held)
         else this.crowd.hit(e.id, blow, e.dx, e.dz)
         // One that stays where it fell has already had its end.
@@ -378,7 +378,7 @@ export class Stage {
           this.burst(e.x, 1, e.z, kill ? 12 * k : 4, foe.glow, 4.5, e.dx * 0.8, e.dz * 0.8, 0.1)
           this.shove(e.dx, e.dz, 0.05)
         } else if (e.blow === 'burn') this.burst(e.x, 0.5, e.z, kill ? 12 * k : 2, HUES.cinder, 2.4, 0, 0, 0.08)
-        else if (e.blow === 'signature') this.struck(e, blow, k, edge)
+        else if (e.blow === 'signature' || e.blow === 'echo') this.struck(e, blow, k, edge)
         else if (e.blow === 'heave') {
           // A dull burst out of the far side, and the whole view goes with it.
           this.burst(e.x + e.dx * 0.3, 1, e.z + e.dz * 0.3, kill ? 20 * k : 10, foe.glow, kill ? 7 : 5, e.dx * 1.3, e.dz * 1.3, 0.14)
@@ -602,7 +602,15 @@ export class Stage {
       this.light(x + s * 1.5, z + c * 1.5, edge, 44 * big)
       this.jolt(0.2 * big)
       this.shove(-s, -c, 0.25 * big)
+    } else if (part === 'turn') {
+      // Wider and heavier each time round, and the last of it is thrown out over the floor.
+      this.signatures.whirl(x, z, size * 1.12, true, edge)
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283 + n; this.burst(x + Math.sin(a) * size * 0.7, 0.15, z + Math.cos(a) * size * 0.7, 2, dust, 4.5, Math.cos(a), -Math.sin(a), 0.2) }
+      this.light(x, z, edge, 22 + n * 8)
+      this.jolt(0.16 + n * 0.08)
+      if (n > 1) this.ring(x, z, size * 1.15, edge)
     } else if (part === 'land') {
+      if (signature === 'headsman') this.signatures.ring(x + s * 1.3, z + c * 1.3, size + 0.2, edge)
       this.next(this.scars, x + s * 1.5, 0.12, z + c * 1.5, 2.6 * big, edge, Math.random() * 6)
       this.burst(x + s * 1.5, 0.2, z + c * 1.5, 24, dust, 6.5, 0, 0, 0.24)
       this.burst(x + s * 1.5, 0.2, z + c * 1.5, 14, edge, 7, s * 0.4, c * 0.4, 0.13)

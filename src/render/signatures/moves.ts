@@ -16,7 +16,7 @@ export type Show = {
   legs: Legs
 }
 
-const { line, undertow, wings, upheaval } = SIGNATURES
+const { line, undertow, wings, upheaval, millstone, headsman } = SIGNATURES
 const fling = { arms: (k: number) => k ** 1.7, hips: lead(1.9), sink: lead(1.7), body: lead(1.35) }
 const even = all((k: number) => k)
 
@@ -132,5 +132,52 @@ export const SHOWS: Record<SignatureId, Show> = {
       ],
     },
     trails: [{ from: .84, to: 1.05, inner: .9, rise: .85, reach: 3.2 }],
+  },
+  millstone: {
+    drawn: LOW,
+    legs: 'pose',
+    active: [millstone.turns[0].at / millstone.time, millstone.turns[2].at / millstone.time],
+    move: {
+      exact: .6,
+      keys: [
+        [0, { ...LOW, el: -.2, hipY: .8, hipZ: -.06, lean: .04, nod: .02, turn: 0 }],
+        // Wound up away from it, low, with the weight already on the far foot.
+        [.5, { turn: -.5, az: -1.7, el: -.02, edge: FLAT, grip: .5, px: -.06, py: -.12, pz: 0, hipY: .68, hipYaw: -.4, twist: -.5, lean: .2, step: .2, spread: .34 }, slowOut],
+        // Out at arm's length and level, and the body hangs back against the weight of it. Each turn is a little faster and lower than the one before.
+        [1, { turn: 3, az: -.3, el: -.02, grip: .64, px: 0, py: -.08, hipY: .74, hipZ: -.1, hipYaw: 0, twist: -.2, lean: -.16, roll: .1, look: .2, nod: .06, step: .26, heel: .3 }, even],
+        [1.5, { turn: 9.2, az: -.1, el: -.04, hipY: .7, hipZ: -.14, lean: -.22, roll: .14, step: -.26, heel: -.3 }, even],
+        [2, { turn: 15.6, az: .3, el: 0, grip: .68, hipY: .66, hipZ: -.16, lean: -.26, roll: .06, twist: .2, step: .3, heel: .3 }, even],
+        // The last of it drives the point into the floor beside them, and they lean on it.
+        [2.24, { turn: Math.PI * 6 - .2, az: .9, el: .2, hipY: .82, lean: 0, twist: .5 }, even],
+        [2.42, { turn: Math.PI * 6, az: .5, el: -.72, edge: 0, grip: .54, py: .12, pz: .08, hipY: .58, hipZ: .12, hipYaw: .2, twist: .2, lean: .56, roll: 0, look: 0, nod: -.2, step: -.5, heel: .7 }, slowOut],
+        [2.7, { hipY: .56, lean: .58 }],
+        [3, { el: -.5, grip: .5, py: 0, pz: 0, hipY: .78, hipZ: 0, lean: .4, nod: 0, step: -.35, heel: .3 }],
+      ],
+    },
+    trails: [{ from: .62, to: 1.24, inner: 1, rise: .3, reach: 3.5 }, { from: 1.26, to: 1.74, inner: 1, rise: .3, reach: 3.7 }, { from: 1.76, to: 2.3, inner: .9, rise: .4, reach: 4.1 }],
+  },
+  headsman: {
+    drawn: LOW,
+    legs: 'step',
+    active: [headsman.at / headsman.time, (headsman.at + .09) / headsman.time],
+    move: {
+      exact: .3,
+      leap: { height: 1.55, land: 1 },
+      keys: [
+        [0, { ...LOW, el: -.2, hipY: .8, hipZ: -.06, lean: .04, nod: .02 }],
+        [.22, { el: .1, hipY: .6, lean: .3, nod: -.2, step: .34, heel: -.4 }, slowOut],
+        // Off the floor with the knees up, and the whole length of it goes over the back.
+        [.56, { az: -.3, el: 1.7, edge: .2, grip: .52, px: -.04, py: .06, pz: 0, hipY: 1.02, hipZ: 0, lean: -.2, nod: .1, step: .4, spread: .22, heel: -.6 }, even],
+        [.8, { az: 0, el: 2.6, edge: 0, grip: .6, px: 0, py: .2, pz: -.04, hipY: 1.06, hipZ: -.08, hipYaw: 0, twist: 0, lean: -.5, nod: .3, step: .36, heel: -.5 }, slowOut],
+        [.86, { el: 2.66, lean: -.54 }],
+        // Everything folds forward at once.
+        [1, { az: 0, el: -.8, grip: .58, py: .14, pz: .14, hipX: 0, hipY: .52, hipZ: .22, twist: 0, lean: .74, roll: 0, look: 0, nod: -.4, step: -.66, spread: .3, heel: .9 }, { arms: (k) => k ** 1.7, hips: lead(1.5), sink: lead(1.15), body: lead(1.4) }],
+        // A dead stop. Nothing moves until it is pulled out.
+        [2, { el: -.84, hipY: .5, lean: .78 }, slowOut],
+        [2.6, { el: -.83, hipY: .5 }],
+        [3, { el: -.5, grip: .5, py: 0, pz: 0, hipY: .76, hipZ: -.02, lean: .5, nod: 0, step: -.4, heel: .3 }],
+      ],
+    },
+    trails: [{ from: .86, to: 1.05, inner: .8, rise: .95, reach: 3.3 }],
   },
 }

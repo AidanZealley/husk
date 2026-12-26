@@ -157,8 +157,12 @@ export type SignatureLevel = {
   far?: number
   /** Seconds that whoever is left is stunned for. */
   stuns?: number
-  /** It all happens once more by itself. */
+  /** The end of it happens once more by itself. */
   again?: boolean
+  /** Everyone struck is pulled in, and not thrown out, until the last. */
+  pulls?: boolean
+  /** The share of its cost that comes back if it kills. */
+  refunds?: number
   /** Teeth come up on every side, and strike whoever is this near. */
   ring?: number
 }
@@ -168,19 +172,23 @@ export type Through = Common & { kind: 'through'; /** Seconds the run takes. */ 
 export type Drag = Common & { kind: 'drag'; /** When the first turn bites. */ pulls: number; tug: number; /** How far ahead of the hero the heap is. */ heap: number; wide: number }
 /** Sends something out along the floor that goes through everyone. `wide` is how far to each side it reaches as it sets off and at its end. */
 export type Front = Common & { kind: 'front'; speed: number; wide: readonly [number, number]; /** Whoever is this near as it sets off is struck too, on every side, so that it can be used with someone at their back. */ round: number; /** How many teeth of stone come up on the way, one after another. */ teeth?: number }
-export type Signature = Through | Drag | Front
+/** Goes round with the hero in the middle of it, who may walk at `pace` of their usual. Only the last turn is its main blow. */
+export type Turns = Common & { kind: 'turns'; turns: readonly { at: number; wide: number }[]; pace: number }
+/** A leap from `lifts` seconds on, over everyone but a boss, to where the blade comes down `ahead` of the hero on whoever is within `wide` of there. Everyone else within `shakes` of it is thrown back and hardly hurt, so that landing among them is not the end of it. */
+export type Leap = Common & { kind: 'leap'; lifts: number; ahead: number; wide: number; shakes: number; tug: number }
+export type Signature = Through | Drag | Front | Turns | Leap
 
 /**
  * A heavy attack, which players know by that name and the code as a signature. Dust pays for it, and it goes off almost at once. Quick swords have
  * smaller ones for a quarter of the bar, and heavy swords bigger ones for half. All of a kind are worth about the same, and differ in how they are played.
  * How each moves is in `render/signatures/moves.ts` and how it looks is in `view.ts` beside it.
  */
-export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval'
+export type SignatureId = 'line' | 'undertow' | 'wings' | 'upheaval' | 'millstone' | 'headsman'
 export const SIGNATURES = {
   line: {
     name: 'Clean Line', for: 'sword', does: 'Run straight through everyone in the way. A moment later, every cut opens at once.', kind: 'through', costs: 1 / 4,
     at: 0.12, chain: 0.34, time: 0.5, damage: 4, push: 2.2, stop: 2.2, far: 4.8, runs: 0.12, wide: 1.3, opens: 0.22,
-    then: { back: { speed: 26, far: 5.6, wide: [1.3, 1.3], worth: 0.4 }, across: { speed: 26, far: 6.4, wide: [1.2, 1.2], worth: 0.4, waits: 0.2 } },
+    then: { back: { speed: 26, far: 5.6, wide: [1.3, 1.3], worth: 0.25 }, across: { speed: 26, far: 6.4, wide: [1.2, 1.2], worth: 0.25, waits: 0.2 } },
     levels: [
       { adds: 'Runs through them, and every cut opens at once' },
       { adds: 'Your shadow runs back through them', then: ['back'] },
@@ -192,14 +200,14 @@ export const SIGNATURES = {
     at: 0.44, chain: 0.64, time: 0.84, damage: 3.8, push: 2.6, stop: 3, far: 4.8, pulls: 0.12, tug: 0.25, heap: 1.5, wide: 3.2,
     levels: [
       { adds: 'Hooks them into a heap, then rips through it' },
-      { adds: 'Reaches further, and stuns whoever is left', worth: 1.15, far: 5.4, stuns: 1.4 },
-      { adds: 'The tide comes in again by itself', worth: 1.15, far: 5.4, stuns: 1.4, again: true },
+      { adds: 'Reaches further, and stuns whoever is left', far: 5, stuns: 0.9 },
+      { adds: 'The tide comes in again by itself', far: 5, stuns: 0.9, again: true },
     ],
   },
   wings: {
     name: 'Oathwings', for: 'sword', does: 'Two wings of light fly out from the blade, through everyone, wider as they go.', kind: 'front', costs: 1 / 4,
     at: 0.14, chain: 0.34, time: 0.54, damage: 4, push: 2.4, stop: 1.2, far: 8, speed: 17, wide: [1.6, 3], round: 2,
-    then: { back: { speed: 19, far: 8, wide: [2.4, 1.6], worth: 0.4 }, behind: { speed: 17, far: 8, wide: [1.6, 3], worth: 1 } },
+    then: { back: { speed: 19, far: 8, wide: [2.4, 1.6], worth: 0.25 }, behind: { speed: 17, far: 8, wide: [1.6, 3], worth: 0.25 } },
     levels: [
       { adds: 'One pair flies out, through everyone' },
       { adds: 'They turn, and fly back to you', then: ['back'] },
@@ -209,11 +217,30 @@ export const SIGNATURES = {
   upheaval: {
     name: 'Upheaval', for: 'heavy', does: 'Teeth of stone burst from the floor in a widening row, and throw whoever stands there.', kind: 'front', costs: 1 / 2,
     at: 0.3, chain: 0.66, time: 0.9, damage: 8, push: 2, stop: 2.6, far: 8.5, speed: 16, wide: [1.4, 2.5], round: 2.8, teeth: 7,
-    then: { after: { speed: 16, far: 8.5, wide: [1.6, 3], worth: 0.5, waits: 0.34, teeth: 7 } },
+    then: { after: { speed: 16, far: 8.5, wide: [1.6, 3], worth: 0.3, waits: 0.34, teeth: 7 } },
     levels: [
       { adds: 'One row of teeth, straight ahead' },
-      { adds: 'Teeth come up all round you too', worth: 1.15, ring: 4.2 },
-      { adds: 'A second row follows the first', worth: 1.15, ring: 4.2, then: ['after'] },
+      { adds: 'Teeth come up all round you too', ring: 4.2 },
+      { adds: 'A second row follows the first', ring: 4.2, then: ['after'] },
+    ],
+  },
+  millstone: {
+    name: 'Millstone', for: 'heavy', does: 'Go round three times with everyone near caught in it. You can walk as you turn.', kind: 'turns', costs: 1 / 2,
+    at: 0.3, chain: 1.14, time: 1.4, damage: 3, push: 2.6, stop: 1.4, far: 4.2, pace: 0.5, turns: [{ at: 0.3, wide: 3.6 }, { at: 0.65, wide: 3.8 }, { at: 1, wide: 4.2 }],
+    levels: [
+      { adds: 'Three turns, each wider than the last' },
+      { adds: 'Each turn pulls them in for the next', pulls: true },
+      { adds: 'The blade\'s light goes round once more, wider still', pulls: true, again: true },
+    ],
+  },
+  headsman: {
+    name: 'Headsman', for: 'heavy', does: 'Leap at one enemy, the greatest one near, and bring the whole sword down on it.', kind: 'leap', costs: 1 / 2,
+    at: 0.36, chain: 0.8, time: 1.1, damage: 14, push: 2.4, stop: 3.4, far: 5, lifts: 0.1, ahead: 1.3, wide: 1.1, shakes: 3, tug: 0.25,
+    then: { after: { speed: 20, far: 6, wide: [0.8, 1.4], worth: 0.4, waits: 0.05, teeth: 5 } },
+    levels: [
+      { adds: 'One great blow, where you land' },
+      { adds: 'The floor cracks on, through whoever is behind', worth: 1.1, then: ['after'] },
+      { adds: 'If it kills, half the dust it took comes back', worth: 1.1, then: ['after'], refunds: 0.5 },
     ],
   },
 } as const satisfies Record<SignatureId, Signature>

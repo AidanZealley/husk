@@ -285,6 +285,48 @@ export const RECIPES = {
     [fall(`rock_falling_0${1 + (n % 8)}`), { rate: 0.9, hp: 500, lp: 9000, len: 0.3, fade: 0.2, db: -10, ms: 190 }],
   ]) },
 
+  // Millstone. The note sinks as they wind up against it, and the chain of the weight creaks.
+  'millstone-go': { crest: 0.3, len: 0.4, drive: 1.3, takes: each([[0.75, 32], [0.7, 36]], ([rate, a]) => [
+    [BOWL, { voice: true, from: 10, rate: bowl(220, 123.5), hp: 60, len: 0.36, fade: 0.12, db: -2 }],
+    [AIR, { voice: true, from: 0.9, rate: [0.35, 0.9], hp: 90, lp: 3500, len: 0.38, grow: 0.02, bend: 1.8, fade: 0.05 }],
+    [swish(a), { soft: true, rate: [rate, rate * 0.7], hp: 90, lp: 4000, fade: 0.2, db: -4 }],
+    [iron('wood_squeak_01'), { voice: true, rate: [0.45, 0.6], hp: 400, lp: 4000, len: 0.3, grow: 0.3, fade: 0.1, db: -12 }],
+  ]) },
+  // One turn: a slab of iron through the air, the edge of it along stone, and the weight arriving under both.
+  'millstone-turn': { len: 0.72, drive: 2, takes: each([[5, 26, 34, 1], [3, 5, 37, 0.95], [6, 17, 31, 1.03]], ([m, n, a, rate]) => [
+    [swish(a), { rate: [0.95 * rate, 0.55], hp: 90, lp: 4500, len: 0.42, fade: 0.28, db: 0 }],
+    [hit(n), { rate: 0.72 * rate, hp: 80, lp: 1500, len: 0.34, fade: 0.25, drive: 3.2, db: -2, cut: [NO_WOOD, [210, 5, 0.8]] }],
+    [metal(m), { rate: 0.6 * rate, hp: 500, lp: 7000, len: 0.3, fade: 0.24, drive: 1.8, db: -6 }],
+    [`${MORE}/stonedoor/stone_door.ogg`, { rate: 1.7 * rate, hp: 250, lp: 6000, len: 0.36, fade: 0.26, db: -8, ms: 20 }],
+    [BOWL, { voice: true, from: 12, rate: bowl(165)[0], hp: 70, len: 0.68, fade: 0.55, db: -10 }],
+  ]) },
+  // Headsman. Off the floor: cloth and a breath, a note that climbs, and then it thins out to nothing at the top.
+  'headsman-go': { crest: 0.2, len: 0.38, drive: 1.2, takes: each([[0.8, 30], [0.75, 35]], ([rate, a]) => [
+    [gear('cloth-heavy'), { rate: 0.8 * rate, hp: 150, lp: 3500, len: 0.2, fade: 0.14, db: -3, cut: NO_WOOD }],
+    [BOWL, { voice: true, from: 10, rate: bowl(165, 330), hp: 80, len: 0.34, fade: 0.2, db: -3 }],
+    [swish(a), { soft: true, rate: [rate * 0.8, rate * 1.4], hp: 150, lp: 6000, fade: 0.2, db: -2 }],
+    [voice('monster_07'), { voice: true, rate: [rate, rate * 1.4], hp: 120, lp: 2500, len: 0.3, grow: 0.15, fade: 0.12, db: -9 }],
+  ]) },
+  // One stroke, all the way through: iron, the block under it, and a low bell that says it is over.
+  'headsman-land': { len: 1.7, drive: 2.8, takes: each([[1, 5, 1], [3, 26, 0.95]], ([b, n, rate]) => [
+    [hit(n), { rate: 0.62 * rate, hp: 70, lp: 1500, len: 0.5, fade: 0.36, drive: 4, db: 0, cut: [NO_WOOD, [200, 5, 0.8]] }],
+    [iron('metal_slam_01'), { rate: 0.7 * rate, hp: 110, lp: 6000, len: 0.6, fade: 0.42, db: 0, cut: NO_WOOD }],
+    [metal(4), { rate: 0.85, hp: 900, lp: 11000, len: 0.18, fade: 0.14, drive: 2.2, db: -2 }],
+    [splat(5), { rate: 0.7, hp: 200, lp: 5000, len: 0.35, fade: 0.26, db: -7, ms: 12, cut: NO_WOOD }],
+    [`${OLD}/cannon/cannon.ogg`, { rate: 1.1 * rate, hp: 75, lp: 1800, len: 0.8, fade: 0.6, drive: 3, db: -5, cut: [230, 5, 0.8] }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.7 * rate, hp: 300, lp: 8000, len: 0.6, fade: 0.45, db: -8, ms: 30 }],
+    [BOWL, { voice: true, from: 12, rate: bowl(82.4)[0], hp: 55, len: 1.6, fade: 1.4, db: -6, ms: 20 }],
+  ]) },
+  // The crack runs on, thin and quick, with nothing heavy in it.
+  'headsman-after': { len: 0.6, drive: 1.7, takes: each([[1, 1], [3, 0.94]], ([b, rate]) => [
+    [fall(`rock_breaking_0${b}`), { rate: 1.05 * rate, hp: 450, lp: 9000, len: 0.45, fade: 0.33, db: -1 }],
+    [hit(10), { rate: 0.9, hp: 110, lp: 1300, len: 0.2, fade: 0.15, drive: 2.6, db: -6, cut: NO_WOOD }],
+  ]) },
+  'headsman-tooth': { len: 0.4, drive: 1.6, takes: each([[1, 1.4, 1], [3, 3.6, 0.94], [2, 4.4, 1.05]], ([b, from, rate]) => [
+    [fall(`rock_breaking_0${b}`), { rate: rate * (b === 2 ? 0.9 : 1.2), hp: 500, lp: 9000, len: 0.24, fade: 0.18 }],
+    [`${RUNG}/884959.mp3`, { from, rate: 0.95 * rate, hp: 300, lp: 7000, len: 0.24, fade: 0.18, db: -3 }],
+  ]) },
+
   // ------------------------------------------------------------------ what is struck
   // A slap on leather, meat under it, and something wet giving way just after.
   'hit-flesh': { len: 0.34, takes: each([[13, 3, 1.05, 2], [16, 4, 1, 2], [3, 5, 1.1, 1], [12, 3, 0.92, 1], [23, 8, 1, 2]], ([n, s, rate, m]) => [

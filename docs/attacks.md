@@ -11,7 +11,9 @@ Problem class: an action with an end, and blows that go on after the hand that s
 | Worn sword | Clean Line | 0.12 s | Getting through a crowd. Its price is where you end up |
 | Hookfang | Undertow | Pulls at 0.12 s, rips at 0.44 s | Bringing scattered enemies together |
 | Oathbreaker | Oathwings | 0.14 s | Reaching the back of a line from a safe place |
-| Houndstooth | Upheaval | 0.3 s | Breaking up a big group. The slowest, and the hardest blow there is |
+| Houndstooth | Upheaval | 0.3 s | Breaking up a big group |
+| Any heavy sword | Millstone | Turns at 0.3, 0.65 and 1.0 s | A crowd that has closed in on every side. You can walk with it |
+| Any heavy sword | Headsman | 0.36 s | One great enemy. The hardest blow there is, and hardly anything to a crowd |
 
 ## State
 
@@ -19,13 +21,13 @@ Problem class: an action with an end, and blows that go on after the hand that s
 | --- | --- | --- |
 | `input.attack`, `input.heavy`: one was asked for since the last step. `input.readies`: a heavy attack is being aimed | Whoever plays: `Controls`, a bot, a tool | `step` |
 | Whether the heavy attack's button is up, down since when, or let go | `Draw` in `draw.ts` | Only itself |
-| `hero.readies`: they are aiming one, are free and have the dust. They turn to `aim` and walk slowly | The hero's own turn | `sight.ts`, the pose, the light on the blade |
+| `hero.readies`: where they are aiming one, if they are free and have the dust. They turn to `aim` and walk slowly | The hero's own turn | `sight.ts`, the pose, the light on the blade |
 | What the button went down for: walking, going up to an enemy, or striking. Only for click-to-move and fingers | `Press` in `press.ts` | Only itself |
 | `hero.loadout.signature`: which one is in hand | The hero's own turn, from `input.equip`. `classesOf` works that out | The hero's own turn, bots, pictures |
 | `hero.buffer`: a press that came a moment early | `remember` and the hero's own turn. A wound clears it | The hero's own turn |
 | `hero.action`: `swing` with its place in the chain, `signature` with which one and how long ago | The hero's own turn. `hurtHero` puts them out of it | Everything that draws, plays sounds or gives inputs |
 | `hero.combo`: which blow comes next, for half a second | The hero's own turn | The same |
-| `run.strikes`: what outlives the hand. `cuts` that hang on whoever was run past, a `front` that goes out along the floor, and a `tide` that does an Undertow again. A higher level is only more of these: `as` says which one a front is | `signature` adds one. `moveStrikes` in `strikes.ts` alone moves them on, notes whom they have reached, and ends them | `signatures/view.ts` |
+| `run.strikes`: what outlives the hand. `cuts` that hang on whoever was run past, a `front` that goes out along the floor, and one that does the end of it `again`. A higher level is only more of these: `as` says which one a front is | `signature` adds one. `moveStrikes` in `strikes.ts` alone moves them on, notes whom they have reached, and ends them | `signatures/view.ts` |
 
 Worked out when asked, never stored: whether a wound would break it off (`isSteady`), whether they are safe because it has not landed yet (`isSure`), whether a hero is on the run of a Clean Line (`isRunning`), and all the light on the hero and the blade.
 
@@ -40,6 +42,8 @@ Worked out when asked, never stored: whether a wound would break it off (`isStea
 
 ## Choices
 
+- **Only the attack itself stops what shows red**, breaks a shield and gives the gun its charge. What comes of itself after it, at levels 2 and 3, and the first two turns of a Millstone, only hurt and push. The blow is called an `echo`.
+- **A Headsman that was tapped picks who it goes to, and one that was held goes where it was pointed.** `unleash` knows which by `hero.readies`, which still stands in the step the button is let go.
 - **On a controller the left stick aims a heavy attack**, because the thumb that holds Y is the one the right stick needs. It looks for no target then, and stays where it was pointed until the attack is over, even if the stick is let go with the button.
 - **A dash calls it off**, and nothing is paid until it goes. A cut or a shot in between does not: it goes on being aimed after.
 - **What it would reach is drawn on the floor** by `sight.ts`, from `floorOf` in `signatures.ts`. A test holds that against who is really struck. A new kind of heavy attack has to say its shape there before it compiles.

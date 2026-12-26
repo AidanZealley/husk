@@ -1,6 +1,6 @@
 # Skills
 
-Status, 26 December 2026: **steps 1 to 4 are built**: the bar, four heavy attacks, three spells, learning them from the teacher for trophies, and three levels of each. Millstone and Headsman are still a plan. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
+Status, 26 December 2026: **steps 1 to 5 are built**: the bar, six heavy attacks, three spells, learning them from the teacher for trophies, and three levels of each. Whether Headsman stays is for Aidan to say, once they have tried it. Where this disagrees with [spells.md](spells.md) or [forge.md](forge.md), this is newer.
 
 **The game in one line:** the dead release dust, dust fills one bar, and the bar pays for heavy attacks (a quarter or half of it) or a spell (all of it).
 
@@ -129,7 +129,7 @@ Mashing pays more in armour, now as before. 32 zones each, as far as the boss:
 
 ## Levels
 
-Three for each skill, and none is only a wider version of the one before. Built for all but the last two.
+Three for each skill, and none is only a wider version of the one before. All are built.
 
 | | 1 | 2 | 3 |
 | --- | --- | --- | --- |
@@ -140,10 +140,10 @@ Three for each skill, and none is only a wider version of the one before. Built 
 | **Undertow** | Hooks them in, then rips | Reaches further, and stuns whoever is left | The tide comes in again by itself |
 | **Oathwings** | One pair flies out | They turn, and fly back to you | A second pair flies out behind you, and comes back as well |
 | **Upheaval** | One row of teeth | Teeth come up all round you too | A second row follows the first |
-| **Millstone** | Below | Each turn pulls them in | A fourth turn |
-| **Headsman** | Below | The crack runs on, through whoever is behind | If it kills, half of its dust comes back |
+| **Millstone** | Three turns, each wider | Each turn pulls them in for the next | The blade's light goes round once more, wider still |
+| **Headsman** | One great blow | The floor cracks on, through whoever is behind | If it kills, half of its dust comes back |
 
-**What a level adds to a heavy attack happens by itself**, after the hand is done, so nothing about the press, its length or when you are safe changes with it. That is why it is a shadow that runs back and not you: running back yourself was the plan, but it needed a press of its own with a time to it. Each is a `Strike` that follows the first, with a share of its harm (`then` in `weapons.ts`), and only the first blow gives the gun its charge. The floor shows what the attack itself will reach while it is aimed, and not what follows.
+**What a level adds to a heavy attack happens by itself**, after the hand is done, so nothing about the press, its length or when you are safe changes with it. That is why it is a shadow that runs back and not you: running back yourself was the plan, but it needed a press of its own with a time to it. Each is a `Strike` that follows the first, with a share of its harm (`then` in `weapons.ts`), and only the attack itself gives the gun its charge, breaks a shield or stops an attack that shows red. What follows did all that too at first, and a masher in the Works then lived three to seven times as often. The floor shows what the attack itself will reach while it is aimed, and not what follows.
 
 ## Which skills, and where
 
@@ -160,17 +160,17 @@ The teacher has a card for everything from the start, and those of a zone you ha
 ### Millstone: when they are all round you
 
 - **What you do:** press, and the sword goes round three times with you in the middle. You steer, at half your walking speed.
-- **How it moves:** low and level, leaning against the weight. The third turn is the widest and ends with the point in the floor.
-- **Numbers, all first guesses:** turns land at 0.3, 0.65 and 1.0 s, and you are free at 1.4 s. It reaches 3.2 to 3.8 m. All three together do what one Upheaval does.
+- **How it moves:** low and level, hanging back against the weight. The third turn is the widest and ends with the point in the floor.
+- **Numbers:** turns land at 0.3, 0.65 and 1.0 s, and you are free at 1.4 s. They reach 3.6, 3.8 and 4.2 m. All three together do what one Upheaval does. The first two hardly push anyone, so that they are still there for the last.
 - **Its price:** you are safe only until the first turn lands, as with every heavy attack. After that a wound hurts and doesn't stop you. Only the third turn stops an attack that shows red.
 
 ### Headsman: for one great enemy
 
-It was made around gathering, which moved the spot further off. Now it is one press, so it has to find its own spot. **Aidan wants to see it before saying yes.**
+It was made around gathering, which moved the spot further off. Now a tap finds its own spot, and holding points at one. **Aidan wants to try it before saying yes.**
 
-- **What you do:** press, and you leap to whoever you point at, up to 5 m off, and bring the sword down on them. If someone great is near that way it goes to them, over whoever stands between.
+- **What you do:** tap, and you leap up to 5 m at the nearest great enemy that way, over whoever stands between, or at whoever is nearest to where you point. Hold to choose the spot yourself, and it goes exactly there. On a controller that is as far as it goes, the way you point.
 - **How it moves:** the blade goes up over the back as you leave the floor. One long leap, and a dead stop as it lands.
-- **Numbers, all first guesses:** lands at 0.35 s, free at 1.1 s. Twice the harm of an Upheaval, but only within 1.6 m, so a crowd hardly notices it. A boss's body stops the leap in front of it.
+- **Numbers:** lands at 0.36 s, free at 1.1 s. Nearly twice the harm of an Upheaval, but only within 1.1 m, so a crowd hardly notices it. A boss's body stops the leap in front of it.
 - **Its price:** you end up beside something dangerous, in the open, for most of a second. A miss costs half a bar.
 - **What to watch:** it is the only one that is worth more on one enemy than the rest. If the heavy sword then beats a boss clearly more often than now, its harm comes down first.
 
@@ -251,7 +251,7 @@ Version 9 became version 10:
 | **2, built** | Skills in the profile, heavy attacks by kind of sword, two places in the inventory, dust kept in the save | Change swords and attacks | `save.test.ts`, `saves`, `online` | Old saves |
 | **3, built** | Trophies, the teacher, the dummies. The options for trying are gone | From nothing to a first spell | `climb`, taught to shop for skills, `drops`, `camp.test.ts` | The pace, and dummies being the first enemies with no group |
 | **4, built** | Levels 2 and 3 of the heavy attacks | Each at the dummies | The same, and `sounds layers` | Twelve small things to draw and hear. Can be done a few at a time |
-| 5 | Millstone and Headsman | At the dummies, then the stag | `attacks.test.ts`, `worth`, `pace boss works arms`, `poses` | Poses take longest. Headsman may be too good at bosses |
+| **5, built** | Millstone and Headsman | At the dummies, then the stag | `attacks.test.ts`, `worth`, `pace boss works arms`, `poses` | Poses take longest. Headsman may be too good at bosses |
 | 6 | Choir's Shell and Rime | A boss with the Shell | As for step 1 | The Shell could make a boss harmless |
 
 **Left out:** staffs, which would be a third kind beside quick and heavy, and skills that a boss teaches.

@@ -171,8 +171,10 @@ export function heavyAt(run: Run, h: Hero, foes: Foe[], tune: Tune): Vec | null 
   if (threat) return threat
   const at = heart(run, h, there)
   if (!at) return null
-  const many = spec.kind === 'drag' ? there.length : inLine(h, at, there, spec.far)
+  // One that comes down on a single spot is only for whoever is great.
+  const many = spec.kind === 'leap' ? 0 : spec.kind === 'drag' || spec.kind === 'turns' ? there.length : inLine(h, at, there, spec.far)
   const great = there.find((f) => isGreat(f) && !isWarded(run, f) && dist(f, h) < BESIDE)
+  if (spec.kind === 'leap' && canPay(h, 0.99)) return great ?? at
   return many >= MANY ? at : great ?? null
 }
 

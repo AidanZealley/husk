@@ -47,7 +47,7 @@ export type HeroAction =
   | { kind: 'free' }
   | { kind: 'swing'; n: number; t: number; hit: number[] }
   /** The heavy attack of what is in hand, `t` seconds after the press. It is paid for already. */
-  | { kind: 'signature'; signature: SignatureId; level: SkillLevel; t: number }
+  | { kind: 'signature'; signature: SignatureId; level: SkillLevel; /** Where a leap comes down. */ to?: Vec; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */
   | { kind: 'shoot'; gun: GunId; t: number; live: boolean }
   /** Casting a spell at a spot, `t` seconds after the press. It is paid for as it leaves the hand. */
@@ -72,8 +72,8 @@ export type Hero = Vec & {
   action: HeroAction
   /** Whether their gun is out and pointed, without firing. Only while they are free. */
   points: boolean
-  /** Whether they are aiming a heavy attack, which has not begun and costs nothing yet. Only while they are free. */
-  readies: boolean
+  /** Where they are aiming a heavy attack, which has not begun and costs nothing yet, or null. Only while they are free. */
+  readies: Vec | null
   /** Seconds of hit pause left for this hero alone. */
   held: number
   /** Whether finds come to them. A hero who does not gather leaves them for the others. */
@@ -159,8 +159,8 @@ export type SignatureStrike = { signature: SignatureId; level: SkillLevel; facin
   | { kind: 'cuts' }
   /** Something going out along the floor from `x`, `z`, `gone` metres so far, until it has gone `far`. `as` is which: the attack itself, or what follows it. One that still waits has less than nothing behind it. */
   | { kind: 'front'; as: 'out' | Follows; gone: number; far: number }
-  /** An Undertow that comes in again, where the first one was. */
-  | { kind: 'tide' }
+  /** The end of it once more by itself, where it was: a tide that comes in again, or a wheel of light that goes round. */
+  | { kind: 'again' }
 )
 /** Someone lightning went through, where they were then, and whom it came from by their place in the path. From the hand, that is -1. */
 export type Jump = Vec & { id: number; from: number }
@@ -211,11 +211,11 @@ export type GroupState =
   | { kind: 'lull'; wave: number; t: number }
   | { kind: 'clear' }
 
-/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, a gun bolt, an explosion, a bloat bursting, lightning, or a floor on fire. */
-export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
+/** How a blow lands: a cut, a backhand, a slam from above, a heavy blow that throws the whole body, a thrust, a weapon's signature, whatever of one is not its main blow (`echo`), a gun bolt, an explosion, a bloat bursting, lightning, or a floor on fire. */
+export type Blow = 'cut' | 'back' | 'slam' | 'heave' | 'thrust' | 'signature' | 'echo' | 'bolt' | 'blast' | 'burst' | 'zap' | 'burn'
 
 /** The moments of a signature. */
-export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'ring' | 'tooth' | Follows
+export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'ring' | 'tooth' | 'turn' | Follows
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
 /** A blow, by a hero or by an enemy that burst. `rich` is one that met a boss where it is hurt most, and `leg` one that met its foreleg. */
@@ -317,7 +317,7 @@ export const emit = (run: Run, e: RunEvent) => run.events.push(e)
 
 const newHero = (at: Vec, tune: Tune, loadout: Loadout): Hero => ({
   ...at, vx: 0, vz: 0, facing: Math.PI / 4, hp: tune.health, ammo: tune.ammo, dust: BEGINS, loadout, strength: NO_GEAR,
-  action: { kind: 'free' }, points: false, readies: false, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
+  action: { kind: 'free' }, points: false, readies: null, held: 0, gathers: true, safe: 0, dashWait: 0, buffer: null, combo: { next: 0, t: 0 },
 })
 /** Adds a hero beside the first. Only before the first step, because every machine has to agree on who is there. */
 export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick<Hero, 'hp' | 'ammo' | 'dust' | 'gathers'>> = {}) {

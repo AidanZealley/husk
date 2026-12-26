@@ -102,7 +102,7 @@ const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000),
 const heroAction = kinds<HeroAction>({
   free: shape({}),
   swing: shape({ n: int(0, 20), t: time, hit: list(whole, 500) }),
-  signature: shape({ signature: key(SIGNATURES), level, t: time }),
+  signature: shape({ signature: key(SIGNATURES), level, t: time, to: may(vec) }),
   shoot: shape({ gun: key(GUNS), t: time, live: flag }),
   cast: shape({ ...spell, at: vec, t: time }),
   dash: shape({ t: time, dir: vec }),
@@ -114,7 +114,7 @@ const heroAction = kinds<HeroAction>({
 const aimed: Read<Aimed> = (v) => (typeof v === 'object' && v !== null && 'at' in v ? shape({ at: vec })(v) : shape({ way: vec, lean: num(-1, 0.999) })(v))
 const buffer: Read<NonNullable<Hero['buffer']>> = (v) => ((v as { want?: unknown } | null)?.want === 'cast' ? shape({ want: one('cast'), t: time, to: aimed })(v) : shape({ want: one('dash', 'attack', 'heavy'), t: time })(v))
 const hero = shape<Hero>({
-  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, dust: amount, loadout, strength, action: heroAction, points: flag, readies: flag, held: time, gathers: flag, safe: time, dashWait: time,
+  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, dust: amount, loadout, strength, action: heroAction, points: flag, readies: nil(vec), held: time, gathers: flag, safe: time, dashWait: time,
   buffer: nil(buffer), combo: shape({ next: int(0, 20), t: time }),
 })
 
@@ -156,7 +156,7 @@ const lashing: typeof lash = (v) => {
 }
 const strike = both(
   shape({ ...at, by: seat, t: time }),
-  kinds({ cuts: shape(signed), front: shape({ ...signed, as: one('out', ...FOLLOWS), gone: num(-100, 1e6), far: amount }), tide: shape(signed), lash: lashing, gyre: shape({ level }), cinder: shape({ level, facing: far }) }),
+  kinds({ cuts: shape(signed), front: shape({ ...signed, as: one('out', ...FOLLOWS), gone: num(-100, 1e6), far: amount }), again: shape(signed), lash: lashing, gyre: shape({ level }), cinder: shape({ level, facing: far }) }),
 ) as Read<Strike>
 const group = kinds<GroupState>({
   waiting: shape({}), asleep: shape({}), clear: shape({}), awake: shape({ wave: nth }), lull: shape({ wave: nth, t: time }),
@@ -176,8 +176,8 @@ const truth = shape<Truth>({
 
 /** Everything an event may say, and how to read it. */
 const SAYS = {
-  ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'bolt', 'blast', 'burst', 'zap', 'burn'),
-  hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'ring', 'tooth', ...FOLLOWS),
+  ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'echo', 'bolt', 'blast', 'burst', 'zap', 'burn'),
+  hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'ring', 'tooth', 'turn', ...FOLLOWS),
   size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), leg: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
 const struck = ['id', 'dx', 'dz', 'foe', 'blow'] as const

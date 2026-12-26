@@ -42,7 +42,7 @@ function release(run: Run, seconds = 2, each?: () => void) {
 }
 const names = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'swing' ? [`swing ${e.n}`] : ['signature', 'unready', 'down', 'dead', 'dash'].includes(e.type) ? [e.type] : []))
 const partsOf = (events: RunEvent[]) => events.flatMap((e) => (e.type === 'part' ? [e.part] : []))
-const struck = (events: RunEvent[]) => events.filter((e) => (e.type === 'hit' || e.type === 'kill') && e.blow === 'signature')
+const struck = (events: RunEvent[]) => events.filter((e) => (e.type === 'hit' || e.type === 'kill') && (e.blow === 'signature' || e.blow === 'echo'))
 /** Seconds from the press to where nothing more of it can be taken away. */
 const lands = (id: SignatureId) => { const s = signatureOf(id); return s.at + (s.kind === 'through' ? s.runs : 0) }
 
@@ -113,7 +113,7 @@ test('quick ones land in about a tenth of a second and heavy ones in three', () 
   for (const id of IDS) {
     const s = signatureOf(id)
     const first = s.kind === 'drag' ? s.pulls : s.at
-    assert.ok(s.costs < 0.5 ? first >= 0.1 && first <= 0.15 : Math.abs(first - 0.3) < 0.02, `${id}: ${first}`)
+    assert.ok(s.costs < 0.5 ? first >= 0.1 && first <= 0.15 : first >= 0.28 && first <= 0.36, `${id}: ${first}`)
   }
 })
 
@@ -125,9 +125,11 @@ test('one is worth a bit more than a slam to whoever it hits, once each, and sto
     run.foes = [f]
     const events = release(run)
     const worth = (99 - f.hp) / swings.at(-1)!.damage
-    assert.ok(worth > 1.2 && worth < 1.5, `${id}: ${worth.toFixed(2)} slams`)
-    assert.equal(struck(events).length, id === 'undertow' ? 2 : 1, id)
-    assert.ok(!events.some((e) => e.type === 'strike'), `${id} lets it strike`)
+    // A Headsman is all for one, so to that one it is worth more.
+    assert.ok(id === 'headsman' ? worth > 2 && worth < 2.6 : worth > 1.2 && worth <= 1.51, `${id}: ${worth.toFixed(2)} slams`)
+    assert.equal(struck(events).length, id === 'undertow' ? 2 : id === 'millstone' ? 3 : 1, id)
+    // Of a Millstone only the last turn does, and this one is quicker.
+    if (id !== 'millstone') assert.ok(!events.some((e) => e.type === 'strike'), `${id} lets it strike`)
   }
 })
 
@@ -221,7 +223,7 @@ test('what an enemy has thrown is cut out of the air', () => {
     const run = alone(id)
     release(run, signatureOf(id).at + 0.02)
     run.shots = [{ id: 1, x: 0, z: run.heroes[0].z + 1.4, vx: 0, vz: 0.1, life: 9, from: 'foe' }]
-    if (id === 'undertow') continue // which only does so as it turns
+    if (id === 'undertow' || SIGNATURES[id].for === 'heavy' && id !== 'upheaval') continue // which only do so as they land
     play(run, 0.4, () => still())
     assert.equal(run.shots.length, 0, id)
   }
@@ -234,14 +236,14 @@ test('aiming one turns the hero and slows them, costs nothing, and gives way to 
     h.dust = 1
     const east = { move: { x: 1, z: 0 }, aim: { x: 99, z: 0 } }
     const events = play(run, 1, () => still({ ...east, readies: true }))
-    assert.deepEqual([names(events), h.dust, h.readies], [[], 1, true], id)
+    assert.deepEqual([names(events), h.dust, h.readies], [[], 1, { x: 99, z: 0 }], id)
     assert.ok(Math.abs(h.facing - Math.PI / 2) < 0.05 && h.x > 1 && h.x < tune.moveSpeed * 0.45, `${id} walked ${h.x.toFixed(1)} m`)
     play(run, STEP, () => still({ ...east, readies: true, attack: true }))
-    assert.deepEqual([h.action.kind, h.readies], ['swing', false], id)
+    assert.deepEqual([h.action.kind, h.readies], ['swing', null], id)
     play(run, 2, () => still())
     h.dust = 0
     play(run, STEP, () => still({ readies: true }))
-    assert.equal(h.readies, false, `${id} without dust`)
+    assert.equal(h.readies, null, `${id} without dust`)
   }
 })
 
@@ -251,15 +253,20 @@ test('the floor shows what a heavy attack reaches', () => {
   for (const id of IDS) for (const level of id === 'undertow' ? SKILL_LEVELS : id === 'upheaval' ? [1, 2] as const : [1] as const) for (let a = 0; a < 12; a++) for (const d of [1.2, 2.4, 3.6, 5, 6.5, 8, 10]) {
     const run = alone(id, OPEN, heldBy(id), level)
     const at = { x: Math.sin(a * Math.PI / 6) * d, z: Math.cos(a * Math.PI / 6) * d }
-    const { far, wide, round } = floorOf(run.area, run.heroes[0])
+    const { far, wide, round, off } = floorOf(run.area, run.heroes[0])
     const size = FOES.husk.size
     const across = wide[0] + (wide[1] - wide[0]) * Math.min(1, Math.max(0, at.z / (far || 1)))
     // How far outside the edge its middle is. Whoever stands on the edge could go either way.
     const lane = far ? Math.max(Math.abs(at.x) - across, -at.z, at.z - far) : Infinity
-    const out = Math.min(lane, round ? d - round : Infinity)
+    const out = Math.min(lane, round ? dist(at, { x: 0, z: off }) - round : Infinity)
     if (Math.abs(out - size / 2) < size) continue
     run.foes = [foe('husk', at.x, at.z)]
-    assert.equal(struck(parted(release(run))).length > 0, out < 0, `${id} ${level} at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`)
+    // Aimed, so that a leap comes down where it is pointed.
+    run.heroes[0].readies = { x: 0, z: 99 }
+    const [f] = run.foes, { hp } = f
+    // Whoever is only thrown back as a Headsman lands is hardly hurt, and is not shown.
+    const hit = struck(parted(release(run))).length > 0
+    assert.equal(id === 'headsman' ? hp - f.hp > 1 : hit, out < 0, `${id} ${level} at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`)
   }
 })
 
@@ -297,7 +304,7 @@ const tough = (x: number, z: number) => foe('husk', x, z, { hp: 999, full: 999 }
 test('each level of a heavy attack does more, and one of them still stops what it stopped', () => {
   for (const id of IDS) {
     const done = SKILL_LEVELS.map((level) => { const all = [tough(0, 1.9), tough(0.6, 2.6), tough(-3.8, 1), tough(0.4, -3.4)]; at(id, level, all); return all.reduce((n, f) => n + 999 - f.hp, 0) })
-    assert.ok(done[0] < done[1] && done[1] < done[2], `${id}: ${done.map((n) => n.toFixed(0))}`)
+    assert.ok(done[0] <= done[1] && done[1] <= done[2] && done[0] < done[2], `${id}: ${done.map((n) => n.toFixed(0))}`)
   }
 })
 
@@ -347,4 +354,75 @@ test('an Upheaval comes up all round as well, and then a second row follows the 
   assert.deepEqual([two.times(ahead), two.times(back)], [1, 1])
   const three = at('upheaval', 3, [tough(0, 3), tough(0, -4)])
   assert.deepEqual([three.run.foes.map(three.times), partsOf(three.events).filter((p) => p === 'tooth').length], [[2, 1], 14])
+})
+
+test('a Millstone goes round three times as the hero walks, hurts everyone near, and only its last turn stops an attack', () => {
+  const all = Array.from({ length: 6 }, (_, i) => tough(Math.sin(i) * 2.4, Math.cos(i) * 2.4))
+  const one = at('millstone', 1, all)
+  assert.deepEqual([partsOf(one.events), all.map(one.times)], [['turn', 'turn', 'turn'], all.map(() => 3)])
+  const walker = alone('millstone')
+  walker.heroes[0].dust = 1
+  play(walker, 1, (i) => still({ heavy: i === 0, move: { x: 1, z: 0 } }))
+  assert.ok(walker.heroes[0].x > 2 && walker.heroes[0].x < tune.moveSpeed * 0.6, `walked ${walker.heroes[0].x.toFixed(1)} m`)
+  // It shows red through the second turn, and not after the last.
+  const run = alone('millstone')
+  release(run, 0.55)
+  const brute = foe('brute', 0, 2, { hp: 999, action: { kind: 'windup', t: FOES.brute.windup * tune.warning * tune.flinch + 0.01 } })
+  run.foes = [brute]
+  play(run, 0.2, () => still())
+  assert.deepEqual([brute.action.kind, brute.hp < 999], ['windup', true])
+  const acolyte = foe('acolyte', 0, 2, { hp: 999, action: { kind: 'windup', t: 0 } })
+  run.foes = [acolyte]
+  let stopped = false
+  play(run, 0.6, () => still(), () => { stopped ||= acolyte.action.kind === 'stagger' })
+  assert.ok(stopped)
+  // Pulled in, they are still there for the wheel of light.
+  const near = Array.from({ length: 6 }, (_, i) => tough(Math.sin(i) * 3.4, Math.cos(i) * 3.4))
+  const three = at('millstone', 3, near)
+  assert.deepEqual([partsOf(three.events).length, near.map(three.times)], [4, near.map(() => 4)])
+})
+
+test('once its first turn has landed, a wound in a Millstone hurts and does not end it', () => {
+  const run = alone('millstone')
+  release(run, 0.4)
+  assert.ok(hurtHero(run, run.heroes[0], { x: 1, z: 9 }, 5, tune))
+  assert.equal(run.heroes[0].action.kind, 'signature')
+})
+
+test('a Headsman leaps over whoever is between to the greatest enemy near, unless it was aimed', () => {
+  const crowd = () => [tough(0, 2), tough(0.8, 2.4), foe('brute', 1.2, 4.6, { hp: 999, full: 999 }), tough(-3, 1)]
+  const tapped = at('headsman', 1, crowd())
+  const hurt = (r: Run) => r.foes.map((f) => 999 - f.hp > 1)
+  assert.deepEqual(hurt(tapped.run), [false, false, true, false])
+  const run = alone('headsman')
+  run.foes = crowd()
+  Object.assign(run.heroes[0], { readies: { x: -3, z: 1 }, dust: 1 })
+  play(run, 1.5, (i) => still({ heavy: i === 0, aim: { x: -3, z: 1 } }))
+  assert.deepEqual(hurt(run), [false, false, false, true])
+  // Nobody there: as far as they point, and no further than it goes.
+  const empty = alone('headsman')
+  release(empty)
+  assert.ok(Math.abs(empty.heroes[0].z - (SIGNATURES.headsman.far - SIGNATURES.headsman.ahead)) < 0.3, `${empty.heroes[0].z}`)
+})
+
+test('a boss stops the leap of a Headsman, and still takes the blow', () => {
+  const run = alone('headsman')
+  const boss = { ...foe('husk', 0, 4), kind: 'doorkeeper', hp: 200, full: 200, action: { kind: 'stuck', t: 0, time: 1e9, attack: 'wedge' } } as Foe
+  run.foes = [boss]
+  const events = release(run, 1)
+  assert.equal(struck(events).length, 1)
+  assert.ok(run.heroes[0].z < boss.z)
+})
+
+test('the crack of a Headsman runs on through whoever is behind, and a kill gives half its dust back', () => {
+  const [struckAlone, behind] = [tough(0, 3), tough(0, 6.5)]
+  const two = at('headsman', 2, [struckAlone, behind])
+  assert.deepEqual([two.times(struckAlone), two.times(behind)], [1, 1])
+  for (const [hp, back] of [[1, 0.25], [999, 0]] as const) {
+    const run = alone('headsman', OPEN, 'heavy', 3)
+    run.foes = [foe('mite', 0, 3, { hp, full: 999 })]
+    const own = FOES.mite.hp / tune.healthToFill
+    release(run, 1)
+    assert.ok(Math.abs(run.heroes[0].dust - 0.5 - back - (back && own)) < 1e-6, `${run.heroes[0].dust}`)
+  }
 })

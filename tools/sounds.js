@@ -524,13 +524,13 @@ export async function foundLevels() {
 }
 /** A heavy attack played through the real `step`, into a group of enemies who stand still and then once more into nobody. */
 function signed(id, level) {
-  const weapon = id === 'upheaval' ? 'heavy' : 'sword'
+  const weapon = SIGNATURES[id].for
   const tune = defaultTune()
   const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: { id, level } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0 })
-  const around = [[0.4, 3], [-0.9, 3.8], [0.8, 4.6], [-0.3, 5.4], [0.6, 6.2]].map(([x, z], i) => (id === 'undertow' ? [3.4 * Math.sin(i * 1.25), 3.4 * Math.cos(i * 1.25)] : [x, z]))
+  const around = [[0.4, 3], [-0.9, 3.8], [0.8, 4.6], [-0.3, 5.4], [0.6, 6.2]].map(([x, z], i) => (id === 'undertow' || id === 'millstone' ? [3.4 * Math.sin(i * 1.25), 3.4 * Math.cos(i * 1.25)] : [x, z]))
   const group = () => around.map(([x, z], i) => { const kind = ['husk', 'mite', 'husk', 'brute', 'husk'][i]; return { id: 900 + i, group: 0, kind, x, z, vx: 0, vz: 0, facing: Math.PI, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 1e9, phase: 0, action: { kind: 'daze', t: 0, time: 1e9 } } })
   const script = []
   run.foes = group()

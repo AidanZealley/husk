@@ -204,7 +204,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   // Both at once, out of anything a dash gets out of.
   } else if (h.buffer?.want === 'heavy' && (loose || done)) {
     h.buffer = null
-    unleash(run, h, aim, tune)
+    unleash(run, h, aim, input.aim, tune)
   } else if (h.buffer?.want === 'cast' && h.loadout.spell && (loose || done)) {
     const { spell } = h.loadout
     if (act.kind === 'swing') h.combo = { next: act.n + 1, t: COMBO_WINDOW }
@@ -240,7 +240,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       break
     }
     case 'signature':
-      signature(run, h, h.action, aim, tune)
+      signature(run, h, h.action, aim, { want, pace }, tune)
       break
     case 'shoot': {
       const { action } = h
@@ -267,12 +267,12 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0)
       break
     case 'free':
-      h.readies = !!input.readies && canPay(h, signatureOf(h.loadout.signature.id).costs)
+      h.readies = input.readies && canPay(h, signatureOf(h.loadout.signature.id).costs) ? { x: input.aim.x, z: input.aim.z } : null
       glide(h, want, h.readies ? pace * READY_PACE : pace)
       if (input.points || h.readies) h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 18)
       else if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
   }
-  if (h.action.kind !== 'free') h.readies = false
+  if (h.action.kind !== 'free') h.readies = null
   h.points = h.action.kind === 'free' && !!input.points && !h.readies
   h.x += h.vx * STEP
   h.z += h.vz * STEP

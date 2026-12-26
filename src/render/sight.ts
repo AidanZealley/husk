@@ -57,6 +57,8 @@ export class Sight {
   private floor: THREE.Group
   /** Of the heavy attack's shape: how long, how wide at each end, and the circle round the hero. */
   private reach = { value: new THREE.Vector4() }
+  /** How far ahead of them the middle of the circle is. */
+  private off = { value: 0 }
 
   constructor(c: THREE.IUniform<THREE.Color>) {
     const add = (g: THREE.BufferGeometry, fragment: string, more: Record<string, THREE.IUniform> = {}, head = '') => {
@@ -96,7 +98,7 @@ export class Sight {
 
     // One edge round the lane and the circle together, clear inside for the same reason. Pulses run out along the lane, or with no lane, in to the hero.
     this.floor = add(new THREE.PlaneGeometry(12, 16).rotateX(-Math.PI / 2).translate(0, 0, 4), `
-      float r=length(vP.xz), z=vP.z, x=abs(vP.x), fade=1., far=w.x;
+      float r=length(vP.xz-vec2(0.,off)), z=vP.z, x=abs(vP.x), fade=1., far=w.x;
       float lane=far>0.?max(x-mix(w.y,w.z,clamp(z/far,0.,1.)),max(-z,z-far)):9.;
       float d=min(lane,w.w>0.?r-w.w:9.);
       float edge=min(d+.13,-d), f=edge;
@@ -104,21 +106,22 @@ export class Sight {
         float k=fract(z*.36-uTime*1.3), v=.09-abs(k-.5+x*.36)/.36*.7;
         f=max(f,min(min(v,.62-x),min(z-1.1,far-.5-z)));
       } else {
-        float a=atan(vP.x,vP.z), run=fract(r*.3+uTime*1.1), side=(abs(fract((a+r*.4)/1.0472)-.5)-.0)*1.0472*r;
-        f=max(f,min(min(.09-side,.3-abs(run-.5)),min(w.w-.5-r,r-1.)));
+        float a=atan(vP.x,vP.z-off), run=fract(r*.3+uTime*1.1), side=(abs(fract((a+r*.4)/1.0472)-.5)-.0)*1.0472*r;
+        f=max(f,min(min(.09-side,.3-abs(run-.5)),min(w.w-.5-r,r-min(1.,w.w*.3))));
       }
-      vec4 o=vec4(c,d<0.?.2*exp(d*4.):0.);`, { w: this.reach }, 'uniform vec4 w;')
+      vec4 o=vec4(c,d<0.?.2*exp(d*4.):0.);`, { w: this.reach, off: this.off }, 'uniform vec4 w; uniform float off;')
   }
 
   /** For whoever is aiming, which is only ever the player. A gun's turns about the middle of the hero, as aim does, wherever the gun itself is. */
   draw({ area }: Run, hero: Hero, aim: Vec | null) {
     const gun = GUNS[hero.loadout.gun]
-    this.group.visible = !!aim || hero.readies
-    this.floor.visible = hero.readies
+    this.group.visible = !!aim || !!hero.readies
+    this.floor.visible = !!hero.readies
     if (hero.readies) {
       this.lance.visible = this.arc.visible = this.zone.visible = false
-      const { far, wide, round } = floorOf(area, hero)
+      const { far, wide, round, off } = floorOf(area, hero)
       this.reach.value.set(far, ...wide, round)
+      this.off.value = off
       this.floor.position.set(hero.x, 0.2, hero.z)
       this.floor.rotation.y = hero.facing
       return
