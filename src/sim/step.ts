@@ -17,6 +17,8 @@ import { CAST_PACE, spellOf } from './spells.ts'
 import { type Gun, type GunId, GUNS, signatureOf, stepIn, TIP, WEAPONS } from './weapons.ts'
 
 const COMBO_WINDOW = 0.5
+/** How fast anyone walks while they aim a heavy attack, as a share of a run. */
+const READY_PACE = 0.35
 const BUFFER = 0.16
 /** A press for anything that dust pays for waits longer, because it is meant. */
 const MEANT = 0.4
@@ -260,11 +262,13 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0)
       break
     case 'free':
-      glide(h, want, pace)
-      if (input.points) h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 18)
+      h.readies = !!input.readies && canPay(h, signatureOf(h.loadout.signature).costs)
+      glide(h, want, h.readies ? pace * READY_PACE : pace)
+      if (input.points || h.readies) h.facing = turn(h.facing, Math.atan2(aim.x, aim.z), STEP * 18)
       else if (moving) h.facing = turn(h.facing, Math.atan2(want.x, want.z), STEP * 18)
   }
-  h.points = h.action.kind === 'free' && !!input.points
+  if (h.action.kind !== 'free') h.readies = false
+  h.points = h.action.kind === 'free' && !!input.points && !h.readies
   h.x += h.vx * STEP
   h.z += h.vz * STEP
   contain(h, HERO_SIZE, run.area)

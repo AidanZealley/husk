@@ -7,6 +7,8 @@ import { type Act, all, FLAT, HILT, lead, type Pose, slowOut, type Trail } from 
  * 1 is where the first part of it comes and 2 the second, both read from the numbers of the simulation.
  */
 export type Show = {
+  /** Held while it is being aimed. It is close to where the move begins, so that letting go is one motion. */
+  drawn: Partial<Pose>
   move: Act
   active: readonly [number, number]
   /** More than one streak of light, each on its own beats. How far out they reach, in metres. */
@@ -33,14 +35,15 @@ const SPREAD: Partial<Pose> = {
   az: -1.1, el: 1.25, edge: .4, grip: .42, px: -.1, py: .04, pz: -.06, both: 0, offX: .72, offY: 1.3, offZ: -.12,
   hipX: 0, hipY: .9, hipZ: -.08, hipYaw: -.42, twist: -.4, lean: -.16, roll: .08, look: .42, nod: .04, step: .24, spread: .2, tilt: 0, heel: 0,
 }
-/** Bent back under it with the point behind the heels. */
-const HEFTED: Partial<Pose> = {
-  ...HILT, az: -.1, el: 2.45, edge: 0, grip: .44, px: 0, py: 0, pz: .04, offX: .4, offY: 1.1, offZ: .2,
-  hipX: -.02, hipY: .8, hipZ: -.06, hipYaw: -.24, twist: -.16, lean: -.1, roll: .04, look: .22, nod: .02, step: .3, spread: .26, tilt: 0, heel: 0,
+/** Low at the side with the legs gathered under it, for one long pull up and over. */
+const LOW: Partial<Pose> = {
+  ...HILT, az: -.95, el: .05, edge: .7, grip: .32, px: -.12, py: -.22, pz: .06, offX: .4, offY: 1.1, offZ: .2,
+  hipX: -.02, hipY: .66, hipZ: 0, hipYaw: -.24, twist: -.16, lean: .2, roll: .04, look: .22, nod: -.1, step: .3, spread: .26, tilt: 0, heel: 0,
 }
 
 export const SHOWS: Record<SignatureId, Show> = {
   line: {
+    drawn: DRAWN,
     legs: 'pose',
     active: [line.at / line.time, (line.at + line.runs) / line.time],
     move: {
@@ -63,6 +66,7 @@ export const SHOWS: Record<SignatureId, Show> = {
     trails: [{ from: 1.1, to: 2.05, inner: .8, rise: .5, reach: 3.1 }],
   },
   undertow: {
+    drawn: CAST,
     legs: 'pose',
     active: [undertow.pulls / undertow.time, undertow.at / undertow.time],
     move: {
@@ -85,6 +89,7 @@ export const SHOWS: Record<SignatureId, Show> = {
     trails: [{ from: .5, to: 1.3, inner: 1.1, rise: .4, reach: 3.3 }, { from: 1.86, to: 2.4, inner: .8, rise: .7, reach: 3.7 }],
   },
   wings: {
+    drawn: SPREAD,
     legs: 'step',
     active: [wings.at / wings.time, (wings.at + .1) / wings.time],
     move: {
@@ -104,6 +109,7 @@ export const SHOWS: Record<SignatureId, Show> = {
     trails: [{ from: .7, to: 2, inner: .8, rise: .7, reach: 3 }],
   },
   upheaval: {
+    drawn: LOW,
     legs: 'step',
     active: [upheaval.at / upheaval.time, (upheaval.at + .09) / upheaval.time],
     move: {
@@ -111,8 +117,8 @@ export const SHOWS: Record<SignatureId, Show> = {
       leap: { height: .5, land: 1 },
       keys: [
         // It is carried low, so the legs gather under it first, and then it comes up past the side in one long pull.
-        [0, { ...HEFTED, az: -.95, el: -.2, edge: .7, grip: .32, px: -.12, py: -.22, pz: .06, lean: .04 }],
-        [.24, { el: .05, hipY: .66, hipZ: 0, lean: .2, nod: -.1 }, slowOut],
+        [0, { ...LOW, el: -.2, hipY: .8, hipZ: -.06, lean: .04, nod: .02 }],
+        [.24, { el: LOW.el, hipY: LOW.hipY, hipZ: LOW.hipZ, lean: LOW.lean, nod: LOW.nod }, slowOut],
         [.5, { az: -.5, el: 1.3, edge: .3, grip: .5, py: 0, pz: .04, hipY: .8, lean: -.1 }, even],
         // Up with the whole body, and over the head it turns to look at the floor.
         [.76, { az: -.1, el: 2, edge: 0, grip: .62, py: .16, hipY: 1.04, hipZ: -.04, hipYaw: -.3, lean: -.42, nod: .14, step: .14, heel: -.5 }, slowOut],

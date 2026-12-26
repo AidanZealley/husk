@@ -110,7 +110,7 @@ const heroAction = kinds<HeroAction>({
 const aimed: Read<Aimed> = (v) => (typeof v === 'object' && v !== null && 'at' in v ? shape({ at: vec })(v) : shape({ way: vec, lean: num(-1, 0.999) })(v))
 const buffer: Read<NonNullable<Hero['buffer']>> = (v) => ((v as { want?: unknown } | null)?.want === 'cast' ? shape({ want: one('cast'), t: time, to: aimed })(v) : shape({ want: one('dash', 'attack', 'heavy'), t: time })(v))
 const hero = shape<Hero>({
-  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, dust: amount, loadout, strength, action: heroAction, points: flag, held: time, gathers: flag, safe: time, dashWait: time,
+  ...at, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), ammo: amount, dust: amount, loadout, strength, action: heroAction, points: flag, readies: flag, held: time, gathers: flag, safe: time, dashWait: time,
   buffer: nil(buffer), combo: shape({ next: int(0, 20), t: time }),
 })
 
@@ -211,7 +211,7 @@ const tune = shape<Tune>(Object.fromEntries(Object.values(TUNING).flatMap((g) =>
 
 // ------------------------------------------------------------------ the whole
 
-const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, heavy: may(flag), shoot: flag, points: may(flag), cast: may(aimed), dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
+const input = shape<Input>({ move: vec, goto: nil(vec), aim: vec, attack: flag, heavy: may(flag), readies: may(flag), shoot: flag, points: may(flag), cast: may(aimed), dash: flag, use: may(flag), equip: may(loadout), strength: may(strength), rise: may(flag) })
 const built = one(...BUILT, 'bare')
 const knight = one(...KNIGHTS, 'bare')
 const kit = shape<Kit>({

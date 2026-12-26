@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Area } from '../src/sim/area.ts'
+import { ARENAS } from '../src/sim/arenas.ts'
 import { FOES } from '../src/sim/foes.ts'
 import { hurtHero } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
+import { floorOf } from '../src/sim/signatures.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type SignatureId, signatureOf, SIGNATURES, type WeaponId, WEAPONS } from '../src/sim/weapons.ts'
@@ -221,5 +223,60 @@ test('what an enemy has thrown is cut out of the air', () => {
     if (id === 'undertow') continue // which only does so as it turns
     play(run, 0.4, () => still())
     assert.equal(run.shots.length, 0, id)
+  }
+})
+
+test('aiming one turns the hero and slows them, costs nothing, and gives way to everything else', () => {
+  for (const id of IDS) {
+    const run = alone(id)
+    const [h] = run.heroes
+    h.dust = 1
+    const east = { move: { x: 1, z: 0 }, aim: { x: 99, z: 0 } }
+    const events = play(run, 1, () => still({ ...east, readies: true }))
+    assert.deepEqual([names(events), h.dust, h.readies], [[], 1, true], id)
+    assert.ok(Math.abs(h.facing - Math.PI / 2) < 0.05 && h.x > 1 && h.x < tune.moveSpeed * 0.45, `${id} walked ${h.x.toFixed(1)} m`)
+    play(run, STEP, () => still({ ...east, readies: true, attack: true }))
+    assert.deepEqual([h.action.kind, h.readies], ['swing', false], id)
+    play(run, 2, () => still())
+    h.dust = 0
+    play(run, STEP, () => still({ readies: true }))
+    assert.equal(h.readies, false, `${id} without dust`)
+  }
+})
+
+test('the floor shows what a heavy attack reaches', () => {
+  for (const id of IDS) for (let a = 0; a < 12; a++) for (const d of [1.2, 2.4, 3.6, 5, 6.5, 8, 10]) {
+    const run = alone(id)
+    const at = { x: Math.sin(a * Math.PI / 6) * d, z: Math.cos(a * Math.PI / 6) * d }
+    const { far, wide, round } = floorOf(run.area, run.heroes[0])
+    const size = FOES.husk.size
+    const across = wide[0] + (wide[1] - wide[0]) * Math.min(1, Math.max(0, at.z / (far || 1)))
+    // How far outside the edge its middle is. Whoever stands on the edge could go either way.
+    const lane = far ? Math.max(Math.abs(at.x) - across, -at.z, at.z - far) : Infinity
+    const out = Math.min(lane, round ? d - round : Infinity)
+    if (Math.abs(out - size / 2) < size) continue
+    run.foes = [foe('husk', at.x, at.z)]
+    assert.equal(struck(release(run)).length > 0, out < 0, `${id} at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`)
+  }
+})
+
+test('among pillars and walls, it is drawn as far as it really goes', () => {
+  for (const id of ['line', 'wings', 'upheaval'] as const) for (let i = 0; i < 80; i++) {
+    const run = alone(id, ARENAS.crypt)
+    const [h] = run.heroes
+    const r = 1 + 8 * ((i * 0.618) % 1)
+    Object.assign(h, { x: Math.sin(i * 2.4) * r, z: Math.cos(i * 2.4) * r, dust: 1 })
+    const way = { x: Math.sin(i * 1.7), z: Math.cos(i * 1.7) }
+    const input = (more: Partial<Input>) => still({ aim: { x: h.x + way.x * 99, z: h.z + way.z * 99 }, ...more })
+    play(run, 0.4, () => input({ readies: true }))
+    const from = { x: h.x, z: h.z }
+    const along = (p: { x: number; z: number }) => (p.x - from.x) * way.x + (p.z - from.z) * way.z
+    const { far } = floorOf(run.area, h)
+    let went = 0
+    play(run, 1.6, (k) => input({ heavy: k === 0 }), () => {
+      if (id === 'line') went = Math.max(went, along(h) + 1)
+      for (const s of run.strikes) if (s.kind === 'front') went = Math.max(went, along(s) + s.gone)
+    })
+    assert.ok(Math.abs(went - far) < 0.9, `${id} ${i}: drawn ${far.toFixed(1)} m, went ${went.toFixed(1)}`)
   }
 })

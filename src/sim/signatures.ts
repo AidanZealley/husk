@@ -2,8 +2,9 @@ import { pay } from './dust.ts'
 import { canHit, isBoss, specOf, type Struck, struckAt } from './foes.ts'
 import { hold, hurtFoe } from './harm.ts'
 import { dist, turn, type Vec } from './math.ts'
+import type { Area } from './area.ts'
 import { emit, type Foe, type Hero, type HeroAction, type Part, type Run, type SignatureStrike, STEP, type Strike } from './run.ts'
-import { glide, sees, stops, toward } from './space.ts'
+import { contain, glide, HERO_SIZE, sees, stops, toward } from './space.ts'
 import type { Tune } from './tune.ts'
 import { type Drag, type Front, type Signature, signatureOf, type Through } from './weapons.ts'
 
@@ -18,6 +19,23 @@ export const ahead = (from: Vec, facing: number, far: number): Vec => ({ x: from
 const seenFrom = (o: Vec, facing: number, p: Vec) => {
   const [x, z, s, c] = [p.x - o.x, p.z - o.z, Math.sin(facing), Math.cos(facing)]
   return { along: x * s + z * c, across: x * c - z * s }
+}
+
+/** What the one in hand would reach from here, for whoever is aiming it: a lane `far` long that is `wide` to each side at its start and end, and a circle. */
+export function floorOf(area: Area, h: Hero): { far: number; wide: readonly [number, number]; round: number } {
+  const s = signatureOf(h.loadout.signature)
+  /** As far as the first wall. */
+  const clear = (far: number) => { let d = 0; while (d < far && !stops(area, ahead(h, h.facing, d))) d += 0.2; return Math.min(d, far) }
+  switch (s.kind) {
+    case 'through': {
+      // The run itself, step by step, because they slide off round what is in the way.
+      const p = { x: h.x, z: h.z }, by = (s.far / s.runs) * STEP
+      for (let gone = 0; gone < s.far - by / 2; gone += by) { Object.assign(p, ahead(p, h.facing, by)); contain(p, HERO_SIZE, area) }
+      return { far: Math.max(0, seenFrom(h, h.facing, p).along) + BLADE, wide: [s.wide, s.wide], round: 0 }
+    }
+    case 'front': { const far = clear(s.far); return { far, wide: [s.wide[0], widthAt(s, far)], round: s.round } }
+    case 'drag': return { far: 0, wide: [0, 0], round: s.far }
+  }
 }
 
 /** Begins the one in hand, and pays for it. Nothing can break it off before it lands, so what is paid for always happens. */
