@@ -110,11 +110,13 @@ export const SHOWS: Record<SignatureId, Show> = {
       exact: .3,
       leap: { height: .5, land: 1 },
       keys: [
-        [0, HEFTED],
-        [.3, { el: 2.7, hipY: .68, hipZ: 0, lean: .12, nod: -.1 }, slowOut],
-        // Up with the whole body, and the point turns over to look at the floor.
-        [.72, { el: 1.75, grip: .62, py: .16, hipY: 1.04, hipZ: -.04, hipYaw: -.3, lean: -.42, nod: .14, step: .14, heel: -.5 }, slowOut],
-        [.82, { el: 1.7, lean: -.45 }],
+        // It is carried low, so the legs gather under it first, and then it comes up past the side in one long pull.
+        [0, { ...HEFTED, az: -.95, el: -.2, edge: .7, grip: .32, px: -.12, py: -.22, pz: .06, lean: .04 }],
+        [.24, { el: .05, hipY: .66, hipZ: 0, lean: .2, nod: -.1 }, slowOut],
+        [.5, { az: -.5, el: 1.3, edge: .3, grip: .5, py: 0, pz: .04, hipY: .8, lean: -.1 }, even],
+        // Up with the whole body, and over the head it turns to look at the floor.
+        [.76, { az: -.1, el: 2, edge: 0, grip: .62, py: .16, hipY: 1.04, hipZ: -.04, hipYaw: -.3, lean: -.42, nod: .14, step: .14, heel: -.5 }, slowOut],
+        [.84, { el: 1.95, lean: -.45 }],
         // Straight down into it, and on to one knee behind it.
         [1, { az: 0, el: -.72, grip: .56, py: .16, pz: .1, hipX: 0, hipY: .54, hipZ: .2, hipYaw: .1, twist: .04, lean: .74, roll: 0, look: 0, nod: -.3, step: -.62, spread: .28, heel: .8 }, { arms: (k) => k ** 1.8, hips: lead(1.6), sink: lead(1.2), body: lead(1.5) }],
         [2, { el: -.8, py: .1, hipY: .5, lean: .8 }, slowOut],

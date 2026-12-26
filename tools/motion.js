@@ -1,4 +1,4 @@
-// Runs in the page. Plays the hero for `motion.mjs`: how they rest from every side, what each sword does, held attacks and spells.
+// Runs in the page. Plays the hero for `motion.mjs`: how they rest from every side, what each sword does, heavy attacks and spells.
 import * as THREE from 'three'
 import { classesOf } from '../src/render/arms'
 import { outfit } from '../src/render/gear'

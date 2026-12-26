@@ -34,7 +34,7 @@ Two things are worked out when asked and never stored: where a spell would land 
 | Husk, briarling, acolyte, owl | 1/60 |
 | Mite, wasp | 1/360 |
 | Bloat, toad, hound, choir, doe | about 1/40 |
-| Shield, charger | 1/20 |
+| Shield, tortoise, charger, boar | about 1/20 |
 | Brute, bear | 1/11 |
 | An elite | 2.2 times its kind, so about a fifth for a brute |
 | Doorkeeper, Iron Stag | 4 whole bars |

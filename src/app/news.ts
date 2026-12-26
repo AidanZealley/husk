@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Whatever you kill lets go of dust, which flies to you and fills a bar. Spend it on heavy attacks, on Y or E: one press, and it lands almost at once, with nothing able to stop you before it does. A quick sword takes a quarter of the bar and a heavy sword half, for a bigger one. Nothing is charged up any more. A boss gives dust with every blow. You can have a spell beside your gun now, and it takes the whole bar: hold LB, point with the right stick and press RT, or press R. LB no longer dashes, but A and LT do. Enemies hit a little harder, so use your dust.',
   'Your gun stays on your hip until you aim or fire. The line you aim with turns about you now and not about the gun, and its end is no longer red. The great sword is carried low in your hand, standing and running, and not on your shoulder.',
   'The smith looks like your inventory now. The anvil stands where your hero did, and a green arrow is on everything you have enough for. Pick a piece and see it large, with what the next temper takes lying beside it: what you lack is gold, with how much more and where to find it.',
   'Hearts are gone. Core fragments do their work: temper 5 takes nine, high dungeons hold six, and so does the Doorkeeper now and then. Every heart you had is six core fragments now.',

@@ -270,7 +270,7 @@ test('wire: spells can be read at every moment of theirs, whoever casts them', (
     const dive = begin('delve', 4, SAFE)
     const gear = { ...equip, spell: { id: spell, level } } as const
     const run = join(enter(dive, SAFE, gear), SAFE, gear)
-    const [p, q] = [makeBot(1, 0.9), playerOf(1, 2)]
+    const [p, q] = [makeBot(1, 0.9, { spends: 'spell' }), playerOf(1, 2)]
     const seen = new Set<string>()
     for (let i = 0; i < 120 * 60 && !run.left; i++) {
       step(run, [p(run), q(run)], SAFE)

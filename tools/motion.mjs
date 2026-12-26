@@ -1,5 +1,5 @@
 // Films how the hero moves. Needs no build.
-// Usage: pnpm motion <folder> <rest|heavy> [seconds] for how they rest from every side and what the heavy sword does, `held <line|undertow|wings|upheaval> ...` for the held attacks, `spell <lash|gyre|cinder> ...` for the spells (`spells` for frames of them), or `rows '<JSON>' [file.png]` for frames of anything, as `rows` in motion.js says.
+// Usage: pnpm motion <folder> <rest|heavy> [seconds] for how they rest from every side and what the heavy sword does, `held <line|undertow|wings|upheaval> ...` for the heavy attacks, `spell <lash|gyre|cinder> ...` for the spells (`spells` for frames of them), or `rows '<JSON>' [file.png]` for frames of anything, as `rows` in motion.js says.
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

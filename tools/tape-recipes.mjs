@@ -1107,7 +1107,7 @@ export const RECIPES = {
     [GLASS, { voice: true, from: 1 + i, rate: [glass(3300 * rate), glass(1900 * rate)], hp: 1200, lp: 9000, len: 0.36, fade: 0.33, db: -13, ms: 35 }],
   ]) },
   // ------------------------------------------------------------------ spells
-  // The charge is full: a breath drawn in, then an open fifth over the drone's own note that swells and stays a moment. Nothing else rises and then rings.
+  // There is enough for a spell: a breath drawn in, then an open fifth over the drone's own note that swells and stays a moment. Nothing else rises and then rings.
   ready: { len: 1.1, drive: 1.2, takes: [[
     [AIR, { voice: true, from: 0.4, rate: [0.5, 1.3], hp: 300, lp: 4500, len: 0.2, grow: 0.1, bend: 1.6, fade: 0.05, db: -8 }],
     ['tone', { hz: 330, len: 0.9, ms: 110 }],

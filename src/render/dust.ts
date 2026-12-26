@@ -37,7 +37,7 @@ export class Dust {
     const many = Math.min(EACH, 1 + Math.ceil(n * ALL))
     for (let i = 0; i < many && this.grains.length < MOST; i++) {
       const [a, out] = [Math.random() * 6.283, 0.5 + Math.random() * 1.1]
-      this.grains.push({ by, from: new THREE.Vector3(x + Math.sin(a) * 0.25, 0.5 + Math.random() * 0.9, z + Math.cos(a) * 0.25), out: new THREE.Vector3(Math.sin(a) * out, 0.5 + Math.random() * 1.2, Math.cos(a) * out), t: 0, long: FIRST + Math.random() * (LAST - FIRST), size: 0.16 + Math.random() * 0.16 })
+      this.grains.push({ by, from: new THREE.Vector3(x + Math.sin(a) * 0.25, 0.5 + Math.random() * 0.9, z + Math.cos(a) * 0.25), out: new THREE.Vector3(Math.sin(a) * out, 0.5 + Math.random() * 1.2, Math.cos(a) * out), t: 0, long: FIRST + Math.random() * (LAST - FIRST), size: 0.2 + Math.random() * 0.17 })
     }
   }
 

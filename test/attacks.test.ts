@@ -144,7 +144,7 @@ test('Clean Line goes through everyone in the way and out on the other side, and
   const [, , , beside] = run.foes
   let hung = 0
   const events = release(run, 2, () => { const [s] = run.strikes; if (s?.kind === 'cuts') hung = Math.max(hung, s.hit.length) })
-  assert.ok(dist(run.heroes[0], { x: 0, z: 6 }) < 0.5, `they end ${run.heroes[0].z.toFixed(1)} m on`)
+  assert.ok(dist(run.heroes[0], { x: 0, z: SIGNATURES.line.far }) < 0.5, `they end ${run.heroes[0].z.toFixed(1)} m on`)
   assert.equal(hung, 3)
   assert.deepEqual(partsOf(events), ['stop', 'open'])
   const open = events.findIndex((e) => e.type === 'part' && e.part === 'open')
