@@ -134,13 +134,15 @@ export class Combat {
   }
 
   private cue({ note, theirs, at, voices }: Heard, ears: Vec) {
-    for (const voice of voices) this.release(voice)
     const { id, loud: by = 1, pitch = 1 } = note
     const mix = theirs && !this.style.mixes[id].shared ? under(this.style.mixes[id]) : this.style.mixes[id]
     const { gain, dip = 0, many, lane, held, rests = 0.08 } = mix
     const who = `${id} ${theirs} ${held ? note.voice : ''}`
     const gap = this.ctx.currentTime - (this.last.get(who) ?? -1)
-    if (gap < 0.028) return
+    const again = gap < 0.028
+    // The same thing twice in one instant is once, and must not cut itself off.
+    if (!again || !held) for (const voice of voices) this.release(voice)
+    if (again) return
     // The rest of a sweep, a moment after its first, belongs to the same blow.
     const loud = by * gain * (1 - 0.5 * Math.exp(-gap / rests))
     // The more it catches the lower it goes, and each of the next few is heard on its own, so a crowd sounds big and not just loud.

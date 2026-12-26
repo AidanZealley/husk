@@ -100,6 +100,15 @@ After the press the materials run into their moulds, the smith strikes once for 
 | --- | --- | --- | --- | --- |
 | About | 2.5 s | 3.5 s | 4.5 s | 7 s, with the dark before the light and the bell |
 
+## What is heard
+
+Nothing waits for a sound, and what is heard is worked out from the same show and the same events. Every sound is in `SCREENS` and `FINDS` of `src/app/combat/layered/table.ts`.
+
+- **The smith**: the materials run in, each blow is a little higher, and the last blow is the piece itself. 2 is a clean ring, 3 has chimes running down it, 4 a core that hums on, and at 5 the room is drawn empty for as long as the dark lasts, until the light. A heart is six pieces of glass that begin to beat. All of it is one voice, so whatever comes next lets go of what still rings. A press that skips goes straight to the last sound, and at 5 to the light.
+- **Gear**: leather, plate, a blade and a gun each go on their own way. Dismantling is metal, or a screw and a light going out for a gun, and many at once is one bigger sound of each.
+- **Moving about** is a fingertip on wood, softer still while the stick is held. "Not enough" is two soft knocks.
+- **Finds** land and go in as what they are. A prize that is held up has three notes that lead into its chord.
+
 ## Materials
 
 A sword is compared with another kind of sword by what each does swung without a pause, because one blow of a slow weapon proves nothing. Another kind of gun is only said to be different.

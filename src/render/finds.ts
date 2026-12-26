@@ -99,8 +99,8 @@ export class Finds {
   /** When the last piece in line for each hero sets off. */
   private line: number[] = []
 
-  /** `land` is called where each piece first meets the floor, and `arrive` as each goes into whoever took it: the `first` of a find, or one of the rest. */
-  constructor(scene: THREE.Scene, private land: (at: THREE.Vector3, rank: Rank) => void, private arrive: (by: Taken, rank: Rank, first: boolean) => void) {
+  /** `land` is called where each piece first meets the floor, `raise` as a prize starts to be held up, and `arrive` as each piece goes into whoever took it. The `first` of a find speaks for all of it. */
+  constructor(scene: THREE.Scene, private land: (at: THREE.Vector3, item: string, first: boolean) => void, private raise: (by: Taken) => void, private arrive: (by: Taken, rank: Rank, first: boolean) => void) {
     const { lit } = this
     temper(2, '#ffffff', FOUND, lit)
     // Dark leather on a dark floor would be nothing at all.
@@ -234,13 +234,13 @@ export class Finds {
       const float = hover * smooth(span(now.t, AIR * 0.8, AIR + 0.45))
       const phase = own(id, 2)
       const turn = turned(item, time, spin)
-      for (const p of thing.pieces) {
+      for (const [i, p] of thing.pieces.entries()) {
         const u = clamp01((now.t - p.lag) / AIR)
         const rest = p.shape.low * size
         // A prize comes up out of the floor where it was kept. Everything else is thrown.
         const y = prize ? mix(-rest, rest + hover, smooth(span(now.t, 0, AIR + 0.5))) : Math.max(fall(u), float) + rest
         p.at.set(now.x + p.dx * u, y + (hover ? Math.sin(time * 2.6 + phase * 6) * 0.07 * u : 0) + smooth(thing.lift) * 0.8 + p.dy, now.z + p.dz * u)
-        if (!p.landed && u >= TOUCHES) { p.landed = true; if (now.t < 2 && !prize) this.land(p.at, thing.rank) }
+        if (!p.landed && u >= TOUCHES) { p.landed = true; if (now.t < 2 && !prize) this.land(p.at, item, !i) }
         Q.setFromAxisAngle(UP, p.yaw + turn + thing.lift * 2)
         // Over and over in the air, and the right way up as it settles.
         if (u < 1 && !prize) Q.premultiply(TUMBLE.setFromAxisAngle(AXIS.set(now.vz, 0, -now.vx).normalize(), (1 - u) * -9))
@@ -252,11 +252,13 @@ export class Finds {
     for (const [id, thing] of this.things) {
       const { going, rank } = thing
       if (!going) { if (thing.seen !== this.frame) this.things.delete(id); continue }
+      const was = going.t
       going.t += dt
       const hero = run.heroes[going.by.hero]
       if (!hero) { this.things.delete(id); continue }
       const { size, trail, spin } = SHOWS[rank]
       const held = rank === 'prize' ? RAISED : 0
+      if (held && was <= 0 && going.t > 0) this.raise(going.by)
       let left = 0
       thing.pieces.forEach((p, i) => {
         if (p.in) return

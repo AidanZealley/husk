@@ -5,6 +5,7 @@
 //                                             With a folder, also three blows of each as an mp3 in both kinds of place, all at one volume
 //        pnpm sounds boss                     the same for the Doorkeeper's second stage, shockwaves among its warnings
 //        pnpm sounds stag [seeds]             the same for each half of the Iron Stag's fight, with and without the rest of what it does
+//        pnpm sounds finds                    how loud each find is as it lands and as it is taken, and twenty and sixty of them at once
 //        pnpm sounds works                    the same for a crowd of everyone from the Overgrown Works
 //        pnpm sounds spells [ids [seeds]]     the same crowd with each spell, with and without what the spell sounds like
 //        pnpm sounds warnings                how loud each enemy's warning is, and which other one is most like it
@@ -70,6 +71,8 @@ if (what === 'stag') await Promise.all([1, 2].flatMap((half) => (words[0]?.split
   const { all, without } = await (await open()).evaluate(([half, seed]) => sounds.stagClarity(half, seed), [half, seed])
   console.log(`half ${half}, fight ${seed}: ${clear(all)}\n   only its warnings: ${clear(without)}`)
 })))
+if (what === 'finds') for (const { what: of, clipped, lands, comes, over } of await (await open()).evaluate(() => sounds.foundLevels()))
+  console.log(of.padEnd(13), `landing ${n(lands.punch, 1)} LUFS, peak ${n(lands.peak, 1)} dB`, comes ? `| coming in over ${n(over, 2)} s: ${n(comes.punch, 1)} LUFS, peak ${n(comes.peak, 1)} dB` : '', clipped ? `(${clipped} samples clipped)` : '')
 if (what === 'works') console.log(clear(await (await open()).evaluate(() => sounds.worksClarity())))
 
 // A page for each fight, because silencing a spell is for good.

@@ -1,3 +1,4 @@
+import { idOf, placeOf } from '../../../profile/items.ts'
 import { specOf } from '../../../sim/foes.ts'
 import { waveOf } from '../../../sim/shocks.ts'
 import type { AttackId, AttacksOf, Blow, CommonKind, FoeKind, Part } from '../../../sim/run'
@@ -195,6 +196,53 @@ export const SPELLS: Record<SpellId, { aim: Mix } & Record<string, Mix>> = {
 /** The notes lightning climbs by, from the drone's own: E, G, A, B, D and on. */
 const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
 
+/** What something to wear, to hold or to pick up is made of. */
+export type Matter = 'leather' | 'metal' | 'gun' | 'ore' | 'scrap' | 'core' | 'heart'
+const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core', hearts: 'heart' }
+export const matterOf = (item: string): Matter => STUFF[item] ?? (placeOf(item) === 'gun' ? 'gun' : placeOf(item) === 'cloak' || idOf(item) === 'leather' ? 'leather' : 'metal')
+
+/**
+ * What can be found: how it `falls` to the floor, and what is heard as it is taken, `take`, which is a little of what it is and then notes.
+ * A lot can come in together. One hand holds one sound of each sort at a time, so the next takes over from the last, and only the final one rings out.
+ */
+const FINDS: Record<Matter, { sort: 'plain' | 'gear' | 'rare'; falls: Mix; take: Mix }> = {
+  leather: { sort: 'gear', falls: { gain: 0.26, rank: 1 }, take: { gain: 0.42, rank: 2, held: true, tuned: true, rests: 0.25 } },
+  metal: { sort: 'gear', falls: { gain: 0.26, rank: 1 }, take: { gain: 0.42, rank: 2, held: true, tuned: true, rests: 0.25 } },
+  gun: { sort: 'gear', falls: { gain: 0.26, rank: 1 }, take: { gain: 0.42, rank: 2, held: true, tuned: true, rests: 0.25 } },
+  ore: { sort: 'plain', falls: { gain: 0.18, rank: 0 }, take: { gain: 0.2, rank: 1, held: true, tuned: true, rests: 0.25 } },
+  scrap: { sort: 'plain', falls: { gain: 0.18, rank: 0 }, take: { gain: 0.2, rank: 1, held: true, tuned: true, rests: 0.25 } },
+  core: { sort: 'rare', falls: { gain: 0.26, rank: 2 }, take: { gain: 0.42, rank: 3, held: true, tuned: true, rests: 0.25 } },
+  heart: { sort: 'rare', falls: { gain: 0.3, rank: 2 }, take: { gain: 0.45, rank: 3, held: true, tuned: true, rests: 0.25 } },
+}
+
+/** The screens where gear is worn, taken apart and made. Moving about in them is heard hundreds of times, also with the stick held, so it is only just there. Nothing of this has an echo but the smith's hammer. */
+const SCREENS: Record<string, Mix> = {
+  look: { gain: 0.075, rank: 0, lane: 'air', rests: 0.4 },
+  turn: { gain: 0.085, rank: 0, lane: 'air' },
+  short: { gain: 0.1, rank: 1, lane: 'air', rests: 0.4 },
+  // Whoever tries on one thing after another hears the last of them.
+  'don-leather': { gain: 0.26, rank: 2, lane: 'air', held: true },
+  'don-metal': { gain: 0.26, rank: 2, lane: 'air', held: true },
+  'don-blade': { gain: 0.26, rank: 2, lane: 'air', held: true },
+  'don-gun': { gain: 0.26, rank: 2, lane: 'air', held: true },
+  'doff-leather': { gain: 0.18, rank: 2, lane: 'air', held: true },
+  'doff-metal': { gain: 0.18, rank: 2, lane: 'air', held: true },
+  'apart-metal': { gain: 0.3, rank: 2, lane: 'air', held: true },
+  'apart-gun': { gain: 0.3, rank: 2, lane: 'air', held: true },
+  // A whole heap of them is one sound of its own.
+  'heap-metal': { gain: 0.42, rank: 2, lane: 'air', held: true },
+  'heap-gun': { gain: 0.42, rank: 2, lane: 'air', held: true },
+  // The show at the smith is one voice, so the next blow lets go of the one before, and what ends it lets go of everything.
+  pour: { gain: 0.2, rank: 2, held: true },
+  blow: { gain: 0.5, rank: 3, held: true },
+  'made-2': { gain: 0.52, rank: 3, held: true, tuned: true },
+  'made-3': { gain: 0.56, rank: 3, held: true, tuned: true },
+  'made-4': { gain: 0.62, rank: 3, held: true, tuned: true },
+  'made-5': { gain: 0.62, rank: 3, held: true, tuned: true },
+  'made-heart': { gain: 0.6, rank: 3, held: true, tuned: true },
+  light: { gain: 0.95, rank: 3, dip: 1, held: true, tuned: true },
+}
+
 /** What belongs to no weapon, body or attack. */
 const OTHERS: Record<string, Mix> = {
   shield: { gain: 0.6, rank: 2, dip: 0.2 },
@@ -272,16 +320,16 @@ const OTHERS: Record<string, Mix> = {
   /** Louder than dry ground, because whoever is in it is slow and should know. */
   'tread-bog': { gain: 0.17, rank: 0 },
   door: { gain: 0.7, rank: 3 },
-  drop: { gain: 0.3, rank: 2 },
-  ore: { gain: 0.22, rank: 2 },
-  core: { gain: 0.4, rank: 3 },
+  /** Finds are thrown out of a body. What they are is heard as they land. */
+  toss: { gain: 0.1, rank: 1 },
+  /** A prize is held up. It leads into the chord it is taken with. */
+  raised: { gain: 0.45, rank: 3, tuned: true, held: true },
   smith: { gain: 0.45, rank: 2 },
-  forged: { gain: 0.45, rank: 3 },
 }
 
 /**
  * What everything that is not a blow sounds like, by the name of its event. An event with a line here is heard without anything else
- * being done, and one for a kind of enemy, as in `felled-stag`, is heard of theirs instead. Gear, health and prizes have none, because they keep the notes they always had.
+ * being done, and one for a kind of enemy, as in `felled-stag`, is heard of theirs instead. Health and prizes have none, because they keep the notes they always had.
  */
 export const SAID: Record<string, Note[]> = {
   blast: [{ id: 'boom' }, { id: 'shards' }],
@@ -308,18 +356,21 @@ export const SAID: Record<string, Note[]> = {
   spark: [{ id: 'spark' }],
   descend: [{ id: 'door' }],
   leave: [{ id: 'door', loud: 0.6, pitch: 1.2 }],
-  drop: [{ id: 'drop' }],
+  drop: [{ id: 'toss' }],
   // At work all the time, so it is only just there.
   smith: [{ id: 'smith', loud: 0.35 }],
-  forged: [{ id: 'forged' }],
+  look: [{ id: 'look' }],
+  turn: [{ id: 'turn' }],
+  short: [{ id: 'short' }],
+  pour: [{ id: 'pour', voice: 'smith' }],
+  light: [{ id: 'light', voice: 'smith' }],
 }
-
-/** What is picked up and is not gear. */
-export const TAKEN: Partial<Record<string, Note[]>> = { ore: [{ id: 'ore' }], scrap: [{ id: 'ore', pitch: 1.5 }], cores: [{ id: 'core' }] }
 
 /** Every layer there is, by its id on the tape. */
 export const MIXES: Record<string, Mix> = {
   ...OTHERS,
+  ...SCREENS,
+  ...Object.fromEntries(Object.entries(FINDS).flatMap(([of, { falls, take }]) => [[`falls-${of}`, falls], [`take-${of}`, take]])),
   ...Object.fromEntries(Object.entries(ARMS).flatMap(([arm, { force: _, hum: __, ...layers }]) => Object.entries(layers).map(([layer, mix]) => [`${arm}-${layer}`, mix]))),
   ...Object.fromEntries(Object.entries(SIGNATURES).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
   ...Object.fromEntries(Object.entries(SPELLS).flatMap(([id, parts]) => Object.entries(parts).map(([part, mix]) => [`${id}-${part}`, mix]))),
@@ -439,9 +490,27 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'sprout': return [{ id: `sprout-${e.foe}` }, { id: `linger-${e.foe}` }]
     // Loose grit lies on the zone's stones.
     case 'tread': return e.mire ? [{ id: 'tread-bog' }] : floor === 'moss' ? [{ id: 'tread-moss' }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
-    // What a dungeon was fought for keeps its chord.
-    case 'drop':
-    case 'find': return e.prize ? null : e.type === 'find' ? TAKEN[e.item] ?? null : SAID.drop
+    // What a dungeon was fought for keeps its chord, and is heard leading up to it while it is held up.
+    case 'drop': return e.prize ? null : SAID.drop
+    case 'raised': return [{ id: 'raised', voice: `prize ${e.hero}` }]
+    case 'falls': return [{ id: `falls-${matterOf(e.item)}` }]
+    case 'find': {
+      if (e.prize) return null
+      const of = matterOf(e.item)
+      return [{ id: `take-${of}`, voice: `${FINDS[of].sort} ${e.hero}` }]
+    }
+    case 'don': return [{ id: placeOf(e.item) === 'weapon' ? 'don-blade' : `don-${matterOf(e.item)}`, voice: 'gear' }]
+    case 'doff': return [{ id: `doff-${matterOf(e.item)}`, voice: 'gear' }]
+    // Guns are taken apart by the screw, and whatever else comes off is metal.
+    case 'apart': {
+      const guns = e.items.filter((item) => matterOf(item) === 'gun').length
+      const some = (of: string, n: number): Note[] => (n ? [{ id: `${n > 1 ? 'heap' : 'apart'}-${of}`, loud: Math.min(1.25, 0.9 + n * 0.02), voice: `apart ${of}` }] : [])
+      return [...some('metal', e.items.length - guns), ...some('gun', guns)]
+    }
+    // Each blow is a little higher, because the iron gets denser.
+    case 'blow': return [{ id: 'blow', pitch: 1 + 0.04 * e.n, voice: 'smith' }]
+    // Whoever did not wait for the last temper hears what it was all leading to.
+    case 'made': return [{ id: e.temper === 5 && e.cut ? 'light' : `made-${e.temper ?? 'heart'}`, voice: 'smith' }]
     default: return ('foe' in e && SAID[`${e.type}-${e.foe}`]) || (SAID[e.type] ?? null)
   }
 }

@@ -31,13 +31,13 @@ function gather(items: Partial<Placed>[], seconds: number) {
   run.groups[0] = { kind: 'lull', wave: 1, t: 1e9 }
   const { x, z } = run.heroes[0]
   run.finds = items.map((f, i) => ({ id: `d${i}`, item: 'ore', at: { x, z }, ...f, now: { kind: 'lying', x, z, vx: Math.sin(i * 2.4) * 3, vz: Math.cos(i * 2.4) * 3, t: 0 } })) as Run['finds']
-  const [landed, taken, came]: [string[], string[], { id: string; at: number; first: boolean }[]] = [[], [], []]
-  const finds = new Finds(new Scene(), (_, rank) => landed.push(rank), (by, _, first) => came.push({ id: by.id, at: run.time, first }))
+  const [landed, taken, raised, came]: [string[], string[], { id: string; at: number }[], { id: string; at: number; first: boolean }[]] = [[], [], [], []]
+  const finds = new Finds(new Scene(), (_, item) => landed.push(item), ({ id }) => raised.push({ id, at: run.time }), (by, _, first) => came.push({ id: by.id, at: run.time, first }))
   for (let i = 0; i < seconds * 60; i++) {
     for (let k = 0; k < 1 / 60 / STEP - 0.5; k++) { step(run, [still], tune); for (const e of run.events) if (e.type === 'find') { taken.push(e.id); finds.take(e) } }
     finds.draw(run, i / 60, 1 / 60, () => true)
   }
-  return { landed, taken, came: came.filter((c) => c.first), pieces: came.length, finds }
+  return { landed, taken, raised, came: came.filter((c) => c.first), pieces: came.length, finds }
 }
 
 test('everything taken arrives once, one after another, and soon even when there is a lot', () => {
@@ -53,5 +53,8 @@ test('everything taken arrives once, one after another, and soon even when there
 test('a prize is held up before it goes in, and nothing arrives after the place was left', () => {
   const [prize, plain] = [gather([{ item: 'chest/leather', prize: true }], 6), gather([{ item: 'chest/leather' }], 6)]
   assert.ok(prize.came[0].at - plain.came[0].at > 1)
+  // What is heard while it is held up runs into the notes it goes in with.
+  assert.ok(prize.raised.length === 1 && Math.abs(prize.came[0].at - prize.raised[0].at - 1.86) < 0.03)
+  assert.equal(plain.raised.length, 0)
   assert.equal(prize.finds.gearNear({ x: 0, z: 0 }, 1e3).length, 0)
 })

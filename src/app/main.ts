@@ -30,9 +30,10 @@ import { acousticsOf } from './combat/style'
 import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
-import { type Cheer, Crafting } from './crafting'
+import { Crafting } from './crafting'
 import { $, post, stale } from './page'
 import { Portrait } from './portrait'
+import { type Handled, handled } from './handled'
 import { openSave, Save } from './save'
 import { Marks } from './marks'
 import { loadSettings, movedOf, saveSettings } from './settings'
@@ -130,6 +131,14 @@ function record(e: ProfileEvent) {
   save?.apply(e)
   offer()
   return profile()
+}
+/** A press in one of the screens, and what is heard of it. What was refused changed nothing. */
+function act(e: ProfileEvent) {
+  const before = profile()
+  const after = record(e)
+  const said = handled(e, before, after)
+  if (said) chime(said)
+  return after
 }
 function offer() {
   const dive = diveOf(profile())
@@ -288,20 +297,20 @@ function keep() {
   if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
 }
 /** A sound of a screen that shows the hero, which are silent otherwise. */
-function chime(type: 'smith' | 'forged' | 'bell') {
+function chime(what: Handled | { type: 'drop'; prize: true }) {
   const at = { x: portrait.spot.x, z: portrait.spot.z }
-  sound.play([type === 'bell' ? { type: 'drop', prize: true, ...at } : { type, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
+  sound.play([{ ...what, ...at }], { heroes: [{ ...me(), ...at }], ears: 0 })
 }
 /** Something was bought: light, sparks, and the bell of a dungeon's prize. */
 function bought() {
-  chime('bell')
+  chime({ type: 'drop', prize: true })
   stage.show([{ type: 'find', id: '', item: '', prize: true, hero: seat(), x: portrait.spot.x, z: portrait.spot.z }])
 }
-/** The smith at work. The light of the last temper comes with the same bell, and is the biggest thing that happens in these screens. */
-function hammer(what: Cheer) {
-  if (what === 'light') return stage.exalt(() => chime('bell'))
-  stage.strike(run.area, what === 'last')
-  chime(what === 'last' ? 'forged' : 'smith')
+/** The smith at work. The light of the last temper comes out of a dark, and is the biggest thing that happens in these screens. */
+function hammer(what: Handled) {
+  if (what.type === 'light') return stage.exalt(() => chime(what))
+  if (what.type === 'blow' || what.type === 'made') stage.strike(run.area, what.type === 'made')
+  chime(what)
 }
 /** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
 function become(before = false) {
@@ -446,9 +455,9 @@ const ui: UI = new UI(settings, {
   note: (text) =>
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
-const inventory = new Inventory(record, () => settings.tune)
-const crafting = new Crafting(record, () => settings.tune, hammer)
-const trade = new Trade(record, bought)
+const inventory = new Inventory(act, () => settings.tune, chime)
+const crafting = new Crafting(act, () => settings.tune, hammer)
+const trade = new Trade(act, bought)
 controls.holds($('#pit button'))
 // Until it has been played across a real distance.
 $('#friend').hidden = !new URLSearchParams(location.search).has('online')

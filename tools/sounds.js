@@ -1,4 +1,8 @@
 // The page half of tools/sounds.mjs: plays the game's own sound code into a file instead of a speaker, and measures it.
+import { Scene } from 'three'
+import { Finds } from '../src/render/finds'
+import { blowsFor, endOf, heroAt, landsAt } from '../src/render/forging'
+import { GATHER as DARK } from '../src/render/temper'
 import { Pipeline } from '../src/render/pipeline'
 import { Stage } from '../src/render/stage'
 import { outfit } from '../src/render/gear'
@@ -17,7 +21,7 @@ import { step } from '../src/sim/step'
 import { defaultTune } from '../src/sim/tune'
 import { GATHER, GUNS, SIGNATURES, STARTER, WEAPONS } from '../src/sim/weapons'
 import { OPEN } from '../test/open'
-import { ARMS, ATTACKS, MIXES, SAID, SPELLS as CAST, TAKEN } from '../src/app/combat/layered/table'
+import { ARMS, ATTACKS, MIXES, SAID, SPELLS as CAST } from '../src/app/combat/layered/table'
 import { acousticsOf } from '../src/app/combat/style'
 import { STYLES } from '../src/app/combat'
 import { Sound } from '../src/app/sound'
@@ -422,7 +426,7 @@ function others(times) {
   const run = (more) => Array.from({ length: times * 4 }, (_, i) => ({ t: 0.05 + i * 0.31, events: [{ ...HERE, x: 0, z: 0, type: 'tread', ...more }], hero }))
   return [
     ...Object.keys(ATTACKS).map((by) => ({ by: 'attack', what: by, script: attack(by) })),
-    ...Object.keys(SAID).filter((type) => SAID[type].length).map((type) => ({ by: 'said', what: type, script: repeat(type === 'land' || type === 'step' ? 0.45 : 1.9, (t) => [{ t, events: [{ ...HERE, type, size: 2.4, foe: 'ram' }] }]) })),
+    ...Object.keys(SAID).filter((type) => SAID[type].length && !(type in MIXES && MIXES[type].lane === 'air')).map((type) => ({ by: 'said', what: type, script: repeat(type === 'land' || type === 'step' ? 0.45 : 1.9, (t) => [{ t, events: [{ ...HERE, type, size: 2.4, foe: 'ram' }] }]) })),
     // It falls, and bursts when the simulation lets go of it.
     { by: 'said', what: 'end-doorkeeper', script: [{ t: 0.05, events: [{ ...HERE, type: 'felled' }], hero }, { t: 1.95, events: [{ ...HERE, type: 'kill', foe: 'doorkeeper', blow: 'blast', hero: undefined }, { ...HERE, type: 'erupt' }], hero }] },
     { by: 'said', what: 'crash-doorkeeper', script: repeat(1.9, (t) => [{ t, events: [{ ...HERE, type: 'crash', foe: 'doorkeeper', attack: 'charge' }] }]) },
@@ -434,8 +438,10 @@ function others(times) {
     ...['owl', 'toad'].map((foe) => ({ by: 'said', what: `sprout-${foe}`, script: repeat(4, (t) => [{ t, events: [{ ...HERE, type: 'sprout', foe, size: 1.5 }] }]) })),
     { by: 'said', what: 'turned-over', script: repeat(1.4, (t) => [{ t, events: [{ ...HERE, type: 'break', foe: 'tortoise', blow: 'heavy' }] }]) },
     { by: 'said', what: 'gate', script: repeat(0.7, (t) => [{ t, events: [{ ...HERE, type: 'block', foe: 'doorkeeper', blow: 'cut' }] }]) },
-    ...Object.keys(TAKEN).map((item) => ({ by: 'said', what: item, script: repeat(item === 'ore' || item === 'scrap' ? 0.45 : 1.4, (t) => [{ t, events: [{ ...HERE, type: 'find', item }] }]) })),
-    ...['find', 'heal'].map((type) => ({ by: 'said', what: type, script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type }] }]) })),
+    { by: 'said', what: 'heal', script: repeat(0.9, (t) => [{ t, events: [{ ...HERE, type: 'heal' }] }]) },
+    ...handled(),
+    ...Object.entries(LOTS).map(([what, items]) => ({ by: 'found', what, ...found(items) })),
+    { by: 'found', what: 'prize', ...found([{ item: 'chest/leather', prize: true }]) },
     // The boar runs, turns, and runs once more.
     { by: 'said', what: 'boar-twice', script: [[0.05, 'windup'], [0.77, 'strike'], [1.49, 'windup', { again: true }], [2.3, 'strike']].map(([t, type, more]) => ({ t, events: [{ ...HERE, type, foe: 'boar', ...more }], hero })) },
     // Someone walks up to the heart, and then its guards wake.
@@ -443,6 +449,79 @@ function others(times) {
     { by: 'said', what: 'tread', script: run() },
     { by: 'said', what: 'tread-bog', script: run({ mire: true }) },
   ]
+}
+/** The screens: the show at the smith, by the same clock it is drawn by, and everything a press can sound like. */
+function handled() {
+  const hero = { x: 0, z: 0, loadout: STARTER }
+  const line = (by, what, all, more) => ({ by, what, script: all.map(([t, e]) => ({ t: 0.05 + t, events: [{ ...e, x: 0, z: 0 }], hero })), ...more })
+  /** `until` is when somebody presses to get it over with. */
+  const show = (temper, until = Infinity) => {
+    const it = { blows: temper ? blowsFor(temper) : 1, worn: !!temper, t: 0 }
+    const last = it.blows - 1
+    const all = [[0, { type: 'pour' }], ...Array.from({ length: last }, (_, n) => [landsAt(n), { type: 'blow', n }]), [landsAt(last), { type: 'made', temper }], ...(temper === 5 ? [[heroAt(it) + DARK, { type: 'light' }]] : [])]
+    return until < Infinity ? [...all.filter(([t]) => t < until), [until, { type: 'made', temper, cut: true }]] : all
+  }
+  const things = (n, item) => Array.from({ length: n }, () => item)
+  const three = (type, item) => [0, 0.9, 1.8].map((t) => [t, { type, item }])
+  return [
+    ...[2, 3, 4, 5].map((temper) => line('smith', String(temper), show(temper), { seconds: endOf({ blows: blowsFor(temper), worn: true, t: 0 }) + 2 })),
+    line('smith', 'heart', show(null)),
+    // Cut short in the ring of a blow, which is the worst moment for it.
+    line('smith', 'cut', show(4, landsAt(1) + 0.03)),
+    line('smith', 'cut-5', show(5, landsAt(1) + 0.03)),
+    ...Object.entries({ leather: 'chest/leather', plate: 'chest/hound', blade: 'weapon/worn', gun: 'gun/old' }).map(([what, item]) => line('wear', what, three('don', item))),
+    ...Object.entries({ leather: 'chest/leather', plate: 'chest/hound' }).map(([what, item]) => line('off', what, three('doff', item))),
+    line('apart', 'metal', three('apart', 'x').map(([t]) => [t, { type: 'apart', items: ['chest/hound'] }])),
+    line('apart', 'gun', three('apart', 'x').map(([t]) => [t, { type: 'apart', items: ['gun/old'] }])),
+    line('apart', 'many-metal', [[0, { type: 'apart', items: things(20, 'chest/hound') }]]),
+    line('apart', 'many-guns', [[0, { type: 'apart', items: things(12, 'gun/old') }]]),
+    line('apart', 'many', [[0, { type: 'apart', items: [...things(14, 'chest/hound'), ...things(6, 'gun/old')] }]]),
+    // As fast as a held stick goes.
+    line('screen', 'held', Array.from({ length: 24 }, (_, i) => [i ? 0.35 + (i - 1) * 0.09 : 0, { type: 'look' }])),
+    line('screen', 'step', Array.from({ length: 6 }, (_, i) => [i * 0.3, { type: 'look' }])),
+    line('screen', 'tab', [0, 0.5, 1].map((t) => [t, { type: 'turn' }])),
+    line('screen', 'short', [0, 0.6, 1.2].map((t) => [t, { type: 'short' }])),
+  ]
+}
+const KINDS_FOUND = ['ore', 'helm/leather', 'scrap', 'chest/hound', 'cores', 'gun/old', 'hearts', 'weapon/worn']
+const mixed = (n) => Array.from({ length: n }, (_, i) => ({ item: KINDS_FOUND[i % KINDS_FOUND.length], n: 4 }))
+const LOTS = { leather: [{ item: 'helm/leather' }], metal: [{ item: 'chest/hound' }], gun: [{ item: 'gun/old' }], ore: [{ item: 'ore', n: 6 }], scrap: [{ item: 'scrap', n: 6 }], core: [{ item: 'cores', n: 1 }], heart: [{ item: 'hearts', n: 1 }], twenty: mixed(20), 'twenty-ore': Array.from({ length: 20 }, () => ({ item: 'ore', n: 6 })) }
+/** Thrown down around a hero who stands there, and picked up. The real simulation moves them and the real picture tells what is heard, so the sound keeps the time the player sees. */
+function found(items) {
+  const tune = defaultTune()
+  const run = newRun(OPEN, 1, tune)
+  for (const g of run.groups) g.t = 1e9
+  const [h] = run.heroes
+  Object.assign(h, { x: 0, z: 0 })
+  run.finds = items.map((f, i) => ({ id: `d${i}`, at: { x: 0, z: 0 }, ...f, now: { kind: 'lying', x: 0, z: 0, vx: Math.sin(i * 2.4) * 2.6, vz: Math.cos(i * 2.4) * 2.6, t: 0 } }))
+  let told = items.map(({ prize }) => ({ type: 'drop', prize, x: 0, z: 0 }))
+  const finds = new Finds(new Scene(), (at, item, first) => first && told.push({ type: 'falls', item, x: at.x, z: at.z }), ({ hero, x, z }) => told.push({ type: 'raised', hero, x, z }), (by, _, first) => first && told.push({ ...by, x: 0, z: 0 }))
+  const script = []
+  for (let i = 0; i < 6 * 60; i++) {
+    for (let k = 0; k < 1 / 60 / STEP - 0.5; k++) {
+      step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 5 }, attack: false, shoot: false, dash: false }], tune)
+      for (const e of run.events) if (e.type === 'find') finds.take(e)
+    }
+    finds.draw(run, i / 60, 1 / 60, () => true)
+    if (told.length) script.push({ t: 0.05 + i / 60, events: told, hero: { x: 0, z: 0, loadout: STARTER } })
+    told = []
+  }
+  return { script, seconds: 6 }
+}
+/** How loud finds are as they land and as they come in, however many there are, and a gun's shot and a sword blow to hold them against. */
+export async function foundLevels() {
+  const hero = { x: 0, z: 0, loadout: STARTER }
+  const blow = [{ t: 0.05, events: [{ ...HERE, type: 'swing', weapon: 'sword', n: 0 }], hero }, { t: 0.14, events: [{ ...HERE, type: 'hit', foe: 'husk', blow: 'cut' }], hero }]
+  const all = { 'a sword blow': { script: blow, seconds: 3 }, ...Object.fromEntries(Object.entries(LOTS).map(([what, items]) => [what, found(items)])), 'sixty': found(mixed(60)) }
+  const rows = []
+  for (const [what, { script, seconds }] of Object.entries(all)) {
+    const { left, right, clipped } = await render('layered', script, seconds, { drone: false, place: 'open' })
+    const from = script.find((s) => s.events.some((e) => e.type === 'find'))?.t ?? seconds
+    const part = (a, b) => { const ch = [left, right].map((d) => d.slice(Math.round(a * RATE), Math.round(b * RATE))); return { punch: punch(ch), peak: 20 * Math.log10(peakOf(ch) + 1e-6) } }
+    const takes = script.flatMap((s) => s.events.filter((e) => e.type === 'find').map(() => s.t))
+    rows.push({ what, clipped, lands: part(0, from), comes: from < seconds ? part(from, seconds) : null, over: takes.length ? takes.at(-1) - takes[0] : 0 })
+  }
+  return rows
 }
 /** The button goes down, a cut comes, and it is held on until the blow is let go. Played through the real `step`, into a group of enemies who stand still and then, if it is a full one, once more into nobody. */
 function signed(id, power = 1) {
