@@ -3,6 +3,9 @@ import type { Pipeline } from '../render/pipeline'
 import { dist } from '../sim/math'
 import type { Aimed, Hero, Input, Run } from '../sim/run'
 import type { Tune } from '../sim/tune'
+import { canPay } from '../sim/dust'
+import { signatureOf } from '../sim/weapons'
+import { Draw } from './draw'
 import { ahead, ATTACK, type Button, castAhead, DASH, HEAVY, Pad, padInput, pointed, SHOOT, world } from './pad'
 import { Press } from './press'
 import type { Settings } from './settings'
@@ -12,7 +15,8 @@ const LEFT = 1, RIGHT = 2
 /** What was pressed since the last step. */
 type Tapped = { attack: boolean; heavy: boolean; cast: boolean; dash: boolean }
 const NOTHING: Tapped = { attack: false, heavy: false, cast: false, dash: false }
-const KEYS: Partial<Record<string, keyof Tapped>> = { Space: 'dash', KeyE: 'heavy', KeyR: 'cast' }
+const KEYS: Partial<Record<string, keyof Tapped>> = { Space: 'dash', KeyR: 'cast' }
+const DRAWS = 'KeyE'
 
 /** Keyboard, mouse and controller, turned into one simulation input per step. */
 export class Controls {
@@ -37,6 +41,8 @@ export class Controls {
   private blind = false
   /** A pointer is held on the button that goes down into a dungeon. */
   private pressing = false
+  /** The heavy attack's key or button. */
+  private draw = new Draw()
   /** For whoever walks by pressing. */
   private press = new Press()
   private aim = new THREE.Vector3()
@@ -51,8 +57,12 @@ export class Controls {
       this.finger = false
       const does = KEYS[e.code]
       if (does) this.tapped = { ...this.tapped, [does]: true }
+      if (e.code === DRAWS) this.draw.press(performance.now())
     })
-    addEventListener('keyup', (e) => this.keys.delete(e.code))
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code)
+      if (e.code === DRAWS) this.draw.letGo(performance.now())
+    })
     addEventListener('blur', () => this.release())
     addEventListener('pointermove', (e) => this.point(e))
     canvas.addEventListener('pointerdown', (e) => {
@@ -78,6 +88,7 @@ export class Controls {
     this.second = null
     this.pressing = false
     this.press.forget()
+    this.draw.callOff()
   }
 
   /** Makes a button on the page count for as long as it is held, by a mouse or a finger. */
@@ -91,7 +102,7 @@ export class Controls {
     button.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
-  /** Makes a button on the page a heavy attack or a spell, at whoever is ahead. */
+  /** Makes a button on the page a heavy attack or a spell, at whoever is ahead. A finger on it has nothing left to aim with, so it does not wait to be let go. */
   does(button: HTMLElement, what: 'heavy' | 'cast') {
     button.addEventListener('pointerdown', (e) => {
       e.preventDefault()
@@ -116,6 +127,7 @@ export class Controls {
     if (device === this.device) return
     this.device = device
     this.press.forget()
+    this.draw.callOff()
     document.body.dataset.device = device // shows its controls on the title screen, and hides the cursor
   }
 
@@ -129,7 +141,9 @@ export class Controls {
     // Kept until the next step, because a frame may pass without one.
     const any = (buttons: readonly Button[]) => pressed.some((b) => buttons.includes(b))
     const { attack, heavy, cast, dash } = this.tapped
-    this.tapped = { attack: attack || any(ATTACK), heavy: heavy || any(HEAVY), cast: cast || (this.pad.casting && any(SHOOT)), dash: dash || any(DASH) }
+    this.tapped = { attack: attack || any(ATTACK), heavy, cast: cast || (this.pad.casting && any(SHOOT)), dash: dash || any(DASH) }
+    if (any(HEAVY)) this.draw.press(performance.now())
+    else if (this.device === 'pad' && !this.pad.held(...HEAVY)) this.draw.letGo(performance.now())
     return pressed
   }
 
@@ -154,10 +168,15 @@ export class Controls {
 
   /** What the player asks of `hero`, who is theirs. */
   read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme }: Settings): Input {
-    const { tapped, blind } = this
+    const { blind } = this
+    // The one way out of an attack that is being aimed, and it costs nothing.
+    if (this.tapped.dash) this.draw.callOff()
+    const busy = hero.buffer?.want === 'heavy' || hero.action.kind === 'signature'
+    const drawn = this.draw.read(performance.now(), canPay(hero, signatureOf(hero.loadout.signature.id).costs), busy)
+    const tapped = { ...this.tapped, heavy: this.tapped.heavy || drawn.heavy }
     this.tapped = NOTHING
     this.blind = false
-    if (this.device === 'pad') return padInput(this.pad, run, hero, tapped)
+    if (this.device === 'pad') return { ...padInput(this.pad, run, hero, tapped, drawn.exact), readies: drawn.readies }
     const down = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const on = ({ x, y }: { x: number; y: number }) => { const at = this.pipe.ground(x, y, focus, this.aim); return { x: at.x, z: at.z } }
     const at = on(this.mouse)
@@ -168,6 +187,7 @@ export class Controls {
       aim: tapped.heavy && blind ? { x: near.x, z: near.z } : this.second ? on(this.second) : at,
       attack: tapped.attack,
       heavy: tapped.heavy,
+      readies: drawn.readies,
       shoot: !!(this.held & RIGHT) || !!down('KeyQ') || !!this.second,
       ...(tapped.cast && { cast: blind ? castAhead(this.pad, hero) : { at } }),
       dash: tapped.dash,

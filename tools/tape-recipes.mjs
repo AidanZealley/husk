@@ -181,6 +181,20 @@ export const RECIPES = {
     [GLASS, { voice: true, from: 4, rate: glass(1318.5), hp: 500, len: 1.15, fade: 1.05, db: -10, ms: 60 }],
     [BOWL, { voice: true, from: 12, rate: bowl(659)[0], hp: 200, len: 1.15, fade: 1.05, db: -9, ms: 40 }],
   ]) },
+  // Its shadow runs back: the same rush the other way round, thinner, with three light cuts in it and no weight.
+  'line-back': { len: 0.6, drive: 1.3, takes: each([[31, [5, 3, 6]], [35, [4, 6, 2]]], ([a, cuts]) => [
+    [swish(a), { rate: [1.5, 1.05], hp: 300, lp: 8000, len: 0.3, fade: 0.18, db: -2 }],
+    [AIR, { from: 1.15, rate: [1.5, 0.8], hp: 500, lp: 7000, len: 0.26, fade: 0.18, db: -6 }],
+    ...cuts.map((m, i) => [metal(m), { rate: 1.35 - i * 0.08, hp: 1200, lp: 12000, len: 0.1, fade: 0.08, db: -5 - i, ms: 20 + i * 55 }]),
+    [GLASS, { voice: true, from: 4, rate: glass(988), hp: 500, len: 0.5, fade: 0.42, db: -13, ms: 30 }],
+  ]) },
+  // The last cut, across all of it: one long clean stroke, and the note above the one before.
+  'line-across': { len: 1, drive: 1.6, takes: each([[33, 4, 1], [37, 6, 0.97]], ([a, m, rate]) => [
+    [swish(a), { rate: [1.9 * rate, 1.2], hp: 400, lp: 9000, len: 0.26, fade: 0.16, db: -1 }],
+    [metal(m), { rate: 1.15 * rate, hp: 900, lp: 12000, len: 0.2, fade: 0.16, drive: 1.8, db: -2, ms: 24 }],
+    [hit(5), { rate: 0.9, hp: 100, lp: 1500, len: 0.26, fade: 0.2, drive: 2.6, db: -5, cut: NO_WOOD, ms: 20 }],
+    [GLASS, { voice: true, from: 4, rate: glass(1976), hp: 500, len: 0.9, fade: 0.8, db: -10, ms: 30 }],
+  ]) },
   // Undertow. The note sinks as the hook goes round, with its chain behind it.
   'undertow-go': { crest: 0.18, len: 0.42, drive: 1.1, takes: each([[34, 0.95, 1], [37, 0.9, 2]], ([a, rate, c]) => [
     [BOWL, { voice: true, from: 10, rate: bowl(330, 147), hp: 80, len: 0.4, fade: 0.2, db: -2 }],
@@ -226,6 +240,15 @@ export const RECIPES = {
       [gear('cloth-heavy'), { rate: 0.6 + i * 0.05, hp: 130, lp: 3000, len: 0.2, fade: 0.13, db: -3 - i * 3, ms, cut: NO_WOOD }],
     ]),
   ]) },
+  // They turn: the chord's two lower notes again, softer, and the beats of the wings coming nearer.
+  'wings-back': { len: 0.95, drive: 1.3, takes: each([[12, 1], [16, 0.97]], ([from, rate]) => [
+    ...[659, 988].map((hz, i) => [voice('howl'), { voice: true, rate: hz / 500, hp: 250, lp: 6000, len: 0.7, grow: 0.3, fade: 0.35, db: -8 - i * 2 }]),
+    [BOWL, { voice: true, from, rate: bowl(494)[0], hp: 150, len: 0.85, grow: 0.2, fade: 0.6, db: -7 }],
+    ...[0, 170, 340].flatMap((ms, i) => [
+      [AIR, { from: 1.15, rate: [0.7 * rate, 1.1], hp: 200, lp: 5500, len: 0.2, fade: 0.13, db: -7 + i * 2, ms }],
+      [gear('cloth-heavy'), { rate: 0.62 + i * 0.05, hp: 130, lp: 3000, len: 0.2, fade: 0.13, db: -9 + i * 2, ms, cut: NO_WOOD }],
+    ]),
+  ]) },
   // Upheaval. A note is dragged down as the iron goes up, over 0.3 s.
   'upheaval-go': { crest: 0.3, len: 0.38, drive: 1.5, takes: each([[0.7, 34], [0.65, 31]], ([rate, a]) => [
     [BOWL, { voice: true, from: 10, rate: bowl(247, 104), hp: 60, len: 0.34, fade: 0.1 }],
@@ -242,6 +265,17 @@ export const RECIPES = {
     [fall(`rock_breaking_0${b}`), { rate: 0.62 * rate, hp: 250, lp: 9000, len: 1.2, fade: 0.8, db: -2, ms: 20 }],
     [`${RUNG}/884959.mp3`, { from: 3.4, rate: 0.7, hp: 150, lp: 6000, len: 1.3, fade: 1.1, db: -9, ms: 60 }],
     [BOWL, { voice: true, from: 12, rate: bowl(123.5)[0], hp: 60, len: 1.5, fade: 1.3, db: -8 }],
+  ]) },
+  // Low stones on every side at once: many small cracks a hair apart, and crumbs.
+  'upheaval-ring': { len: 0.7, drive: 1.6, takes: each([[1, 3], [3, 6]], ([b, n]) => [
+    ...[0, 18, 41, 60, 88].map((ms, i) => [fall(`rock_breaking_0${1 + (b + i) % 3}`), { rate: 1.1 + i * 0.09, hp: 500, lp: 9000, len: 0.22, fade: 0.17, db: -3 - i, ms }]),
+    [fall(`rock_falling_0${n}`), { rate: 0.95, hp: 500, lp: 9000, len: 0.5, fade: 0.35, db: -7, ms: 120 }],
+  ]) },
+  // A second row sets off: the first blow again from under the floor, with no iron in it.
+  'upheaval-after': { len: 0.95, drive: 2.2, takes: each([[2, 1.05], [1, 1]], ([b, rate]) => [
+    [`${OLD}/cannon/cannon.ogg`, { rate: 1.2 * rate, hp: 85, lp: 2000, len: 0.6, fade: 0.45, drive: 3, db: -4, cut: [230, 5, 0.8] }],
+    [fall(`rock_breaking_0${b}`), { rate: 0.75 * rate, hp: 300, lp: 8000, len: 0.7, fade: 0.5, db: -2, ms: 10 }],
+    [BOWL, { voice: true, from: 12, rate: bowl(165)[0], hp: 60, len: 0.9, fade: 0.75, db: -9 }],
   ]) },
   // One tooth: a crack, a slab shoved up through it, and crumbs.
   'upheaval-tooth': { len: 0.62, drive: 2.1, takes: each([[1, 5, 1.4, 1], [3, 10, 3.6, 0.92], [2, 26, 4.4, 1.06], [1, 14, 5.2, 0.86], [3, 17, 6, 1.1]], ([b, n, from, rate]) => [

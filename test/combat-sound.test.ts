@@ -26,7 +26,7 @@ import { type GunId, GUNS, type SignatureId, SIGNATURES, STARTER, type WeaponId,
 const { GATHER: DARK } = await render<typeof import('../src/render/temper.ts')>('temper')
 const at = { x: 0, z: 0, dx: 0, dz: 1, id: 1, facing: 0, hero: 0, held: 0 }
 const blows: Record<Blow, true> = { cut: true, back: true, slam: true, heave: true, thrust: true, signature: true, bolt: true, blast: true, burst: true, zap: true, burn: true }
-const parts: Record<SignatureId, Part[]> = { line: ['stop', 'open'], undertow: ['pull', 'rip'], wings: ['fly'], upheaval: ['land', 'tooth'] }
+const parts: Record<SignatureId, Part[]> = { line: ['stop', 'open', 'back', 'across'], undertow: ['pull', 'rip'], wings: ['fly', 'back'], upheaval: ['land', 'ring', 'tooth', 'after'] }
 const SPELL_IDS = Object.keys(SPELLS) as SpellId[]
 const BLOWS = Object.keys(blows) as Blow[]
 const KINDS: FoeKind[] = [...Object.keys(FOES), ...Object.keys(BOSSES)] as FoeKind[]

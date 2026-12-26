@@ -7,7 +7,7 @@ Status, 26 December 2026: **steps 1 to 3 are built**: the bar, four heavy attack
 ## In short
 
 - **Dust** flies in by itself. Whoever was tougher held more. About two camps fill the bar.
-- **A heavy attack** is one press and lands almost at once. A quick sword's costs a quarter of the bar, a heavy sword's costs half and is bigger.
+- **A heavy attack** is one press, or a hold to aim it, and lands almost at once when the button is let go. A quick sword's costs a quarter of the bar, a heavy sword's costs half and is bigger.
 - **A spell** is a heavy attack from further off. It takes the whole bar. You have one beside your gun.
 - **Skills are different, not better.** All of one kind are worth about the same dust, and differ in how they are played. A new zone adds choices. Levels are how a skill you like gets better.
 - **The teacher**, new in the camp, teaches them and raises their levels for **trophies**, which elites and bosses leave.
@@ -47,7 +47,7 @@ Two things are worked out when asked and never stored: where a spell would land 
 2. Each hero has a bar of their own, and all of them get everything.
 3. Nothing is paid without enough. Asking anyway makes a soft sound and breaks nothing off.
 4. **What is paid for happens.** A heavy attack is paid for as it begins, and from then until it lands nothing can hurt the hero or put them out of it. A spell is paid for as it leaves the hand, a tenth of a second after the press, so whatever breaks it off before then costs nothing.
-5. One press is one attack. Nothing repeats, and nothing is held.
+5. One press is one attack. Nothing repeats, and holding makes nothing stronger. A held heavy attack is only aimed: see `attacks.md`.
 6. LB alone changes nothing in the run. Only RT does, and a trigger that has cast never goes on to shoot until it is let go.
 7. The mark is where it goes.
 8. The simulation has the dust at once. Seeing it fly in is only a picture, so a press is never refused because of it.

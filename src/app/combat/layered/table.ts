@@ -154,14 +154,14 @@ const DEATHS: Partial<Record<FoeKind, Note[]>> = {
  * What each heavy attack sounds like. `go` starts with the press and leads up to the blow, and the rest come when they are seen. They are the biggest moments of a fight, so what matters most in each pushes everything else aside.
  */
 export const SIGNATURES: Record<SignatureId, { go: Mix } & Partial<Record<Part, Mix>>> = {
-  /** Clean Line: a rush, a held breath, and then every cut at once. */
-  line: { go: { gain: 0.5, rank: 3, tuned: true }, stop: { gain: 0.3, rank: 2, dip: 0.6, tuned: true }, open: { gain: 1.15, rank: 3, dip: 1, tuned: true } },
+  /** Clean Line: a rush, a held breath, and then every cut at once. Its shadow is thinner, and the last cut is one clean stroke. */
+  line: { go: { gain: 0.5, rank: 3, tuned: true }, stop: { gain: 0.3, rank: 2, dip: 0.6, tuned: true }, open: { gain: 1.15, rank: 3, dip: 1, tuned: true }, back: { gain: 0.55, rank: 3, dip: 0.3, tuned: true }, across: { gain: 0.85, rank: 3, dip: 0.6, tuned: true } },
   /** Undertow: everything is drawn back, like a wave before it breaks. */
   undertow: { go: { gain: 0.45, rank: 3, tuned: true }, pull: { gain: 0.6, rank: 3, dip: 0.4 }, rip: { gain: 1.25, rank: 3, dip: 1 } },
   /** Oathwings: a chord that opens, and wings that beat as they go. */
-  wings: { go: { gain: 0.45, rank: 3, tuned: true }, fly: { gain: 1.15, rank: 3, dip: 0.8, tuned: true } },
+  wings: { go: { gain: 0.45, rank: 3, tuned: true }, fly: { gain: 1.15, rank: 3, dip: 0.8, tuned: true }, back: { gain: 0.6, rank: 3, dip: 0.3, tuned: true, rests: 0.1 } },
   /** Upheaval: a great weight goes up, comes down, and the floor answers tooth by tooth. */
-  upheaval: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.15, rank: 3, dip: 1 }, tooth: { gain: 0.72, rank: 3, rests: 0.01 } },
+  upheaval: { go: { gain: 0.45, rank: 3, tuned: true }, land: { gain: 1.15, rank: 3, dip: 1 }, ring: { gain: 0.5, rank: 2 }, after: { gain: 0.8, rank: 3, dip: 0.6 }, tooth: { gain: 0.72, rank: 3, rests: 0.01 } },
 }
 
 /** What each spell sounds like: what comes of it. All but what must be timed by is low or short, so that a warning is heard through it. */
@@ -411,8 +411,11 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     }
     // Loudest as the first of it lands, however long that takes.
     case 'signature': { const s = signatureOf(e.signature); return [{ id: `${e.signature}-go`, crest: s.kind === 'drag' ? s.pulls : s.at, voice: bladeOf(e) }] }
-    // More cuts are a bigger sound, and each tooth is bigger than the one before.
-    case 'part': return [{ id: `${e.signature}-${e.part}`, loud: e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : 1, pitch: e.part === 'tooth' ? 1.2 - 0.06 * e.n : 1 }]
+    // More cuts are a bigger sound, and each tooth is bigger than the one before. A tide that comes in again is smaller.
+    case 'part': {
+      const again = (e.part === 'pull' || e.part === 'rip') && e.n > 0
+      return [{ id: `${e.signature}-${e.part}`, loud: e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : again ? 0.65 : 1, pitch: e.part === 'tooth' ? 1.2 - 0.06 * e.n : again ? 1.12 : 1 }]
+    }
     case 'down':
     case 'dead':
     case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]

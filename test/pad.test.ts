@@ -90,3 +90,19 @@ test('for whoever walks by pressing, the press decides what the button is for un
   assert.deepEqual([read(false, true, 2), read(false, true, 2)], [[true, false], [false, false]], 'and cut once they are there')
   assert.deepEqual(read(true, false, null, true), [true, false], 'Shift strikes at nothing')
 })
+
+test('a heavy attack that is held goes exactly where the left stick points, and a tap to whoever is near that way', () => {
+  const pad = new Pad()
+  const run = newRun(ARENAS.crypt, 1, tune)
+  const [h] = run.heroes
+  Object.assign(h, { x: 0, z: 0, facing: 0 })
+  run.foes = [foe(-4, -3)]
+  const aim = (exact: boolean) => padInput(pad, run, h, none, exact).aim
+  hold([0, -1, 0, 0])
+  pad.poll(0.15)
+  assert.deepEqual(aim(false), { x: -4, z: -3 })
+  assert.ok(Math.abs(aim(true).x - aim(true).z) < 1e-9 && aim(true).x < -5)
+  hold([0, 0, 0, 0])
+  pad.poll(0.15)
+  assert.ok(aim(true).z > 5 && Math.abs(aim(true).x) < 1e-9, 'let go of, it stays the way they face')
+})

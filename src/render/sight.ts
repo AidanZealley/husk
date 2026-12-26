@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
+import { floorOf } from '../sim/signatures'
 import type { Vec } from '../sim/math'
 import type { Hero, Run } from '../sim/run'
 import { landing } from '../sim/step'
@@ -43,17 +44,23 @@ export function lit(shape: THREE.BufferGeometry, ...how: Parameters<typeof light
   return group
 }
 
-/** Shows where a controller is aiming: a lance of light along a shot, or the same lance bent along a shell's path to where it lands. */
+/**
+ * Shows where a controller is aiming: a lance of light along a shot, or the same lance bent along a shell's path to where it lands. And for
+ * everyone, all that a heavy attack would reach while it is being aimed, which it asks the simulation.
+ */
 export class Sight {
   readonly group = new THREE.Group()
   private lance: THREE.Group
   private arc: THREE.Group
   private strip = new THREE.BufferGeometry()
   private zone: THREE.Group
+  private floor: THREE.Group
+  /** Of the heavy attack's shape: how long, how wide at each end, and the circle round the hero. */
+  private reach = { value: new THREE.Vector4() }
 
   constructor(c: THREE.IUniform<THREE.Color>) {
-    const add = (g: THREE.BufferGeometry, fragment: string) => {
-      const m = lit(g, { c }, 'uniform vec3 c;', fragment)
+    const add = (g: THREE.BufferGeometry, fragment: string, more: Record<string, THREE.IUniform> = {}, head = '') => {
+      const m = lit(g, { c, ...more }, `uniform vec3 c; ${head}`, fragment)
       this.group.add(m)
       return m
     }
@@ -86,12 +93,36 @@ export class Sight {
       float r=length(vP.xz), a=atan(vP.x,vP.z), fade=1.;
       float f=max(min(min(r-${b}+.11,${b}-r),(abs(fract(a/1.5708)-.5)-.13)*r),.15-r);
       vec4 o=vec4(c,r<${b}?.16*pow(r/${b},9.):0.);`)
+
+    // One edge round the lane and the circle together, clear inside for the same reason. Pulses run out along the lane, or with no lane, in to the hero.
+    this.floor = add(new THREE.PlaneGeometry(12, 16).rotateX(-Math.PI / 2).translate(0, 0, 4), `
+      float r=length(vP.xz), z=vP.z, x=abs(vP.x), fade=1., far=w.x;
+      float lane=far>0.?max(x-mix(w.y,w.z,clamp(z/far,0.,1.)),max(-z,z-far)):9.;
+      float d=min(lane,w.w>0.?r-w.w:9.);
+      float edge=min(d+.13,-d), f=edge;
+      if(far>0.){
+        float k=fract(z*.36-uTime*1.3), v=.09-abs(k-.5+x*.36)/.36*.7;
+        f=max(f,min(min(v,.62-x),min(z-1.1,far-.5-z)));
+      } else {
+        float a=atan(vP.x,vP.z), run=fract(r*.3+uTime*1.1), side=(abs(fract((a+r*.4)/1.0472)-.5)-.0)*1.0472*r;
+        f=max(f,min(min(.09-side,.3-abs(run-.5)),min(w.w-.5-r,r-1.)));
+      }
+      vec4 o=vec4(c,d<0.?.2*exp(d*4.):0.);`, { w: this.reach }, 'uniform vec4 w;')
   }
 
-  /** For whoever is aiming a gun, which is only ever the player. It turns about the middle of the hero, as aim does, wherever the gun itself is. */
+  /** For whoever is aiming, which is only ever the player. A gun's turns about the middle of the hero, as aim does, wherever the gun itself is. */
   draw({ area }: Run, hero: Hero, aim: Vec | null) {
     const gun = GUNS[hero.loadout.gun]
-    this.group.visible = !!aim
+    this.group.visible = !!aim || hero.readies
+    this.floor.visible = hero.readies
+    if (hero.readies) {
+      this.lance.visible = this.arc.visible = this.zone.visible = false
+      const { far, wide, round } = floorOf(area, hero)
+      this.reach.value.set(far, ...wide, round)
+      this.floor.position.set(hero.x, 0.2, hero.z)
+      this.floor.rotation.y = hero.facing
+      return
+    }
     if (!aim) return
     const facing = Math.atan2(aim.x - hero.x, aim.z - hero.z)
     const lob = !!gun.blast

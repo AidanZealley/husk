@@ -523,10 +523,10 @@ export async function foundLevels() {
   return rows
 }
 /** A heavy attack played through the real `step`, into a group of enemies who stand still and then once more into nobody. */
-function signed(id) {
+function signed(id, level) {
   const weapon = id === 'upheaval' ? 'heavy' : 'sword'
   const tune = defaultTune()
-  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: { id, level: 1 } })
+  const run = newRun(OPEN, 1, tune, { weapon, gun: 'pistol', spell: null, signature: { id, level } })
   for (const g of run.groups) g.t = 1e9
   const [h] = run.heroes
   Object.assign(h, { x: 0, z: 0, facing: 0 })
@@ -541,7 +541,7 @@ function signed(id) {
     step(run, [{ move: { x: 0, z: 0 }, goto: null, aim: { x: h.x, z: h.z + 99 }, attack: false, heavy: press, shoot: false, dash: false }], tune)
     if (run.events.length) script.push({ t, events: run.events, hero: { x: h.x, z: h.z, loadout: h.loadout } })
   }
-  return { by: 'moment', what: id, script }
+  return { by: 'moment', what: level > 1 ? `${id}-${level}` : id, script }
 }
 /** The bar is full, then the press, and all that comes of it, played through the real `step` with nobody fighting back. */
 function spelled(spell, level) {
@@ -584,7 +584,7 @@ function moments() {
   // Someone else's fight close by, with warnings in it.
   const din = Array.from({ length: 11 }, (_, i) => ({ t: 0.1 + i * 0.29, events: [{ ...HERE, x: 1 + (i % 3), z: i % 2 ? 1.5 : -1.5, type: i % 4 === 3 ? 'windup' : 'hit', foe: ['husk', 'mite', 'brute', 'acolyte'][i % 4], blow: 'cut', hero: 1 }] }))
   return [
-    ...Object.keys(SIGNATURES).map((id) => signed(id)),
+    ...Object.keys(SIGNATURES).flatMap((id) => [1, 3].map((level) => signed(id, level))),
     ...Object.keys(SPELLS).flatMap((id) => [1, 2, 3].map((level) => spelled(id, level))),
     line('dust', fallen(0.05)),
     line('dust-alone', [0.05, 0.6, 1.2, 1.4, 1.5, 1.6].map((t) => say(t, 'dust', { size: 1 }))),

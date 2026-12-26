@@ -176,13 +176,13 @@ export class Signatures {
     this.rise()
   }
 
-  /** What is on each blade: a little while there is dust enough, all of it as a heavy attack begins, and less and less once it has landed. */
+  /** What is on each blade: a little while there is dust enough, half while one is being aimed, all of it as a heavy attack begins, and less and less once it has landed. */
   private light(run: Run, holders: Holder[], tune: Tune) {
     this.gleams.forEach((m, i) => {
       const h = run.heroes[i]
       const act = h?.action
       const { costs, at, time } = SIGNATURES[act?.kind === 'signature' ? act.signature : h?.loadout.signature.id ?? 'line']
-      const rest = h && stands(h) && canPay(h, costs) ? 0.16 : 0
+      const rest = h && stands(h) && canPay(h, costs) ? (h.readies ? 0.5 : 0.16) : 0
       const much = act?.kind === 'signature' ? (act.t < at ? mix(0.5, 1, act.t / at) : Math.max(rest, 1 - span(act.t, at, time))) : rest
       m.visible = much > 0.01
       if (!m.visible) return

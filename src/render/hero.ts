@@ -459,6 +459,9 @@ export class HeroView {
     } else if (hero.points) {
       gunArm = 34
       Object.assign(want, AIM, { pitch: RECOIL[hero.loadout.gun].pitch, lean: want.lean * .5 })
+    } else if (hero.readies) {
+      ;[ease, arms] = [12, Math.min(13, stance.heft)]
+      Object.assign(want, SLACK, SHOWS[hero.loadout.signature.id].drawn, weapon === 'heavy' && HILT)
     } else if (act.kind === 'cast') {
       const { move, active } = CASTS[act.spell]
       const at = Math.min(1, act.t / spellOf(act.spell).time)
