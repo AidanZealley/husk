@@ -184,8 +184,7 @@ export function lay(area: Area): Kit {
         const n = i % 2 + 1
         for (let j = 0; j < n; j++) {
           const y = (i + 0.5) * h / rows
-          kit.put('slab', x + ((j + 0.5) / n - 0.5) * w, y - h, z, w / n - 0.014, h / rows - 0.012, d - 0.014, tones[i % 2])
-          kit.pieces.at(-1)!.at.elements[13] += h
+          kit.put('slab', x + ((j + 0.5) / n - 0.5) * w, y - h, z, w / n - 0.014, h / rows - 0.012, d - 0.014, tones[i % 2], undefined, undefined, h)
         }
       }
     }

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { type Area, isOpen, type Plan } from '../../sim/area'
-import { Barriers } from '../barriers'
+import { barrierMeshes, Barriers } from '../barriers'
 import { gustOf } from '../boss/view'
 import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
@@ -139,15 +139,8 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*${growth ? '5.+vW.y*6.' : '2.2'}-(vW.x+vW.z)*.8)),1.); }`,
       }), MOST.glow),
     }
-    const rails = world.surface && pool(new THREE.BoxGeometry(), meshes.stone.material as THREE.Material, 400)
-    const loose = world.surface && pool(new THREE.BoxGeometry(), toon({ grime: 0.4, ...unseen, albedo: stone }, still), 400)
+    const breakable = world.surface && barrierMeshes(scene, () => toon({ grime: 0.4, ...unseen, albedo: stone }, still), [floor, meshes.slab, meshes.stone, meshes.wall])
     let barriers: Barriers | undefined
-    if (rails && loose) {
-      rails.castShadow = loose.castShadow = true
-      floor.renderOrder = meshes.slab.renderOrder = meshes.stone.renderOrder = meshes.wall.renderOrder = rails.renderOrder = -2
-      loose.renderOrder = -1
-      loose.material.depthWrite = false
-    }
     if (growth) {
       // Trees nobody has walked up to are only dim, so that there is forest before the view and not a hole.
       const dim = { ...unseen, after: `${moving} o = mix(mix(vec3(${dark}), o*.5+vec3(${growth.haze}), smoothstep(.2,1.6,vW.y)), o, seen(vW));` }
@@ -237,7 +230,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
     /** The instant its heart was last listened to. */
     let beaten = 0
     return {
-      unmirrored: [floor, ...(rails && loose ? [rails, loose] : []), meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
+      unmirrored: [floor, ...(breakable ?? []), meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
       tick(t, hammer) { time = t; camp.tick(t, hammer) },
       shift: {
         dispose() { barriers?.dispose() },
@@ -248,7 +241,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           const high = heights(plan)
           fog.enter(plan, opaque(plan, high))
           barriers?.dispose()
-          if (rails && loose) barriers = new Barriers(rails, loose, '#c9ad89', area, high)
+          if (breakable) barriers = new Barriers(...breakable, '#c9ad89', area, high)
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const { worn, wet, ...kit } = dressed(area)
           all = kit.patches

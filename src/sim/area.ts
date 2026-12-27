@@ -78,6 +78,7 @@ export type Hall = {
 }
 
 /** Floor and wall in square cells, centred on the origin. The top left corner of the drawing is the top of the screen. */
+export type Clutter = 'clay' | 'wood' | 'bone'
 export type Plan = {
   kind: 'plan'
   cols: number
@@ -87,7 +88,7 @@ export type Plan = {
   mire?: boolean[]
   /** For ground on two levels: 0 for the floor, 1 for what is raised and 0.5 for stairs. The rules are in `levels.ts`. */
   level?: number[]
-  clutter?: { id: number; at: Vec; material: 'clay' | 'wood' | 'bone' }[]
+  clutter?: { id: number; at: Vec; material: Clutter }[]
 }
 
 /** The width of a cell. */

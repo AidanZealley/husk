@@ -22,6 +22,24 @@ type Length = ReturnType<typeof edges>[number] & {
   now: { kind: 'stands' } | { kind: 'broken' } | { kind: 'rises'; t: number }
 }
 
+/** Loose pieces test depth against scenery but leave it clear for bodies, finds and warnings. */
+export function barrierMeshes(scene: THREE.Scene, material: () => THREE.Material, scenery: THREE.Object3D[]) {
+  const pool = () => {
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), material(), 400)
+    mesh.setColorAt(0, new THREE.Color())
+    mesh.frustumCulled = false
+    mesh.castShadow = true
+    mesh.count = 0
+    scene.add(mesh)
+    return mesh
+  }
+  const rails = pool(), loose = pool()
+  for (const mesh of [...scenery, rails]) mesh.renderOrder = -2
+  loose.renderOrder = -1
+  loose.material.depthWrite = false
+  return [rails, loose] as const
+}
+
 export class Barriers {
   private readonly lengths: Length[]
   private impacts: Impact[] = []

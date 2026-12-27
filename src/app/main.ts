@@ -9,7 +9,6 @@ import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { anvilIn, type Kit, Stage } from '../render/stage'
-import { debris } from '../render/debris'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
@@ -56,7 +55,6 @@ import { type Mode, UI } from './ui'
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
 exalted.way = settings.exalted
-Object.assign(debris, settings.debris)
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
@@ -528,7 +526,6 @@ const ui: UI = new UI(settings, {
     // Another grade has another dungeon.
     foresee()
     exalted.way = settings.exalted
-    Object.assign(debris, settings.debris)
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)

@@ -83,7 +83,7 @@ export class UI {
     $('#wake').onclick = () => hooks.wake()
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
-    $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); settings.debris = { ...debrisDefaults }; this.sliders(); hooks.change() }
+    $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); Object.assign(settings.debris, debrisDefaults); this.sliders(); hooks.change() }
     for (const form of document.querySelectorAll<HTMLFormElement>('form')) form.onsubmit = async (e) => {
       e.preventDefault()
       const box = form.querySelector('textarea')!

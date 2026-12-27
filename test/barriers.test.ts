@@ -6,17 +6,13 @@ import { ARENAS } from '../src/sim/arenas.ts'
 import { edges } from '../src/sim/levels.ts'
 import { render } from './render.ts'
 
-const { Barriers } = await render<typeof import('../src/render/barriers.ts')>('barriers')
+const { Barriers, barrierMeshes } = await render<typeof import('../src/render/barriers.ts')>('barriers')
 const area = ARENAS.terrace, plan = area.shape as Plan
 
-function pool() {
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 400)
-  mesh.setColorAt(0, new THREE.Color())
-  return mesh
-}
+const meshes = () => barrierMeshes(new THREE.Scene(), () => new THREE.MeshBasicMaterial(), [])
 
 test('a whole round can break and rebuild even before the solver loads', () => {
-  const rails = pool(), loose = pool()
+  const [rails, loose] = meshes()
   const barriers = new Barriers(rails, loose, '#ffffff', area, [])
   const broken = edges(plan).map(e => e.id)
   const whole = rails.instanceMatrix.array.slice()
@@ -32,7 +28,7 @@ test('a whole round can break and rebuild even before the solver loads', () => {
 
 test('a candle goes dark on impact and lights again only when the post is whole', () => {
   const gallery = ARENAS.gallery
-  const barriers = new Barriers(pool(), pool(), '#fff', gallery, [])
+  const barriers = new Barriers(...meshes(), '#fff', gallery, [])
   const { id } = (gallery.shape as Plan).clutter!.find(c => c.material === 'wood')!
   const n = barriers.fires().length
   assert.ok(n > 0)
@@ -46,7 +42,7 @@ test('a candle goes dark on impact and lights again only when the post is whole'
 
 test('the entire Gallery fits in the standing and moving meshes and returns before the next wave', () => {
   const gallery = ARENAS.gallery, plan = gallery.shape as Plan
-  const rails = pool(), loose = pool()
+  const [rails, loose] = meshes()
   const barriers = new Barriers(rails, loose, '#fff', gallery, [])
   const broken = [...edges(plan), ...plan.clutter!].map(e => e.id)
   assert.ok(rails.count <= rails.instanceMatrix.count)

@@ -47,7 +47,7 @@ export class Kit {
   }
 
   /** A box around its middle. Upright ones are cut down to the room there is. Returns whether anything was placed. */
-  put(layer: Layer, x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], vary = 0.28): boolean {
+  put(layer: Layer, x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn: Turn = [0, 0, 0], vary = 0.28, base = 0): boolean {
     Q.setFromEuler(E.set(turn[0], turn[1], turn[2], 'YXZ'))
     const upright = !turn[0] && !turn[2]
     const lying = LYING[layer]
@@ -75,7 +75,7 @@ export class Kit {
     }
     if (!fits) { this.refused[this.part] = (this.refused[this.part] ?? 0) + 1; return false }
     const shade = layer === 'glow' ? 1 : 1 + (this.random() - 0.5) * vary
-    this.pieces.push({ layer, at: new THREE.Matrix4().compose(P.set(x, y, z), Q, V.set(w, h, d)), color: new THREE.Color(color).multiplyScalar(shade) })
+    this.pieces.push({ layer, at: new THREE.Matrix4().compose(P.set(x, y + base, z), Q, V.set(w, h, d)), color: new THREE.Color(color).multiplyScalar(shade) })
     return true
   }
 

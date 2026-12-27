@@ -1,4 +1,4 @@
-import { debrisDefaults } from '../render/debris'
+import { debris, debrisDefaults } from '../render/debris'
 import { BUILD } from '../render/frame'
 import type { ArenaId } from '../sim/arenas'
 import type { Grade } from '../sim/dungeon'
@@ -14,7 +14,7 @@ const KEY = 'husk.settings'
 const ROWS = 360
 const mayResize = () => DEV || navigator.webdriver
 const defaults = (): Settings => ({
-  debris: { ...debrisDefaults }, minimap: true, rows: ROWS, arena: 'crypt', volume: 0.7, ambience: 0.5, blows: 'layered', build: BUILD.base, grade: 'low', exalted: 'b', difficulty: NORMAL, tune: defaultTune(),
+  debris: Object.assign(debris, debrisDefaults), minimap: true, rows: ROWS, arena: 'crypt', volume: 0.7, ambience: 0.5, blows: 'layered', build: BUILD.base, grade: 'low', exalted: 'b', difficulty: NORMAL, tune: defaultTune(),
 })
 
 export function loadSettings(): Settings {
@@ -23,7 +23,7 @@ export function loadSettings(): Settings {
     // Only what is still a setting. What the hero wears was one, before gear had to be found.
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     const kept = Object.fromEntries(Object.entries(s).filter(([k]) => k in d))
-    return { ...d, ...kept, debris: { ...debrisDefaults, ...s.debris }, ...(!mayResize() && { rows: ROWS }), tune: { ...tuneAt(s.difficulty ?? NORMAL), ...s.tune } }
+    return { ...d, ...kept, debris: Object.assign(d.debris, s.debris), ...(!mayResize() && { rows: ROWS }), tune: { ...tuneAt(s.difficulty ?? NORMAL), ...s.tune } }
   } catch {
     return d
   }

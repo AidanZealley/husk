@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
 import { groundBlocks } from './ground'
-import { Barriers } from './barriers'
+import { barrierMeshes, Barriers } from './barriers'
 import { ARENAS } from '../sim/arenas'
 import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
@@ -15,7 +15,7 @@ import type { World } from './worlds'
  */
 
 const [TALL, LOW] = [2.6, 0.35]
-const [MOST_BLOCKS, MOST_EXITS, MOST_STONES] = [2600, 4, 400]
+const [MOST_BLOCKS, MOST_EXITS] = [2600, 4]
 const SUN = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
@@ -93,23 +93,14 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
     const mats = pool(additive(`void main(){ float r=max(abs(vP.x),abs(vP.z))*2.; float rim=step(.88,r); if(vI.x<.5&&rim<.5) discard;
       gl_FragColor=vec4(vec3(1.,.93,.8)*(vI.x>.5?1.5:.5), rim>.5?.9:.25+.2*sin(uTime*3.)); }`), MOST_EXITS, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
     scene.add(floor)
-    // Pale stones with gaps between them, so that it looks as if it would not hold.
-    const rails = pool(toon(dark, fog.uniforms), MOST_STONES)
-    rails.castShadow = true
-    // Loose stone follows the floor and walls, before bodies and warnings. Like finds
-    // in a fight it tests their depth but leaves the depth buffer alone.
-    const loose = pool(toon(dark, fog.uniforms), MOST_STONES)
-    loose.material.depthWrite = false
-    loose.castShadow = true
-    if (world.surface?.terrain) floor.renderOrder = walls.renderOrder = rails.renderOrder = -2
-    loose.renderOrder = -1
-    let barriers: Barriers
+    const stone = world.surface && barrierMeshes(scene, () => toon(dark, fog.uniforms), [floor, walls])
+    let barriers: Barriers | undefined
     const pit = new PitMark(scene)
 
     let plan: Plan
 
     return {
-      unmirrored: [floor, walls, rails, loose, doors, mats, pit.group],
+      unmirrored: [floor, walls, ...(stone ?? []), doors, mats, pit.group],
       tick() {},
       shift: {
         enter(next) {
@@ -150,14 +141,14 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
           }
           groundBlocks(next, (x, z, w, d, h, stair) => block(x, z, w, d, h, stair ? raised.stairs : raised.top))
           barriers?.dispose()
-          barriers = new Barriers(rails, loose, raised.rail, next, high)
+          if (stone) barriers = new Barriers(...stone, raised.rail, next, high)
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         dispose() { barriers?.dispose() },
-        smash(e) { barriers.smash(e) },
+        smash(e) { barriers?.smash(e) },
         follow(run, focus, dt, _height, tell) {
           fog.follow(run.heroes, dt)
-          barriers.draw(run.broken, dt, tell)
+          barriers?.draw(run.broken, dt, tell)
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)

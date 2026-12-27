@@ -295,3 +295,32 @@ test('two online sessions see the same broken clutter after a volley', () => {
   assert.deepEqual(run.broken, objects.map(o => o.id))
   assert.deepEqual(b.net.run!.broken, run.broken)
 })
+
+test('a brute wider than one length clears it before walls take over', () => {
+  const brute = foe('brute', on(1), { vx: 8, action: { kind: 'stagger', t: 0 } })
+  const run = meet(on(4), brute)
+  run.broken = [edge.id]
+  assert.ok(play(run, 0.8).some(e => e.type === 'fall'))
+  assert.equal(height(brute), 0)
+  assert.ok(brute.x >= edge.at.x + FOES.brute.size)
+})
+
+test('a blast beside a corner leaves both faces of the corner intact', () => {
+  const run = meet(on(4), foe('husk', { ...on(1), z: edge.at.z + 1.5 }))
+  hurtFoe(run, run.foes[0], { x: 1, z: 0 }, 1, 13, 0, 'blast', tune)
+  moveBarriers(run)
+  assert.deepEqual(run.broken, [edge.id + plan.cols * 4, edge.id])
+})
+
+test('a swing that catches another enemy on a later tick still has only one breach', () => {
+  const run = meet(on(3), foe('husk', on(1)), foe('husk', { ...on(1), z: edge.at.z + 1.5 }, { id: 3 }))
+  const hit: number[] = []
+  run.heroes[0].action = { kind: 'swing', n: 2, t: 0.5, hit }
+  for (const f of run.foes) {
+    run.events = []
+    hit.push(f.id)
+    hurtFoe(run, f, { x: 1, z: 0 }, 1, 18, 0, 'slam', tune, 1, 0)
+    moveBarriers(run)
+  }
+  assert.deepEqual(run.broken, [edge.id])
+})

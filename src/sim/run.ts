@@ -1,5 +1,5 @@
 import type { Thrown } from './thrown.ts'
-import { type Area, type Exit } from './area.ts'
+import { type Area, type Clutter, type Exit } from './area.ts'
 import { FACES, specOf } from './foes.ts'
 import type { Grade } from './dungeon.ts'
 import { BEGINS } from './dust.ts'
@@ -281,7 +281,7 @@ export type RunEvent = Vec &
     | { type: 'sprout'; foe: FoeKind; size: number }
     | { type: 'wave'; n: number }
     /** A barrier breaks, outwards that way. */
-    | { type: 'smash'; material?: 'clay' | 'wood' | 'bone'; dx: number; dz: number; speed: number }
+    | { type: 'smash'; material?: Clutter; dx: number; dz: number; speed: number }
     /** Every broken barrier is built again. */
     | { type: 'mend' }
     /** Somebody comes down from raised ground. */
