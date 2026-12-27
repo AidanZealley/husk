@@ -180,6 +180,8 @@ const SINCE = [
   fromBag,
   fromHearts,
   fromUntaught,
+  // A missing map means no ground remembered.
+  (p: Profile) => p,
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })

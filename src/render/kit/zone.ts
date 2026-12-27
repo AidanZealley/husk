@@ -273,7 +273,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
             shafts.instanceMatrix.needsUpdate = shafts.instanceColor!.needsUpdate = true
           }
         },
-        shows: fog.shows,
+        fog,
       },
     }
   },

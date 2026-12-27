@@ -203,7 +203,8 @@ const event: Read<RunEvent> = (v) => {
 
 // ------------------------------------------------------------------ a dive
 
-const kept = shape<Kept>({ at: vec, clear: list(nth, 200), orbs: list(shape({ ...at, rests: may(one(true)) }), 400), lying: list(shape({ ...at, n: nth }), 300) })
+// Each browser remembers its own view. It never travels with the twelve updates a second.
+const kept = shape<Omit<Kept, 'explored'>>({ at: vec, clear: list(nth, 200), orbs: list(shape({ ...at, rests: may(one(true)) }), 400), lying: list(shape({ ...at, n: nth }), 300) })
 const spot = { path: list(name, 40), kept: nil(kept) }
 /** Only its shape. Whether there is such a place takes drawing it, and then `isDive` can tell. */
 const dive = shape<Dive>({
@@ -242,7 +243,7 @@ export function truthOf({ area, left, events: _, ...rest }: Run): Truth {
 // ------------------------------------------------------------------ bytes
 
 /** Four decimals are a tenth of a millimetre, and a third fewer bytes. */
-const short = (_: string, v: unknown) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e4) / 1e4 : v)
+const short = (key: string, v: unknown) => (key === 'explored' ? undefined : typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e4) / 1e4 : v)
 /** What a value is like once it has been sent. Presses are used as they will arrive, so that both sides use the same. */
 export const sent = <T>(v: T): T => JSON.parse(JSON.stringify(v, short))
 

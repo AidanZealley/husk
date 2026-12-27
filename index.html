@@ -12,6 +12,9 @@
 <body data-mode="title">
 <canvas></canvas>
 <div id="hurt"></div>
+<button type="button" id="minimap" tabindex="-1" aria-label="Map" aria-expanded="false" hidden>
+  <strong></strong><canvas></canvas><span></span><kbd class="keys">M</kbd><kbd class="pad">R3</kbd>
+</button>
 <div id="signs"></div>
 <div id="pit" hidden>
   <h2>A dungeon <span class="rank"></span></h2>
@@ -80,6 +83,7 @@
     <div><dt>Spell</dt><dd class="keys">R</dd><dd class="pad">Hold LB, then RT</dd></div>
     <div><dt>Dash</dt><dd class="keys">Space</dd><dd class="pad">A or LT</dd></div>
     <div><dt>Drop in</dt><dd class="keys">Hold F</dd><dd class="pad">Hold B</dd></div>
+    <div><dt>Map</dt><dd class="keys">M</dd><dd class="pad">Right stick click</dd></div>
     <div><dt>Inventory</dt><dd class="keys">Tab</dd><dd class="pad">View</dd></div>
     <div><dt>Options</dt><dd class="keys">Esc</dd><dd class="pad">Menu</dd></div>
   </dl>
@@ -181,6 +185,7 @@
   <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Difficulty</h2><div id="difficulty" class="build"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
+  <div class="row"><h2>Minimap</h2><div id="maps" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
   <div class="row"><h2>Body</h2><div id="body" class="build"></div></div>
   <div class="row"><h2>Volume</h2><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>

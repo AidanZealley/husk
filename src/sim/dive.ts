@@ -40,6 +40,8 @@ export type Spot = {
 
 /** All that is needed to make an area again as it was. The seed gives the rest, and what was taken is known from the finds themselves. */
 export type Kept = {
+  /** What the page has shown of this place. Older saves have none. */
+  explored?: string
   at: Vec
   /** The groups that are beaten, by their place in the area's list. Any other starts afresh. */
   clear: number[]
@@ -140,10 +142,10 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
 const totals = (dive: Dive, { heroes, time, kills }: Run, me: number) => ({ hp: heroes[me].hp, ammo: heroes[me].ammo, dust: heroes[me].dust, time: dive.time + time, kills: dive.kills + kills })
 
 /** How an area stands. A fight that is not over counts as not begun, apart from what is dead, eaten or lost for good. */
-function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
+function keep({ heroes, fight, groups, orbs, finds }: Run, me: number, explored?: string): Kept {
   const { x, z } = (fight?.heroes ?? heroes)[me]
   return {
-    at: { x, z },
+    at: { x, z }, ...(explored && { explored }),
     clear: groups.flatMap(({ kind }, i) => (kind === 'clear' ? [i] : [])),
     orbs: orbs.filter((o) => !fight || o.id < fight.from).map(({ x, z, rests }) => ({ x, z, ...(rests && { rests }) })),
     lying: finds.flatMap(({ now }, n) => (now.kind === 'lying' ? [{ n, x: now.x, z: now.z }] : [])),
@@ -154,8 +156,8 @@ function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
  * The dive as it stands in the middle of a run, for when the page is closed. A fight that is not over starts again, where it began, with
  * the least health, ammo and dust the hero has had in it. A dive is one player's, so whoever keeps it says which hero is theirs with `me`. So closing the page never gives anything that playing on would not.
  */
-export function mark(dive: Dive, run: Run, tune: Tune, me = 0): Dive {
-  const now = { ...dive, ...totals(dive, run, me), ...(run.fight && { dust: run.fight.heroes[me].dust }), where: { ...dive.where, kept: keep(run, me) } }
+export function mark(dive: Dive, run: Run, tune: Tune, me = 0, explored?: string): Dive {
+  const now = { ...dive, ...totals(dive, run, me), ...(run.fight && { dust: run.fight.heroes[me].dust }), where: { ...dive.where, kept: keep(run, me, explored) } }
   // Loading does for the fallen what standing up does.
   if (!stands(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
   const had = run.fight?.heroes[me]
@@ -169,12 +171,12 @@ export const isBeaten = (dive: Dive, run: Run) => dive.where.kind === 'delve' &&
 export const isMortal = (dive: Dive) => dive.where.kind === 'dungeon'
 
 /** On from a run that was left: to the next area or floor, down into the dungeon or back up out of it. Null once that leads home. */
-export function onward(dive: Dive, run: Run, me = 0): Dive | null {
+export function onward(dive: Dive, run: Run, me = 0, explored?: string): Dive | null {
   const { left } = run
   if (!left) return null
   const { where } = dive
   const gone = { ...dive, ...totals(dive, run, me) }
-  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
+  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me, explored) } } }
   if (left.deeper) { const way = under(dive); return { ...gone, ...way, where: startOf(way) } }
   if (left.to) return { ...gone, where: { ...where, path: [...where.path, left.to], kept: null } }
   return where.kind === 'dungeon' ? { ...gone, where: { kind: 'delve', ...where.above } } : null

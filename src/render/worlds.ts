@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import { additive, neon, toon } from './materials'
 import type { Look } from './pipeline'
 import type { Area } from '../sim/area'
-import type { Vec } from '../sim/math'
 import type { Run } from '../sim/run'
 import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
@@ -11,6 +10,7 @@ import { crypt as kitCrypt } from './kit/crypt'
 import { works } from './kit/works'
 import { bake } from './parts'
 import { rng, S } from './view'
+import type { Fog } from './fog'
 import type { Moment } from './crowd'
 
 export type World = {
@@ -27,8 +27,8 @@ export type Built = {
   unmirrored: THREE.Object3D[]
   /** `hammer` is how high the smith of a camp holds it, where something else than their own work says so. */
   tick(t: number, hammer?: number | null): void
-  /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `shows` says what has been seen. */
-  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void; shows(p: Vec): boolean }
+  /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `fog` says what has been seen. */
+  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void; fog: Fog }
 }
 
 const hex = (s: string) => s.trim().split(/\s+/)
