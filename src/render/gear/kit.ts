@@ -12,7 +12,8 @@ export const JOINTS = ['hips', 'chest', 'head', 'hand', 'gun', 'thighL', 'thighR
  * Where gear hangs. The torso joints are upright, with +Z the way the hero faces and +X the hero's left.
  * The right hand holds the weapon and the left holds the gun, both pointing along +Z.
  */
-export type Joints = Record<(typeof JOINTS)[number], THREE.Group> & {
+export type BodyJoints = Record<(typeof JOINTS)[number], THREE.Group>
+export type Joints = BodyJoints & {
   /** Front, left, right and back flaps, each hanging down from the waist. */
   skirt: THREE.Group[]
   /** A place on another joint that moves by itself. `drive` poses it every frame. A hero has `MOVERS` of these to share. */

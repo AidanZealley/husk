@@ -1,9 +1,9 @@
 import { smooth, span } from '../rig'
 import { forge } from './forge'
-import { type Joints, LIMBS, type Paint, THIGH, UPPER } from './kit'
+import { type Joints, type BodyJoints, LIMBS, type Paint, THIGH, UPPER } from './kit'
 
 /** The arming suit, with the volume of the muscles under it. Negative heights run down limbs. */
-export function body(j: Joints, p: Paint, hands: 'open' | 'grip' = 'grip') {
+export function body(j: BodyJoints, p: Pick<Paint, 'body'>, hands: 'open' | 'grip' = 'grip') {
   const { loft, sweep } = forge(j.chest)
   const core = loft(p.body, [
     [-231, 35, 62], [-206, 128, 97, -15], [-168, 169, 124, -21], [-118, 178, 132, -15], [-65, 165, 121, -5],
