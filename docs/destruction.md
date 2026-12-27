@@ -45,7 +45,7 @@ One at a time. **Each ends with a game that can be played and shipped as it is.*
 
 **Read "One way for each thing" in `AGENTS.md` first, and keep to it.** This work touches walls, falling, warnings, height, dust and sound, and the game has a way for each. Where one does not fit, stop and ask before you build another. The report of each stage lists every new way it brings, or says "none".
 
-After each, the orchestrator reviews it, runs every check, merges it and puts it on the play link. Aidan plays it before the next one starts.
+After each, the orchestrator reviews it, runs every check, merges it and puts it on the play link. Aidan plays it before the next one starts. They found one barrier too little to judge the chaos by, so stage 1 was followed by stage 2 at once, and the physics is tuned after stage 3.
 
 1. **Barriers that burst.** The Terrace's barriers only.
    - Show the state model before writing code.
@@ -54,7 +54,17 @@ After each, the orchestrator reviews it, runs every check, merges it and puts it
    - Fix the blows: many skills push enemies along a barrier and not through it, and a blow on three husks beside one broke nothing. A strong blow beside a barrier should reliably send somebody through.
    - Warnings show through the rubble (rule 4).
    - The barriers still build themselves again between rounds, from wherever each stone came to rest.
-2. **The real look, and clutter.** An arena on two levels dressed as the Crypt by `src/render/kit`, which has to learn raised ground and stairs. The cutting tool, and three small things that break: urns, candle stands and piles of bones. Dust, and a sound for each material.
+2. **The real look, and clutter.** In this order. Every step ends in a commit that could be shipped, so that the stage can stop after any of them.
+   1. **How hard decides how much.** Today every enemy that is struck hard beside a barrier opens a fixed 4.5 metres, so one swing at three of them took out a whole side of 7.5. Aidan finds that unrealistic. Instead:
+      - The force of the blow decides how wide the gap is. An ordinary strong blow opens about one body's width, a charge or a big blast a wide one.
+      - One swing makes one gap, where it lands hardest. Others it caught go through that gap if they are in its way, and stop at the barrier if they are not.
+      - The ends of a gap are ragged: stones are missing, hang loose or drop a moment later. No straight cut every 1.5 metres.
+      - Corners hold unless something strikes them.
+      - Nobody can get stuck in the narrowest gap, whatever their size.
+      - Write it as one rule about force and toughness that stage 3 can use for pillars and statues, not as a rule about barriers.
+   2. **Sliders on the Workshop page**, beside those that are there and saved and sent with notes the same way. Force, weight, bounce, spin and scatter belong to the picture: they never reach `src/sim` and need not be the same for a partner. Toughness changes the fight, so it goes in `src/sim/tune.ts` with the other numbers of that kind. Aidan tunes them after stage 3.
+   3. **An arena on two levels dressed as the Crypt** by `src/render/kit`, which has to learn raised ground and stairs in a way that delves can use later. The plain Terrace stays until Aidan has played this one.
+   4. **The cutting tool, and three small things that break**: first urns, then candle stands, then piles of bones. Clay shatters, wood splinters along its length, stone cracks into uneven chunks, and the barriers' own stones stop being equal blocks. Almost any blow breaks them, and so does whoever is thrown or charges into them. They block nobody, hurt nobody and hold no loot. Dust and a sound for each material. They are back at the start of each round, as barriers are.
 3. **Large things.** Statues, benches and a pillar that cracks, warns and falls, and hurts whoever is under it on both sides. A slider under Workshop for how much destruction there is.
 4. **The Crypt's delves.** Only if Aidan likes stage 3. The kit places breakable things by theme in every map, and tests hold that no way through is ever blocked for good.
 5. **The Works.** Crates, barrels, lanterns, ferns, carts, pipes that burst and trees.
