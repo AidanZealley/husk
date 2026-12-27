@@ -26,7 +26,7 @@ const STAGES = [
 /** Which of those each part of a dive is. */
 const PARTS = ['way in', 'first crowd', 'two ways', 'safer', 'harder', 'doorkeeper']
 const stageOf = (g) => PARTS.indexOf(g.part)
-const enemies = (g) => g.waves.reduce((n, { elite, ...w }) => n + (elite ? [elite].flat().length : 0) + Object.values(w).reduce((a, b) => a + b, 0), 0)
+const enemies = (g) => g.waves.reduce((n, { elite, trio, ...w }) => n + (elite ? [elite].flat().length : 0) + (trio ? 3 : 0) + Object.values(w).reduce((a, b) => a + b, 0), 0)
 const text = (x, y, s, { size = 26, color = '#f7ecd2', anchor = 'middle', weight = 400 } = {}) =>
   `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${anchor}" font-weight="${weight}" dominant-baseline="middle">${s}</text>`
 
@@ -47,7 +47,7 @@ function area(a, cx, cy, px, mark) {
     const [x, y] = at(g.at)
     const { label, color } = mark(i)
     const r = 13 + Math.sqrt(enemies(g)) * 1.6
-    const crown = g.waves.some((w) => w.elite)
+    const crown = g.waves.some((w) => w.elite || w.trio)
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" ${crown ? 'stroke="#fff" stroke-width="5"' : ''}/>${text(x, y + 1, label, { size: 24, color: '#17121f', weight: 700 })}`
   })
   for (const f of a.finds) { const [x, y] = at(f.at); s += `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" fill="#2fd89a" transform="rotate(45 ${x} ${y})"/>` }

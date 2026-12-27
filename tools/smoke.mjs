@@ -1127,6 +1127,12 @@ async function teacher() {
     Object.assign(run.heroes[0], { x: rest.x + 1.5, z: rest.z + 2, safe: 1e9 })
   })
   await page.waitForFunction(() => husk.mode() === 'playing' && !document.querySelector('#talk').hidden)
+  const large = () => get(() => document.querySelector('#minimap').ariaExpanded)
+  await get(() => tap(11))
+  const kept = await large()
+  await get(() => tap(12))
+  ok('the top of the D-pad opens the map, and a click of the right stick does not', kept === 'false' && (await large()) === 'true', `${kept} ${await large()}`)
+  await get(() => tap(12))
   await get(() => husk.talk())
   const before = (await has()).known.lash
   await get(() => document.querySelector('#teaching .hand.spell button').click())

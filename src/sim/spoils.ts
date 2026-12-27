@@ -1,6 +1,7 @@
 import type { Area } from './area.ts'
 import { random } from './math.ts'
 import { BOSSES } from './foes.ts'
+import { TRIO } from './trios.ts'
 import type { FoeKind, Placed } from './run.ts'
 
 /**
@@ -32,14 +33,14 @@ export function spoilsOf(area: Area): Spoil[] {
   const prizes: Spoil[] = [], scrap: Spoil[] = [], trophies: Spoil[] = []
   const rest = area.groups.flatMap(({ at, waves }, after): Spoil[] => {
     if (!Array.isArray(waves)) return []
-    const heads = waves.reduce((n, { elite = [], ...kinds }) => n + [elite].flat().length * PAYS.trophy.elite + Object.keys(kinds).filter((k) => k in BOSSES).length * PAYS.trophy.boss, 0)
+    const heads = waves.reduce((n, { elite = [], trio, ...kinds }) => n + ([elite].flat().length + (trio ? TRIO : 0)) * PAYS.trophy.elite + Object.keys(kinds).filter((k) => k in BOSSES).length * PAYS.trophy.boss, 0)
     if (heads) trophies.push({ item: 'trophies', n: heads, at, after })
     if (area.deep) return []
     const boss = waves.flatMap((w) => Object.keys(w)).map((who) => PAYS.bosses[who as FoeKind]).find(Boolean)
     // It rises before everyone, as a dungeon's prize does.
     if (boss) prizes.push({ item: 'cores', n: boss.prize.cores, at, after, prize: true, chance: boss.prize.chance })
     scrap.push({ item: 'scrap', n: PAYS.scrap, at, after })
-    const cores = boss?.cores ?? (waves.some((w) => w.elite) ? PAYS.elite : 0)
+    const cores = boss?.cores ?? (waves.some((w) => w.elite || w.trio) ? PAYS.elite : 0)
     const ore = { item: 'ore', n: PAYS.camp + PAYS.wave * waves.length, at, after }
     return cores ? [ore, { item: 'cores', n: cores, at, after }] : [ore]
   })

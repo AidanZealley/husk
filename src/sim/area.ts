@@ -1,7 +1,7 @@
 import type { Vec } from './math.ts'
 import type { Hoard } from './loot.ts'
 import type { RegionId } from './regions.ts'
-import type { CommonKind, FoeKind, Run } from './run.ts'
+import type { Bond, CommonKind, FoeKind, Run } from './run.ts'
 
 /**
  * Somewhere to fight. It never changes while it is played, so everything that does change is in the run.
@@ -94,7 +94,7 @@ export const lastOf = ({ groups, exits }: Area) => {
 
 /** Who lives in an endless place, and the first wave each appears in. */
 export type Roster = Partial<Record<CommonKind, number>>
-export type Wave = Partial<Record<FoeKind, number>> & { /** One of these with a crown, or several. */ elite?: CommonKind | readonly CommonKind[] }
+export type Wave = Partial<Record<FoeKind, number>> & { /** One of these with a crown, or several. */ elite?: CommonKind | readonly CommonKind[]; /** Three of these with crowns, linked. */ trio?: { kind: CommonKind; bond: Bond } }
 export type Group = {
   at: Vec
   /** How far from there its enemies may stand. */

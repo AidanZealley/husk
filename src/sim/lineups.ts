@@ -129,20 +129,23 @@ const CROWNED = ['ram', 'bulwark', 'brute', 'hound'] as const
  * The same line-ups as they are further down: more of everyone big, and elites with the last wave of each part's last camp. They are of kinds that are in it
  * already, so that a line-up keeps what it asks of the player.
  */
-export function further(dealt: Deal, { more, elites }: Floor): Deal {
+export function further(dealt: Deal, { more, elites, trios }: Floor): Deal {
   if (!more && !elites) return dealt
   const fuller = (w: Wave): Wave => ({ ...w, ...Object.fromEntries(BIG.flatMap((k) => (w[k] ? [[k, Math.round(w[k] * (1 + more))]] : []))) })
-  const crowned = (w: Wave): Wave => {
+  const crowned = (w: Wave, three?: Floor['trios'][Part]): Wave => {
+    // Whichever of its kinds there are most of here.
+    const trio = three && { bond: three.bond, kind: [...three.of].sort((a, b) => (w[b] ?? 0) - (w[a] ?? 0))[0] }
+    if (trio?.bond === 'burning') return { ...w, trio }
     const own = [w.elite ?? []].flat()
     const able = [...CROWNED].filter((k) => k !== 'hound' || w.hound).sort((a, b) => (w[b] ?? 0) - (w[a] ?? 0))
-    return { ...w, elite: [...own, ...able.filter((k) => !own.includes(k)).slice(0, elites)] }
+    return { ...w, elite: [...own, ...able.filter((k) => !own.includes(k)).slice(0, elites - (trio ? 1 : 0))], ...(trio && { trio }) }
   }
   return Object.fromEntries(PARTS.map((part) => {
     const { name, camps } = dealt[part]
     return [part, { name, camps: camps.map((c, i) => {
       if (c.waves === KEEPER) return c
       const waves = c.waves.map(fuller)
-      return { ...c, waves: elites && i === camps.length - 1 ? [...waves.slice(0, -1), crowned(waves.at(-1)!)] : waves }
+      return { ...c, waves: elites && i === camps.length - 1 ? [...waves.slice(0, -1), crowned(waves.at(-1)!, trios[part])] : waves }
     }) }]
   })) as Deal
 }

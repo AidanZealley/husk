@@ -137,6 +137,8 @@ export type Foe = Vec & {
   action: FoeAction
   /** Larger, tougher and crowned. */
   elite?: true
+  /** One of three elites that belong together: which three, and what links them. `trios.ts` says what that does. */
+  tie?: { id: number; bond: Bond }
   /** 1 while a boss has its door, and 2 once it has broken it. Only a boss has this. */
   stage?: 1 | 2
   /** The enemies a choir is singing to: one great one, or up to three others. Only a choir has this. */
@@ -144,6 +146,8 @@ export type Foe = Vec & {
   /** How near something that can burst is to being lit, from 0 to 1, and whether it is getting nearer. Only `smoulder` writes it. */
   heat?: { at: number; rises: boolean }
 }
+/** What a trio's links do. `shared`: each takes a third of whatever any of them is dealt. `burning`: whoever touches one is hurt. */
+export type Bond = 'shared' | 'burning'
 export type Shot = Vec & { id: number; vx: number; vz: number; life: number; from: GunId | 'foe'; /** The hero who fired it. */ by?: number; /** Enemies a shot has already gone through. */ hit?: number[] }
 /** A shockwave on the floor. `x` and `z` are where it started, `from` how far out, and `r` how far its front edge has come. `turned` is where its first gap is. What it is like is with whoever sent it, `by`, and with their attack if they have several: ask `waveOf`. */
 export type Shock = Vec & { id: number; by: number; kind: FoeKind; elite?: true; attack?: AttackId; from: number; r: number; turned: number }

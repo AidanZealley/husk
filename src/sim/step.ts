@@ -1,5 +1,5 @@
 import { bodyOf, canHit, FOES, struckAt } from './foes.ts'
-import { clearSpace, hold, hurtFoe, hurtHero, restore } from './harm.ts'
+import { burnLinks, clearSpace, hold, hurtFoe, hurtHero, restore } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen, teacherIn } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
@@ -56,6 +56,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   moveStrikes(run, tune)
   moveShocks(run, tune)
   movePatches(run, tune)
+  burnLinks(run, tune)
   moveShots(run, tune)
   collectOrbs(run, tune)
   if (isOver(run)) return takeWon(run)

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { TRIO } from '../src/sim/trios.ts'
 import { test } from 'node:test'
 import type { Exit } from '../src/sim/area.ts'
 import { atBoss, begin, type Dive, enter, findsOf, isBeaten, isDive, onward, placeOf } from '../src/sim/dive.ts'
@@ -61,7 +62,7 @@ test('each floor has a harder dungeon and harder enemies than the one above', ()
   const [first, second, third] = dives.map((d) => enter(d, tune).harder)
   assert.ok(first.damage < second.damage && second.damage < third.damage && first.health < second.health && second.health < third.health)
   for (let seed = 1; seed < 40; seed++) for (const part of PARTS) {
-    const count = [0, 1, 2].map((floor) => dealOf(seed, 'crypt', floor)[part].camps.flatMap((c) => c.waves).flatMap((w) => [w.elite ?? []].flat()).length)
+    const count = [0, 1, 2].map((floor) => dealOf(seed, 'crypt', floor)[part].camps.flatMap((c) => c.waves).reduce((n, w) => n + [w.elite ?? []].flat().length + (w.trio ? TRIO : 0), 0))
     if (part !== 'harder') assert.ok(count[1] > 0 && count[2] > count[1], `${part}: ${count}`)
   }
 })
