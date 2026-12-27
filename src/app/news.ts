@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The trader and the teacher have arrived as real people, to stand beside the smith. The trader carries the whole shop on their back, and the teacher waits for you under a wide hat at the end of each floor.',
   'Each floor of the Crypt looks like itself now. The second is flooded: the pools slow you and everyone else, so dash over them, and keep a crowd wading. The third is burning under its own floor. The glow in the cracks harms nobody.',
   'Playing with a friend, either of you can pause the game for both, and either of you can resume it.',
   'With a partner there are no lives any more, and no clock when one of you falls. Whoever is down can be saved for as long as the other stands, by fighting. The one who is left gets two seconds in which nothing harms them, and it takes less to save someone. When you are down, the world loses its colour and beats like a heart. The delve ends when neither of you stands.',
