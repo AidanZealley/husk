@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
+import type { Vec } from '../sim/math'
 import { peopleIn, type Person } from '../sim/camp'
 import { FACES } from '../sim/foes'
 import { neon, toon } from './materials'
@@ -85,13 +86,16 @@ export class CampMark {
   }
 
   enter(area: Area) {
-    const people = peopleIn(area)
+    this.place(peopleIn(area))
+  }
+
+  place(people: ReturnType<typeof peopleIn>, height: (p: Vec) => number = () => 0) {
     this.solid.visible = this.glow.visible = people.length > 0
     this.arms = []
     let [solid, glow] = [0, 0]
     for (const { id, at } of people) {
       const { solid: all, glow: lit, arm } = MODELS[id]
-      const [looks, feet] = [LOOKS[id] ?? 0, new THREE.Vector3(at.x, 0, at.z)]
+      const [looks, feet] = [LOOKS[id] ?? 0, new THREE.Vector3(at.x, height(at), at.z)]
       const put = (mesh: THREE.InstancedMesh, i: number, [x, y, z, w, h, d, color, turn = 0]: Box, power = 1) => {
         mesh.setMatrixAt(i, M.compose(P.set(x, y, z).applyAxisAngle(UP, looks).add(feet), Q.setFromAxisAngle(UP, turn + looks), S.set(w, h, d)))
         mesh.setColorAt(i, C.set(color).multiplyScalar(power))
@@ -99,7 +103,7 @@ export class CampMark {
       for (const b of all) put(this.solid, solid++, b)
       if (id === 'smith') this.iron.i = glow
       for (const b of lit) put(this.glow, glow++, b, 1.7)
-      if (arm.length) this.arms.push({ from: solid, at: new THREE.Vector3(at.x, SHOULDER, at.z), boxes: arm })
+      if (arm.length) this.arms.push({ from: solid, at: feet.clone().setY(feet.y + SHOULDER), boxes: arm })
       for (const b of arm) put(this.solid, solid++, b)
     }
     this.glow.getMatrixAt(this.iron.i, this.iron.at)

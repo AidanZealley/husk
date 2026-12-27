@@ -210,6 +210,10 @@
   <div id="tuning"></div>
   <button id="reset">Reset tuning</button>
 </section>
-<script type="module" src="/src/app/main.ts"></script>
+<script type="module">
+  const home = new URLSearchParams(location.search).get('nexus')
+  if (home === 'a' || home === 'b' || home === 'c') import('/src/nexus/walk.ts').then(m => m.walk(home))
+  else import('/src/app/main.ts')
+</script>
 </body>
 </html>

@@ -1,0 +1,23 @@
+[data-mode=nexus] nav, [data-mode=nexus] output {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #11171be6;
+  color: #fff0cb;
+  white-space: nowrap;
+}
+[data-mode=nexus] nav { display: flex; top: 10px; align-items: center }
+[data-mode=nexus] nav span { margin: 0 12px }
+[data-mode=nexus] nav a { text-decoration: none; padding: 7px 13px; color: #f6c378 }
+[data-mode=nexus] nav a:hover { background: #42534a }
+[data-mode=nexus] nav [aria-current] { background: #f6c378; color: #1e2123 }
+[data-mode=nexus] output { bottom: 7%; padding: 4px 16px; pointer-events: none; font-size: 28px }
+[data-mode=nexus] output:empty { display: none }
+@media (max-width: 470px) {
+  [data-mode=nexus] nav { font-size: 19px }
+  [data-mode=nexus] nav a { padding: 8px 10px }
+  [data-mode=nexus] nav span { margin: 0 6px }
+}
+@media (min-width: 850px) {
+  [data-mode=nexus] nav { left: 12px; transform: none }
+}
