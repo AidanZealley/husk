@@ -22,6 +22,15 @@ Problem class: destructible scenery. Pattern: **the simulation decides, the pict
 7. Pieces come from the models we have, cut by a tool according to material: stone cracks into blocks, wood splinters along its length, clay shatters. Nobody models pieces by hand.
 8. Small things break from almost anything, large ones only from strong blows, charges and blasts.
 
+## Stage 1 state model
+
+The Terrace uses the existing split between a fixed simulation step and a picture that follows it.
+
+- The plan owns the drops, wall shapes and ground heights. Both sides read them. The picture also reads the existing courses of stones for each length.
+- During a step, only `levels.ts` changes `run.broken`. It directs knocked bodies through the existing throw and fall rules. Movement, the picture and the shared run read the result. A break reports the impact point, direction and speed in `smash` for the picture and sound.
+- The picture follows the broken list even if it missed the event. Each length stands, lies broken or is rebuilding. While broken, the picture's solver alone advances the stones. Sleeping stones keep their last transforms. At the moving limit the oldest settle first. Rebuilding starts at those transforms and ends at the original joints.
+- Loading the solver can overlap play. A break before it arrives still opens the gap and leaves stones to rebuild. A new area starts with its own lengths. No stone can change a step, block a warning or travel over the wire. The two pages can draw different landings for the same gap.
+
 ## Stages
 
 One at a time. **Each ends with a game that can be played and shipped as it is.** Commit, report and stop there. Do not begin the next, or prepare for it with code nothing uses yet. If usage runs short, finish the smallest part of the stage that stands on its own, commit that and say what is left.
