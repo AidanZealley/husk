@@ -30,9 +30,12 @@ export function buildSlider(where: string, now: () => number, pick: (heads: numb
   return mark
 }
 
+/** The copy anyone can reach. It takes no notes and shows none of the controls that are for working on the game. */
+export const PUBLIC = import.meta.env.MODE === 'public'
+
 /** Saves a note for the next session to read, marked as a bot's if a script drives the page. False if it did not arrive. */
 export const post = (body: object) =>
-  fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...(navigator.webdriver && { bot: true }), build: __VERSION__ }) }).then((r) => r.ok, () => false)
+  PUBLIC ? Promise.resolve(false) : fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...(navigator.webdriver && { bot: true }), build: __VERSION__ }) }).then((r) => r.ok, () => false)
 
 /** Whether the live build is newer than this page. */
 export const stale = () =>

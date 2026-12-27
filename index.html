@@ -75,7 +75,7 @@
       <button id="join" class="big needs-save">Join them</button>
     </div>
   </section>
-  <div class="choice"><button class="open-inventory needs-save">Inventory <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="needs-save">Run speed test (25s)</button></div>
+  <div class="choice"><button class="open-inventory needs-save">Inventory <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="workshop needs-save">Run speed test (25s)</button></div>
   <dl>
     <div><dt>Move</dt><dd class="keys">WASD</dd><dd class="pad">Left stick</dd></div>
     <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
@@ -183,7 +183,7 @@
 <section id="options" class="panel" aria-label="Options">
   <header><h1>Paused</h1><div class="choice"><button class="open-inventory big quiet">Inventory <b></b></button><button class="to-camp big quiet in-dive">Give up</button><button class="home big quiet in-camp">Title</button><button id="resume" class="big">Resume</button></div></header>
   <p class="seed"></p>
-  <div class="row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
+  <div class="workshop row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Difficulty</h2><div id="difficulty" class="build"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Minimap</h2><div id="maps" class="choice"></div></div>
@@ -192,29 +192,29 @@
   <div class="row"><h2>Volume</h2><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>
   <div class="row"><h2>Ambience</h2><input id="ambience" type="range" min="0" max="1" step="0.05" aria-label="Ambience"></div>
   <div class="row"><h2>Combat sound</h2><div id="combat" class="choice"></div></div>
-  <form id="notes">
+  <form id="notes" class="workshop">
     <label for="note"><h2>Tell Claude what felt off</h2></label>
     <textarea id="note" rows="2" placeholder="Dash feels short. Brutes are too tanky."></textarea>
     <div><button>Save note</button><span id="sent" role="status"></span></div>
     <small>Your slider values and position in the run are saved with it.</small>
   </form>
-  <div class="row"><h2>Temper 5</h2><div id="exalted" class="choice"></div></div>
-  <small>Two looks for the last temper. A hangs motes in the air, and B draws threads of light behind you as you move.</small>
+  <div class="workshop row"><h2>Temper 5</h2><div id="exalted" class="choice"></div></div>
+  <small class="workshop">Two looks for the last temper. A hangs motes in the air, and B draws threads of light behind you as you move.</small>
   <div id="character">
     <h2>Your character</h2>
     <div class="choice"><button id="over" type="button">Start over</button><button id="back" type="button" hidden>Bring back the one before</button></div>
     <div id="sure" hidden><p>Begin again with nothing but a sword and a pistol? This character is set aside, and you can bring it back until you start over again.</p><div class="choice"><button id="yes" type="button">Yes, start over</button><button id="not" type="button">No, keep playing</button></div></div>
   </div>
-  <h2>For trying dungeons</h2>
-  <div class="row"><h2>Grade</h2><div id="grades" class="choice"></div></div>
-  <small>For the dungeon in your next dive. The low one is what a first dive has.</small>
-  <h2>For judging gear</h2>
-  <p id="everything">Own everything at temper <a class="button" href="/?everything=1">1</a> <a class="button" href="/?everything=2">2</a> <a class="button" href="/?everything=3">3</a> <a class="button" href="/?everything=4">4</a> <a class="button" href="/?everything=5">5</a> or <a href="/">play with your own gear</a>. Your own is left alone, and nothing is saved meanwhile. The <a href="/gear.html">gear gallery</a> shows one set at a time.</p>
-  <h2>Tuning</h2>
-  <small>Turning Difficulty puts the sliders it governs where it says: how hard enemies hit, how many come and attack at once, how long they warn, how fast they are and how often they leave health. Then move any of them by itself. One that is not where Difficulty has it is marked.</small>
-  <small>For heavy attacks and spells, damage multiplies what each does, cost is the share of a full bar it takes, and targets is how many each blow hurts in full. Past targets is the share of the harm that everyone after those takes. To keep a set of values, send a note: it takes your sliders along.</small>
-  <div id="tuning"></div>
-  <button id="reset">Reset tuning</button>
+  <h2 class="workshop">For trying dungeons</h2>
+  <div class="workshop row"><h2>Grade</h2><div id="grades" class="choice"></div></div>
+  <small class="workshop">For the dungeon in your next dive. The low one is what a first dive has.</small>
+  <h2 class="workshop">For judging gear</h2>
+  <p id="everything" class="workshop">Own everything at temper <a class="button" href="/?everything=1">1</a> <a class="button" href="/?everything=2">2</a> <a class="button" href="/?everything=3">3</a> <a class="button" href="/?everything=4">4</a> <a class="button" href="/?everything=5">5</a> or <a href="/">play with your own gear</a>. Your own is left alone, and nothing is saved meanwhile. The <a href="/gear.html">gear gallery</a> shows one set at a time.</p>
+  <h2 class="workshop">Tuning</h2>
+  <small class="workshop">Turning Difficulty puts the sliders it governs where it says: how hard enemies hit, how many come and attack at once, how long they warn, how fast they are and how often they leave health. Then move any of them by itself. One that is not where Difficulty has it is marked.</small>
+  <small class="workshop">For heavy attacks and spells, damage multiplies what each does, cost is the share of a full bar it takes, and targets is how many each blow hurts in full. Past targets is the share of the harm that everyone after those takes. To keep a set of values, send a note: it takes your sliders along.</small>
+  <div id="tuning" class="workshop"></div>
+  <button id="reset" class="workshop">Reset tuning</button>
 </section>
 <script type="module" src="/src/app/main.ts"></script>
 </body>

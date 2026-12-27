@@ -15,14 +15,15 @@ const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const exe = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
-const server = await serve(process.env.DIST ?? 'dist', 0)
+// `AT` plays against a server that is already there, such as the public copy's `pnpm public try`.
+const server = process.env.AT ? null : await serve(process.env.DIST ?? 'dist', 0)
 const open = (...flags) => chromium.launch({ executablePath: exe, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl', ...flags] })
 const browser = await open()
 const theirs = slow ? await open('--js-flags=--jitless') : browser
 let failed = false
 let theirLink = ''
 const ok = (name, pass, info = '') => { console.log(pass ? 'PASS' : 'FAIL', name, info); failed ||= !pass }
-const home = `http://localhost:${server.address().port}/`
+const home = process.env.AT ?? `http://localhost:${server.address().port}/`
 const bad = `lag=${trip},${Math.round(trip / 5)},0.01`
 const errors = []
 
@@ -213,6 +214,6 @@ try {
 }
 ok('no errors on either page', !errors.length, errors.slice(0, 5).join('\n'))
 await Promise.all([browser.close(), theirs.close()])
-server.close()
+server?.close()
 await rm(notes, { recursive: true })
 process.exit(failed ? 1 : 0)

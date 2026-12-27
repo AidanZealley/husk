@@ -34,7 +34,7 @@ import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
 import { Crafting } from './crafting'
-import { $, post, stale } from './page'
+import { $, post, stale, PUBLIC } from './page'
 import { Portrait } from './portrait'
 import { type Handled, handled } from './handled'
 import { openSave, Save } from './save'
@@ -501,8 +501,9 @@ const trade = new Trade(act, bought)
 controls.holds($('#pit button'))
 controls.does($('#heavy'), 'heavy')
 controls.does($('#cast'), 'cast')
-// Until it has been played across a real distance.
-$('#friend').hidden = !new URLSearchParams(location.search).has('online')
+document.body.classList.toggle('public', PUBLIC)
+// Until it has been played across a real distance, only the public copy offers it unasked.
+$('#friend').hidden = !PUBLIC && !new URLSearchParams(location.search).has('online')
 const panel: ReturnType<typeof invitation> = invitation({
   sums: () => (sums ||= arithmetic()),
   make() { const room = newRoom(); befriend(room, 0); return room },

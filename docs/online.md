@@ -147,49 +147,16 @@ The two pages do agree. Compared at the same moment of the run, a hero stood mor
 
 ## Letting a friend in
 
-A plan for Aidan to approve. Nothing has been signed up for, published or opened.
+The public copy lives on the branch `public-online` and nowhere else. `pnpm public` publishes it to a Cloudflare Worker, and `pnpm public try` serves it here with Cloudflare's own runtime (`AT=http://localhost:8799/ pnpm online` plays two browsers against it).
 
-**In short:** put the page and the relay in one place, a free Cloudflare Worker. The friend opens a link, and installs nothing. It costs nothing a month. This machine takes no part in it.
+| File | What it does |
+| --- | --- |
+| `public-online/worker.js` | The relay again, one Durable Object for each room. A change to `tools/relay.mjs` has to be made here too |
+| `public-online/wrangler.jsonc` | The Worker. Both `workers.dev` addresses are off, and the custom domain is added in Cloudflare's dashboard, so no address is in the repository |
+| `public-online/publish.mjs` | Checks, tests, builds with `--mode public` and publishes |
 
-### What it would be
+In that build (`PUBLIC` in `src/app/page.ts`) nothing is sent to `/notes`, everything marked `workshop` is hidden, and "Play with a friend" needs no `?online`. Both players play there, each with a character kept at that address, so it is not the one at the private address.
 
-| | Where | Cost |
-| --- | --- | --- |
-| The page | The Worker's static files | Free, however many visits |
-| The relay | A Durable Object of the same Worker, one for each room | Free up to about 7 hours of play for two a day |
+It is on the free plan's daily allowance, which the whole account shares: about 7 hours of play for two, until midnight UTC. To take it off the net, disable the domain under the Worker's Domains & Routes.
 
-- **When a day's free share is used up**, the relay stops until midnight UTC. Both players carry on alone with the bot. The free plan has no bill to run up.
-- **How the 7 hours come about:** two players send about 72 messages a second. Cloudflare counts 20 of them as one request and gives 100,000 requests a day. What it sends on is not counted.
-- **Aidan keeps playing at the usual private address, with the same save.** A save belongs to an address, so on the public one Aidan would begin with a new character. Only the relay and the friend's link are public. Both addresses have to hold the same build, so a release would update both.
-
-### What Aidan has to do
-
-1. Sign up at Cloudflare with an email address. I could not confirm that the free plan never asks for a card. If it does, stop and tell me.
-2. Pick the account's `workers.dev` name. It is in the link, so choose one that says nothing about you.
-3. Give me a token that can only change Workers, through the private card for secrets. After that I can publish it.
-
-About ten minutes. On my side: the relay written again for Cloudflare (the present one is 60 lines), a build without the notes box, and a release that updates both. Then a check from outside before anyone gets a link.
-
-### What a stranger who finds the address could do
-
-- Load the game and play it alone. The code is public already.
-- Open rooms of their own and use up the day's free share. Then playing together stops until midnight UTC. This is the one real nuisance, and the way to end it is to turn the relay off.
-- **Not** get into your game. A room's name is 128 random bits, so it cannot be guessed. Whoever is given the link can take a seat and spoil a dive, but not touch a save: everything that arrives is checked, and finds are looked up and never believed.
-- **Not** reach this machine, `/notes`, or anything else on the private network. The public page would have no address of ours in it. Nothing here is opened.
-
-### Turning it off
-
-In Cloudflare's dashboard: the Worker, Settings, Domains & Routes, Disable. From a phone, in under a minute. The next release would turn it on again unless the setting in the project says off as well, so tell me too. Deleting the Worker removes it for good.
-
-### Why not the others
-
-- **GitHub Pages for the page.** It works and is free (about 100 GB a month, and the game is 4 MB). But it cannot pass messages on, so the relay would still need a second place, and its address has the GitHub name in it.
-- **A small rented server.** A few euros a month, and a machine to keep up to date.
-- **A direct connection between the two browsers (WebRTC).** It would let most pairs do without a relay, but not all: one large study found that 70% of attempts to get through home routers work, and video-call companies report sending about a fifth of their traffic through relays. The two pages also need a server to find each other first. So the relay is needed anyway, and this only takes load off it. Each player would also learn the other's internet address. Worth a look only if the relay turns out slow or its free share too small.
-- **Tailscale.** The friend would have to install something, and Funnel would open a port on this machine.
-
-### The question
-
-May I go ahead with the Cloudflare Worker, once you have the account?
-
-Sources, read in December 2026: [what Durable Objects cost](https://developers.cloudflare.com/durable-objects/platform/pricing/), [static files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), [turning the address off](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), [getting through routers](https://arxiv.org/pdf/2510.27500v1), [share of relayed calls](https://groups.google.com/g/discuss-webrtc/c/5d_EJwM6iJM), an informal figure.
+To bring it up to date, merge `main` into `public-online` and run `pnpm public`.
