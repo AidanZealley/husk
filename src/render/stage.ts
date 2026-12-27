@@ -868,7 +868,7 @@ export class Stage {
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     const { anvil = null } = opts
-    this.built.tick(this.time, anvil && (anvil.made ? sceneOf(anvil.made.show).hammer : 0.25), hero, this.woken)
+    this.built.tick(this.time, anvil && (anvil.made ? sceneOf(anvil.made.show).hammer : 0.25), this.woken)
     const smith = livingIn(run.area).find(({ id }) => id === 'smith')
     if (smith && !anvil && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...smith.at })
     const top = anvilIn(run.area)

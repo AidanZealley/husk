@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'In the Nexus you show through walls and trees as an outline, as everywhere else. They no longer open up round you.',
   'In the menus, what the mouse is on lights up again.',
   'Your two cards are above the bars now, so they no longer cover the ends of them. A card waits half behind the bars and rises when there is dust for it.',
   'The circles on the floor round your feet are gone, because the bars and cards say all of it. A friend still has one, so you can find each other in a crowd.',

@@ -26,6 +26,8 @@ Problem class: destructible scenery. Pattern: **the simulation decides, the pict
 
 One at a time. **Each ends with a game that can be played and shipped as it is.** Commit, report and stop there. Do not begin the next, or prepare for it with code nothing uses yet. If usage runs short, finish the smallest part of the stage that stands on its own, commit that and say what is left.
 
+**Read "One way for each thing" in `AGENTS.md` first, and keep to it.** This work touches walls, falling, warnings, height, dust and sound, and the game has a way for each. Where one does not fit, stop and ask before you build another. The report of each stage lists every new way it brings, or says "none".
+
 After each, the orchestrator reviews it, runs every check, merges it and puts it on the play link. Aidan plays it before the next one starts.
 
 1. **Barriers that burst.** The Terrace's barriers only.
@@ -46,6 +48,7 @@ After each, the orchestrator reviews it, runs every check, merges it and puts it
 - `pnpm profile` in a crowd of 40 with the most pieces moving, before and after. Aim for 60 frames a second on an M1 Pro. Say plainly that only Aidan can measure that.
 - A clip of real blows in a real fight, at full speed and slowed down. Never one where the wall was broken by hand.
 - An online run with two players in which both agree on what is broken.
+- The report lists every new way of doing something, and what you searched for before making it.
 - This page says what was built, and the player's news has an entry.
 
 Work on a branch of its own from `feat/finds`, and never push it. Do not touch the live game, its data or the public copy.

@@ -81,7 +81,7 @@ export class Blocks {
 const LEAF_HEAD = 'attribute vec3 aNormal; attribute float aRot;'
 
 /** Leaf clumps: camera-facing cards that take their shading normal from the clump's sphere. */
-export function foliage(clumps: { p: THREE.Vector3; r: number }[], color: string, seed: number, density = 90, leaf = 0.2, behind?: { player: THREE.IUniform; cut: string }) {
+export function foliage(clumps: { p: THREE.Vector3; r: number }[], color: string, seed: number, density = 90, leaf = 0.2) {
   const random = rng(seed)
   const n = clumps.reduce((t, c) => t + Math.round(density * c.r * c.r), 0)
   const shape = new THREE.Shape([[-1, -0.1], [-0.2, 0.55], [1, 0.1], [0.1, -0.5]].map(([x, y]) => new THREE.Vector2(x, y)))
@@ -91,14 +91,12 @@ export function foliage(clumps: { p: THREE.Vector3; r: number }[], color: string
   const im = new THREE.InstancedMesh(g, toon({
     outline: false,
     double: true,
-    fragmentHead: behind && 'uniform vec3 player,uR,uU;',
-    after: behind?.cut,
     vertexHead: LEAF_HEAD,
     normal: 'vec3 objectNormal = aNormal;',
     vertex: `float q = aRot + sin(uTime*1.3 + io.x*.8 + io.z*.6)*.22;
       vec2 lp = mat2(cos(q), sin(q), -sin(q), cos(q)) * position.xy;
       transformed = uR*lp.x + uU*lp.y;`,
-  }, behind && { player: behind.player }), n)
+  }), n)
   const m = new THREE.Matrix4()
   const c = new THREE.Color()
   let i = 0

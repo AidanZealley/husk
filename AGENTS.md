@@ -8,6 +8,30 @@ A browser action RPG. [PLAN.md](PLAN.md) holds the design, state ownership, inva
 2. Treat slider values the player changed (compare with `src/sim/tune.ts`) as strong hints for new defaults.
 3. Do the job this thread was opened for. Without one, take feedback first, then PLAN.md's current step.
 
+## One way for each thing
+
+Several people and models build this game, and each of these is already solved. Use what is there, in every place and every region. A new place has its own shapes and colours, never its own rules.
+
+| When | The game does this | Where |
+| --- | --- | --- |
+| The hero is behind something | Their silhouette shows through it. Scenery never fades, opens or is cut away for them. Low walls stand on the near side, so it is rare. | `outline` in `src/render/hero.ts` |
+| Something is about to hurt | Red on the floor, exactly where it will. Nothing else is red. | `DANGER`, `marked` in `materials.ts` |
+| A place has more than one height | The area says how high the ground is. Bodies stand on it, marks and light are laid over it, and what a body carries goes with the body. | `Area.terrain`, `src/render/terrain.ts` |
+| Somebody is thrown or falls | They fly, roll on to their feet and shake it off. | `src/sim/thrown.ts`, `src/render/tumble.ts` |
+| Ground looks wet | It slows whoever walks there. Other ground stays dry. | `plan.mire` |
+| The player has to know their own health, dust, shots or skills | The bars and cards. No rings, bars or numbers round the hero. | `src/app/vitals.ts` |
+| Friends have to find each other | A thin ring under the friend. | `mark` in `src/render/stage.ts` |
+| Something can be used or walked into | A sign with its button. | `src/app/signs.ts` |
+| A find lies on the floor | Its light says what it is worth. | `SHOWS` in `src/render/finds.ts` |
+| Something in a menu is chosen | It is lit up whole, whether by mouse, keys or controller. | `.menu` in `src/app/style.css` |
+| Something happened that is seen or heard | The run tells an event. Pictures and sounds follow from that. | `RunEvent` in `src/sim/run.ts` |
+
+- **Before making a new way, look for the old one.** Search for what the player would see or what the code would do, not only for the name you would give it.
+- **If the old way does not fit, stop and ask** the thread that gave you the work, or Aidan. Say what does not fit. Do not build a second way beside it, not even for one place.
+- **When you hand work back, list every new way it brings**: a rule the player can notice, a shader trick, a cache, a pool, a flag, a helper that others could use. Say what you searched for first. Write "none" if there are none.
+- **Whoever reviews looks for these too**, apart from whether the work runs and looks right: does anything here do a job that was already done elsewhere?
+- What Aidan agrees to becomes a line in this table, in the same commit.
+
 ## Layout
 
 - `src/sim/` is the whole game with no browser or rendering code. `step()` is the only writer of a run. `step.ts` has the hero and shots, `signatures.ts` what a heavy attack does (the code calls it a signature), `dust.ts` what pays for it, `casting.ts` what a spell does, `strikes.ts` what goes on after the hand that did either is done, `horde.ts` how enemies think and arrive, `foes.ts` their numbers (ask `specOf(foe)`, because an elite's differ from its kind's), and `harm.ts` everything that takes health. Randomness comes from `random(run)`, never `Math.random()`.

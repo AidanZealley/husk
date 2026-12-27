@@ -308,13 +308,7 @@ function orchard(scene: THREE.Scene): Built {
     s.add(x + 2.56, floor + 1, z + i * 0.46, 0.09, 2.1, 0.09, GOLD, [0, 0, 0.24])
     s.add(x + 2.31, floor + 2.14, z + i * 0.46, 0.18, 0.39, 0.16, STONE, [0, 0, 0.24])
   }
-  const player = new THREE.Vector3()
-  // Look through tall stone only where it would hide the hero.
-  const cut = `vec3 d = vW - player;
-    if(dot(d,cross(uR,uU))>.6 && length(vec2(dot(d,uR),dot(d,uU)*.82))<1.45) discard;`
-  const uniform = { player: { value: player } }
-  const behind = { ...uniform, cut }
-  const crown = landmark(s, glow, awake, behind)
+  const crown = landmark(s, glow, awake)
   const high = ground(tree)
   const pulse = lamp(tree.x + 1.24, high + 1.26, tree.z + 1.24, '#85ffdf', 6)
   lamp(0, ground(area.start) + 2.25, 0, '#ffd982', 8, 6)
@@ -325,8 +319,8 @@ function orchard(scene: THREE.Scene): Built {
   const m = new THREE.Matrix4()
   scene.add(dust)
 
-  const stone = toon({ grime: 0.53, fragmentHead: 'uniform vec3 player,uR,uU;', after: cut }, uniform)
-  const lit = toon({ fragmentHead: 'uniform vec3 player,uR,uU;', after: cut + ' o=vColor.rgb*1.95;' }, uniform)
+  const stone = toon({ grime: 0.53 })
+  const lit = toon({ after: 'o=vColor.rgb*1.95;' })
   const paving = toon({
     grime: 0.54,
     albedo: `
@@ -337,7 +331,7 @@ function orchard(scene: THREE.Scene): Built {
   })
   const open = awake.mesh(lit), shut = sealed.mesh(stone)
   scene.add(crown, open, shut)
-  scene.add(rock.mesh(paving), s.mesh(stone), glow.mesh(lit), foliage(leaves, '#56813d', 23, 67, 0.21, behind), grass(weeds, 'c=vec3(.105,.22,.05);', 8))
+  scene.add(rock.mesh(paving), s.mesh(stone), glow.mesh(lit), foliage(leaves, '#56813d', 23, 67, 0.21), grass(weeds, 'c=vec3(.105,.22,.05);', 8))
   return {
     unmirrored: [],
     shift: {
@@ -349,10 +343,8 @@ function orchard(scene: THREE.Scene): Built {
       },
       follow(run) { camp.heroes = run.heroes; camp.show(run, ground) },
     },
-    tick(time, hammer, hero, waking) {
+    tick(time, hammer, waking) {
       camp.tick(time, hammer)
-      if (!hero) return
-      player.set(hero.x, ground(hero) + 0.95, hero.z)
       pulse.intensity = (open.visible ? 17 : 6) + 46 * Math.sin(Math.min(1, (waking ?? 0) / 1.5) * pi) ** 2
       pulse.intensity *= 1 + 0.22 * Math.sin(time * 1.45)
       flecks.forEach(([a, r, start], i) => {
@@ -370,7 +362,7 @@ function orchard(scene: THREE.Scene): Built {
   }
 }
 
-function landmark(s: Blocks, glow: Blocks, awake: Blocks, behind: Parameters<typeof foliage>[5]) {
+function landmark(s: Blocks, glow: Blocks, awake: Blocks) {
   const heart = tree, y = ground(tree), BRASS = GOLD, LIGHT = '#8affe6'
   const random = rng(17)
   const clumps: { p: THREE.Vector3; r: number }[] = []
@@ -402,5 +394,5 @@ function landmark(s: Blocks, glow: Blocks, awake: Blocks, behind: Parameters<typ
   block(-0.22, 1.22, 0.08, 0.65, 2.5, 0.78, '#563b34', 0.25)
   leaves(-0.24, 4.27, 0, 1.1)
 
-  return foliage(clumps, '#eb9e37', 91, 115, 0.21, behind)
+  return foliage(clumps, '#eb9e37', 91, 115, 0.21)
 }
