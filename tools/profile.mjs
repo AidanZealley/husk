@@ -1,5 +1,6 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
 // Usage: pnpm run profile [arena|terrace|rooms|delve|works|nexus|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre3] [partner] [boss] [below] [drops] [seed=123]
+// `terrace` breaks every barrier at once in a crowd of forty. Chromium disables WebAssembly with `jitless`, so that measures the fallback.
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
@@ -80,20 +81,31 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
         husk.advance(120 * 3) // past the lull and into the crowd
       }
       if (empty) { husk.run().foes = []; husk.run().groups = husk.run().groups.map(() => ({ kind: 'lull', wave: 1, t: 1e9 })) }
-      if (arena === 'terrace') {
+      if (arena === 'terrace' && !empty) {
+        await c.play(8) // let the background module arrive before the charges
+        if (typeof WebAssembly !== 'undefined' && !c.rubble) {
+          // Check that the warmup actually loaded the engine. Only count bodies as they are created, outside the timed frames.
+          const chunk = performance.getEntriesByType('resource').find(e => e.name.includes('/rubble-'))
+          const { Rubble } = await import(chunk.name)
+          const add = Rubble.prototype.add
+          Rubble.prototype.add = function (...args) { c.stones++; return add.apply(this, args) }
+          c.rubble = true
+        }
+        c.stones = 0
         // A charge through every run of masonry at once. Keep forty bodies in play through the fall.
         const run = husk.run()
-        const charges = [[-2.25,-8.25,1,0],[-2.25,-5.25,1,0],[-9.75,-3.75,0,1],[-5.25,-3.75,0,1],[-2.25,-3.75,0,1],
-          [9.75,-12.75,-1,0],[9.75,-9.75,-1,0],[11.25,-9.75,0,1]]
+        const charges = [[-2.25, -8.25, 1, 0], [-2.25, -5.25, 1, 0], [-9.75, -3.75, 0, 1], [-5.25, -3.75, 0, 1], [-2.25, -3.75, 0, 1],
+          [9.75, -12.75, -1, 0], [9.75, -9.75, -1, 0], [11.25, -9.75, 0, 1]]
         run.groups = [{ kind: 'awake', wave: 10 }]
         run.foes = Array.from({ length: 40 }, (_, i) => {
-          const [x, z, dx, dz] = charges[i] ?? [-12 + (i % 8) * 1.4, 2 + Math.floor(i / 8) * 1.4,0,0]
+          const [x, z, dx, dz] = charges[i] ?? [-12 + (i % 8) * 1.4, 2 + Math.floor(i / 8) * 1.4, 0, 0]
           return { id: i + 1, group: 0, kind: charges[i] ? 'ram' : 'husk', x, z, vx: dx * 12.5, vz: dz * 12.5,
             facing: Math.atan2(dx, dz), hp: 100, full: 100, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0,
             action: { kind: charges[i] ? 'strike' : 'move', t: 0 } }
         })
         run.nextId = 41
         await c.play(2)
+        if (c.rubble && c.stones !== 126) throw new Error('Rapier bodies: ' + c.stones)
         if (run.broken.length !== 18) throw new Error('Broken lengths: ' + run.broken)
       } else await c.play(20)
     }

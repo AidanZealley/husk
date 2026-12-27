@@ -1,6 +1,6 @@
 # Places that break
 
-A brief, not yet built. Aidan wants fights that smash the place up: chaotic, dramatic, and with physics that look natural. It has to be judged in the game's real look, so the trial ground is an arena dressed as the Crypt, not the plain Terrace.
+Stage 1 is on the Terrace. Aidan wants fights that smash the place up: chaotic, dramatic, and with physics that look natural. It has to be judged in the game's real look, so the trial ground is an arena dressed as the Crypt, not the plain Terrace.
 
 Problem class: destructible scenery. Pattern: **the simulation decides, the picture tumbles.** What breaks is a fact in the run, and pieces cut beforehand are thrown by a physics engine that only the picture knows about.
 
@@ -28,8 +28,8 @@ The Terrace uses the existing split between a fixed simulation step and a pictur
 
 - The plan owns the drops, wall shapes and ground heights. Both sides read them. The picture also reads the existing courses of stones for each length.
 - During a step, only `levels.ts` changes `run.broken`. It directs knocked bodies through the existing throw and fall rules. Movement, the picture and the shared run read the result. A break reports the impact point, direction and speed in `smash` for the picture and sound.
-- The picture follows the broken list even if it missed the event. Each length stands, lies broken or is rebuilding. While broken, the picture's solver alone advances the stones. Sleeping stones keep their last transforms. At the moving limit the oldest settle first. Rebuilding starts at those transforms and ends at the original joints.
-- Loading the solver can overlap play. A break before it arrives still opens the gap and leaves stones to rebuild. A new area starts with its own lengths. No stone can change a step, block a warning or travel over the wire. The two pages can draw different landings for the same gap.
+- The picture follows the broken list even if it missed the event. Each length stands, lies broken or is rebuilding. While broken, the picture's solver alone advances the stones. Sleeping stones keep their last transforms. The 18 lengths have seven stones each. Even if every length breaks at once there are only 126 bodies, so none needs to give way. Rebuilding starts at those transforms and ends at the original joints.
+- Loading Rapier can overlap play. Only a drawn scene creates a physics world. Replacing or disposing of the scene frees that world. A break before it arrives still opens the gap and leaves stones to rebuild. A new area starts with its own lengths. No stone can change a step, block a warning or travel over the wire. The two pages can draw different landings for the same gap.
 
 ## Stages
 
@@ -41,7 +41,7 @@ After each, the orchestrator reviews it, runs every check, merges it and puts it
 
 1. **Barriers that burst.** The Terrace's barriers only.
    - Show the state model before writing code.
-   - Break the same wall with Rapier (`@dimforge/rapier3d`, about 1.2 MB compressed) and with a small solver of our own. Film both, measure frame time and download, and recommend one. Keep only that one.
+   - Use Rapier (`@dimforge/rapier3d`). A library will pay off as later stages add more materials and larger objects. Measure download size and frame time to keep it fast.
    - Stones fly from the point of impact with the direction and force of the blow. They bounce, roll, knock into each other and off walls, and settle.
    - Fix the blows: many skills push enemies along a barrier and not through it, and a blow on three husks beside one broke nothing. A strong blow beside a barrier should reliably send somebody through.
    - Warnings show through the rubble (rule 4).

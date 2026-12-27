@@ -7,11 +7,14 @@ import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe } from '../src/sim/harm.ts'
 import { edges, HIGH, moveBarriers } from '../src/sim/levels.ts'
 import type { Vec } from '../src/sim/math.ts'
-import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
+import { type CommonKind, type Foe, type Input, join, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { lullBefore } from '../src/sim/rounds.ts'
 import { parted, sees, steer, walk } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
+import { begin } from '../src/sim/dive.ts'
+import { Page, World, TUNE, still } from './two.ts'
+import { readSay, sent } from '../src/net/wire.ts'
 
 /** Ground on two levels: stairs lead between them, barriers keep everyone on top until they break, and then people fall. */
 
@@ -193,4 +196,20 @@ test('a blow away from the drop leaves the rail standing', () => {
   moveBarriers(run)
   assert.deepEqual(run.broken, [])
   assert.ok(run.foes[0].vx < 0)
+})
+
+test('two online sessions agree on the gap after a charge over a delayed line', () => {
+  const a = new Page(0, () => still, TUNE)
+  const b = new Page(1, () => still, TUNE)
+  const run = meet(on(4), foe('ram', on(3), { facing: Math.PI / 2, action: { kind: 'strike', t: 0 } }))
+  // The multiplayer menu offers dives. Give both sessions the Terrace for this fight.
+  a.net.open(join(run, TUNE), begin('delve', 7, TUNE), TUNE, [])
+  const start = readSay(sent(a.net.tell(0, a.me, 0)!))
+  b.net.hear(start, 0)
+  b.net.join(start.world!, area)
+  const line = new World([a, b], { trip: 80, jitter: 10, loss: 0.02 })
+  line.run(1.5)
+  assert.ok(a.events.some(e => e.type === 'smash'))
+  assert.ok(run.broken.includes(edge.id))
+  assert.deepEqual(b.net.run!.broken, run.broken)
 })

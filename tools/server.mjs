@@ -6,7 +6,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { relay } from './relay.mjs'
 
 export const HOME = process.env.HUSK_HOME || join(homedir(), '.local/share/husk')
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff' }
+const TYPES = { '.wasm': 'application/wasm', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff' }
 
 /** Handles POST /notes. Shared with the dev server. */
 export async function notes(req, res, next) {

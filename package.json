@@ -38,6 +38,7 @@
     "doorkeeper": "flock /tmp/husk-browser.lock node tools/doorkeeper.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d": "0.21.0",
     "@fontsource/jersey-10": "^5.3.1",
     "three": "^0.188.0",
     "ws": "^8.23.4"

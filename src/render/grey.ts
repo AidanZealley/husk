@@ -96,13 +96,20 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
     // Pale stones with gaps between them, so that it looks as if it would not hold.
     const rails = pool(toon(dark, fog.uniforms), MOST_STONES)
     rails.castShadow = true
-    const barriers = new Barriers(rails, raised.rail)
+    // Loose stone follows the floor and walls, before bodies and warnings. Like finds
+    // in a fight it tests their depth but leaves the depth buffer alone.
+    const loose = pool(toon(dark, fog.uniforms), MOST_STONES)
+    loose.material.depthWrite = false
+    loose.castShadow = true
+    if (world.surface?.terrain) floor.renderOrder = walls.renderOrder = rails.renderOrder = -2
+    loose.renderOrder = -1
+    let barriers: Barriers
     const pit = new PitMark(scene)
 
     let plan: Plan
 
     return {
-      unmirrored: [floor, walls, rails, doors, mats, pit.group],
+      unmirrored: [floor, walls, rails, loose, doors, mats, pit.group],
       tick() {},
       shift: {
         enter(next) {
@@ -153,9 +160,12 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
               block(p.x, p.z, across ? tread : CELL, across ? CELL : tread, height(p), raised.stairs)
             }
           })
-          barriers.enter(plan)
+          barriers?.dispose()
+          barriers = new Barriers(rails, loose, raised.rail, plan, walls, floor)
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
+        dispose() { barriers?.dispose() },
+        smash(e) { barriers.smash(e) },
         follow(run, focus, dt, _height, tell) {
           fog.follow(run.heroes, dt)
           barriers.draw(run.broken, dt, tell)
@@ -211,7 +221,8 @@ export const grey = plain({
 })
 
 /** The arena on two levels. Rough for now: the shapes are what is being tried. */
-export const terrace: World = { surface: ARENAS.terrace, ...plain({
+export const terrace: World = plain({
+  surface: ARENAS.terrace,
   look: {
     palette: `08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 2a0e1a 4b1522 74222a a2382c d3562d f38335 ffb24c ffdb7c fff7d2
       2b1b27 452a33 673f42 91594c bc8362 e2b58c 14213c 22395a 38597c 5f8ba3 a6d0d0 2f86a8 4fc9ea d4f8ff 5f2f96 a45cf0 e6bcff`.trim().split(/\s+/),
@@ -233,4 +244,4 @@ export const terrace: World = { surface: ARENAS.terrace, ...plain({
       else { float row=floor(vW.y/.42); float u=(vW.x+vW.z)/1.1+.5*mod(row,2.); c*=.62+.14*h21(vec2(floor(u),row)); if(fract(vW.y/.42)<.1||fract(u)<.06) c*=.7; }`,
   },
   raised: { top: '#86706f', stairs: '#75606a', rail: '#d8b48c' },
-}) }
+})
