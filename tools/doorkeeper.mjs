@@ -11,7 +11,7 @@ import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { build } from 'vite'
+import { bundle } from './bundle.mjs'
 
 const [out, ...words] = process.argv.slice(2)
 const word = (name, or) => Number(words.find((w) => w.startsWith(`${name}=`))?.split('=')[1] ?? or)
@@ -19,14 +19,14 @@ const how = { seed: word('seed', 4), skill: word('skill', 0.85), pair: words.inc
 const cache = join(homedir(), '.cache/ms-playwright')
 const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
-const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/doorkeeper.js', name: 'doorkeeper', formats: ['iife'] } } })
+const code = await bundle('doorkeeper')
 const browser = await chromium.launch({ executablePath, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
 page.on('pageerror', (e) => console.error('ERROR', e.message))
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'log') console.log(m.text().slice(0, 600)) })
 await page.route('http://localhost/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>' }))
 await page.goto('http://localhost/')
-await page.addScriptTag({ content: output[0].code })
+await page.addScriptTag({ content: code })
 const save = (name, data) => writeFile(join(out, name), Buffer.from(data.split(',')[1], 'base64'))
 if (words[0] === 'looks') {
   await save('doorkeeper-looks.png', await page.evaluate(() => looks(['A', 'B', 'C'], 664, 640, [{ angle: 0.5, tall: 6.75 }, { angle: 2.5, tall: 6.75 }])))

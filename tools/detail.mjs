@@ -1,5 +1,5 @@
 // Armour side by side, large from the front and three-quarters, then in play. Usage: node tools/detail.mjs <file.png> '[["drake","DRAKE"]]' [arena]. Build first.
-import { build } from 'vite'
+import { bundle } from './bundle.mjs'
 import { readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ const LINE = JSON.parse(process.argv[3]) // [set, label]
 const cache = join(homedir(), '.cache/ms-playwright')
 const dir = join(cache, (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1), 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
-const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/detail.js', name: 'detail', formats: ['iife'] } } })
+const code = await bundle('detail')
 const server = await serve('dist', 0)
 const browser = await chromium.launch({ executablePath, args: ['--ignore-gpu-blocklist', '--use-angle=gl-egl'] })
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
@@ -17,7 +17,7 @@ page.on('pageerror', (e) => console.error('ERROR', e.message))
 await page.addInitScript((arena) => localStorage.setItem('husk.settings', JSON.stringify({ arena, rows: 540 })), process.argv[4] ?? 'crypt')
 await page.goto(`http://localhost:${server.address().port}/?film`)
 await page.waitForFunction('window.husk')
-await page.addScriptTag({ content: output[0].code })
+await page.addScriptTag({ content: code })
 const data = await page.evaluate((LINE) => {
   husk.settings.build = 7.2
   detail(LINE, 7.2)

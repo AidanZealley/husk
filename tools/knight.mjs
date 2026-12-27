@@ -1,10 +1,10 @@
-import { build } from 'vite'
+import { bundle } from './bundle.mjs'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 
 export async function knight(open, folder, mode) {
   const fast = mode === 'fast'
-  const bundle = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/knight.js', name: 'studio', formats: ['iife'] } } })
+  const code = await bundle('knight', 'studio')
   const page = await open('crypt', 540)
   page.on('console', m => { if (m.type() === 'error') console.error(m.text()) })
   if (mode === 'motion') {
@@ -41,7 +41,7 @@ export async function knight(open, folder, mode) {
     await page.close()
     return
   }
-  await page.addScriptTag({ content: bundle[0].output[0].code })
+  await page.addScriptTag({ content: code })
   if (mode === 'rough') {
     const data = await page.evaluate(() => {
       console.log(studio(true))

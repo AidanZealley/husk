@@ -1,5 +1,5 @@
 // The sheet for judging weapons and guns: each pair alone and in hand, then in play at rest, swinging and shooting. Run it through tools/gear.mjs.
-import { build } from 'vite'
+import { bundle } from './bundle.mjs'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 
@@ -8,10 +8,10 @@ const PAIRS = [['worn', 'old', 'leather'], ['houndstooth', 'scent', 'hound'], ['
 
 export async function arms(open, folder, names) {
   const pairs = names ? names.split(',').map((n) => n.split('/')).map(([w, g]) => [w, g, PAIRS.find((p) => p[0] === w)?.[2] ?? 'leather']) : PAIRS
-  const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/arms.js', name: 'arms', formats: ['iife'] } } })
+  const code = await bundle('arms')
   const page = await open('crypt', 540)
   page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()) })
-  await page.addScriptTag({ content: output[0].code })
+  await page.addScriptTag({ content: code })
   const data = await page.evaluate(play, pairs)
   await writeFile(join(folder, 'swords-guns.png'), Buffer.from(data.split(',')[1], 'base64'))
   await page.close()

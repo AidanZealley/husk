@@ -1,14 +1,14 @@
 // The sheet for judging a set that has only been blocked in. Run it through tools/gear.mjs.
-import { build } from 'vite'
+import { bundle } from './bundle.mjs'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 
 export async function block(open, folder, ids, heads) {
-  const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, lib: { entry: 'tools/block.js', name: 'block', formats: ['iife'] } } })
+  const code = await bundle('block')
   for (const id of ids) {
     const page = await open('crypt', 540)
     page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()) })
-    await page.addScriptTag({ content: output[0].code })
+    await page.addScriptTag({ content: code })
     const data = await page.evaluate(play, { id, heads })
     await writeFile(join(folder, `${id}-rough.png`), Buffer.from(data.split(',')[1], 'base64'))
     await page.close()

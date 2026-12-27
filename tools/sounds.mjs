@@ -16,7 +16,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { build } from 'vite'
+import { bundle } from './bundle.mjs'
 
 const [what = 'table', ...words] = process.argv.slice(2)
 // Everyone's browser tools wait for this one, so it never keeps them for longer than this. The longest thing it does takes under two minutes.
@@ -26,7 +26,7 @@ const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
 const executablePath = join(dir, (await readdir(dir)).find((f) => /^(chrome-)?headless[-_]shell$/.test(f)))
-const [{ output }] = await build({ configFile: false, logLevel: 'error', build: { write: false, minify: false, lib: { entry: 'tools/sounds.js', name: 'sounds', formats: ['iife'] } } })
+const code = await bundle('sounds')
 const args = ['--ignore-gpu-blocklist', '--use-angle=gl-egl']
 if (words.includes('jitless')) args.push('--js-flags=--jitless')
 const browser = await chromium.launch({ executablePath, args })
@@ -37,7 +37,7 @@ async function open() {
   page.on('console', (m) => { if (['error', 'log'].includes(m.type())) console.log(m.text().slice(0, 600)) })
   await page.route('http://localhost/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>' }))
   await page.goto('http://localhost/')
-  await page.addScriptTag({ content: output[0].code })
+  await page.addScriptTag({ content: code })
   return page
 }
 const n = (v, d = 0, w = 6) => (Number.isFinite(v) ? v.toFixed(d) : '-').padStart(w)
