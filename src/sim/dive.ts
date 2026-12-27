@@ -165,8 +165,8 @@ export function mark(dive: Dive, run: Run, tune: Tune, me = 0, explored?: string
   return had ? { ...now, hp: had.hp, ammo: had.ammo } : now
 }
 
-/** Whether the region is beaten: nobody is left who keeps the way home from its last floor shut. A dungeon only leads back up. */
-export const isBeaten = (dive: Dive, run: Run) => dive.where.kind === 'delve' && isLast(dive) && run.area.exits.some((e) => !e.to && isOpen(run, e))
+/** Whether the region is beaten: nobody is left who keeps the way home from its last floor shut. A dungeon only leads back up, and only a delve counts: the others are for trying things out. */
+export const isBeaten = (dive: Dive, run: Run) => dive.id === 'delve' && dive.where.kind === 'delve' && isLast(dive) && run.area.exits.some((e) => !e.to && isOpen(run, e))
 
 /** Whether this is down in a dungeon, which nobody leaves before its end. */
 export const inDungeon = (dive: Dive) => dive.where.kind === 'dungeon'

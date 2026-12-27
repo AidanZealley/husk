@@ -44,7 +44,7 @@ const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
 /** Where a wave of an endless place is. */
 const placeIn = (wave: number) => `Round ${roundOf(wave)}, wave ${PARTS.indexOf(partOf(wave)) + 1}`
-type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; single(): void; descend(id: DiveId, partner: boolean): void; again(): void; games: Games; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; single(): void; descend(id: DiveId): void; withBot(): void; again(): void; games: Games; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -77,7 +77,8 @@ export class UI {
     this.sliders()
     $('#single').onclick = () => hooks.single()
     $('#begin').onclick = () => hooks.begin()
-    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId, 'partner' in b.dataset)
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId)
+    $('#with-bot').onclick = () => hooks.withBot()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.again')) b.onclick = () => hooks.again()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.home')) b.onclick = () => hooks.title()
     $('#wake').onclick = () => hooks.wake()

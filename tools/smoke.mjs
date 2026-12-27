@@ -33,7 +33,7 @@ const get = (f) => page.evaluate(f)
 const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
 /** Presses something that leads somewhere, and waits in the dark until it is there. */
 /** The page of the title that a button is on. */
-const ON = { '.save[aria-current]': 'single', '[data-partner]': 'multi', '[data-dive=rooms]': 'workshop', '#workshop [data-dive=delve]': 'workshop' }
+const ON = { '.save[aria-current]': 'single', '#with-bot': 'multi', '[data-dive=rooms]': 'workshop', '#workshop [data-dive=delve]': 'workshop' }
 const turn = (page, to) => page.evaluate((to) => husk.page(to), to)
 /** Whether the title has a dive to go on with, and where. */
 const waiting = (page) => turn(page, 'single').then(() => page.locator('#games .save[aria-current] strong').textContent()).then((at) => at !== 'The Nexus')
@@ -638,9 +638,17 @@ async function partner() {
   const shot = (name) => out && page.screenshot({ path: join(out, `partner-${name}.png`) })
   await page.goto(url)
   await page.waitForFunction('window.husk?.save()')
-  await go(page, '[data-partner]')
+  await go(page, '#with-bot')
   await page.waitForTimeout(300)
-  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)).replace(/-\d+-1/, '') === 'playing delve 2')
+  ok('its button leads to the camp, with both of them there', (await get(() => `${husk.run().area.id} ${husk.run().heroes.length}`)) === 'camp 2')
+  await shot('camp')
+  await get(() => { const { heroes, area } = husk.run(), { at } = area.exits.find((e) => e.region === 'crypt'); heroes.forEach((h, i) => Object.assign(h, { x: at.x + i, z: at.z + 1 })) })
+  await page.waitForTimeout(200)
+  await page.keyboard.down('f')
+  await page.waitForFunction(() => husk.mode() === 'playing' && husk.run().area.id !== 'camp', null, { timeout: 60_000 })
+  await page.keyboard.up('f')
+  await page.waitForTimeout(300)
+  ok('the gate they pick starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)).replace(/-\d+-1/, '') === 'playing delve 2')
   ok('the partner shows their health', await page.locator('#marks > div').nth(0).isHidden() && await page.locator('#marks > div').nth(1).isVisible())
   await shot('start')
   await get(() => {

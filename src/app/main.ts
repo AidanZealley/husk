@@ -103,7 +103,7 @@ let run: Run
 const vitals = new Vitals()
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
-/** Plays the second hero. While there is one, every run of the dive is made for two. */
+/** Plays the second hero. While there is one, the camp and every run of a dive are made for two, so they stay beside the player until the title. */
 let partner: ReturnType<typeof makePartner> | null = null
 /** The numbers this dive is played by. With a friend they are those of whoever leads. */
 const rules = () => {
@@ -198,19 +198,24 @@ function plunge({ id, region, seed, grade }: Route, beside: boolean, botSkill?: 
   coming = nextSeed()
   foresee()
   bot = botSkill === undefined ? null : makeBot(seed, botSkill, { dare })
-  partner = beside && !friend ? makePartner(seed + 1, () => settings.tune.partnerSkill, 1, 0, settings.tune) : null
+  partner = beside && !friend ? newPartner() : null
   falls = []
   const next = bossFirst ? atBoss(id, seed, rules(), region) : begin(id, seed, rules(), grade, region)
   record({ type: 'begin', dive: next })
   delve(next)
+}
+const newPartner = () => makePartner(freshSeed(), () => settings.tune.partnerSkill, 1, 0, settings.tune)
+/** The partner comes along as they are, but what is found is the player's. They start afresh in each run, because its clock does. */
+function bring(run: Run) {
+  partner = newPartner()
+  return join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
 }
 /** Into the area a dive has reached, as it was left. Whatever was already picked up there stays gone. */
 function delve(next: Dive, from?: Run) {
   const taken = [...(diveOf(profile())?.found ?? []), ...(bossFirst ? beforeBoss(next) : [])]
   const tune = rules()
   const run = enter(next, tune, loadout(), taken)
-  // The partner comes along as they are, but what is found is the player's.
-  if (partner) join(run, rules(), classesOf(PARTNER.arms), { gathers: false })
+  if (partner) bring(run)
   if (friend) join(run, tune, loadout())
   if (run.heroes.length > 1 && from) carry(run, from)
   friend?.net.open(run, next, tune, taken.map(({ id }) => id))
@@ -286,13 +291,14 @@ function myself(): Me {
 let hands: number | null = null
 /** How long this machine takes for a fixed calculation. Zero until it is asked for. */
 let sums = 0
-/** Home, where there is no dive in progress. One left half way is given up, and what was found on it is owned already. */
-const goHome = (fallen = false) => travel(null, 1, () => {
+/** Home, where there is no dive in progress. One left half way is given up, and what was found on it is owned already. A partner comes too. */
+const goHome = (fallen = false, beside = !!partner) => travel(null, beside ? 2 : 1, () => {
   record({ type: 'camp' })
   bot = partner = null
   falls = []
   friend?.net.part()
-  play(newRun(campWith(profile().open), freshSeed(), settings.tune, loadout()), null)
+  const home = newRun(campWith(profile().open), freshSeed(), settings.tune, loadout())
+  play(beside ? bring(home) : home, null)
   setMode('playing')
   if (fallen) { ui.fade(1.4); stage.wake(run) }
 })
@@ -408,7 +414,7 @@ function beaten(region: RegionId) {
 function leave() {
   const { left } = run
   if (isCamp(run.area) && left && left !== 'down') {
-    if (!second()) return void descend('delve', false, undefined, false, left.region)
+    if (!second()) return void descend('delve', !!partner, undefined, false, left.region)
     play(newRun(campWith(profile().open), freshSeed(), settings.tune, loadout()), null)
     return ui.banner('Your friend starts the next dive')
   }
@@ -500,7 +506,8 @@ const ui: UI = new UI(settings, {
   // Somebody new has nothing to choose from.
   single: () => { if (games.all().saves.every((k) => untouched(k.profile)) && untouched(profile())) goOn(); else ui.front.show('single') },
   begin: () => { unfriend(); start('playing'); sound.start() },
-  descend: (id, beside) => { void descend(id, beside); sound.start() },
+  descend: (id) => { void descend(id, false); sound.start() },
+  withBot: () => { unfriend(); void goHome(false, true); sound.start() },
   again: () => (dive ? void descend(dive.id, !!partner, undefined, false, dive.region) : start('playing')),
   wake: () => { wake(); sound.start() },
   title: () => { keep(); abandon(); unfriend(); start('title', 0.95) },

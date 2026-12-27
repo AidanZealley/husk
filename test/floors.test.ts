@@ -88,3 +88,11 @@ test('enemies are made finer floor by floor, in the zone and in its dungeon, and
     }
   }
 })
+
+test('only a delve beats a region, and not the rooms that are there for trying things out', () => {
+  const dive = { ...begin('rooms', 5, tune), where: { kind: 'delve' as const, path: ['doorkeeper'], kept: null } }
+  const run = enter(dive, tune)
+  run.groups = run.groups.map(() => ({ kind: 'clear' }))
+  assert.ok(run.area.exits.some((e) => !e.to), 'it leads home')
+  assert.equal(isBeaten(dive, run), false)
+})

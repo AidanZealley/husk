@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Play with a bot begins in the Nexus now. They stand beside you there, and you pick the gate, so you are never taken to a zone you did not choose. They come home with you too.',
   'Doors open as you come up to them, each in the way of its place: the Crypt wakes an eye and grinds its slabs into the floor, the Works lets go of its roots and folds away, and under it a mouth of teeth parts. Their names rise over them, and F or B goes in. You no longer walk out by standing too near one.',
   'A dash off an edge is a jump down now, a little further than any other dash. It used to fling you across the arena. Barriers break more easily too.',
   'Less to read: a gate says only its name, a dungeon only what it gives, and the screens at the end of a delve only what you did and found.',

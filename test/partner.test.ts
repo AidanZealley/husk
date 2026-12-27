@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { ARENAS } from '../src/sim/arenas.ts'
+import { campWith, thresholds } from '../src/sim/camp.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { begin, enter } from '../src/sim/dive.ts'
 import { FOES, specOf } from '../src/sim/foes.ts'
@@ -294,4 +295,16 @@ test('finds are left for whoever gathers them', () => {
   wait(run, 1)
   assert.equal(run.finds[0].now.kind, 'taken')
   assert.ok(dist(run.heroes[1], { x: 5, z: 0 }) < 1)
+})
+
+test('in the Nexus the partner comes along to every gate and leaves the dummies alone', () => {
+  for (const at of thresholds.slice(0, 2)) {
+    const run = join(newRun(campWith(['crypt', 'works']), 1, tune), tune)
+    const partner = makePartner(1, () => 1)
+    Object.assign(run.heroes[0], { x: at.x, z: at.z + 1 })
+    const struck = new Set<string>()
+    for (let i = 0; i < 20 / STEP && dist(run.heroes[0], run.heroes[1]) > 4.6; i++) { step(run, [still(), partner(run)], tune); struck.add(run.heroes[1].action.kind) }
+    assert.ok(dist(run.heroes[0], run.heroes[1]) <= 4.6)
+    assert.ok(!struck.has('swing') && !struck.has('shoot'))
+  }
 })

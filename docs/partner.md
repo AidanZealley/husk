@@ -1,6 +1,6 @@
 # Two heroes in one run
 
-Status: prototype, not merged. It answers one question for Aidan: is fighting beside a friend fun, or just a mess? There is no networking. The second hero is a bot.
+Status: built. **Play with a bot** begins in the Nexus with the bot there, and the player picks the gate. The bot stays for every dive and every way home until the title. A friend on another machine is in [online.md](online.md).
 
 Problem class: a fixed-step simulation with several players. Pattern: **deterministic lockstep.** `step(run, inputs, tune)` takes one input for each hero, in the order of `run.heroes`, and is still the only writer. A bot, a friend on another machine and the player are the same thing to it: a source of inputs. This is what rollback needs later, because each machine can then run everything and send only inputs.
 

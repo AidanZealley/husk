@@ -43,7 +43,7 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     const input = still({ x: h.x + Math.sin(h.facing), z: h.z + Math.cos(h.facing) })
     if (!stands(h)) return input
     alone = !stands(pal)
-    const foes = run.foes.filter((f) => f.action.kind !== 'rise' && !asleep(run, f))
+    const foes = run.foes.filter((f) => f.action.kind !== 'rise' && f.kind !== 'dummy' && !asleep(run, f))
     const escape = dodge(h, foes, input, run)
     if (escape) return escape
     const { swings } = WEAPONS[h.loadout.weapon]
