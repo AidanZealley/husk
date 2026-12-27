@@ -47,7 +47,6 @@ function orchard(scene: THREE.Scene): Built {
   const plan = area.shape as Plan
   const people = livingIn(area)
   const camp = new CampMark(scene)
-  camp.place(people, ground)
   const gates = thresholds.map((at, i) => ({ at, region: REGION_IDS[i], west: i === 1 || i === 3 }))
   const sealed = new Blocks(7), awake = new Blocks(8)
   const random = rng(74)
@@ -348,7 +347,7 @@ function orchard(scene: THREE.Scene): Built {
         worksLight.intensity = open.visible ? 22 : 0
         crown.material.color.setScalar(open.visible ? 1.8 : 0.9)
       },
-      follow(run) { camp.heroes = run.heroes },
+      follow(run) { camp.heroes = run.heroes; camp.show(run, ground) },
     },
     tick(time, hammer, hero, waking) {
       camp.tick(time, hammer)

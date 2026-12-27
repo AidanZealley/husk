@@ -182,6 +182,22 @@ test('online: a bot plays for whoever is busy, and nothing moves while both are'
   assert.ok(Math.abs(b.net.run!.time - time) < 0.01, 'the friend sees it stand still too')
 })
 
+test('online: either pauses it for both and either resumes it, over a line that loses messages', () => {
+  const { a, b, world } = quiet(GOOD)
+  world.run(2)
+  for (const [first, second] of [[a, b], [b, a]]) {
+    first.net.halt(true)
+    world.run(1)
+    assert.ok(second.net.pause.on, 'the other hears of it')
+    const times = [a.net.run!.time, b.net.run!.time]
+    world.run(2)
+    assert.deepEqual([a.net.run!.time, b.net.run!.time], times)
+    second.net.halt(false)
+    world.run(1)
+    assert.ok(!first.net.pause.on && a.net.run!.time > times[0] && b.net.run!.time > times[1])
+  }
+})
+
 // Not true of every fight. In about one of twelve, over seeds 200 to 290, a wrong guess shows some kills or a drop a second time, so a change to what a fight comes to can land this on such a seed.
 test('online: what happens is shown once', () => {
   for (const line of [GOOD, BAD]) {

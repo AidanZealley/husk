@@ -34,7 +34,7 @@ import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
 import { Crafting } from './crafting'
-import { $, post, stale } from './page'
+import { $, post, stale, PUBLIC } from './page'
 import { Portrait } from './portrait'
 import { type Handled, handled } from './handled'
 import { openSave, Save } from './save'
@@ -261,6 +261,21 @@ function unfriend() {
   friend = null
   panel.hide()
 }
+/** Escape, the menu button and Resume. With a friend it is for both of you. Looking away pauses only your own screen. */
+function pause(on: boolean) {
+  if (!on && isOver(run)) return
+  shared()?.halt(on)
+  setMode(on ? 'paused' : 'playing')
+}
+let halted = false
+/** Takes up what either of you did about pausing. */
+function halting() {
+  const now = !!shared()?.pause.on
+  if (now && mode === 'playing') setMode('paused')
+  // Someone who is looking elsewhere stays in the menu, and a bot plays for them.
+  else if (!now && halted && mode === 'paused' && document.hasFocus()) setMode('playing')
+  halted = now
+}
 /** Whether the friend is there and made the link. The two go down together, and only one of them can say when. */
 const second = () => !!friend?.seat && friend.net.where(performance.now()) !== 'gone'
 /** The player as the other side needs to know them. */
@@ -459,7 +474,7 @@ const ui: UI = new UI(settings, {
   again: () => (dive ? void descend(dive.id, !!partner, undefined, false, dive.region) : start('playing')),
   wake: () => { wake(); sound.start() },
   title: () => { keep(); abandon(); unfriend(); start('title', 0.95) },
-  resume: () => { if (!isOver(run)) setMode('playing') },
+  resume: () => pause(false),
   startOver: () => become(),
   bringBack: () => become(true),
   inventory: openInventory,
@@ -516,8 +531,9 @@ const trade = new Trade(act, bought)
 controls.holds($('#pit button'))
 controls.does($('#heavy'), 'heavy')
 controls.does($('#cast'), 'cast')
-// Until it has been played across a real distance.
-$('#friend').hidden = !new URLSearchParams(location.search).has('online')
+document.body.classList.toggle('public', PUBLIC)
+// Until it has been played across a real distance, only the public copy offers it unasked.
+$('#friend').hidden = !PUBLIC && !new URLSearchParams(location.search).has('online')
 const panel: ReturnType<typeof invitation> = invitation({
   sums: () => (sums ||= arithmetic()),
   make() { const room = newRoom(); befriend(room, 0); return room },
@@ -569,8 +585,8 @@ start('title', 0.95)
 
 /** Escape, or a controller's menu button. */
 function toggle() {
-  if (mode === 'playing') setMode('paused')
-  else if (mode === 'paused') setMode('playing')
+  if (mode === 'playing') pause(true)
+  else if (mode === 'paused') pause(false)
   else if (showing()) back()
 }
 const toggleInventory = () => (showing() ? closeScreen() : openInventory())
@@ -682,10 +698,11 @@ function draw(dt: number) {
 
 /** What there is to do about the friend, every frame: say what is due, go where they are, and take what the two of them found. */
 function meet() {
-  const line = $('#line')
   const news = friend?.news(sums) ?? ''
-  if (line.textContent !== news) line.textContent = news
+  // The pause menu covers the line over the game, so it has a place of its own for it.
+  for (const line of [$('#line'), $('#options .friend-line')]) if (line.textContent !== news) line.textContent = news
   document.body.classList.toggle('second', second())
+  halting()
   if (!friend || !save) return
   void friend.speak(myself())
   const world = mode === 'loading' ? null : friend.net.calls(performance.now())
