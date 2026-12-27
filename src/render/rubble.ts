@@ -13,7 +13,7 @@ export class Rubble {
 
   constructor(walls: THREE.InstancedMesh, floor: THREE.Mesh) {
     this.world.timestep = 1 / 120
-    this.world.createCollider(ColliderDesc.cuboid(floor.scale.x / 2, 1, floor.scale.y / 2).setTranslation(0, -1, 0).setCollisionGroups(SCENERY))
+    this.world.createCollider(ColliderDesc.cuboid(floor.scale.x / 2, 1, floor.scale.z / 2).setTranslation(0, -1, 0).setCollisionGroups(SCENERY))
     const m = new THREE.Matrix4()
     for (let i = 0; i < walls.count; i++) {
       walls.getMatrixAt(i, m)

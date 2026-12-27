@@ -83,15 +83,17 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
       if (empty) { husk.run().foes = []; husk.run().groups = husk.run().groups.map(() => ({ kind: 'lull', wave: 1, t: 1e9 })) }
       if (arena === 'terrace' && !empty) {
         await c.play(8) // let the background module arrive before the charges
-        if (typeof WebAssembly !== 'undefined' && !c.rubble) {
+        if (typeof WebAssembly !== 'undefined' && !c.stones) {
           // Check that the warmup actually loaded the engine. Only count bodies as they are created, outside the timed frames.
           const chunk = performance.getEntriesByType('resource').find(e => e.name.includes('/rubble-'))
           const { Rubble } = await import(chunk.name)
           const add = Rubble.prototype.add
-          Rubble.prototype.add = function (...args) { c.stones++; return add.apply(this, args) }
-          c.rubble = true
+          Rubble.prototype.add = function (stone, ...args) {
+            c.stones.push(stone)
+            return add.call(this, stone, ...args)
+          }
         }
-        c.stones = 0
+        c.stones = []
         // A charge through every run of masonry at once. Keep forty bodies in play through the fall.
         const run = husk.run()
         const charges = [[-2.25, -8.25, 1, 0], [-2.25, -5.25, 1, 0], [-9.75, -3.75, 0, 1], [-5.25, -3.75, 0, 1], [-2.25, -3.75, 0, 1],
@@ -105,7 +107,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
         })
         run.nextId = 41
         await c.play(2)
-        if (c.rubble && c.stones !== 126) throw new Error('Rapier bodies: ' + c.stones)
+        if (typeof WebAssembly !== 'undefined' && c.stones.length !== 126) throw new Error('Rapier bodies: ' + c.stones.length)
         if (run.broken.length !== 18) throw new Error('Broken lengths: ' + run.broken)
       } else await c.play(20)
     }
@@ -174,6 +176,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     const from = bench.frames
     await bench.play(100)
     const n = bench.frames - from
+    if (bench.stones?.some(s => !(s.at.y >= 0))) throw new Error('A stone fell through the Terrace floor')
     undo.forEach((f) => f())
     for (const k of ['draws', 'tris', 'uniforms', 'uploads']) c[k] = Math.round(c[k] / n)
     for (const k in c.into) c.into[k] = Math.round(c.into[k] / n)
