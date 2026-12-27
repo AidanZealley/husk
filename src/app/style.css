@@ -4,7 +4,7 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 [data-device=pad], [data-device=pad] * { cursor: none !important }
 /* The browser only marks focus moved by a keyboard. */
 [data-device=pad] :focus { outline: 4px solid var(--ink); outline-offset: 2px }
-#title, #dead, #done, #options, .counter, .stand, #hud, #banner { display: none }
+#title, #dead, #done, #options, .counter, .stand, #guide, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead, [data-mode=done] #done { display: flex }
 [data-mode=paused] #options { display: block }
@@ -15,8 +15,6 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 #title { position: fixed; inset: 0; flex-direction: column; justify-content: center; align-items: flex-start; gap: 20px; padding: 0 clamp(24px, 7vw, 120px); background: linear-gradient(90deg, #0b0814f2 0 26%, #0b081400 72%) }
 #title h1 { font-size: clamp(110px, 17vw, 230px); line-height: .7; margin-bottom: 10px; text-shadow: 0 8px 0 #7a2418 }
 #title > p { max-width: 24ch; font-size: 28px }
-#title dl { display: flex; flex-wrap: wrap; gap: 6px 26px }
-#title dt { color: var(--dim) }
 #title button:disabled { opacity: .45; cursor: default }
 body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #title section { max-width: 46ch; color: var(--dim) }
@@ -31,7 +29,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
-[hidden], .public .workshop, .diving .place, body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
+[hidden], .public .workshop, body:not(.dev) .dev, .diving .place, body:not(.camping) .in-camp, .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
 .ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
@@ -95,6 +93,30 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
 [data-mode=inventory] #keeping, [data-mode=crafting] #keeping, [data-mode=teaching] #keeping { display: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }
+/* Every control. The rows beside the picture share its height evenly, because the lines in it end where they are. */
+[data-mode=guide] #guide { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 26px; overflow-y: auto; padding: calc(20px + env(safe-area-inset-top)) calc(28px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left)); background: #0b0814f2 }
+#guide header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px } #guide h1 { font-size: 48px }
+#guide [role=tablist] { display: flex; align-items: center; gap: 8px } #guide button { min-height: 44px; font-size: 28px; white-space: nowrap } #guide [aria-selected=true] { background: var(--ember); color: #1b0d08 }
+#guide header kbd { margin: 0 8px; color: var(--gold) } #guide .leave kbd { margin-left: 0 } #guide kbd.b { color: #f0564a }
+#guide [data-tab] { flex: 1; display: grid; grid-template-columns: 1fr minmax(0, min(46vw, 96vh)) 1fr; align-content: center; width: 100%; max-width: 1500px; margin: 0 auto }
+#guide [data-tab=keys] { grid-template-columns: repeat(2, minmax(0, 480px)); justify-content: center; gap: 0 60px; align-items: start }
+#guide ul { display: grid; grid-auto-rows: 1fr; list-style: none; padding: 0 } #guide [data-tab=keys] ul { grid-auto-rows: 84px }
+#guide li { display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: center; column-gap: 14px; padding: 0 14px; line-height: 1 }
+#guide li > span { display: flex; gap: 5px; grid-row: 1 / 3 } #guide li strong { font-weight: 400; font-size: 32px; align-self: end } #guide li small { font-size: 20px; line-height: 1 } #guide li strong:last-child { grid-row: 1 / 3; align-self: center }
+#guide li kbd { min-width: 44px; margin: 0; padding: 7px 10px 9px; text-align: center; font-size: 26px; white-space: nowrap; color: var(--ink); background: #2a2140; box-shadow: inset 0 -4px #0006, inset 0 0 0 2px var(--line) }
+#guide li kbd:is(.a, .b, .x, .y) { color: #120e1f; box-shadow: inset 0 -4px #0004 } #guide kbd.a { background: #7bd34f } #guide li kbd.b { background: #f0564a } #guide kbd.x { background: #55a8ff } #guide kbd.y { background: var(--gold) }
+#guide .left li { grid-template-columns: 1fr auto; text-align: right } #guide .left li > span { grid-column: 2; justify-content: end } #guide .left :is(strong, small) { grid-column: 1 }
+#guide figure { display: grid; grid-template-columns: minmax(0, 1fr) } #guide svg { display: block; width: 100%; overflow: visible } #guide .lines { fill: none; stroke: var(--dim); stroke-width: 1.5 }
+#guide [data-tab=pad] > ul { margin-top: 74px } #guide .top { grid-template-columns: 1fr 1fr; gap: 24px; height: 74px } #guide .top li { grid-template-columns: auto; justify-content: start; padding: 0 } #guide .top li:first-child { justify-content: end }
+#guide .top li { grid-template-columns: auto auto }
+@media (max-width: 900px) {
+  /* No room for lines, so the names go under the picture. */
+  #guide .lines { display: none } #guide li strong { font-size: 26px } #guide li small { font-size: 18px } #guide li kbd { font-size: 21px; min-width: 36px; padding: 5px 7px 7px }
+  #guide [data-tab=pad] { grid-template-columns: 1fr 1fr; align-content: start; gap: 18px 8px } #guide figure { grid-area: 1 / 1 / 2 / 3 } #guide svg { width: min(420px, 100%, 70vh); margin: 0 auto } #guide [data-tab=pad] > ul { margin: 0; align-content: start; grid-auto-rows: minmax(60px, auto) }
+  #guide .left li, #guide li { grid-template-columns: 1fr; justify-items: start; text-align: left; row-gap: 3px; padding: 4px } #guide li > span, #guide .left li > span { grid-area: auto; justify-content: start } #guide li :is(strong, small), #guide .left :is(strong, small), #guide li strong:last-child { grid-area: auto; align-self: start }
+  #guide [data-tab=keys] { grid-template-columns: 1fr 1fr; gap: 0 16px; align-content: start } #guide [data-tab=keys] ul { grid-auto-rows: minmax(84px, auto) }
+}
+
 /* Health, dust and shots, and a hand of two cards. `--k` is one of its pixels, and `HAND` in vitals.ts has where the cards are. */
 #vitals { position: fixed; bottom: 0; left: calc(24px - 6 * var(--k)); width: calc(170 * var(--k)); height: calc(70 * var(--k)); display: none; pointer-events: none }
 :is([data-mode=playing], [data-mode=paused]) #vitals, [data-mode=dead]:not(.waking) #vitals { display: block }

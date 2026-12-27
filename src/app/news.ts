@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'There is a screen with every control, for a controller and for a keyboard. Press down on the D-pad, or C. The dust bar is cut into quarters, and the gun has a mark for each shot. What you have gathered is in the inventory now, out of the way of your cards.',
   'The trader and the teacher have arrived as real people, to stand beside the smith. The trader carries the whole shop on their back, and the teacher waits for you under a wide hat at the end of each floor.',
   'Each floor of the Crypt looks like itself now. The second is flooded: the pools slow you and everyone else, so dash over them, and keep a crowd wading. The third is burning under its own floor. The glow in the cracks harms nobody.',
   'Playing with a friend, either of you can pause the game for both, and either of you can resume it.',

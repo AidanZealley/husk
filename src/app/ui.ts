@@ -31,7 +31,7 @@ const MOST_BARS = 3
 
 const sentence = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
-export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'inventory' | 'crafting' | 'teaching' | 'trade'
+export type Mode = 'title' | 'playing' | 'paused' | 'dead' | 'done' | 'loading' | 'testing' | 'inventory' | 'crafting' | 'teaching' | 'trade' | 'guide'
 /** How a dive went, as the screens after a fall and at the end tell it. */
 export type Sum = { time: number; kills: number; falls: number; found: readonly Find[]; stuff: readonly Stuff[] }
 /** So much of a material. */
@@ -39,7 +39,7 @@ export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** What there is to say about a find besides its name. */
 const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
-type Hooks = { change(): void; inventory(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -59,6 +59,7 @@ export class UI {
     this.choice<ExaltedWay>('#exalted', [['a', 'A'], ['b', 'B']], () => settings.exalted, (v) => { settings.exalted = v })
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-inventory')) b.onclick = () => hooks.inventory()
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.open-guide')) b.onclick = () => hooks.guide()
     $('#carry').onclick = () => hooks.carryOn()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
@@ -199,8 +200,7 @@ export class UI {
    * What the title, the end of a dive and the inventory's buttons offer, which depends on the profile. Nothing can be played before there is one. `carry` is the
    * dive that was left, and while there is one the title offers nothing that would end it without a word. `smith` is something the smith could make better, and `teacher` a skill that could be learned or raised.
    */
-  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Thing | undefined, teacher: SkillId | undefined) {
-    $('#hud .purse').replaceChildren(...stuff)
+  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, smith: Thing | undefined, teacher: SkillId | undefined) {
     const can = [...(smith ? [`the smith can temper your ${plainly(smith.kind)}`] : []), ...(teacher ? [`the teacher can show you ${skillOf(teacher).name}`] : [])].join(' and ')
     $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Give up'
     $('#title .to-camp small').textContent = carry === null ? (`${can[0]?.toUpperCase() ?? ''}${can.slice(1)}` || 'The smith, the teacher, the trader and the gate') : 'That dive ends and you wake at camp. What you found is yours'

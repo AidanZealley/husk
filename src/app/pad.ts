@@ -45,6 +45,8 @@ export class Pad {
     this.loaded = this.held(...SHOOT) && (this.loaded || (this.casting && SHOOT.some((b) => pressed.includes(b))))
     return pressed
   }
+  /** Whether there is one, which browsers only tell once a button on it was pressed. */
+  get connected() { return !!navigator.getGamepads?.().some((g) => g?.connected && g.mapping === 'standard') }
   held(...buttons: Button[]) {
     return buttons.some((b) => this.down.has(b))
   }

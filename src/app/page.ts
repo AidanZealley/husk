@@ -30,6 +30,9 @@ export function buildSlider(where: string, now: () => number, pick: (heads: numb
   return mark
 }
 
+/** The page as `pnpm dev` serves it, which has what is only for working on the game. */
+export const DEV = !!import.meta.env.DEV
+
 /** The copy anyone can reach. It takes no notes and shows none of the controls that are for working on the game. */
 export const PUBLIC = import.meta.env.MODE === 'public'
 

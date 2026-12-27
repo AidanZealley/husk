@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <clipPath id="tile"><rect width="64" height="64" rx="13"/></clipPath>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#8fe9ff" stop-opacity=".95"/><stop offset=".45" stop-color="#4fb4ff" stop-opacity=".5"/><stop offset="1" stop-color="#3a6bff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="#2a1650" d="M0 0h64v64H0z"/>
+    <path fill="#4a2175" d="M0 18 34 0h30v64H0z"/>
+    <path fill="#7c2c7a" d="M0 40 64 4v60H0z"/>
+    <path fill="#c4483f" d="M4 64 64 27v37z"/>
+    <path fill="#f38335" d="M27 64 64 41v23z"/>
+    <path fill="#ffb24c" d="M47 64 64 53v11z"/>
+    <circle cx="32" cy="32" r="33" fill="url(#glow)"/>
+    <path fill="#0f1f5c" d="M38 2 53 23 47 47 29 63 13 41 18 17z"/>
+    <path fill="#f2fdff" d="m37 6-15 13 10 8z"/>
+    <path fill="#9beaff" d="m37 6-5 21 16-4z"/>
+    <path fill="#5cc8ff" d="m22 19-5 21 15-13z"/>
+    <path fill="#2f8df2" d="M32 27 17 40l12 18z"/>
+    <path fill="#c9f6ff" d="m32 27-3 31 9-15z"/>
+    <path fill="#49a9ff" d="m32 27 16-4-10 20z"/>
+    <path fill="#1f62d6" d="m48 23-5 22-14 13 9-15z"/>
+    <path fill="#bdf3ff" d="m9 9 5 3-2 6-5-4zM54 48l4 3-2 6-5-4z"/>
+  </g>
+</svg>

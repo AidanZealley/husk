@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Husk</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23110d1f' d='M0 0h8v8H0z'/><path fill='%23f38335' d='M2 1h4v1H2zM1 2h6v3H1zM2 5h4v2H2z'/><path fill='%23110d1f' d='M2 3h1v1H2zM5 3h1v1H5zM3 6h2v1H3z'/></svg>">
+<link rel="icon" type="image/svg+xml" href="/src/app/icon/icon.svg">
+<link rel="apple-touch-icon" href="/src/app/icon/touch.png">
 <link rel="stylesheet" href="/src/app/base.css">
 <link rel="stylesheet" href="/src/app/style.css">
 <link rel="stylesheet" href="/src/app/cards.css">
@@ -35,7 +36,6 @@
   <canvas class="over"></canvas>
 </div>
 <div id="hud">
-  <p class="purse"></p>
   <ul id="elites"></ul>
   <p id="wave"></p>
   <p id="left"></p>
@@ -75,19 +75,7 @@
       <button id="join" class="big needs-save">Join them</button>
     </div>
   </section>
-  <div class="choice"><button class="open-inventory needs-save">Inventory <b></b></button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="workshop needs-save">Run speed test (25s)</button></div>
-  <dl>
-    <div><dt>Move</dt><dd class="keys">WASD</dd><dd class="pad">Left stick</dd></div>
-    <div><dt>Attack</dt><dd class="keys">Left click</dd><dd class="pad">X or RB</dd></div>
-    <div><dt>Heavy attack</dt><dd class="keys">E</dd><dd class="pad">Y</dd></div>
-    <div><dt>Shoot</dt><dd class="keys">Right click</dd><dd class="pad">Right stick and RT</dd></div>
-    <div><dt>Spell</dt><dd class="keys">R</dd><dd class="pad">Hold LB, then RT</dd></div>
-    <div><dt>Dash</dt><dd class="keys">Space</dd><dd class="pad">A or LT</dd></div>
-    <div><dt>Drop in</dt><dd class="keys">Hold F</dd><dd class="pad">Hold B</dd></div>
-    <div><dt>Map</dt><dd class="keys">M</dd><dd class="pad">Right stick click</dd></div>
-    <div><dt>Inventory</dt><dd class="keys">Tab</dd><dd class="pad">View</dd></div>
-    <div><dt>Options</dt><dd class="keys">Esc</dd><dd class="pad">Menu</dd></div>
-  </dl>
+  <div class="choice"><button class="open-inventory needs-save">Inventory <b></b></button><button class="open-guide">Controls</button><button id="begin" class="needs-save">Endless arena</button><button data-dive="rooms" class="needs-save">Rooms</button><a class="button" href="/gear.html">Gear gallery</a><button id="speed" class="workshop needs-save">Run speed test (25s)</button></div>
   <section><h2>What's new</h2><ul id="news"></ul><small id="version"></small></section>
 </main>
 
@@ -180,15 +168,21 @@
   <div class="side"></div>
 </section>
 
+<section id="guide" aria-label="Controls">
+  <header><h1>Controls</h1><div role="tablist"><kbd class="pad">LB</kbd><kbd class="keys">Q</kbd><button role="tab" data-of="pad" tabindex="-1">Controller</button><button role="tab" data-of="keys" tabindex="-1">Keyboard and mouse</button><kbd class="pad">RB</kbd><kbd class="keys">E</kbd></div><button class="leave" tabindex="-1"><kbd class="pad b">B</kbd><kbd class="keys">Esc</kbd>Close</button></header>
+  <div data-tab="pad"></div>
+  <div data-tab="keys"></div>
+</section>
+
 <section id="options" class="panel" aria-label="Options">
   <header><h1>Paused</h1><div class="choice"><button class="open-inventory big quiet">Inventory <b></b></button><button class="to-camp big quiet in-dive">Give up</button><button class="home big quiet in-camp">Title</button><button id="resume" class="big">Resume</button></div></header>
   <p class="friend-line" role="status"></p>
   <p class="workshop seed"></p>
   <div class="workshop row place"><h2>Place</h2><div id="arenas" class="choice"></div></div>
   <div class="row"><h2>Difficulty</h2><div id="difficulty" class="build"></div></div>
-  <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
+  <div class="row"><h2>Controls</h2><div id="schemes" class="choice"><button class="open-guide" type="button">Show them all</button></div></div>
   <div class="row"><h2>Minimap</h2><div id="maps" class="choice"></div></div>
-  <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
+  <div class="dev row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
   <div class="row"><h2>Body</h2><div id="body" class="build"></div></div>
   <div class="row"><h2>Volume</h2><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>
   <div class="row"><h2>Ambience</h2><input id="ambience" type="range" min="0" max="1" step="0.05" aria-label="Ambience"></div>

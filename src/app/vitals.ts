@@ -7,7 +7,7 @@ import { GUNS } from '../sim/weapons'
 import { HUES } from '../render/spells/looks'
 import { card } from './cards'
 import { $, el } from './page'
-import { clamp, Motes, shade, Sheet } from './pixels'
+import { clamp, Motes, NIGHT, shade, Sheet } from './pixels'
 
 /**
  * Health, dust and shots, and beside them the cards of the heavy attack and the spell, held as a small hand. A card waits half under the edge of the screen and
@@ -17,8 +17,8 @@ import { clamp, Motes, shade, Sheet } from './pixels'
 
 /** Of its own pixels, which are `--k` of the page's each. */
 const [WIDE, HIGH] = [170, 70]
-/** Health is as high as the other two together. */
-const BARS = { x: 6, wide: 84, health: { y: 42, high: 8 }, dust: { y: 52, high: 4 }, shots: { y: 58, high: 4 } } as const
+/** Health is as high as the other two together. They are cut into parts, and this width cuts evenly into 4 and into 8 with a line between. */
+const BARS = { x: 6, wide: 87, health: { y: 42, high: 8 }, dust: { y: 52, high: 4 }, shots: { y: 58, high: 4 } } as const
 /** Where each card is and how many degrees it leans, in a closed hand and a spread one. */
 const HAND = { heavy: { x: [98, 98], lean: [-5, -7] }, cast: { x: [111, 130], lean: [6, 7] } } as const
 const [TOP, CARD] = [27, 25]
@@ -33,6 +33,13 @@ const RED = ['#2a0812', '#5c1020', '#98192a', '#d8303c', '#ff6a52', '#ffc79a']
 /** The colour is `DUST` in render/dust.ts. */
 const DUST = { foot: '#b9a985', full: '#f6ecd0', flash: '#ffffff' }
 const EMPTY = '#1c1430'
+/** Dust is cut where a quick sword's heavy attack is paid for. The gun's bar has a part for each shot it holds. */
+const QUARTERS = 4
+/** Whether a pixel is the line after one of `parts` equal parts. */
+const cut = (along: number, parts: number) => {
+  const at = Math.round(along * BARS.wide), size = (BARS.wide + 1) / parts
+  return Math.floor((at + 1) / size + 1e-6) > Math.floor(at / size + 1e-6)
+}
 /** Asked for less movement: what says something stays, and what only moves goes. */
 const CALM = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -164,6 +171,7 @@ export class Vitals {
     g.clear()
     g.bar(x0, health.y, wide, health.high, (along, row, x, y) => (along < shares ? (!up ? (row ? DUST.full : DUST.flash) : row ? shade(RED.slice(2, 5), 0.75 - row / 9 + healed * 0.5 + beat * 0.6, x, y) : RED[5]) : up && along < ghost ? '#ffe2c0' : EMPTY))
     g.bar(x0, gathered.y, wide, gathered.high, (along, row) => {
+      if (cut(along, QUARTERS)) return NIGHT
       if (along >= dust) return EMPTY
       // When there is no room for more, light runs along it over and over.
       return this.full > 0.35 || (dust >= 0.999 && Math.cos((t * 0.55 - along) * 6.283) > 0.94) ? DUST.flash : row === gathered.high - 1 ? DUST.foot : row ? DUST.full : DUST.flash
@@ -171,7 +179,7 @@ export class Vitals {
     // Only what the gun can spend is bright, so an empty mortar looks empty.
     const { cost } = GUNS[hero.loadout.gun]
     const shots = Math.floor(hero.ammo / cost) * cost
-    g.bar(x0, charge.y, wide, charge.high, (along, row) => (along < shots / tune.ammo ? (row === charge.high - 1 ? '#b8742a' : row ? '#ffb24c' : '#ffe3a0') : along < hero.ammo / tune.ammo ? '#6b4526' : EMPTY))
+    g.bar(x0, charge.y, wide, charge.high, (along, row) => (cut(along, tune.ammo / cost) ? NIGHT : along < shots / tune.ammo ? (row === charge.high - 1 ? '#b8742a' : row ? '#ffb24c' : '#ffe3a0') : along < hero.ammo / tune.ammo ? '#6b4526' : EMPTY))
     g.outline(1)
     g.show()
     const says = up || isOver(run) ? '' : 'Down'

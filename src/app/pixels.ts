@@ -6,7 +6,7 @@ const ink = (hex: string) => {
   if (v === undefined) { const n = parseInt(hex.slice(1), 16); inks.set(hex, (v = (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0)) }
   return v
 }
-const NIGHT = '#0b0814'
+export const NIGHT = '#0b0814'
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16)
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 /** A colour some way along a ramp, mixed from its two nearest as the game's own picture is. */

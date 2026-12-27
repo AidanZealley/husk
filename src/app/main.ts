@@ -34,7 +34,8 @@ import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
 import { Crafting } from './crafting'
-import { $, post, stale, PUBLIC } from './page'
+import { Guide } from './guide'
+import { $, DEV, post, stale, PUBLIC } from './page'
 import { Portrait } from './portrait'
 import { type Handled, handled } from './handled'
 import { openSave, Save } from './save'
@@ -44,7 +45,6 @@ import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
 import { Sound } from './sound'
 import { arithmetic, FrameLog, machine, speedTest } from './speedtest'
-import { purse } from './things'
 import { Inventory } from './inventory'
 import { Teaching, type Trial } from './teaching'
 import { Trade } from './trade'
@@ -113,9 +113,11 @@ const rules = () => {
 const paired = () => run.heroes.length > 1
 
 /** The screen that shows the hero off, if one is open. */
-const showing = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'teaching' ? teaching : mode === 'trade' ? trade : null)
+const mirror = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'teaching' ? teaching : mode === 'trade' ? trade : null)
+/** The screen that is open over the game, if any. */
+const showing = () => mirror() ?? (mode === 'guide' ? guide : null)
 /** The one of those that is worked by counting through its own lists, with a button for each thing it does. */
-const worked = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'teaching' ? teaching : null)
+const worked = () => (mode === 'inventory' ? inventory : mode === 'crafting' ? crafting : mode === 'teaching' ? teaching : mode === 'guide' ? guide : null)
 /** What tools have put on the hero, over what the profile shows. */
 let costume: { look?: Look; arms?: Arms; equip?: Partial<Loadout> } = {}
 /** What the teacher has lent the hero to try on the dummies. It is given back as soon as they go anywhere, change anything or talk to the teacher again. */
@@ -157,7 +159,7 @@ function offer() {
   const dive = diveOf(profile())
   const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
   const keeping = !save ? '' : practice ? `Practising in ${entry(practice).name}. Nothing is saved.` : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
-  ui.offer(!!save, carry, unseen(profile()).length, keeping, purse(profile()), worthForging(profile())[0], worthLearning(profile())[0])
+  ui.offer(!!save, carry, unseen(profile()).length, keeping, worthForging(profile())[0], worthLearning(profile())[0])
 }
 
 /** The title screen and tests play silently. */
@@ -217,7 +219,7 @@ function delve(next: Dive, from?: Run) {
   if (!isLast(next)) void ready(below(next))
 }
 /** Whether the player is only looking at something else for a moment, while the run goes on without them. */
-const distracted = () => !!friend && (mode === 'paused' || mode === 'inventory')
+const distracted = () => !!friend && (mode === 'paused' || mode === 'inventory' || mode === 'guide')
 /** Goes to where the friend is: into their dive, or on with them into its next area. */
 function follow({ dive: { id, region, seed, floor, grade } }: World) {
   const here = dive?.where.kind === 'delve' ? stage.fog?.snapshot() : undefined
@@ -428,7 +430,7 @@ function setMode(next: Mode) {
   ui.seed(dive)
 }
 
-/** What the inventory or the trader was opened over, and closes back onto. */
+/** What the inventory, the trader or the controls were opened over, and closes back onto. */
 let under: Mode = 'title'
 function openInventory() {
   if (!save || showing() || mode === 'testing' || mode === 'loading') return
@@ -436,6 +438,14 @@ function openInventory() {
   setMode('inventory')
   inventory.open(profile())
 }
+/** Shows the controls, of a controller if there is one. */
+function openGuide() {
+  if (mode !== 'title' && mode !== 'playing' && mode !== 'paused') return
+  under = mode
+  setMode('guide')
+  guide.open(controls.pad.connected ? 'pad' : 'keys', settings.scheme)
+}
+const toggleGuide = () => (mode === 'guide' ? closeScreen() : openGuide())
 /** Closes whichever of them is open. */
 const closeScreen = () => setMode(under)
 /** One step back in it, or out of it. */
@@ -463,6 +473,7 @@ const ui: UI = new UI(settings, {
   startOver: () => become(),
   bringBack: () => become(true),
   inventory: openInventory,
+  guide: openGuide,
   camp: () => {
     if (dive && diveOf(profile()) && mode !== 'title') {
       finish('left')
@@ -509,6 +520,7 @@ const ui: UI = new UI(settings, {
   note: (text) =>
     post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
+const guide = new Guide()
 const inventory = new Inventory(act, () => settings.tune, chime)
 const crafting = new Crafting(act, () => settings.tune, hammer)
 const teaching = new Teaching(act, chime, (lending) => { closeScreen(); trial = lending })
@@ -517,6 +529,7 @@ controls.holds($('#pit button'))
 controls.does($('#heavy'), 'heavy')
 controls.does($('#cast'), 'cast')
 document.body.classList.toggle('public', PUBLIC)
+document.body.classList.toggle('dev', DEV)
 // Until it has been played across a real distance, only the public copy offers it unasked.
 $('#friend').hidden = !PUBLIC && !new URLSearchParams(location.search).has('online')
 const panel: ReturnType<typeof invitation> = invitation({
@@ -585,6 +598,7 @@ addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).closest?.('textarea, input')) return
   // Tab moves between buttons everywhere else, so it only opens the inventory from play.
   if (e.code === 'KeyM' && !e.repeat && mode === 'playing') minimap.toggle()
+  else if (e.code === 'KeyC' && !e.repeat) toggleGuide()
   else if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
   else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleInventory()
   else if (worked() && (e.code in ARROWS || e.code in LETTERS)) worked()!.go(ARROWS[e.code] ?? LETTERS[e.code])
@@ -598,7 +612,7 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', crafting: '#crafting', teaching: '#teaching', trade: '#trade', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', crafting: '#crafting', teaching: '#teaching', trade: '#trade', guide: '#guide', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
   const panel = PANELS[mode]
@@ -607,6 +621,7 @@ function usePad(now: number) {
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
   else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
   else if (mode === 'playing' && pressed.includes('up')) minimap.toggle()
+  else if ((mode === 'playing' || mode === 'guide') && pressed.includes('down')) toggleGuide()
   else if (pressed.includes('select')) toggleInventory()
   else if (screen) {
     if (way) screen.go(way)
@@ -653,7 +668,7 @@ function draw(dt: number) {
   const { build } = settings
   const tune = shared() ? rules() : settings.tune
   worked()?.update(profile(), dt)
-  const show = showing()
+  const show = mirror()
   if (!show) portrait.leave()
   const on = show && portrait.fit(show.trying, menu.steering || controls.anyDown(STEERING), crafting.making, dt)
   const { look, arms } = tried(profile(), on)
