@@ -5,6 +5,7 @@ import { FACES } from '../sim/foes'
 import type { Vec } from '../sim/math'
 import { neon, toon } from './materials'
 import { type Model, person } from './people/person'
+import { trader } from './people/trader'
 import { smith } from './people/smith'
 
 export { ANVIL, rang } from './people/smith'
@@ -13,19 +14,10 @@ export { ANVIL, rang } from './people/smith'
 type Box = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn?: number]
 type Blocks = { solid: Box[]; glow: Box[] }
 
-const [SKIN, LEATHER, CLOTH, WOOD, ROBE] = ['#b98a66', '#5c3d2a', '#3f6d73', '#4a3426', '#6f5fa6']
+const [SKIN, WOOD, ROBE] = ['#b98a66', '#4a3426', '#6f5fa6']
 const MODELS: Record<Person, Model | Blocks> = {
   smith,
-  trader: {
-    solid: [
-      [0, 0.75, 0, 0.72, 1.5, 0.56, CLOTH], [0, 0.32, 0.04, 0.86, 0.64, 0.68, CLOTH], [0, 1.72, -0.02, 0.5, 0.52, 0.5, '#2f5157'], [0, 1.66, 0.22, 0.32, 0.32, 0.1, '#17131f'],
-      [-0.42, 1.05, 0.3, 0.2, 0.2, 0.6, CLOTH], [0.42, 1.05, 0.3, 0.2, 0.2, 0.6, CLOTH],
-      // The pack.
-      [0, 1.35, -0.56, 1.24, 1.3, 0.56, LEATHER], [0, 2.1, -0.56, 1.5, 0.3, 0.34, '#a98f63'], [0, 1.5, -0.27, 1.28, 0.12, 0.08, '#c0a25c'],
-      [-0.9, 0.62, 1.42, 0.4, 0.32, 0.36, '#7f766f'], [-0.6, 0.56, 1.55, 0.26, 0.22, 0.26, '#8d7f78'], [0.95, 0.66, 1.42, 0.46, 0.44, 0.4, WOOD],
-    ],
-    glow: [[-0.09, 1.7, 0.28, 0.07, 0.06, 0.03, '#ffd98a'], [0.09, 1.7, 0.28, 0.07, 0.06, 0.03, '#ffd98a'], [0.1, 0.7, 1.45, 0.24, 0.42, 0.24, '#4fc9ea', Math.PI / 4]],
-  },
+  trader,
   teacher: {
     solid: [
       [0, 0.3, 0, 0.92, 0.6, 0.8, ROBE], [0, 0.95, 0, 0.7, 0.8, 0.56, ROBE], [0, 1.28, 0.02, 0.86, 0.26, 0.62, '#b7a680'], [0, 0.72, 0.29, 0.2, 1.1, 0.06, '#b7a680'],
