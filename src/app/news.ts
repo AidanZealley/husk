@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Clay urns shatter under a sword, a shot or a tumbling enemy in the Ash Gallery.',
   'Try the Ash Gallery in Endless. Hold either staircase, or throw a crowd off the gallery into the hall below.',
   'A swing opens one gap in a barrier, however many enemies it catches. A charging ram or a mortar blast can tear out three lengths. Corners hold until something hits them.',
   'On the Terrace, a heavy blow beside a barrier can send enemies through it even when you swing along the edge. The stones bounce down the steps and fly back into place between rounds.',

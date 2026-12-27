@@ -1,10 +1,10 @@
 import { type Area, CELL, cellAt, middle, type Plan } from './area.ts'
-import { isBoss, specOf } from './foes.ts'
+import { isBoss, specOf, touches } from './foes.ts'
 import { AIR, HERO_UP, isAloft, type Thrown } from './thrown.ts'
-import type { Vec } from './math.ts'
+import { dist, type Vec } from './math.ts'
 import { beginsRound, lullBefore } from './rounds.ts'
 import { emit, type Foe, type Hero, type Run } from './run.ts'
-import { open } from './space.ts'
+import { open, parted, sees, toward } from './space.ts'
 import type { Tune } from './tune.ts'
 
 /**
@@ -120,6 +120,18 @@ const STRONG = ['slam', 'heave', 'signature', 'blast', 'burst']
 const BEHIND = 2.6
 /** How long into the breather before a round everything is mended, so that the last of the fight is over first. */
 const SETTLED = 0.8
+/** Clutter offers no resistance to the blade, shot or body passing through it. */
+export function breakClutter(run: Run, from: Vec, meets: (p: Vec, size: number) => boolean, speed: number, toughness: number) {
+  const { shape } = run.area
+  if (shape.kind !== 'plan' || !shape.clutter || reach(speed, 2 * toughness) < 0) return
+  for (const { id, at, material } of shape.clutter) {
+    if (run.broken.includes(id) || !meets(at, 0.32) || parted(run.area, from, at) || !sees(run.area, from, at)) continue
+    const dir = toward(from, at) ?? { x: 0, z: 1 }
+    run.broken.push(id)
+    emit(run, { type: 'smash', ...at, material, speed, dx: dir.x, dz: dir.z })
+  }
+}
+
 /** Barriers break where a strong blow throws somebody at them, also if that was the end of them, and stand again before every round. */
 export function moveBarriers(run: Run, toughness = 1) {
   const { shape } = run.area
@@ -128,6 +140,17 @@ export function moveBarriers(run: Run, toughness = 1) {
   if (run.broken.length && now?.kind === 'lull' && beginsRound(now.wave + 1) && now.t < lullBefore(now.wave + 1) - SETTLED) {
     run.broken = []
     emit(run, { type: 'mend', ...run.area.groups[0].at })
+  }
+  if (shape.clutter) {
+    for (const f of run.foes) if (f.action.kind === 'strike' && specOf(f).reach)
+      breakClutter(run, f, p => touches(f, p), Math.max(7, specOf(f).lunge), toughness)
+    for (const body of [...run.heroes, ...run.foes]) if (body.action.kind === 'thrown')
+      breakClutter(run, body, (p, size) => dist(body, p) < size + ('quarry' in body ? specOf(body).size : 0.4), 9, toughness)
+    for (const e of run.events) {
+      if (e.type === 'blast' || e.type === 'slam' || (e.type === 'part' && ['turn', 'rip', 'ring', 'land'].includes(e.part)))
+        breakClutter(run, e, (p, size) => dist(e, p) < e.size + size, 12, toughness)
+      if (e.type === 'hit' || e.type === 'kill') breakClutter(run, e, (p, size) => dist(e, p) < size + 0.45, 8, toughness)
+    }
   }
   const contacts = new Map<string, Impact & { hero?: number; target: number }>()
   for (const e of run.events) {
@@ -196,7 +219,10 @@ export function moveBarriers(run: Run, toughness = 1) {
 export function levelled(area: Area, drawing: string): Area {
   const plan = area.shape as Plan
   const marks = [...drawing.replace(/\s/g, '')]
-  const level = marks.map((c) => ('=S'.includes(c) ? 1 : c === '/' ? 0.5 : 0))
+  // Lowercase stands on the gallery. IDs follow the four possible edges of every cell.
+  const clutter = marks.flatMap((c, cell) => c.toLowerCase() === 'u'
+    ? [{ id: marks.length * 4 + cell, at: middle(plan, cell), material: 'clay' as const }] : [])
+  const level = marks.map((c) => ('=Su'.includes(c) ? 1 : c === '/' ? 0.5 : 0))
   /** For a cell of stairs: which side is up, and how many cells it is from there. */
   const flights = new Map(marks.flatMap((c, cell) => {
     if (c !== '/') return []
@@ -207,7 +233,7 @@ export function levelled(area: Area, drawing: string): Area {
     throw new Error(`${area.id}: stairs that lead nowhere`)
   }))
   return {
-    ...area, shape: { ...plan, level },
+    ...area, shape: { ...plan, level, ...(clutter.length && { clutter }) },
     terrain: {
       tread: CELL / TREADS, rise: RISE, steps: STEPS,
       height(p) {

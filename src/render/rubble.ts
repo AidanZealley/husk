@@ -3,7 +3,7 @@ import { type Area, CELL, middle } from '../sim/area'
 import { groundBlocks } from './ground'
 import { ColliderDesc, RigidBodyDesc, World, type RigidBody } from '@dimforge/rapier3d'
 import { debris } from './debris'
-import type { Stone } from './barriers'
+import type { Piece } from './cut'
 
 // Scenery meets only stone. Stones also meet each other. No body in the fight belongs here.
 const [SCENERY, STONE] = [0x00010002, 0x00020003]
@@ -11,7 +11,7 @@ const [SCENERY, STONE] = [0x00010002, 0x00020003]
 /** One world per Terrace. Its floor, walls and treads are the boxes the player sees. */
 export class Rubble {
   private world = new World({ x: 0, y: -17, z: 0 })
-  private bodies = new Map<Stone, RigidBody>()
+  private bodies = new Map<Piece, RigidBody>()
   private owed = 0
 
   constructor(area: Area, high: number[]) {
@@ -29,15 +29,15 @@ export class Rubble {
     groundBlocks(area, (x, z, w, d, h) => box(x, z, w, d, h))
   }
 
-  add(stone: Stone, velocity: THREE.Vector3, spin: THREE.Vector3) {
+  add(stone: Piece, velocity: THREE.Vector3, spin: THREE.Vector3) {
     const { at, size } = stone
-    const body = this.world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setAngvel(spin))
+    const body = this.world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(stone.rest).setAngvel(spin))
     this.world.createCollider(ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setDensity(debris.weight).setRestitution(debris.bounce).setFriction(0.65).setCollisionGroups(STONE), body)
     body.applyImpulse(velocity.multiplyScalar(body.mass() / debris.weight), true)
     this.bodies.set(stone, body)
   }
 
-  remove(stone: Stone) {
+  remove(stone: Piece) {
     const body = this.bodies.get(stone)
     if (body) this.world.removeRigidBody(body)
     this.bodies.delete(stone)

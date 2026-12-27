@@ -4,26 +4,19 @@ import { edges, HIGH } from '../sim/levels'
 import { dist } from '../sim/math'
 import type { RunEvent } from '../sim/run'
 import type { Moment } from './crowd'
+import { masonry, type Piece, urn } from './cut'
 import { debris } from './debris'
 import { smooth } from './rig'
 import type { Rubble } from './rubble'
 
-/** The stones of one length: how far along it, how high, and how long. Two courses, the upper one set over the joints. */
-const STONES = [[-0.5, 0.17, 0.44], [0, 0.17, 0.44], [0.5, 0.17, 0.44], [-0.62, 0.5, 0.2], [-0.25, 0.52, 0.46], [0.25, 0.5, 0.46], [0.62, 0.52, 0.2]] as const
-const [TALL, THICK] = [0.31, 0.3]
 const [RISES, APART, NEXT, GLOWS] = [0.95, 0.09, 0.045, 0.3]
 const chance = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s) }
 const [M, P, Q, SIZE] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()]
 const [COLOR, HOT] = [new THREE.Color(), new THREE.Color('#ffdc8e').multiplyScalar(1.7)]
 type Impact = Extract<RunEvent, { type: 'smash' }>
-export type Stone = {
-  home: THREE.Vector3
-  size: THREE.Vector3
-  at: THREE.Vector3
-  turn: THREE.Quaternion
-}
 type Length = ReturnType<typeof edges>[number] & {
-  stones: Stone[]
+  stones: Piece[]
+  material?: Impact['material']
   now: { kind: 'stands' } | { kind: 'broken' } | { kind: 'rises'; t: number }
 }
 
@@ -39,12 +32,7 @@ export class Barriers {
     if (plan.kind !== 'plan') throw new Error('Barriers need a plan')
     this.lengths = edges(plan).map(e => {
       const { at, out } = e
-      const stones = STONES.map(([along, up, long]) => {
-        const u = along * CELL * 0.94, w = long * CELL * 0.62
-        const home = new THREE.Vector3(at.x - out.x * 0.17 + out.z * u, HIGH + up, at.z - out.z * 0.17 + out.x * u)
-        const size = new THREE.Vector3(out.x ? THICK : w, TALL, out.x ? w : THICK)
-        return { home, size, at: home.clone(), turn: new THREE.Quaternion() }
-      })
+      const stones = masonry(e.id, at, out, color)
       return { ...e, stones, now: { kind: 'stands' } }
     })
     // Bind an end cap to the course across the joint. Losing either neighbour
@@ -56,6 +44,10 @@ export class Barriers {
       const [from, to, sign] = chance(l.id) < 0.5 ? [l, next, 1] as const : [next, l, -1] as const
       const cap = from.stones.findIndex(s => (s.home.x - from.at.x) * out.z * sign + (s.home.z - from.at.z) * out.x * sign > 0.55 && s.home.y > HIGH + 0.4)
       to.stones.push(...from.stones.splice(cap, 1))
+    }
+    for (const { id, at, material } of plan.clutter ?? []) {
+      const stones = urn(id, at, area.terrain!.height(at))
+      this.lengths.push({ id, at, material, stones, out: { x: 0, z: 1 }, now: { kind: 'stands' } })
     }
     if (this.lengths.length && typeof WebAssembly !== 'undefined') {
       import('./rubble').then(({ Rubble }) => {
@@ -70,13 +62,13 @@ export class Barriers {
   smash(e: Impact) { this.impacts.push(e) }
 
   private scatter(l: Length) {
-    const hit = this.impacts.reduce<Impact | undefined>((best, e) => !best || dist(l.at, e) < dist(l.at, best) ? e : best, undefined)
+    const hit = this.impacts.filter(e => e.material === l.material).reduce<Impact | undefined>((best, e) => !best || dist(l.at, e) < dist(l.at, best) ? e : best, undefined)
     l.now = { kind: 'broken' }
     l.stones.forEach((stone, i) => {
       const { at, turn, home } = stone
       const a = chance(l.id + i * 13), b = chance(l.id * 3 + i * 7), c = chance(l.id * 5 + i)
       at.copy(home)
-      turn.identity()
+      turn.copy(stone.rest)
       const impact = hit ?? l.at
       const power = Math.min(24, hit?.speed ?? 12) / (3 + 2.5 * dist(home, impact))
       const side = debris.scatter * ((b - 0.5) * 4 + ((home.x - impact.x) * l.out.z + (home.z - impact.z) * l.out.x) * 1.4)
@@ -87,7 +79,7 @@ export class Barriers {
       else {
         at.x += l.out.x * (0.6 + a)
         at.z += l.out.z * (0.6 + a)
-        at.y = TALL / 2
+        at.y = (this.area.terrain?.height(at) ?? 0) + stone.size.y / 2
       }
     })
   }
@@ -116,18 +108,18 @@ export class Barriers {
     if (!this.physics?.step(dt) && !this.stale) return
     this.stale = false
     this.rails.count = this.loose.count = 0
-    for (const { out, at, now, stones, id } of this.lengths) {
-      this.put(this.rails, P.set(at.x - out.x * 0.09, HIGH + 0.02, at.z - out.z * 0.09), Q.identity(), SIZE.set(out.x ? 0.18 : CELL, 0.05, out.x ? CELL : 0.18), 1, 0)
+    for (const { out, at, now, stones, id, material } of this.lengths) {
+      if (!material) this.put(this.rails, P.set(at.x - out.x * 0.09, HIGH + 0.02, at.z - out.z * 0.09), Q.identity(), SIZE.set(out.x ? 0.18 : CELL, 0.05, out.x ? CELL : 0.18), 1, 0)
       stones.forEach((s, i) => {
         const shade = 0.86 + 0.22 * chance(id * 5 + i)
-        if (now.kind === 'stands') return this.put(this.rails, s.home, Q.identity(), s.size, shade, 0)
-        if (now.kind === 'broken') return this.put(this.loose, s.at, s.turn, s.size, shade, 0)
+        if (now.kind === 'stands') return this.put(this.rails, s.home, s.rest, s.size, shade, 0, s.color)
+        if (now.kind === 'broken') return this.put(this.loose, s.at, s.turn, s.size, shade, 0, s.color)
         const t = now.t - NEXT * i
         const k = smooth(Math.min(1, Math.max(0, t / RISES)))
         P.lerpVectors(s.at, s.home, k)
         P.y += 4 * k * (1 - k) * 1.6
-        Q.identity().slerp(s.turn, 1 - k)
-        this.put(this.loose, P, Q, s.size, shade, t < RISES ? 0.55 * k : Math.max(0, 1 - (t - RISES) / GLOWS))
+        Q.copy(s.rest).slerp(s.turn, 1 - k)
+        this.put(this.loose, P, Q, s.size, shade, t < RISES ? 0.55 * k : Math.max(0, 1 - (t - RISES) / GLOWS), s.color)
       })
     }
     for (const mesh of [this.rails, this.loose]) {
@@ -136,9 +128,9 @@ export class Barriers {
     }
   }
 
-  private put(mesh: THREE.InstancedMesh, at: THREE.Vector3, turned: THREE.Quaternion, size: THREE.Vector3, shade: number, glow: number) {
+  private put(mesh: THREE.InstancedMesh, at: THREE.Vector3, turned: THREE.Quaternion, size: THREE.Vector3, shade: number, glow: number, color = this.color) {
     const n = mesh.count++
     mesh.setMatrixAt(n, M.compose(at, turned, size))
-    mesh.setColorAt(n, COLOR.set(this.color).multiplyScalar(shade).lerp(HOT, glow))
+    mesh.setColorAt(n, COLOR.set(color).multiplyScalar(shade).lerp(HOT, glow))
   }
 }

@@ -3,6 +3,7 @@ import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
 import { FIRST_REGION, REGIONS } from './regions.ts'
 import { toward } from './space.ts'
+import { breakClutter } from './levels.ts'
 import { AIR } from './thrown.ts'
 import type { Tune } from './tune.ts'
 import { isSure } from './signatures.ts'
@@ -262,6 +263,7 @@ export function clearSpace(run: Run, at: Vec, reach: number, push: number) {
 /** Goes off, hurting everyone near it. Others like it are lit in turn, so they go one after another. */
 export function burst(run: Run, f: Foe, tune: Tune) {
   const spec = specOf(f)
+  breakClutter(run, f, (p, size) => dist(f, p) < spec.reach + size, 11, tune.toughness)
   slay(run, f, { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' }, 0.04, tune.healthDrops, tune)
   for (const h of run.heroes) if (dist(f, h) < spec.reach) hurtHero(run, h, f, spec.damage, tune)
   for (const o of [...run.foes])

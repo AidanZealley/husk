@@ -11,7 +11,7 @@ import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
 import { signature, unleash } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, inMire, open, parted, sees, steer, stops, toward, unit } from './space.ts'
-import { heroOver, isLeaving, moveBarriers } from './levels.ts'
+import { breakClutter, heroOver, isLeaving, moveBarriers } from './levels.ts'
 import { AIR, HERO_UP } from './thrown.ts'
 import { moveStrikes } from './strikes.ts'
 import type { Tune } from './tune.ts'
@@ -341,9 +341,11 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
   }
   if (s.t >= from && s.t <= to) {
     const missed = !s.hit.length
+    const meets = (at: Vec, size: number) => dist(h, at) <= tune.reach * spec.reach + size && (dist(h, at) <= 0.9 || Math.abs(wrap(Math.atan2(at.x - h.x, at.z - h.z) - h.facing)) <= spec.arc)
+    breakClutter(run, h, meets, tune.knockback * spec.push, tune.toughness)
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || !canHit(f)) continue
-      const on = struckAt(f, (at, size) => dist(h, at) <= tune.reach * spec.reach + size && (dist(h, at) <= 0.9 || Math.abs(wrap(Math.atan2(at.x - h.x, at.z - h.z) - h.facing)) <= spec.arc))
+      const on = struckAt(f, meets)
       if (!on || parted(run.area, h, on)) continue
       const d = dist(h, on)
       s.hit.push(f.id)
@@ -367,6 +369,7 @@ function moveShots(run: Run, tune: Tune) {
     s.x += s.vx * STEP
     s.z += s.vz * STEP
     s.life -= STEP
+    if (s.from === 'foe' || !GUNS[s.from].blast) breakClutter(run, s, (p, size) => dist(s, p) < size + 0.15, 7, tune.toughness)
     if (s.from !== 'foe' && GUNS[s.from].blast) {
       if (s.life <= 0) explode(run, s, GUNS[s.from], tune, s.by)
     } else if (stops(run.area, s)) {

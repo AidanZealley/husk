@@ -1,3 +1,4 @@
+import { breakClutter } from './levels.ts'
 import { gain, pay } from './dust.ts'
 import { canHit, isBoss, isGreat, isWarded, specOf, type Struck, struckAt } from './foes.ts'
 import { daze, hold, hurtFoe } from './harm.ts'
@@ -276,6 +277,7 @@ function follow(run: Run, s: Extract<Strike, { kind: 'cuts' }>, spec: Through, t
       s.hit.push(f.id)
       if (!isBoss(f)) hold(f, left + STEP)
     }
+    breakClutter(run, h, passed, 12, tune.toughness)
     parry(run, (p) => passed(p, 0))
     Object.assign(s, { x: h.x, z: h.z })
   }
@@ -339,6 +341,7 @@ function advance(run: Run, s: Extract<Strike, { kind: 'front' }>, spec: Signatur
     const on = first ? 0.4 : 1
     land(run, h, f, toward({ x: 0, z: 0 }, { x: Math.sin(s.facing) * on + out.x, z: Math.cos(s.facing) * on + out.z }) ?? out, blowOf(spec, tune, s, s.hit.length - 1, sent.worth), tune, s.as === 'out', at)
   }
+  breakClutter(run, s, reached, 12, tune.toughness)
   parry(run, (p) => reached(p, 0))
   for (let n = 0; n < (sent.teeth ?? 0); n++) {
     const at = toothAt(sent, n)

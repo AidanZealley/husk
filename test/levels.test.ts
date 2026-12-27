@@ -254,3 +254,28 @@ test('the Ash Gallery has two broad flights and a route from every cell', () => 
   assert.equal(p.level!.filter(v => v === 0.5).length, 2 * 4 * 3)
   for (const [c, solid] of p.solid.entries()) if (!solid) assert.ok(walk(gallery, middle(p, c), gallery.start) < 90, 'cell ' + c)
 })
+
+test('a cut shatters an urn once without a target or a reward, and a new round restores it', () => {
+  const run = newRun(ARENAS.gallery, 1, tune)
+  const { id, at } = (run.area.shape as Plan).clutter![0]
+  Object.assign(run.heroes[0], { x: at.x, z: at.z - 1.2, facing: 0 })
+  run.groups = [{ kind: 'awake', wave: 4 }]
+  run.foes = [foe('husk', { x: 4, z: 9 })]
+  const events = play(run, 0.35, () => idle({ attack: true, aim: at }))
+  assert.ok(run.broken.includes(id))
+  assert.equal(events.filter(e => e.type === 'smash' && e.material === 'clay' && e.x === at.x && e.z === at.z).length, 1)
+  assert.deepEqual([run.kills, run.finds.length], [0, 0])
+  run.groups = [{ kind: 'lull', wave: 4, t: 1 }]
+  moveBarriers(run)
+  assert.deepEqual(run.broken, [])
+})
+
+test('a charging ram takes a pot with it, and a thrown body can do the same', () => {
+  for (const action of [{ kind: 'strike', t: 0 }, { kind: 'thrown', t: 0.5, free: 0, way: 0 }] as const) {
+    const run = newRun(ARENAS.gallery, 1, tune)
+    const { id, at } = (run.area.shape as Plan).clutter![0]
+    run.foes = [foe('ram', { ...at, z: at.z - 0.45 }, { action })]
+    moveBarriers(run)
+    assert.deepEqual(run.broken, [id])
+  }
+})

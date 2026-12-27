@@ -531,6 +531,10 @@ export class Stage {
         this.burst(e.x, 1.2, e.z, 7, foe.glow, 3.4)
       } else if (e.type === 'smash') {
         this.built.shift?.smash?.(e)
+        if (e.material) {
+          this.burst(e.x, 0.35, e.z, 10, this.world.dust, 3, e.dx, e.dz, 0.18)
+          continue
+        }
         for (const [y, n, size] of [[0.5, 12, 0.13], [0.9, 12, 0.08]]) this.burst(e.x, y, e.z, n, '#d8b48c', 7, e.dx, e.dz, size)
         this.burst(e.x, 0.4, e.z, 16, this.world.dust, 4, e.dx, e.dz, 0.3)
         this.jolt(0.45)
