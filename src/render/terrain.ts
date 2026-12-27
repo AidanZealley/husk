@@ -3,7 +3,8 @@ import { CELL, type Area } from '../sim/area'
 import type { Vec } from '../sim/math'
 
 /** Sample the same treads as the masonry once. Effects span many steps, sometimes in one
- * instanced draw. Lift their vertices independently. Flat worlds never build this shader. */
+ * instanced draw. Lift their vertices independently. Flat worlds never build this shader.
+ * What a body carries (`userData.carried`) has the height of that body already, so the ground under it is not asked. */
 export function drape(area: Area, effects: THREE.Object3D[]) {
   const { shape, terrain } = area
   if (!terrain || shape.kind !== 'plan') return
@@ -17,7 +18,7 @@ export function drape(area: Area, effects: THREE.Object3D[]) {
   map.needsUpdate = true
   const materials = new Set<THREE.Material>()
   for (const effect of effects) effect.traverse(o => {
-    if (o instanceof THREE.Mesh) materials.add(o.material)
+    if (o instanceof THREE.Mesh && !o.userData.carried) materials.add(o.material)
   })
   for (const m of materials) {
     const compile = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey()

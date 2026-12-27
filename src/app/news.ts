@@ -1,5 +1,9 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'In the menus, what the mouse is on lights up again.',
+  'Your two cards are above the bars now, so they no longer cover the ends of them. A card waits half behind the bars and rises when there is dust for it.',
+  'The circles on the floor round your feet are gone, because the bars and cards say all of it. A friend still has one, so you can find each other in a crowd.',
+  'The light on your weapon stays on your weapon when you take the stairs.',
   'On the Terrace, warnings can be seen on the high ground and the stairs too, and so can what casters throw. Red still only lies where you can be hurt: a fist does not reach over the edge, but a blast does.',
   'Whoever goes over an edge now flies off it with all the speed they had, crashes, rolls back on to its feet and has to shake itself off. Send a charger over and it bowls down whoever is standing below. You come out of a fall in a roll and are back on your feet at once.',
   'The endless arenas come in rounds of four waves: a crowd of small ones, a mix, a harder mix, and then a champion. Each round is larger than the last, and one champion becomes three that belong together, and later two or three such trios. Between rounds you get a moment to breathe, and the stones of every broken barrier climb back to where they stood.',

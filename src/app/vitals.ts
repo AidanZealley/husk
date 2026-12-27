@@ -10,20 +10,20 @@ import { $, el } from './page'
 import { clamp, Motes, NIGHT, shade, Sheet } from './pixels'
 
 /**
- * Health, dust and shots, and beside them the cards of the heavy attack and the spell, held as a small hand. A card waits half under the edge of the screen and
+ * Health, dust and shots, and above them the cards of the heavy attack and the spell, held as a small hand. A card waits half behind the bars and
  * fills as dust comes, and rises with a burst of light once there is enough of it. The hand spreads to let the spell out. If nobody uses a card, it hops now and then for as long as there is a fight. `watch` is the only writer of what is eased here, and
  * everything it eases follows the run, which knows nothing of it.
  */
 
 /** Of its own pixels, which are `--k` of the page's each. */
-const [WIDE, HIGH] = [170, 70]
+const [WIDE, HIGH] = [130, 90]
 /** Health is as high as the other two together. They are cut into parts, and this width cuts evenly into 4 and into 8 with a line between. */
-const BARS = { x: 6, wide: 87, health: { y: 42, high: 8 }, dust: { y: 52, high: 4 }, shots: { y: 58, high: 4 } } as const
+const BARS = { x: 6, wide: 87, health: { y: 62, high: 8 }, dust: { y: 72, high: 4 }, shots: { y: 78, high: 4 } } as const
 /** Where each card is and how many degrees it leans, in a closed hand and a spread one. */
-const HAND = { heavy: { x: [98, 98], lean: [-5, -7] }, cast: { x: [111, 130], lean: [6, 7] } } as const
+const HAND = { heavy: { x: [10, 10], lean: [-5, -7] }, cast: { x: [25, 43], lean: [6, 7] } } as const
 const [TOP, CARD] = [27, 25]
-/** How far under the edge a card waits. */
-const SINKS = 20
+/** How far behind the bars a card waits. They hide all of it that is lower than their top. */
+const SINKS = 15
 /** With less of their health than this the bar beats, as the edges of the picture do. */
 const LOW = 0.3
 /** Seconds a card is ready before it hops, and between one hop and the next. */

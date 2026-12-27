@@ -9,7 +9,8 @@ import { additive, toon } from '../materials'
 import { F, R, U } from '../view'
 
 /** What each hero's hands and colours are at this moment, as the stage has just drawn them. */
-type Holder = { hilt: THREE.Vector3; point: THREE.Vector3; color: string }
+/** `up` is how high whoever holds it stands, which the two ends of the blade leave out. */
+type Holder = { hilt: THREE.Vector3; point: THREE.Vector3; up: number; color: string }
 /** One thing that is shown for a while and then free again. `t` is its age in seconds, and it is over at `long`. */
 type Shown = { t: number; long: number }
 type Streak = Shown & { of: string; from: THREE.Vector3; to: THREE.Vector3; /** Its cuts have opened, or it has come to its end, so it goes. */ open: boolean; color: THREE.Color }
@@ -66,6 +67,7 @@ export class Signatures {
         float wide=(.1+.42*p*run+.4*q)*smoothstep(0.,.1,along)*(1.-.75*smoothstep(.45,1.,along))*smoothstep(1.,.95,along);
         float f=1.-off/max(.001,wide); if(f<0.) discard;
         gl_FragColor=vec4(mix(c*(1.2+p),vec3(2.6),smoothstep(.6,1.,f+q*.6)),(.2+.6*f+.4*q)*min(1.,p*1.4+q)); }`, colored()))))
+    for (const m of this.gleams) m.userData.carried = true
 
     // A hair of light at the height of the cut, and a wider one on the floor under it. `vI.x` is what is left of it, and `vI.y` how open.
     this.lines = this.many(quad, additive(`void main(){ float off=abs(vUv.x*2.-1.), f=1.-off/(.12+.88*vI.y); if(f<0.||vI.x<=0.) discard;
@@ -187,7 +189,7 @@ export class Signatures {
       const much = act?.kind === 'signature' ? (act.t < at ? mix(0.5, 1, act.t / at) : Math.max(rest, 1 - span(act.t, at, time))) : rest
       m.visible = much > 0.01
       if (!m.visible) return
-      const { hilt, point, color } = holders[i]
+      const { hilt, point, up, color } = holders[i]
       const { c, p, q } = m.material.uniforms
       c.value.set(color)
       p.value = much
@@ -197,7 +199,7 @@ export class Signatures {
       const long = V.length() * 1.12
       V.normalize()
       W.crossVectors(V, F).normalize()
-      M.makeBasis(W, V, S.crossVectors(W, V)).scale(S.set(0.95, long, 1)).setPosition(W.addVectors(hilt, point).multiplyScalar(0.5).addScaledVector(F, -0.35))
+      M.makeBasis(W, V, S.crossVectors(W, V)).scale(S.set(0.95, long, 1)).setPosition(W.addVectors(hilt, point).multiplyScalar(0.5).addScaledVector(F, -0.35).addScaledVector(UP, up))
       m.matrix.copy(M)
       m.matrixWorldNeedsUpdate = true
     })

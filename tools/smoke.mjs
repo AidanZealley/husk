@@ -329,6 +329,8 @@ async function character() {
   ok('a new game goes straight to the Nexus with somebody new, and the dial stays', await get(() => husk.run().area.id === 'camp' && husk.save().profile.ore === 0 && husk.settings.difficulty === 9))
   await page.keyboard.press('Escape')
   await page.click('#options .home')
+  await page.hover('#multi')
+  ok('what the mouse is on is lit up whole', await get(() => getComputedStyle(document.querySelector('#multi')).backgroundColor === 'rgb(243, 131, 53)'))
   // Who comes to a friend is chosen from the same games, and the page comes back to where it was asked.
   await page.click('#multi')
   await page.click('#who')

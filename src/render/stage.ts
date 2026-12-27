@@ -8,7 +8,6 @@ import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
 import { type Aimed, type AttackId, type Blow, type BossKind, type Hero, isOver, type Run, stands, type RunEvent, type Shot } from '../sim/run'
-import { canPay, costOf } from '../sim/dust'
 import { inMire } from '../sim/space'
 import type { Tune } from '../sim/tune'
 import { type GunId, GUNS, type SignatureId, SIGNATURES } from '../sim/weapons'
@@ -71,8 +70,12 @@ export type Kit = { look: Look; arms: Arms }
 type Player = {
   group: THREE.Group
   view: HeroView
-  /** A ring under them, over everything else on the floor, so a glance always finds them. */
-  mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+  /** Where on the floor they were last drawn. */
+  at: THREE.Vector3
+  /** The colour of what they wear, or that of a friend. */
+  color: THREE.IUniform<THREE.Color>
+  /** A ring under a friend, so a glance finds them. */
+  mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null
   /** A ring that fills round them while they are down. Full is when they get up. */
   rescue: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   kit: Kit
@@ -80,8 +83,6 @@ type Player = {
   signature: SignatureId
   hilt: THREE.Vector3
   point: THREE.Vector3
-  /** How far the ring that says a spell is ready has opened. */
-  full: number
 }
 
 /** Where the camera looks when it is not following the hero, and how much it sees from top to bottom. */
@@ -192,19 +193,15 @@ export class Stage {
     this.casts = many(new THREE.IcosahedronGeometry(0.27, 1), neon(w.foe.glow, 2.8), 40 * heroes)
     this.orbs = many(new THREE.OctahedronGeometry(0.2), neon('#ff4a5a', 2.6), 20)
     const under = (radius: number, fragment: string) => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, s: { value: new THREE.Color() }, p: { value: 0 }, q: { value: 0 } }))
+      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), additive(fragment, { c: { value: new THREE.Color() }, q: { value: 0 } }))
       m.renderOrder = 1
       return m
     }
     this.players = Array.from({ length: heroes }, (_, i) => {
       const group = new THREE.Group()
-      // Outside it, once there is dust enough for a spell, three arcs of its colour that go round. They open from the middle as it fills up.
-      const mark = under(1.16, `uniform vec3 c,s; uniform float q; void main(){
-        float r=length(vP.xz), t=atan(vP.x,vP.z), a=abs(t); float tip=smoothstep(.5,.0,a)*.16;
-        if(r>.6&&r<.67+tip){ gl_FragColor=vec4(c*2.,.9); return; }
-        float R=mix(.5,1.06,q), arc=abs(fract(t*.4775+uTime*.45)-.5), w=.075*smoothstep(.43,.2,arc);
-        float hot=step(abs(r-R),w), f=q*max(hot,.3*max(0.,1.-abs(r-R)/.13)); if(f<.04) discard;
-        gl_FragColor=vec4(s*(hot>.5?1.9:1.),f); }`)
+      // Tells a friend from the crowd, and which way they face. The player needs none: the bars and cards say the rest.
+      const mark = i === me ? null : under(0.84, `uniform vec3 c; void main(){
+        float r=length(vP.xz), a=abs(atan(vP.x,vP.z)); if(r<.6||r>.67+smoothstep(.5,.0,a)*.16) discard; gl_FragColor=vec4(c*2.,.9); }`)
       // What has been done to save whoever lies there is a disc that grows from the middle until it touches the ring.
       const rescue = under(1.7, `uniform vec3 c; uniform float q; void main(){
         float r=length(vP.xz)/1.7;
@@ -212,13 +209,13 @@ export class Stage {
         float full=.86*sqrt(q); if(r>.86) discard;
         gl_FragColor=vec4(c*(r<full&&r>full-.07?2.6:1.1),r<full?(r>full-.07?1.:.45):.1); }`)
       // Nobody can save someone alone, so a stage for one leaves it out.
-      group.add(mark, ...(heroes > 1 ? [rescue] : []))
+      for (const m of [mark, heroes > 1 && rescue]) if (m) group.add(m)
       this.scene.add(group)
-      return { group, mark, rescue, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), full: 0 }
+      return { group, at: new THREE.Vector3(), color: { value: new THREE.Color() }, mark, rescue, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3() }
     })
     this.bench = new Bench(this.scene, this.players[me].view)
-    this.sight = new Sight(this.players[me].mark.material.uniforms.c)
-    this.reach = new Reach(this.players[me].mark.material.uniforms.c)
+    this.sight = new Sight(this.players[me].color)
+    this.reach = new Reach(this.players[me].color)
     this.signatures = new Signatures(heroes)
     this.scene.add(this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group)
     if (w.motes) this.scene.add((this.motes = motes(w.motes.color, w.motes.rise)))
@@ -228,9 +225,9 @@ export class Stage {
     }, ({ hero, x, z }) => this.tell({ type: 'raised', hero, x, z }), (by, rank, first) => this.given(by, rank, first))
     if (w.surface) {
       // Body poses are rigid. Rings and other effects follow the surface under each vertex.
-      for (const p of this.players) this.scene.add(p.mark, ...(heroes > 1 ? [p.rescue] : []))
+      for (const p of this.players) for (const m of [p.mark, heroes > 1 && p.rescue]) if (m) this.scene.add(m)
       this.treads = drape(w.surface, [
-        ...this.players.flatMap(p => [p.mark, p.rescue]), ...[...this.rings, ...this.slashes, ...this.scars].map(f => f.m),
+        ...this.players.flatMap(p => p.mark ? [p.mark, p.rescue] : [p.rescue]), ...[...this.rings, ...this.slashes, ...this.scars].map(f => f.m),
         this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group,
       ])
       if (this.treads) this.crowd.paint(w.surface, this.treads)
@@ -476,9 +473,9 @@ export class Stage {
         if (e.hero === this.me) this.dust.leave(e.hero, e.x, e.z, e.size)
       } else if (e.type === 'zap') {
         const [x, z] = [e.x - e.dx, e.z - e.dz]
-        const { view, mark } = this.players[e.hero]
+        const { view, at: stood } = this.players[e.hero]
         // The first leaves the hand, wherever that is in this picture.
-        const from = dist(mark.position, { x, z }) < 0.8 ? view.palm(new THREE.Vector3()) : new THREE.Vector3(x, 1.15, z)
+        const from = dist(stood, { x, z }) < 0.8 ? view.palm(new THREE.Vector3()) : new THREE.Vector3(x, 1.15, z)
         this.spells.arc(from, new THREE.Vector3(e.x, 1.1, e.z))
         this.next(this.slashes, e.x, 1.1, e.z, 0.5, HUES.lash, e.n * 1.3)
         this.light(e.x, e.z, HUES.lash, 13)
@@ -578,8 +575,8 @@ export class Stage {
 
   /** Something they picked up has flown into a hero: it is heard now, and they light up for a moment. The `first` piece of a pile speaks for all of it. */
   private given(e: Taken, rank: Rank, first: boolean) {
-    const { view, mark } = this.players[e.hero]
-    const { x, z } = mark.position
+    const { view, at } = this.players[e.hero]
+    const { x, z } = at
     this.loud = e.hero === this.me ? 1 : 0
     if (!first) return this.burst(x, 1.2, z, 3, FOUND, 2.4, 0, 0, 0.08)
     this.tell(e)
@@ -733,9 +730,9 @@ export class Stage {
 
   /** The player's hero has something that reached the last temper. `then` is called as the light comes, which is a moment after. */
   exalt(then: () => void) {
-    const { view, mark, kit } = this.players[this.me]
+    const { view, at, kit } = this.players[this.me]
     view.exalt(() => {
-      const { x, z } = mark.position
+      const { x, z } = at
       const aura = auraOf(kit.look.chest)
       for (const size of [6.5, 4.2, 2.4]) this.ring(x, z, size, aura)
       this.burst(x, 1, z, 60, aura, 7)
@@ -779,7 +776,7 @@ export class Stage {
       const h = run.heroes[i]
       // The inventory, the smith and the trader show the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
       p.group.visible = !!h
-      if (!h) { p.mark.visible = p.rescue.visible = false; return }
+      if (!h) { if (p.mark) p.mark.visible = false; p.rescue.visible = false; return }
       if (run.area.terrain) {
         p.group.position.y = h.action.kind === 'thrown' && isAloft(h.action) ? lift(h.action.t, HIGH) : fallTo(p.group.position.y, run.area.terrain.height(h), dt)
         p.group.updateWorldMatrix(true, false)
@@ -787,19 +784,18 @@ export class Stage {
       p.kit = opts.kits[i]
       const { look, arms } = p.kit
       const color = i === this.me ? glowOf(look.chest) : FRIEND
-      p.mark.position.set(h.x, 0.17, h.z)
-      p.mark.rotation.y = h.facing
-      p.mark.visible = stands(h) && !(i === this.me && sunk > 0)
-      p.mark.material.uniforms.c.value.set(color)
+      p.at.set(h.x, 0, h.z)
+      p.color.value.set(color)
+      if (p.mark) {
+        p.mark.position.set(h.x, 0.17, h.z)
+        p.mark.rotation.y = h.facing
+        p.mark.visible = stands(h)
+        p.mark.material.uniforms.c.value.set(color)
+      }
       p.rescue.position.set(h.x, 0.18, h.z)
       p.rescue.visible = h.action.kind === 'down' && !isOver(run)
       p.rescue.material.uniforms.c.value.set(color)
       if (h.action.kind === 'down') p.rescue.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
-      const { spell } = h.loadout
-      const full = !!spell && canPay(h, costOf(h, 'cast', opts.tune)) && stands(h)
-      p.full = full ? Math.min(1, p.full + dt * 5) : Math.max(0, p.full - dt * 9)
-      p.mark.material.uniforms.q.value = p.full
-      if (spell) p.mark.material.uniforms.s.value.set(HUES[spell.id])
       p.view.wear(look, arms, opts.build)
       const kneels = i === this.me && this.woken !== null && this.woken < KNEELS
       p.view.pose(kneels ? { ...h, action: { kind: 'down', t: 0.4, done: 0, need: 1 } } : h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run))
@@ -863,7 +859,7 @@ export class Stage {
     fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1 + (run.area.terrain?.height(s) ?? 0), s.z) })
     fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
-    this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })), opts.tune)
+    this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit, group }) => ({ hilt, point, up: group.position.y, color: glowsOf(kit.arms).weapon })), opts.tune)
     this.dust.draw(run, dt)
     this.spells.draw(run, dt, this.time)
     // The hero on show has left the floor behind.

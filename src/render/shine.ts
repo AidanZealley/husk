@@ -176,13 +176,16 @@ export class Shine {
     const on = ([joint, ...at]: Place) => place(frame, joint, P.set(...at)).applyMatrix4(joints[joint].matrixWorld)
     this.pool.visible = pool > 0 || show > 0
     this.pool.position.set(x, 0.14, z)
+    // Joints are asked for their place in the world, so what comes off them must not be lifted with the hero once more.
+    const up = this.pool.parent!.position.y
+    for (const { mesh } of [this.motes, this.haze, this.threads, this.stars]) mesh.position.y = -up
     const speed = Math.hypot(vx, vz)
     const spread = (by: number) => { P.x += (Math.random() - 0.5) * by; P.y += (Math.random() - 0.5) * by; P.z += (Math.random() - 0.5) * by }
     // In the show for the last temper they are drawn in from all round, and then thrown out in a ring.
     if (show) {
       this.motes.emit(show < 0 ? 70 : show > .8 ? 260 : 20, dt, () => {
         const a = Math.random() * Math.PI * 2, far = show < 0 ? 1.7 : .3
-        P.set(x + Math.sin(a) * far, .2 + Math.random() * 1.7, z + Math.cos(a) * far)
+        P.set(x + Math.sin(a) * far, up + .2 + Math.random() * 1.7, z + Math.cos(a) * far)
         V.set(Math.sin(a), Math.random() - .3, Math.cos(a)).multiplyScalar(show < 0 ? -5 : 5)
       })
     } else this.motes.emit(motes, dt, () => {
@@ -199,7 +202,7 @@ export class Shine {
     })
     this.threads.follow(threads, speed, dt, (at) => on(at).addScaledVector(F, 0.3))
     // Stars go where the hero goes, and stand in front of them.
-    this.stars.mesh.position.set(x, 0, z)
+    this.stars.mesh.position.set(x, -up, z)
     this.stars.emit(stars, dt, () => {
       on(pick(PLATES)).addScaledVector(F, -1.2)
       P.x -= x
