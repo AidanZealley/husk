@@ -33,21 +33,23 @@ The Terrace uses the existing split between a fixed simulation step and a pictur
 
 ## Stage 2 state model
 
-Keep the fixed step and the picture that follows it. A swing can connect on several ticks. The swing owns its first breach, just as it owns the enemies it has hit. On the first tick that can break something, the strongest contact wins. A charge or explosion resolves on impact. The step compares force with toughness and spends it along the same face. Only a direct hit takes a corner.
+Keep the fixed step and the picture that follows it. A swing can connect on several ticks. The swing owns its first breach, just as it owns the enemies it has hit. On the first tick that can break something, the strongest contact wins. A charge or explosion resolves on impact. The step compares force with what a thing costs and spends it along the same face. Only a direct hit takes a corner.
 
 - The area supplies the heights, edges and positions of small things. Only `levels.ts` writes their IDs in `run.broken` and clears them between rounds. Movement reads the gap by the centre of the body. A fall clears the whole radius before walls take over again. Online snapshots carry the same IDs and swing to the other page.
 - The kit reads the terrain. The picture derives loose ends from adjacent breaks. Rapier owns motion until the round rebuilds. Sound and dust follow impacts. Neither loading the engine during play nor missing an event can leave a barrier standing across a gap.
-- Workshop owns the local physics settings. The picture reads them when launching pieces. Toughness belongs to the shared simulation tuning. Neither page waits for the other to draw.
+- Workshop owns the local physics settings. The picture reads them when launching pieces. Brittleness belongs to the shared simulation tuning. Neither page waits for the other to draw.
 
 ## What stage 2 built
 
 The Ash Gallery has a twelve-length parapet above the hall, with a six metre staircase at each end. The kit raises its own paving, walls and fires. `groundBlocks` samples the same steps for the kit, the Terrace and Rapier. An arena has no exit, so the kit lays its worn path towards the fight.
 
-A length costs 8 times toughness. At 8 force the struck length goes, at 24 its two neighbours can go too, and each further 16 reaches one more on either side. A blow uses its push, a blast twice its push and a charge 2.4 times its speed. A corner has to be struck directly. A top stone keys into the next length so the break leaves an uneven lip.
+A length costs 8 force, multiplied by the Brittleness slider. At 8 the struck length goes, at 24 its two neighbours can go too, and each further 16 reaches one more on either side. A heavy blow strikes the barrier with the same shape that catches enemies, so nobody has to stand there. If it also throws somebody at the barrier, its one gap is where they go. What runs along the floor breaks every length across its way. A charge has 2.4 times its speed. An explosion has 22 at its middle and half of that at its rim, and takes every length that is weaker, from above or below. A brute's fists have 16. A corner has to be struck directly. A top stone keys into the next length so the break leaves an uneven lip.
 
-The drawing marks urns, candle stands and bone heaps with `u`, `c` and `b` above, capitals below. They cost 2 times toughness and yield nothing. The same attack shapes that catch enemies and heroes catch these, and a tumbling body can smash them. They come back in the round breather. A stand lends its flame to the kit only while upright.
+The picture throws up loose pieces near heavy blows and explosions (`stirs` in `stage.ts`). Nothing in the fight depends on it.
 
-`render/cut.ts` cuts the models once on entry. Two courses have staggered joints, a hollow clay profile splits along its facets, oak splits along the grain and the Crypt's loose bones come apart at the ends. The Gallery holds 84 blocks, 108 shards, 44 parts of stands and 90 pieces of bone, within the existing 400 instances. The Workshop's Rubble sliders affect the next launch locally. Impact's toughness travels with the fight.
+The drawing marks urns, candle stands and bone heaps with `u`, `c` and `b` above, capitals below. They cost 2 force and yield nothing. The same attack shapes that catch enemies and heroes catch these, and a tumbling body can smash them. They come back in the round breather. A stand lends its flame to the kit only while upright.
+
+`render/cut.ts` cuts the models once on entry. Two courses have staggered joints, a hollow clay profile splits along its facets, oak splits along the grain and the Crypt's loose bones come apart at the ends. The Gallery holds 84 blocks, 108 shards, 44 parts of stands and 90 pieces of bone, within the existing 400 instances. The Workshop's sliders for breaking affect the next launch locally. Brittleness is the only one of them that travels with the fight.
 
 Run `pnpm run profile gallery` to send four rams through the parapet and a shot through each object with forty enemies in play. The profile checks the piece count, floor and shader links. The delayed two-session tests cover both gaps and clutter.
 
@@ -82,7 +84,7 @@ After each, the orchestrator reviews it, runs every check, merges it and puts it
       - Corners hold unless something strikes them.
       - Nobody can get stuck in the narrowest gap, whatever their size.
       - Write it as one rule about force and toughness that stage 3 can use for pillars and statues, not as a rule about barriers.
-   2. **Sliders on the Workshop page**, beside those that are there and saved and sent with notes the same way. Force, weight, bounce, spin and scatter belong to the picture: they never reach `src/sim` and need not be the same for a partner. Toughness changes the fight, so it goes in `src/sim/tune.ts` with the other numbers of that kind. Aidan tunes them after stage 3.
+   2. **Sliders on the Workshop page**, beside those that are there and saved and sent with notes the same way. Force, weight, bounce, spin and scatter belong to the picture: they never reach `src/sim` and need not be the same for a partner. Toughness, which became Brittleness, changes the fight, so it goes in `src/sim/tune.ts` with the other numbers of that kind. Aidan tunes them after stage 3.
    3. **An arena on two levels dressed as the Crypt** by `src/render/kit`, which has to learn raised ground and stairs in a way that delves can use later. The plain Terrace stays until Aidan has played this one.
    4. **The cutting tool, and three small things that break**: first urns, then candle stands, then piles of bones. Clay shatters, wood splinters along its length, stone cracks into uneven chunks, and the barriers' own stones stop being equal blocks. Almost any blow breaks them, and so does whoever is thrown or charges into them. They block nobody, hurt nobody and hold no loot. Dust and a sound for each material. They are back at the start of each round, as barriers are.
 3. **Large things.** Statues, benches and a pillar that cracks, warns and falls, and hurts whoever is under it on both sides. A slider under Workshop for how much destruction there is.

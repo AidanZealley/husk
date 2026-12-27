@@ -11,7 +11,7 @@ import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
 import { signature, unleash } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, inMire, open, parted, sees, steer, stops, toward, unit } from './space.ts'
-import { breakClutter, heroOver, isLeaving, moveBarriers } from './levels.ts'
+import { breakBarrier, breakClutter, heroOver, isLeaving, moveBarriers, STRONG } from './levels.ts'
 import { AIR, HERO_UP } from './thrown.ts'
 import { moveStrikes } from './strikes.ts'
 import type { Tune } from './tune.ts'
@@ -66,7 +66,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   if (isOver(run)) return takeWon(run)
   steady(run)
   moveGroups(run, tune)
-  moveBarriers(run, tune.toughness)
+  moveBarriers(run, tune)
   moveFinds(run)
   followFight(run)
   if (descends(run, inputs)) {
@@ -319,7 +319,7 @@ function fire(run: Run, h: Hero, id: GunId, aim: Vec) {
   emit(run, { type: 'shot', hero, x, z, gun: id, facing: a })
 }
 
-function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, aim: Vec, tune: Tune) {
+function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[]; breach?: number }, aim: Vec, tune: Tune) {
   const hero = run.heroes.indexOf(h)
   const { weapon } = h.loadout
   const spec = WEAPONS[weapon].swings[s.n]
@@ -339,10 +339,10 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
     const { ground } = spec
     if (ground) emit(run, { type: 'slam', hero, x: h.x + Math.sin(h.facing) * ground.ahead, z: h.z + Math.cos(h.facing) * ground.ahead, size: ground.size })
   }
+  const meets = (at: Vec, size: number) => dist(h, at) <= tune.reach * spec.reach + size && (dist(h, at) <= 0.9 || Math.abs(wrap(Math.atan2(at.x - h.x, at.z - h.z) - h.facing)) <= spec.arc)
   if (s.t >= from && s.t <= to) {
     const missed = !s.hit.length
-    const meets = (at: Vec, size: number) => dist(h, at) <= tune.reach * spec.reach + size && (dist(h, at) <= 0.9 || Math.abs(wrap(Math.atan2(at.x - h.x, at.z - h.z) - h.facing)) <= spec.arc)
-    breakClutter(run, h, meets, tune.knockback * spec.push, tune.toughness)
+    breakClutter(run, h, meets, tune.knockback * spec.push, tune.brittleness)
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || !canHit(f)) continue
       const on = struckAt(f, meets)
@@ -356,6 +356,8 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
     // One short beat for the whole swing, as the blade first bites. However many it goes on to hit or kill, the hero is never held again.
     if (missed && s.hit.length) hold(h, tune.hitstop)
   }
+  // Only once it is through, because a swing makes one gap, and whoever it caught may have been thrown at the barrier already.
+  if (before <= to && s.t > to && s.breach === undefined && STRONG.includes(spec.blow)) breakBarrier(run, h, meets, tune.knockback * spec.push, tune.brittleness)
   if (s.t >= 1) {
     h.combo = { next: s.n + 1, t: COMBO_WINDOW }
     h.action = { kind: 'free' }
@@ -369,7 +371,7 @@ function moveShots(run: Run, tune: Tune) {
     s.x += s.vx * STEP
     s.z += s.vz * STEP
     s.life -= STEP
-    if (s.from === 'foe' || !GUNS[s.from].blast) breakClutter(run, s, (p, size) => dist(s, p) < size + 0.15, 7, tune.toughness)
+    if (s.from === 'foe' || !GUNS[s.from].blast) breakClutter(run, s, (p, size) => dist(s, p) < size + 0.15, 7, tune.brittleness)
     if (s.from !== 'foe' && GUNS[s.from].blast) {
       if (s.life <= 0) explode(run, s, GUNS[s.from], tune, s.by)
     } else if (stops(run.area, s)) {

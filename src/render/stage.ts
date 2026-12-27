@@ -102,6 +102,16 @@ const WAITS = 0.42
 /** Whoever asked for less movement gets the red without its beat. */
 const CALM = matchMedia('(prefers-reduced-motion: reduce)')
 
+/** How far around it something heavy throws up the rubble that lies there, and how fast. */
+function stirs(e: RunEvent): [size: number, speed: number] | null {
+  if (e.type === 'blast') return [e.size * 1.3, 8]
+  if (e.type === 'kill' && e.blow === 'burst' && specOf({ kind: e.foe }).blast) return [specOf({ kind: e.foe }).reach, 8]
+  if (e.type === 'slam') return [e.size + 2, 6]
+  if (e.type === 'part') return e.part === 'pull' || e.part === 'stop' ? null : [Math.max(3, e.size), 6]
+  if (e.type === 'strike' && !isBoss({ kind: e.foe }) && specOf({ kind: e.foe }).give < 0.3) return [specOf({ kind: e.foe }).reach, 4.5]
+  return null
+}
+
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
   private treads?: THREE.DataTexture
@@ -366,6 +376,8 @@ export class Stage {
       // A boss is so big that whatever happens to its middle is out of sight, so blows show where they meet it.
       const e = 'blow' in now && now.type !== 'kill' && isBoss({ kind: now.foe }) ? { ...now, x: now.x - now.dx * SKIN, z: now.z - now.dz * SKIN } : now
       const who = 'hero' in e ? e.hero : undefined
+      const stirred = stirs(e)
+      if (stirred) this.built.shift?.stir?.(e, ...stirred)
       this.loud = who === undefined ? (this.nearby(e) ? 1 : 0) : who === this.me ? 1 : 0
       const kit = this.players[who ?? this.me].kit
       const { weapon: edge, gun: bolt } = glowsOf(kit.arms)

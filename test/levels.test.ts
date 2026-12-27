@@ -4,12 +4,13 @@ import { type Plan, middle } from '../src/sim/area.ts'
 import { ARENAS } from '../src/sim/arenas.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { FOES } from '../src/sim/foes.ts'
-import { hurtFoe } from '../src/sim/harm.ts'
+import { burst, hurtFoe } from '../src/sim/harm.ts'
 import { edges, HIGH, moveBarriers } from '../src/sim/levels.ts'
 import type { Vec } from '../src/sim/math.ts'
 import { type CommonKind, type Foe, type Input, join, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
 import { lullBefore } from '../src/sim/rounds.ts'
 import { parted, sees, steer, walk } from '../src/sim/space.ts'
+import { SIGNATURES, type SignatureId } from '../src/sim/weapons.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { begin } from '../src/sim/dive.ts'
@@ -88,7 +89,7 @@ test('a strong blow throws them through the barrier, and a light one does not', 
     hurtFoe(run, ram, { x: 1, z: 0 }, 1, 14, 0, blow, tune)
     hurtFoe(run, husk, { x: 1, z: 0 }, 1, 14, 0, blow, tune)
     // As at the end of the step they were struck in.
-    moveBarriers(run)
+    moveBarriers(run, tune)
     assert.equal(run.broken.length > 0, through, blow)
     const all = play(run, 0.9)
     assert.equal(all.some((e) => e.type === 'fall'), through, blow)
@@ -179,7 +180,7 @@ test('a glancing skill sends a crowd through the rail even if it kills them all'
   for (const damage of [1, 100]) {
     const run = meet(on(3), ...[-1, 0, 1].map((offset, id) => foe('husk', { ...on(1.1), z: edge.at.z + offset }, { id })))
     for (const f of run.foes) hurtFoe(run, f, { x: 0, z: 1 }, damage, 12, 0.05, 'signature', tune)
-    moveBarriers(run)
+    moveBarriers(run, tune)
     const impact = run.events.find(e => e.type === 'smash')
     assert.ok(impact && impact.dx > 0 && impact.dz > 0 && impact.speed === 12)
     assert.equal(impact.x, edge.at.x)
@@ -193,7 +194,7 @@ test('a glancing skill sends a crowd through the rail even if it kills them all'
 test('a blow away from the drop leaves the rail standing', () => {
   const run = meet(on(3), foe('husk', on(0.7)))
   hurtFoe(run, run.foes[0], { x: -1, z: 0 }, 1, 12, 0, 'signature', tune)
-  moveBarriers(run)
+  moveBarriers(run, tune)
   assert.deepEqual(run.broken, [])
   assert.ok(run.foes[0].vx < 0)
 })
@@ -227,23 +228,23 @@ test('the sword cuts through three advancing husks and takes the barrier with th
   assert.ok(play(run, 2).some(e => e.type === 'mend'))
 })
 
-test('the strongest contact wins once, and a mortar opens three lengths', () => {
+test('the strongest contact wins once', () => {
   for (const blow of ['slam', 'blast'] as const) {
     const run = meet(on(3), foe('husk', { ...on(1), z: edge.at.z - 1.5 }), foe('husk', on(1), { id: 3 }))
     for (const [i, f] of run.foes.entries()) hurtFoe(run, f, { x: 1, z: 0 }, 1, 10 + 3 * i, 0, blow, tune)
-    moveBarriers(run)
+    moveBarriers(run, tune)
     assert.equal(run.events.filter(e => e.type === 'smash').length, 1)
     assert.equal(run.broken[0], edge.id)
-    assert.equal(run.broken.length, blow === 'slam' ? 1 : 3)
+    assert.equal(run.broken.length, 1)
   }
 })
 
-test('toughness can hold a rail against the same blow', () => {
-  for (const toughness of [1, 2]) {
+test('brittleness decides whether the same blow breaks a rail, and how much of it', () => {
+  for (const [brittleness, lengths] of [[0.5, 0], [1, 1], [2.5, 3]]) {
     const run = meet(on(3), foe('husk', on(1)))
     hurtFoe(run, run.foes[0], { x: 1, z: 0 }, 1, 12, 0, 'slam', tune)
-    moveBarriers(run, toughness)
-    assert.equal(run.broken.length, toughness === 1 ? 1 : 0)
+    moveBarriers(run, { ...tune, brittleness })
+    assert.equal(run.broken.length, lengths)
   }
 })
 
@@ -266,7 +267,7 @@ test('a cut shatters an urn once without a target or a reward, and a new round r
   assert.equal(events.filter(e => e.type === 'smash' && e.material === 'clay' && e.x === at.x && e.z === at.z).length, 1)
   assert.deepEqual([run.kills, run.finds.length], [0, 0])
   run.groups = [{ kind: 'lull', wave: 4, t: 1 }]
-  moveBarriers(run)
+  moveBarriers(run, tune)
   assert.deepEqual(run.broken, [])
 })
 
@@ -275,7 +276,7 @@ test('a charging ram takes a pot with it, and a thrown body can do the same', ()
     const run = newRun(ARENAS.gallery, 1, tune)
     const { id, at } = (run.area.shape as Plan).clutter!.find(c => c.material === 'clay')!
     run.foes = [foe('ram', { ...at, z: at.z - 0.45 }, { action })]
-    moveBarriers(run)
+    moveBarriers(run, tune)
     assert.deepEqual(run.broken, [id])
   }
 })
@@ -305,10 +306,10 @@ test('a brute wider than one length clears it before walls take over', () => {
   assert.ok(brute.x >= edge.at.x + FOES.brute.size)
 })
 
-test('a blast beside a corner leaves both faces of the corner intact', () => {
+test('a great blow beside a corner leaves both faces of the corner intact', () => {
   const run = meet(on(4), foe('husk', { ...on(1), z: edge.at.z + 1.5 }))
-  hurtFoe(run, run.foes[0], { x: 1, z: 0 }, 1, 13, 0, 'blast', tune)
-  moveBarriers(run)
+  hurtFoe(run, run.foes[0], { x: 1, z: 0 }, 1, 26, 0, 'slam', tune)
+  moveBarriers(run, tune)
   assert.deepEqual(run.broken, [edge.id + plan.cols * 4, edge.id])
 })
 
@@ -320,7 +321,46 @@ test('a swing that catches another enemy on a later tick still has only one brea
     run.events = []
     hit.push(f.id)
     hurtFoe(run, f, { x: 1, z: 0 }, 1, 18, 0, 'slam', tune, 1, 0)
-    moveBarriers(run)
+    moveBarriers(run, tune)
   }
   assert.deepEqual(run.broken, [edge.id])
+})
+
+/** Nobody near enough to be thrown at anything. */
+const alone = (x: number) => meet(on(x), foe('husk', { x: 9, z: 9 }))
+test('a heavy swing breaks the barrier it reaches with nobody there, once, and a light one does not', () => {
+  for (const [n, lengths] of [[0, 0], [2, 1]]) {
+    const run = alone(1.5)
+    run.heroes[0].action = { kind: 'swing', n, t: 0, hit: [] }
+    run.heroes[0].facing = Math.PI / 2
+    const said = play(run, 0.6, () => idle({ aim: { x: 1, z: 0 } }))
+    assert.equal(said.filter((e) => e.type === 'smash').length, lengths)
+    assert.equal(run.broken.length, lengths)
+  }
+})
+
+test('every heavy attack breaks a barrier that stands in its way, and one out of reach stays', () => {
+  for (const id of Object.keys(SIGNATURES) as SignatureId[]) for (const near of [true, false]) {
+    const run = near ? alone(1.2) : meet({ x: edge.at.x - 7.4, z: edge.at.z - 4 }, foe('husk', { x: 9, z: 9 }))
+    Object.assign(run.heroes[0], { facing: near ? Math.PI / 2 : -Math.PI / 2, dust: 1 })
+    run.heroes[0].action = { kind: 'signature', signature: id, level: 1, t: 0, to: { x: run.heroes[0].x, z: run.heroes[0].z } }
+    play(run, 1.4)
+    assert.equal(run.broken.length > 0, near, `${id} ${near ? 'beside it' : 'far off'}`)
+  }
+})
+
+test('an explosion takes the barrier within its reach, from above and from below, and no further', () => {
+  for (const [x, breaks] of [[1, true], [-1, true], [FOES.bloat.reach + 0.6, false]] as const) {
+    const run = meet(on(5), foe('bloat', on(x)))
+    burst(run, run.foes[0], tune)
+    assert.equal(run.broken.length > 0, breaks, String(x))
+    assert.ok(run.events.filter((e) => e.type === 'smash').length <= 1)
+  }
+})
+
+test('a brute brings its fists down on the barrier too', () => {
+  const run = meet(on(1.5), foe('brute', on(1.6)))
+  run.events = [{ type: 'strike', ...on(1.6), foe: 'brute', facing: 0 }]
+  moveBarriers(run, tune)
+  assert.equal(run.broken.length, 1)
 })

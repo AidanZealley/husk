@@ -3,7 +3,7 @@ import { additive, neon, toon } from './materials'
 import type { Look } from './pipeline'
 import { type Area, CELL, type Hall } from '../sim/area'
 import { ARENAS } from '../sim/arenas'
-import { dist } from '../sim/math'
+import { dist, type Vec } from '../sim/math'
 import type { Run, RunEvent } from '../sim/run'
 import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
@@ -38,6 +38,8 @@ export type Built = {
     enter(area: Area): void
     dispose?(): void
     smash?(e: Extract<RunEvent, { type: 'smash' }>): void
+    /** Something heavy came down there. */
+    stir?(at: Vec, size: number, speed: number): void
     /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */
     follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void
     fog?: Fog

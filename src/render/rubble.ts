@@ -37,6 +37,23 @@ export class Rubble {
     this.bodies.set(stone, body)
   }
 
+  /** Throws up whatever lies within `size` of a blow, and wakes it. */
+  stir(at: THREE.Vector3, size: number, speed: number) {
+    for (const body of this.bodies.values()) {
+      const p = body.translation()
+      const [x, y, z] = [p.x - at.x, p.y - at.y, p.z - at.z]
+      const far = Math.hypot(x, y, z)
+      if (far > size) continue
+      const push = speed * debris.force * (1 - (0.7 * far) / size) * body.mass()
+      const flat = Math.hypot(x, z) || 1
+      // No two alike, by how big they are and where they lie, or they would rise as one.
+      const own = 0.6 + 0.8 * Math.abs(Math.sin(p.x * 37 + p.z * 91))
+      body.applyImpulse({ x: (x / flat) * push * own * debris.scatter, y: push * (1.5 - own * 0.6), z: (z / flat) * push * own * debris.scatter }, true)
+      body.setAngvel({ x: (z / flat) * 9 * own * debris.spin, y: (own - 1) * 12 * debris.spin, z: (-x / flat) * 9 * own * debris.spin }, true)
+      body.setGravityScale(debris.weight, false)
+    }
+  }
+
   remove(stone: Piece) {
     const body = this.bodies.get(stone)
     if (body) this.world.removeRigidBody(body)

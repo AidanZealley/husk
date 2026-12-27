@@ -1,5 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Heavy blows and explosions break a barrier they reach, also with nobody beside it, and so do the fists of a brute. Rubble that lies nearby is thrown up again.',
+  'On the Workshop page every slider says what it does when you point at it, and each group has its own Reset. How easily things break is a slider now, with the other ones for breaking.',
   'A sword, a shot or a tumbling enemy can shatter urns, scatter bones and knock the lights out of candle stands in the Ash Gallery.',
   'Try the Ash Gallery in Endless. Hold either staircase, or throw a crowd off the gallery into the hall below.',
   'A swing opens one gap in a barrier, however many enemies it catches. A charging ram or a mortar blast can tear out three lengths. Corners hold until something hits them.',

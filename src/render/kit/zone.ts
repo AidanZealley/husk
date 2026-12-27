@@ -235,6 +235,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       shift: {
         dispose() { barriers?.dispose() },
         smash(e) { barriers?.smash(e) },
+        stir(at, size, speed) { barriers?.stir(at, size, speed) },
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape

@@ -131,19 +131,35 @@ export class UI {
     const { tune, difficulty } = this.settings
     const starts = { ...tuneAt(difficulty), ...debrisDefaults }
     this.dial()
-    $('#tuning').replaceChildren(...Object.entries({ ...TUNING, Rubble: DEBRIS }).map(([group, items]) =>
-      el('fieldset', {}, el('legend', { textContent: group }), ...Object.entries(items).map(([k, [, min, max]]) => {
+    $('#tuning').replaceChildren(...Object.entries({ ...TUNING, Breaking: { ...TUNING.Breaking, ...DEBRIS } }).map(([group, items]) => {
+      const rows = Object.entries(items).map(([k, [, min, max, does]]) => {
         const key = k as keyof typeof starts
         const values: Record<string, number> = k in DEBRIS ? this.settings.debris : tune
         const out = el('output')
-        const paint = () => { out.textContent = String(values[key]); out.className = values[key] === starts[key] ? '' : 'changed' }
         const step = max > 20 ? 1 : key.endsWith('Cost') ? 0.05 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
         const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
-        input.value = String(values[key])
-        input.oninput = () => { values[key] = Number(input.value); paint(); this.hooks.change() }
+        input.setAttribute('aria-description', does)
+        const moved = () => values[key] !== starts[key]
+        const paint = () => { input.value = String(values[key]); out.textContent = String(values[key]); out.className = moved() ? 'changed' : '' }
+        input.oninput = () => { values[key] = Number(input.value); paint(); offer(); this.hooks.change() }
         paint()
-        return el('label', {}, el('span', { textContent: sentence(key) }), input, out)
-      }))))
+        const row = el('label', {}, el('span', { textContent: sentence(key) }), input, out)
+        row.dataset.tip = does
+        return { row, moved, reset: () => { values[key] = starts[key]; paint() } }
+      })
+      const reset = el('button', { textContent: 'Reset' })
+      reset.setAttribute('aria-label', `Reset ${group}`)
+      const offer = () => { reset.hidden = !rows.some((r) => r.moved()) }
+      reset.onclick = () => {
+        rows.forEach((r) => r.reset())
+        // It is about to go, and whoever is not using a mouse has to be somewhere.
+        rows[0].row.querySelector('input')!.focus()
+        offer()
+        this.hooks.change()
+      }
+      offer()
+      return el('fieldset', {}, el('legend', {}, group, reset), ...rows.map(({ row }) => row))
+    }))
   }
 
   /** `wakes` is whether a hero who fell wakes at home, and `beside` whether there is a partner. */

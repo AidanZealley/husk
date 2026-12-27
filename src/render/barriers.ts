@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { CELL, type Area } from '../sim/area'
 import { edges, HIGH } from '../sim/levels'
-import { dist } from '../sim/math'
+import { dist, type Vec } from '../sim/math'
 import type { RunEvent } from '../sim/run'
 import type { Moment } from './crowd'
 import type { Fire } from './kit/kit'
@@ -86,6 +86,8 @@ export class Barriers {
   dispose() { this.physics?.dispose() }
 
   smash(e: Impact) { this.impacts.push(e) }
+  /** A heavy blow throws up what lies near it. */
+  stir(at: Vec, size: number, speed: number) { this.physics?.stir(P.set(at.x, this.area.terrain!.height(at), at.z), size, speed) }
 
   private scatter(l: Length) {
     const hit = this.impacts.filter(e => e.material === l.material).reduce<Impact | undefined>((best, e) => !best || dist(l.at, e) < dist(l.at, best) ? e : best, undefined)

@@ -321,6 +321,13 @@ async function character() {
   const hard = await get(() => ({ ...husk.settings.tune, says: document.querySelector('#difficulty output').textContent }))
   ok('one dial makes everything harder', hard.enemyDamage > damage * 1.5 && hard.attackers > 5 && hard.says === 'Brutal', `${hard.enemyDamage} ${hard.attackers} ${hard.says}`)
   ok('and none of the sliders it moved is marked', (await page.locator('#tuning .changed').count()) === 0)
+  const groups = await get(() => {
+    const [one, two] = [...document.querySelectorAll('#tuning fieldset')], move = (set) => { const i = set.querySelector('input'); i.value = i.max; i.dispatchEvent(new Event('input', { bubbles: true })) }
+    const marked = () => [one, two].map((set) => set.querySelectorAll('.changed').length)
+    move(one); move(two); const before = marked(); one.querySelector('legend button').click(); const after = marked(); two.querySelector('legend button').click()
+    return { before, after, end: marked(), silent: [...document.querySelectorAll('#tuning label')].filter((l) => !l.dataset.tip).length }
+  })
+  ok('a group of sliders resets by itself, and every slider says what it does', JSON.stringify(groups) === '{"before":[1,1],"after":[0,1],"end":[0,0],"silent":0}', JSON.stringify(groups))
   await get(() => { const s = husk.save(); s.profile = { ...s.profile, ore: 77 }; s.apply({ type: 'begin', dive: { ...husk.progress(), seed: 5 } }); s.apply({ type: 'end' }) })
   await page.click('#options .home')
   await page.click('#single')

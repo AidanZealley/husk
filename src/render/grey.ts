@@ -146,6 +146,7 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
         },
         dispose() { barriers?.dispose() },
         smash(e) { barriers?.smash(e) },
+        stir(at, size, speed) { barriers?.stir(at, size, speed) },
         follow(run, focus, dt, _height, tell) {
           fog.follow(run.heroes, dt)
           barriers?.draw(run.broken, dt, tell)
