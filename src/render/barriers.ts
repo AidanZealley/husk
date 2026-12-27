@@ -44,6 +44,16 @@ export class Barriers {
       })
       return { ...e, stones, now: { kind: 'stands' } }
     })
+    // Bind an end cap to the course across the joint. Losing either neighbour
+    // leaves a tooth or an overhang, with the whole lower course still legible.
+    for (const l of this.lengths) {
+      const { at, out } = l
+      const next = this.lengths.find(n => n.out === out && n.at.x === at.x + CELL * out.z && n.at.z === at.z + CELL * out.x)
+      if (!next) continue
+      const [from, to, sign] = chance(l.id) < 0.5 ? [l, next, 1] as const : [next, l, -1] as const
+      const cap = from.stones.findIndex(s => (s.home.x - from.at.x) * out.z * sign + (s.home.z - from.at.z) * out.x * sign > 0.55 && s.home.y > HIGH + 0.4)
+      to.stones.push(...from.stones.splice(cap, 1))
+    }
     if (this.lengths.length && typeof WebAssembly !== 'undefined') {
       import('./rubble').then(({ Rubble }) => {
         this.engine = Rubble
@@ -96,8 +106,8 @@ export class Barriers {
       this.stale = true
       const before = l.now.t
       l.now.t += dt
-      for (const at of [RISES, RISES + NEXT * (STONES.length - 1)]) if (before < at && l.now.t >= at) tell?.({ type: 'land', ...l.at, dx: 0, dz: 0 })
-      if (l.now.t > RISES + NEXT * STONES.length + GLOWS) l.now = { kind: 'stands' }
+      for (const at of [RISES, RISES + NEXT * (l.stones.length - 1)]) if (before < at && l.now.t >= at) tell?.({ type: 'land', ...l.at, dx: 0, dz: 0 })
+      if (l.now.t > RISES + NEXT * l.stones.length + GLOWS) l.now = { kind: 'stands' }
     }
     this.impacts.length = 0
     if (!this.physics?.step(dt) && !this.stale) return

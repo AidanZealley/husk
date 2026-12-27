@@ -46,7 +46,7 @@ export type Input = {
 
 export type HeroAction =
   | { kind: 'free' }
-  | { kind: 'swing'; n: number; t: number; hit: number[] }
+  | { kind: 'swing'; n: number; t: number; hit: number[]; breach?: number }
   /** The heavy attack of what is in hand, `t` seconds after the press. It is paid for already. */
   | { kind: 'signature'; signature: SignatureId; level: SkillLevel; /** Where a leap comes down. */ to?: Vec; t: number }
   /** One shot, from raising the gun to being ready for the next. `t` runs from 0 to 1, and it is not live when the gun is empty. */

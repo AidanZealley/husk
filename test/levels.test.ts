@@ -184,7 +184,7 @@ test('a glancing skill sends a crowd through the rail even if it kills them all'
     assert.ok(impact && impact.dx > 0 && impact.dz > 0 && impact.speed === 12)
     assert.equal(impact.x, edge.at.x)
     assert.equal(impact.z, edge.at.z - 1)
-    assert.ok(run.broken.includes(edge.id))
+    assert.deepEqual(run.broken, [edge.id - 4 * plan.cols])
     if (damage === 1) assert.ok(play(run, 0.8).some(e => e.type === 'fall'))
     else assert.equal(run.foes.length, 0)
   }
@@ -223,6 +223,17 @@ test('the sword cuts through three advancing husks and takes the barrier with th
   const fight = play(run, 1, () => idle({ aim: { x: 0, z: -6.7 }, heavy: tick++ === 20 }))
   assert.equal(run.kills, 3)
   assert.ok(fight.some(e => e.type === 'smash'))
-  assert.ok(run.broken.includes(edge.id))
+  assert.equal(run.broken.length, 1)
   assert.ok(play(run, 2).some(e => e.type === 'mend'))
+})
+
+test('the strongest contact wins once, and a mortar opens three lengths', () => {
+  for (const blow of ['slam', 'blast'] as const) {
+    const run = meet(on(3), foe('husk', { ...on(1), z: edge.at.z - 1.5 }), foe('husk', on(1), { id: 3 }))
+    for (const [i, f] of run.foes.entries()) hurtFoe(run, f, { x: 1, z: 0 }, 1, 10 + 3 * i, 0, blow, tune)
+    moveBarriers(run)
+    assert.equal(run.events.filter(e => e.type === 'smash').length, 1)
+    assert.equal(run.broken[0], edge.id)
+    assert.equal(run.broken.length, blow === 'slam' ? 1 : 3)
+  }
 })

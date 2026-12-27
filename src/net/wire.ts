@@ -106,7 +106,7 @@ const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000),
 const thrown = shape({ t: time, way: far, free: time })
 const heroAction = kinds<HeroAction>({
   free: shape({}),
-  swing: shape({ n: int(0, 20), t: time, hit: list(whole, 500) }),
+  swing: shape({ breach: may(whole), n: int(0, 20), t: time, hit: list(whole, 500) }),
   signature: shape({ signature: key(SIGNATURES), level, t: time, to: may(vec) }),
   shoot: shape({ gun: key(GUNS), t: time, live: flag }),
   cast: shape({ ...spell, at: vec, t: time }),

@@ -296,7 +296,7 @@ export function moveFoes(run: Run, tune: Tune) {
     }
     f.x += f.vx * STEP
     f.z += f.vz * STEP
-    foeOver(run, f, charges(spec))
+    foeOver(run, f, charges(spec), 1)
     // What lies in a wall is not pushed out of it, and only turns as far as it is let.
     if (spec.bound) {
       const home = denOf(area)?.facing ?? 0

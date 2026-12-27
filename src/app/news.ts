@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'A swing opens one gap in a barrier, however many enemies it catches. A charging ram or a mortar blast can tear out three lengths. Corners hold until something hits them.',
   'On the Terrace, a heavy blow beside a barrier can send enemies through it even when you swing along the edge. The stones bounce down the steps and fly back into place between rounds.',
   'F and B talk to the teacher at the end of a floor, as they do at camp. Until now only a click on the sign worked there.',
   'Health on the map is red, like the health lying on the floor. The rings of stones set in the floor are gone.',
