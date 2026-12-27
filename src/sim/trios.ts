@@ -7,14 +7,16 @@ import type { Bond, Foe, Run } from './run.ts'
  * who is alive and where they stand: who is linked to whom, who shares a wound, and what burns.
  */
 export const TRIO = 3
-/** How far a link stretches before it breaks. Whoever is further off than that is on their own until they come back. */
-export const STRETCH = 7
+/** How far a link stretches before it breaks. Whoever is further off than that is on their own until they come back. A burning one reaches right across a hero they stand round. */
+export const STRETCH: Record<Bond, number> = { shared: 7, burning: 9 }
 /** How far to either side of a burning link it burns, and the harm it does. */
-export const [WIDE, BURNS] = [0.32, 13]
+export const [WIDE, BURNS] = [0.32, 10]
+/** How far from a hero those with burning links stand until they attack. They go round to all sides, so whoever is in the middle has this much room, and has to dash to get out. */
+export const PEN = 4.2
 /** What multiplies the health of each of three, against a lone elite of their kind. Small ones would be gone before anyone saw that they share. */
-export const TOUGHER: Record<Bond, number> = { shared: 4, burning: 1.1 }
+export const TOUGHER: Record<Bond, number> = { shared: 4, burning: 0.9 }
 
-const linked = (a: Foe, b: Foe) => a.tie?.id === b.tie?.id && canHit(a) && canHit(b) && a.hp > 0 && b.hp > 0 && dist(a, b) < STRETCH
+const linked = (a: Foe, b: Foe) => !!a.tie && a.tie.id === b.tie?.id && canHit(a) && canHit(b) && a.hp > 0 && b.hp > 0 && dist(a, b) < STRETCH[a.tie.bond]
 /** Everyone linked right now, in pairs. Those who have yet to notice anyone are too, so that a trio is seen for what it is before the fight. */
 export const linksOf = ({ foes }: Pick<Run, 'foes'>) => foes.flatMap((a, i) => (a.tie ? foes.slice(i + 1).filter((b) => linked(a, b)).map((b): [Foe, Foe] => [a, b]) : []))
 /** Whoever takes a part of what one is dealt, and themselves. Nobody a choir protects does, because nothing gets through to them. */

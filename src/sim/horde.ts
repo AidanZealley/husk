@@ -3,7 +3,7 @@ import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
 import { BOSSES, canHit, charges, ELITES, faces, FACES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { TOUGHER, TRIO } from './trios.ts'
+import { linksOf, PEN, TOUGHER, TRIO } from './trios.ts'
 import { type AttackId, type Bond, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
 import { sow } from './patches.ts'
@@ -80,11 +80,11 @@ function shelter(run: Run, c: Foe, from: Vec): Vec | null {
  * Which way round its hero one of a pack goes, from -1 to 1: away from the others on the ring, and otherwise toward the hero's back. So a pack
  * spreads out until somebody is behind them, whichever way they turn. It is worked out afresh every step, and nobody remembers a place.
  */
-function prowl(run: Run, f: Foe, h: Hero) {
+function prowl(run: Run, f: Foe, h: Hero, isOne: (o: Foe) => unknown = (o) => specOf(o).stalks) {
   const at = Math.atan2(f.x - h.x, f.z - h.z)
   const back = wrap(at - h.facing)
   let way = Math.sign(back || f.phase) * (1 - Math.abs(back) / Math.PI) * 0.4
-  for (const o of run.foes) if (o !== f && o.quarry === f.quarry && specOf(o).stalks && !asleep(run, o)) {
+  for (const o of run.foes) if (o !== f && o.quarry === f.quarry && isOne(o) && !asleep(run, o)) {
     const off = wrap(at - Math.atan2(o.x - h.x, o.z - h.z))
     way += Math.sign(off || f.id - o.id) * Math.max(0, 1 - Math.abs(off) / 2.2)
   }
@@ -176,14 +176,15 @@ export function moveFoes(run: Run, tune: Tune) {
         // Whatever is about to burst can hardly walk.
         const speed = spec.speed * tune.enemySpeed * (mired ? tune.mire : 1) * (sung.has(f.id) ? 1.3 : 1) * (1 - 0.7 * (f.heat?.at ?? 0))
         // With no one left to sing to, a choir has to do its own fighting.
-        const hold = spec.tether && !f.holds?.length ? 1.6 : spec.hold
+        const pens = f.tie?.bond === 'burning' && linksOf(run).some((pair) => pair.includes(f))
+        const hold = spec.tether && !f.holds?.length ? 1.6 : pens && f.wait > 0 ? PEN : spec.hold
         const behind = shelter(run, f, h)
         const to = steer(f, behind ?? h, area, spec.size)
         const seen = sees(area, f, h)
         const ahead = !alive ? 0 : behind ? Math.min(1, dist(f, behind)) : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
         // Its patience only runs once it is circling, and hardly at all while it is being looked at.
         if (spec.stalks) f.wait += STEP * (d > spec.range ? 1 : faces(h, f) ? 1 - spec.stalks : 0)
-        const side = isBoss(f) ? 0 : spec.stalks ? (d < hold + 3 ? prowl(run, f, h) : 0) : Math.sin(run.time * 0.8 + f.phase) * 0.35
+        const side = isBoss(f) ? 0 : spec.stalks ? (d < hold + 3 ? prowl(run, f, h) : 0) : pens ? (d < PEN + 3 ? prowl(run, f, h, (o) => o.tie?.id === f.tie!.id) : 0) : Math.sin(run.time * 0.8 + f.phase) * 0.35
         want = { x: (to.x * ahead + to.z * side) * speed, z: (to.z * ahead - to.x * side) * speed }
         f.facing = turn(f.facing, face, STEP * spec.turn)
         if (isBoss(f)) {

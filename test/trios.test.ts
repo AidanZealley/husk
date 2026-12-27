@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { ARENAS } from '../src/sim/arenas.ts'
 import { healthOf } from '../src/sim/foes.ts'
 import { burnLinks, hurtFoe } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
@@ -14,8 +15,8 @@ import { defaultTune } from '../src/sim/tune.ts'
 const tune = { ...defaultTune(), healthDrops: 0 }
 const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
 /** Three at the corners of a triangle, with a hero well away from them. */
-function trio(bond: Bond, kind: CommonKind = 'husk', health = 30): Run {
-  const run = newRun(ROOMS[0], 4, tune)
+function trio(bond: Bond, kind: CommonKind = 'husk', health = 30, area = ROOMS[0]): Run {
+  const run = newRun(area, 4, tune)
   const [h] = run.heroes
   run.foes = [[0, 0], [2, 0], [0, 2]].map(([x, z], i): Foe => ({ id: 100 + i, group: 0, kind, elite: true, tie: { id: 100, bond }, x: h.x + 3 + x, z: h.z + 3 + z, vx: 0, vz: 0, facing: 0, hp: health, full: health, flash: 0, held: 0, quarry: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 } }))
   run.groups = run.groups.map(() => ({ kind: 'awake', wave: 1 }))
@@ -36,7 +37,7 @@ test('three that share take a third each of what one is dealt, and no more in al
 
 test('one drawn away from the others takes everything itself', () => {
   const run = trio('shared')
-  run.foes[0].x -= STRETCH + 1
+  run.foes[0].x -= STRETCH.shared + 1
   strike(run, run.foes[0], 9)
   assert.deepEqual(left(run), [21, 30, 30])
   strike(run, run.foes[1], 9)
@@ -89,7 +90,25 @@ test('a wave brings a trio that is linked from the start, crowned and tougher to
   const run = newRun(area, 7, tune)
   for (let i = 0; i < 600 && !linksOf(run).length; i++) { Object.assign(run.heroes[0], { x: area.groups[0].at.x, z: area.groups[0].at.z, hp: 100 }); step(run, [IDLE], tune) }
   assert.equal(run.foes.length, TRIO)
-  assert.ok(run.foes.every((f) => f.elite && f.tie?.id === run.foes[0].tie?.id && dist(f, run.foes[0]) < STRETCH))
+  assert.ok(run.foes.every((f) => f.elite && f.tie?.id === run.foes[0].tie?.id && dist(f, run.foes[0]) < STRETCH.shared))
   assert.equal(linksOf(run).length, 3)
   assert.ok(run.foes[0].full > healthOf({ kind: 'acolyte', elite: true }, tune) * run.harder.health)
+})
+
+test('three with burning links go round to all sides of a hero, and three that share do not', () => {
+  /** The widest gap between them as the hero sees it, on average over the fight after its first seconds. */
+  const widest = (bond: Bond) => {
+    const run = trio(bond, 'brute', 1e6, ARENAS.crypt)
+    const [h] = run.heroes
+    let [sum, n] = [0, 0]
+    for (let i = 0; i < 3000; i++) {
+      Object.assign(h, { hp: 100, safe: 1 })
+      step(run, [IDLE], tune)
+      const at = run.foes.map((f) => Math.atan2(f.x - h.x, f.z - h.z)).sort((a, b) => a - b)
+      if (i > 600) [sum, n] = [sum + Math.max(...at.map((a, i) => (i ? a - at[i - 1] : a - at[2] + Math.PI * 2))), n + 1]
+    }
+    return sum / n
+  }
+  const [burning, shared] = [widest('burning'), widest('shared')]
+  assert.ok(burning < Math.PI * 1.1 && shared > burning + 0.4, `the widest way out is ${burning} wide against ${shared}`)
 })
