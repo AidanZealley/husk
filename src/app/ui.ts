@@ -54,6 +54,7 @@ export class UI {
     const arenas = (Object.keys(ARENAS) as ArenaId[]).map((id) => [id, ARENA_NAMES[id]] as const)
     this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
+    this.choice('#maps', [[true, 'On'], [false, 'Off']], () => settings.minimap, (v) => { settings.minimap = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })

@@ -37,6 +37,7 @@ import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { type Handled, handled } from './handled'
 import { openSave, Save } from './save'
+import { localMap, Minimap } from './minimap'
 import { Marks } from './marks'
 import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
@@ -68,6 +69,7 @@ const shared = () => (friend?.net.run ? friend.net : null)
 const seat = (): Seat => shared()?.seat ?? 0
 const me = () => run.heroes[seat()]
 const marks = new Marks(pipe)
+const minimap = new Minimap()
 /** What the partner wears. Pale steel, against the browns and reds of what is found. */
 const PARTNER = outfit('warden')
 
@@ -216,6 +218,7 @@ function delve(next: Dive, from?: Run) {
 const distracted = () => !!friend && (mode === 'paused' || mode === 'inventory')
 /** Goes to where the friend is: into their dive, or on with them into its next area. */
 function follow({ dive: { id, region, seed, grade } }: World) {
+  const here = dive?.where.kind === 'delve' ? stage.fog?.snapshot() : undefined
   const [from, was] = [mode, distracted() ? mode : 'playing']
   under = 'playing'
   void travel({ id, region, seed, grade }, 2, () => {
@@ -233,10 +236,12 @@ function follow({ dive: { id, region, seed, grade } }: World) {
       start('title', 0.95)
       return ui.busy('Your friend is in a place this game does not know. Both of you, load the page again.')
     }
-    const mine = diveOf(profile())?.at.seed === world.dive.seed
+    const previous = diveOf(profile())?.at
+    const mine = previous?.seed === world.dive.seed
+    const { dive: next, rejoining } = localMap(world.dive, previous, here)
     if (!mine) falls = []
-    record({ type: mine ? 'enter' : 'begin', dive: world.dive })
-    play(friend.net.run!, world.dive)
+    record({ type: mine ? 'enter' : 'begin', dive: next })
+    play(friend.net.run!, next, rejoining)
     setMode(was)
     panel.hide()
   })
@@ -294,7 +299,7 @@ function carryOn() {
   })
 }
 /** The only place a new run is taken up, so the stage always has the shape of the area the run is in. */
-function play(next: Run, of: Dive | null) {
+function play(next: Run, of: Dive | null, explored = of?.where.kept?.explored) {
   run = next
   dive = of
   trial = null
@@ -302,11 +307,18 @@ function play(next: Run, of: Dive | null) {
   openWorld(run.area.world, run.heroes.length)
   sound.enter(acousticsOf(run.area))
   stage.enter(run.area, me())
+  stage.fog?.restore(explored)
+  showMap()
   if (!isEndless(run.area)) ui.banner(run.area.name)
+}
+function showMap() {
+  const on = dive && settings.minimap
+  if (!on) stage.fog?.chart(undefined)
+  minimap.enter(run, on ? stage.fog : undefined)
 }
 /** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. A dive with a partner is not kept. */
 function keep() {
-  if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
+  if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat(), stage.fog?.snapshot()) })
 }
 /** A sound of a screen that shows the hero, which are silent otherwise. */
 function chime(what: Handled | { type: 'drop'; prize: true }) {
@@ -358,7 +370,7 @@ function leave() {
     play(newRun(campWith(profile().open), freshSeed(), settings.tune, loadout()), null)
     return ui.banner('Your friend starts the next dive')
   }
-  const next = dive && onward(dive, run, seat())
+  const next = dive && onward(dive, run, seat(), left === 'down' ? stage.fog?.snapshot() : undefined)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
     if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', region: dive.region, grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
@@ -439,6 +451,7 @@ const ui: UI = new UI(settings, {
   leave: () => back(),
   change() {
     saveSettings(settings)
+    if (dive && minimap.visible !== settings.minimap) showMap()
     // Another grade has another dungeon.
     foresee()
     exalted.way = settings.exalted
@@ -545,7 +558,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return toggle()
   if ((e.target as HTMLElement).closest?.('textarea, input')) return
   // Tab moves between buttons everywhere else, so it only opens the inventory from play.
-  if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
+  if (e.code === 'KeyM' && !e.repeat && mode === 'playing') minimap.toggle()
+  else if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
   else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleInventory()
   else if (worked() && (e.code in ARROWS || e.code in LETTERS)) worked()!.go(ARROWS[e.code] ?? LETTERS[e.code])
   else if (worked() && e.code in DOES && !e.repeat) worked()!.press(DOES[e.code])
@@ -566,6 +580,7 @@ function usePad(now: number) {
   const screen = worked()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
   else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
+  else if (mode === 'playing' && pressed.includes('r3')) minimap.toggle()
   else if (pressed.includes('select')) toggleInventory()
   else if (screen) {
     if (way) screen.go(way)
@@ -634,6 +649,7 @@ function draw(dt: number) {
   } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole) }) }
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, ...(mode === 'playing' && !bot && { sight: controls.sight(me()), spell: controls.spell(me()) }) })
   const named = mode === 'playing' || mode === 'paused'
+  if (mode === 'playing') minimap.draw(run, me(), stage.shows)
   signs.draw(run, me(), stage, named, dive?.region)
   marks.draw(run, stage, tune, named)
 }

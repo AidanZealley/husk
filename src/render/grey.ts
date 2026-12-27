@@ -155,7 +155,7 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, ...world }: Paint)
             m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.visible
           }
         },
-        shows: fog.shows,
+        fog,
       },
     }
   },

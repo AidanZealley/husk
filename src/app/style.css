@@ -369,3 +369,49 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
   .counter .side { padding: 8px 12px; font-size: 20px; line-height: 1.1 } .why { font-size: 25px } #trade .side { grid-area: 3 / 1; padding-bottom: calc(10px + env(safe-area-inset-bottom)) } .offer { --size: 48px; padding: 8px 10px }
   .counter footer { padding-left: 12px } .counter footer button { flex: 1 0 auto; font-size: 23px; padding: 4px 10px }
 }
+
+/* Below the inventory, or under the place name on a short screen so both thumbs stay free. */
+body:not([data-mode=playing]) #minimap { display: none }
+#minimap {
+  --edge: #917ea9; --paper: #110d1fc9;
+  position: fixed; top: 76px; right: 24px; width: clamp(104px, 19vmin, 176px); padding: 0;
+  background: var(--paper); box-shadow: 0 0 0 2px #08060f, inset 0 0 0 2px color-mix(in srgb, var(--edge) 45%, transparent);
+  touch-action: manipulation; user-select: none; transform: none;
+}
+#minimap.wild { --edge: #96aa9c; --paper: #04100fd4 }
+#minimap::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(var(--edge) 0 0) top left, linear-gradient(var(--edge) 0 0) top right, linear-gradient(var(--edge) 0 0) bottom left, linear-gradient(var(--edge) 0 0) bottom right;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+#minimap canvas { display: block; position: static; height: auto; cursor: inherit; pointer-events: none }
+#minimap kbd { position: absolute; right: 6px; bottom: 5px; padding: 0 5px; color: var(--ink); background: var(--night); font-size: 19px; line-height: 1 }
+#minimap strong, #minimap > span { display: none }
+#minimap[aria-expanded=true] {
+  --size: min(92vw, 70vh, 640px);
+  inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 1;
+  width: var(--size); background: color-mix(in srgb, var(--paper), #08060f 45%); padding: 10px;
+}
+#minimap[aria-expanded=true] strong { display: block; font-weight: 400; font-size: 32px; line-height: 1 }
+#minimap[aria-expanded=true] > span { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 9px; line-height: 1 }
+#minimap span span { display: inline-flex; align-items: center; gap: 3px }
+#minimap span canvas { width: 22px }
+#minimap[aria-expanded=true] kbd { bottom: auto; top: 10px; right: 10px }
+@media (hover: none) { #minimap kbd.keys { display: none } }
+@media (max-width: 600px) {
+  #minimap { right: 12px; width: 25vw }
+  .diving:not(.camping) #left { left: 12px }
+  .diving:not(.camping) #wave { left: 12px; max-width: calc(100vw - 164px); font-size: 24px; line-height: 1 }
+  .diving:not(.camping) #hud .open-inventory { right: 12px; font-size: 18px; padding-inline: 8px }
+  #minimap[aria-expanded=true] { --size: min(92vw, 65vh); top: 43% }
+  #minimap[aria-expanded=true] > span { font-size: 19px }
+}
+@media (hover: none) and (max-width: 460px) {
+  .diving #hp { max-width: calc(100vw - 164px) }
+}
+@media (max-height: 520px) {
+  #minimap { left: 24px; right: auto; top: 90px; width: min(24vh, 110px) }
+  #minimap[aria-expanded=true] { --size: min(112vh, 59vw); top: 50%; padding: 6px; display: grid; grid-template-columns: minmax(0, 1fr) 100px; align-items: center }
+  #minimap[aria-expanded=true] strong, #minimap[aria-expanded=true] kbd { display: none }
+  #minimap[aria-expanded=true] > span { display: grid; justify-items: start; font-size: 18px }
+}
