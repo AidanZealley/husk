@@ -96,14 +96,17 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
 [data-mode=inventory] #keeping, [data-mode=crafting] #keeping, [data-mode=teaching] #keeping { display: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }
-/* Health, dust and shots between the two cards. `--k` is one of its pixels, and the places of the cards are `CARDS` in vitals.ts. */
-#vitals { position: fixed; bottom: 0; left: calc(50% - 104 * var(--k)); width: calc(208 * var(--k)); height: calc(96 * var(--k)); display: none; pointer-events: none }
-.aside #vitals { left: 10px }
+/* Health, dust and shots, and a hand of two cards. `--k` is one of its pixels, and `HAND` in vitals.ts has where the cards are. */
+#vitals { position: fixed; bottom: 0; left: calc(24px - 6 * var(--k)); width: calc(194 * var(--k)); height: calc(84 * var(--k)); display: none; pointer-events: none }
 :is([data-mode=playing], [data-mode=paused]) #vitals, [data-mode=dead]:not(.waking) #vitals { display: block }
 #vitals canvas { position: absolute; cursor: inherit }
-#vitals > span { position: absolute; left: 0; right: 0; top: calc(26 * var(--k)); text-align: center; font-size: calc(17 * var(--k)); line-height: 1; text-shadow: 0 0 6px #0b0814, 0 4px 0 #0b0814 }
-.slot { --card: calc(40 * var(--k)); --lean: -5deg; position: absolute; left: calc(6 * var(--k)); top: calc(32 * var(--k)); width: var(--card); height: calc(var(--card) * 1.5); padding: 0; background: none; box-shadow: none; line-height: 1; transform-origin: 50% 80%; transform: translate(calc(var(--aside, 0) * var(--k)), calc(var(--down, 0) * var(--k))) rotate(var(--lean)) scale(var(--grown, 1)); filter: brightness(var(--lit, 1)); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
-#cast { --lean: 5deg; left: calc(162 * var(--k)) }
+#vitals > span { position: absolute; left: calc(6 * var(--k)); bottom: calc(31 * var(--k)); font-size: calc(12 * var(--k)); line-height: 1; text-shadow: 0 0 6px #0b0814, 0 4px 0 #0b0814 }
+.slot { --card: calc(34 * var(--k)); position: absolute; left: calc(var(--x) * var(--k)); top: calc(28 * var(--k)); width: var(--card); height: calc(var(--card) * 1.5); padding: 0; background: none; box-shadow: none; line-height: 1; transform-origin: 50% 80%; transform: translate(calc(var(--aside, 0) * var(--k)), calc(var(--down, 0) * var(--k))) rotate(var(--lean)) scale(var(--grown, 1)); filter: brightness(var(--lit, 1)); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+/* The heavy attack is the front card of the hand. */
+/* Its label would be half behind the card in front, and there is nothing to press yet. */
+#heavy.ready + #cast:not(.ready) .key { display: none }
+#heavy { z-index: 1 } #cast .key { left: auto; right: 0; transform: translateY(-50%) }
+#vitals .over { z-index: 2 }
 .slot::before { content: ''; position: absolute; inset: calc(-1.6 * var(--k)); clip-path: var(--out); background: #0b0814 }
 .slot > .face > i { position: absolute; inset: 0; clip-path: var(--out) }
 /* As much of it is bright as there is dust for. */
@@ -121,11 +124,11 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 .slot .key { position: absolute; left: 50%; top: calc(-3 * var(--k)); transform: translate(-50%, -50%); min-width: calc(11 * var(--k)); padding: 0 calc(3 * var(--k)) var(--k); font-size: calc(10 * var(--k)); line-height: 1; white-space: nowrap; background: #1b1630; box-shadow: 0 0 0 var(--k) #0b0814 }
 .slot .key kbd { margin: 0 } .slot.ready .key { background: var(--hue) } .slot.ready .key kbd { color: #0b0814 }
 /* What else is low down makes room for it. */
-body { --clear: calc(96 * var(--k) + 14px) } body:not(.aside) :is(#ahead, #won) { bottom: var(--clear) } .aside #hud { bottom: var(--clear) } [data-mode=playing] #keeping { bottom: auto; top: 4px; font-size: 18px }
+#hud { bottom: calc(46 * var(--k)) } [data-mode=playing] #keeping { bottom: auto; top: 4px; font-size: 18px }
 /* Under a thumb the cards are buttons, large, still, and one above the other. */
 @media (hover: none) {
-  #vitals, .aside #vitals { left: calc(env(safe-area-inset-left) - 40 * var(--k)) }
-  .slot, #cast { --card: 72px; --lean: 0deg; position: fixed; left: auto; top: auto; right: calc(20px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); transform: scale(var(--grown, 1)); pointer-events: auto }
+  #vitals { left: calc(12px + env(safe-area-inset-left) - 6 * var(--k)) }
+  .slot, #cast { --card: 72px; position: fixed; left: auto; top: auto; right: calc(20px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); transform: scale(var(--grown, 1)); pointer-events: auto }
   #cast { bottom: calc(146px + env(safe-area-inset-bottom)) }
   .slot .key { display: none }
   #vitals .over { display: none }

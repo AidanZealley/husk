@@ -10,27 +10,29 @@ import { $, el } from './page'
 import { clamp, Motes, shade, Sheet } from './pixels'
 
 /**
- * Health, dust and shots, between the cards of the heavy attack and the spell. A card waits half under the edge of the screen and fills as dust comes, and rises
- * with a burst of light once there is enough of it. If nobody uses it, it hops now and then for as long as there is a fight. `watch` is the only writer of what is eased here, and
+ * Health, dust and shots, and beside them the cards of the heavy attack and the spell, held as a small hand. A card waits half under the edge of the screen and
+ * fills as dust comes, and rises with a burst of light once there is enough of it. The hand spreads to let the spell out. If nobody uses a card, it hops now and then for as long as there is a fight. `watch` is the only writer of what is eased here, and
  * everything it eases follows the run, which knows nothing of it.
  */
 
-/** Of its own pixels, which are `scale` of the page's. The stylesheet has the cards' places. */
-const [WIDE, HIGH] = [208, 96]
-const LEFT = 54
-const CARDS = { heavy: { x: 6, y: 32 }, cast: { x: 162, y: 32 } } as const
-const CARD = 40
+/** Of its own pixels, which are `--k` of the page's each. */
+const [WIDE, HIGH] = [194, 84]
+/** Health is as high as the other two together. */
+const BARS = { x: 6, wide: 84, health: { y: 56, high: 8 }, dust: { y: 66, high: 4 }, shots: { y: 72, high: 4 } } as const
+/** Where each card is and how many degrees it leans, in a closed hand and a spread one. */
+const HAND = { heavy: { x: [101, 101], lean: [-5, -7] }, cast: { x: [118, 144], lean: [6, 7] } } as const
+const [TOP, CARD] = [28, 34]
 /** How far under the edge a card waits. */
-const SINKS = 32
-/** With less of their health than this the number is red and beats, as the edges of the picture do. */
+const SINKS = 27
+/** With less of their health than this the bar beats, as the edges of the picture do. */
 const LOW = 0.3
 /** Seconds a card is ready before it hops, and between one hop and the next. */
 const HOPS = 5
 
 const RED = ['#2a0812', '#5c1020', '#98192a', '#d8303c', '#ff6a52', '#ffc79a']
 /** The colour is `DUST` in render/dust.ts. */
-const DUST = { none: '#2a2440', foot: '#5a4a78', fills: ['#a8977e', '#e2d3ab'], full: '#f6ecd0', flash: '#ffffff' }
-const EMPTY = ['#1c1430', '#2d2540']
+const DUST = { foot: '#b9a985', full: '#f6ecd0', flash: '#ffffff' }
+const EMPTY = '#1c1430'
 /** Asked for less movement: what says something stays, and what only moves goes. */
 const CALM = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -51,8 +53,10 @@ export class Vitals {
   private hurt = 0
   private healed = 0
   private dust = 0
-  /** A flash for each quarter of the dust as it is filled. */
-  private quarters = [0, 0, 0, 0]
+  /** A flash when the dust is full. */
+  private full = 0
+  /** How far the hand is spread, from 0 to 1. */
+  private spread = 0
 
   constructor() {
     addEventListener('resize', () => this.place())
@@ -66,9 +70,6 @@ export class Vitals {
     document.documentElement.style.setProperty('--k', `${Math.max(1, devicePixelRatio >= 2 ? Math.round(k * 2) / 2 : Math.round(k))}px`)
   }
 
-  /** Whether it is in the middle of the bottom edge or at its left end. */
-  stand(where: 'middle' | 'left') { document.body.classList.toggle('aside', where === 'left') }
-
   /** They asked for more than their dust pays for. */
   lacks() { for (const slot of Object.values(this.slots)) if (!slot.ready) slot.lacks = 1 }
 
@@ -76,6 +77,9 @@ export class Vitals {
     this.time += dt
     this.watch(hero, tune, dt)
     const fight = run.foes.some((f) => !asleep(run, f))
+    const { ready, since } = this.slots.cast, moves = Math.min(1, since * 5)
+    // A little past where it stops, and back.
+    this.spread = ready ? 1 - (1 - moves) ** 2 + 0.16 * Math.sin(moves * Math.PI) : (1 - moves) ** 2
     for (const name of ['heavy', 'cast'] as const) this.card(name, hero, tune, dt, fight)
     this.paint(run, hero, tune)
     this.over.clear()
@@ -87,8 +91,8 @@ export class Vitals {
     const hp = clamp(hero.hp / tune.health)
     if (hp < this.hp - 0.004) {
       ;[this.hurt, this.wait] = [1, 0.35]
-      const [from, to] = [LEFT + hp * 100, LEFT + this.hp * 100]
-      this.motes.add(Math.min(26, 4 + Math.round((to - from) * 0.8)), (from + to) / 2 + 4, 56, ['#ffffff', RED[4], RED[2]], { speed: 55, g: 150, life: 0.7, size: 2, wide: to - from })
+      const [from, to] = [BARS.x + hp * BARS.wide, BARS.x + this.hp * BARS.wide]
+      this.motes.add(Math.min(26, 4 + Math.round((to - from) * 0.8)), (from + to) / 2, BARS.health.y + 3, ['#ffffff', RED[4], RED[2]], { speed: 55, g: 150, life: 0.7, size: 2, wide: to - from })
     }
     if (hp > this.hp + 0.02) this.healed = 1
     this.hp = hp
@@ -99,11 +103,13 @@ export class Vitals {
     // What is spent goes at once, and what is gathered runs up to where it is.
     const [was, dust] = [this.dust, clamp(hero.dust)]
     this.dust = dust < was ? dust : Math.min(dust, was + dt * Math.max(0.5, (dust - was) * 5))
-    this.quarters = this.quarters.map((flash, i) => (was < (i + 1) / 4 - 1e-4 && this.dust >= (i + 1) / 4 - 1e-4 ? 1 : fades(flash, dt, 0.45)))
+    this.full = was < 1 && this.dust >= 1 ? 1 : fades(this.full, dt, 0.45)
   }
 
   private card(name: 'heavy' | 'cast', hero: Hero, tune: Tune, dt: number, fight: boolean) {
-    const slot = this.slots[name], node = $(`#${name}`), at = CARDS[name]
+    const slot = this.slots[name], node = $(`#${name}`), hand = HAND[name]
+    const placed = ([shut, open]: readonly [number, number]) => shut + (open - shut) * this.spread
+    const x = placed(hand.x)
     const skill: { id: SkillId; level: number } | null = name === 'heavy' ? hero.loadout.signature : hero.loadout.spell
     const costs = skill ? costOf(hero, name, tune) : 1
     const hue = skill && isSpell(skill.id) ? HUES[skill.id] : '#ffb24c'
@@ -124,7 +130,7 @@ export class Vitals {
       slot.ready = ready
       slot.since = 0
       node.classList.toggle('ready', ready)
-      if (ready) this.motes.add(name === 'cast' ? 34 : 18, at.x + CARD / 2, at.y + CARD * 0.6, ['#ffffff', hue, hue, '#6f6684'], { speed: name === 'cast' ? 80 : 60, g: 30, life: 0.8, wide: CARD })
+      if (ready) this.motes.add(name === 'cast' ? 34 : 18, x + CARD / 2, TOP + CARD * 0.6, ['#ffffff', hue, hue, '#6f6684'], { speed: name === 'cast' ? 80 : 60, g: 30, life: 0.8, wide: CARD })
     }
     const says = skill ? `${skillOf(skill.id).name}, ${ready ? 'ready' : 'not enough dust'}` : 'Nothing'
     if (node.ariaLabel !== says) node.ariaLabel = says
@@ -133,13 +139,15 @@ export class Vitals {
     const hop = !calm && ready && fight && slot.since > HOPS && waits < 0.5 ? Math.abs(Math.sin(waits * 12.56)) * 6 * (1 - waits * 2) : 0
     const flash = Math.max(0, 1 - slot.since / 0.45)
     const { style } = node
+    style.setProperty('--x', x.toFixed(2))
+    style.setProperty('--lean', `${placed(hand.lean).toFixed(2)}deg`)
     style.setProperty('--fill', `${skill ? clamp(this.dust / costs) * 100 : 0}%`)
     style.setProperty('--down', String((sinks - hop).toFixed(2)))
     style.setProperty('--aside', String(calm ? 0 : (Math.sin(slot.lacks * 40) * slot.lacks * 3).toFixed(2)))
     style.setProperty('--grown', String((1 + (calm ? 0 : flash * (ready ? 0.16 : -0.05))).toFixed(3)))
     style.setProperty('--lit', String((1 + flash * (ready || slot.since < 0.2 ? 1.1 : 0)).toFixed(2)))
     // Light licks up from a card for as long as it is ready, more of it from a spell.
-    if (ready && !calm && Math.random() < dt * (name === 'cast' ? 34 : 14)) this.motes.add(1, at.x + Math.random() * CARD, at.y + (Math.random() < 0.6 ? 2 : Math.random() * CARD * 1.3), ['#ffffff', hue, hue], { speed: 4, up: 16, g: -10, life: 0.9 })
+    if (ready && !calm && Math.random() < dt * (name === 'cast' ? 34 : 14)) this.motes.add(1, x + Math.random() * CARD, TOP + (Math.random() < 0.6 ? 2 : Math.random() * CARD * 1.3), ['#ffffff', hue, hue], { speed: 4, up: 16, g: -10, life: 0.9 })
   }
 
   private paint(run: Run, hero: Hero, tune: Tune) {
@@ -151,28 +159,20 @@ export class Vitals {
     const shares = up ? hp : saved
     const k = (t * (1.3 + 0.9 * (1 - hp / LOW))) % 1
     const beat = up && hp > 0 && hp < LOW && !CALM.matches ? Math.exp(-k * 7) + (k > 0.24 ? 0.6 * Math.exp(-(k - 0.24) * 7) : 0) : 0
-    const x0 = LEFT + (CALM.matches ? 0 : Math.round(hurt * Math.sin(t * 80) * 2))
+    const { x: left, wide, health, dust: gathered, shots: charge } = BARS
+    const x0 = left + (CALM.matches ? 0 : Math.round(hurt * Math.sin(t * 80) * 2))
     g.clear()
-    for (let i = 0; i < 10; i++) {
-      const [has, had] = [shares * 10 - i, up ? ghost * 10 - i : 0]
-      g.slab(x0 + i * 10, 50, 9, 16, (along, row, x, y) => (along < has ? (!up ? (row ? DUST.full : DUST.flash) : row ? shade(RED.slice(2, 5), 0.75 - row / 18 + healed * 0.5 + beat * 0.6, x, y) : RED[5]) : along < had ? '#ffe2c0' : EMPTY[row === 15 ? 1 : 0]))
-    }
-    for (let i = 0; i < 4; i++) {
-      const has = dust * 4 - i, whole = has >= 0.999, flash = this.quarters[i] > 0.35
-      g.slab(x0 - 5 + i * 25, 69, 24, 9, (along, row, x, y) => {
-        if (along >= has) return row === 8 ? DUST.foot : DUST.none
-        if (flash || !row) return DUST.flash
-        // Dull until a quarter is whole. When all of it is, light runs along it over and over.
-        const runs = dust >= 0.999 && Math.cos((t * 0.55 - (i + along) / 4) * 6.283) > 0.94
-        return !whole ? shade(DUST.fills, 0.35 + 0.3 * Math.sin(t * 5 + along * 2), x, y) : runs ? DUST.flash : DUST.full
-      })
-    }
-    // Only what the gun can spend is lit, so an empty mortar looks empty.
+    g.bar(x0, health.y, wide, health.high, (along, row, x, y) => (along < shares ? (!up ? (row ? DUST.full : DUST.flash) : row ? shade(RED.slice(2, 5), 0.75 - row / 9 + healed * 0.5 + beat * 0.6, x, y) : RED[5]) : up && along < ghost ? '#ffe2c0' : EMPTY))
+    g.bar(x0, gathered.y, wide, gathered.high, (along, row) => {
+      if (along >= dust) return EMPTY
+      // When there is no room for more, light runs along it over and over.
+      return this.full > 0.35 || (dust >= 0.999 && Math.cos((t * 0.55 - along) * 6.283) > 0.94) ? DUST.flash : row === gathered.high - 1 ? DUST.foot : row ? DUST.full : DUST.flash
+    })
+    // Only what the gun can spend is bright, so an empty mortar looks empty.
     const { cost } = GUNS[hero.loadout.gun]
-    const shots = Math.floor(hero.ammo / cost) * cost, wide = Math.max(1, Math.round(98 / tune.ammo) - 2)
-    for (let i = 0; i < tune.ammo; i++) g.slab(x0 - 9 + i * (wide + 2), 81, wide, 6, (_, row) => (i < shots ? (row ? '#ffb24c' : '#ffe3a0') : EMPTY[1]))
-    if (up) g.number(Math.max(1, Math.round(hp * 100)), x0 + 53, 24 - Math.round(hurt * 3 + beat * 2), 3, (row) => (hurt > 0.5 ? '#ffffff' : healed > 0.3 ? '#e6ff9a' : hp < LOW ? RED[clamp(3 + Math.round(beat * 2) + (row < 8 ? 1 : 0), 0, 5)] : row < 9 ? '#fffaf0' : '#e6d6b4'))
-    g.outline(2)
+    const shots = Math.floor(hero.ammo / cost) * cost
+    g.bar(x0, charge.y, wide, charge.high, (along, row) => (along < shots / tune.ammo ? (row === charge.high - 1 ? '#b8742a' : row ? '#ffb24c' : '#ffe3a0') : along < hero.ammo / tune.ammo ? '#6b4526' : EMPTY))
+    g.outline(1)
     g.show()
     const says = up || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${Math.ceil(secondsLeft(hero, tune))}`
     const bar = $('#hp')
