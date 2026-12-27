@@ -18,6 +18,8 @@ export type Theme = {
   kinds: Partial<Record<Kind, Style>> & Record<'hall' | 'threshold', Style>
   /** What is different in its dungeons, if they are not simply more of the same. */
   below?: Partial<Theme>
+  /** What is different on each floor of its delve and in the dungeon under it, from the first. */
+  floors?: readonly Partial<Theme>[]
   /** How many cells of open floor make one place. Without it, only walls divide a map. */
   place?: number
   /** Those dealt to chambers the way on runs through, and to those beside it. */

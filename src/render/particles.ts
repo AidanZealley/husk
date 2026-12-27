@@ -56,7 +56,7 @@ export class Sparks {
   }
 }
 
-/** Dust or embers drifting through the whole room. */
+/** Dust or embers in the air, wherever the view goes. */
 export function motes(color: string, rise: number) {
   const n = 170
   const p = new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? Math.random() * 9 : (Math.random() - 0.5) * 30))
@@ -68,6 +68,9 @@ export function motes(color: string, rise: number) {
         float i = float(gl_VertexID); vec3 p = position;
         p.y = mod(p.y + ${rise.toFixed(2)}*uTime*(.6 + mod(i, 7.)*.12), 9.);
         p.x -= cos(uTime*.7 + i)*.34;
+        // Round the spot on the floor that is looked at, each coming in on one side as it leaves the other.
+        vec3 f = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vec2 at = cameraPosition.xz - f.xz*cameraPosition.y/f.y;
+        p.xz = mod(p.xz - at + 15., 30.) - 15. + at;
         gl_PointSize = 1.; gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
       fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor=vec4(c,1.); }',
     }),

@@ -440,8 +440,8 @@ class Ground {
     return false
   }
 
-  /** Lays mire beside most of these camps, and a little anywhere, never close to what must stay dry or between two such places. */
-  flood(s: Rng, camps: number[], dry: number[]) {
+  /** Lays mire beside most of these camps, and a pool anywhere for so many cells of floor, never close to what must stay dry or between two such places. */
+  flood(s: Rng, camps: number[], dry: number[], [most, every]: [number, number]) {
     const mire = new Set<number>()
     /** 2 where a pool can begin and 1 where it can only reach, by how near what stays dry is. */
     const wet = Uint8Array.from(this.own, (o) => (o ? 2 : 0))
@@ -467,8 +467,8 @@ class Ground {
       for (const c of queue) for (const n of NEXT) if (this.own[c + n] && !been[c + n]) { been[c + n] = 1; queue.push(c + n) }
       if (dry.every((d) => been[d])) for (const c of pool) mire.add(c)
     }
-    for (const camp of camps) if (random(s) < 0.7) lay(ring.map((by) => camp + by))
-    for (let n = Math.round(cells.length / 700); n > 0; n--) lay(cells)
+    for (const camp of camps) if (random(s) < most) lay(ring.map((by) => camp + by))
+    for (let n = Math.round(cells.length / every); n > 0; n--) lay(cells)
     return mire
   }
 
@@ -532,7 +532,7 @@ const EDGE = 3
  * Draws one zone, or gives nothing when something would not fit. The marks are those of every zone in `places.ts`. One that is not the `last` floor has a second
  * gate in its hall, `Y`, beside the way on, and no boss.
  */
-export function drawZone(s: Rng, chart: Chart, last = true): { name: string; drawing: string } | null {
+export function drawZone(s: Rng, chart: Chart, last = true, flooded = false): { name: string; drawing: string } | null {
   const way = roll(s, [0, 7])
   const g = new Ground()
   for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
@@ -590,6 +590,8 @@ export function drawZone(s: Rng, chart: Chart, last = true): { name: string; dra
   if (!gate) return null
   marks.set(gate.at, 'X')
   const keeper = gate.at + gate.out * 3
+  /** Who waits by the way out: the keeper, or the teacher. */
+  let whoever = keeper
   if (last) {
     if (!roomy(keeper, 1)) return null
     marks.set(keeper, 'J')
@@ -597,9 +599,9 @@ export function drawZone(s: Rng, chart: Chart, last = true): { name: string; dra
     // The teacher is beside the way down, where nobody can miss them, and out of the way of whoever goes straight on.
     const aside = cells('K').filter((c) => { const d = far(c, gate.at); return d >= 3 && d <= 5 && far(c, keeper) >= 2 && far(c, heart) >= 2 && roomy(c, 1) }).sort((a, b) => far(a, gate.at) - far(b, gate.at) || a - b)[0]
     if (aside === undefined) return null
-    marks.set(aside, 'Y')
+    marks.set((whoever = aside), 'Y')
   }
-  const mire = chart.open ? g.flood(s, camps.slice(1), [start, pit, gate.at, keeper, heart, ...camps]) : new Set<number>()
+  const mire = chart.open || flooded ? g.flood(s, camps.slice(1), [start, pit, gate.at, whoever, heart, ...camps], flooded ? [0.95, 400] : [0.7, 700]) : new Set<number>()
 
   // What a camp drops falls where its last one does, so these only have to lie somewhere sensible.
   const beside = (mark: string) => { const [at] = [...marks].find(([, m]) => m === mark)!; return shuffled(s, [1, 2, W, 2 * W, -1, -W, W + 1, W - 1].map((n) => at + n)).filter((c) => !wall(c) && !mire.has(c)) }

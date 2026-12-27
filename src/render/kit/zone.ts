@@ -47,6 +47,8 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
   sky: { above: string; below: string; power: Power }
   /** The one light that casts shadows everywhere, and where it stands from what it shines on. */
   sun: { color: string; from: THREE.Vector3; power: Power }
+  /** What is different on each floor of its delve, from the first. GLSL for the floor and the slabs may use `uFloor`, which floor this is from 0. */
+  floors?: readonly Partial<Pick<Surface, 'sky' | 'sun'>>[]
   /** What the hero carries, so that nobody ever fights in the dark. */
   carried: string
   /** What lies under the slabs. GLSL may use `worn(vW)`, from 0 to 1, and `dust(vW)`. `water` changes `o` by how much `w` of it stands there, and `wet` is how deep, both from 0 to 1. */
@@ -64,7 +66,7 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
 type Power = { open: number; deep: number }
 
 /** The world of a region. */
-export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, stone, shade, growth, flame, ...world }: Surface): World => ({
+export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, stone, shade, growth, flame, floors, ...world }: Surface): World => ({
   ...world,
   mirrorY: 0,
   build(scene) {
@@ -77,6 +79,8 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
     shine.shadow.bias = -0.0008
     shine.shadow.normalBias = 0.03
     scene.add(shine, shine.target)
+    /** The light of the floor that is shown. */
+    const lit = { sun, sky: air }
     const lamps = new Lamps(scene, carried)
 
     const fog = new Fog()
@@ -96,16 +100,17 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       t.needsUpdate = true
     }
     const uOpen = { value: 1 }
+    const uFloor = { value: 0 }
     const [head, moving] = shade ? [`${Fog.HEAD} uniform float uOpen; ${shade.head}`, shade.after] : [Fog.HEAD, '']
     const still = shade ? { ...fog.uniforms, uOpen } : fog.uniforms
     const unseen = { fragmentHead: head, after: `${moving} o = mix(vec3(${dark}), o, seen(vW));` }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: ground.color, grime: 0.5, fragmentHead: `${head + WORN} uniform sampler2D uWet; ${ground.head ?? ''}`,
+      color: ground.color, grime: 0.5, fragmentHead: `${head + WORN} uniform sampler2D uWet; uniform float uFloor; ${ground.head ?? ''}`,
       albedo: ground.albedo,
       // Standing water, and slow mist over whatever has not been seen.
       after: `{ float wet=texture2D(uWet,vW.xz/uSize+.5).r; float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)+wet*.3)*(1.-worn(vW)*(1.-wet)); ${ground.water} ${moving}
         float mist=fbm(vW.xz*.16+vec2(uTime*.02,0.)); o=mix(vec3(${dark})+vec3(${ground.mist})*smoothstep(.45,.75,mist),o,seen(vW)); }`,
-    }, { ...still, uWorn, uWet }))
+    }, { ...still, uWorn, uWet, uFloor }))
     floor.receiveShadow = true
     floor.matrixAutoUpdate = false
     scene.add(floor)
@@ -123,9 +128,9 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       wall: pool(box, toon({ grime: 0.45, ...unseen, albedo: stone }, still), MOST.wall),
       stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen, albedo: stone }, still), MOST.stone),
       slab: pool(box, toon({
-        grime: 0.5, ...unseen, fragmentHead: head + WORN,
+        grime: 0.5, ...unseen, fragmentHead: `${head + WORN} uniform float uFloor;`,
         albedo: slab,
-      }, { ...still, uWorn }), MOST.slab),
+      }, { ...still, uWorn, uFloor }), MOST.slab),
       // Lights show faintly before the place they are in has been seen, which is what draws the player on.
       glow: pool(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
         uniforms: { ...fog.uniforms, uTime: shared.uTime },
@@ -221,8 +226,13 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           chart(uWorn, worn.data, worn.cols, worn.rows)
           chart(uWet, wet, plan.cols, plan.rows)
           uOpen.value = area.deep ? 0 : 1
-          shine.intensity = area.deep ? sun.power.deep : sun.power.open
-          sky.intensity = area.deep ? air.power.deep : air.power.open
+          uFloor.value = area.floor ?? 0
+          Object.assign(lit, { sun, sky: air }, floors?.[uFloor.value])
+          shine.color.set(lit.sun.color)
+          sky.color.set(lit.sky.above)
+          sky.groundColor.set(lit.sky.below)
+          shine.intensity = lit.sun.power[area.deep ? 'deep' : 'open']
+          sky.intensity = lit.sky.power[area.deep ? 'deep' : 'open']
           near = []
           filled.x = Infinity
           sheets = kit.beams
@@ -251,7 +261,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           lamps.follow(focus, run.heroes, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [], gustOf(run))
           // Whole steps, so the edges of shadows do not crawl.
           shine.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
-          shine.position.copy(sun.from).add(shine.target.position)
+          shine.position.copy(lit.sun.from).add(shine.target.position)
           beams.count = 0
           for (const b of sheets) {
             const pace = b.when && 'beats' in b.when && ['awake', 'lull'].includes(run.groups[b.when.beats].kind) ? 'fast' : 'slow'

@@ -269,7 +269,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 12
+export const EDITION = 13
 const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
 const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
 /** Every floor has chance of its own. The first has that of the dive. */
@@ -287,13 +287,13 @@ export function dealOf(seed: number, region: RegionId = 'crypt', floor = 0): Dea
 export function zoneFrom(seed: number, region: RegionId = 'crypt', floor = 0, dealt = dealOf(seed, region, floor)): { zone: Area; tries: number } {
   const s: Rng = { rng: seedOn(seed, floor) ^ 0x1a7e }
   const [land, last, id] = [LANDS[region], isLastFloor(region, floor), nameOf(region, floor)]
-  const { length } = REGIONS[region].floors
+  const { length, [floor]: { flooded } } = REGIONS[region].floors
   const make = region === 'works' ? country : (id: string, name: string, drawing: string) => ({ ...draw(id, `Floor ${floor + 1} of ${length}: ${name}`, drawing, last ? DOWN_HERE : ON_THE_WAY), world: REGIONS.crypt.world })
   let chart = pick(s, land.charts)
   for (let tries = 1; tries <= TRIES; tries++) {
     // Every chart comes up as often as any other, however hard it is to draw. One that will not come out in the end gives way.
     if (tries % 60 === 0) chart = pick(s, land.charts)
-    const sketch = drawZone(s, chart, last)
+    const sketch = drawZone(s, chart, last, flooded)
     const drawn = sketch && make(id, sketch.name, sketch.drawing)
     if (drawn && flaws(drawn, land).next().done) return { zone: { ...people(drawn, dealt), floor }, tries }
   }

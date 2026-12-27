@@ -48,10 +48,11 @@ What a region may ask for beyond what the Crypt does, all optional, and nothing 
 | `broad` | A landmark | It wants four cells with rock behind each, and is moved along the wall to find them |
 | `gate` | A kind | Its own doorway above ground, in place of the kit's |
 | `below` | Theme | What is different in its dungeons: other parts, kinds or surroundings. `themeOf` puts them in place, so nothing else asks how deep an area is |
+| `floors` | Theme and surface | What is different on each floor of a delve, from the first: kinds and colours in the theme, sky and sun in the surface. Shaders have the number as `uFloor` |
 | `rays.below` | Look | How strongly light slants across the view in a dungeon |
 | `beast` | Theme | What lies in front of a wall of the last hall. The layout marks where (`Area.beast`), makes it solid, and keeps a fire at either side. Beams with `when` light once that group is up |
 
-**The Overgrown Works** (`works*.ts`): quiet moss, stone and iron plates where people fight, and all that is lush at the edges and overhead. Only mire looks wet there, so that it always means ground that slows you. Its floor stays darker and greyer than its leaves, because enemies are pale and the hero is brown.
+**The Overgrown Works** (`works*.ts`): quiet moss, stone and iron plates where people fight, and all that is lush at the edges and overhead. Only mire looks wet there and on the flooded floor of the Crypt, so that it always means ground that slows you. Its floor stays darker and greyer than its leaves, because enemies are pale and the hero is brown.
 
 Its dungeons are the inside of the stag (`works-below.ts`): iron ribs round every room, and veins along the walls. Its rooms are its spine, its lungs and its gut, and the last has its heart, which hangs free and faces the camera on either wall. It beats slowly, and fast while its guards fight (`when: { beats }`).
 

@@ -1,4 +1,4 @@
-import { CELL } from '../../sim/area.ts'
+import { CELL, type Kind } from '../../sim/area.ts'
 import type { Kit } from './kit.ts'
 import { arch, type Face, front, lit, on, right, type Spots, spot } from './faces.ts'
 import * as part from './parts.ts'
@@ -258,4 +258,14 @@ const KINDS: Theme['kinds'] = {
   threshold: { tones: ['#544e60', '#494356'], kept: 1.6, wet: 0, bay: sentinel, pier: part.column, ring: 4.6, bright: true },
 }
 
-export const CRYPT: Theme = { parts: part, kinds: KINDS, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }
+/** Everything as it is, but with stones of other colours, and so much of its floor left. */
+const stained = (tones: Partial<Record<Kind, readonly [string, string]>>, kept = 1) => Object.fromEntries(Object.entries(KINDS).map(([k, style]) => [k, { ...style, tones: tones[k as Kind] ?? style.tones, kept: style.kept * kept }])) as Theme['kinds']
+/** The second floor stands in water, and the third has burned for as long as anyone knows. */
+const [DROWNED, CHARRED] = [
+  stained({ hall: ['#3f5560', '#34474f'], god: ['#3f5560', '#34474f'], chapel: ['#3d5a63', '#304a54'], engine: ['#374a52', '#2d3d47'], ossuary: ['#4a5a5c', '#3b4a4e'], threshold: ['#48606a', '#3c525c'] }),
+  stained({ hall: ['#41332f', '#332826'], god: ['#41332f', '#332826'], chapel: ['#3d3036', '#30262c'], engine: ['#3a302e', '#2c2525'], ossuary: ['#5a4a40', '#43362f'], threshold: ['#4a3a33', '#3a2d29'] }, 0.78),
+]
+export const CRYPT: Theme = {
+  parts: part, kinds: KINDS, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'],
+  floors: [{}, { kinds: DROWNED, along: ['flooded', 'god', 'chapel'], aside: ['flooded', 'engine'] }, { kinds: CHARRED, along: ['ossuary', 'god', 'hall'], aside: ['ossuary', 'engine'] }],
+}

@@ -17,7 +17,7 @@ export type World = {
   look: Look
   foe: { color: string; glow: string; outfit: Outfit }
   /** Dust or embers in the air. */
-  motes?: { color: string; rise: number }
+  motes?: { color: string; rise: number; /** The only floor of a delve that has them, from 0, if not all do. */ floor?: number }
   /** Colour of debris thrown up from the floor. */
   dust: string
   mirrorY: number

@@ -4,7 +4,7 @@ import { fightsIn, GRADES } from '../src/sim/dungeon.ts'
 import { flaws, LANDS, narrow } from '../src/sim/layout.ts'
 import { PARTS } from '../src/sim/lineups.ts'
 import { dist, type Vec } from '../src/sim/math.ts'
-import type { RegionId } from '../src/sim/regions.ts'
+import { REGIONS, type RegionId } from '../src/sim/regions.ts'
 import { dealOf, deepFrom, isLastFloor, TRIES, ZONE, zoneFrom } from '../src/sim/places.ts'
 
 /** What must hold for every seed. The tests ask it of a few hundred and `pnpm layouts` of thousands. Where it can, it asks in another way than the generator does. */
@@ -64,7 +64,16 @@ export function checkZone(seed: number, region: RegionId = 'crypt', floor = 0, d
   // A boss stands before the way out and wakes once his crowd is beaten.
   const boss = zone.groups.find((g) => g.after !== undefined)
   if (region === 'crypt') assert.ok(!isLastFloor(region, floor) ? !boss : boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
-  if (region === 'crypt') return assert.ok(!plan.mire)
+  // Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
+  const { solid, mire } = plan
+  assert.equal(!!mire, region === 'works' || !!REGIONS[region].floors[floor].flooded)
+  if (mire) {
+    assert.ok(mire.every((m, c) => !m || !solid[c]))
+    for (const { at } of [...zone.groups, ...zone.finds, ...zone.exits, ...(zone.rest ? [{ at: zone.rest }] : []), { at: zone.start }, { at: zone.pit! }]) assert.ok(!mire[cellAt(plan, at)], 'something in the mire')
+    const near = (p: Vec) => mire.some((m, c) => m && dist(middle(plan, c), p) < 12)
+    assert.ok(zone.groups.filter((g) => near(g.at)).length > zone.groups.length / 2, 'hardly any mire')
+  }
+  if (region === 'crypt') return
   // The region's boss lies beside the last hall in ground that is solid, and has floor before it for its head and antlers.
   assert.ok(zone.beast, 'no place for the beast')
   const { x, z, out } = zone.beast
@@ -72,12 +81,6 @@ export function checkZone(seed: number, region: RegionId = 'crypt', floor = 0, d
   for (let u = -2.5; u < 3; u++) for (let n = 0.5; n < 3; n++) assert.ok(!solidAt(n, u), 'a wall under the head of the beast')
   for (let u = -4.5; u < 5; u++) for (let n = -2.5; n < 0; n++) assert.ok(solidAt(n, u), 'floor under the hill of the beast')
   assert.ok(dist(zone.beast, crowd.at) < 12, 'the beast is out of sight of the last fight')
-  // Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
-  const { solid, mire } = plan
-  assert.ok(mire!.every((m, c) => !m || !solid[c]))
-  for (const { at } of [...zone.groups, ...zone.finds, ...zone.exits, { at: zone.start }, { at: zone.pit! }]) assert.ok(!mire![cellAt(plan, at)], 'something in the mire')
-  const near = (p: Vec) => mire!.some((m, c) => m && dist(middle(plan, c), p) < 12)
-  assert.ok(zone.groups.filter((g) => near(g.at)).length > zone.groups.length / 2, 'hardly any mire')
 }
 
 export function checkDungeon(seed: number, region: RegionId = 'crypt') {
