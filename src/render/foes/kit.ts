@@ -85,6 +85,8 @@ export type Design = {
   after: Track
   rise: Track
   daze: Pose
+  /** How far over it lies once it has been thrown, if it does not stand upright: a low one ends on its back. */
+  lies?: number
   walk(out: Pose, b: Body, w: Walk): void
   /** Laid over anything it does while it heats up, from 0 to 1. */
   primed?(out: Pose, heat: number, time: number): void
@@ -135,6 +137,8 @@ export type Body = {
   spin: number
   /** How high it stands, on ground that is not flat. */
   y?: number
+  /** While it is thrown: when that was last looked at, whether it came fast, and whether another body knocked it over. */
+  thrown?: { t: number; fast: boolean; bowled: boolean }
   /** The shell round someone a choir protects: how far it has formed, and how much it still glows from the last blow. */
   shell: { on: number; hit: number }
   /** Where every part was last drawn, in the world. */

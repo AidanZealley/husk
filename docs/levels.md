@@ -8,11 +8,12 @@ Problem class: movement on a height field. Pattern: **height as a pure function 
 | --- | --- | --- |
 | Which cells are raised, and which are stairs (`Plan.level`) | The drawing, read by `levelled` | `space.ts`, `levels.ts`, the picture |
 | Which barriers are broken (`run.broken`) | `levels.ts` | `goesOver`, the picture |
-| Who is falling | Nobody. A fall is over in one step, and the picture lets the body down at the speed of a fall (`settle`) | |
+| Who is flying, rolling, lying or getting up | The `thrown` action, started in `levels.ts`. Its clock says all of it (`thrown.ts`) | The simulation, and `render/tumble.ts` for how the body turns over |
 
 1. Everyone finds their way by the stairs, also around broken barriers. Nobody jumps down on purpose but the player, with a dash.
 2. A barrier stops walking and dashing. A strong blow breaks what is behind whoever it hits, also if it kills them, and so does a charge. Broken ones are built again in the longer lull before each round (`rounds.ts`). `run.broken` says which are broken, and `render/barriers.ts` alone knows how the stones fall and climb back.
-3. A fall takes 40% from an enemy, at least what a small one has, and leaves the rest helpless for 1.7 seconds. From a hero it takes about one light blow, and never the last of their health.
+3. Whoever goes over an edge keeps their speed, lands after 0.42 seconds and rolls on. Nobody can touch them in the air. A charge comes down about 5 metres out. An enemy lies there and is up after 2.1 seconds, a hero after 0.86. It takes 40% from an enemy as it lands, at least what a small one has. From a hero it takes about one light blow, and never the last of their health.
+   A body that comes rolling knocks over anyone light enough, which does no harm but leaves them helpless for as long.
 4. No hand reaches across a drop. Shots, spells and heavy attacks do, because sight does.
 5. Every flight is two cells wide, three long and has a wall on either side. That is what makes a crowd come in a line.
 6. Whoever strikes from afar begins on high ground.

@@ -1,8 +1,9 @@
 import { denOf, type Group, type Roster, type Wave, middle, type Plan } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
-import { foeOver } from './levels.ts'
+import { foeOver, isLeaving } from './levels.ts'
+import { AIR, isAloft, UP } from './thrown.ts'
 import { BOSSES, canHit, charges, ELITES, faces, FACES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
-import { burst, fade, hurtHero, light, restore, dropFoe } from './harm.ts'
+import { burst, fade, hurtHero, light, restore, bowl, landFoe } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { endless, LULL, lullBefore } from './rounds.ts'
 import { linksOf, PEN, TOUGHER, TRIO } from './trios.ts'
@@ -28,7 +29,7 @@ function sing(run: Run) {
   for (const c of run.foes) {
     const { tether } = specOf(c)
     if (!tether) continue
-    const silent = c.action.kind === 'rise' || c.action.kind === 'daze' || asleep(run, c)
+    const silent = c.action.kind === 'rise' || c.action.kind === 'daze' || c.action.kind === 'thrown' || asleep(run, c)
     const fits = (o: Foe) => canHit(o) && !isBoss(o) && !specOf(o).tether && !specOf(o).blast && specOf(o).pack === 1
     c.holds = silent ? [] : (c.holds ?? []).filter((id) => run.foes.some((o) => o.id === id && fits(o) && dist(o, c) < LOSE))
     if (silent || run.foes.some((o) => c.holds!.includes(o.id) && isGreat(o))) continue
@@ -140,7 +141,7 @@ export function moveFoes(run: Run, tune: Tune) {
   // Set off once everyone has moved, because a burst changes who is left.
   const bursting: Foe[] = []
   const gone: Foe[] = []
-  const fallen: Foe[] = []
+  const landed: Foe[] = []
   sing(run)
   const sung = new Set(run.foes.flatMap((o) => o.holds ?? []))
   const near = neighbours(run.foes)
@@ -272,27 +273,35 @@ export function moveFoes(run: Run, tune: Tune) {
         break
       case 'daze':
         if (t >= f.action.time) f.action = { kind: 'move', t: 0 }
+        break
+      case 'thrown':
+        // Nothing slows it in the air, and then it rolls to a stop.
+        grip = t < AIR ? 0 : 3.8
+        if (t >= AIR && t - STEP < AIR && f.action.free) landed.push(f)
+        if (t >= UP) f.action = { kind: 'move', t: 0 }
     }
     const k = Math.min(1, STEP * grip)
     f.vx += (want.x - f.vx) * k
     f.vz += (want.z - f.vz) * k
-    if (spec.give) for (const o of near(i)) {
+    const rolls = f.action.kind === 'thrown' && t >= AIR
+    if (spec.give && !isAloft(f.action)) for (const o of near(i)) {
       const x = f.x - o.x
       const z = f.z - o.z
       const { size } = specOf(o)
       const q = Math.hypot(x, z)
-      if (o === f || q >= spec.size + size + 0.25 || q === 0) continue
+      if (o === f || q >= spec.size + size + 0.25 || q === 0 || isAloft(o.action)) continue
+      if (rolls) bowl(run, f, o)
       f.vx += (x / q) * 14 * STEP * size
       f.vz += (z / q) * 14 * STEP * size
     }
     f.x += f.vx * STEP
     f.z += f.vz * STEP
-    if (foeOver(run, f, charges(spec))) fallen.push(f)
+    foeOver(run, f, charges(spec))
     // What lies in a wall is not pushed out of it, and only turns as far as it is let.
     if (spec.bound) {
       const home = denOf(area)?.facing ?? 0
       f.facing = home + Math.max(-spec.bound, Math.min(spec.bound, wrap(f.facing - home)))
-    } else contain(f, spec.size, area)
+    } else if (!isLeaving(f)) contain(f, spec.size, area)
     if (f.action.kind === 'strike' && charges(spec) && ((!spec.flies && inMire(area, f)) || crashes(area, middleOf(f, { ...spec, ahead: spec.nose }), spec.size, f.facing))) {
       const { attack } = f.action
       f.action = { kind: 'stuck', t: 0, time: CRASH, attack }
@@ -305,7 +314,7 @@ export function moveFoes(run: Run, tune: Tune) {
     burst(run, f, tune)
     if (specOf(f).leaves) sow(run, f, f)
   }
-  for (const f of fallen) dropFoe(run, f, tune)
+  for (const f of landed) landFoe(run, f, tune)
   for (const f of gone) fade(run, f, tune)
 }
 

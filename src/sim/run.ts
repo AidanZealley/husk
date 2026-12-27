@@ -1,3 +1,4 @@
+import type { Thrown } from './thrown.ts'
 import { type Area, type Exit } from './area.ts'
 import { FACES, specOf } from './foes.ts'
 import type { Grade } from './dungeon.ts'
@@ -54,6 +55,7 @@ export type HeroAction =
   | { kind: 'cast'; spell: SpellId; level: SkillLevel; at: Vec; t: number }
   | { kind: 'dash'; t: number; dir: Vec }
   | { kind: 'hurt'; t: number }
+  | Thrown
   /** On the floor for `t` seconds, while the others do harm to save them: `done` so far, of the `need` that gets them up. */
   | { kind: 'down'; t: number; done: number; need: number }
   /** Out of the run for `t` seconds. */
@@ -115,6 +117,7 @@ export type FoeAction =
   | { kind: 'dying'; t: number }
   /** Helpless for a while: the reward for beating an enemy at its own game. */
   | { kind: 'daze'; t: number; time: number }
+  | Thrown
 export type Foe = Vec & {
   id: number
   /** Which of the area's groups it came with, or -1 for a dummy. */

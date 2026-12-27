@@ -103,6 +103,7 @@ const loadout: Read<Loadout> = (v) => { const l = held(v); if (SIGNATURES[l.sign
 /** No gear does more than this, so whoever says so is making it up. */
 const strength = shape<Strength>({ taken: num(0.00001, 1), weapon: num(1, 1000), gun: num(1, 1000), dashWait: num(0.1, 1), gunOnHurt: num(1, 20) })
 
+const thrown = shape({ t: time, way: far, free: time })
 const heroAction = kinds<HeroAction>({
   free: shape({}),
   swing: shape({ n: int(0, 20), t: time, hit: list(whole, 500) }),
@@ -111,6 +112,7 @@ const heroAction = kinds<HeroAction>({
   cast: shape({ ...spell, at: vec, t: time }),
   dash: shape({ t: time, dir: vec }),
   hurt: shape({ t: time }),
+  thrown,
   down: shape({ t: time, done: amount, need: amount }),
   dead: shape({ t: time }),
 })
@@ -133,6 +135,7 @@ const foeAction = kinds<FoeAction>({
   stuck: shape({ t: time, time, attack: may(attack) }),
   dying: shape({ t: time }),
   daze: shape({ t: time, time }),
+  thrown,
 })
 const kind: Read<FoeKind> = one(...([...Object.keys(BOSSES), ...Object.keys(FOES)] as FoeKind[]))
 const foe = shape<Foe>({

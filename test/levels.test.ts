@@ -66,14 +66,16 @@ test('nobody walks over a drop, whole or broken, and a dash goes over a broken o
   assert.equal(height(run.heroes[0]), HIGH)
   const { hp } = run.heroes[0]
   run.heroes[0].dashWait = 0
-  const events = play(run, 0.4, () => idle({ move: { x: 1, z: 0 }, dash: true }))
+  const events = play(run, 0.7, () => idle({ move: { x: 1, z: 0 }, dash: true }))
   assert.ok(events.some((e) => e.type === 'fall'))
   assert.equal(height(run.heroes[0]), 0)
   assert.ok(run.heroes[0].hp < hp && run.heroes[0].hp > hp * 0.7)
   run.heroes[0].hp = 3
   Object.assign(run.heroes[0], on(0.5), { dashWait: 0, action: { kind: 'free' } })
-  play(run, 0.4, () => idle({ move: { x: 1, z: 0 }, dash: true }))
-  assert.ok(run.heroes[0].hp >= 1, 'a fall never kills')
+  play(run, 0.7, () => idle({ move: { x: 1, z: 0 }, dash: true }))
+  assert.equal(run.heroes[0].hp, 1, 'a fall never kills')
+  play(run, 0.6)
+  assert.equal(run.heroes[0].action.kind, 'free')
 })
 
 test('a strong blow throws them through the barrier, and a light one does not', () => {
@@ -85,10 +87,10 @@ test('a strong blow throws them through the barrier, and a light one does not', 
     // As at the end of the step they were struck in.
     moveBarriers(run)
     assert.equal(run.broken.length > 0, through, blow)
-    const all = play(run, 0.6)
+    const all = play(run, 0.9)
     assert.equal(all.some((e) => e.type === 'fall'), through, blow)
     assert.equal(height(ram), through ? 0 : HIGH, blow)
-    if (through) assert.ok(ram.action.kind === 'daze' && ram.hp < ram.full * 0.7)
+    if (through) assert.ok(ram.action.kind === 'thrown' && ram.hp < ram.full * 0.7)
   }
 })
 
@@ -97,11 +99,31 @@ test('a charge goes through the barrier, and one from below runs into the wall',
   for (const far of [2, 2.03, 2.06, 3]) {
     const run = meet({ x: 8, z: 12 }, foe('ram', on(far), out))
     const events = play(run, 0.8)
-    assert.ok(events.some((e) => e.type === 'smash') && height(run.foes[0]) === 0 && run.foes[0].action.kind === 'daze', `from ${far} m`)
+    assert.ok(events.some((e) => e.type === 'smash') && height(run.foes[0]) === 0 && run.foes[0].action.kind === 'thrown', `from ${far} m`)
   }
   const up = meet({ x: 8, z: 12 }, foe('ram', on(-3), { ...out, facing: -Math.PI / 2 }))
   assert.ok(play(up, 0.8).some((e) => e.type === 'crash'))
   assert.equal(height(up.foes[0]), 0)
+})
+
+test('a charge sails on, rolls to a stop, knocks down whoever is there, and gets up', () => {
+  const ram = foe('ram', on(2), { facing: Math.PI / 2, action: { kind: 'strike', t: 0 } })
+  const run = meet({ x: 12, z: 12 }, ram, foe('husk', on(-5.6), { id: 98, held: 0.55 }))
+  const [, husk] = run.foes
+  let [landed, away, most] = [0, 0, 0]
+  for (let i = 0, last = ram.x; i < 1.4 / STEP; i++) {
+    for (const e of play(run, STEP * 0.6)) if (e.type === 'fall') landed = ram.x - edge.at.x
+    most = Math.max(most, Math.abs(ram.x - last))
+    last = ram.x
+    away = ram.x - edge.at.x
+  }
+  assert.ok(landed > 3.5 && landed < 7, `lands ${landed} m out`)
+  assert.ok(away > landed + 0.4, `and rolls on to ${away}`)
+  assert.ok(most < 13.5 * STEP, `never faster than it flies: ${most}`)
+  assert.equal(husk.action.kind, 'thrown')
+  assert.equal(husk.hp, husk.full, 'being knocked over does no harm')
+  play(run, 1.6)
+  for (const f of [ram, husk]) assert.ok(f.action.kind !== 'thrown' && height(f) === 0)
 })
 
 test('nobody strikes across a drop, casters begin on high ground, and barriers are built again before a round', () => {

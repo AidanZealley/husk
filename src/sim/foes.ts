@@ -1,3 +1,4 @@
+import { isAloft } from './thrown.ts'
 import type { Wave } from './area.ts'
 import { dist, type Vec, wrap } from './math.ts'
 import type { AttackId, AttacksOf, BodyKind, BossKind, CommonKind, Foe, FoeAction, FoeKind, Role, Run, WorksKind } from './run.ts'
@@ -313,7 +314,7 @@ export function covered(f: Foe, way: number) {
 }
 
 /** Whether blows and shots find anything to hit. */
-export const canHit = ({ action }: Foe) => action.kind !== 'rise' && action.kind !== 'dying'
+export const canHit = ({ action }: Foe) => action.kind !== 'rise' && action.kind !== 'dying' && !isAloft(action)
 
 /** Whether a choir is singing to this enemy. */
 export const heldBy = (run: Run, f: Foe) => run.foes.some((o) => o.holds?.includes(f.id))

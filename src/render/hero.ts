@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { heroOverBy, tumble } from './tumble'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wrap } from '../sim/math'
 import { type Hero, stands } from '../sim/run'
@@ -425,6 +426,10 @@ export class HeroView {
       ease = arms = 45
       Object.assign(want, stance.dash)
       if ((this.ghostWait -= dt) <= 0) { this.leaveGhost(); this.ghostWait = 0.035 }
+    } else if (act.kind === 'thrown') {
+      // Tucked in for the roll.
+      ease = arms = 30
+      Object.assign(want, { hipY: 0.62, lean: 0.9, nod: 0.5, step: 0.35, az: -0.6, el: -0.4 })
     } else if (act.kind === 'hurt') {
       ease = arms = 40
       Object.assign(want, stance.hurt)
@@ -493,7 +498,7 @@ export class HeroView {
     }
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
-    this.figure.visible = this.outline.visible = !stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4
+    this.figure.visible = this.outline.visible = !stands(hero) || hero.safe <= 0 || hero.action.kind === 'thrown' || Math.sin(t * 45) > -0.4
     this.outline.material.clippingPlanes![0].constant = -this.root.parent!.position.y
     this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(act, dt))
     this.root.updateMatrix()
@@ -596,6 +601,11 @@ export class HeroView {
     this.root.position.set(hero.x, 0, hero.z)
     this.bounds.center.set(hero.x, 1, hero.z)
     this.root.rotation.set(p.fall * 1.45, hero.facing + p.turn, 0, 'YXZ')
+    if (hero.action.kind === 'thrown') {
+      const { turn, off } = tumble(hero.action.way, heroOverBy(hero.action.t), 0.62, 0.42)
+      this.root.quaternion.premultiply(turn)
+      this.root.position.add(off)
+    }
     this.joints.hips.position.set(p.hipX, m.hips(p.hipY), p.hipZ)
     this.joints.hips.rotation.set(p.lean * 0.3, p.hipYaw, p.roll * 0.5 + p.tilt, 'YXZ')
     this.joints.hips.updateMatrix()

@@ -3,6 +3,7 @@ import { dist, random, type Vec, wrap } from './math.ts'
 import { type Blow, emit, type Foe, type FoeKind, type Hero, isOver, type Run, stands } from './run.ts'
 import { FIRST_REGION, REGIONS } from './regions.ts'
 import { toward } from './space.ts'
+import { AIR } from './thrown.ts'
 import type { Tune } from './tune.ts'
 import { isSure } from './signatures.ts'
 import { WEAPONS } from './weapons.ts'
@@ -94,7 +95,7 @@ const SOAKS = 1.5
 /** How much more harm someone takes while stuck. */
 export const STUCK_HARM = 2
 /** Already unable to do anything for longer than a blow would stop it for. */
-const isHelpless = ({ action }: Foe) => action.kind === 'daze' || action.kind === 'stuck'
+const isHelpless = ({ action }: Foe) => action.kind === 'daze' || action.kind === 'stuck' || action.kind === 'thrown'
 /** How long an enemy whose guard was broken stays helpless. */
 const BROKEN = 2.2
 /** How long the death of a choir stuns everyone it was singing to, and one it gave the whole song. */
@@ -209,26 +210,40 @@ function slay(run: Run, f: Foe, at: Struck, stop: number, drops: number, tune: T
     }
 }
 
-/** What a fall costs a hero, which never kills, and how long they are out of breath. */
+/** What a fall costs a hero, which never kills. */
 const FALL = 12
-/** The share of its health that a fall takes from an enemy, but at least so much, and from one with a crown, and how long it lies there. */
-const [DASHED, LEAST, CROWNED, WINDED] = [0.4, 3, 0.18, 1.7]
-export function dropHero(run: Run, h: Hero, tune: Tune) {
+/** The share of its health that a fall takes from an enemy, but at least so much, and from one with a crown. */
+const [DASHED, LEAST, CROWNED] = [0.4, 3, 0.18]
+/** How much of its speed a body rolls on with, and how fast one has to roll to knock somebody over, who takes this much of it along. */
+const [ROLLS, BOWLS, PASSED] = [0.6, 2.5, 0.75]
+/** The end of a flight over an edge. */
+export function landHero(run: Run, h: Hero, tune: Tune) {
   h.hp = Math.min(h.hp, Math.max(1, h.hp - FALL * tune.enemyDamage * h.strength.taken))
-  Object.assign(h, { vx: h.vx * 0.3, vz: h.vz * 0.3, buffer: null, action: { kind: 'hurt', t: 0 }, safe: Math.max(h.safe, 0.5) })
-  hold(h, 0.1)
+  Object.assign(h, { vx: h.vx * ROLLS, vz: h.vz * ROLLS })
   emit(run, { type: 'fall', x: h.x, z: h.z, size: 1 })
 }
-/** Takes the small ones out and leaves the large helpless for a while, whatever they were doing. */
-export function dropFoe(run: Run, f: Foe, tune: Tune) {
+/** Takes the small ones out, and the large roll on. */
+export function landFoe(run: Run, f: Foe, tune: Tune) {
   const { size, blast } = specOf(f)
-  const at = { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' as const }
-  Object.assign(f, { vx: f.vx * 0.3, vz: f.vz * 0.3 })
+  const at = { id: f.id, x: f.x, z: f.z, dx: Math.sin(f.facing), dz: Math.cos(f.facing), foe: f.kind, blow: 'burst' as const }
+  Object.assign(f, { vx: f.vx * ROLLS, vz: f.vz * ROLLS })
   emit(run, { type: 'fall', x: f.x, z: f.z, size })
+  // Even one that dies of it knocks over whoever it came down on.
+  for (const o of run.foes) if (dist(o, f) < size + specOf(o).size + 0.3) bowl(run, f, o)
   if (blast) return light(run, f)
   deal(run, f, Math.max(LEAST, f.full * (f.elite ? CROWNED : DASHED)), at, 0, tune)
-  if (f.hp <= 0) return fell(run, f, at, 0, tune)
-  f.action = { kind: 'daze', t: 0, time: WINDED }
+  if (f.hp <= 0) fell(run, f, at, 0, tune)
+}
+/** A body that comes rolling takes others off their feet, if they are light enough. */
+export function bowl(run: Run, f: Foe, o: Foe) {
+  const speed = Math.hypot(f.vx, f.vz)
+  const { give, flies, blast } = specOf(o)
+  if (o === f || speed < BOWLS || give <= 0.3 || flies || blast || !canHit(o) || isBoss(o) || o.hp <= 0 || isHelpless(o) || heldBy(run, o)) return
+  const to = toward(f, o) ?? { x: f.vx / speed, z: f.vz / speed }
+  // Half the way it was going, and half out of its way.
+  const [x, z] = [f.vx / speed + to.x, f.vz / speed + to.z]
+  const l = Math.hypot(x, z) || 1
+  Object.assign(o, { vx: (x / l) * speed * PASSED, vz: (z / l) * speed * PASSED, action: { kind: 'thrown', t: AIR, way: Math.atan2(x, z), free: 0 }, held: 0 })
 }
 
 /** Throws back everyone near a point without hurting them, and breaks off whatever the lighter ones were doing. */

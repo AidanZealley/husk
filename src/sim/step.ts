@@ -1,5 +1,5 @@
 import { bodyOf, canHit, FOES, struckAt } from './foes.ts'
-import { burnLinks, clearSpace, hold, hurtFoe, hurtHero, restore } from './harm.ts'
+import { burnLinks, clearSpace, hold, hurtFoe, hurtHero, restore, landHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
 import { type Area, type Exit, isOpen, teacherIn } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
@@ -11,7 +11,8 @@ import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
 import { signature, unleash } from './signatures.ts'
 import { clampUnit, contain, glide, HERO_SIZE, inMire, open, parted, sees, steer, stops, toward, unit } from './space.ts'
-import { heroOver, moveBarriers } from './levels.ts'
+import { heroOver, isLeaving, moveBarriers } from './levels.ts'
+import { AIR, HERO_UP } from './thrown.ts'
 import { moveStrikes } from './strikes.ts'
 import type { Tune } from './tune.ts'
 import { CAST_PACE, spellOf } from './spells.ts'
@@ -256,6 +257,15 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
       glide(h, { x: 0, z: 0 }, 0, 0.35)
       if (h.action.t >= HURT_TIME) h.action = { kind: 'free' }
       break
+    case 'thrown': {
+      const { t } = h.action
+      h.action.t += STEP
+      if (h.action.t < AIR) break
+      if (t < AIR) landHero(run, h, tune)
+      glide(h, { x: 0, z: 0 }, 0, 0.35)
+      if (h.action.t >= HERO_UP) h.action = { kind: 'free' }
+      break
+    }
     case 'down':
     case 'dead':
       h.action.t += STEP
@@ -271,8 +281,8 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   h.points = h.action.kind === 'free' && !!input.points && !h.readies
   h.x += h.vx * STEP
   h.z += h.vz * STEP
-  heroOver(run, h, tune)
-  contain(h, HERO_SIZE, run.area)
+  heroOver(run, h)
+  if (!isLeaving(h)) contain(h, HERO_SIZE, run.area)
 }
 
 function raise(run: Run, h: Hero, gun: GunId, aim: Vec) {

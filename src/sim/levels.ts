@@ -1,6 +1,6 @@
 import { type Area, CELL, cellAt, middle, type Plan } from './area.ts'
-import { specOf } from './foes.ts'
-import { dropHero } from './harm.ts'
+import { isBoss, specOf } from './foes.ts'
+import { AIR, HERO_UP, isAloft, type Thrown } from './thrown.ts'
 import type { Vec } from './math.ts'
 import { beginsRound, lullBefore } from './rounds.ts'
 import { emit, type Foe, type Hero, type Run } from './run.ts'
@@ -50,12 +50,14 @@ function smash(run: Run, plan: Plan, cell: number, side: number) {
 
 /** How fast something has to go towards an edge to go over it. */
 const OVER = 1.5
-/** Takes a body that is `thrown`, or meant to, over the edge it has come to, if nothing whole is in the way. A charge goes through what is. True if it is down there now. */
-function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, charging: boolean) {
+/** The fastest anyone flies, which is a charge. */
+const FASTEST = 13
+/** Sends a body that is `thrown`, or meant to, over the edge it has come to, with the speed it has, if nothing whole is in the way. A charge goes through what is. */
+function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, charging: boolean): Thrown | null {
   const { shape } = run.area
-  if (shape.kind !== 'plan' || !shape.level) return false
+  if (shape.kind !== 'plan' || !shape.level) return null
   const cell = cellAt(shape, o)
-  if (shape.level[cell] !== 1) return false
+  if (shape.level[cell] !== 1) return null
   const mid = middle(shape, cell)
   for (const [side, out] of OUT.entries()) {
     const left = CELL / 2 - ((o.x - mid.x) * out.x + (o.z - mid.z) * out.z)
@@ -63,23 +65,37 @@ function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, c
     if (left > size + 0.12 || o.vx * out.x + o.vz * out.z < OVER || !drops(shape, cell, side)) continue
     if (charging) smash(run, shape, cell, side)
     if (!run.broken.includes(edgeOf(cell, side))) continue
-    const down = { x: o.x + out.x * (left + size + 0.05), z: o.z + out.z * (left + size + 0.05) }
-    if (!open(run.area, down)) continue
-    Object.assign(o, down)
-    return true
+    const clear = left + size + 0.05
+    // Fast enough to be clear of the edge before landing, however slow the push.
+    const speed = Math.min(FASTEST, Math.max(clear / (AIR * 0.9), o.vx * out.x + o.vz * out.z))
+    const free = clear / speed
+    const aside = { x: out.x ? 0 : o.vx, z: out.z ? 0 : o.vz }
+    // Straight out where going aslant would end in a wall.
+    const go = [1, 0].map((k) => ({ vx: out.x * speed + aside.x * k, vz: out.z * speed + aside.z * k })).find(({ vx, vz }) => {
+      const down = { x: o.x + vx * free, z: o.z + vz * free }
+      return open(run.area, down) && shape.level![cellAt(shape, down)] === 0
+    })
+    if (!go) continue
+    Object.assign(o, go)
+    return { kind: 'thrown', t: 0, way: Math.atan2(go.vx, go.vz), free }
   }
-  return false
+  return null
 }
 
-/** Whoever came to an edge in a way that takes them over it falls. Ask before walls push anyone back. */
-export function heroOver(run: Run, h: Hero, tune: Tune) {
+/** Whoever came to an edge in a way that takes them over it falls. Ask before walls push anyone back, which they do to nobody who is still on the way over. */
+export function heroOver(run: Run, h: Hero) {
   const { kind } = h.action
-  if ((kind === 'dash' || kind === 'hurt') && goesOver(run, h, 0.4, false)) dropHero(run, h, tune)
+  const thrown = kind === 'dash' || kind === 'hurt' ? goesOver(run, h, 0.4, false) : null
+  if (thrown) Object.assign(h, { action: thrown, buffer: null, safe: Math.max(h.safe, HERO_UP) })
 }
+/** Whether somebody is still over the ground they were thrown from. */
+export const isLeaving = ({ action }: Hero | Foe) => action.kind === 'thrown' && action.t < action.free
 export function foeOver(run: Run, f: Foe, charges: boolean) {
   const { kind } = f.action
   const spec = specOf(f)
-  return !spec.flies && !spec.bound && (kind === 'stagger' || kind === 'daze' || (kind === 'strike' && charges)) && goesOver(run, f, spec.size, kind === 'strike')
+  if (spec.flies || spec.bound || isBoss(f) || !(kind === 'stagger' || kind === 'daze' || (kind === 'thrown' && !isAloft(f.action)) || (kind === 'strike' && charges))) return
+  const thrown = goesOver(run, f, spec.size, kind === 'strike')
+  if (thrown) f.action = thrown
 }
 /** Blows that throw people, and so break what is behind them. */
 const STRONG = ['slam', 'heave', 'signature', 'blast', 'burst']

@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
+import { HIGH } from '../sim/levels'
+import { isAloft, lift } from '../sim/thrown'
 import { drape, settle as fallTo } from './terrain'
 import { isCamp, livingIn, peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
@@ -778,7 +780,7 @@ export class Stage {
       p.group.visible = !!h
       if (!h) { p.mark.visible = p.rescue.visible = false; return }
       if (run.area.terrain) {
-        p.group.position.y = fallTo(p.group.position.y, run.area.terrain.height(h), dt)
+        p.group.position.y = h.action.kind === 'thrown' && isAloft(h.action) ? lift(h.action.t, HIGH) : fallTo(p.group.position.y, run.area.terrain.height(h), dt)
         p.group.updateWorldMatrix(true, false)
       }
       p.kit = opts.kits[i]

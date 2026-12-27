@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import type { Blow, BodyKind, Foe } from '../sim/run'
+import { AIR, ROLLED } from '../sim/thrown'
+import { FLAT, foeOverBy, tumble } from './tumble'
 import { specOf } from '../sim/foes'
 import { DESIGNS } from './foes'
 import { type Body, hash, KEYS, type Model, play, type Pose, ZERO } from './foes/kit'
-import { clamp01, smooth } from './rig'
+import { clamp01, smooth, span } from './rig'
 
 /**
  * How every enemy moves. An attack is a list of key poses at fixed times, so contact lands on the frame the
@@ -38,7 +40,7 @@ export function impact(b: Body, blow: Blow, dx: number, dz: number) {
   b.shock[3].v -= blow === 'slam' || blow === 'signature' ? 7 : blow === 'bolt' || blow === 'burn' ? 0 : 1.5
 }
 
-const FADE: Record<NonNullable<Body['doing']>, number> = { rise: 0.01, move: 0.22, windup: 0.14, strike: 0.03, recover: 0.05, stagger: 0.035, daze: 0.12, stuck: 0.12, dying: 0.12, throes: 0.08 }
+const FADE: Record<NonNullable<Body['doing']>, number> = { rise: 0.01, move: 0.22, windup: 0.14, strike: 0.03, recover: 0.05, stagger: 0.035, daze: 0.12, thrown: 0.08, stuck: 0.12, dying: 0.12, throes: 0.08 }
 const root = new THREE.Matrix4()
 const spun = new THREE.Quaternion()
 const at = new THREE.Vector3()
@@ -81,6 +83,16 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
       want.cock += Math.sin(time * 4.2 + b.seed - 0.8) * 0.4
       want.heat *= 0.7 + 0.5 * hash(Math.floor(time * 11))
       break
+    case 'thrown': {
+      // Limbs fly while it does, and it is limp once it lies.
+      const loose = 1 - span(t, AIR, ROLLED)
+      Object.assign(want, design.daze)
+      want.twist += Math.sin(time * 17 + b.seed) * 0.5 * loose
+      want.roll += Math.sin(time * 13 + b.seed) * 0.35 * loose
+      want.cock += Math.sin(time * 19 + b.seed) * 0.5 * loose
+      want.heat *= 0.5 + 0.5 * hash(Math.floor(time * 11))
+      break
+    }
     case 'move': {
       Object.assign(want, rest)
       const along = speed > 0.05 ? (f!.vx * s + f!.vz * c) / speed : 1
@@ -130,6 +142,13 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
   const { bones } = model
   model.solve(want, b, bones)
   root.compose(at.set(b.x, floor, b.z), spun.setFromAxisAngle(UP, b.facing), grown.setScalar(design.size * b.grown))
+  if (f?.action.kind === 'thrown') {
+    // A new throw is told by its clock having gone back.
+    if (!b.thrown || t < b.thrown.t) b.thrown = { t, fast: speed > 6, bowled: t >= AIR }
+    b.thrown.t = t
+    const { turn, off } = tumble(f.action.way, foeOverBy(t, b.thrown.fast, b.thrown.bowled, design.lies ?? FLAT), rest.hipY * design.size * b.grown, spec.size * 0.55)
+    root.compose(at.add(off), spun.premultiply(turn), grown)
+  } else b.thrown = undefined
   for (let i = 0; i < b.shown.length; i++) {
     bones[i].updateMatrix()
     b.shown[i].multiplyMatrices(root, bones[i].matrix)
