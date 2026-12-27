@@ -878,7 +878,12 @@ async function camp() {
   ok('camp is home: no dive, and what was found is there', await state().then((s) => s.area === 'camp' && s.mode === 'playing' && s.now === 'camp' && s.ore === 200 && s.cores === 7 && s.worn === 3 && s.carried === 1) && await page.isVisible('#hud .purse') && await page.locator('#hp').isHidden())
 
   const near = () => page.waitForFunction(() => !document.querySelector('#talk').hidden)
-  await page.keyboard.down('w'); await near(); await page.keyboard.up('w')
+  await page.keyboard.down('a')
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => husk.run().heroes[0].x < -12)
+  await page.keyboard.up('a')
+  await near()
+  await page.keyboard.up('w')
   await page.waitForTimeout(400)
   await shot('smith')
   await page.keyboard.press('f')
@@ -904,8 +909,10 @@ async function camp() {
     window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
     navigator.getGamepads = () => [pad]
     window.tap = async (n) => { for (const pressed of [true, false]) { pad.buttons[n].pressed = pressed; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20)))) } }
-    pad.axes = [0.64, 0.7, 0, 0]
+    pad.axes = [0.7, 0.7, 0, 0]
   })
+  await page.waitForFunction(() => husk.run().heroes[0].x > 12)
+  await get(() => { pad.axes = [0.7, -0.7, 0, 0] })
   await page.waitForFunction(() => /wares/.test(document.querySelector('#talk').textContent) && !document.querySelector('#talk').hidden)
   await get(() => { pad.axes = [0, 0, 0, 0] })
   await page.waitForTimeout(400)
@@ -934,12 +941,18 @@ async function camp() {
   await page.waitForTimeout(300)
   const touch = await context.newCDPSession(page)
   const press = async () => {
-    const [x, y] = await get(() => { const { x, z } = husk.run().area.exits[0].at; return husk.spot(x, z) })
+    const [x, y] = await get(() => {
+      const { area, heroes: [h] } = husk.run()
+      // Tap along the two bridges, keeping the next point inside the view.
+      if (h.x > 1) return husk.spot(Math.max(0, h.x - 6), 0)
+      if (h.z > -15) return husk.spot(0, Math.max(-16, h.z - 6))
+      return husk.spot(area.exits[0].at.x, area.exits[0].at.z)
+    })
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.max(4, Math.min(1276, x)), y: Math.max(4, Math.min(716, y)) }] })
     await page.waitForTimeout(80)
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
-  for (let i = 0; i < 6 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
+  for (let i = 0; i < 24 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
   await page.waitForFunction(() => husk.mode() === 'playing')
   ok('a finger walks out by the gate, into a new dive', await state().then((s) => /^delve-\d+-1$/.test(s.area) && s.now === 'dive'))
   await page.waitForTimeout(300)
@@ -955,7 +968,7 @@ async function camp() {
   ok('going home early ends the dive, and the camp has a gate for the region that opened', await state().then((s) => s.area === 'camp' && s.now !== 'dive') && (await get(() => husk.run().area.exits.length)) === 2 && /not ready for the doorkeeper/i.test(await page.textContent('#signs')))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(500)
-  await get(() => Object.assign(husk.run().heroes[0], { x: 0.5, z: -7 }))
+  await get(() => Object.assign(husk.run().heroes[0], { x: 13.5, z: -1.5 }))
   await near()
   await page.waitForTimeout(900)
   await shot('phone')

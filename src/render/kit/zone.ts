@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { isOpen, type Plan } from '../../sim/area'
-import { isCamp } from '../../sim/camp'
 import { gustOf } from '../boss/view'
 import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
@@ -218,8 +217,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape
-          // Nobody hides behind a counter.
-          fog.enter(plan, isCamp(area) ? plan.solid.map(() => false) : opaque(plan, heights(plan)))
+          fog.enter(plan, opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const { worn, wet, ...kit } = dressed(area)
           all = kit.patches

@@ -74,7 +74,7 @@ export class CampMark {
     const people = peopleIn(run), now = `${run.area.id} ${people.map((p) => p.id)}`
     if (now === this.shown) return
     this.shown = now
-    this.place(people)
+    this.place(people, (p) => run.area.terrain?.height(p) ?? 0)
   }
 
   place(people: ReturnType<typeof peopleIn>, height: (p: Vec) => number = () => 0) {

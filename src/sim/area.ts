@@ -11,7 +11,9 @@ export type Area = {
   id: string
   name: string
   /** Which of the renderer's worlds it is drawn in. */
-  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone'
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone' | 'nexus'
+  /** Optional stepped surface for presentation. Movement uses only shape. */
+  terrain?: { tread: number; rise: number; steps: number; height(p: Vec): number }
   shape: Hall | Plan
   /** What its scenery should make of its largest part, if not whatever suits it. Like `world`, only the renderer reads this and `deep`. */
   kind?: Kind

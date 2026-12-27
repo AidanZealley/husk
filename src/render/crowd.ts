@@ -309,7 +309,7 @@ export class Crowd {
       let b = this.bodies.get(f.id)
       // Online, a guess of who comes next can turn out to be somebody else.
       if (b?.kind !== kind) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length, tierOf(f, run.area))))
-      const foot = pose(b, f, this.models[kind], time, f.held > 0 ? 0 : dt, warning)
+      const foot = pose(b, f, this.models[kind], time, f.held > 0 ? 0 : dt, warning, 0, run.area.terrain?.height(f))
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
       const white = f.flash > 0.03 || (isLit(f) && this.fuse(f.action.t / (specOf(f).windup * warning)))
       // Whatever was struck shudders while it is held.

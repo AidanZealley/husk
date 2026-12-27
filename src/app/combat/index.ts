@@ -31,7 +31,10 @@ const under = (m: Mix): Mix => ({ ...m, gain: m.gain * THEIRS, rank: Math.max(0,
 /** How far to the right of the hero something is, in -1 to 1. */
 export const sideOf = (at: Vec, hero: Vec) => Math.max(-1, Math.min(1, (at.x - hero.x - at.z + hero.z) / Math.SQRT2 / WIDE))
 /** Full in the middle of the fight, and quieter from there. */
-const nearness = (at: Vec, hero: Vec) => 1 / (1 + (Math.max(0, Math.hypot(at.x - hero.x, at.z - hero.z) - 4) / 8) ** 2)
+const nearness = (at: Vec, hero: Vec, terrain: Scene['terrain']) => {
+  const dy = terrain ? terrain.height(at) - terrain.height(hero) : 0
+  return 1 / (1 + (Math.max(0, Math.hypot(at.x - hero.x, at.z - hero.z, dy) - 4) / 8) ** 2)
+}
 
 /** Leaves anything quieter than `from` alone and rounds off the rest, so that nothing gets louder than a quarter above it. */
 export function roof(ctx: BaseAudioContext, from: number) {
@@ -112,7 +115,7 @@ export class Combat {
     if (scene.ears !== this.ears) this.hush()
     this.ears = scene.ears
     const { rest, heard } = gather(events, scene, this.style, this.place.floor)
-    for (const one of heard) this.cue(one, scene.heroes[scene.ears])
+    for (const one of heard) this.cue(one, scene.heroes[scene.ears], scene.terrain)
     return rest
   }
 
@@ -133,7 +136,7 @@ export class Combat {
     was.until = Math.min(was.until, now + LET_GO)
   }
 
-  private cue({ note, theirs, at, voices }: Heard, ears: Vec) {
+  private cue({ note, theirs, at, voices }: Heard, ears: Vec, terrain: Scene['terrain']) {
     const { id, loud: by = 1, pitch = 1 } = note
     const mix = theirs && !this.style.mixes[id].shared ? under(this.style.mixes[id]) : this.style.mixes[id]
     const { gain, dip = 0, many, lane, held, rests = 0.08 } = mix
@@ -149,9 +152,9 @@ export class Combat {
     const more = many ? Math.min(at.length - 1, 8) : 0
     const [first] = at
     this.last.set(who, this.ctx.currentTime)
-    const one = this.start(id, mix, loud * (mix.shared ? 1 : nearness(first, ears)), pitch * 2 ** (-more / 24), sideOf(first, ears), 0, note)
+    const one = this.start(id, mix, loud * (mix.shared ? 1 : nearness(first, ears, terrain)), pitch * 2 ** (-more / 24), sideOf(first, ears), 0, note)
     if (held && one && note.voice) this.held.set(note.voice, one)
-    for (let i = 1; i <= Math.min(more, 3); i++) this.start(id, mix, loud * 0.55 * nearness(at[i], ears), pitch * 0.86 ** i, sideOf(at[i], ears), i * 0.017 + Math.random() * 0.008)
+    for (let i = 1; i <= Math.min(more, 3); i++) this.start(id, mix, loud * 0.55 * nearness(at[i], ears, terrain), pitch * 0.86 ** i, sideOf(at[i], ears), i * 0.017 + Math.random() * 0.008)
     if (more >= 3 && id.startsWith('hit')) this.start('heap', mix, loud * this.style.mixes.heap.gain * Math.min(1, more / 5), 1, sideOf(first, ears), 0.02)
     if (lane === 'warning') { if (dip) this.dip(this.hard.gain, 1 - dip * (this.style.yields ?? 0), 0.25) }
     else if (dip) {

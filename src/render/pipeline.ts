@@ -1,3 +1,5 @@
+import type { Area } from '../sim/area'
+import { open } from '../sim/space'
 import * as THREE from 'three'
 import { PLAY_HEIGHT } from './framing'
 import { F, R, U } from './view'
@@ -62,7 +64,7 @@ export class Pipeline {
   private frames = 0
   private scene = new THREE.Scene()
   private unmirrored: THREE.Object3D[] = []
-  private mirrorY = 0
+  private mirrorY: number | null = 0
   private lamps: THREE.PointLight[] = []
   /** Turned off one at a time by the speed test, to find what a machine struggles with. */
   readonly enabled = { mirror: true, lampShadow: true, bloom: true }
@@ -283,17 +285,29 @@ export class Pipeline {
     }
   }
 
+  surface?: Area
+
   /** Client pixel -> point on the ground plane. */
   ground(clientX: number, clientY: number, focus: THREE.Vector3, out: THREE.Vector3) {
     const k = this.height / innerHeight
     out.copy(focus).addScaledVector(R, (clientX - innerWidth / 2) * k).addScaledVector(U, (innerHeight / 2 - clientY) * k)
-    return out.addScaledVector(F, -out.y / F.y)
+    out.addScaledVector(F, -out.y / F.y)
+    const area = this.surface, terrain = area?.terrain
+    if (!area || !terrain) return out
+    // Meet the nearest tread or riser first. Beyond an edge, aim at the focus plane.
+    const base = out.clone()
+    for (let i = terrain.steps; i >= 0; i--) {
+      const y = i * terrain.rise
+      out.copy(base).addScaledVector(F, y / F.y)
+      if (open(area, out) && terrain.height(out) >= y) return out
+    }
+    return out.copy(base).addScaledVector(F, focus.y / F.y)
   }
 
   /** Point on the ground plane, or some way above it -> client pixel. */
   locate(x: number, z: number, focus: THREE.Vector3, y = 0) {
     const k = innerHeight / this.height
-    const p = new THREE.Vector3(x, y, z).sub(focus)
+    const p = new THREE.Vector3(x, y + (this.surface?.terrain?.height({ x, z }) ?? 0), z).sub(focus)
     return [innerWidth / 2 + p.dot(R) * k, innerHeight / 2 - p.dot(U) * k]
   }
 
@@ -318,8 +332,9 @@ export class Pipeline {
   }
 
   /** Takes over drawing a finished scene. */
-  open(scene: THREE.Scene, mirrorY: number, unmirrored: THREE.Object3D[]) {
+  open(scene: THREE.Scene, mirrorY: number | null, unmirrored: THREE.Object3D[]) {
     this.scene = scene
+    this.surface = undefined
     this.mirrorY = mirrorY
     this.unmirrored = unmirrored
     // It is drawn several times a frame but only moves once, so `render` updates it.
@@ -332,7 +347,7 @@ export class Pipeline {
         o.shadow.autoUpdate = false
         this.lamps.push(o)
       }
-      if (!(o instanceof THREE.Mesh) || !o.castShadow) return
+      if (!(o instanceof THREE.Mesh) || !o.castShadow || o.customDepthMaterial) return
       const kind = o instanceof THREE.SkinnedMesh ? 'skinned' : o instanceof THREE.InstancedMesh ? `instanced ${!!o.instanceColor}` : 'plain'
       if (!kinds.has(kind)) kinds.set(kind, [new THREE.MeshDepthMaterial(), new THREE.MeshDistanceMaterial()])
       ;[o.customDepthMaterial, o.customDistanceMaterial] = kinds.get(kind)!
@@ -377,7 +392,7 @@ export class Pipeline {
 
     const m = this.mirrorCam
     m.position.copy(this.camera.position)
-    m.position.y = 2 * mirrorY - m.position.y
+    m.position.y = 2 * (mirrorY ?? 0) - m.position.y
     m.up.set(U.x, -U.y, U.z)
     m.lookAt(m.position.x + F.x, m.position.y - F.y, m.position.z + F.z)
     m.updateMatrixWorld()
@@ -392,7 +407,7 @@ export class Pipeline {
     this.frames++
     // A surface cannot sample the texture it is being drawn into, so mirrors sit out this pass.
     for (const o of unmirrored) o.visible = false
-    if (this.enabled.mirror) {
+    if (this.enabled.mirror && mirrorY !== null) {
       r.setRenderTarget(this.mirror)
       r.render(scene, m)
     }

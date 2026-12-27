@@ -5,7 +5,7 @@ import { beside, campWith, livingIn } from '../src/sim/camp.ts'
 import { REGION_IDS } from '../src/sim/regions.ts'
 import { newRun, STEP } from '../src/sim/run.ts'
 import { stops } from '../src/sim/space.ts'
-import { lay } from '../src/render/kit/lay.ts'
+import { CAMP, thresholds, tree } from '../src/sim/camp.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
@@ -96,8 +96,12 @@ REGION_IDS.forEach((_, n) => {
     }
   })
 
-  test(`${name}: there is a fire to come home to`, () => {
-    const { x, z } = camp.start
-    assert.ok(lay(camp).fires.some((f) => f.size && Math.hypot(f.x - x, f.z - z) < 6))
+  test(`${name}: everyone wakes under the tree and every door keeps its place`, () => {
+    assert.equal(camp.shape, CAMP.shape)
+    assert.equal(camp.terrain, CAMP.terrain)
+    assert.equal(thresholds.length, 5)
+    assert.deepEqual(camp.exits.map(e => e.at), thresholds.slice(0, n + 1))
+    assert.ok(Math.hypot(tree.x - camp.start.x, tree.z - camp.start.z) < 6)
+    assert.equal(camp.terrain!.height(tree), camp.terrain!.height(camp.start))
   })
 })

@@ -1,5 +1,5 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|works|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre3] [partner] [boss] [below] [drops] [seed=123]
+// Usage: pnpm run profile [arena|rooms|delve|works|nexus|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre3] [partner] [boss] [below] [drops] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
@@ -26,7 +26,7 @@ const drops = words.includes('drops')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const [, spell = 'none', level = 1] = words.find((w) => w.startsWith('spell='))?.match(/^spell=([a-z]+)(\d)$/) ?? []
-const pick = words.find((w) => [...ALL, 'all'].includes(w)) ?? 'crypt'
+const pick = words.find((w) => [...ALL, 'nexus', 'all'].includes(w)) ?? 'crypt'
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
@@ -41,7 +41,7 @@ const browser = await chromium.launch({ executablePath: exe, args })
 for (const arena of pick === 'all' ? ALL : [pick]) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 }) // a 14-inch MacBook Pro
   await page.addInitScript(({ arena, dives, rows, empty, spell, level, partner, boss, below, drops }) => {
-    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives ? 'crypt' : arena, rows }))
+    localStorage.setItem('husk.settings', JSON.stringify({ arena: dives || arena === 'nexus' ? 'crypt' : arena, rows }))
     // The same fight every time: seeded randomness, and a clock that moves 1/60 s per frame however long frames really take.
     const c = (window.bench = { seed: 7, links: 0, gaps: [], frames: 0 })
     Math.random = () => {
@@ -65,7 +65,8 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     c.fight = async () => {
       c.seed = 7
       if (spell !== 'none') husk.wear({ equip: { spell: { id: spell, level: Number(level) } } })
-      if (dives) {
+      if (arena === 'nexus') await husk.camp()
+      else if (dives) {
         await husk.dive(arena === 'works' ? 'delve' : arena, 1, below, partner, arena === 'works' ? 'works' : 'crypt')
         for (let i = 0; below && i < 900 && !husk.run().area.deep; i++) { for (const h of husk.run().heroes) h.hp = 1e6; husk.advance(60); if (i % 4 === 0) await c.play(1) }
         if (below && !husk.run().area.deep) throw new Error('the bot never went down')
@@ -101,12 +102,13 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
   const loading = await page.evaluate(async ({ dive, partner }) => {
     if (!dive) return 0
     bench.links = 0
-    await husk.dive(dive === 'works' ? 'delve' : dive, 1, false, partner, dive === 'works' ? 'works' : 'crypt')
+    if (dive === 'nexus') await husk.camp()
+    else await husk.dive(dive === 'works' ? 'delve' : dive, 1, false, partner, dive === 'works' ? 'works' : 'crypt')
     await bench.play(2)
     const { links } = bench
     bench.links = 0
     return links
-  }, { dive: DIVES.includes(arena) ? arena : '', partner })
+  }, { dive: DIVES.includes(arena) || arena === 'nexus' ? arena : '', partner })
   await page.evaluate(() => bench.fight()) // the first fight only warms up
 
   // Time first with nothing watching, then count, then sample, because watching slows the frame.

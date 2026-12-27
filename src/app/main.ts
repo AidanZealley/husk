@@ -162,7 +162,7 @@ function offer() {
 
 /** The title screen and tests play silently. */
 function hear(...heard: Parameters<Sound['play']>[0]) {
-  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, ears: run.heroes.indexOf(stage.seen(run)) })
+  if (mode !== 'title' && mode !== 'testing' && !showing()) sound.play(heard, { heroes: run.heroes, terrain: run.area.terrain, ears: run.heroes.indexOf(stage.seen(run)) })
 }
 /** What the player fights with. */
 const loadout = () => gear().equip
@@ -178,7 +178,15 @@ function start(next: Mode, botSkill?: number) {
 async function travel(to: Route | null, heroes: number, arrive: () => void) {
   if (mode === 'loading') return
   setMode('loading')
-  if (to) await ready(to)
+  if (to) {
+    await ready(to)
+    if (!warm.has('nexus')) await raiseWorld('nexus', 1, 0)
+  } else {
+    for (const id of profile().open) {
+      const world = REGIONS[id].world
+      if (!warm.has(world)) await raiseWorld(world, 1, 0)
+    }
+  }
   await raiseWorld((to ? areasOf('above', to)[0] : campWith(profile().open)).world, heroes, heroes > 1 ? friend?.seat ?? 0 : 0)
   ui.fade()
   arrive()
@@ -426,10 +434,21 @@ const closeScreen = () => setMode(under)
 /** One step back in it, or out of it. */
 function back() { if (!worked()?.back()) closeScreen() }
 
+// The solo scenes on either side of a gate share the pipeline. Keep their programs alive
+// between trips. Arenas and multiplayer stages still live only as long as they are in use.
+const warm = new Map<Stage['id'], Stage>()
 function openWorld(id: Run['area']['world'], heroes: number, me: number = seat(), later = false) {
   if (stage.id === id && stage.heroes === heroes && stage.me === me) return false
-  stage.dispose()
+  if (warm.get(stage.id) !== stage) stage.dispose()
+  const keep = heroes === 1 && me === 0 && (id === 'nexus' || id === 'crypt-zone' || id === 'wilds-zone')
+  const ready = keep && warm.get(id)
+  if (ready) {
+    stage = ready
+    stage.present()
+    return false
+  }
   stage = new Stage(pipe, id, hear, { heroes, me, later })
+  if (keep) warm.set(id, stage)
   return true
 }
 /** The same without holding up the page, as long as nothing is drawn until it is done. */

@@ -1,13 +1,16 @@
 import * as THREE from 'three'
-import { Blocks, flame, foliage, grass } from '../render/build'
-import { additive, toon } from '../render/materials'
-import { part } from '../render/parts'
-import type { Pipeline } from '../render/pipeline'
-import { rng } from '../render/view'
+import { Blocks, foliage, grass } from './build'
+import { additive, toon } from './materials'
+import { part } from './parts'
+import type { World } from './worlds'
+import { CampMark } from './camp'
+import { roots } from './foes/dress'
+import { rng } from './view'
 import { CELL, middle } from '../sim/area'
 import { dist, type Vec } from '../sim/math'
-import { height, type Home, TREAD } from './plans'
-import { landmark } from './landmarks'
+import { CAMP as area, livingIn, marks, thresholds, tree } from '../sim/camp'
+import type { Plan } from '../sim/area'
+import { REGION_IDS } from '../sim/regions'
 
 const palette = `08131e 102331 162f3b 172c3b 1c4250 245960 347977 51a799 85d3bb c8f5d4
   101f22 203537 2d4943 3b5948 467449 70a553 a8c96a dde99b
@@ -20,9 +23,32 @@ const STONE = '#686e64',
   WOOD = '#814e34'
 const [pi, half] = [Math.PI, CELL / 2]
 
-export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
-  const { plan, marks, id, area, gates, people } = home
-  const ground = (at: Vec) => height(id, at)
+const ground = (at: Vec) => area.terrain!.height(at)
+const TREAD = area.terrain!.tread
+export const nexus: World = {
+  foe: { color: '#917357', glow: '#ffc87c', outfit: roots },
+  dust: '#dcb575',
+  mirrorY: null,
+  build: orchard,
+  look: {
+    palette,
+    sky: '#112936',
+    exposure: 1.3,
+    bloom: 0.62,
+    dither: 0.024,
+    vignette: 0.52,
+    rays: { color: '#fff4c4', strength: 0.036 },
+    rim: '#fff1b5',
+  },
+}
+
+function orchard(scene: THREE.Scene) {
+  const plan = area.shape as Plan
+  const people = livingIn(area)
+  const camp = new CampMark(scene)
+  camp.place(people, ground)
+  const gates = thresholds.map((at, i) => ({ at, region: REGION_IDS[i], west: i === 1 || i === 3 }))
+  const sealed = new Blocks(7), awake = new Blocks(8)
   const random = rng(74)
   const s = new Blocks(12),
     glow = new Blocks(2),
@@ -35,16 +61,6 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
     scene.add(light)
     return light
   }
-  pipe.setLook({
-    palette,
-    sky: '#112936',
-    exposure: 1.3,
-    bloom: 0.62,
-    dither: 0.024,
-    vignette: 0.52,
-    rays: { color: '#fff4c4', strength: 0.036 },
-    rim: '#fff1b5',
-  })
   const sun = new THREE.DirectionalLight('#fff1d1', 1.85)
   sun.position.set(-18, 36, 31)
   sun.castShadow = true
@@ -95,7 +111,7 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
         s.add(x + dx * 0.63, y + 0.23, z + dz * 0.63, dx ? 0.22 : 1.48, 0.44, dz ? 0.22 : 1.48, STONE)
       }
     }
-    if (plan.solid[i]) continue
+    if (plan.solid[i] || mark === 's' || mark === 't') continue
     for (const [dx, dz] of [
       [1, 0],
       [-1, 0],
@@ -134,6 +150,10 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
         const q = { x: a - dx * random() * 0.55 + dz * (random() - 0.5) * 1.4, z: b - dz * random() * 0.55 + dx * (random() - 0.5) * 1.4 }
         weeds.push([q.x, ground(q), q.z])
       }
+      if (x < -10 || z < -12) {
+        const edge = x < -10 ? awake : glow
+        edge.add(u, y - 0.22, v, dx ? 0.83 : 1.36, 0.08, dz ? 0.83 : 1.36, x < -10 ? '#75ffca' : '#ffbe56')
+      }
       if (random() < 0.23) glow.add(a, y + 0.38, b, 0.1, 0.2, 0.1, '#ffbd5c')
     }
   }
@@ -153,11 +173,13 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
     for (let j = 0; j < 6; j++) bush(x + (random() - 0.5) * 3, top + h + random() * 1.4, z + (random() - 0.5) * 3, 1 + random())
   }
 
+  let worksLight: THREE.PointLight
   // The gate fronts sit just beyond their thresholds. A shut pair of doors still has its bronze seal.
   for (const { at, region, west } of gates) {
     const y = ground(at)
+    const works = region === 'works'
     const block = (u: number, v: number, w: number, width: number, h: number, d: number, color: string, angle = 0, light = false) =>
-      (light ? glow : s).add(at.x + (west ? w : u), y + v, at.z + (west ? -u : w), width, h, d, color, [0, west ? pi / 2 : 0, angle])
+      (light ? works ? awake : glow : s).add(at.x + (west ? w : u), y + v, at.z + (west ? -u : w), width, h, d, color, [0, west ? pi / 2 : 0, angle])
     const light = region === 'works' ? '#72ffb5' : '#ffb541'
     block(0, 0.05, -1.55, 4.4, 6.65, 1.25, DARK)
     block(0, 1.58, -0.89, 2.7, 3.2, 0.13, '#0c1720')
@@ -169,15 +191,31 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
         block(side * 1.26, 1.48, -0.68, 0.11, 3.04, 0.1, light, 0, true)
         block(side * 1.75, 1.5, -0.26, 0.24, 0.63, 0.25, light, 0, true)
         block(side * 0.78, 3.22, -0.74, 1.69, 0.12, 0.1, light, -side * 0.4, true)
-      } else {
+      }
+      if (!region || works) {
+        const doors = works ? sealed : s
+        const block = (u: number, v: number, w: number, width: number, h: number, d: number, color: string, angle = 0) =>
+          doors.add(at.x + (west ? w : u), y + v, at.z + (west ? -u : w), width, h, d, color, [0, west ? pi / 2 : 0, angle])
+        if (side === 1) block(0, 1.62, -0.19, 0.65, 0.65, 0.14, GOLD, pi / 4)
         block(side * 0.64, 1.58, -0.73, 1.2, 3.12, 0.17, '#3f5053')
         block(side * 0.62, 1.6, -0.6, 0.18, 2.74, 0.1, '#907b53', side * 0.44)
       }
     }
     block(0, 3.74, -0.81, 0.85, 0.85, 1.13, STONE, pi / 4)
-    block(0, region ? 3.74 : 1.62, -0.19, 0.65, 0.65, 0.14, region ? light : GOLD, pi / 4, !!region)
+    if (works) {
+      // A broken pair of antlers. The Crypt has a narrow stepped crown instead.
+      for (const side of [-1, 1]) {
+        block(side * 1.1, 4.01, -0.8, 0.32, 2.18, 0.46, WOOD, -side * 0.61)
+        block(side * 1.12, 4.68, -0.8, 0.19, 1.04, 0.28, GOLD, side * 0.21)
+        bush(at.x - 1, y + 3.56, at.z + side * 1.78, 0.86)
+      }
+    } else if (region) {
+      for (let j = -2; j <= 2; j++) block(j * 0.61, 3.65, -1.3, 0.49, 3.65 - Math.abs(j) * 1.12, 0.6, DARK)
+    }
+    if (region) block(0, 3.74, -0.19, 0.65, 0.65, 0.14, light, pi / 4, true)
     if (region) {
-      lamp(at.x, y + 1.5, at.z, light, 22)
+      const torch = lamp(at.x, y + 1.5, at.z, light, 22)
+      if (works) worksLight = torch
       for (let i = 0; i < 4; i++) block(0, 0.025, 0.42 * i - 0.55, 1.65 - i * 0.25, 0.04, 0.08, light, 0, true)
     }
   }
@@ -188,22 +226,20 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
     if (role === 'teacher') continue
     s.add(x, y + 0.22, z + 1.42, 4.25, 0.46, 0.96, WOOD)
     s.add(x, y + 0.45, z + 1.42, 4.54, 0.13, 1.06, '#b28653')
-    for (const dx of [-1.93, 1.93]) s.add(x + dx, y + 1.25, z, 0.18, 2.5, 0.18, WOOD)
+    // Crates take the space behind each counter, where the canopy would hide a walker.
+    for (const dx of [-1.44, 0, 1.44]) {
+      const h = dx === 0 ? 0.76 : 1.07
+      s.add(x + dx, y + h / 2, z - CELL, 1.38, h, 1.22, WOOD)
+      for (const strap of [-0.41, 0.41]) s.add(x + dx + strap, y + h / 2, z - CELL, 0.1, h + 0.05, 1.26, DARK)
+    }
     if (role === 'smith') {
-      s.add(x, y + 2.54, z, 4.42, 0.21, 0.24, WOOD)
+      // The forge and anvil belong to the smith's own model.
+      lamp(x + 1.7, y + 1.45, z + 1.25, '#ff912b', 15)
       for (let i = 0; i < 3; i++) {
-        const a = x + 0.77 + i * 0.34
-        s.add(a, y + 1.92, z, 0.08, 1.16, 0.09, '#685138')
-        s.add(a, y + 1.51, z + 0.06, 0.28, 0.66, 0.13, '#4c5866')
+        s.add(x - 1.54, y + 0.6 + i * 0.16, z + 1.4, 0.83, 0.14, 0.34, DARK, [0, i * 0.14, 0])
       }
-      s.add(x - 1.38, y + 1.1, z, 1.26, 2.2, 1.25, DARK)
-      s.add(x - 1.38, y + 2.55, z, 0.78, 1.42, 0.81, STONE)
-      glow.add(x - 1.38, y + 0.99, z + 0.64, 0.89, 0.58, 0.06, '#ff9526')
-      const fire = flame(0.88, ['#ff740e', '#ffb433', '#fff49c'])
-      fire.position.set(x - 1.4, y + 0.58, z + 1.38)
-      scene.add(fire)
-      lamp(x - 1.2, y + 1.45, z + 1.55, '#ff831a', 19)
     } else {
+      for (const dx of [-1.93, 1.93]) s.add(x + dx, y + 1.25, z, 0.18, 2.5, 0.18, WOOD)
       for (let i = -3; i <= 3; i++) {
         const color = i % 2 ? '#447d75' : '#c59b5a'
         s.add(x + i * 0.64, y + 2.64, z - 0.05, 0.64, 0.14, 1.65, color, [0.23, 0, 0])
@@ -221,10 +257,20 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
     s.add(Math.sin(a) * r, 0.017 + ground(area.start), Math.cos(a) * r, 0.26, 0.032, i % 5 ? 0.09 : 0.42, GOLD, [0, a, 0])
     if (i % 5 === 0) glow.add(Math.sin(a) * 1.48, 0.04 + ground(area.start), Math.cos(a) * 1.48, 0.12, 0.04, 0.12, '#ffdda0', [0, a, 0])
   }
-  landmark(home, s, glow, scene)
-  const h = home.heart,
-    power = gates[1].region ? 10 : 6
-  const pulse = lamp(h.x + 1.24, ground(h) + 1.26, h.z + 1.24, '#85ffdf', power)
+  // A rack of practice spears, low benches and straw mats in the yard.
+  for (const p of area.yard!.dummies) {
+    for (let j = -3; j <= 3; j++) s.add(p.x, ground(p) + 0.018, p.z + j * 0.24, 1.85, 0.035, 0.22, j % 3 ? '#967442' : '#674632')
+  }
+  const { x, z } = area.yard!.teacher
+  for (const side of [-1, 1]) s.add(x + 2.62, ground({x,z}) + 0.67, z + side * 1.25, 0.18, 1.5, 0.2, WOOD)
+  for (const y of [0.3, 1.2]) s.add(x + 2.62, ground({x,z}) + y, z, 0.22, 0.18, 2.85, WOOD)
+  for (let i = -2; i <= 2; i++) {
+    s.add(x + 2.56, ground({x,z}) + 1, z + i * 0.46, 0.09, 2.1, 0.09, GOLD, [0,0,0.24])
+    s.add(x + 2.31, ground({x,z}) + 2.14, z + i * 0.46, 0.18, 0.39, 0.16, STONE, [0,0,0.24])
+  }
+  const crown = landmark(s, glow, awake)
+  const h = tree
+  const pulse = lamp(h.x + 1.24, ground(h) + 1.26, h.z + 1.24, '#85ffdf', 6)
   lamp(0, ground(area.start) + 2.25, 0, '#ffd982', 8, 6)
   const mote = additive('void main(){gl_FragColor=vec4(2.,1.6,.68,.8);}', {})
   const dust = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.06), mote, 92)
@@ -248,10 +294,26 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
     c *= .59+.46*smoothstep(.25,.63,fbm(vW.xz*.23+1.));
   `,
   })
+  const open = awake.mesh(lit), shut = sealed.mesh(stone)
+  scene.add(crown, open, shut)
   scene.add(rock.mesh(paving), s.mesh(stone), glow.mesh(lit), foliage(leaves, '#56813d', 23, 67, 0.21), grass(weeds, 'c=vec3(.105,.22,.05);', 8))
-  return (time: number, hero: Vec) => {
+  return {
+    unmirrored: [],
+    shift: {
+      enter(place) {
+        open.visible = place.exits.length > 1
+        shut.visible = !open.visible
+        worksLight.intensity = open.visible ? 22 : 0
+        crown.material.color.setScalar(open.visible ? 1.8 : 0.9)
+      },
+      follow(run) { camp.heroes = run.heroes },
+    },
+    tick(time, hammer, hero, waking) {
+    camp.tick(time, hammer)
+    if (!hero) return
     player.set(hero.x, ground(hero) + 0.95, hero.z)
-    pulse.intensity = power * (1 + 0.22 * Math.sin(time * 1.45))
+    pulse.intensity = (open.visible ? 17 : 6) + 46 * Math.sin(Math.min(1, (waking ?? 0) / 1.5) * pi) ** 2
+    pulse.intensity *= 1 * (1 + 0.22 * Math.sin(time * 1.45))
     flecks.forEach(([a, r, start], i) => {
       const t = (start + time * 0.17) % 1
       const radius = (0.74 + r) * (1 - t)
@@ -263,5 +325,40 @@ export function dress(scene: THREE.Scene, pipe: Pipeline, home: Home) {
       dust.setMatrixAt(i, m)
     })
     dust.instanceMatrix.needsUpdate = true
+    },
   }
+}
+
+function landmark(s: Blocks, glow: Blocks, awake: Blocks) {
+  const heart = tree, y = ground(tree), BRASS = GOLD, LIGHT = '#8affe6'
+  const random = rng(17)
+  const clumps: { p: THREE.Vector3; r: number }[] = []
+  const spot = (u: number, v: number, w: number) => new THREE.Vector3(heart.x + (u + w) * Math.SQRT1_2, y + v, heart.z + (w - u) * Math.SQRT1_2)
+  const block = (u: number, v: number, w: number, width: number, h: number, d: number, color: string, angle = 0, turn = 0) => {
+    const p = spot(u, v, w)
+    const mesh = color === LIGHT || color === '#ffda75' ? glow : s
+    mesh.add(p.x, p.y, p.z, width, h, d, color, [0, pi / 4 + turn, angle])
+  }
+  const leaves = (u: number, v: number, w: number, r: number) => clumps.push({ p: spot(u, v, w), r })
+  block(0, 1.04, 0.81, 0.57, 0.57, 0.57, LIGHT, pi / 4)
+  block(0, 1.04, 1.13, 0.26, 0.26, 0.09, '#ffda75', pi / 4)
+    // One old fruit tree has taken root in a pair of split stones.
+    for (const side of [-1, 1]) {
+      block(side * 0.57, 0.56, 0, 0.76, 1.63, 1.14, STONE, -side * 0.26)
+      block(side * 0.25, 0.62, 0.59, 0.06, 1.44, 0.05, LIGHT, -side * 0.26)
+      block(side * 0.57, 2.15, 0, 0.44, 2.64, 0.57, '#664232', -side * 0.39)
+      block(side * 1.57, 2.93, 0, 0.28, 1.94, 0.42, '#734530', -side * 1.06)
+      for (let j = 0; j < 5; j++) leaves(side * (1 + random() * 1.66), 3.48 + random() * 0.59, random() - 0.55, 0.73 + random() * 0.5)
+      for (let j = 0; j < 3; j++) {
+        const u = side * (0.92 + j * 0.58)
+        const drop = 0.46 + random()
+        block(u, 3.35 - drop / 2, 0.47, 0.04, drop, 0.05, '#513a2a')
+        const fruit = spot(u, 3.32 - drop, 0.47)
+        if (side > 0) awake.add(fruit.x, fruit.y, fruit.z, 0.21, 0.31, 0.21, LIGHT, [0, pi / 4, pi / 4])
+        block(u, 3.32 - drop, 0.47, 0.19, 0.28, 0.19, side < 0 ? '#ffda75' : BRASS, pi / 4)
+      }
+    }
+    block(-0.22, 1.22, 0.08, 0.65, 2.5, 0.78, '#563b34', 0.25)
+    leaves(-0.24, 4.27, 0, 1.1)
+  return foliage(clumps, '#eb9e37', 91, 115, 0.21)
 }

@@ -321,9 +321,9 @@ export class HeroView {
   /** Where something the hero wears or holds is, as points in the world that a picture of it has to hold, as last posed. */
   spots(place: Slot | Hand): THREE.Vector3[] {
     const [a, b] = [v(), v()]
-    if (place === 'weapon') return this.blade(a, b), [a, b]
+    if (place === 'weapon') return this.blade(a, b), [a.add(this.root.parent!.position), b.add(this.root.parent!.position)]
     this.root.updateMatrixWorld()
-    if (place === 'gun') return [this.joints.gun.getWorldPosition(a), this.barrel(b)]
+    if (place === 'gun') return [this.joints.gun.getWorldPosition(a), this.barrel(b).add(this.root.parent!.position)]
     return SEEN[place].map((name) => this.joints[name].getWorldPosition(v()))
   }
 
