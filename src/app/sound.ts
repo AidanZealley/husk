@@ -400,6 +400,8 @@ export class Sound {
           this.tone(0.7, 0.4, 150, 55, 'sawtooth')
           this.hiss(0.5, 0.6, 300, 1100, 'bandpass', 0.8)
           break
+        case 'smash':
+        case 'fall':
         case 'crash':
           this.tone(1.2, 0.5, 140, 30)
           this.hiss(0.9, 0.4, 2400, 120, 'lowpass')

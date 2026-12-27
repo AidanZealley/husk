@@ -1,14 +1,15 @@
-import { denOf, type Group, type Roster, type Wave } from './area.ts'
+import { denOf, type Group, type Roster, type Wave, middle, type Plan } from './area.ts'
 import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
+import { foeOver } from './levels.ts'
 import { BOSSES, canHit, charges, ELITES, faces, FACES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
-import { burst, fade, hurtHero, light, restore } from './harm.ts'
+import { burst, fade, hurtHero, light, restore, dropFoe } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { linksOf, PEN, TOUGHER, TRIO } from './trios.ts'
 import { type AttackId, type Bond, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
 import { sow } from './patches.ts'
 import { loose } from './shocks.ts'
-import { contain, crashes, inMire, sees, steer, toward } from './space.ts'
+import { contain, crashes, inMire, parted, sees, steer, toward } from './space.ts'
 import { type Tune, TUNING } from './tune.ts'
 
 /** How enemies think, move and arrive. */
@@ -138,6 +139,7 @@ export function moveFoes(run: Run, tune: Tune) {
   // Set off once everyone has moved, because a burst changes who is left.
   const bursting: Foe[] = []
   const gone: Foe[] = []
+  const fallen: Foe[] = []
   sing(run)
   const sung = new Set(run.foes.flatMap((o) => o.holds ?? []))
   const near = neighbours(run.foes)
@@ -180,7 +182,7 @@ export function moveFoes(run: Run, tune: Tune) {
         const hold = spec.tether && !f.holds?.length ? 1.6 : pens && f.wait > 0 ? PEN : spec.hold
         const behind = shelter(run, f, h)
         const to = steer(f, behind ?? h, area, spec.size)
-        const seen = sees(area, f, h)
+        const seen = sees(area, f, h) && (spec.casts || !!spec.leaves || !parted(area, f, h))
         const ahead = !alive ? 0 : behind ? Math.min(1, dist(f, behind)) : !seen || d > hold + 0.4 ? 1 : d < hold - 0.6 ? -0.8 : 0
         // Its patience only runs once it is circling, and hardly at all while it is being looked at.
         if (spec.stalks) f.wait += STEP * (d > spec.range ? 1 : faces(h, f) ? 1 - spec.stalks : 0)
@@ -234,7 +236,7 @@ export function moveFoes(run: Run, tune: Tune) {
         want = { x: Math.sin(f.facing) * spec.lunge, z: Math.cos(f.facing) * spec.lunge }
         // It hurts everyone in its path, whoever it was meant for.
         let landed = false
-        if (spec.reach) for (const o of run.heroes) if (touches(f, o)) landed = hurtHero(run, o, f, spec.damage, tune, spec) || landed
+        if (spec.reach) for (const o of run.heroes) if (touches(f, o) && !parted(area, f, o)) landed = hurtHero(run, o, f, spec.damage, tune, spec) || landed
         const { attack, then, again } = f.action
         // So one that ran its whole length has hit nobody.
         if (landed && spec.returns) {
@@ -284,6 +286,7 @@ export function moveFoes(run: Run, tune: Tune) {
     }
     f.x += f.vx * STEP
     f.z += f.vz * STEP
+    if (foeOver(run, f, charges(spec))) fallen.push(f)
     // What lies in a wall is not pushed out of it, and only turns as far as it is let.
     if (spec.bound) {
       const home = denOf(area)?.facing ?? 0
@@ -301,6 +304,7 @@ export function moveFoes(run: Run, tune: Tune) {
     burst(run, f, tune)
     if (specOf(f).leaves) sow(run, f, f)
   }
+  for (const f of fallen) dropFoe(run, f, tune)
   for (const f of gone) fade(run, f, tune)
 }
 
@@ -448,11 +452,15 @@ function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune,
   const { at, room }: Group = area.groups[group]
   const still = run.groups[group].kind === 'asleep'
   const home = { x: 0, z: 0 }
+  // Whoever strikes from afar takes the high ground, if there is any.
+  const { shape } = area
+  const high = shape.kind === 'plan' && shape.level && spec.casts ? shape.level.flatMap((l, cell) => (l === 1 ? [cell] : [])) : []
   for (let i = 0; i < 12; i++) {
     const a = random(run) * Math.PI * 2
     const r = room * (0.45 + random(run) * 0.5)
     home.x = at.x + Math.sin(a) * r
     home.z = at.z + Math.cos(a) * r
+    if (high.length) Object.assign(home, middle(shape as Plan, high[Math.floor(random(run) * high.length)]))
     contain(home, spec.size, area)
     // Nobody rises at a hero's feet. Those who are there already were there first.
     if ((still || run.heroes.every((h) => dist(home, h) > 4.5)) && sees(area, home, at)) break

@@ -102,7 +102,7 @@ try {
     window.pad = pad
   })
   const tilt = async (...axes) => { await page.evaluate((axes) => { pad.axes = axes }, axes); await page.waitForTimeout(60) }
-  const push = async (i) => { for (const on of [true, false]) { await page.evaluate(([i, on]) => { pad.buttons[i].pressed = on }, [i, on]); await page.waitForTimeout(60) } }
+  const push = async (i) => { for (const on of [true, false]) { await page.evaluate(([i, on]) => { pad.buttons[i].pressed = on }, [i, on]); await page.waitForTimeout(60); await page.evaluate(() => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)))) } } // a busy machine can take longer than that for a frame
   const focused = () => get(() => document.activeElement.textContent || document.activeElement.id)
   await push(13)
   const place = await focused()

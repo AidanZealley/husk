@@ -133,6 +133,8 @@ export type Body = {
   trail: number[][]
   robe: number[][]
   spin: number
+  /** How high it stands, on ground that is not flat. */
+  y?: number
   /** The shell round someone a choir protects: how far it has formed, and how much it still glows from the last blow. */
   shell: { on: number; hit: number }
   /** Where every part was last drawn, in the world. */

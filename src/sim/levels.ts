@@ -1,0 +1,134 @@
+import { type Area, CELL, cellAt, middle, type Plan } from './area.ts'
+import { specOf } from './foes.ts'
+import { dropHero } from './harm.ts'
+import type { Vec } from './math.ts'
+import { emit, type Foe, type Hero, type Run } from './run.ts'
+import { open } from './space.ts'
+import type { Tune } from './tune.ts'
+
+/**
+ * Ground on two levels. Which level a body is on follows from where it stands, so nobody keeps it: `Plan.level` has 1 for a raised cell,
+ * 0.5 for stairs and 0 for the floor. The edge between a raised cell and the floor is a wall to whoever walks, from both sides (`parts` in
+ * `space.ts`). It has a brittle barrier until something breaks that, and `run.broken`, which only this file writes, says where.
+ * Then whoever is thrown, dashes or charges over it falls to the floor below, and is hurt by it, friend or foe.
+ */
+
+/** Treads in the length of a cell, how long every flight of stairs is in cells, and how high each tread is. */
+const [TREADS, LONG, RISE] = [4, 3, 0.13]
+const STEPS = TREADS * LONG + 1
+/** How high the raised ground is. */
+export const HIGH = RISE * STEPS
+
+/** The cell on the other side of one of the four edges of a cell. */
+const beyond = ({ cols }: Plan, cell: number, side: number) => cell + [1, cols, -1, -cols][side]
+/** Which way is out over an edge. */
+const OUT: readonly Vec[] = [{ x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }, { x: 0, z: -1 }]
+const edgeOf = (cell: number, side: number) => cell * 4 + side
+
+/** Whether there is a drop over that side of a cell. */
+function drops(plan: Plan, cell: number, side: number) {
+  const out = beyond(plan, cell, side)
+  return plan.level?.[cell] === 1 && !plan.solid[out] && plan.level[out] === 0
+}
+/** Every edge with a barrier on it, as long as that is whole: the number `run.broken` knows it by, its middle and the way out over it. */
+export const edges = (plan: Plan): { id: number; at: Vec; out: Vec }[] => (plan.level ?? []).flatMap((_, cell) => OUT.flatMap((out, side) => {
+  if (!drops(plan, cell, side)) return []
+  const { x, z } = middle(plan, cell)
+  return [{ id: edgeOf(cell, side), at: { x: x + (out.x * CELL) / 2, z: z + (out.z * CELL) / 2 }, out }]
+}))
+
+/** Breaks the barrier there and on either side of it, which is wide enough for anyone. */
+function smash(run: Run, plan: Plan, cell: number, side: number) {
+  const along = beyond(plan, 0, (side + 1) % 4)
+  const all = [cell, cell + along, cell - along].filter((c) => drops(plan, c, side)).map((c) => edgeOf(c, side)).filter((id) => !run.broken.includes(id))
+  if (!all.length) return
+  run.broken.push(...all)
+  const { x, z } = middle(plan, cell)
+  emit(run, { type: 'smash', x: x + (OUT[side].x * CELL) / 2, z: z + (OUT[side].z * CELL) / 2, dx: OUT[side].x, dz: OUT[side].z })
+}
+
+/** How fast something has to go towards an edge to go over it. */
+const OVER = 1.5
+/** Takes a body that is `thrown`, or meant to, over the edge it has come to, if nothing whole is in the way. A charge goes through what is. True if it is down there now. */
+function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, charging: boolean) {
+  const { shape } = run.area
+  if (shape.kind !== 'plan' || !shape.level) return false
+  const cell = cellAt(shape, o)
+  if (shape.level[cell] !== 1) return false
+  const mid = middle(shape, cell)
+  for (const [side, out] of OUT.entries()) {
+    const left = CELL / 2 - ((o.x - mid.x) * out.x + (o.z - mid.z) * out.z)
+    // A little before it touches, or whoever charges would have run into it already.
+    if (left > size + 0.12 || o.vx * out.x + o.vz * out.z < OVER || !drops(shape, cell, side)) continue
+    if (charging) smash(run, shape, cell, side)
+    if (!run.broken.includes(edgeOf(cell, side))) continue
+    const down = { x: o.x + out.x * (left + size + 0.05), z: o.z + out.z * (left + size + 0.05) }
+    if (!open(run.area, down)) continue
+    Object.assign(o, down)
+    return true
+  }
+  return false
+}
+
+/** Whoever came to an edge in a way that takes them over it falls. Ask before walls push anyone back. */
+export function heroOver(run: Run, h: Hero, tune: Tune) {
+  const { kind } = h.action
+  if ((kind === 'dash' || kind === 'hurt') && goesOver(run, h, 0.4, false)) dropHero(run, h, tune)
+}
+export function foeOver(run: Run, f: Foe, charges: boolean) {
+  const { kind } = f.action
+  const spec = specOf(f)
+  return !spec.flies && !spec.bound && (kind === 'stagger' || kind === 'daze' || (kind === 'strike' && charges)) && goesOver(run, f, spec.size, kind === 'strike')
+}
+/** Blows that throw people, and so break what is behind them. */
+const STRONG = ['slam', 'heave', 'signature', 'blast', 'burst']
+/** How far behind whoever was struck. */
+const BEHIND = 2.6
+/** Barriers break where a strong blow throws somebody at them, also if that was the end of them, and stand again every few waves. */
+export function moveBarriers(run: Run) {
+  const { shape } = run.area
+  if (shape.kind !== 'plan' || !shape.level) return
+  for (const e of [...run.events]) {
+    if (e.type === 'wave' && e.n % 3 === 1) run.broken = []
+    if ((e.type !== 'hit' && e.type !== 'kill' && e.type !== 'break') || !STRONG.includes(e.blow)) continue
+    for (let far = 0; far < BEHIND; far += 0.3) {
+      const cell = cellAt(shape, { x: e.x + e.dx * far, z: e.z + e.dz * far })
+      if (shape.level[cell] !== 1) break
+      const next = cellAt(shape, { x: e.x + e.dx * (far + 0.3), z: e.z + e.dz * (far + 0.3) })
+      const side = [0, 1, 2, 3].find((s) => beyond(shape, cell, s) === next && drops(shape, cell, s))
+      if (side !== undefined) { smash(run, shape, cell, side); break }
+    }
+  }
+}
+
+/** Marks in a drawing: `=` is raised ground and `/` stairs, which lead from the floor straight to it. The hero begins on it. */
+export function levelled(area: Area, drawing: string): Area {
+  const plan = area.shape as Plan
+  const marks = [...drawing.replace(/\s/g, '')]
+  const level = marks.map((c) => ('=S'.includes(c) ? 1 : c === '/' ? 0.5 : 0))
+  /** For a cell of stairs: which side is up, and how many cells it is from there. */
+  const flights = new Map(marks.flatMap((c, cell) => {
+    if (c !== '/') return []
+    for (const side of [0, 1, 2, 3]) for (let at = beyond(plan, cell, side), up = 1; up <= LONG; at = beyond(plan, at, side), up++) {
+      if (level[at] === 1) return [[cell, { side, up }] as const]
+      if (level[at] !== 0.5) break
+    }
+    throw new Error(`${area.id}: stairs that lead nowhere`)
+  }))
+  return {
+    ...area, shape: { ...plan, level },
+    terrain: {
+      tread: CELL / TREADS, rise: RISE, steps: STEPS,
+      height(p) {
+        const cell = cellAt(plan, p)
+        const flight = flights.get(cell)
+        if (!flight) return (level[cell] ?? 0) * HIGH
+        const { side, up } = flight
+        const [u, v] = [p.x / CELL + plan.cols / 2 - (cell % plan.cols) - 0.5, p.z / CELL + plan.rows / 2 - Math.floor(cell / plan.cols) - 0.5]
+        // How far it is to the top, in treads.
+        const below = Math.floor((up - 0.5 - (u * OUT[side].x + v * OUT[side].z)) * TREADS)
+        return (STEPS - 1 - Math.min(LONG * TREADS - 1, Math.max(0, below))) * RISE
+      },
+    },
+  }
+}

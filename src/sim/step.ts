@@ -10,7 +10,8 @@ import { canPay, costOf, refill } from './dust.ts'
 import { movePatches } from './patches.ts'
 import { moveShocks } from './shocks.ts'
 import { signature, unleash } from './signatures.ts'
-import { clampUnit, contain, glide, HERO_SIZE, inMire, open, sees, steer, stops, toward, unit } from './space.ts'
+import { clampUnit, contain, glide, HERO_SIZE, inMire, open, parted, sees, steer, stops, toward, unit } from './space.ts'
+import { heroOver, moveBarriers } from './levels.ts'
 import { moveStrikes } from './strikes.ts'
 import type { Tune } from './tune.ts'
 import { CAST_PACE, spellOf } from './spells.ts'
@@ -64,6 +65,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   if (isOver(run)) return takeWon(run)
   steady(run)
   moveGroups(run, tune)
+  moveBarriers(run)
   moveFinds(run)
   followFight(run)
   if (descends(run, inputs)) {
@@ -269,6 +271,7 @@ function moveHero(run: Run, h: Hero, input: Input, tune: Tune) {
   h.points = h.action.kind === 'free' && !!input.points && !h.readies
   h.x += h.vx * STEP
   h.z += h.vz * STEP
+  heroOver(run, h, tune)
   contain(h, HERO_SIZE, run.area)
 }
 
@@ -331,7 +334,7 @@ function swing(run: Run, h: Hero, s: { n: number; t: number; hit: number[] }, ai
     for (const f of [...run.foes]) {
       if (s.hit.includes(f.id) || !canHit(f)) continue
       const on = struckAt(f, (at, size) => dist(h, at) <= tune.reach * spec.reach + size && (dist(h, at) <= 0.9 || Math.abs(wrap(Math.atan2(at.x - h.x, at.z - h.z) - h.facing)) <= spec.arc))
-      if (!on) continue
+      if (!on || parted(run.area, h, on)) continue
       const d = dist(h, on)
       s.hit.push(f.id)
       h.ammo = Math.min(tune.ammo, h.ammo + tune.ammoPerHit)

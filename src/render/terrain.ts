@@ -34,3 +34,8 @@ export function drape(area: Area, effects: THREE.Object3D[]) {
   }
   return map
 }
+
+/** How fast anyone falls, in metres a second. Stairs are gentler than this, so on them everyone keeps to the treads. */
+const FALLS = 11
+/** How high a body stands a moment later, over ground this high: down there at once if it climbs, and never faster than it would fall. */
+export const settle = (y: number | undefined, ground: number, dt: number) => (y === undefined ? ground : Math.max(ground, y - FALLS * dt))

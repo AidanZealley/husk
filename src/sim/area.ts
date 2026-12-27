@@ -11,8 +11,8 @@ export type Area = {
   id: string
   name: string
   /** Which of the renderer's worlds it is drawn in. */
-  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone' | 'nexus'
-  /** Optional stepped surface for presentation. Movement uses only shape. */
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone' | 'nexus' | 'terrace'
+  /** How high the ground is, for the picture. What it means for whoever moves is in the shape. */
   terrain?: { tread: number; rise: number; steps: number; height(p: Vec): number }
   shape: Hall | Plan
   /** What its scenery should make of its largest part, if not whatever suits it. Like `world`, only the renderer reads this and `deep`. */
@@ -83,6 +83,8 @@ export type Plan = {
   solid: boolean[]
   /** The cells of floor that are mire, if there is any. Whoever is in it is slow, and a charge ends there. */
   mire?: boolean[]
+  /** For ground on two levels: 0 for the floor, 1 for what is raised and 0.5 for stairs. The rules are in `levels.ts`. */
+  level?: number[]
 }
 
 /** The width of a cell. */
@@ -154,7 +156,7 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
   const every = (mark: string) => lines.flatMap((l) => [...l].map((c) => c === mark))
   const plan: Plan = { kind: 'plan', cols, rows, solid: lines.flatMap((l) => [...l].map((c) => '#>v'.includes(c))), ...(drawing.includes('~') && { mire: every('~') }) }
   if (plan.solid.length !== cols * rows) throw new Error(`${id}: every line must be ${cols} long`)
-  const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => ('#.~'.includes(c) ? [] : [{ c, at: middle(plan, j * cols + i) }])))
+  const marked = lines.flatMap((l, j) => [...l].flatMap((c, i) => ('#.~=/'.includes(c) ? [] : [{ c, at: middle(plan, j * cols + i) }])))
   const all = (mark: string) => marked.flatMap(({ c, at }) => (c === mark ? [{ ...at }] : []))
   const at = (mark: string) => {
     const found = all(mark)

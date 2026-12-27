@@ -29,6 +29,7 @@ const HOMES: Record<ArenaId, { x: number; z: number; room: number }> = {
   crypt: { x: 3.5, z: 3.9, room: 1.4 },
   reliquary: { x: 1.4, z: 1.4, room: 3 },
   wilds: { x: 2.1, z: 0, room: 2.6 },
+  terrace: { x: 8, z: 6, room: 3 },
 }
 /** Never runs dry: ammo only comes back by hitting enemies, and there are none. */
 const TUNE = { ...defaultTune(), ammo: 1e6 }

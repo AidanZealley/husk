@@ -277,6 +277,10 @@ export type RunEvent = Vec &
     /** What a blow left on the floor begins to hurt, this far around. */
     | { type: 'sprout'; foe: FoeKind; size: number }
     | { type: 'wave'; n: number }
+    /** A barrier breaks, outwards that way. */
+    | { type: 'smash'; dx: number; dz: number }
+    /** Somebody comes down from raised ground. */
+    | { type: 'fall'; size: number }
     /** A group notices the hero, and the last of a group dies. */
     | { type: 'wake' | 'clear'; group: number }
     | { type: 'leave' | 'descend' }
@@ -300,6 +304,8 @@ export type Run = {
   pit: Pit | null
   /** The way out that was taken, or down into the dungeon. Nothing happens after that. */
   left: Exit | 'down' | null
+  /** The edges of raised ground whose barrier is broken. Only `levels.ts` writes it. */
+  broken: number[]
   kills: number
   nextId: number
   /** One input of every step belongs to each, in this order, which never changes. */
@@ -355,7 +361,7 @@ const dummiesIn = ({ yard }: Area): Foe[] => (yard?.dummies ?? []).map((at, i) =
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Placed[] = []): Run {
   const foes = dummiesIn(area)
   return {
-    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, nextId: foes.length + 1,
+    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, broken: [], kills: 0, nextId: foes.length + 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
     foes, shots: [], strikes: [], shocks: [], patches: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),

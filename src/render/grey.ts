@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
+import { edges, HIGH } from '../sim/levels'
+import { ARENAS } from '../sim/arenas'
 import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
 import { Fog } from './fog'
@@ -12,7 +14,7 @@ import type { World } from './worlds'
  */
 
 const [TALL, LOW] = [2.6, 0.35]
-const [MOST_BLOCKS, MOST_EXITS] = [2600, 4]
+const [MOST_BLOCKS, MOST_EXITS, MOST_RAILS] = [2600, 4, 400]
 const SUN = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
@@ -46,6 +48,8 @@ type Paint = Omit<World, 'build' | 'mirrorY'> & {
   floor: { color: string; /** GLSL, as in `toon`. */ albedo: string }
   /** Colours of a wall that stands tall and of one kept low, and GLSL for both. */
   walls: { tall: string; low: string; albedo?: string }
+  /** Colours of raised ground and stairs, and of the barriers along a drop. */
+  raised?: { top: string; stairs: string; rail: string }
 }
 /** Mire: dark and wet, with a pale edge that says where it begins. Never red, because it harms nobody. */
 const MIRE = `{ float m=texture2D(uMire,vW.xz/uSize+.5).r+(vn(vW.xz*1.7)-.5)*.34;
@@ -54,7 +58,7 @@ const MIRE = `{ float m=texture2D(uMire,vW.xz/uSize+.5).r+(vn(vW.xz*1.7)-.5)*.34
     o+=vec3(.16,.34,.3)*wet*(1.-smoothstep(.5,.6,m+.03*sin(uTime*1.3+vW.x)));
     if(vn(vW.xz*vec2(2.,4.)+vec2(uTime*.2,0.))>.84) o+=vec3(.1,.22,.2)*wet; } }`
 
-const plain = ({ sky, sun: light, floor: ground, walls: rock, ...world }: Paint): World => ({
+const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#6a6a76', stairs: '#5c5c68', rail: '#a3a3ac' }, ...world }: Paint): World => ({
   ...world,
   mirrorY: 0,
   build(scene) {
@@ -88,12 +92,39 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, ...world }: Paint)
     const mats = pool(additive(`void main(){ float r=max(abs(vP.x),abs(vP.z))*2.; float rim=step(.88,r); if(vI.x<.5&&rim<.5) discard;
       gl_FragColor=vec4(vec3(1.,.93,.8)*(vI.x>.5?1.5:.5), rim>.5?.9:.25+.2*sin(uTime*3.)); }`), MOST_EXITS, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
     scene.add(floor)
+    // Pale and thin, so that it looks as if it would not hold. What is left of it once it is broken says that nothing stops a fall there.
+    const rails = pool(toon(dark, fog.uniforms), MOST_RAILS)
+    rails.castShadow = true
+    let standing = ''
+    const fence = (area: Area, broken: readonly number[]) => {
+      const now = `${area.id} ${broken.join()}`
+      if (now === standing) return
+      standing = now
+      rails.count = 0
+      const put = (x: number, y: number, z: number, w: number, h: number, d: number, color = raised.rail) => {
+        rails.setMatrixAt(rails.count, M.makeScale(w, h, d).setPosition(x, HIGH + y, z))
+        rails.setColorAt(rails.count++, C.set(color))
+      }
+      for (const { id, at, out } of edges(plan)) {
+        const whole = !broken.includes(id)
+        const [x, z] = [at.x - out.x * 0.1, at.z - out.z * 0.1]
+        // A line of light stone along every drop, so that nobody has to guess where it is.
+        put(at.x - out.x * 0.09, 0.02, at.z - out.z * 0.09, out.x ? 0.18 : CELL, 0.05, out.x ? CELL : 0.18)
+        for (const u of [-0.5, 0, 0.5]) {
+          const h = whole ? 0.72 : 0.12 + 0.16 * Math.abs(Math.sin(id * 7 + u * 5))
+          put(x + (out.z ? u * CELL * 0.92 : 0), h / 2, z + (out.x ? u * CELL * 0.92 : 0), 0.13, h, 0.13)
+        }
+        if (whole) for (const y of [0.42, 0.72]) put(x, y, z, out.x ? 0.1 : CELL, 0.11, out.x ? CELL : 0.1)
+      }
+      rails.visible = rails.count > 0
+      rails.instanceMatrix.needsUpdate = rails.instanceColor!.needsUpdate = true
+    }
     const pit = new PitMark(scene)
 
     let plan: Plan
 
     return {
-      unmirrored: [floor, walls, doors, mats, pit.group],
+      unmirrored: [floor, walls, rails, doors, mats, pit.group],
       tick() {},
       shift: {
         enter(next) {
@@ -110,6 +141,9 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, ...world }: Paint)
           wet.needsUpdate = true
 
           const high = heights(plan)
+          // What stands beside raised ground or stairs stands a little higher than they do there.
+          const ground = (cell: number) => (plan.level?.[cell] ? next.terrain!.height(middle(plan, cell)) : 0)
+          if (plan.level) solid.forEach((s, cell) => { if (s) high[cell] = Math.max(high[cell], ...[1, -1, cols, -cols].map((by) => ground(cell + by) && ground(cell + by) + LOW)) })
           fog.enter(plan, opaque(plan, high))
           // Wall that touches no floor, even at a corner two cells away, is never lit and need not be there.
           const shown = solid.map((s, cell) => {
@@ -125,10 +159,29 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, ...world }: Paint)
             walls.setMatrixAt(walls.count, M.makeScale(CELL, high[cell], CELL).setPosition(x, high[cell] / 2, z))
             walls.setColorAt(walls.count++, C.set(high[cell] === TALL ? rock.tall : rock.low))
           })
+          const block = (x: number, z: number, w: number, d: number, h: number, color: string) => {
+            walls.setMatrixAt(walls.count, M.makeScale(w, h, d).setPosition(x, h / 2, z))
+            walls.setColorAt(walls.count++, C.set(color))
+          }
+          plan.level?.forEach((level, cell) => {
+            const { x, z } = middle(plan, cell)
+            if (level === 1) block(x, z, CELL, CELL, HIGH, raised.top)
+            if (level !== 0.5) return
+            const { tread, height } = next.terrain!
+            // Whichever way the treads run, a strip for each.
+            const across = height({ x: x - 0.5, z }) !== height({ x: x + 0.5, z })
+            for (let at = -CELL / 2 + tread / 2; at < CELL / 2; at += tread) {
+              const p = across ? { x: x + at, z } : { x, z: z + at }
+              block(p.x, p.z, across ? tread : CELL, across ? CELL : tread, height(p), raised.stairs)
+            }
+          })
+          standing = ''
+          fence(next, [])
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt) {
           fog.follow(run.heroes, dt)
+          fence(run.area, run.broken)
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)
@@ -179,3 +232,28 @@ export const grey = plain({
   },
   walls: { tall: '#7c7c88', low: '#33333a' },
 })
+
+/** The arena on two levels. Rough for now: the shapes are what is being tried. */
+export const terrace: World = { surface: ARENAS.terrace, ...plain({
+  look: {
+    palette: `08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 2a0e1a 4b1522 74222a a2382c d3562d f38335 ffb24c ffdb7c fff7d2
+      2b1b27 452a33 673f42 91594c bc8362 e2b58c 14213c 22395a 38597c 5f8ba3 a6d0d0 2f86a8 4fc9ea d4f8ff 5f2f96 a45cf0 e6bcff`.trim().split(/\s+/),
+    sky: '#0a0716', exposure: 1.3, bloom: 0.8, dither: 0.035, vignette: 0.5, rays: { color: '#3b4c92', strength: 0.05 }, rim: '#fff0d2',
+  },
+  foe: { color: '#938abf', glow: '#b06cff', outfit: candles },
+  motes: { color: '#ff9a3c', rise: 0.9 },
+  dust: '#7a5648',
+  sky: ['#8a90d0', '#3a2038', 1.25],
+  sun: ['#ffd9b0', 1.7],
+  floor: {
+    color: '#4a3b58',
+    albedo: `{ vec2 q=vW.xz/${CELL.toFixed(2)}; vec2 f=abs(fract(q)-.5); c*=.9+.18*h21(floor(q)); if(max(f.x,f.y)>.47) c*=.72; }`,
+  },
+  walls: {
+    tall: '#5c4c69', low: '#40344e',
+    // Slabs on top, and courses of stone down the side.
+    albedo: `if(abs(normalize(cross(dFdx(vW),dFdy(vW))).y)>.5){ vec2 q=vW.xz/${CELL.toFixed(2)}; vec2 f=abs(fract(q)-.5); c*=.92+.16*h21(floor(q)); if(max(f.x,f.y)>.47) c*=.78; }
+      else { float row=floor(vW.y/.42); float u=(vW.x+vW.z)/1.1+.5*mod(row,2.); c*=.62+.14*h21(vec2(floor(u),row)); if(fract(vW.y/.42)<.1||fract(u)<.06) c*=.7; }`,
+  },
+  raised: { top: '#86706f', stairs: '#75606a', rail: '#d8b48c' },
+}) }

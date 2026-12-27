@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
-import { drape } from './terrain'
+import { drape, settle as fallTo } from './terrain'
 import { isCamp, livingIn, peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
@@ -529,6 +529,14 @@ export class Stage {
         this.jolt(0.12)
       } else if (e.type === 'snap') {
         this.burst(e.x, 1.2, e.z, 7, foe.glow, 3.4)
+      } else if (e.type === 'smash') {
+        for (const [y, n, size] of [[0.5, 26, 0.24], [0.9, 18, 0.13]]) this.burst(e.x, y, e.z, n, '#d8b48c', 7, e.dx, e.dz, size)
+        this.burst(e.x, 0.4, e.z, 16, this.world.dust, 4, e.dx, e.dz, 0.3)
+        this.jolt(0.45)
+      } else if (e.type === 'fall') {
+        this.burst(e.x, 0.15, e.z, 14, this.world.dust, 4, 0, 0, 0.2 * e.size + 0.06)
+        this.ring(e.x, e.z, 1.1 + e.size, '#ffffff')
+        this.jolt(0.2)
       } else if (e.type === 'crash') {
         this.burst(e.x, 0.8, e.z, 22, this.world.dust, 6, 0, 0, 0.22)
         this.ring(e.x, e.z, 2.4, '#ffffff')
@@ -770,7 +778,7 @@ export class Stage {
       p.group.visible = !!h
       if (!h) { p.mark.visible = p.rescue.visible = false; return }
       if (run.area.terrain) {
-        p.group.position.y = run.area.terrain.height(h)
+        p.group.position.y = fallTo(p.group.position.y, run.area.terrain.height(h), dt)
         p.group.updateWorldMatrix(true, false)
       }
       p.kit = opts.kits[i]

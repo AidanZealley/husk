@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { type Plan, middle } from '../src/sim/area.ts'
+import { ARENAS } from '../src/sim/arenas.ts'
+import { makeBot } from '../src/sim/bot.ts'
+import { FOES } from '../src/sim/foes.ts'
+import { hurtFoe } from '../src/sim/harm.ts'
+import { edges, HIGH, moveBarriers } from '../src/sim/levels.ts'
+import type { Vec } from '../src/sim/math.ts'
+import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
+import { parted, sees, steer, walk } from '../src/sim/space.ts'
+import { step } from '../src/sim/step.ts'
+import { defaultTune } from '../src/sim/tune.ts'
+
+/** Ground on two levels: stairs lead between them, barriers keep everyone on top until they break, and then people fall. */
+
+const tune = defaultTune()
+const area = ARENAS.terrace
+const plan = area.shape as Plan
+const height = (p: Vec) => area.terrain!.height(p)
+const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 9, z: 0 }, attack: false, shoot: false, dash: false, ...o })
+const foe = (kind: CommonKind, at: Vec, more: Partial<Foe> = {}): Foe =>
+  ({ id: 99, group: 0, kind, ...at, vx: 0, vz: 0, facing: 0, hp: FOES[kind].hp, full: FOES[kind].hp, flash: 0, held: 0, quarry: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...more })
+function meet(hero: Vec, ...foes: Foe[]): Run {
+  const run = newRun(area, 1, tune)
+  Object.assign(run.heroes[0], hero)
+  run.groups = [{ kind: 'awake', wave: 1 }]
+  run.foes = foes
+  return run
+}
+function play(run: Run, seconds: number, input: () => Input = idle) {
+  const events: RunEvent[] = []
+  for (let i = 0; i < seconds / STEP; i++) { step(run, [input()], tune); events.push(...run.events) }
+  return events
+}
+/** The right hand edge of the terrace, away from its ends and the stairs. */
+const edge = edges(plan).find(({ at, out }) => out.x === 1 && height({ x: at.x + 0.3, z: at.z }) === 0 && at.x < 0 && Math.abs(at.z - middle(plan, 6 * plan.cols).z) < 0.1)!
+const on = (far: number): Vec => ({ x: edge.at.x - far, z: edge.at.z })
+
+test('there is a way between any two places, and it takes the stairs', () => {
+  const [top, below] = [on(1), on(-1)]
+  assert.ok(parted(area, top, below) && sees(area, top, below))
+  assert.ok(walk(area, below, top) > 6 && walk(area, below, top) < 40)
+  assert.notDeepEqual(steer(below, top, area, 0.45), { x: -1, z: 0 })
+  for (const [cell, solid] of plan.solid.entries()) if (!solid) assert.ok(walk(area, middle(plan, cell), top) < 90, `cell ${cell}`)
+})
+
+test('stairs climb a little at a time, all the way', () => {
+  const stairs = plan.level!.flatMap((l, cell) => (l === 0.5 ? [middle(plan, cell)] : []))
+  const all = new Set(stairs.flatMap((p) => [-0.6, -0.2, 0.2, 0.6].flatMap((d) => [height({ x: p.x + d, z: p.z }), height({ x: p.x, z: p.z + d })])).map((h) => h.toFixed(2)))
+  assert.equal(all.size, 12)
+  assert.ok(Math.min(...[...all].map(Number)) > 0 && Math.max(...[...all].map(Number)) < HIGH)
+})
+
+test('nobody walks over a drop, whole or broken, and a dash goes over a broken one', () => {
+  const run = meet(on(1))
+  const right = () => idle({ move: { x: 1, z: 0 } })
+  play(run, 1, right)
+  assert.equal(height(run.heroes[0]), HIGH)
+  play(run, 0.5, () => idle({ move: { x: 1, z: 0 }, dash: true }))
+  assert.equal(height(run.heroes[0]), HIGH, 'a barrier stops a dash')
+  run.broken = edges(plan).map(({ id }) => id)
+  Object.assign(run.heroes[0], on(1), { dashWait: 9, action: { kind: 'free' }, buffer: null })
+  play(run, 1, right)
+  assert.equal(height(run.heroes[0]), HIGH)
+  const { hp } = run.heroes[0]
+  run.heroes[0].dashWait = 0
+  const events = play(run, 0.4, () => idle({ move: { x: 1, z: 0 }, dash: true }))
+  assert.ok(events.some((e) => e.type === 'fall'))
+  assert.equal(height(run.heroes[0]), 0)
+  assert.ok(run.heroes[0].hp < hp && run.heroes[0].hp > hp * 0.7)
+  run.heroes[0].hp = 3
+  Object.assign(run.heroes[0], on(0.5), { dashWait: 0, action: { kind: 'free' } })
+  play(run, 0.4, () => idle({ move: { x: 1, z: 0 }, dash: true }))
+  assert.ok(run.heroes[0].hp >= 1, 'a fall never kills')
+})
+
+test('a strong blow throws them through the barrier, and a light one does not', () => {
+  for (const [blow, through] of [['cut', false], ['slam', true]] as const) {
+    const run = meet(on(3), foe('ram', on(0.9)), foe('husk', { ...on(0.9), z: on(0).z + 1 }, { id: 98, hp: 0.5 }))
+    const [ram, husk] = run.foes
+    hurtFoe(run, ram, { x: 1, z: 0 }, 1, 14, 0, blow, tune)
+    hurtFoe(run, husk, { x: 1, z: 0 }, 1, 14, 0, blow, tune)
+    // As at the end of the step they were struck in.
+    moveBarriers(run)
+    assert.equal(run.broken.length > 0, through, blow)
+    const all = play(run, 0.6)
+    assert.equal(all.some((e) => e.type === 'fall'), through, blow)
+    assert.equal(height(ram), through ? 0 : HIGH, blow)
+    if (through) assert.ok(ram.action.kind === 'daze' && ram.hp < ram.full * 0.7)
+  }
+})
+
+test('a charge goes through the barrier, and one from below runs into the wall', () => {
+  const out = { facing: Math.PI / 2, action: { kind: 'strike' as const, t: 0 } }
+  for (const far of [2, 2.03, 2.06, 3]) {
+    const run = meet({ x: 8, z: 12 }, foe('ram', on(far), out))
+    const events = play(run, 0.8)
+    assert.ok(events.some((e) => e.type === 'smash') && height(run.foes[0]) === 0 && run.foes[0].action.kind === 'daze', `from ${far} m`)
+  }
+  const up = meet({ x: 8, z: 12 }, foe('ram', on(-3), { ...out, facing: -Math.PI / 2 }))
+  assert.ok(play(up, 0.8).some((e) => e.type === 'crash'))
+  assert.equal(height(up.foes[0]), 0)
+})
+
+test('nobody strikes across a drop, casters begin on high ground, and barriers stand again after three waves', () => {
+  const run = meet(on(0.5), foe('brute', on(-1), { wait: 0 }))
+  const { hp } = run.heroes[0]
+  play(run, 1)
+  assert.equal(run.heroes[0].hp, hp)
+  const fresh = newRun(area, 5, tune)
+  fresh.heroes[0].hp = 1e6
+  fresh.groups = [{ kind: 'lull', wave: 3, t: 0.1 }]
+  fresh.broken = [edge.id]
+  play(fresh, 0.2)
+  assert.deepEqual(fresh.broken, [])
+  for (const f of fresh.foes) if (f.kind === 'acolyte') assert.equal(height(f), HIGH)
+})
+
+test('whoever waits on the terrace is come for up the stairs', () => {
+  const run = meet(middle(plan, 6 * plan.cols + 8), ...[-6, -4, -2, 0, 2, 4, 6, 8].map((x, i) => foe('husk', { x, z: 8 }, { id: i + 1, hp: 1e6, full: 1e6 })))
+  const ways = new Set<string>()
+  for (let i = 0; i < 14 / STEP; i++) {
+    run.heroes[0].hp = tune.health
+    step(run, [idle()], tune)
+    for (const f of run.foes) if (height(f) > 0 && height(f) < HIGH) ways.add(f.x < -12 ? 'left' : 'right')
+  }
+  assert.ok(ways.size > 0, 'nobody came')
+  assert.ok(run.foes.filter((f) => height(f) === HIGH).length >= 6)
+})
+
+test('bots play it for minutes without anyone getting stuck, and everyone stays on ground', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const run = newRun(area, seed, tune)
+    const bot = makeBot(seed, 0.9)
+    for (let i = 0; i < 240 / STEP; i++) {
+      run.heroes[0].hp = tune.health
+      step(run, [bot(run)], tune)
+    }
+    const [g] = run.groups
+    assert.ok('wave' in g && g.wave > 8, `seed ${seed} is at ${JSON.stringify(g)}`)
+    for (const o of [run.heroes[0], ...run.foes]) assert.ok(Number.isFinite(o.x + o.z) && Math.abs(o.x) < 18 && Math.abs(o.z) < 16.5)
+  }
+})

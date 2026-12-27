@@ -56,8 +56,11 @@ export function steer(from: Vec, to: Vec, { shape }: Area, size: number, reach =
 export const open = ({ shape }: Area, p: Vec) =>
   shape.kind === 'plan' ? !isSolid(shape, cellAt(shape, p)) : Math.hypot(p.x, p.z) < shape.radius - HERO_SIZE && shape.blockers.every((b) => dist(b, p) > b.r + HERO_SIZE)
 
-/** Whether nothing stands between two points. The pillars of a hall are too narrow to hide behind. */
-export const sees = ({ shape }: Area, from: Vec, to: Vec) => shape.kind === 'hall' || inSight(shape, mapTo(shape, cellAt(shape, to)), cellAt(shape, from))
+/** Whether one of two points is on raised ground and the other on the floor below, so that no hand reaches across. Stairs are near enough to both. */
+export const parted = ({ shape }: Area, a: Vec, b: Vec) => shape.kind === 'plan' && !!shape.level && parts(shape, cellAt(shape, a), cellAt(shape, b))
+
+/** Whether nothing stands between two points. The pillars of a hall are too narrow to hide behind, and a drop hides nobody. */
+export const sees = ({ shape }: Area, from: Vec, to: Vec) => shape.kind === 'hall' || (shape.level ? isClear(shape, from, to) : inSight(shape, mapTo(shape, cellAt(shape, to)), cellAt(shape, from)))
 
 /** How many cells a walk between two points takes, or Infinity if there is no way. Only for plans, because it exists for bots. */
 export function walk({ shape }: Area, from: Vec, to: Vec) {
@@ -73,7 +76,7 @@ export const stops = ({ shape }: Area, p: Vec) =>
 /** Whether something charging this way has run into anything. */
 export const crashes = ({ shape }: Area, p: Vec, size: number, facing: number) =>
   shape.kind === 'plan'
-    ? isSolid(shape, cellAt(shape, { x: p.x + Math.sin(facing) * (size + 0.1), z: p.z + Math.cos(facing) * (size + 0.1) }))
+    ? blocks(shape, cellAt(shape, p), cellAt(shape, { x: p.x + Math.sin(facing) * (size + 0.1), z: p.z + Math.cos(facing) * (size + 0.1) }))
     : shape.blockers.some((b) => dist(p, b) < b.r + size + 0.02)
 
 /** Whether someone stands in mire. */
@@ -98,9 +101,18 @@ export function contain(o: Vec, size: number, { shape }: Area) {
 // ------------------------------------------------------------------ plans
 
 const isSolid = (plan: Plan, cell: number) => cell < 0 || plan.solid[cell]
+/** Whether there is a drop between two cells, one way or the other. */
+const parts = ({ level }: Plan, a: number, b: number) => !!level && Math.abs(level[a] - level[b]) === 1
+/** Whether nobody can walk from one cell into the next. */
+const blocks = (plan: Plan, from: number, to: number) => isSolid(plan, to) || parts(plan, from, to)
+const isClear = (plan: Plan, a: Vec, b: Vec) => {
+  const n = Math.ceil(dist(a, b) / 0.5)
+  for (let i = 1; i < n; i++) if (isSolid(plan, cellAt(plan, { x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n }))) return false
+  return true
+}
 
 function containInPlan(o: Vec, size: number, plan: Plan) {
-  const { cols, rows, solid } = plan
+  const { cols, rows } = plan
   if (isSolid(plan, cellAt(plan, o))) {
     // Only something thrown over a wall gets here. It lands on the nearest floor.
     const cells = plan.solid.flatMap((s, i) => (s ? [] : [middle(plan, i)]))
@@ -115,15 +127,16 @@ function containInPlan(o: Vec, size: number, plan: Plan) {
   const right = left + CELL
   const bottom = top + CELL
   const cell = j * cols + i
+  const solid = (to: number) => blocks(plan, cell, to)
   // Flat walls first, so that sliding along one never catches on the corners between its cells.
-  if (solid[cell - 1]) o.x = Math.max(o.x, left + size)
-  if (solid[cell + 1]) o.x = Math.min(o.x, right - size)
-  if (solid[cell - cols]) o.z = Math.max(o.z, top + size)
-  if (solid[cell + cols]) o.z = Math.min(o.z, bottom - size)
-  if (solid[cell - cols - 1]) offCorner(o, size, left, top)
-  if (solid[cell - cols + 1]) offCorner(o, size, right, top)
-  if (solid[cell + cols - 1]) offCorner(o, size, left, bottom)
-  if (solid[cell + cols + 1]) offCorner(o, size, right, bottom)
+  if (solid(cell - 1)) o.x = Math.max(o.x, left + size)
+  if (solid(cell + 1)) o.x = Math.min(o.x, right - size)
+  if (solid(cell - cols)) o.z = Math.max(o.z, top + size)
+  if (solid(cell + cols)) o.z = Math.min(o.z, bottom - size)
+  if (solid(cell - cols - 1)) offCorner(o, size, left, top)
+  if (solid(cell - cols + 1)) offCorner(o, size, right, top)
+  if (solid(cell + cols - 1)) offCorner(o, size, left, bottom)
+  if (solid(cell + cols + 1)) offCorner(o, size, right, bottom)
 }
 
 function offCorner(o: Vec, size: number, x: number, z: number) {
@@ -162,7 +175,7 @@ function mapTo(plan: Plan, goal: number, reach = REACH): WayMap {
       if (steps[cell] >= reach) break
       // The edge of every plan is wall, so a neighbour is never off the drawing.
       for (const next of [cell - 1, cell + 1, cell - cols, cell + cols])
-        if (!solid[next] && steps[next] < 0) { steps[next] = steps[cell] + 1; queue.push(next) }
+        if (!blocks(plan, cell, next) && steps[next] < 0) { steps[next] = steps[cell] + 1; queue.push(next) }
     }
   }
   const map = { steps, sight: new Uint8Array(solid.length), goal }
@@ -172,13 +185,14 @@ function mapTo(plan: Plan, goal: number, reach = REACH): WayMap {
 }
 
 /** The neighbour nearest the goal. Never cuts a corner. */
-function nextCell({ cols, solid }: Plan, { steps }: WayMap, cell: number) {
+function nextCell(plan: Plan, { steps }: WayMap, cell: number) {
+  const { cols } = plan
   let best = -1
   let least = steps[cell] < 0 ? Infinity : steps[cell]
   for (const di of [0, -1, 1])
     for (const dj of [0, -1, 1]) {
       const next = cell + di + dj * cols
-      if (steps[next] < 0 || steps[next] >= least || solid[cell + di] || solid[cell + dj * cols]) continue
+      if (steps[next] < 0 || steps[next] >= least || (di && blocks(plan, cell, cell + di)) || (dj && blocks(plan, cell, cell + dj * cols)) || parts(plan, cell, next)) continue
       best = next
       least = steps[next]
     }
@@ -196,8 +210,12 @@ function inSight(plan: Plan, { sight, goal }: WayMap, cell: number) {
     const d = toward(a, b)
     sight[cell] = !d || [-SHOULDER, SHOULDER].every((side) => {
       const n = Math.ceil(dist(a, b) / 0.5)
-      for (let i = 0; i <= n; i++)
-        if (isSolid(plan, cellAt(plan, { x: a.x + d.z * side + ((b.x - a.x) * i) / n, z: a.z - d.x * side + ((b.z - a.z) * i) / n }))) return false
+      let from = cell
+      for (let i = 0; i <= n; i++) {
+        const at = cellAt(plan, { x: a.x + d.z * side + ((b.x - a.x) * i) / n, z: a.z - d.x * side + ((b.z - a.z) * i) / n })
+        if (blocks(plan, from, at)) return false
+        from = at
+      }
       return true
     }) ? 1 : 2
   }

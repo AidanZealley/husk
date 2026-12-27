@@ -209,6 +209,28 @@ function slay(run: Run, f: Foe, at: Struck, stop: number, drops: number, tune: T
     }
 }
 
+/** What a fall costs a hero, which never kills, and how long they are out of breath. */
+const FALL = 12
+/** The share of its health that a fall takes from an enemy, but at least so much, and from one with a crown, and how long it lies there. */
+const [DASHED, LEAST, CROWNED, WINDED] = [0.4, 3, 0.18, 1.7]
+export function dropHero(run: Run, h: Hero, tune: Tune) {
+  h.hp = Math.min(h.hp, Math.max(1, h.hp - FALL * tune.enemyDamage * h.strength.taken))
+  Object.assign(h, { vx: h.vx * 0.3, vz: h.vz * 0.3, buffer: null, action: { kind: 'hurt', t: 0 }, safe: Math.max(h.safe, 0.5) })
+  hold(h, 0.1)
+  emit(run, { type: 'fall', x: h.x, z: h.z, size: 1 })
+}
+/** Takes the small ones out and leaves the large helpless for a while, whatever they were doing. */
+export function dropFoe(run: Run, f: Foe, tune: Tune) {
+  const { size, blast } = specOf(f)
+  const at = { id: f.id, x: f.x, z: f.z, dx: 0, dz: 0, foe: f.kind, blow: 'burst' as const }
+  Object.assign(f, { vx: f.vx * 0.3, vz: f.vz * 0.3 })
+  emit(run, { type: 'fall', x: f.x, z: f.z, size })
+  if (blast) return light(run, f)
+  deal(run, f, Math.max(LEAST, f.full * (f.elite ? CROWNED : DASHED)), at, 0, tune)
+  if (f.hp <= 0) return fell(run, f, at, 0, tune)
+  f.action = { kind: 'daze', t: 0, time: WINDED }
+}
+
 /** Throws back everyone near a point without hurting them, and breaks off whatever the lighter ones were doing. */
 export function clearSpace(run: Run, at: Vec, reach: number, push: number) {
   for (const f of run.foes) {
