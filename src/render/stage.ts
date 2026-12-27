@@ -25,7 +25,7 @@ import { DUST, Dust } from './dust'
 import type { Pipeline } from './pipeline'
 import { sceneOf } from './forging'
 import { Framing } from './framing'
-import { mix } from './rig'
+import { mix, span } from './rig'
 import { lit, newLit } from './temper'
 import { FORMS, KNEELS, LIES, Passing } from './passing'
 import { Reach } from './reach'
@@ -91,6 +91,11 @@ export const anvilIn = (area: Area) => { const smith = livingIn(area).find(({ id
 
 const at = ({ x, z }: Vec) => ({ x, z })
 /** Draws a run. Reads the run and its events, and never changes either. */
+/** With less of their health than this, the red begins to close in. */
+const FAINT = 0.38
+/** Whoever asked for less movement gets the red without its beat. */
+const CALM = matchMedia('(prefers-reduced-motion: reduce)')
+
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
   private scene = new THREE.Scene()
@@ -869,7 +874,25 @@ export class Stage {
     view.x += this.kick.x * opts.tune.shake
     view.z += this.kick.z * opts.tune.shake
     view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.tune.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.tune.shake)
+    this.fail(hero, opts.tune, view, dt, !!opts.view)
     this.pipe.render(view, this.time)
+  }
+
+  private failing = { drain: 0, wane: 0, beats: 0 }
+  /** The world as someone sees it who is nearly gone: red closes in with their health, faster beating the less there is, and what is not them loses its colour once they fall. */
+  private fail(hero: Hero, tune: Tune, view: THREE.Vector3, dt: number, posed: boolean) {
+    const f = this.failing
+    const left = hero.hp / tune.health
+    const falls = stands(hero) || posed ? 0 : hero.action.kind === 'down' ? 0.62 : 1
+    const wanes = posed || falls ? 0 : 1 - span(left, 0.05, FAINT)
+    f.drain += Math.sign(falls - f.drain) * Math.min(Math.abs(falls - f.drain), dt * (falls ? 0.95 : 2.5))
+    f.wane += (wanes - f.wane) * Math.min(1, dt * 5)
+    if (f.wane < 0.004) f.wane = f.beats = 0
+    f.beats += dt * (1.1 + f.wane * 0.9)
+    // Two knocks and a rest.
+    const k = f.beats % 1
+    const beat = f.wane && !CALM.matches ? Math.exp(-k * 9) + (k > 0.24 ? 0.6 * Math.exp(-(k - 0.24) * 9) : 0) : 0
+    this.pipe.fade(f.drain, f.wane, beat, this.pipe.locate(hero.x, hero.z, view, 0.8))
   }
 
   /** Being taken apart after a fall, and put together at home, and the teacher's coming. Says how far under the floor the player is for it. */

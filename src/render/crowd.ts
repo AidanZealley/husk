@@ -157,6 +157,9 @@ export class Crowd {
       if(vI.y>.5){ float edge=max(.05,2.*fwidth(vUv.x)); bool rim=x>1.-edge||along>1.-edge*.25;
         bool arrow=fract(along*vI.z*.55+x*.45-uTime*2.2)<.3;
         gl_FragColor=vec4(col*(rim?1.9:1.2), rim?.95:(along<p?.66:.22)+(arrow?.2:0.)); return; }
+      // Under a burning link the floor glows as far as it hurts, with a torn edge and cracks that run along it.
+      if(vI.y<-.5){ float z=along*vI.z, n=vn(vec2(z*3.1+uTime*.7,vUv.x*3.))*.6+vn(vec2(z*8.-uTime,vUv.x*7.))*.4, ends=min(1.,min(z,vI.z-z)*1.4);
+        float f=.62+.38*ends-x-n*.42; if(f<0.) discard; bool crack=abs(n-.5)<.055; gl_FragColor=vec4(col*(f<.12?2.1:crack?1.9:1.),f<.12||crack?.95:.4); return; }
       if(x>.9-.55*p) discard;
       gl_FragColor=vec4(col*1.5, vUv.y*(.25+.6*p)*step(.35,fract((1.-vUv.y)*9.-uTime*3.)));`)
     // A shockwave: a band with a hard bright front and gaps in it. Its size is where the front has come to.
@@ -174,13 +177,27 @@ export class Crowd {
     // A choir's song, running along the beam toward whoever it holds. One unit long and scaled to fit.
     this.beams = many(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), additive(`uniform vec3 col; void main(){
       float beat=fract(vP.z*2.-uTime*1.6); gl_FragColor=vec4(col*1.6, .22+.6*smoothstep(.75,1.,beat)); }`, { col: { value: new THREE.Color(look.glow) } }), BEAMS * heroes)
-    // Between three that belong together, one unit long, over everything so that a crowd cannot hide who they are. Gold as they are, with light running along it,
-    // which leaps up as what one was dealt goes out to the others. A burning one is a chain of fire. `vI` is how struck they are, whether it burns, and its length.
-    const link = additive(`void main(){ float x=abs(vUv.x-.5)*2., z=vUv.y*vI.z, run=pow(.5+.5*sin(z*2.6-uTime*7.),6.)+pow(.5+.5*sin(z*2.6+uTime*7.),6.);
-      if(vI.y<.5){ float w=.13+.07*run+.3*vI.x, f=step(x,w)+max(0.,1.-x)*max(0.,1.-x)*(.3+.6*vI.x); if(f<.05) discard;
-        gl_FragColor=vec4(mix(vec3(1.5,.8,.12),vec3(2.4,1.9,1.),max(vI.x,run*.5)),min(1.,f)); return; }
-      float n=vn(vec2(z*3.-uTime*3.,x*2.+uTime*2.))*.7+vn(vec2(z*8.+uTime*5.,x*5.))*.4, f=1.05-x-n*.75; if(f<.05) discard;
-      bool ring=abs(fract(z*2.2)-.5)<.33&&x<.3&&x>.12; gl_FragColor=vec4(ring?vec3(.5,.06,.02):f>.5?vec3(2.8,1.9,.8):f>.24?vec3(2.4,.75,.08):vec3(1.3,.16,.03),min(1.,f*2.4)); }`)
+    // Between three that belong together, one unit long, over everything so that a crowd cannot hide who they are. Those who share have three threads of light winding
+    // round each other, which swell as what one was dealt goes out to the others. A burning one is lightning in a skin of fire, and it never lies where it lay a moment
+    // ago. Both are drawn to a point at either end. `vI` is how struck they are, whether it burns, and its length.
+    const link = additive(`float sat(float x){ return clamp(x,0.,1.); }
+      float bolt(float z,float seed,float hz){ float s=floor(uTime*hz)*7.3+seed; return (vn(vec2(z*1.7,s))-.5)*1.05+(vn(vec2(z*5.,s+3.))-.5)*.5+(vn(vec2(z*13.,s+5.))-.5)*.16; }
+      void main(){ float x=vUv.x*2.-1., z=vUv.y*vI.z, t=uTime, ends=sat(z*.9)*sat((vI.z-z)*.9), hit=vI.x; vec3 o=vec3(0.); float a=0.;
+        if(vI.y<.5){
+          for(int i=0;i<3;i++){ float n=float(i), turn=z*2.1-t*3.1+n*2.094, wide=(.42+.2*vn(vec2(z*.8-t,n))+.25*hit)*ends;
+            float run=pow(.5+.5*sin(z*1.7+t*(n>1.5?-6.:6.)+n*2.),10.), d=abs(x-sin(turn)*wide), front=.5+.5*cos(turn), w=.045+.05*front+.09*run+.1*hit;
+            float body=step(d,w), glow=max(0.,1.-d/(w+.3)); glow*=glow;
+            vec3 c=mix(vec3(1.35,.66,.08),vec3(2.5,1.9,.9),max(hit,max(run,front*.35)));
+            float k=max(body*(.55+.45*front),glow*(.28+.3*run+.4*hit)); if(k>a){ a=k; o=c; } }
+          vec2 q=vec2(x*3.,z*3.-t*2.2), cell=floor(q); float h=h21(cell); if(h>.86&&max(abs(fract(q.x)-.5),abs(fract(q.y)-.5))<.16&&ends>.5){ a=max(a,.8); o=vec3(2.2,1.6,.6); }
+          if(a<.05) discard; gl_FragColor=vec4(o,min(1.,a)); return; }
+        float sway=.24*sin(z*1.4-t*2.3)*ends;
+        float lick=vn(vec2(z*2.6-t*2.4,x*1.6+t*3.))*.65+vn(vec2(z*7.+t*4.,x*4.-t*5.))*.4, fire=.7*(.4+.6*ends)-abs(x-sway)-lick*.62;
+        if(fire>0.){ a=min(1.,fire*3.+.3); o=fire>.42?vec3(1.5,.55,.04):fire>.2?vec3(1.05,.2,.01):vec3(.55,.045,.02); }
+        for(int i=0;i<3;i++){ float n=float(i), on=step(n<.5?-1.:.45,vn(vec2(floor(t*11.)+n*9.,n))), d=abs(x-bolt(z,n*31.,n<.5?15.:n<1.5?11.:19.)*ends*(n<.5?.85:1.35)), w=(n<.5?.075:.04)+.05*hit;
+          float glow=max(0.,1.-d/(w+.2)); glow*=glow; if(on*glow*.7>a){ a=on*glow*.7; o=vec3(1.7,.4,.05); } if(on>.5&&d<w){ a=1.; o=n<.5?vec3(2.6,2.2,1.5):vec3(2.2,1.2,.35); } }
+        vec2 q=vec2(x*3.4-t*.6,z*3.4+t*5.*(h21(vec2(floor(x*3.),3.))-.5)); if(h21(floor(q))>.9&&max(abs(fract(q.x)-.5),abs(fract(q.y)-.5))<.2){ a=max(a,.95); o=vec3(2.,.9,.15); }
+        if(a<.05) discard; gl_FragColor=vec4(o,a); }`)
     link.depthTest = false
     this.links = many(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), link, LINKS * heroes)
     this.links.setColorAt(0, new THREE.Color())
@@ -365,13 +382,13 @@ export class Crowd {
     const burns = a.tie!.bond === 'burning'
     if (burns) {
       const way = Math.atan2(b.x - a.x, b.z - a.z)
-      this.warn(this.lanes, M.compose(V.set(a.x, 0.13, a.z), Q.setFromAxisAngle(UP, way), S.set(WIDE * 2, 1, dist(a, b))), 1, 0.2, 0)
+      this.warn(this.lanes, M.compose(V.set(a.x, 0.13, a.z), Q.setFromAxisAngle(UP, way), S.set(WIDE * 2.6, 1, dist(a, b))), 1, -1, dist(a, b))
     }
     V.set(a.x, 0.95, a.z)
     const along = S.set(b.x - a.x, 0, b.z - a.z)
     const [r, u] = [along.dot(R), along.dot(U)]
     const l = Math.hypot(r, u) || 1
-    const side = new THREE.Vector3().addScaledVector(R, u / l).addScaledVector(U, -r / l).multiplyScalar(burns ? 0.62 : 0.4)
+    const side = new THREE.Vector3().addScaledVector(R, u / l).addScaledVector(U, -r / l).multiplyScalar(burns ? 1.7 : 1.05)
     M.makeBasis(side, along, F).setPosition(V)
     this.links.setMatrixAt(this.links.count, M)
     this.links.instanceColor!.setXYZ(this.links.count++, Math.max(a.flash, b.flash) / 0.09, burns ? 1 : 0, dist(a, b))

@@ -101,7 +101,7 @@ export class Pipeline {
   private palette = new THREE.DataTexture(new Float32Array(MAX_PALETTE * 8), MAX_PALETTE, 2, THREE.RGBAFormat, THREE.FloatType)
   private grade = pass(
     `uniform sampler2D tC,tD,tB,tW; uniform vec2 px,cam; uniform float zoom,uTime,exposure,bloom,dither,vig,rayS; uniform vec3 rayC;
-     uniform highp sampler2D pal; uniform int palN,palAll; uniform vec3 rim; uniform float uSpill; ${NOISE} ${OKLAB}
+     uniform highp sampler2D pal; uniform int palN,palAll; uniform vec3 rim; uniform float uSpill,drain,wane,beat; uniform vec2 hub; ${NOISE} ${OKLAB}
      float dep(vec2 o){ return texture2D(tD,vUv+o*px).r*99.9; }
      float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int v=((x^y)&1)*8+(y&1)*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
      void main(){
@@ -154,7 +154,14 @@ export class Pipeline {
        int n=hero||boss?palAll:palN;
        float best=1e9; int pick=0;
        for(int i=danger?n-${WARNING.length}:0;i<n;i++){ vec3 q=L-texelFetch(pal,ivec2(i,0),0).rgb; float e=dot(q*vec3(1.,1.35,1.35),q); if(e<best){best=e;pick=i;} }
-       gl_FragColor=vec4(texelFetch(pal,ivec2(pick,1),0).rgb,1); }`,
+       vec3 o=texelFetch(pal,ivec2(pick,1),0).rgb;
+       // Both are laid over the finished colours in whole steps, so they are as coarse as the picture. The colour goes from the edges in, and the hero keeps theirs.
+       if(drain>0.&&!hero){ vec2 q=vUv-hub; q.x*=px.y/px.x; float left=mix(1.35,-.3,drain)-length(q)+(vn(wp*.04)-.5)*.3+bayer(ivec2(wp))*.22; // The light they are taken apart in is all that stays as it was.
+         if(left<0.&&!(length(q)<.24&&c.r>.62&&c.g>.55)) o=vec3(dot(o,vec3(.3,.59,.11)))*vec3(.8,.84,.98)*(left<-.35?.8:.92); }
+       // The red of health, never over a warning.
+       if(wane>0.&&!danger){ vec2 e=pow(abs(vUv*2.-1.),vec2(2.6)); float in_=length(e)+(fbm(gl_FragCoord.xy*.03+vec2(0.,uTime*.15))-.5)*.75-mix(1.45,.5,wane)+.12*beat+bayer(ivec2(gl_FragCoord.xy))*.3;
+         if(in_>0.) o=in_>.62?mix(o,vec3(.16,.012,.035),.9):in_>.3?mix(o,vec3(.42,.03,.07),.75):mix(o,vec3(.72,.09,.12),.42); }
+       gl_FragColor=vec4(o,1); }`,
     {
       tC: { value: this.main.texture }, tD: { value: this.main.depthTexture },
       tB: { value: this.blurA.texture }, tW: { value: this.wideA.texture },
@@ -162,7 +169,7 @@ export class Pipeline {
       exposure: { value: 1 }, bloom: { value: 1 }, dither: { value: 0 }, vig: { value: 0 }, rayS: { value: 0 },
       rayC: { value: new THREE.Color() },
       pal: { value: this.palette },
-      uSpill: lit.uSpill,
+      uSpill: lit.uSpill, drain: { value: 0 }, wane: { value: 0 }, beat: { value: 0 }, hub: { value: new THREE.Vector2(0.5, 0.5) },
       palN: { value: 0 }, palAll: { value: 0 }, rim: { value: new THREE.Color() },
     },
   )
@@ -213,6 +220,16 @@ export class Pipeline {
     this.setRays(k)
     this.renderer.setClearColor(k.sky, 1)
     shared.uAbyss.value.set(k.sky)
+  }
+
+  /**
+   * How the player is: `drain` is how much of the colour has left the world, `wane` how far the red at the edges has closed in, and `beat` how hard their heart
+   * is beating this moment, all from 0 to 1. `x` and `y` are where they stand in the window.
+   */
+  fade(drain: number, wane: number, beat: number, [x, y]: number[]) {
+    const u = this.grade.uniforms
+    ;[u.drain.value, u.wane.value, u.beat.value] = [drain, wane, beat]
+    u.hub.value.set(x / innerWidth, 1 - y / innerHeight)
   }
 
   setRays({ rays }: Look, deep = false) { this.grade.uniforms.rayS.value = deep ? rays.below ?? rays.strength : rays.strength }
