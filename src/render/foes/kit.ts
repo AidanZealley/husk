@@ -85,8 +85,6 @@ export type Design = {
   after: Track
   rise: Track
   daze: Pose
-  /** How far over it lies once it has been thrown, if it does not stand upright: a low one ends on its back. */
-  lies?: number
   walk(out: Pose, b: Body, w: Walk): void
   /** Laid over anything it does while it heats up, from 0 to 1. */
   primed?(out: Pose, heat: number, time: number): void

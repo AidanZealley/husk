@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import type { Blow, BodyKind, Foe } from '../sim/run'
 import { AIR, ROLLED } from '../sim/thrown'
-import { FLAT, foeOverBy, tumble } from './tumble'
+import { crouches, foeOverBy, shakes, tumble } from './tumble'
 import { specOf } from '../sim/foes'
 import { DESIGNS } from './foes'
 import { type Body, hash, KEYS, type Model, play, type Pose, ZERO } from './foes/kit'
-import { clamp01, smooth, span } from './rig'
+import { clamp01, mix, smooth, span } from './rig'
 
 /**
  * How every enemy moves. An attack is a list of key poses at fixed times, so contact lands on the frame the
@@ -43,6 +43,8 @@ export function impact(b: Body, blow: Blow, dx: number, dz: number) {
 const FADE: Record<NonNullable<Body['doing']>, number> = { rise: 0.01, move: 0.22, windup: 0.14, strike: 0.03, recover: 0.05, stagger: 0.035, daze: 0.12, thrown: 0.08, stuck: 0.12, dying: 0.12, throes: 0.08 }
 const root = new THREE.Matrix4()
 const spun = new THREE.Quaternion()
+const sway = new THREE.Quaternion()
+const AHEAD = new THREE.Vector3(0, 0, 1)
 const at = new THREE.Vector3()
 const grown = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
@@ -84,12 +86,15 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
       want.heat *= 0.7 + 0.5 * hash(Math.floor(time * 11))
       break
     case 'thrown': {
-      // Limbs fly while it does, and it is limp once it lies.
+      // Limbs fly while it tumbles. Then it is on its feet, low, and shakes itself like a wet dog: the head first, and the body after it.
       const loose = 1 - span(t, AIR, ROLLED)
-      Object.assign(want, design.daze)
-      want.twist += Math.sin(time * 17 + b.seed) * 0.5 * loose
-      want.roll += Math.sin(time * 13 + b.seed) * 0.35 * loose
-      want.cock += Math.sin(time * 19 + b.seed) * 0.5 * loose
+      const low = crouches(t)
+      const shake = shakes(t)
+      for (const n of KEYS) want[n] = mix(rest[n], design.daze[n], low)
+      want.twist += Math.sin(time * 17 + b.seed) * 0.5 * loose + Math.sin(t * 34 - 0.9) * 0.6 * shake
+      want.roll += Math.sin(time * 13 + b.seed) * 0.35 * loose + Math.sin(t * 34 - 0.5) * 0.24 * shake
+      want.cock += Math.sin(time * 19 + b.seed) * 0.5 * loose + Math.sin(t * 34) * 1.1 * shake
+      want.hipY -= 0.12 * low * (1 - loose)
       want.heat *= 0.5 + 0.5 * hash(Math.floor(time * 11))
       break
     }
@@ -146,8 +151,9 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
     // A new throw is told by its clock having gone back.
     if (!b.thrown || t < b.thrown.t) b.thrown = { t, fast: speed > 6, bowled: t >= AIR }
     b.thrown.t = t
-    const { turn, off } = tumble(f.action.way, foeOverBy(t, b.thrown.fast, b.thrown.bowled, design.lies ?? FLAT), rest.hipY * design.size * b.grown, spec.size * 0.55)
-    root.compose(at.add(off), spun.premultiply(turn), grown)
+    const { turn, off } = tumble(f.action.way, foeOverBy(t, b.thrown.fast, b.thrown.bowled), rest.hipY * design.size * b.grown, spec.size * 0.55)
+    // The whole of it goes from side to side along its spine, legs and all.
+    root.compose(at.add(off), spun.premultiply(turn).multiply(sway.setFromAxisAngle(AHEAD, Math.sin(t * 34 - 0.5) * 0.24 * shakes(t))), grown)
   } else b.thrown = undefined
   for (let i = 0; i < b.shown.length; i++) {
     bones[i].updateMatrix()

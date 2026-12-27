@@ -1,20 +1,21 @@
 import * as THREE from 'three'
-import { AIR, HERO_UP, ROLLED, STIRS, UP } from '../sim/thrown'
+import { AIR, HERO_UP, ROLLED, UP } from '../sim/thrown'
 import { mix, smooth, span } from './rig'
 
 /** How a body that was thrown turns over. It goes over its own middle, and rests on whatever part of it is lowest, so it rolls along the floor and never through it. */
 
-/** How far over someone lies who stands upright: on their front, a little short of it because nobody is that flat. */
-export const FLAT = 1.4
 const whole = Math.PI * 2
-/** How far over an enemy is: head first through the air, over once more if it came fast, then as far over as it lies, then up the shorter way. */
-export function foeOverBy(t: number, fast: boolean, bowled: boolean, lies: number) {
-  const flat = lies + (fast ? whole : 0)
+/** How far over an enemy is: head first through the air, further if it came fast, and then the rest of the way round on to its feet. */
+export function foeOverBy(t: number, fast: boolean, bowled: boolean) {
   const lands = bowled ? 0 : fast ? 2.4 : 1
-  if (t < AIR) return lands * (t / AIR) ** 1.3
-  if (t < STIRS) return mix(lands, flat, 1 - (1 - span(t, AIR, ROLLED)) ** 2)
-  return mix(flat, Math.round(flat / whole + 0.1) * whole, smooth(span(t, STIRS, UP)))
+  return t < AIR ? lands * (t / AIR) ** 1.3 : mix(lands, whole, 1 - (1 - span(t, AIR, ROLLED)) ** 1.6)
 }
+/** When it begins to shake itself, and when it is done. */
+const SHAKES = [1.12, 1.88] as const
+/** How hard it shakes: nothing at first, while it finds its feet, and then less and less. */
+export const shakes = (t: number) => { const k = span(t, ...SHAKES); return Math.min(1, k * 6) * (1 - k) ** 0.7 }
+/** How low it still crouches from the landing. */
+export const crouches = (t: number) => 1 - smooth(span(t, SHAKES[0], UP))
 /** A hero tucks in and comes up out of the roll. */
 export const heroOverBy = (t: number) => (t < AIR ? 0.5 * (t / AIR) ** 2 : mix(0.5, whole, smooth(span(t, AIR, HERO_UP))))
 

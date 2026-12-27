@@ -50,7 +50,6 @@ export const ram: Design = {
     [0.84, key(RAM, { hipY: 0.72, lean: 0.25, nod: 0.6, ...feet(0.4, 0.08, -0.5, -0.4) })],
     [1, RAM],
   ],
-  lies: 2.9,
   daze: key(RAM, { hipY: 0.66, hipZ: -0.3, lean: -0.3, nod: 0.5, cock: 0.3, ...hands(0.6, 0.08, 0.7), ...feet(0.55, 0.08, -0.35, -0.2), heat: 0.5 }),
   walk(p, b, { time, amount, ahead, side }) {
     const c = b.cycle * Math.PI * 2

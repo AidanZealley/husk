@@ -233,6 +233,7 @@ export class Stage {
         ...this.players.flatMap(p => [p.mark, p.rescue]), ...[...this.rings, ...this.slashes, ...this.scars].map(f => f.m),
         this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group,
       ])
+      if (this.treads) this.crowd.paint(w.surface, this.treads)
     }
     this.crowd.prepare()
     this.present()
@@ -859,7 +860,7 @@ export class Stage {
     })
     for (let i = 0; i < this.bolts.count; i++) this.bolts.setColorAt(i, C.set(glow(flights[i].by)))
     this.bolts.instanceColor!.needsUpdate = this.bolts.count > 0
-    fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1, s.z) })
+    fill(this.casts, run.shots.filter((s) => s.from === 'foe'), (s) => { const k = 1 + Math.sin(this.time * 20 + s.id) * 0.15; m.makeScale(k, k, k).setPosition(s.x, 1 + (run.area.terrain?.height(s) ?? 0), s.z) })
     fill(this.orbs, run.orbs.filter(this.shows), (o) => m.compose(new THREE.Vector3(o.x, 0.6 + Math.sin(this.time * 4 + o.id) * 0.12, o.z), q.setFromAxisAngle(up, this.time * 3), one))
 
     this.signatures.draw(run, dt, this.players.map(({ hilt, point, kit }) => ({ hilt, point, color: glowsOf(kit.arms).weapon })), opts.tune)

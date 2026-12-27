@@ -1,5 +1,5 @@
 /**
- * Somebody sent off their feet: through the air if they went over an edge, then rolling, then lying there, then getting up. One clock runs
+ * Somebody sent off their feet: through the air if they went over an edge, then rolling, then on their feet but not yet themselves. One clock runs
  * through all of it, so everything else follows from `t`: how high they are, whether anyone can touch them, and when they are up again.
  * Whoever is knocked over by a body that comes rolling starts at the landing.
  */
@@ -14,8 +14,8 @@ export type Thrown = {
 
 /** When they land, and when they have stopped rolling. */
 export const [AIR, ROLLED] = [0.42, 0.95]
-/** When an enemy begins to get up, and is up. A hero rolls straight on to their feet. */
-export const [STIRS, UP, HERO_UP] = [1.6, 2.1, 0.86]
+/** When an enemy has come to its senses, and a hero, who is up from the roll at once. */
+export const [UP, HERO_UP] = [2.1, 0.86]
 /** How much higher they would go before they fall, if this were a flat line and not a fall. */
 const HOP = 2.4
 

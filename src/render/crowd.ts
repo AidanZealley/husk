@@ -1,12 +1,13 @@
 import { HIGH } from '../sim/levels'
 import { isAloft, lift } from '../sim/thrown'
-import { settle } from './terrain'
+import { Paint, settle } from './terrain'
 import * as THREE from 'three'
 import { isBoss, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
-import { dist } from '../sim/math'
+import type { Area } from '../sim/area'
+import { dist, type Vec } from '../sim/math'
 import { linksOf, WIDE } from '../sim/trios'
 import type { Blow, BossKind, BodyKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
@@ -24,6 +25,8 @@ import { MARK, tierOf, tiers } from './tiers'
 /** The most of each drawn at once, for each hero in the run, because more heroes bring more monsters. ROOM is for bodies of one kind, living and dead. */
 const ROOM = 72
 const WARNINGS = 48
+/** How many times as many where a warning may lie on several heights at once. */
+const LAYERS = 4
 const BEAMS = 24
 /** Tells the shader of a warning that this one has landed and stays. Those still coming run from 0 to 1. */
 const LINGERS = 2
@@ -99,6 +102,7 @@ export class Crowd {
   private growth: Growth | null
   /** Whether those who protect others here do it with roots. */
   private readonly caged: boolean
+  private ground?: Paint
 
   constructor(scene: THREE.Scene, look: World['foe'], private readonly kinds: BodyKind[], private tell: (m: CrowdMoment) => void, heroes = 1) {
     const glsl = (c: THREE.Color) => `vec3(${c.toArray().map((n) => n.toFixed(3)).join(',')})`
@@ -139,7 +143,7 @@ export class Crowd {
     this.caged = kinds.some((k) => specOf({ kind: k }).tether > 0 && DESIGNS[k].grows === 'roots')
     this.growth = kinds.some((k) => DESIGNS[k].grows) ? new Growth(scene, painted!, heroes) : null
     const warnings = (g: THREE.BufferGeometry, fragment: string) => {
-      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), marked(decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), 'warning'), WARNINGS * heroes)
+      const mesh = new THREE.InstancedMesh(g.rotateX(-Math.PI / 2), marked(decal(`uniform vec3 col; void main(){ ${fragment} }`, { col: { value: new THREE.Color(DANGER) } }), 'warning'), WARNINGS * LAYERS * heroes)
       mesh.setColorAt(0, new THREE.Color())
       mesh.frustumCulled = false
       scene.add(mesh)
@@ -223,6 +227,11 @@ export class Crowd {
     this.bars.setColorAt(0, new THREE.Color())
     this.bars.renderOrder = 10
     this.bars.layers.set(UNREFLECTED)
+  }
+
+  /** Has every warning lie on the ground of an area that is not flat. */
+  paint(area: Area, map: THREE.Texture) {
+    this.ground = new Paint(area, map, [this.zones, this.lanes, this.shocks].map((mesh) => mesh.material as THREE.Material))
   }
 
   /** Puts one of everything in view, so the warm-up frame compiles every shader. */
@@ -387,8 +396,8 @@ export class Crowd {
       const way = Math.atan2(b.x - a.x, b.z - a.z)
       this.warn(this.lanes, M.compose(V.set(a.x, 0.13, a.z), Q.setFromAxisAngle(UP, way), S.set(WIDE * 2.6, 1, dist(a, b))), 1, -1, dist(a, b))
     }
-    V.set(a.x, 0.95, a.z)
-    const along = S.set(b.x - a.x, 0, b.z - a.z)
+    V.set(a.x, 0.95 + (from.y ?? 0), a.z)
+    const along = S.set(b.x - a.x, (to.y ?? 0) - (from.y ?? 0), b.z - a.z)
     const [r, u] = [along.dot(R), along.dot(U)]
     const l = Math.hypot(r, u) || 1
     const side = new THREE.Vector3().addScaledVector(R, u / l).addScaledVector(U, -r / l).multiplyScalar(burns ? 1.7 : 1.05)
@@ -397,7 +406,7 @@ export class Crowd {
     this.links.instanceColor!.setXYZ(this.links.count++, Math.max(a.flash, b.flash) / 0.09, burns ? 1 : 0, dist(a, b))
   }
 
-  private shell({ kind, grown, shell, x, z }: Body, on: boolean, dt: number) {
+  private shell({ kind, grown, shell, x, y = 0, z }: Body, on: boolean, dt: number) {
     shell.on += ((on ? 1 : 0) - shell.on) * Math.min(1, dt * 9)
     shell.hit = Math.max(0, shell.hit - dt * 5)
     if (shell.on < 0.02 || this.shells.count >= this.shells.instanceMatrix.count) return
@@ -405,7 +414,7 @@ export class Crowd {
     // Where roots close round them, those say it, and the glass only shows when it is struck.
     this.shells.instanceColor!.setXYZ(this.shells.count, shell.on * (this.caged ? 0.22 : 1), shell.hit, 0)
     // It closes in from outside as it forms, and bulges where it is struck.
-    M.compose(V.set(x, size * 0.95, z), Q.identity(), S.set(1, 1.15, 1).multiplyScalar(size * (1.5 - 0.35 * shell.on + 0.06 * shell.hit)))
+    M.compose(V.set(x, y + size * 0.95, z), Q.identity(), S.set(1, 1.15, 1).multiplyScalar(size * (1.5 - 0.35 * shell.on + 0.06 * shell.hit)))
     this.shells.setMatrixAt(this.shells.count++, M)
   }
 
@@ -537,15 +546,23 @@ export class Crowd {
     const at = middleOf(f, spec)
     const place = (x: number, z: number, way = f.facing, off = 0) => M.compose(V.set(at.x + Math.sin(way) * off, 0.13, at.z + Math.cos(way) * off), Q.setFromAxisAngle(UP, way), S.set(x, 1, z))
     if (wind && spec.warn === 'aim') this.warn(this.lanes, place(0.7, 9), wind, 0, 0)
-    else if (wind && spec.warn === 'lane') for (const way of spec.lanes) this.warn(this.lanes, place(lane.width, lane.length - spec.hole, f.facing + way, spec.hole), wind, 1, lane.length - spec.hole)
-    else { const r = spec.reach || 2; this.warn(this.zones, place(r, r), wind, rise || -spec.hole / r, spec.arc) }
+    else if (wind && spec.warn === 'lane') for (const way of spec.lanes) this.warn(this.lanes, place(lane.width, lane.length - spec.hole, f.facing + way, spec.hole), wind, 1, lane.length - spec.hole, f)
+    else { const r = spec.reach || 2; this.warn(this.zones, place(r, r), wind, rise || -spec.hole / r, spec.arc, spec.blast && !rise ? undefined : f) }
   }
 
-  /** `rise` is how much of whoever is coming up out of the floor is still under it, or, below zero, how much of the middle is safe. */
-  private warn(mesh: THREE.InstancedMesh, at: THREE.Matrix4, wind: number, rise: number, arc: number) {
-    if (mesh.count >= mesh.instanceMatrix.count) return
-    mesh.setMatrixAt(mesh.count, at)
-    mesh.instanceColor!.setXYZ(mesh.count++, wind, rise, arc)
+  /** `from` is where a blow is struck, if it does not reach across a drop. `rise` is how much of whoever is coming up out of the floor is still under it, or, below zero, how much of the middle is safe. */
+  private warn(mesh: THREE.InstancedMesh, at: THREE.Matrix4, wind: number, rise: number, arc: number, from?: Vec) {
+    const { elements: e } = at
+    // A lane goes from where it is put, and a circle lies round it, so either way this is as far as it comes.
+    const heights = this.ground?.under({ x: e[12], z: e[14] }, Math.max(Math.hypot(e[0], e[2]), Math.hypot(e[8], e[10])), from) ?? [0]
+    const flat = e[13]
+    for (const h of heights) {
+      if (mesh.count >= mesh.instanceMatrix.count) break
+      e[13] = flat + h
+      mesh.setMatrixAt(mesh.count, at)
+      mesh.instanceColor!.setXYZ(mesh.count++, wind, rise, arc)
+    }
+    e[13] = flat
   }
 
   private clear() {
