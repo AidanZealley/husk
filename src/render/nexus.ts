@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Blocks, foliage, grass } from './build'
 import { additive, toon } from './materials'
 import { part } from './parts'
-import type { World } from './worlds'
+import type { Built, World } from './worlds'
 import { CampMark } from './camp'
 import { roots } from './foes/dress'
 import { rng } from './view'
@@ -43,7 +43,7 @@ export const nexus: World = {
   },
 }
 
-function orchard(scene: THREE.Scene) {
+function orchard(scene: THREE.Scene): Built {
   const plan = area.shape as Plan
   const people = livingIn(area)
   const camp = new CampMark(scene)
