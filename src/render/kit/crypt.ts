@@ -6,19 +6,36 @@ import { zoneWorld } from './zone'
 const PALETTE = `08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 241420 3f2428 643a2c 8f5630 c0762f f0993a ffb84c ffdf86 fff7d2
   2b2230 453644 675058 917468 bc9a76 e2c79a 14213c 22395a 38597c 5f8ba3 a6d0d0 2f86a8 4fc9ea d4f8ff 5f2f96 a45cf0 e6bcff`.trim().split(/\s+/)
 
+const MOON = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
+/** Puddles that are only there to shine, on the first floor. On the second, water that slows whoever wades in it: teal, with a pale edge that moves, as in the Works. */
+const WATER = `vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007;
+  if(uFloor<.5) o=mix(o,o*.35+mirror(wob)*.85+vec3(.002,.011,.017)*wet,w);
+  else if(uFloor<1.5){ float deep=wet+(vn(vW.xz*1.7)-.5)*.34; float pool=smoothstep(.44,.5,deep); if(pool>0.){
+    o=mix(o,o*.14+vec3(.003,.045,.062)+mirror(wob*2.4)*.75,pool); o+=vec3(.12,.36,.4)*pool*(1.-smoothstep(.5,.57,deep+.025*sin(uTime*1.1+vW.x)));
+    if(vn(vW.xz*vec2(2.,5.)+vec2(uTime*.3,0.))>.87) o+=vec3(.06,.2,.24)*pool; } }`
+/** What burns under the third floor shows between its slabs, wandering, and is never as red as a warning. */
+const EMBERS = `if(uFloor>1.5){ float hot=smoothstep(.38,.64,fbm(vW.xz*.22+7.)+.12*sin(uTime*.5+vW.x*.3+vW.z*.2)); float vein=1.-smoothstep(.0,.07,abs(vn(vW.xz*1.6+3.)-.5));
+  o+=vec3(1.25,.4,.05)*hot*(.05+vein*1.05)*(.8+.2*sin(uTime*2.+vW.x*2.)); }`
+
 /** The Crypt: moonlight from above, amber fire, and standing water. */
 export const crypt = zoneWorld({
   look: { palette: PALETTE, sky: '#0a0716', exposure: 1.3, bloom: 0.8, dither: 0.04, vignette: 0.55, rays: { color: '#3b4c92', strength: 0.1 }, rim: '#fff0d2' },
   foe: { color: '#938abf', glow: '#b06cff', outfit: candles },
+  motes: { color: '#ff9a3c', rise: 0.9, floor: 2 },
   dust: '#7a6a72',
   dark: '.0065,.005,.017',
   sky: { above: '#4c6cb4', below: '#241c3a', power: { open: 1, deep: 0.6 } },
-  sun: { color: '#7296e6', from: new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30), power: { open: 1.25, deep: 0.45 } },
+  sun: { color: '#7296e6', from: MOON, power: { open: 1.25, deep: 0.45 } },
+  floors: [
+    {},
+    { sky: { above: '#3f8fa8', below: '#12343a', power: { open: 0.95, deep: 0.7 } }, sun: { color: '#6fc4d8', from: MOON, power: { open: 0.95, deep: 0.4 } } },
+    { sky: { above: '#7a4a52', below: '#7a3412', power: { open: 0.95, deep: 0.75 } }, sun: { color: '#e08a52', from: MOON, power: { open: 0.75, deep: 0.35 } } },
+  ],
   carried: '#ffe2b8',
   floor: {
     color: '#2f3146',
     albedo: 'c=mix(c,vec3(.13,.11,.1),dust(vW));',
-    water: 'vec2 wob=(vec2(vn(vW.xz*5.+uTime*.6),vn(vW.zx*5.-uTime*.5))-.5)*.007; o=mix(o,o*.35+mirror(wob)*.85+vec3(.002,.011,.017)*wet,w);',
+    water: WATER + EMBERS,
     mist: '.008,.009,.03',
   },
   slab: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6; c=mix(c,vec3(.2,.17,.15),dust(vW)*.4);',

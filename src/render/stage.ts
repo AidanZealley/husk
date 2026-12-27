@@ -218,7 +218,7 @@ export class Stage {
     this.reach = new Reach(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
     this.scene.add(this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group)
-    if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
+    if (w.motes) this.scene.add((this.motes = motes(w.motes.color, w.motes.rise)))
     this.finds = new Finds(this.scene, (at, item, first) => {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
       if (first) this.tell({ type: 'falls', item, x: at.x, z: at.z })
@@ -254,6 +254,9 @@ export class Stage {
     if (!this.built.shift) return
     this.built.shift.enter(area)
     this.pipe.setRays(this.world.look, area.deep)
+    // Drawn even where there are none, so that no shader waits for the floor that has them.
+    const { floor } = this.world.motes ?? {}
+    this.motes?.geometry.setDrawRange(0, floor === undefined || floor === (area.floor ?? 0) ? Infinity : 0)
     this.focus.set(hero.x, 0, hero.z)
     this.framing = new Framing()
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
@@ -870,6 +873,7 @@ export class Stage {
     this.pipe.render(view, this.time)
   }
 
+  private motes?: THREE.Points
   private failing = { drain: 0, wane: 0, beats: 0 }
   /**
    * The world as someone sees it who is nearly gone: red closes in with their health, faster beating the less there is, and what is not them loses its colour once they fall.

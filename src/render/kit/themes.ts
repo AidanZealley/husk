@@ -7,5 +7,5 @@ import { WORKS } from './works-kinds.ts'
 const THEMES: Partial<Record<Area['world'], Theme>> = { 'crypt-zone': CRYPT, 'wilds-zone': WORKS }
 export function themeOf(area: Area): Theme {
   const theme = THEMES[area.world] ?? CRYPT
-  return area.deep ? { ...theme, ...theme.below } : theme
+  return { ...theme, ...(area.deep && theme.below), ...theme.floors?.[area.floor ?? 0] }
 }

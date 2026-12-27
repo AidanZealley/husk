@@ -28,6 +28,8 @@ export type Floor = {
    * elites. Big ones have burning links, and take the place of all of them. No rams, because nobody could get out of the way of a link that charges.
    */
   trios: Partial<Record<Part, { bond: Bond; of: readonly CommonKind[] }>>
+  /** Whether water stands beside its camps, which slows whoever wades through it, as the mire of the Works does. */
+  flooded?: true
 }
 
 export type Region = {
@@ -55,7 +57,7 @@ export const REGIONS: Record<RegionId, Region> = {
     name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, cast: [], troves: { set: 'leather', arms: 'wornArms' },
     floors: [
       { grade: 'low', damage: 1, health: 1, more: 0, elites: 0, trios: {} },
-      { grade: 'middle', damage: 1.1, health: 1.2, more: 0.3, elites: 1, trios: { 'two ways': { bond: 'shared', of: ['acolyte'] } } },
+      { grade: 'middle', damage: 1.1, health: 1.2, more: 0.3, elites: 1, trios: { 'two ways': { bond: 'shared', of: ['acolyte'] } }, flooded: true },
       { grade: 'high', damage: 1.2, health: 1.4, more: 0.5, elites: 2, trios: { 'first crowd': { bond: 'shared', of: ['husk'] }, 'two ways': { bond: 'shared', of: ['acolyte'] }, doorkeeper: { bond: 'burning', of: ['brute', 'bulwark'] } } },
     ],
     teaches: ['undertow', 'millstone', 'lash', 'gyre'],

@@ -1,6 +1,6 @@
 # Floors
 
-Status, 27 December 2026: **built for the Crypt**, with three floors that look alike but for who is on them. The Works has one floor, as before. The numbers are first guesses that bots have played, and wait for Aidan's verdict.
+Status, 27 December 2026: **built for the Crypt**, with three floors that differ in who is on them and in how they look. The Works has one floor, as before. The numbers are first guesses that bots have played, and wait for Aidan's verdict.
 
 ## Settled by Aidan
 
@@ -24,6 +24,7 @@ A floor is **one zone and one dungeon, drawn from the seed of the dive and the n
 
 - **Enemies have tempers of their own** (`src/render/tiers.ts`, the only place that says who has which): plain on the first floor, polished steel on the second, dark with burning seams on the third, and gold for every elite on any floor. It only shows, and the rules never ask. Bosses have none. A tier is worked out from `area.floor` and `elite` when a body is first drawn, and its remains keep it. Gold is marked as bosses are, so it gets the full palette and a lit edge.
 - **Elites come in threes further down** (`trios` in the table, and `src/sim/trios.ts`, which has every rule about them). Three small ones of one kind **share their health**: whatever one is dealt is split between those within reach of it, so drawing one away stops that, and striking all three at once loses nothing. They come once on the second floor and twice on the third. Before the hall of the last floor stand three brutes or bulwarks with **burning links**, drawn as lightning, which hurt whoever touches one and let a dash through. They go round to all sides of a hero (`prowl`, as hounds do), so that the links are a wall and not a knot. They are meant to be the hardest camp of a delve: in Leather at 4, bots win it nine times in ten, and in Leather at 3 far less. `spawn` ties three together once, and who is linked is worked out from who lives and where they stand.
+- **Each floor has a look of its own**: burial halls, flooded vaults and a burning ossuary. It is one list, `floors`, in two places: the theme (`kinds.ts`, which chambers there are and the colour of their stone) and the surface (`crypt.ts`, sky and sun), and the floor shader has the number as `uFloor`. `flooded` in the table of the rules lays pools of mire on the second, as in the Works, and that is all of it the rules know. Cracks that glow on the third never harm, so they are thin and amber, far from the red of a warning.
 - **Nothing leads back up.** A floor that was left is gone, so a dive never holds more than one.
 - **One gate** opens in the last hall of a floor, down, and on the last floor home, which beats the region. Giving up is in the pause menu.
 - `further` in `lineups.ts` makes the line-ups of a floor from those of the first, so that there is one table of them.
@@ -56,5 +57,4 @@ The dungeon under the third floor, in Leather 4 with a level 1 attack, `pnpm pac
 
 ## Next
 
-1. A look of its own for each floor: burial halls, flooded vaults, a burning ossuary.
-2. The same for the Works, with splinters at the bottom of it too.
+1. Floors, looks and splinters for the Works.

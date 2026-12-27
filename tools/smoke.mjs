@@ -62,7 +62,10 @@ try {
   ok('begins a run', (await get(() => husk.mode())) === 'playing')
   const hero = () => get(() => { const { x, z } = husk.run().heroes[0]; return { x, z } })
   const a = await hero()
-  await page.keyboard.down('d'); await page.waitForTimeout(350); await page.keyboard.up('d')
+  // As long as it takes, because a busy machine draws few frames.
+  await page.keyboard.down('d')
+  await page.waitForFunction(({ x, z }) => { const [h] = husk.run().heroes; return h.x - x - (h.z - z) > 1 }, a, { timeout: 4000 }).catch(() => {})
+  await page.keyboard.up('d')
   const b = await hero()
   ok('D moves right on screen', b.x - a.x - (b.z - a.z) > 1)
   await page.waitForFunction(() => husk.run().groups[0].wave === 1, null, { timeout: 6000 })
