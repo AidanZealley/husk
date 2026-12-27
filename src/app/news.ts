@@ -1,6 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
-  'Doors open as you come up to them, each in the way of its place: the Crypt wakes an eye and grinds its slabs into the floor, the Works lets go of its roots and folds away, and under it a mouth of teeth parts. Their names rise over them.',
+  'Doors open as you come up to them, each in the way of its place: the Crypt wakes an eye and grinds its slabs into the floor, the Works lets go of its roots and folds away, and under it a mouth of teeth parts. Their names rise over them, and F or B goes in. You no longer walk out by standing too near one.',
+  'A dash off an edge is a jump down now, about as far as any other dash. It used to fling you across the arena.',
   'Less to read: a gate says only its name, a dungeon only what it gives, and the screens at the end of a delve only what you did and found.',
   'Heavy blows and explosions break a barrier they reach, also with nobody beside it, and so do the fists of a brute. Rubble that lies nearby is thrown up again.',
   'On the Workshop page every slider says what it does when you point at it, and each group has its own Reset. How easily things break is a slider now, with the other ones for breaking.',

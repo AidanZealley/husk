@@ -2,7 +2,7 @@ import { say } from '../profile/economy'
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
 import { isItem, plainly } from '../profile/items'
-import { isOpen } from '../sim/area'
+import { doorAt, isOpen } from '../sim/area'
 import { NEAR_DOOR } from '../render/doors'
 import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
@@ -69,15 +69,18 @@ export class Signs {
     return `${left + w / 2}px, ${top + h}px`
   }
 
-  /** The button that deals with whoever the hero stands by, over their name. */
+  /** The button for what the hero stands at: through a door, under its name, or to deal with someone, over theirs. */
   private talk(run: Run, hero: Hero, stage: Stage, on: boolean) {
+    const door = on ? doorAt(run, hero) : undefined
     const who = on ? beside(run, hero) : undefined
     const button = $('#talk')
-    button.hidden = !who
-    if (!who) return
+    button.hidden = !door && !who
+    if (!door && !who) return
+    const does = door ? 'Enter' : PERSONS[who!.id].does
     const say = button.querySelector('span')!
-    if (say.textContent !== PERSONS[who.id].does) say.textContent = PERSONS[who.id].does
-    const [x, y] = this.pipe.locate(who.at.x, who.at.z, stage.focus)
+    if (say.textContent !== does) say.textContent = does
+    const { at } = (door ?? who)!
+    const [x, y] = this.pipe.locate(at.x, at.z, stage.focus)
     const half = button.offsetWidth / 2 + 8
     button.style.transform = `translate(${Math.round(Math.max(half, Math.min(innerWidth - half, x)))}px, ${Math.round(Math.max(button.offsetHeight + 8, y - this.pipe.rise(0.23)))}px) translate(-50%, -100%)`
   }

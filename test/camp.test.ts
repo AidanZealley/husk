@@ -14,7 +14,7 @@ const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: fa
 function walk(run: ReturnType<typeof newRun>, to: { x: number; z: number }, there: () => boolean) {
   for (let t = 0; t < 12; t += STEP) {
     if (there()) return t
-    step(run, [{ ...IDLE, goto: to, aim: to }], tune)
+    step(run, [{ ...IDLE, goto: to, aim: to, use: true }], tune)
   }
   return null
 }
@@ -49,7 +49,7 @@ REGION_IDS.forEach((_, n) => {
     for (const [to, id, x] of [[smith, 'smith', 0], [trader, 'trader', 1], [smith, 'smith', -1]] as const) {
       assert.ok(walk(run, to, () => beside(run, run.heroes[0])?.id === id) !== null)
       // Pushed against the wall all the way, as a stick or two keys do.
-      for (let t = 0; x && t < 2; t += STEP) step(run, [{ ...IDLE, move: { x: -x, z: 0 } }], tune)
+      for (let t = 0; x && t < 2; t += STEP) step(run, [{ ...IDLE, move: { x: -x, z: 0 }, use: true }], tune)
       assert.equal(run.left, null)
     }
   })

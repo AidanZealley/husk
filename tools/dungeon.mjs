@@ -71,6 +71,7 @@ try {
   await page.waitForTimeout(500)
   await shot('And is taken')
   await get(() => { Object.assign(husk.run().heroes[0], husk.run().area.exits[0].at) })
+  await page.keyboard.press('f', { delay: 80 })
   await page.waitForFunction(() => husk.run().area.id === 'zone')
   await page.waitForTimeout(450)
   await shot('Back up, and spent')

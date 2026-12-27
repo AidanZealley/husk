@@ -1,7 +1,7 @@
 import { bodyOf, canHit, FOES, struckAt } from './foes.ts'
 import { burnLinks, clearSpace, hold, hurtFoe, hurtHero, restore, landHero } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
-import { type Area, type Exit, isOpen, teacherIn } from './area.ts'
+import { type Area, type Exit, doorAt, teacherIn } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
@@ -30,8 +30,6 @@ const LOB = [2, 9] as const
 /** How long the click of an empty gun takes. */
 const EMPTY = 0.3
 const HEAL = 14
-/** How close to an open exit counts as going through it. */
-const DOORWAY = 1.2
 /** How close to a way down it can be taken, and how many seconds the choice has to be held. */
 export const BRINK = 2.4
 export const HOLD = 0.7
@@ -74,8 +72,8 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
     run.left = 'down'
     return emit(run, { type: 'descend', ...run.area.pit! })
   }
-  // One takes everyone along. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in.
-  if (!run.heroes.some((h) => h.action.kind === 'down')) run.left = run.area.exits.find((e) => run.heroes.some((h) => stands(h) && dist(e.at, h) < DOORWAY) && isOpen(run, e)) ?? null
+  // One takes everyone along.
+  run.heroes.forEach((h, i) => { if (inputs[i].use) run.left ??= doorAt(run, h) ?? null })
   if (!run.left) return
   takeWon(run)
   emit(run, { type: 'leave', ...(run.left as Exit).at })

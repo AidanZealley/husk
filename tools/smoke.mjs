@@ -983,6 +983,9 @@ async function camp() {
   await page.waitForTimeout(300)
   const touch = await context.newCDPSession(page)
   const press = async () => {
+    // At the gate its button is what takes them through.
+    const way = page.locator('#talk:has-text("Enter")')
+    if (await way.isVisible()) return way.tap()
     const [x, y] = await get(() => {
       const { area, heroes: [h] } = husk.run()
       // Tap along the two bridges, keeping the next point inside the view.

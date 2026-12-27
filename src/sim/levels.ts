@@ -67,8 +67,10 @@ function smash(run: Run, plan: Plan, { cell, side, from, dx, dz, speed, force }:
 const OVER = 1.5
 /** The fastest anyone flies, which is a charge. */
 const FASTEST = 13
+/** The fastest a hero does. A dash is far quicker, but it ends at the edge, and what is left is a jump down. */
+const JUMP = 6
 /** Sends a body that is `thrown`, or meant to, over the edge it has come to, with the speed it has, if nothing whole is in the way. A charge goes through what is. */
-function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, charging: boolean, brittle = 1): Thrown | null {
+function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, charging: boolean, fastest = FASTEST, brittle = 1): Thrown | null {
   const { shape } = run.area
   if (shape.kind !== 'plan' || !shape.level) return null
   const cell = cellAt(shape, o)
@@ -85,9 +87,10 @@ function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, c
     if (!run.broken.includes(edgeOf(cell, side))) continue
     const clear = left + size + 0.05
     // Fast enough to be clear of the edge before landing, however slow the push.
-    const speed = Math.min(FASTEST, Math.max(clear / (AIR * 0.9), o.vx * out.x + o.vz * out.z))
+    const slows = Math.min(1, fastest / Math.hypot(o.vx, o.vz))
+    const speed = Math.max(clear / (AIR * 0.9), (o.vx * out.x + o.vz * out.z) * slows)
     const free = clear / speed
-    const aside = { x: out.x ? 0 : o.vx, z: out.z ? 0 : o.vz }
+    const aside = { x: out.x ? 0 : o.vx * slows, z: out.z ? 0 : o.vz * slows }
     // Straight out where going aslant would end in a wall.
     const go = [1, 0].map((k) => ({ vx: out.x * speed + aside.x * k, vz: out.z * speed + aside.z * k })).find(({ vx, vz }) => {
       const down = { x: o.x + vx * free, z: o.z + vz * free }
@@ -103,7 +106,7 @@ function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, c
 /** Whoever came to an edge in a way that takes them over it falls. Ask before walls push anyone back, which they do to nobody who is still on the way over. */
 export function heroOver(run: Run, h: Hero) {
   const { kind } = h.action
-  const thrown = kind === 'dash' || kind === 'hurt' ? goesOver(run, h, 0.4, false) : null
+  const thrown = kind === 'dash' || kind === 'hurt' ? goesOver(run, h, 0.4, false, JUMP) : null
   if (thrown) Object.assign(h, { action: thrown, buffer: null, safe: Math.max(h.safe, HERO_UP) })
 }
 /** Whether somebody is still over the ground they were thrown from. */
@@ -112,7 +115,7 @@ export function foeOver(run: Run, f: Foe, charges: boolean, brittle: number) {
   const { kind } = f.action
   const spec = specOf(f)
   if (spec.flies || spec.bound || isBoss(f) || !(kind === 'stagger' || kind === 'daze' || (kind === 'thrown' && !isAloft(f.action)) || (kind === 'strike' && charges))) return
-  const thrown = goesOver(run, f, spec.size, kind === 'strike', brittle)
+  const thrown = goesOver(run, f, spec.size, kind === 'strike', FASTEST, brittle)
   if (thrown) f.action = thrown
 }
 /** Blows that throw people, and so break what is behind them. */

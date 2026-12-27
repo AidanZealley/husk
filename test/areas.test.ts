@@ -101,12 +101,14 @@ test('a door opens only when the room is clear, and going through it ends the ru
   const run = newRun(ROOMS[0], 1, tune)
   const [door] = run.area.exits
   Object.assign(run.heroes[0], door.at, { hp: 1e9 })
-  for (let i = 0; i < 1 / STEP; i++) { Object.assign(run.heroes[0], door.at); step(run, [idle()], tune) }
+  for (let i = 0; i < 1 / STEP; i++) { Object.assign(run.heroes[0], door.at); step(run, [idle({ use: true })], tune) }
   assert.equal(run.left, null)
   run.foes = []
   run.groups[0] = { kind: 'clear' }
   Object.assign(run.heroes[0], door.at)
   step(run, [idle()], tune)
+  assert.equal(run.left, null, 'standing at it is not enough')
+  step(run, [idle({ use: true })], tune)
   assert.equal(run.left, door)
   const then = structuredClone({ ...run, events: [] })
   step(run, [idle({ attack: true })], tune)

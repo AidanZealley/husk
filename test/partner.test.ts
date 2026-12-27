@@ -234,11 +234,11 @@ test('nobody leaves while someone is down, and both arrive as they were', () => 
   wait(run, STEP)
   fell(run, 0)
   Object.assign(run.heroes[1], run.area.exits[0].at)
-  wait(run, 30)
+  for (let t = 0; t < 30; t += STEP) step(run, [still(), still({ use: true })], tune)
   assert.equal(run.left, null)
   const { action } = run.heroes[0]
   if (action.kind === 'down') action.done = action.need
-  wait(run, 0.1)
+  for (let t = 0; t < 0.1; t += STEP) step(run, [still(), still({ use: true })], tune)
   assert.ok(run.left)
   const next = carry(join(newRun(ARENAS.crypt, 1, tune), tune), run)
   assert.ok(next.heroes.every(stands) && next.heroes[0].hp === tune.health / 2)

@@ -1,7 +1,7 @@
-import type { Vec } from './math.ts'
+import { dist, type Vec } from './math.ts'
 import type { Hoard } from './loot.ts'
 import type { RegionId } from './regions.ts'
-import type { Bond, CommonKind, FoeKind, Run } from './run.ts'
+import { type Bond, type CommonKind, type FoeKind, type Hero, type Run, stands } from './run.ts'
 
 /**
  * Somewhere to fight. It never changes while it is played, so everything that does change is in the run.
@@ -131,6 +131,10 @@ export type Exit = {
 }
 
 export const isOpen = (run: Run, exit: Exit) => exit.needs.every((i) => run.groups[i].kind === 'clear')
+/** How near an open way out someone has to stand to go through it. */
+const DOORSTEP = 2.4
+/** The way out that whoever stands there can take. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in. */
+export const doorAt = (run: Run, hero: Hero) => run.heroes.every(stands) ? run.area.exits.find((e) => dist(e.at, hero) < DOORSTEP && isOpen(run, e)) : undefined
 /** Where the teacher stands, if they are here now. In a camp they always are, and at the end of a floor they come once the way down is open. */
 export const teacherIn = (run: Run) => run.area.yard?.teacher ?? (run.area.rest && run.area.exits.some((e) => isOpen(run, e)) ? run.area.rest : null)
 export const isEndless = (area: Area) => !area.exits.length

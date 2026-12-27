@@ -12,8 +12,8 @@ import type { Settings } from './settings'
 /** Their bits in `PointerEvent.buttons`. */
 const LEFT = 1, RIGHT = 2
 /** What was pressed since the last step. */
-type Tapped = { attack: boolean; heavy: boolean; cast: boolean; dash: boolean }
-const NOTHING: Tapped = { attack: false, heavy: false, cast: false, dash: false }
+type Tapped = { attack: boolean; heavy: boolean; cast: boolean; dash: boolean; use: boolean }
+const NOTHING: Tapped = { attack: false, heavy: false, cast: false, dash: false, use: false }
 const KEYS: Partial<Record<string, keyof Tapped>> = { Space: 'dash', KeyR: 'cast' }
 const DRAWS = 'KeyE'
 
@@ -38,7 +38,7 @@ export class Controls {
   private tapped = NOTHING
   /** The press for a heavy attack or a spell came from its button on the page, which says nothing of where. */
   private blind = false
-  /** A pointer is held on the button that goes down into a dungeon. */
+  /** A pointer is held on the button that goes through a door or down into a dungeon. */
   private pressing = false
   /** The heavy attack's key or button. */
   private draw = new Draw()
@@ -96,6 +96,8 @@ export class Controls {
       e.preventDefault() // so that it never takes focus, or the space bar would press it
       this.use('keys')
       this.pressing = true
+      // However short, it counts.
+      this.tapped = { ...this.tapped, use: true }
     })
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, () => { this.pressing = false })
     button.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -139,8 +141,8 @@ export class Controls {
     if (this.device === 'pad') this.look = this.pad.aim
     // Kept until the next step, because a frame may pass without one.
     const any = (buttons: readonly Button[]) => pressed.some((b) => buttons.includes(b))
-    const { attack, heavy, cast, dash } = this.tapped
-    this.tapped = { attack: attack || any(ATTACK), heavy, cast: cast || (this.pad.casting && any(SHOOT)), dash: dash || any(DASH) }
+    const { attack, heavy, cast, dash, use } = this.tapped
+    this.tapped = { attack: attack || any(ATTACK), heavy, cast: cast || (this.pad.casting && any(SHOOT)), dash: dash || any(DASH), use }
     if (any(HEAVY)) this.draw.press(performance.now())
     else if (this.device === 'pad' && !this.pad.held(...HEAVY)) this.draw.letGo(performance.now())
     return pressed
@@ -190,7 +192,7 @@ export class Controls {
       shoot: !!(this.held & RIGHT) || !!down('KeyQ') || !!this.second,
       ...(tapped.cast && { cast: blind ? castAhead(this.pad, hero) : { at } }),
       dash: tapped.dash,
-      use: this.pressing || !!down('KeyF'),
+      use: tapped.use || this.pressing || !!down('KeyF'),
     }
     if (this.finger) {
       input.move = { x: 0, z: 0 }

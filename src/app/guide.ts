@@ -19,7 +19,7 @@ const PAD: Record<'left' | 'right' | 'top', readonly (Row & { at: readonly [numb
     { does: 'Shoot', with: ['RT'], at: [288, 32] },
     { does: 'Attack', with: ['X', 'RB'], more: 'Either one', at: [308, 60] },
     { does: 'Heavy attack', with: ['Y'], more: 'Hold it to aim first', at: [294, 97] },
-    { does: 'Talk, or drop in', with: ['B'], more: 'Hold it to go down', at: [314, 119] },
+    { does: 'Talk, or enter', with: ['B'], more: 'Hold it to drop into a dungeon', at: [314, 119] },
     { does: 'Dash', with: ['A'], more: 'Also calls off a heavy attack', at: [294, 140] },
     { does: 'Aim', with: ['Right stick'], at: [262, 174] },
   ],
@@ -35,7 +35,7 @@ const KEYS: readonly (readonly Row[])[] = [
     { does: 'Dash', with: ['Space'], more: 'Also calls off a heavy attack' },
   ],
   [
-    { does: 'Talk, or drop in', with: ['F'], more: 'Hold it to go down' },
+    { does: 'Talk, or enter', with: ['F'], more: 'Hold it to drop into a dungeon' },
     { does: 'Map', with: ['M'] },
     { does: 'Inventory', with: ['Tab'] },
     { does: 'Controls', with: ['C'] },

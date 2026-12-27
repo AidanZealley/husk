@@ -23,7 +23,7 @@ Several people and models build this game, and each of these is already solved. 
 | The player has to know their own health, dust, shots or skills | The bars and cards. No rings, bars or numbers round the hero. | `src/app/vitals.ts` |
 | Friends have to find each other | A thin ring under the friend. | `mark` in `src/render/stage.ts` |
 | Something can be used | A sign with its button. No advice, numbers or explanations. | `src/app/signs.ts` |
-| A door leads out | It opens by itself to whoever comes near, in the way of its place, and its name rises over it. Locked ones stay dark and shut. A new place adds a style, not a door of its own. | `src/render/doors.ts`, `hang` in `src/render/kit/faces.ts` |
+| A door leads out | It opens by itself to whoever comes near, in the way of its place, and its name rises over it. F or B goes through, as it talks to people. Locked ones stay dark and shut. A new place adds a style, not a door of its own. | `src/render/doors.ts`, `hang` in `src/render/kit/faces.ts` |
 | A find lies on the floor | Its light says what it is worth. | `SHOWS` in `src/render/finds.ts` |
 | Something in a menu is chosen | It is lit up whole, whether by mouse, keys or controller. | `.menu` in `src/app/style.css` |
 | Something happened that is seen or heard | The run tells an event. Pictures and sounds follow from that. | `RunEvent` in `src/sim/run.ts` |

@@ -141,7 +141,7 @@ test('falling or leaving hands over what was won, and nothing else', () => {
     run.heroes[0].held = 0
     if (end === 'fall') run.heroes[0].action = { kind: 'dead', t: 0 }
     else Object.assign(run.heroes[0], run.area.exits[0].at)
-    assert.equal(play(run, 2 * STEP).length, 3, end)
+    assert.equal(play(run, 2 * STEP, idle({ use: true })).length, 3, end)
   }
   const run = enter(begin('zone', 5, tune), tune)
   run.heroes[0].action = { kind: 'dead', t: 0 }

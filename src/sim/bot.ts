@@ -1,4 +1,4 @@
-import { type Exit, isEndless, isOpen, lastOf } from './area.ts'
+import { doorAt, type Exit, isEndless, isOpen, lastOf } from './area.ts'
 import { best } from './casting.ts'
 import { canPay, costOf } from './dust.ts'
 import { charges, type FoeSpec, isBoss, isGreat, isLit, isWarded, laneTo, middleOf, partsOf, specOf, threatens } from './foes.ts'
@@ -234,7 +234,7 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     if (!near) {
       // Waits for a dead friend before it starts anything new.
       const to = isEndless(area) || fallen ? null : errand(run)
-      if (to && to === area.pit && canDescend(run, h)) input.use = true
+      if (to && (to === area.pit ? canDescend(run, h) : doorAt(run, h)?.at === to)) input.use = true
       else if (to) input.move = steer(h, to, area, 0.4, Infinity)
       return input
     }

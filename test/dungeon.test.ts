@@ -46,7 +46,7 @@ function conquer(dive: Dive) {
     run.groups[0] = { kind: 'clear' }
     for (let i = 0; i < 20 / STEP && !run.left; i++) {
       if (i > 5 / STEP) Object.assign(run.heroes[0], run.area.exits[0].at)
-      step(run, [idle()], tune)
+      step(run, [idle({ use: i > 5 / STEP })], tune)
       for (const e of run.events) if (e.type === 'find') found.push(e.id)
     }
     dive = onward(dive, run)!

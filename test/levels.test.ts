@@ -364,3 +364,15 @@ test('a brute brings its fists down on the barrier too', () => {
   moveBarriers(run, tune)
   assert.equal(run.broken.length, 1)
 })
+
+test('a dash off an edge comes down about as far away as any other dash, whichever way it goes over', () => {
+  for (const degrees of [0, 45, 75]) {
+    const run = meet(on(0.9)), [h] = run.heroes, way = (degrees * Math.PI) / 180
+    run.broken = edges(plan).map(({ id }) => id)
+    const from = { x: h.x, z: h.z }
+    let first = true
+    play(run, 0.9, () => { const go = first; first = false; return idle(go ? { move: { x: Math.cos(way), z: Math.sin(way) }, dash: true } : {}) })
+    const far = Math.hypot(h.x - from.x, h.z - from.z)
+    assert.ok(height(h) === 0 && far > 2.5 && far < 5.5, `${degrees} degrees: ${far} m`)
+  }
+})

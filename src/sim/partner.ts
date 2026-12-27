@@ -1,4 +1,3 @@
-import { isOpen } from './area.ts'
 import { FAINT, heavyAt, makeDodge, makeLastOut, mark as saved, shotCost, still } from './bot.ts'
 import { isLit, isWarded, specOf } from './foes.ts'
 import { asleep } from './horde.ts'
@@ -96,13 +95,10 @@ export function makePartner(seed: number, skill: () => number, me = 1, friend = 
     const d = dist(h, pal)
     if (d > STRAY || !sees(area, h, pal)) following = true
     else if (d < BESIDE) following = false
-    const exit = area.exits.find((e) => dist(e.at, h) < 2.5 && isOpen(run, e))
     if (following) {
       input.move = steer(h, pal, area, 0.4, Infinity)
       input.dash = d > LATE && h.dashWait <= 0
-    // When to leave is for the friend to say.
-    } else if (exit) input.move = toward(exit.at, h) ?? input.move
-    else if (d < CROWDING) input.move = toward(pal, h) ?? input.move
+    } else if (d < CROWDING) input.move = toward(pal, h) ?? input.move
     return input
   }
 }

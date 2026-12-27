@@ -1,6 +1,6 @@
-import { type Area, CELL, draw, middle, type Plan, teacherIn } from './area.ts'
+import { type Area, CELL, doorAt, draw, middle, type Plan, teacherIn } from './area.ts'
 import { dist, type Vec } from './math.ts'
-import type { Run } from './run.ts'
+import type { Hero, Run } from './run.ts'
 import { REGION_IDS, type RegionId, REGIONS } from './regions.ts'
 
 /** The Nexus. S wakes beside the tree O. The counters x enclose the smith and trader.
@@ -75,5 +75,5 @@ export function peopleIn(run: Run): Company {
 
 /** How near the hero has to be to deal with someone, which reaches over their counter. */
 const REACH = 4.4
-/** Whoever the hero stands by, if anyone. */
-export const beside = (run: Run, hero: Vec) => peopleIn(run).find((p) => dist(p.at, hero) < REACH)
+/** Whoever the hero stands by, if anyone. At a door the same button goes through it, so nobody speaks up there. */
+export const beside = (run: Run, hero: Hero) => doorAt(run, hero) ? undefined : peopleIn(run).find((p) => dist(p.at, hero) < REACH)
