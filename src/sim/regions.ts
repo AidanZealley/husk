@@ -82,5 +82,5 @@ const castIn = (world: Area['world']) => REGION_IDS.flatMap((id) => (REGIONS[id]
 export const bossIn = (world: Area['world']): BossKind => REGION_IDS.map((id) => REGIONS[id]).find((r) => r.world === world)?.boss?.kind ?? 'doorkeeper'
 /** Who plays a part in one of the renderer's worlds. The Doorkeeper's is the boss. */
 export const playerIn = (world: Area['world'], part: FoeKind): FoeKind => part === 'doorkeeper' ? bossIn(world) : castIn(world).find((c) => c !== 'hound' && PLAYS[c] === part) ?? part
-/** Everyone who can turn up in one, so that it builds nobody else. Where a region is there is a camp, which has dummies. */
-export const kindsIn = (world: Area['world']): BodyKind[] => [...new Set([...ROLES.map((r) => playerIn(world, r) as CommonKind), ...castIn(world)]), ...(REGION_IDS.some((id) => REGIONS[id].world === world) ? ['dummy' as const] : [])]
+/** Everyone who can turn up in one, so that it builds nobody else. */
+export const kindsIn = (world: Area['world']): BodyKind[] => world === 'nexus' ? ['dummy'] : [...new Set([...ROLES.map((r) => playerIn(world, r) as CommonKind), ...castIn(world)])]

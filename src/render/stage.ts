@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
+import { drape } from './terrain'
 import { isCamp, livingIn, peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
@@ -87,7 +88,7 @@ export type View = { at: THREE.Vector3; height: number }
 /** The light over the anvil while something is shown on it. */
 const WORKLIGHT = 14
 /** The middle of the anvil's top, where there is one. */
-export const anvilIn = (area: Area) => { const smith = livingIn(area).find(({ id }) => id === 'smith'); return smith ? new THREE.Vector3(smith.at.x, ANVIL.y, smith.at.z + ANVIL.z) : null }
+export const anvilIn = (area: Area) => { const smith = livingIn(area).find(({ id }) => id === 'smith'); return smith ? new THREE.Vector3(smith.at.x, (area.terrain?.height(smith.at) ?? 0) + ANVIL.y, smith.at.z + ANVIL.z) : null }
 
 const at = ({ x, z }: Vec) => ({ x, z })
 /** Draws a run. Reads the run and its events, and never changes either. */
@@ -100,6 +101,7 @@ const CALM = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
+  private treads?: THREE.DataTexture
   private scene = new THREE.Scene()
   readonly me: number
   private world
@@ -151,7 +153,6 @@ export class Stage {
   constructor(private pipe: Pipeline, readonly id: Area['world'], private tell: (m: Moment | Taken) => void, { heroes = 1, me = 0, later = false } = {}) {
     this.me = me
     const w = (this.world = WORLDS[id])
-    pipe.setLook(w.look)
     this.built = w.build(this.scene)
     this.scene.add(this.flash)
     this.crowd = new Crowd(this.scene, w.foe, kindsIn(id), (m) => this.moment(m), heroes)
@@ -223,9 +224,23 @@ export class Stage {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
       if (first) this.tell({ type: 'falls', item, x: at.x, z: at.z })
     }, ({ hero, x, z }) => this.tell({ type: 'raised', hero, x, z }), (by, rank, first) => this.given(by, rank, first))
+    if (w.surface) {
+      // Body poses are rigid. Rings and other effects follow the surface under each vertex.
+      for (const p of this.players) this.scene.add(p.mark, ...(heroes > 1 ? [p.rescue] : []))
+      this.treads = drape(w.surface, [
+        ...this.players.flatMap(p => [p.mark, p.rescue]), ...[...this.rings, ...this.slashes, ...this.scars].map(f => f.m),
+        this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group,
+      ])
+    }
     this.crowd.prepare()
-    pipe.open(this.scene, w.mirrorY, this.built.unmirrored)
+    this.present()
     if (!later) this.first()
+  }
+
+  /** Reuse the scene and its compiled materials on the way back through a gate. */
+  present() {
+    this.pipe.setLook(this.world.look)
+    this.pipe.open(this.scene, this.world.mirrorY, this.built.unmirrored)
   }
 
   /** One frame with one of everything in it makes every shader now, and not during the first fight. */
@@ -251,13 +266,14 @@ export class Stage {
 
   /** Takes the shape of the area a new run is in. A no-op in worlds built for one arena. */
   enter(area: Area, hero: Hero) {
+    this.pipe.surface = area.terrain ? area : undefined
     if (!this.built.shift) return
     this.built.shift.enter(area)
     this.pipe.setRays(this.world.look, area.deep)
     // Drawn even where there are none, so that no shader waits for the floor that has them.
     const { floor } = this.world.motes ?? {}
     this.motes?.geometry.setDrawRange(0, floor === undefined || floor === (area.floor ?? 0) ? Infinity : 0)
-    this.focus.set(hero.x, 0, hero.z)
+    this.focus.set(hero.x, area.terrain?.height(hero) ?? 0, hero.z)
     this.framing = new Framing()
     for (const pool of [this.slashes, this.scars, this.rings]) for (const f of pool) f.life = 0
     this.flights.clear()
@@ -338,7 +354,7 @@ export class Stage {
 
   private light(x: number, z: number, color: string, power: number) {
     if (!this.loud) return
-    this.flash.position.set(x, 1.4, z)
+    this.flash.position.set(x, 1.4 + (this.pipe.surface?.terrain?.height({ x, z }) ?? 0), z)
     this.flash.color.set(color)
     this.flash.intensity = Math.max(this.flash.intensity, power)
   }
@@ -752,7 +768,11 @@ export class Stage {
       const h = run.heroes[i]
       // The inventory, the smith and the trader show the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
       p.group.visible = !!h
-      if (!h) return
+      if (!h) { p.mark.visible = p.rescue.visible = false; return }
+      if (run.area.terrain) {
+        p.group.position.y = run.area.terrain.height(h)
+        p.group.updateWorldMatrix(true, false)
+      }
       p.kit = opts.kits[i]
       const { look, arms } = p.kit
       const color = i === this.me ? glowOf(look.chest) : FRIEND
@@ -824,6 +844,7 @@ export class Stage {
         q.setFromAxisAngle(up, Math.atan2(way.x, way.z)).multiply(spin.setFromAxisAngle(right, k * 9))
         if (dt) this.burst(at.x, at.y, at.z, 1, glow(by), 0.6, 0, 0, 0.14)
       }
+      if (run.area.terrain) at.y += run.area.terrain.height(at)
       m.compose(at, q, shell)
     })
     for (let i = 0; i < this.bolts.count; i++) this.bolts.setColorAt(i, C.set(glow(flights[i].by)))
@@ -840,7 +861,7 @@ export class Stage {
 
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     const { anvil = null } = opts
-    this.built.tick(this.time, anvil && (anvil.made ? sceneOf(anvil.made.show).hammer : 0.25))
+    this.built.tick(this.time, anvil && (anvil.made ? sceneOf(anvil.made.show).hammer : 0.25), hero, this.woken)
     const smith = livingIn(run.area).find(({ id }) => id === 'smith')
     if (smith && !anvil && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...smith.at })
     const top = anvilIn(run.area)
@@ -855,6 +876,7 @@ export class Stage {
     // Leaning toward the cursor shows more of what the player is aiming at. In an arena the view also keeps toward its middle.
     const seen = this.seen(run)
     const lead = new THREE.Vector3(seen.x, 0, seen.z).multiplyScalar(shift ? 1 : 0.75).addScaledVector(R, cursor.x * 0.9).addScaledVector(DEPTH, cursor.y * 0.9 + 1)
+    if (run.area.terrain) lead.y = run.area.terrain.height(seen) + 0.65
     const [wide, high] = this.pipe.extent
     const tall = opts.view?.height ?? this.framing.frame(run, hero, lead, wide / high, opts.tune.bossView, dt)
     const ease = 1 - Math.exp(-dt * 7)
@@ -926,6 +948,7 @@ export class Stage {
   slip = () => this.players[this.me].view.slip
 
   dispose() {
+    this.treads?.dispose()
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
         o.geometry.dispose()

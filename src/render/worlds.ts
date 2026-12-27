@@ -5,6 +5,7 @@ import type { Area } from '../sim/area'
 import type { Run } from '../sim/run'
 import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
+import { nexus } from './nexus'
 import { grey } from './grey'
 import { crypt as kitCrypt } from './kit/crypt'
 import { works } from './kit/works'
@@ -15,20 +16,22 @@ import type { Moment } from './crowd'
 
 export type World = {
   look: Look
+  /** For a world whose areas share one stepped floor. */
+  surface?: Area
   foe: { color: string; glow: string; outfit: Outfit }
   /** Dust or embers in the air. */
   motes?: { color: string; rise: number; /** The only floor of a delve that has them, from 0, if not all do. */ floor?: number }
   /** Colour of debris thrown up from the floor. */
   dust: string
-  mirrorY: number
+  mirrorY: number | null
   build(scene: THREE.Scene): Built
 }
 export type Built = {
   unmirrored: THREE.Object3D[]
   /** `hammer` is how high the smith of a camp holds it, where something else than their own work says so. */
-  tick(t: number, hammer?: number | null): void
+  tick(t: number, hammer?: number | null, hero?: Run['heroes'][number], waking?: number | null): void
   /** Only a world that can take the shape of any area has these. `enter` rebuilds it, `follow` moves what must stay near the hero, and `fog` says what has been seen. */
-  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void; fog: Fog }
+  shift?: { enter(area: Area): void; /** `height` is how much the view shows from top to bottom, and `tell` is for whatever in the place itself can be heard. */ follow(run: Run, focus: THREE.Vector3, dt: number, height: number, tell: (m: Moment) => void): void; fog?: Fog }
 }
 
 const hex = (s: string) => s.trim().split(/\s+/)
@@ -457,4 +460,4 @@ const wilds: World = {
   },
 }
 
-export const WORLDS: Record<Area['world'], World> = { crypt, reliquary, wilds, grey, 'crypt-zone': kitCrypt, 'wilds-zone': works }
+export const WORLDS: Record<Area['world'], World> = { nexus, crypt, reliquary, wilds, grey, 'crypt-zone': kitCrypt, 'wilds-zone': works }

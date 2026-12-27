@@ -47,7 +47,7 @@ const UP = new THREE.Vector3(0, 1, 0)
 const want: Pose = { ...ZERO }
 
 /** Works out where every part of an enemy is. With no foe it is dying, `throes` of the way through. Returns where a heavy foot just landed. */
-export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: number, warning: number, throes = 0) {
+export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: number, warning: number, throes = 0, floor = 0) {
   const spec = f ? specOf(f) : specOf({ kind: b.kind })
   const design = DESIGNS[b.kind]
   const doing = f ? f.action.kind : 'throes'
@@ -129,7 +129,7 @@ export function pose(b: Body, f: Foe | null, model: Model, time: number, dt: num
   if (design.trails) drift(b, want, s, c, time, dt)
   const { bones } = model
   model.solve(want, b, bones)
-  root.compose(at.set(b.x, 0, b.z), spun.setFromAxisAngle(UP, b.facing), grown.setScalar(design.size * b.grown))
+  root.compose(at.set(b.x, floor, b.z), spun.setFromAxisAngle(UP, b.facing), grown.setScalar(design.size * b.grown))
   for (let i = 0; i < b.shown.length; i++) {
     bones[i].updateMatrix()
     b.shown[i].multiplyMatrices(root, bones[i].matrix)

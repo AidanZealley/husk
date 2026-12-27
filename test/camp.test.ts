@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isOpen, middle, type Plan } from '../src/sim/area.ts'
-import { beside, campWith, livingIn } from '../src/sim/camp.ts'
+import { beside, CAMP, campWith, livingIn, thresholds, tree } from '../src/sim/camp.ts'
 import { REGION_IDS } from '../src/sim/regions.ts'
-import { newRun, STEP } from '../src/sim/run.ts'
-import { stops } from '../src/sim/space.ts'
-import { lay } from '../src/render/kit/lay.ts'
+import { join, newRun, STEP } from '../src/sim/run.ts'
+import { open, stops } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
@@ -96,8 +95,38 @@ REGION_IDS.forEach((_, n) => {
     }
   })
 
-  test(`${name}: there is a fire to come home to`, () => {
-    const { x, z } = camp.start
-    assert.ok(lay(camp).fires.some((f) => f.size && Math.hypot(f.x - x, f.z - z) < 6))
+  test(`${name}: everyone wakes under the tree and every door keeps its place`, () => {
+    assert.equal(camp.shape, CAMP.shape)
+    assert.equal(camp.terrain, CAMP.terrain)
+    assert.equal(thresholds.length, 5)
+    assert.deepEqual(camp.exits.map(e => e.at), thresholds.slice(0, n + 1))
+    assert.ok(Math.hypot(tree.x - camp.start.x, tree.z - camp.start.z) < 6)
+    assert.equal(camp.terrain!.height(tree), camp.terrain!.height(camp.start))
   })
+})
+
+test('both heroes wake on the same landing and no path skips a tread', () => {
+  const { heroes } = join(newRun(CAMP, 1, tune), tune)
+  const floor = CAMP.terrain!
+  assert.equal(heroes.length, 2)
+  for (const h of heroes) {
+    assert.ok(open(CAMP, h))
+    assert.equal(floor.height(h), floor.height(CAMP.start))
+  }
+  const plan = CAMP.shape as Plan
+  const { tread, rise } = floor
+  const levels = new Set<number>()
+  plan.solid.forEach((solid, cell) => {
+    if (solid) return
+    const p = middle(plan, cell)
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x = p.x + (i - 1.5) * tread, z = p.z + (j - 1.5) * tread
+      const h = floor.height({ x, z })
+      levels.add(h)
+      for (const q of [{ x: x + tread, z }, { x, z: z + tread }]) {
+        if (open(CAMP, q)) assert.ok(Math.abs(floor.height(q) - h) <= rise + 1e-6, `step at ${x}, ${z}`)
+      }
+    }
+  })
+  assert.equal(levels.size, floor.steps + 1)
 })

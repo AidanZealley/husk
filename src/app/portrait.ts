@@ -40,6 +40,7 @@ const SHOTS: Record<Shot, { turn: number; wide: number; tall: number; up?: numbe
 export class Portrait {
   facing = 0.9
   spot: Vec = SPOT
+  private floor = 0
   private held = false
   /** What the camera is on, since when, and how far the hero was dragged round from how that shows them. */
   private shot: Shot | 'anvil' | 'piece' | undefined
@@ -76,7 +77,7 @@ export class Portrait {
     const { turn, wide, tall, up = 0 } = SHOTS[shot]
     if (this.aim(shot, dt)) this.facing = FACING + turn
     if (!this.held) this.facing += wrap(FACING + turn + this.dragged - this.facing) * (1 - Math.exp(-dt * 7))
-    if (!spots.length) return this.look(new THREE.Vector3(this.spot.x, 1.12, this.spot.z), hole, tall, wide)
+    if (!spots.length) return this.look(new THREE.Vector3(this.spot.x, this.floor + 1.12, this.spot.z), hole, tall, wide)
     const [across, high] = [R, U].map((axis) => { const all = spots.map((s) => s.dot(axis)); return Math.max(...all) - Math.min(...all) })
     const middle = spots.reduce((sum, s) => sum.add(s), new THREE.Vector3()).divideScalar(spots.length)
     return this.look(middle.addScaledVector(U, up), hole, high + tall, across + wide)
@@ -98,6 +99,7 @@ export class Portrait {
 
   /** The hero's own run with everything else taken out, which is all the stage needs to draw them. */
   run({ area, groups }: Run, hero: Vec, arms: Arms, dt: number, me = 0): Run {
+    this.floor = area.terrain?.height(hero) ?? 0
     this.spot = area.shape.kind === 'plan' ? { x: hero.x, z: hero.z } : SPOT
     if (!this.held) this.facing += dt * 0.5
     // In their own place, because the stage knows them by it. Any before them are left out. On the hip a gun is hardly to be seen, so they hold it up.
@@ -114,8 +116,8 @@ export class Portrait {
 
   /** Seen from `height` world units, or from however far fits the hero in one part of the window, and centred there. `near` fills that part with them and lets what they hold go past its edges. */
   view(frame: number | DOMRect, near = false): View {
-    if (typeof frame === 'number') return { at: new THREE.Vector3(this.spot.x, 0.95, this.spot.z), height: frame }
+    if (typeof frame === 'number') return { at: new THREE.Vector3(this.spot.x, this.floor + 0.95, this.spot.z), height: frame }
     const [tall, wide] = near ? [3.05, 1.7] : [4.7, 2.9]
-    return this.look(new THREE.Vector3(this.spot.x, 1.12, this.spot.z), frame, tall, wide)
+    return this.look(new THREE.Vector3(this.spot.x, this.floor + 1.12, this.spot.z), frame, tall, wide)
   }
 }

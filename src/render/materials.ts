@@ -138,6 +138,9 @@ export function additive(fragment: string, uniforms: Record<string, THREE.IUnifo
         ${billboard
           ? 'vec4 w=modelMatrix*vec4(0,0,0,1); w.xyz+=uR*position.x+uU*position.y;'
           : 'vec4 w=modelMatrix*at;'}
+        #ifdef TREADS
+          w.y+=floorAt(w.xz);
+        #endif
         gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `varying vec2 vUv; varying vec3 vP,vI; uniform float uTime; ${NOISE}\n${fragment}`,
     transparent: true,

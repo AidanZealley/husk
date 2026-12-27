@@ -8,7 +8,7 @@ import type { Hero, RunEvent } from '../../sim/run'
 /** Who is fighting: where they stand, and with what. */
 export type Fighter = Pick<Hero, 'x' | 'z' | 'loadout'>
 /** Everyone who is fighting, in the run's order, and which of them is heard from. That is the player, or whoever they watch once they have fallen. */
-export type Scene = { heroes: Fighter[]; ears: number }
+export type Scene = { heroes: Fighter[]; ears: number; terrain?: Area['terrain'] }
 
 /** Everything that can be heard. */
 export type Said = RunEvent | Moment | (Handled & Vec)

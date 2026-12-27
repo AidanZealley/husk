@@ -44,7 +44,7 @@ const keysFor = (scheme: Settings['scheme']): readonly (readonly Row[])[] => [
   ],
 ]
 
-const row = ({ does, with: by, more }: Row) => el('li', {}, el('span', {}, ...by.map((b) => el('kbd', { className: /^[ABXY]$/.test(b) ? b.toLowerCase() : '', textContent: b }))), el('strong', { textContent: does }), ...(more ? [el('small', { textContent: more })] : []))
+const row = ({ does, with: by, more }: Row) => el('li', {}, el('span', {}, ...by.map((b) => el('kbd', { className: b.toLowerCase(), textContent: b }))), el('strong', { textContent: does }), ...(more ? [el('small', { textContent: more })] : []))
 const list = (rows: readonly Row[], className = '') => el('ul', { className }, ...rows.map(row))
 
 /** Lines from the middle of each name's row to what it names. The rows share the height of the picture evenly. */
