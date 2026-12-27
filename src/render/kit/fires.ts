@@ -52,7 +52,11 @@ export function light(land: Survey, taken: ReadonlySet<number>, already: readonl
     else if (solid[c - 1] === false || solid[c - cols] === false) ledges.push(c)
   })
 
-  for (const p of usable) if (options.bright(p)) beacon(p)
+  for (const p of usable) if (options.bright(p) || plan.level) beacon(p)
+  if (plan.level) {
+    for (const w of faces) if (dark(middle(w), false)) hearth(w)
+    for (const w of ledges) if (dark(middle(w), false)) lamp(w)
+  }
   for (const c of trunk) {
     for (const p of beside(c)) if (dark(top(p), false)) beacon(p)
     for (const w of backs(c)) if (dark(middle(w), false)) hearth(w)

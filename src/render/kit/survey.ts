@@ -88,6 +88,8 @@ export function survey(area: Area, place = Infinity) {
   // ---------------------------------------------------------------- the ways out
   const steps = [1, cols, -1, -cols]
   const outs = area.exits.map((e) => cellAt(plan, e.at))
+  // An endless arena leads towards the fight.
+  if (!outs.length && plan.level) outs.push(...area.groups.map(g => cellAt(plan, g.at)))
   const best = new Int32Array(solid.length * 4).fill(1e9)
   const back = new Int32Array(solid.length * 4).fill(-1)
   {

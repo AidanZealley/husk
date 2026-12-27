@@ -13,7 +13,7 @@ test('a whole round can break and rebuild even before the solver loads', () => {
   const pool = () => new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 400)
   const rails = pool(), loose = pool()
   for (const mesh of [rails, loose]) mesh.setColorAt(0, new THREE.Color())
-  const barriers = new Barriers(rails, loose, '#ffffff', plan, pool(), new THREE.Mesh())
+  const barriers = new Barriers(rails, loose, '#ffffff', area, [])
   const broken = edges(plan).map(e => e.id)
   const whole = rails.instanceMatrix.array.slice()
   barriers.draw(broken, 1 / 60)

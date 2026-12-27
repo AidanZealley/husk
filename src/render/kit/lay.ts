@@ -1,4 +1,5 @@
 import { type Area, CELL, cellAt, isBeasts } from '../../sim/area.ts'
+import { groundBlocks } from '../ground.ts'
 import type { Face } from './faces.ts'
 import { light } from './fires.ts'
 import { Kit } from './kit.ts'
@@ -114,7 +115,7 @@ export function lay(area: Area): Kit {
       const mire = land.plan.mire?.[cell]
       // Water slows whoever is in it, so nothing else may look wet.
       kit.wet[cell] = mire ? 255 : 0
-      if (taken.has(cell)) return
+      if (taken.has(cell) || land.plan.level?.[cell] === 0.5) return
       if (mire) return part.shore?.(kit, x, z, (a, b) => floor(i + a, j + b) && !land.plan.mire![cell + a + b * cols], tones)
       part.ground(kit, x, z, (near(cell, trail, 1) ? 1 : near(cell, trodden, 2) ? 0.85 : 0.6) * kept, tones)
       litter?.(kit, x, z)
@@ -165,6 +166,35 @@ export function lay(area: Area): Kit {
   for (let j = -2; j < rows + 2; j++) for (let i = -2; i < cols + 2; i++) {
     if (i >= 0 && j >= 0 && i < cols && j < rows) continue
     part.mass(kit, (i + 0.5 - cols / 2) * CELL, (j + 0.5 - rows / 2) * CELL, 2.2 + kit.random() * 1.6)
+  }
+  if (area.terrain) {
+    const { height } = area.terrain
+    const base = solid.map((wall, c) => wall
+      ? Math.max(...[1, -1, cols, -cols].map(d => height(middle(c + d))))
+      : height(middle(c)))
+    const lift = (x: number, z: number) => base[cellAt(land.plan, { x, z })] ?? 0
+    for (const { at } of kit.pieces) at.elements[13] += lift(at.elements[12], at.elements[14])
+    for (const light of [...kit.fires, ...kit.beams]) light.y += lift(light.x, light.z)
+    // Courses under the paving and the walls beside it. Treads replace paving.
+    kit.part = 'foundations'
+    const support = (x: number, z: number, w: number, d: number, h: number, stair: boolean) => {
+      const rows = stair ? 1 : 3
+      const tones = style(cellAt(land.plan, { x, z })).tones
+      for (let i = 0; i < rows; i++) {
+        const n = i % 2 + 1
+        for (let j = 0; j < n; j++) {
+          const y = (i + 0.5) * h / rows
+          kit.put('slab', x + ((j + 0.5) / n - 0.5) * w, y - h, z, w / n - 0.014, h / rows - 0.012, d - 0.014, tones[i % 2])
+          kit.pieces.at(-1)!.at.elements[13] += h
+        }
+      }
+    }
+    groundBlocks(area, support)
+    solid.forEach((wall, c) => {
+      if (!wall || !base[c]) return
+      const { x, z } = middle(c)
+      support(x, z, CELL, CELL, base[c], false)
+    })
   }
   return kit
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { candles } from '../foes/dress'
-import { zoneWorld } from './zone'
+import { zoneWorld, type Surface } from './zone'
 
 /** The same colours as the arena, but what was brick red is bronze, so that only warnings are red. */
 const PALETTE = `08060f 110d1f 1b1630 282044 3a2d5c 514070 6f5a8c 241420 3f2428 643a2c 8f5630 c0762f f0993a ffb84c ffdf86 fff7d2
@@ -35,7 +35,7 @@ const EMBERS = `if(uFloor>1.5){ float hot=smoothstep(.38,.64,fbm(vW.xz*.22+7.)+.
   o+=vec3(1.25,.4,.05)*hot*(.05+vein*1.05)*(.8+.2*sin(uTime*2.+vW.x*2.)); }`
 
 /** The Crypt: moonlight from above, amber fire, and standing water. */
-export const crypt = zoneWorld({
+export const cryptSurface: Surface = {
   look: { palette: PALETTE, sky: '#0a0716', exposure: 1.3, bloom: 0.8, dither: 0.04, vignette: 0.55, rays: { color: '#3b4c92', strength: 0.1 }, rim: '#fff0d2' },
   foe: { color: '#938abf', glow: '#b06cff', outfit: candles },
   motes: { color: '#ff9a3c', rise: 0.9, floor: 2 },
@@ -57,4 +57,5 @@ export const crypt = zoneWorld({
   },
   slab: 'float cr=abs(vn(vW.xz*1.7+9.)-.5); if(cr<.012&&vn(vW.xz*.6)>.5) c*=.6; c=mix(c,vec3(.2,.17,.15),dust(vW)*.4);',
   flame: '2.6,1.75,.9',
-})
+}
+export const crypt = zoneWorld(cryptSurface)

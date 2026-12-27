@@ -11,7 +11,7 @@ export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
   return e
 }
 
-export const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds', terrace: 'The Terrace' }
+export const ARENA_NAMES: Record<ArenaId, string> = { crypt: 'Ember Crypt', reliquary: 'Neon Reliquary', wilds: 'Titan Wilds', terrace: 'The Terrace', gallery: 'The Ash Gallery' }
 
 /** Slides the hero's proportions from tall to stocky. Returns what puts the slider back in step with the setting. */
 export function buildSlider(where: string, now: () => number, pick: (heads: number) => void) {

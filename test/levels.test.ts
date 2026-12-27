@@ -246,3 +246,11 @@ test('toughness can hold a rail against the same blow', () => {
     assert.equal(run.broken.length, toughness === 1 ? 1 : 0)
   }
 })
+
+test('the Ash Gallery has two broad flights and a route from every cell', () => {
+  const gallery = ARENAS.gallery
+  const p = gallery.shape as Plan
+  assert.equal(edges(p).length, 12)
+  assert.equal(p.level!.filter(v => v === 0.5).length, 2 * 4 * 3)
+  for (const [c, solid] of p.solid.entries()) if (!solid) assert.ok(walk(gallery, middle(p, c), gallery.start) < 90, 'cell ' + c)
+})

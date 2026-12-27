@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
-import { HIGH } from '../sim/levels'
+import { groundBlocks } from './ground'
 import { Barriers } from './barriers'
 import { ARENAS } from '../sim/arenas'
 import { candles } from './foes/dress'
@@ -148,20 +148,9 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
             walls.setMatrixAt(walls.count, M.makeScale(w, h, d).setPosition(x, h / 2, z))
             walls.setColorAt(walls.count++, C.set(color))
           }
-          plan.level?.forEach((level, cell) => {
-            const { x, z } = middle(plan, cell)
-            if (level === 1) block(x, z, CELL, CELL, HIGH, raised.top)
-            if (level !== 0.5) return
-            const { tread, height } = next.terrain!
-            // Whichever way the treads run, a strip for each.
-            const across = height({ x: x - 0.5, z }) !== height({ x: x + 0.5, z })
-            for (let at = -CELL / 2 + tread / 2; at < CELL / 2; at += tread) {
-              const p = across ? { x: x + at, z } : { x, z: z + at }
-              block(p.x, p.z, across ? tread : CELL, across ? CELL : tread, height(p), raised.stairs)
-            }
-          })
+          groundBlocks(next, (x, z, w, d, h, stair) => block(x, z, w, d, h, stair ? raised.stairs : raised.top))
           barriers?.dispose()
-          barriers = new Barriers(rails, loose, raised.rail, plan, walls, floor)
+          barriers = new Barriers(rails, loose, raised.rail, next, high)
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
         dispose() { barriers?.dispose() },

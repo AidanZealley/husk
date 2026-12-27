@@ -11,7 +11,7 @@ export type Area = {
   id: string
   name: string
   /** Which of the renderer's worlds it is drawn in. */
-  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone' | 'nexus' | 'terrace'
+  world: 'crypt' | 'reliquary' | 'wilds' | 'grey' | 'crypt-zone' | 'wilds-zone' | 'nexus' | 'terrace' | 'gallery'
   /** How high the ground is, for the picture. What it means for whoever moves is in the shape. */
   terrain?: { tread: number; rise: number; steps: number; height(p: Vec): number }
   shape: Hall | Plan

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CELL, type Plan } from '../sim/area'
+import { CELL, type Area } from '../sim/area'
 import { edges, HIGH } from '../sim/levels'
 import { dist } from '../sim/math'
 import type { RunEvent } from '../sim/run'
@@ -34,7 +34,9 @@ export class Barriers {
   private engine?: typeof Rubble
   private stale = true
 
-  constructor(private rails: THREE.InstancedMesh, private loose: THREE.InstancedMesh, private color: string, plan: Plan, private walls: THREE.InstancedMesh, private floor: THREE.Mesh) {
+  constructor(private rails: THREE.InstancedMesh, private loose: THREE.InstancedMesh, private color: string, private area: Area, private high: number[]) {
+    const plan = area.shape
+    if (plan.kind !== 'plan') throw new Error('Barriers need a plan')
     this.lengths = edges(plan).map(e => {
       const { at, out } = e
       const stones = STONES.map(([along, up, long]) => {
@@ -92,7 +94,7 @@ export class Barriers {
 
   draw(broken: readonly number[], dt: number, tell?: (m: Moment) => void) {
     // Only a scene still being drawn can allocate a world, even if loading outlasts the scene.
-    if (this.engine) this.physics ??= new this.engine(this.walls, this.floor)
+    if (this.engine) this.physics ??= new this.engine(this.area, this.high)
     let turn = 0
     for (const l of this.lengths) {
       if (broken.includes(l.id)) {

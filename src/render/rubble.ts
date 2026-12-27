@@ -1,4 +1,6 @@
-import * as THREE from 'three'
+import type * as THREE from 'three'
+import { type Area, CELL, middle } from '../sim/area'
+import { groundBlocks } from './ground'
 import { ColliderDesc, RigidBodyDesc, World, type RigidBody } from '@dimforge/rapier3d'
 import { debris } from './debris'
 import type { Stone } from './barriers'
@@ -12,15 +14,19 @@ export class Rubble {
   private bodies = new Map<Stone, RigidBody>()
   private owed = 0
 
-  constructor(walls: THREE.InstancedMesh, floor: THREE.Mesh) {
+  constructor(area: Area, high: number[]) {
     this.world.timestep = 1 / 120
-    this.world.createCollider(ColliderDesc.cuboid(floor.scale.x / 2, 1, floor.scale.z / 2).setTranslation(0, -1, 0).setCollisionGroups(SCENERY))
-    const m = new THREE.Matrix4()
-    for (let i = 0; i < walls.count; i++) {
-      walls.getMatrixAt(i, m)
-      const e = m.elements
-      this.world.createCollider(ColliderDesc.cuboid(e[0] / 2, e[5] / 2, e[10] / 2).setTranslation(e[12], e[13], e[14]).setCollisionGroups(SCENERY))
-    }
+    const plan = area.shape
+    if (plan.kind !== 'plan') return
+    const box = (x: number, z: number, w: number, d: number, h: number, y = h / 2) =>
+      this.world.createCollider(ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setCollisionGroups(SCENERY))
+    box(0, 0, plan.cols * CELL, plan.rows * CELL, 2, -1)
+    high.forEach((h, cell) => {
+      if (!h) return
+      const { x, z } = middle(plan, cell)
+      box(x, z, CELL, CELL, h)
+    })
+    groundBlocks(area, (x, z, w, d, h) => box(x, z, w, d, h))
   }
 
   add(stone: Stone, velocity: THREE.Vector3, spin: THREE.Vector3) {

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { dist, type Vec } from '../../sim/math'
+import type { Area } from '../../sim/area'
 import type { Fire } from './kit'
 
 /** Beyond this from the middle of the view a small fire lights nothing the player can see. */
@@ -39,12 +40,12 @@ export class Lamps {
   }
 
   /** `also` is a small fire that comes and goes with the run, and `gust` how far they are all blown down, from 0 to 1. */
-  follow(focus: Vec, heroes: readonly Vec[], time: number, also: Fire[], gust = 0) {
+  follow(focus: Vec, heroes: readonly Vec[], time: number, also: Fire[], gust = 0, terrain?: Area['terrain']) {
     this.share(this.great, this.fires.great, focus, FAR + 8, time, 1 - gust * 0.85)
     this.share(this.small, [...this.fires.small, ...also], focus, FAR, time, 1 - gust * 0.85)
     // Whoever the view is with. When two are as near as each other, it does not matter which.
     const hero = heroes.reduce((a, b) => (dist(b, focus) < dist(a, focus) ? b : a))
-    this.carried.position.set(hero.x + 0.5, 2.6, hero.z + 0.5)
+    this.carried.position.set(hero.x + 0.5, 2.6 + (terrain?.height(hero) ?? 0), hero.z + 0.5)
     this.carried.intensity = 8
   }
 

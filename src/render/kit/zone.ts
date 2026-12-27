@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { isOpen, type Plan } from '../../sim/area'
+import { Barriers } from '../barriers'
 import { gustOf } from '../boss/view'
 import { CampMark } from '../camp'
 import { heights, opaque } from '../grey'
@@ -138,6 +139,15 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           gl_FragColor=vec4(vC*mix(.3,1.,seen(vW))*(.86+.14*sin(uTime*${growth ? '5.+vW.y*6.' : '2.2'}-(vW.x+vW.z)*.8)),1.); }`,
       }), MOST.glow),
     }
+    const rails = world.surface && pool(new THREE.BoxGeometry(), meshes.stone.material as THREE.Material, 400)
+    const loose = world.surface && pool(new THREE.BoxGeometry(), toon({ grime: 0.4, ...unseen, albedo: stone }, still), 400)
+    let barriers: Barriers | undefined
+    if (rails && loose) {
+      rails.castShadow = loose.castShadow = true
+      floor.renderOrder = meshes.slab.renderOrder = meshes.stone.renderOrder = meshes.wall.renderOrder = rails.renderOrder = -2
+      loose.renderOrder = -1
+      loose.material.depthWrite = false
+    }
     if (growth) {
       // Trees nobody has walked up to are only dim, so that there is forest before the view and not a hole.
       const dim = { ...unseen, after: `${moving} o = mix(mix(vec3(${dark}), o*.5+vec3(${growth.haze}), smoothstep(.2,1.6,vW.y)), o, seen(vW));` }
@@ -211,13 +221,18 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
     /** The instant its heart was last listened to. */
     let beaten = 0
     return {
-      unmirrored: [floor, meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
+      unmirrored: [floor, ...(rails && loose ? [rails, loose] : []), meshes.slab, pit.group, ...(meshes.blade ? [meshes.blade] : [])],
       tick(t, hammer) { time = t; camp.tick(t, hammer) },
       shift: {
+        dispose() { barriers?.dispose() },
+        smash(e) { barriers?.smash(e) },
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape
-          fog.enter(plan, opaque(plan, heights(plan)))
+          const high = heights(plan)
+          fog.enter(plan, opaque(plan, high))
+          barriers?.dispose()
+          if (rails && loose) barriers = new Barriers(rails, loose, '#c9ad89', area, high)
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
           const { worn, wet, ...kit } = dressed(area)
           all = kit.patches
@@ -243,20 +258,21 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
               flames.setColorAt(flames.count++, C.set(f.color))
             }
             const r = f.great ? 7 : f.size ? 3.6 : 2.4
-            pools.setMatrixAt(pools.count, M.makeScale(r, 1, r).setPosition(f.x + 0.6, 0.1, f.z + 0.6))
+            pools.setMatrixAt(pools.count, M.makeScale(r, 1, r).setPosition(f.x + 0.6, 0.1 + (area.terrain?.height({ x: f.x + 0.6, z: f.z + 0.6 }) ?? 0), f.z + 0.6))
             pools.setColorAt(pools.count++, C.set(f.color).multiplyScalar(f.great ? 0.16 : 0.13))
           }
           for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
         },
         follow(run, focus, dt, height, tell) {
           fog.follow(run.heroes, dt)
+          barriers?.draw(run.broken, dt, tell)
           camp.heroes = run.heroes
           camp.show(run)
           fill(focus, height)
           const way = run.area.pit
           pit.draw(run, !!way && fog.shows(way))
           const light = way && lightOf(run)
-          lamps.follow(focus, run.heroes, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [], gustOf(run))
+          lamps.follow(focus, run.heroes, time, light ? [{ x: way.x, y: 1.3, z: way.z, size: 0, color: light.color, power: 13 + light.stones * 4 }] : [], gustOf(run), run.area.terrain)
           // Whole steps, so the edges of shadows do not crawl.
           shine.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           shine.position.copy(lit.sun.from).add(shine.target.position)

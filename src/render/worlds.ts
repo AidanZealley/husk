@@ -9,7 +9,8 @@ import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
 import { nexus } from './nexus'
 import { grey, terrace } from './grey'
-import { crypt as kitCrypt, WATER } from './kit/crypt'
+import { zoneWorld } from './kit/zone'
+import { crypt as kitCrypt, cryptSurface, WATER } from './kit/crypt'
 import { works } from './kit/works'
 import { bake } from './parts'
 import { rng, S } from './view'
@@ -473,4 +474,4 @@ const wilds: World = {
   },
 }
 
-export const WORLDS: Record<Area['world'], World> = { nexus, crypt, reliquary, wilds, grey, terrace, 'crypt-zone': kitCrypt, 'wilds-zone': works }
+export const WORLDS: Record<Area['world'], World> = { nexus, crypt, reliquary, wilds, grey, terrace, gallery: zoneWorld({ ...cryptSurface, surface: ARENAS.gallery }), 'crypt-zone': kitCrypt, 'wilds-zone': works }
