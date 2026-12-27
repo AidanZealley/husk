@@ -1,0 +1,4 @@
+# Wrangler's two tools work without their install scripts, so none is run. Without a word on it, `pnpm install` fails.
+allowBuilds:
+  esbuild: false
+  workerd: false

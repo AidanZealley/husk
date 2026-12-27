@@ -25,12 +25,16 @@ export type Kit = { look: Look; arms: Arms }
 /** What was pressed for one step, by the step's number. */
 export type Press = [tick: number, input: Input]
 
+/** Whether the game is paused for both, and who said so last. Either may, so each change is numbered and the highest number holds. */
+export type Halt = { n: number; on: boolean; by: Seat }
+
 export type Say = {
   /** Later messages have a higher number, whatever order they arrive in. Milliseconds of the sender's own clock will do. */
   n: number
   /** The sender is leaving, and this is the last that will be heard of them. */
   bye: boolean
   build: string
+  pause: Halt
   /** Whether somebody is at the keys. If not, the bot plays for them. */
   here: boolean
   kit: Kit
@@ -223,10 +227,11 @@ const kit = shape<Kit>({
   look: shape<Look>({ helm: built, chest: built, cloak: built, gloves: knight, legs: knight, boots: knight, level: one(...LEVELS) }),
   arms: shape<Arms>({ weapon: key(ARSENAL.weapon), gun: key(ARSENAL.gun) }),
 })
+const halt = shape<Halt>({ n: int(0, 1e9), on: flag, by: int(0, 1) as Read<Seat> })
 const world = shape<World>({
   made: tick, tick, run: truth, over: flag, dive, tune, taken: list(name, 300), inputs: pair(input, input), events: list(pair(tick, event), 4000), early: nil(shape({ tick, by: whole })),
 })
-export const readSay = shape<Say>({ n: num(0, 1e15), bye: flag, build: name, here: flag, kit, equip: loadout, strength, sums: num(0, 1e5), heard: int(-1, 1e9), presses: list(pair(tick, input), PRESSES), world: nil(world) })
+export const readSay = shape<Say>({ n: num(0, 1e15), bye: flag, build: name, pause: halt, here: flag, kit, equip: loadout, strength, sums: num(0, 1e5), heard: int(-1, 1e9), presses: list(pair(tick, input), PRESSES), world: nil(world) })
 
 /** The truth as a run to go on from, or nothing if it is not one of this area. */
 export function revive({ left, ...rest }: Truth, area: Area): Run {

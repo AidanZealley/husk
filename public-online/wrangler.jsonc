@@ -1,0 +1,11 @@
+// The public copy. Its address is a custom domain added in the dashboard, so none is named here.
+{
+  "name": "husk",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "../dist-public", "run_worker_first": ["/play/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

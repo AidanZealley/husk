@@ -31,7 +31,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
-[hidden], .diving .place, body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
+[hidden], .public .workshop, .diving .place, body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
 .ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
@@ -151,6 +151,8 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #busy { position: fixed; right: 24px; top: 20px; font-size: 26px; text-shadow: 0 3px 0 var(--night); display: none }
 [data-mode=title] #busy, [data-mode=testing] #busy { display: block }
 #line { position: fixed; left: 24px; right: 24px; top: 64px; text-align: center; font-size: 24px; color: var(--gold); text-shadow: 0 3px 0 var(--night); pointer-events: none }
+[data-mode=paused] #line, .friend-line:empty { display: none }
+.friend-line { margin: 0 0 12px; font-size: 24px; color: var(--gold) }
 [data-mode=title] #line { text-align: right; top: 52px }
 /* A dive that waits is never ended without a word: while there is one the title offers to go on with it, or to go home. */
 .second .again, .second [data-dive], #title.left :is([data-dive], #friend, #dive-two) { display: none }

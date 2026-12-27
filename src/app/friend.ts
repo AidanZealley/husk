@@ -78,6 +78,7 @@ export class Friend {
     if (this.line === 'joining') return 'The line is down. Trying again.'
     if (this.net.stranger) return 'Your friend has another version of the game. Both of you, load the page again.'
     const where = this.net.where(performance.now())
+    if (this.net.pause.on && where !== 'gone') return this.net.pause.by === this.seat ? 'Paused for both of you.' : 'Your friend paused the game. Either of you can resume.'
     // At the end each looks at what they found, and nobody plays for anyone.
     if (where === 'here' || (where === 'busy' && this.net.over(performance.now()))) return ''
     if (where === 'busy' && this.net.run) return 'Your friend is busy, so a bot plays for them.'

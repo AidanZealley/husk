@@ -10,6 +10,7 @@
     "smoke": "flock /tmp/husk-browser.lock node tools/smoke.mjs",
     "saves": "flock /tmp/husk-browser.lock node tools/saves.mjs",
     "profile": "flock /tmp/husk-browser.lock node tools/profile.mjs",
+    "public": "flock /tmp/husk-release.lock node public-online/publish.mjs",
     "release": "flock /tmp/husk-release.lock node tools/release.mjs",
     "live": "node tools/server.mjs",
     "balance": "node tools/balance.mjs",
@@ -46,6 +47,7 @@
     "@types/three": "^0.188.0",
     "playwright-core": "1.65.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "wrangler": "^4.177.0"
   }
 }
