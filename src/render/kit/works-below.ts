@@ -251,7 +251,7 @@ function heart(kit: Kit, f: Face) {
 
 // ---------------------------------------------------------------- the kinds
 
-const cave = { bay: hollow, pier: knuckle, wet: 0, kept: 1.7, tones: ['#3d3f52', '#343647'] } satisfies Style
+const cave = { bay: hollow, pier: knuckle, kept: 1.7, tones: ['#3d3f52', '#343647'] } satisfies Style
 export const BELOW: Pick<Theme, 'parts' | 'kinds' | 'beyond'> = {
   parts: { ...above, wall, gate, buttress: rib, mass, ledge, rubble, ground: above.paved },
   beyond: { cells: 6, build: cage },

@@ -28,7 +28,7 @@ export type Theme = {
 }
 
 /** The parts `lay` asks for by name, wherever it is. Each region builds them its own way, for the same places. */
-export type Parts = Pick<typeof crypt, 'wall' | 'buttress' | 'vein' | 'hearth' | 'cornerHearth' | 'lamp' | 'ledge' | 'mass' | 'ground' | 'rubble' | 'candles' | 'step' | 'brazier' | 'ring' | 'pit' | 'gate' | 'shrine' | 'moonlight'>
+export type Parts = Pick<typeof crypt, 'wall' | 'buttress' | 'vein' | 'hearth' | 'cornerHearth' | 'lamp' | 'ledge' | 'mass' | 'ground' | 'rubble' | 'candles' | 'step' | 'brazier' | 'ring' | 'pit' | 'gate' | 'shrine' | 'moonlight'> & Partial<Pick<typeof crypt, 'shore'>>
 
 export type Style = {
   /** One cell of wall in every four, masonry and all. */
@@ -43,8 +43,6 @@ export type Style = {
   tones: readonly [string, string]
   /** How much of its floor is left, set against the rest. */
   kept: number
-  /** How deep the water stands, from 0 to 1. */
-  wet: number
   /** Extra bits on one cell of floor. */
   litter?(kit: Kit, x: number, z: number): void
   /** The radius of a ring of stones around its most open spot. */

@@ -66,7 +66,7 @@ export function checkZone(seed: number, region: RegionId = 'crypt', floor = 0, d
   if (region === 'crypt') assert.ok(!isLastFloor(region, floor) ? !boss : boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
   // Mire lies by most camps and in nobody's only way, and never where somebody stands or something lies.
   const { solid, mire } = plan
-  assert.equal(!!mire, region === 'works' || !!REGIONS[region].floors[floor].flooded)
+  assert.equal(!!mire, !!REGIONS[region].floors[floor].water)
   if (mire) {
     assert.ok(mire.every((m, c) => !m || !solid[c]))
     for (const { at } of [...zone.groups, ...zone.finds, ...zone.exits, ...(zone.rest ? [{ at: zone.rest }] : []), { at: zone.start }, { at: zone.pit! }]) assert.ok(!mire[cellAt(plan, at)], 'something in the mire')

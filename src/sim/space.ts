@@ -80,7 +80,7 @@ export const crashes = ({ shape }: Area, p: Vec, size: number, facing: number) =
     : shape.blockers.some((b) => dist(p, b) < b.r + size + 0.02)
 
 /** Whether someone stands in mire. */
-export const inMire = ({ shape }: Area, p: Vec) => shape.kind === 'plan' && !!shape.mire?.[cellAt(shape, p)]
+export const inMire = ({ shape }: Area, p: Vec) => (shape.kind === 'plan' ? !!shape.mire?.[cellAt(shape, p)] : !!shape.pools?.some((o) => dist(o, p) < o.r))
 
 /** Pushes something out of pillars and walls and back inside the area. */
 export function contain(o: Vec, size: number, { shape }: Area) {

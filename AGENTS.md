@@ -18,7 +18,7 @@ Several people and models build this game, and each of these is already solved. 
 | Something is about to hurt | Red on the floor, exactly where it will. Nothing else is red. | `DANGER`, `marked` in `materials.ts` |
 | A place has more than one height | The area says how high the ground is. Bodies stand on it, marks and light are laid over it, and what a body carries goes with the body. | `Area.terrain`, `src/render/terrain.ts` |
 | Somebody is thrown or falls | They fly, roll on to their feet and shake it off. | `src/sim/thrown.ts`, `src/render/tumble.ts` |
-| Ground looks wet | It slows whoever walks there. Other ground stays dry. | `plan.mire` |
+| Ground looks wet | It is mire, and slows whoever walks there. It moves, is a dim teal only as bright as the light there, and shows what stands round it. Other ground stays dry. The Reliquary's floor is polished, not wet. | `inMire` in `src/sim/space.ts`, `water` in `src/sim/regions.ts` |
 | The player has to know their own health, dust, shots or skills | The bars and cards. No rings, bars or numbers round the hero. | `src/app/vitals.ts` |
 | Friends have to find each other | A thin ring under the friend. | `mark` in `src/render/stage.ts` |
 | Something can be used or walked into | A sign with its button. | `src/app/signs.ts` |

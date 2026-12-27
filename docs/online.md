@@ -142,7 +142,7 @@ The MacBook itself has not been tried.
 **Still weak, measured in December 2026.** Two things the tests hold are not true of every fight. Their seeds were in use before, and pass.
 
 - *A friend too slow to catch up within a frame can fall behind for a moment.* The test of that name allows 0.05 s behind the leader. In 7 of 48 seeds (60 to 107) it was 0.05 to 0.083 s, once. Begin with 65, 67 and 73.
-- *Something can be shown twice.* A wrong guess shows a few kills, or a drop, that the truth then shows again: 12 of 180 runs before drops were things of their own, 16 of 180 since. Nothing is won or saved because of it.
+- *Something can be shown twice.* A wrong guess shows a few kills, or a drop, that the truth then shows again: 12 of 180 runs before drops were things of their own, 16 of 180 since. On 27 December 2026 it was 11 of 36 of 30 seconds each, and the same before water came to all of the Crypt. Nothing is won or saved because of it.
 
 The two pages do agree. Compared at the same moment of the run, a hero stood more than 10 cm from where the leader had them in 1 of 192 such meetings. Compared at the same instant on the wall it looks far worse, about one in five, because the friend is ahead and an enemy can shove a hero half a metre in between. The tests did that until this was found, so use `settle` in `test/two.ts`.
 

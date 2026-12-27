@@ -35,6 +35,7 @@ export const ARENAS: Record<ArenaId, Area> = {
   crypt: arena('crypt', 'crypt', 'Ember Crypt', {
     radius: 10.5, front: 7.2,
     blockers: [at(0, 0, 3.1), at(-5.4, 4.6, 0.95), at(5.4, 4.6, 0.95), at(-7, -1.6, 0.95), at(7, -1.6, 0.95), at(-3.6, -7, 0.9), at(4.8, -6.4, 0.9)],
+    pools: [at(-4.2, -3.6, 1.7), at(4.6, 1.2, 1.4), at(0.6, 6, 1.4), at(2.4, -5.4, 1.1)],
   }, { husk: 1, acolyte: 2, brute: 3, bulwark: 4, bloat: 6, choir: 8 }),
   reliquary: arena('reliquary', 'reliquary', 'Neon Reliquary', {
     radius: 9.6, front: 7.2,

@@ -138,6 +138,18 @@ export function ground(kit: Kit, x: number, z: number, kept: number, tones: read
   if (r() < edge * 0.07) bone(kit, x + about() * 0.6, z + about() * 0.6, r() * 3)
 }
 
+/** A cell of water: broken slabs that slide into it from whichever sides are dry, so that it ends at stone and not at a line. */
+export function shore(kit: Kit, x: number, z: number, dry: (a: number, b: number) => boolean, tones: readonly [string, string]) {
+  kit.part = 'ground'
+  const r = kit.random
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    const [u, w] = [dry(a, 0), dry(0, b)]
+    if (!(u || w) || r() > 0.62) continue
+    const [wide, long] = [CELL * (0.3 + r() * 0.16), CELL * (0.3 + r() * 0.16)]
+    kit.put('slab', x + a * CELL * (u ? 0.33 : 0.25), -0.075 + r() * 0.03, z + b * CELL * (w ? 0.33 : 0.25), wide, 0.12, long, tones[r() < 0.5 ? 0 : 1], [w ? b * -0.09 * r() : 0, (r() - 0.5) * 0.3, u ? a * 0.09 * r() : 0])
+  }
+}
+
 /** Trodden into the floor. */
 export function bone(kit: Kit, x: number, z: number, yaw: number) {
   kit.part = 'bone'

@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { additive, neon, toon } from './materials'
 import type { Look } from './pipeline'
-import type { Area } from '../sim/area'
+import { type Area, CELL, type Hall } from '../sim/area'
+import { ARENAS } from '../sim/arenas'
+import { dist } from '../sim/math'
 import type { Run } from '../sim/run'
 import { aerials, candles, type Outfit, roots } from './foes/dress'
 import { Blocks, flame, foliage, grass } from './build'
 import { nexus } from './nexus'
 import { grey, terrace } from './grey'
-import { crypt as kitCrypt } from './kit/crypt'
+import { crypt as kitCrypt, WATER } from './kit/crypt'
 import { works } from './kit/works'
 import { bake } from './parts'
 import { rng, S } from './view'
@@ -59,10 +61,11 @@ function lamp(scene: THREE.Scene, color: string, power: number, x: number, y: nu
   return l
 }
 
-const PUDDLES = (level: number, tint: string) => `
-  { float w = smoothstep(${level.toFixed(2)}, ${(level + 0.08).toFixed(2)}, fbm(vW.xz*.42+3.7));
+/** Polish on a floor that is whole and dry. Never water, which slows whoever is in it. */
+const SHEEN = `
+  { float w = smoothstep(.43, .51, fbm(vW.xz*.42+3.7));
     vec2 wob = (vec2(vn(vW.xz*5.+uTime*.6), vn(vW.zx*5.-uTime*.5))-.5)*.007;
-    o = mix(o, o*.35 + mirror(wob)*${tint}, w); }`
+    o = mix(o, o*.35 + mirror(wob)*.95, w); }`
 
 // ---------------------------------------------------------------- reliquary
 const reliquary: World = {
@@ -87,7 +90,7 @@ const reliquary: World = {
       albedo: `if(vW.y>-.02){ vec2 q=vec2(vW.x+vW.z,vW.x-vW.z)*.42; vec2 cell=floor(q); vec2 f=abs(fract(q)-.5);
         c*=.72+.5*h21(cell); if(max(f.x,f.y)>.475) c*=.4;
         float rr=length(vW.xz); if(abs(rr-7.7)<.05||abs(rr-7.45)<.03) c*=2.2; }`,
-      after: `if(vW.y>-.02){ ${PUDDLES(0.43, '.95')}
+      after: `if(vW.y>-.02){ ${SHEEN}
         vec2 q=vec2(vW.x+vW.z,vW.x-vW.z)*.42; vec2 cell=floor(q); vec2 f=abs(fract(q)-.5);
         float live=step(.95,h21(cell+4.)); float pulse=.5+.5*sin(uTime*1.5+cell.x*2.+cell.y);
         o+=vec3(.05,1.3,1.2)*live*step(.44,max(f.x,f.y))*step(max(f.x,f.y),.475)*(.4+pulse); }`,
@@ -202,8 +205,11 @@ const crypt: World = {
     scene.add(new THREE.HemisphereLight('#4a55a8', '#2a1430', 0.75))
     sun(scene, '#6b7fe0', 0.95, [-0.75, 1, 0.05])
 
+    const { pools = [] } = ARENAS.crypt.shape as Hall
+    // As deep at its edge as in the rest of the Crypt, where water runs out over the length of a cell.
+    const deep = pools.map((p) => `wet=max(wet,.5+(${p.r.toFixed(2)}-distance(vW.xz,vec2(${p.x.toFixed(2)},${p.z.toFixed(2)})))/${CELL.toFixed(1)});`).join('')
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70).rotateX(-Math.PI / 2).translate(0, -0.05, 0), toon({
-      color: '#3b3048', grime: 0.5, after: PUDDLES(0.5, '.85'),
+      color: '#3b3048', grime: 0.5, after: `{ float wet=0.; ${deep} wet=min(wet,1.); ${WATER} }`,
     }))
     floor.receiveShadow = true
     scene.add(floor)
@@ -213,7 +219,7 @@ const crypt: World = {
       for (let k = -13; k < 13; k++) {
         const x = i * 1.25 + (k % 2) * 0.6
         const z = k * 1.25
-        if (Math.hypot(x, z) < 3 || random() < 0.24) continue
+        if (Math.hypot(x, z) < 3 || random() < 0.24 || pools.some((p) => dist(p, { x, z }) < p.r + 0.35 - random() * 0.7)) continue
         const [r, d] = [(x - z) * Math.SQRT1_2, -(x + z) * Math.SQRT1_2]
         if (d > 10) continue
         void r

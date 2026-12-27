@@ -441,7 +441,7 @@ class Ground {
   }
 
   /** Lays mire beside most of these camps, and a pool anywhere for so many cells of floor, never close to what must stay dry or between two such places. */
-  flood(s: Rng, camps: number[], dry: number[], [most, every]: [number, number]) {
+  flood(s: Rng, camps: number[], dry: number[], [most, every]: readonly [number, number]) {
     const mire = new Set<number>()
     /** 2 where a pool can begin and 1 where it can only reach, by how near what stays dry is. */
     const wet = Uint8Array.from(this.own, (o) => (o ? 2 : 0))
@@ -532,7 +532,7 @@ const EDGE = 3
  * Draws one zone, or gives nothing when something would not fit. The marks are those of every zone in `places.ts`. One that is not the `last` floor has a second
  * gate in its hall, `Y`, beside the way on, and no boss.
  */
-export function drawZone(s: Rng, chart: Chart, last = true, flooded = false): { name: string; drawing: string } | null {
+export function drawZone(s: Rng, chart: Chart, last = true, water?: readonly [number, number]): { name: string; drawing: string } | null {
   const way = roll(s, [0, 7])
   const g = new Ground()
   for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
@@ -601,7 +601,7 @@ export function drawZone(s: Rng, chart: Chart, last = true, flooded = false): { 
     if (aside === undefined) return null
     marks.set((whoever = aside), 'Y')
   }
-  const mire = chart.open || flooded ? g.flood(s, camps.slice(1), [start, pit, gate.at, whoever, heart, ...camps], flooded ? [0.95, 400] : [0.7, 700]) : new Set<number>()
+  const mire = water ? g.flood(s, camps.slice(1), [start, pit, gate.at, whoever, heart, ...camps], water) : new Set<number>()
 
   // What a camp drops falls where its last one does, so these only have to lie somewhere sensible.
   const beside = (mark: string) => { const [at] = [...marks].find(([, m]) => m === mark)!; return shuffled(s, [1, 2, W, 2 * W, -1, -W, W + 1, W - 1].map((n) => at + n)).filter((c) => !wall(c) && !mire.has(c)) }
@@ -749,7 +749,7 @@ function unlit(plan: Plan, back: Int32Array, froms: number[], exit: Vec, holds: 
 }
 
 /** Draws a room of a dungeon in one of these sizes, not in a shape already `used`: `S` where the hero comes in, `A` the door out and `1` its fight. */
-export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
+export function drawRoom(s: Rng, sizes: Size[], used: string[], wet = false): string {
   for (;;) {
     const g = new Ground()
     const size = pick(s, sizes)
@@ -772,7 +772,8 @@ export function drawRoom(s: Rng, sizes: Size[], used: string[]): string {
     if (!entries.length) continue
     used.push(shape)
     const start = shuffled(s, entries).slice(0, 4).reduce((a, b) => (steps[b] + far(b, fight) > steps[a] + far(a, fight) ? b : a))
-    return g.text(new Map([[start, 'S'], [door, 'A'], [fight, '1']]))
+    const pools = wet ? g.flood(s, [fight], [start, door, fight], [1, 120]) : []
+    return g.text(new Map([...[...pools].map((c) => [c, '~'] as const), [start, 'S'], [door, 'A'], [fight, '1']]))
   }
 }
 

@@ -73,6 +73,8 @@ export type Hall = {
   /** How far toward the screen's bottom edge the floor extends. */
   front: number
   blockers: { x: number; z: number; r: number }[]
+  /** Round pools, which are mire as a plan has it. */
+  pools?: { x: number; z: number; r: number }[]
 }
 
 /** Floor and wall in square cells, centred on the origin. The top left corner of the drawing is the top of the screen. */

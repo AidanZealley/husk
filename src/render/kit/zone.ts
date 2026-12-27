@@ -50,7 +50,7 @@ export type Surface = Omit<World, 'mirrorY' | 'build'> & {
   floors?: readonly Partial<Pick<Surface, 'sky' | 'sun'>>[]
   /** What the hero carries, so that nobody ever fights in the dark. */
   carried: string
-  /** What lies under the slabs. GLSL may use `worn(vW)`, from 0 to 1, and `dust(vW)`. `water` changes `o` by how much `w` of it stands there, and `wet` is how deep, both from 0 to 1. */
+  /** What lies under the slabs. GLSL may use `worn(vW)`, from 0 to 1, and `dust(vW)`. `water` changes `o` by how deep it stands there, `wet`, from 0 to 1. */
   floor: { color: string; /** Functions the rest may use. */ head?: string; albedo: string; water: string; /** Added to `dark` as slow mist. */ mist: string }
   /** GLSL for the slabs, and for walls and everything else that stands. */
   slab: string
@@ -107,7 +107,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       color: ground.color, grime: 0.5, fragmentHead: `${head + WORN} uniform sampler2D uWet; uniform float uFloor; ${ground.head ?? ''}`,
       albedo: ground.albedo,
       // Standing water, and slow mist over whatever has not been seen.
-      after: `{ float wet=texture2D(uWet,vW.xz/uSize+.5).r; float w=smoothstep(.5,.58,fbm(vW.xz*.42+3.7)+wet*.3)*(1.-worn(vW)*(1.-wet)); ${ground.water} ${moving}
+      after: `{ float wet=texture2D(uWet,vW.xz/uSize+.5).r; ${ground.water} ${moving}
         float mist=fbm(vW.xz*.16+vec2(uTime*.02,0.)); o=mix(vec3(${dark})+vec3(${ground.mist})*smoothstep(.45,.75,mist),o,seen(vW)); }`,
     }, { ...still, uWorn, uWet, uFloor }))
     floor.receiveShadow = true

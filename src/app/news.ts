@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'All water in the Crypt slows whoever wades in it now, you and them: in the endless arena, on the first floor and in the flooded rooms of its dungeons. Dash over it, and let chargers get stuck in it. The maps are new, so a delve you were in the middle of has ended, and you keep what you found on it.',
   'In the Nexus you show through walls and trees as an outline, as everywhere else. They no longer open up round you.',
   'In the menus, what the mouse is on lights up again.',
   'Your two cards are above the bars now, so they no longer cover the ends of them. A card waits half behind the bars and rises when there is dust for it.',

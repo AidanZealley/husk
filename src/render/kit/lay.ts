@@ -111,11 +111,12 @@ export function lay(area: Area): Kit {
     const { x, z } = middle(cell)
     const [i, j] = [cell % cols, Math.floor(cell / cols)]
     if (!wall) {
-      const { tones, kept, litter, wet } = style(cell)
+      const { tones, kept, litter } = style(cell)
       const mire = land.plan.mire?.[cell]
-      // Where water slows whoever is in it, nothing else may look wet.
-      kit.wet[cell] = mire ? 255 : land.plan.mire ? 0 : wet * 255
-      if (taken.has(cell) || mire) return
+      // Water slows whoever is in it, so nothing else may look wet.
+      kit.wet[cell] = mire ? 255 : 0
+      if (taken.has(cell)) return
+      if (mire) return part.shore?.(kit, x, z, (a, b) => floor(i + a, j + b) && !land.plan.mire![cell + a + b * cols], tones)
       part.ground(kit, x, z, (near(cell, trail, 1) ? 1 : near(cell, trodden, 2) ? 0.85 : 0.6) * kept, tones)
       litter?.(kit, x, z)
       return

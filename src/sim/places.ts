@@ -269,7 +269,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 14
+export const EDITION = 15
 const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
 const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
 /** Every floor has chance of its own. The first has that of the dive. */
@@ -287,13 +287,13 @@ export function dealOf(seed: number, region: RegionId = 'crypt', floor = 0): Dea
 export function zoneFrom(seed: number, region: RegionId = 'crypt', floor = 0, dealt = dealOf(seed, region, floor)): { zone: Area; tries: number } {
   const s: Rng = { rng: seedOn(seed, floor) ^ 0x1a7e }
   const [land, last, id] = [LANDS[region], isLastFloor(region, floor), nameOf(region, floor)]
-  const { length, [floor]: { flooded } } = REGIONS[region].floors
+  const { length, [floor]: { water } } = REGIONS[region].floors
   const make = region === 'works' ? country : (id: string, name: string, drawing: string) => ({ ...draw(id, `Floor ${floor + 1} of ${length}: ${name}`, drawing, last ? DOWN_HERE : ON_THE_WAY), world: REGIONS.crypt.world })
   let chart = pick(s, land.charts)
   for (let tries = 1; tries <= TRIES; tries++) {
     // Every chart comes up as often as any other, however hard it is to draw. One that will not come out in the end gives way.
     if (tries % 60 === 0) chart = pick(s, land.charts)
-    const sketch = drawZone(s, chart, last, flooded)
+    const sketch = drawZone(s, chart, last, water)
     const drawn = sketch && make(id, sketch.name, sketch.drawing)
     if (drawn && flaws(drawn, land).next().done) return { zone: { ...people(drawn, dealt), floor }, tries }
   }
@@ -305,11 +305,15 @@ export function deepFrom(seed: number, grade: Grade, region: RegionId = 'crypt',
   const s: Rng = { rng: seedOn(seed, floor) ^ 0xdeeb }
   const rooms = fightsIn(region, grade)
   const used: string[] = []
+  const kinds = shuffled(s, DEPTHS)
+  /** The gut of the Works has run dry. */
+  const wet = region === 'crypt' && !!REGIONS[region].floors[floor].water
   return dungeon(grade, `${nameOf(region, floor)}-${grade}`, rooms.map((fights, i) => {
-    const drawing = drawRoom(s, i === rooms.length - 1 ? ['large', 'field'] : ['large'], used)
+    const last = i === rooms.length - 1
+    const drawing = drawRoom(s, last ? ['large', 'field'] : ['large'], used, wet && !last && kinds[i] === 'flooded')
     const waves = pick(s, fights)
     return { waves, room: draw('', '', drawing, { groups: { 1: { waves, room: 7 } }, exits: { A: { to: null, sign: '' } } }) }
-  }), shuffled(s, DEPTHS), region).map((area) => ({ ...area, floor }))
+  }), kinds, region).map((area) => ({ ...area, floor }))
 }
 
 /** Remembers the latest few, so that an area stays one object for as long as anyone plays in it. The only place areas from a seed are kept. */

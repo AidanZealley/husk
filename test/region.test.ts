@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Area, denOf, lastOf, type Plan } from '../src/sim/area.ts'
 import { atBoss, begin, enter, findsOf, isBeaten, isDive, placeOf } from '../src/sim/dive.ts'
+import { ARENAS } from '../src/sim/arenas.ts'
+import { dist } from '../src/sim/math.ts'
+import { deepFrom } from '../src/sim/places.ts'
+import { REGIONS } from '../src/sim/regions.ts'
 import { MATERIALS } from '../src/profile/economy.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { type FoeKind, type Input, newRun, STEP } from '../src/sim/run.ts'
@@ -36,6 +40,27 @@ test('mire slows whoever walks in it, hero or enemy, and a dash goes straight ov
   assert.ok(Math.abs(goes(10, true) - goes(-10, true)) < 0.05)
   const hunts = (x: number) => { const run = meet('husk', { x, z: -10 }, { x, z: 12 }); for (let i = 0; i < 1.5 / STEP; i++) step(run, [idle()], tune); return run.foes[0].z + 10 }
   assert.ok(hunts(10) < hunts(-10) * (tune.mire + 0.15))
+})
+
+test('the water of the Crypt arena is mire, clear of its pillars and of where anyone begins', () => {
+  const { shape, start } = ARENAS.crypt
+  assert.ok(shape.kind === 'hall' && shape.pools!.length > 2)
+  for (const p of shape.pools!) {
+    assert.ok(inMire(ARENAS.crypt, p) && !inMire(ARENAS.crypt, { x: p.x + p.r + 0.1, z: p.z }))
+    assert.ok(Math.hypot(p.x, p.z) + p.r < shape.radius && dist(p, start) > p.r + 1)
+    for (const b of shape.blockers) assert.ok(dist(p, b) > p.r + b.r, 'a pillar in the water')
+  }
+})
+
+test('a flooded room of a dungeon has water wherever its floor has, with dry ways to the fight and the door', () => {
+  for (const [floor, wet] of [[0, true], [1, true], [2, false]] as const) for (let seed = 1; seed < 9; seed++) {
+    const rooms = deepFrom(seed, REGIONS.crypt.floors[floor].grade!, 'crypt', floor)
+    for (const room of rooms) {
+      const plan = room.shape as Plan
+      assert.equal(!!plan.mire, wet && room.kind === 'flooded', `${room.id} ${room.kind}`)
+      for (const at of [room.start, room.groups[0].at, room.exits[0].at]) assert.ok(!inMire(room, at))
+    }
+  }
 })
 
 test('a charge that runs into mire sticks there, and none begins in it', () => {

@@ -305,15 +305,15 @@ function hill(kit: Kit, f: Face) {
 
 // ---------------------------------------------------------------- the kinds
 
-const hall: Style = { tones: [ROCK.plate, ROCK.earth], kept: 1, wet: 0, bay: part.alcove, pier: part.monolith, landmark: { wide: 4, broad: true, build: elder } }
+const hall: Style = { tones: [ROCK.plate, ROCK.earth], kept: 1, bay: part.alcove, pier: part.monolith, landmark: { wide: 4, broad: true, build: elder } }
 const KINDS: Theme['kinds'] = {
   hall,
   god: { ...hall, tones: ['#364945', '#2b3b37'], kept: 1.25, landmark: { wide: 4, broad: true, build: wheel } },
-  chapel: { tones: ['#3b4a40', '#2f3f35'], kept: 1.2, wet: 0, bay: glazed, pier: planter, landmark: { wide: 4, broad: true, build: glasshouse }, ring: 3.4 },
-  ossuary: { tones: ['#3d4438', '#2f382e'], kept: 0.75, wet: 0, bay: trophy, pier: heap, landmark: { wide: 4, broad: true, build: rack } },
-  engine: { tones: ['#33413f', '#2a3533'], kept: 1.5, wet: 0, bay: tank, pier: pump, landmark: { wide: 4, broad: true, build: boilers } },
-  flooded: { tones: ['#31473f', '#283b36'], kept: 0.9, wet: 0, bay: outfall, pier: reeds, landmark: { wide: 4, broad: true, build: sluice } },
-  threshold: { tones: ['#3f4f47', '#33423b'], kept: 1.7, wet: 0, bay: hound, pier: part.monolith, gate: door, ring: 4.6, bright: true },
+  chapel: { tones: ['#3b4a40', '#2f3f35'], kept: 1.2, bay: glazed, pier: planter, landmark: { wide: 4, broad: true, build: glasshouse }, ring: 3.4 },
+  ossuary: { tones: ['#3d4438', '#2f382e'], kept: 0.75, bay: trophy, pier: heap, landmark: { wide: 4, broad: true, build: rack } },
+  engine: { tones: ['#33413f', '#2a3533'], kept: 1.5, bay: tank, pier: pump, landmark: { wide: 4, broad: true, build: boilers } },
+  flooded: { tones: ['#31473f', '#283b36'], kept: 0.9, bay: outfall, pier: reeds, landmark: { wide: 4, broad: true, build: sluice } },
+  threshold: { tones: ['#3f4f47', '#33423b'], kept: 1.7, bay: hound, pier: part.monolith, gate: door, ring: 4.6, bright: true },
 }
 
 export const WORKS: Theme = { parts: part, below: BELOW, beast: hill, beyond: { cells: 6, build: part.wood }, kinds: KINDS, place: 420, along: ['god', 'hall', 'chapel'], aside: ['ossuary', 'engine', 'flooded'] }
