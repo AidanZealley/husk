@@ -56,7 +56,7 @@ function conquer(dive: Dive) {
 
 test('the same seed always gives the same prize, of the class its entrance shows', () => {
   for (const grade of GRADES) {
-    const { stuff, temper: [least, most] } = DUNGEONS[grade]
+    const { stuff, splinters, temper: [least, most] } = DUNGEONS[grade]
     const seen = new Set<string>()
     let paid = 0
     for (let seed = 1; seed < 60; seed++) {
@@ -64,7 +64,7 @@ test('the same seed always gives the same prize, of the class its entrance shows
       const last = DEEP[grade].at(-1)!.id
       const [prize, ...more] = of()[last]
       assert.deepEqual(of(), of())
-      assert.ok(more.every((f) => f.item === 'trophies'))
+      assert.deepEqual(more.filter((f) => f.item !== 'trophies').map((f) => [f.item, f.n]), splinters ? [['splinters', splinters]] : [], 'splinters lie beside the prize, and never instead of it')
       const dive = begin('zone', seed, tune, grade)
       assert.equal(enter(dive, tune).pit!.stuff, !!prize.n, 'the sign says which kind')
       assert.ok(DEEP[grade].slice(0, -1).flatMap((a) => of()[a.id]).every((f) => f.item === 'trophies'))

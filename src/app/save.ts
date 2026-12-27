@@ -157,8 +157,10 @@ export function read(text: string): Profile | null {
     return null
   }
 }
+/** A profile as version 11 had it, and version 10. */
+type Unsplintered = Omit<Profile, 'splinters'>
 /** A profile as version 9 had it. Nobody learned anything: a heavy attack came with the sword. */
-type Untaught = Omit<Profile, 'known' | 'chosen' | 'trophies'>
+type Untaught = Omit<Unsplintered, 'known' | 'chosen' | 'trophies'>
 /** A profile as version 8 had it: there was one more material, which only the last temper took. */
 type Hearted = Untaught & { hearts: number }
 /** A profile as versions 1 to 7 had it, give or take what each of them added. It had one temper for each kind, and a bag of what was not kept yet. */
@@ -181,7 +183,9 @@ const SINCE = [
   fromHearts,
   fromUntaught,
   // A delve had one floor. There was no map either, and a missing one means no ground remembered.
-  (p: Profile): Profile => (p.now.kind === 'dive' ? { ...p, now: { ...p.now, at: { ...p.now.at, floor: 0 } } } : p),
+  (p: Unsplintered): Unsplintered => (p.now.kind === 'dive' ? { ...p, now: { ...p.now, at: { ...p.now.at, floor: 0 } } } : p),
+  // There were no splinters.
+  (p: Unsplintered): Profile => ({ ...p, splinters: 0 }),
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
@@ -229,7 +233,7 @@ function fromHearts({ hearts, ...p }: Hearted): Untaught {
   return { ...p, cores: p.cores + 6 * hearts, now: p.now.kind === 'dive' ? { ...p.now, found: found(p.now.found) } : p.now, past: p.past.map((d) => ({ ...d, found: found(d.found) })) }
 }
 /** Version 9 had no teacher. Every heavy attack there was could be used by anyone, so they are all known, and the one that came with the sword in hand is in use. */
-function fromUntaught(p: Untaught): Profile {
+function fromUntaught(p: Untaught): Unsplintered {
   const came: Partial<Record<string, SignatureId>> = { 'weapon/hookfang': 'undertow', 'weapon/oathbreaker': 'wings' }
   const known = Object.fromEntries((['line', 'undertow', 'wings', 'upheaval'] satisfies SignatureId[]).map((id) => [id, 1]))
   return { ...p, trophies: 2, known, chosen: { sword: came[p.worn.weapon.kind] ?? 'line', heavy: 'upheaval', spell: null } }

@@ -202,7 +202,7 @@ const CLIMB = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564]
 
 /** What something to wear, to hold or to pick up is made of. */
 export type Matter = 'leather' | 'metal' | 'gun' | 'ore' | 'scrap' | 'core' | 'horn'
-const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core', trophies: 'horn' }
+const STUFF: Partial<Record<string, Matter>> = { ore: 'ore', scrap: 'scrap', cores: 'core', splinters: 'core', trophies: 'horn' }
 export const matterOf = (item: string): Matter => STUFF[item] ?? (placeOf(item) === 'gun' ? 'gun' : placeOf(item) === 'cloak' || idOf(item) === 'leather' ? 'leather' : 'metal')
 
 /**

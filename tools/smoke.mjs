@@ -1023,8 +1023,8 @@ async function smith() {
   await taps(B, A) // to the thing worn there, and close to it
   while (await get(() => document.activeElement.ariaLabel) !== was) { const at = await get(() => document.activeElement.ariaLabel); await taps(RIGHT); if (await get(() => document.activeElement.ariaLabel) === at) break }
   await taps(A)
-  const made = await get(() => ({ five: Object.values(husk.save().profile.worn).concat(husk.save().profile.carried).filter((t) => t?.temper === 5).length, cores: husk.save().profile.cores }))
-  ok('A brings one thing to temper 5, for nine core fragments', made.five === 1 && made.cores === 90, JSON.stringify(made))
+  const made = await get(() => ({ five: Object.values(husk.save().profile.worn).concat(husk.save().profile.carried).filter((t) => t?.temper === 5).length, cores: husk.save().profile.cores, splinters: husk.save().profile.splinters }))
+  ok('A brings one thing to temper 5, for six core fragments and two splinters', made.five === 1 && made.cores === 93 && made.splinters === 97, JSON.stringify(made))
   await page.waitForTimeout(4200)
   if (out) await page.screenshot({ path: join(out, 'smith-five.png') })
   await page.setViewportSize({ width: 390, height: 844 })

@@ -101,11 +101,12 @@ export function findsOf(way: Way): Record<string, Placed[]> {
     return [hoard, deck]
   })) as Record<'set' | 'arms', string[]>
   const deal = (hoard: 'set' | 'arms') => { const item = decks[hoard].shift()!; decks[hoard].push(item); return item }
-  const { stuff } = DUNGEONS[grade]
+  const { stuff, splinters } = DUNGEONS[grade]
   return Object.fromEntries([...above, ...deep].map((area) => [area.id, [...area.finds.map(({ hoard, temper, ...place }, n): Placed => {
     const find = { ...place, id: `${seed}:${area.id}:${n}` }
     if (place.prize && stuff && random(s) < 0.5) return { ...find, item: stuff.item, n: stuff.n }
     if (hoard === 'ore') return { ...find, item: 'ore', n: PILE }
+    if (hoard === 'splinters') return { ...find, item: hoard, n: splinters }
     const item = deal(hoard)
     const t = temper ? temper[0] + Math.floor(random(s) * (temper[1] - temper[0] + 1)) : 1
     return t > 1 ? { ...find, item, temper: t } : { ...find, item }

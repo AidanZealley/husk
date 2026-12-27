@@ -229,7 +229,7 @@ It was made around gathering, which moved the spot further off. Now a tap finds 
 | --- | --- | --- | --- |
 | Trophies | 2 | 6 | 12, and a core fragment |
 
-**Learning is cheap and levels are not**, so you try many and commit to a few. A dive brings about **4 trophies**, or 2 for whoever stays out of the dungeon, and 4 more if the boss falls. `pnpm climb` has bots shop at the teacher, and says what they have as they set out for the second region: after 4 dives, 20 trophies. That is a spell and two attacks learned and two of them at 2, or one at 3 and nothing else.
+**Learning is cheap and levels are not**, so you try many and commit to a few. A dive through all three floors of the Crypt brings about **16 trophies** without its dungeons, and the first floor alone none ([floors.md](floors.md)). Level 3 also takes a splinter, which only the hardest dungeon has. `pnpm climb` has bots shop at the teacher, and says what they have as they set out for the second region: after about ten dives, not all of them to the bottom, 59 trophies.
 
 ## The teacher
 

@@ -269,3 +269,9 @@ test('a dive from before there were floors goes on where its place is still ther
   const old = { ...newProfile(), now: { kind: 'dive', at, found: [] } }
   assert.equal(diveOf(open(shelf(JSON.stringify({ version: 10, profile: old }))).profile)?.at.floor, 0)
 })
+
+test('a save from before there were splinters has none of them and loses nothing', () => {
+  const { splinters: _, ...old } = { ...newProfile(), cores: 7, trophies: 3 }
+  const p = open(shelf(JSON.stringify({ version: 11, profile: old }))).profile
+  assert.deepEqual([p.splinters, p.cores, p.trophies], [0, 7, 3])
+})

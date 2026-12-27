@@ -41,6 +41,7 @@ export type Profile = {
   ore: number
   scrap: number
   cores: number
+  splinters: number
   trophies: number
   /** The heavy attacks and spells that were learned, each at the level it is raised to. It only grows. */
   known: Readonly<Partial<Record<SkillId, SkillLevel>>>
@@ -90,7 +91,7 @@ const NOTHING_ON = Object.fromEntries(SLOTS.map((slot) => [slot, null])) as Reco
 /** A new player: the first sword and pistol, no armour at all, one heavy attack for each kind of sword and no spell. */
 export const newProfile = (): Profile => ({
   worn: { ...NOTHING_ON, weapon: { id: 0, kind: FIRST.weapon, temper: 1 }, gun: { id: 1, kind: FIRST.gun, temper: 1 } }, carried: [], made: 2,
-  ore: 0, scrap: 0, cores: 0, trophies: 0, known: Object.fromEntries(Object.values(KNOWN_FROM_THE_START).map((id) => [id, 1])), chosen: { ...KNOWN_FROM_THE_START, spell: null }, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
+  ore: 0, scrap: 0, cores: 0, splinters: 0, trophies: 0, known: Object.fromEntries(Object.values(KNOWN_FROM_THE_START).map((id) => [id, 1])), chosen: { ...KNOWN_FROM_THE_START, spell: null }, now: AWAY, past: [], stall: { seed: 0, region: FIRST_REGION, taken: [] }, open: [FIRST_REGION],
 })
 /** Someone who wears these, and carries whatever of them there was no place for, all at one temper. */
 export const having = (kinds: readonly Item[], level: Level): Profile => kinds.reduce((p, kind) => {
@@ -102,7 +103,7 @@ export const having = (kinds: readonly Item[], level: Level): Profile => kinds.r
 /** The same someone with every skill there is, as far up as that level, and a spell in use. */
 export const taught = (p: Profile, level: SkillLevel): Profile => ({ ...p, chosen: { ...p.chosen, spell: p.chosen.spell ?? 'lash' }, known: Object.fromEntries(SKILLS.map((id) => [id, Math.min(level, skillOf(id).levels.length)])) })
 /** One of everything there is, for judging sets, and plenty to temper it with. */
-export const everything = (level: Level): Profile => ({ ...taught(having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), Math.min(level, 3) as SkillLevel), ore: 999, scrap: 999, cores: 99, trophies: 99 })
+export const everything = (level: Level): Profile => ({ ...taught(having([...piecesOf('leather'), ...ITEMS.filter((kind) => !piecesOf('leather').includes(kind))], level), Math.min(level, 3) as SkillLevel), ore: 999, scrap: 999, cores: 99, splinters: 99, trophies: 99 })
 
 /** The profile after an event. One that is not allowed changes nothing and returns the same profile. */
 export function apply(p: Profile, e: ProfileEvent): Profile {

@@ -102,7 +102,7 @@ There were hearts as well, one more material that only the last temper took. Six
 | 2 | Polished | 10 ore, or a copy |
 | 3 | Shimmering | 40 ore |
 | 4 | Glowing | 60 ore and a core |
-| 5 | Exalted | 150 ore and 9 cores |
+| 5 | Exalted | 150 ore, 6 cores and 2 splinters, which only the hardest dungeon has |
 
 - **Copies carry an item to 2.** That happens by itself when you keep one. After that a copy melts into 10 ore. In the Crypt, half of all finds are copies before long, so they pay for a good part of the third temper.
 - **An upgrade never fails.** Luck belongs in dungeons and in making wings.
