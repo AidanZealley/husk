@@ -66,7 +66,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   if (isOver(run)) return takeWon(run)
   steady(run)
   moveGroups(run, tune)
-  moveBarriers(run)
+  moveBarriers(run, tune.toughness)
   moveFinds(run)
   followFight(run)
   if (descends(run, inputs)) {

@@ -17,6 +17,7 @@ export const TUNING = {
     damage: [1, 0.5, 4],
   },
   'Impact': {
+    toughness: [1, 0.5, 3],
     hitstop: [0.055, 0, 0.15],
     shake: [1, 0, 2.5],
   },

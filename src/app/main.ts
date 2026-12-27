@@ -9,6 +9,7 @@ import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
 import { Pipeline, PLAY_HEIGHT } from '../render/pipeline'
 import { anvilIn, type Kit, Stage } from '../render/stage'
+import { debris } from '../render/debris'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
@@ -55,6 +56,7 @@ import { type Mode, UI } from './ui'
 const canvas = document.querySelector('canvas')!
 const settings = loadSettings()
 exalted.way = settings.exalted
+Object.assign(debris, settings.debris)
 const pipe = new Pipeline(canvas)
 pipe.setRows(settings.rows)
 const controls = new Controls(canvas, pipe)
@@ -526,6 +528,7 @@ const ui: UI = new UI(settings, {
     // Another grade has another dungeon.
     foresee()
     exalted.way = settings.exalted
+    Object.assign(debris, settings.debris)
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)
@@ -553,7 +556,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, debris: settings.debris, frame: log.take(), machine: machine(pipe) }),
 })
 const guide = new Guide()
 const inventory = new Inventory(act, () => settings.tune, chime)

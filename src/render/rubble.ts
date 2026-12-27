@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { ColliderDesc, RigidBodyDesc, World, type RigidBody } from '@dimforge/rapier3d'
+import { debris } from './debris'
 import type { Stone } from './barriers'
 
 // Scenery meets only stone. Stones also meet each other. No body in the fight belongs here.
@@ -25,8 +26,8 @@ export class Rubble {
   add(stone: Stone, velocity: THREE.Vector3, spin: THREE.Vector3) {
     const { at, size } = stone
     const body = this.world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setAngvel(spin))
-    this.world.createCollider(ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setRestitution(0.38).setFriction(0.65).setCollisionGroups(STONE), body)
-    body.applyImpulse(velocity.multiplyScalar(body.mass()), true)
+    this.world.createCollider(ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setDensity(debris.weight).setRestitution(debris.bounce).setFriction(0.65).setCollisionGroups(STONE), body)
+    body.applyImpulse(velocity.multiplyScalar(body.mass() / debris.weight), true)
     this.bodies.set(stone, body)
   }
 

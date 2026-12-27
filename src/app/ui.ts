@@ -11,7 +11,8 @@ import type { DiveId } from '../sim/places'
 import { TRIO } from '../sim/trios'
 import { type Bond, type Foe, type FoeKind, type Hero, type Run, stands } from '../sim/run'
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
-import { TUNING, type Tune, type TuneKey } from '../sim/tune'
+import { DEBRIS, debrisDefaults } from '../render/debris'
+import { TUNING, type Tune } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
@@ -82,7 +83,7 @@ export class UI {
     $('#wake').onclick = () => hooks.wake()
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
-    $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); this.sliders(); hooks.change() }
+    $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); settings.debris = { ...debrisDefaults }; this.sliders(); hooks.change() }
     for (const form of document.querySelectorAll<HTMLFormElement>('form')) form.onsubmit = async (e) => {
       e.preventDefault()
       const box = form.querySelector('textarea')!
@@ -128,17 +129,18 @@ export class UI {
 
   private sliders() {
     const { tune, difficulty } = this.settings
-    const starts = tuneAt(difficulty)
+    const starts = { ...tuneAt(difficulty), ...debrisDefaults }
     this.dial()
-    $('#tuning').replaceChildren(...Object.entries(TUNING).map(([group, items]) =>
+    $('#tuning').replaceChildren(...Object.entries({ ...TUNING, Rubble: DEBRIS }).map(([group, items]) =>
       el('fieldset', {}, el('legend', { textContent: group }), ...Object.entries(items).map(([k, [, min, max]]) => {
-        const key = k as TuneKey
+        const key = k as keyof typeof starts
+        const values: Record<string, number> = k in DEBRIS ? this.settings.debris : tune
         const out = el('output')
-        const paint = () => { out.textContent = String(tune[key]); out.className = tune[key] === starts[key] ? '' : 'changed' }
+        const paint = () => { out.textContent = String(values[key]); out.className = values[key] === starts[key] ? '' : 'changed' }
         const step = max > 20 ? 1 : key.endsWith('Cost') ? 0.05 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
         const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
-        input.value = String(tune[key])
-        input.oninput = () => { tune[key] = Number(input.value); paint(); this.hooks.change() }
+        input.value = String(values[key])
+        input.oninput = () => { values[key] = Number(input.value); paint(); this.hooks.change() }
         paint()
         return el('label', {}, el('span', { textContent: sentence(key) }), input, out)
       }))))

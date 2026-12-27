@@ -4,6 +4,7 @@ import { edges, HIGH } from '../sim/levels'
 import { dist } from '../sim/math'
 import type { RunEvent } from '../sim/run'
 import type { Moment } from './crowd'
+import { debris } from './debris'
 import { smooth } from './rig'
 import type { Rubble } from './rubble'
 
@@ -76,11 +77,11 @@ export class Barriers {
       turn.identity()
       const impact = hit ?? l.at
       const power = Math.min(24, hit?.speed ?? 12) / (3 + 2.5 * dist(home, impact))
-      const side = (b - 0.5) * 4 + ((home.x - impact.x) * l.out.z + (home.z - impact.z) * l.out.x) * 1.4
+      const side = debris.scatter * ((b - 0.5) * 4 + ((home.x - impact.x) * l.out.z + (home.z - impact.z) * l.out.x) * 1.4)
       const speed = (0.4 + 1.1 * a) * power
       const v = new THREE.Vector3((hit?.dx ?? l.out.x) * speed + l.out.z * side, (0.15 + c * 0.85) * power, (hit?.dz ?? l.out.z) * speed + l.out.x * side)
       const spin = new THREE.Vector3(c - 0.5, a - 0.5, b - 0.5).multiplyScalar(12 + power * 2)
-      if (this.physics) this.physics.add(stone, v, spin)
+      if (this.physics) this.physics.add(stone, v.multiplyScalar(debris.force), spin.multiplyScalar(debris.spin))
       else {
         at.x += l.out.x * (0.6 + a)
         at.z += l.out.z * (0.6 + a)

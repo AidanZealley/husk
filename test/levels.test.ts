@@ -237,3 +237,12 @@ test('the strongest contact wins once, and a mortar opens three lengths', () => 
     assert.equal(run.broken.length, blow === 'slam' ? 1 : 3)
   }
 })
+
+test('toughness can hold a rail against the same blow', () => {
+  for (const toughness of [1, 2]) {
+    const run = meet(on(3), foe('husk', on(1)))
+    hurtFoe(run, run.foes[0], { x: 1, z: 0 }, 1, 12, 0, 'slam', tune)
+    moveBarriers(run, toughness)
+    assert.equal(run.broken.length, toughness === 1 ? 1 : 0)
+  }
+})
