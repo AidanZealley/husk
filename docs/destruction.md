@@ -31,6 +31,14 @@ The Terrace uses the existing split between a fixed simulation step and a pictur
 - The picture follows the broken list even if it missed the event. Each length stands, lies broken or is rebuilding. While broken, the picture's solver alone advances the stones. Sleeping stones keep their last transforms. The 18 lengths have seven stones each. Even if every length breaks at once there are only 126 bodies, so none needs to give way. Rebuilding starts at those transforms and ends at the original joints.
 - Loading Rapier can overlap play. Only a drawn scene creates a physics world. Replacing or disposing of the scene frees that world. A break before it arrives still opens the gap and leaves stones to rebuild. A new area starts with its own lengths. No stone can change a step, block a warning or travel over the wire. The two pages can draw different landings for the same gap.
 
+## Stage 2 state model
+
+Keep the fixed step and the picture that follows it. A swing can connect on several ticks. The swing owns its first breach, just as it owns the enemies it has hit. On the first tick that can break something, the strongest contact wins. A charge or explosion resolves on impact. The step compares force with toughness and spends it along the same face. Only a direct hit takes a corner.
+
+- The area supplies the heights, edges and positions of small things. Only `levels.ts` writes their IDs in `run.broken` and clears them between rounds. Movement reads the gap by the centre of the body. A fall clears the whole radius before walls take over again. Online snapshots carry the same IDs and swing to the other page.
+- The kit reads the terrain. The picture derives loose ends from adjacent breaks. Rapier owns motion until the round rebuilds. Sound and dust follow impacts. Neither loading the engine during play nor missing an event can leave a barrier standing across a gap.
+- Workshop owns the local physics settings. The picture reads them when launching pieces. Toughness belongs to the shared simulation tuning. Neither page waits for the other to draw.
+
 ## How the Terrace works
 
 `render/barriers.ts` uses the seven blocks already in each length. The impact throws nearby blocks hardest. While Rapier loads, the existing burst and dust still play and the blocks lie at the foot of the drop.
