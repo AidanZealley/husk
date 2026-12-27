@@ -21,6 +21,6 @@ export default defineConfig({
   plugins: [extras],
   // Rapier and its Wasm imports must share one copy of the bindings in development.
   optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
-  build: { chunkSizeWarningLimit: 1200, rolldownOptions: { input: ['index.html', 'gear.html'] } },
+  build: { chunkSizeWarningLimit: 1300, rolldownOptions: { input: ['index.html', 'gear.html'] } },
   server: { port: Number(process.env.PORT) || 5199, strictPort: true, host: true, allowedHosts: true },
 })

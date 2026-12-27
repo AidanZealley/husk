@@ -1,4 +1,4 @@
-/** Local Workshop controls, sampled when a piece starts moving. */
+/** Local Workshop controls, sampled when a piece starts moving. `weight` is how fast it falls. */
 export const DEBRIS = {
   force: [1, 0, 3],
   weight: [1, 0.25, 4],

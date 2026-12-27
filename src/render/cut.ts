@@ -31,7 +31,7 @@ export function masonry(id: number, at: Vec, out: Vec, color: string) {
   return stones
 }
 
-/** Revolve a potter's profile. Split the hollow shell along its facets and across the changes in slope. */
+/** A dark glaze, because plain clay is lost against a firelit floor. Revolve a potter's profile. Split the hollow shell along its facets and across the changes in slope. */
 export function urn(id: number, at: Vec, floor: number) {
   const roll = rng(id)
   const pieces: Piece[] = []
@@ -48,7 +48,7 @@ export function urn(id: number, at: Vec, floor: number) {
       const y = (bottom + top + (j <= 2 ? seam : 0)) * scale / 2
       const home = new THREE.Vector3(at.x + r * Math.sin(yaw), floor + y, at.z + r * Math.cos(yaw))
       const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan2((b - a) * scale, h), yaw, 0, 'YXZ'))
-      pieces.push(piece(home, new THREE.Vector3(r * 1.12, Math.hypot(h, (b - a) * scale), 0.065), ['#c27a4e', '#925744', '#e6bf80'][j - 1], rest))
+      pieces.push(piece(home, new THREE.Vector3(r * 1.12, Math.hypot(h, (b - a) * scale), 0.065), ['#4a3f74', '#3a3160', '#f0d8a4'][j - 1], rest))
     }
   }
   return pieces

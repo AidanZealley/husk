@@ -8,7 +8,7 @@ import type { Piece } from './cut'
 // Scenery meets only stone. Stones also meet each other. No body in the fight belongs here.
 const [SCENERY, STONE] = [0x00010002, 0x00020003]
 
-/** One world per Terrace. Its floor, walls and treads are the boxes the player sees. */
+/** One world per arena on two levels. Its floor, walls and treads are the boxes the player sees. */
 export class Rubble {
   private world = new World({ x: 0, y: -17, z: 0 })
   private bodies = new Map<Piece, RigidBody>()
@@ -31,9 +31,9 @@ export class Rubble {
 
   add(stone: Piece, velocity: THREE.Vector3, spin: THREE.Vector3) {
     const { at, size } = stone
-    const body = this.world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(stone.rest).setAngvel(spin))
-    this.world.createCollider(ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setDensity(debris.weight).setRestitution(debris.bounce).setFriction(0.65).setCollisionGroups(STONE), body)
-    body.applyImpulse(velocity.multiplyScalar(body.mass() / debris.weight), true)
+    const body = this.world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(stone.rest).setAngvel(spin).setGravityScale(debris.weight))
+    this.world.createCollider(ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setRestitution(debris.bounce).setFriction(0.65).setCollisionGroups(STONE), body)
+    body.applyImpulse(velocity.multiplyScalar(body.mass()), true)
     this.bodies.set(stone, body)
   }
 
