@@ -133,7 +133,7 @@ const foeAction = kinds<FoeAction>({
 const kind: Read<FoeKind> = one(...([...Object.keys(BOSSES), ...Object.keys(FOES)] as FoeKind[]))
 const foe = shape<Foe>({
   ...at, id: whole, group: nth, kind, vx: far, vz: far, facing: far, hp: num(-1e6, 1e6), full: amount, flash: time, held: time, quarry: seat, wait: time, phase: far,
-  action: foeAction, elite: may(one(true)), stage: may(one(1, 2)), holds: may(list(whole, 9)), heat: may(shape({ at: share, rises: flag })),
+  action: foeAction, elite: may(one(true)), tie: may(shape({ id: whole, bond: one('shared', 'burning') })), stage: may(one(1, 2)), holds: may(list(whole, 9)), heat: may(shape({ at: share, rises: flag })),
 })
 const shot = shape<Shot>({ ...at, id: whole, vx: far, vz: far, life: time, from: one('foe', ...Object.keys(GUNS) as Exclude<Shot['from'], 'foe'>[]), by: may(seat), hit: may(list(whole, 500)) })
 const wave = shape<Shock>({ ...at, id: whole, by: whole, kind, elite: may(one(true)), attack: may(attack), from: far, r: far, turned: far })

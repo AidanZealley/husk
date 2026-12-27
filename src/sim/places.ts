@@ -269,7 +269,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 11
+export const EDITION = 12
 const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
 const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
 /** Every floor has chance of its own. The first has that of the dive. */

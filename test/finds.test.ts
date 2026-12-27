@@ -70,11 +70,11 @@ test('every camp leaves ore and scrap, one with an elite or a boss leaves a core
   for (const id of DIVES) for (const area of waysOf(id, 3).flatMap((way) => placesOf(way).above)) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
-    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'cores', 'scrap', 'trophies'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores', 'scrap', 'trophies'] : ['ore', 'scrap']))
+    area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'cores', 'scrap', 'trophies'] : (g.waves as Wave[]).some((w) => w.elite || w.trio) ? ['ore', 'cores', 'scrap', 'trophies'] : ['ore', 'scrap']))
   }
   // The first floor has nobody with a crown, so whoever wants cores and trophies has to go down.
   const [zone] = placesOf(wayTo('zone', 1, 'crypt')).above
-  const PAID = [[zone, [80, 100], 2, [5, 7]], ...Array.from({ length: 30 }, (_, i) => waysOf('delve', i + 1).map((way, floor) => [placesOf(way).above[0], [55, 65], [0, 4, 5][floor], [[0, 0], [4, 6], [12, 14]][floor]] as const)).flat()] as const
+  const PAID = [[zone, [80, 100], 2, [5, 7]], ...Array.from({ length: 30 }, (_, i) => waysOf('delve', i + 1).map((way, floor) => [placesOf(way).above[0], [55, 65], [0, 4, 5][floor], [[0, 0], [6, 8], [16, 19]][floor]] as const)).flat()] as const
   for (const [zone, ores, cores, trophies] of PAID) {
     const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item && !f.prize ? f.n! : 0), 0)
     assert.ok(sum('ore') > ores[0] && sum('ore') < ores[1] && sum('cores') === cores, `${zone.id}: ${sum('ore')} ore, ${sum('cores')} cores`)

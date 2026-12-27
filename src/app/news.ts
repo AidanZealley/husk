@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Elites come in threes further down. Small ones share their health until you draw one away from the others. Big ones, near the end of the last floor, are joined by burning links: dash through those.',
   'On a controller the map is on the top of the D-pad now. A click of the right stick opened it by accident.',
   'Enemies are made finer the deeper you go, as your gear is. They are plain on the first floor of a delve, polished steel on the second, and dark with light burning in their seams on the third. Crowned enemies are gold from head to foot, wherever you meet them.',
   'A fall ends the delve now, on any floor. You come apart as dust and wake at camp with everything you found. There is no way home between floors either, only down.',

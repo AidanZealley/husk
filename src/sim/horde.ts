@@ -3,7 +3,8 @@ import { AT_FEET, breaks, nextMove, nextQuarry } from './boss.ts'
 import { BOSSES, canHit, charges, ELITES, faces, FACES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light, restore } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
-import { type AttackId, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
+import { TOUGHER, TRIO } from './trios.ts'
+import { type AttackId, type Bond, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
 import { sow } from './patches.ts'
 import { loose } from './shocks.ts'
@@ -397,7 +398,8 @@ function send(run: Run, group: number, wave: number, tune: Tune) {
   else sendEndless(run, group, waves.endless, wave, tune)
 }
 
-function sendWave(run: Run, group: number, { elite, ...kinds }: Wave, tune: Tune) {
+function sendWave(run: Run, group: number, { elite, trio, ...kinds }: Wave, tune: Tune) {
+  if (trio) spawn(run, trio.kind, group, TRIO, tune, true, trio.bond)
   for (const kind of [elite ?? []].flat()) spawn(run, kind, group, 1, tune, true)
   for (const [kind, n] of Object.entries(kinds) as [FoeKind, number][]) {
     const { pack } = specOf({ kind })
@@ -435,11 +437,12 @@ function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune
   }
 }
 
-/** Brings in whoever plays a part here, or a pack that hunts together. Those of a sleeping group are already standing there, and the rest rise from the floor. */
-function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune, elite?: true) {
+/** Brings in whoever plays a part here, or a pack that hunts together, or three that `bond` ties. Those of a sleeping group are already standing there, and the rest rise from the floor. */
+function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune, elite?: true, bond?: Bond) {
   const kind = playerIn(run.area.world, part)
   const spec = specOf({ kind, elite })
-  const full = healthOf({ kind, elite }, tune) * run.harder.health
+  const full = healthOf({ kind, elite }, tune) * run.harder.health * (bond ? TOUGHER[bond] : 1)
+  const tie = bond && { id: run.nextId, bond }
   const { area } = run
   const { at, room }: Group = area.groups[group]
   const still = run.groups[group].kind === 'asleep'
@@ -462,7 +465,7 @@ function spawn(run: Run, part: FoeKind, group: number, pack: number, tune: Tune,
       contain(p, spec.size, area)
     }
     run.foes.push({
-      ...p, id: run.nextId++, group, kind, elite, stage: isBoss({ kind }) ? 1 : undefined, vx: 0, vz: 0, facing: den?.facing ?? random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
+      ...p, id: run.nextId++, group, kind, elite, tie, stage: isBoss({ kind }) ? 1 : undefined, vx: 0, vz: 0, facing: den?.facing ?? random(run) * 6.28, hp: full, full, flash: 0, held: 0, quarry: run.heroes.indexOf(nearest(run.heroes, p)!),
       wait: isBoss({ kind }) ? BOSSES[kind as BossKind].rouses : 0.4 + random(run), phase: random(run) * 6.28, action: still ? { kind: 'move', t: 0 } : { kind: 'rise', t: -random(run) * 0.6 },
     })
     if (!still) emit(run, { type: 'rise', ...p })

@@ -1,8 +1,8 @@
-import type { Area } from './area.ts'
+import type { Area, Part } from './area.ts'
 import type { Grade } from './dungeon.ts'
 import { FOES, PLAYS } from './foes.ts'
 import type { TroveId } from './loot.ts'
-import type { BodyKind, BossKind, CommonKind, FoeKind, Role, WorksKind } from './run.ts'
+import type { BodyKind, Bond, BossKind, CommonKind, FoeKind, Role, WorksKind } from './run.ts'
 import type { SkillId } from './skills.ts'
 
 /**
@@ -23,6 +23,11 @@ export type Floor = {
   more: number
   /** How many elites come with the last camp of each part, on top of its own. */
   elites: number
+  /**
+   * In which parts three linked ones come too: what links them, and which kinds they can be. Small ones share their health, and take the place of one of those
+   * elites. Big ones have burning links, and take the place of all of them. No rams, because nobody could get out of the way of a link that charges.
+   */
+  trios: Partial<Record<Part, { bond: Bond; of: readonly CommonKind[] }>>
 }
 
 export type Region = {
@@ -49,9 +54,9 @@ export const REGIONS: Record<RegionId, Region> = {
   crypt: {
     name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, cast: [], troves: { set: 'leather', arms: 'wornArms' },
     floors: [
-      { grade: 'low', damage: 1, health: 1, more: 0, elites: 0 },
-      { grade: 'middle', damage: 1.1, health: 1.2, more: 0.3, elites: 1 },
-      { grade: 'high', damage: 1.2, health: 1.4, more: 0.5, elites: 2 },
+      { grade: 'low', damage: 1, health: 1, more: 0, elites: 0, trios: {} },
+      { grade: 'middle', damage: 1.1, health: 1.2, more: 0.3, elites: 1, trios: { 'two ways': { bond: 'shared', of: ['acolyte'] } } },
+      { grade: 'high', damage: 1.2, health: 1.4, more: 0.5, elites: 2, trios: { 'first crowd': { bond: 'shared', of: ['husk'] }, 'two ways': { bond: 'shared', of: ['acolyte'] }, doorkeeper: { bond: 'burning', of: ['brute', 'bulwark'] } } },
     ],
     teaches: ['undertow', 'millstone', 'lash', 'gyre'],
     boss: { kind: 'doorkeeper', name: 'the Doorkeeper', temper: 3 }, after: null,
@@ -59,7 +64,7 @@ export const REGIONS: Record<RegionId, Region> = {
   /** Dead machinery that the forest has swallowed. */
   works: {
     name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 1.2, health: 1.6 }, troves: { set: 'hound', arms: 'houndArms' },
-    floors: [{ grade: null, damage: 1, health: 1, more: 0, elites: 0 }],
+    floors: [{ grade: null, damage: 1, health: 1, more: 0, elites: 0, trios: {} }],
     teaches: ['wings', 'cinder'],
     boss: { kind: 'stag', name: 'the Iron Stag', temper: 3 }, after: 'crypt',
     cast: ['briarling', 'hound', 'boar', 'bear', 'tortoise', 'owl', 'toad', 'wasp', 'doe'],

@@ -6,6 +6,7 @@ import { asleep } from './horde.ts'
 import { dist, random, type Vec } from './math.ts'
 import { type Aimed, type Foe, type Hero, type Input, type Run, stands } from './run.ts'
 import { inPatch, landed } from './patches.ts'
+import { burnsAt } from './trios.ts'
 import { inGap, rolls, waveOf } from './shocks.ts'
 import { open, sees, steer, walk } from './space.ts'
 import { canDescend } from './step.ts'
@@ -25,7 +26,8 @@ const THROUGH = 0.2
 /** Gets a bot out of the way of attacks. `skill` is the chance it reacts to each one, which is decided once. Gives nothing when there is nothing to dodge. */
 export function makeDodge(rng: { rng: number }, skill: () => number) {
   const judged = new Map<number, boolean>()
-  return (h: Hero, foes: Foe[], input: Input, { shocks, patches }: Pick<Run, 'shocks' | 'patches'> = { shocks: [], patches: [] }): Input | null => {
+  return (h: Hero, foes: Foe[], input: Input, run: Pick<Run, 'shocks' | 'patches' | 'foes' | 'groups'> = { shocks: [], patches: [], foes: [], groups: [] }): Input | null => {
+    const { shocks, patches } = run
     // Through a shockwave, not away from it, unless one of its gaps is coming.
     for (const s of shocks) {
       const off = dist(s, h) - s.r
@@ -65,9 +67,16 @@ export function makeDodge(rng: { rng: number }, skill: () => number) {
       if (!judged.has(p.id)) judged.set(p.id, random(rng) < skill())
       if (judged.get(p.id)) return { ...input, attack: false, move: dist(p, h) ? { x: h.x - p.x, z: h.z - p.z } : { x: 1, z: 0 }, dash: landed(p) > 0.8 && inPatch(p, h) && h.dashWait <= 0 }
     }
+    // Back from a burning link that comes near, on the side it is on already.
+    const link = burnsAt(run, h, 0.5)
+    if (!link) judged.delete(LINK)
+    else if (!judged.has(LINK)) judged.set(LINK, random(rng) < skill())
+    if (link && judged.get(LINK)) return { ...input, move: { x: h.x - link.x, z: h.z - link.z } }
     return null
   }
 }
+/** Stands in for the number of an enemy or a patch, which a link has none of. */
+const LINK = -1
 
 /** What to strike an enemy at: the part of a boss that counts for most, from where the hero stands, or simply where anyone else is. `d` is how far off its edge is, as if it were as big as a husk. */
 function markOf(f: Foe, h: Hero): Vec & { d: number } {

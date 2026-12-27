@@ -3,6 +3,8 @@ import { isBoss, isGreat, isLit, laneOf, middleOf, specOf } from '../sim/foes'
 import { landed, leavesOf } from '../sim/patches'
 import { BAND, rolls, waveOf } from '../sim/shocks'
 import { asleep } from '../sim/horde'
+import { dist } from '../sim/math'
+import { linksOf, WIDE } from '../sim/trios'
 import type { Blow, BossKind, BodyKind, Foe, Run } from '../sim/run'
 import { buildModels, DESIGNS } from './foes'
 import type { Body, Model } from './foes/kit'
@@ -26,6 +28,7 @@ const LINGERS = 2
 const BARS = 64
 const CROWNS = 12
 const SHELLS = 12
+const LINKS = 12
 const UP = new THREE.Vector3(0, 1, 0)
 const AHEAD = new THREE.Vector3(0, 0, 1)
 
@@ -84,6 +87,8 @@ export class Crowd {
   private lanes: THREE.InstancedMesh
   private shocks: THREE.InstancedMesh
   private beams: THREE.InstancedMesh
+  /** Between the three of a trio. */
+  private links: THREE.InstancedMesh
   private crowns: THREE.InstancedMesh
   private shells: THREE.InstancedMesh
   private bars: THREE.InstancedMesh
@@ -169,6 +174,17 @@ export class Crowd {
     // A choir's song, running along the beam toward whoever it holds. One unit long and scaled to fit.
     this.beams = many(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), additive(`uniform vec3 col; void main(){
       float beat=fract(vP.z*2.-uTime*1.6); gl_FragColor=vec4(col*1.6, .22+.6*smoothstep(.75,1.,beat)); }`, { col: { value: new THREE.Color(look.glow) } }), BEAMS * heroes)
+    // Between three that belong together, one unit long, over everything so that a crowd cannot hide who they are. Gold as they are, with light running along it,
+    // which leaps up as what one was dealt goes out to the others. A burning one is a chain of fire. `vI` is how struck they are, whether it burns, and its length.
+    const link = additive(`void main(){ float x=abs(vUv.x-.5)*2., z=vUv.y*vI.z, run=pow(.5+.5*sin(z*2.6-uTime*7.),6.)+pow(.5+.5*sin(z*2.6+uTime*7.),6.);
+      if(vI.y<.5){ float w=.13+.07*run+.3*vI.x, f=step(x,w)+max(0.,1.-x)*max(0.,1.-x)*(.3+.6*vI.x); if(f<.05) discard;
+        gl_FragColor=vec4(mix(vec3(1.5,.8,.12),vec3(2.4,1.9,1.),max(vI.x,run*.5)),min(1.,f)); return; }
+      float n=vn(vec2(z*3.-uTime*3.,x*2.+uTime*2.))*.7+vn(vec2(z*8.+uTime*5.,x*5.))*.4, f=1.05-x-n*.75; if(f<.05) discard;
+      bool ring=abs(fract(z*2.2)-.5)<.33&&x<.3&&x>.12; gl_FragColor=vec4(ring?vec3(.5,.06,.02):f>.5?vec3(2.8,1.9,.8):f>.24?vec3(2.4,.75,.08):vec3(1.3,.16,.03),min(1.,f*2.4)); }`)
+    link.depthTest = false
+    this.links = many(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), link, LINKS * heroes)
+    this.links.setColorAt(0, new THREE.Color())
+    this.links.renderOrder = 9
     // Round whoever a choir gives its whole song: only the edge and a rising wave of it show, so the body stays readable. Struck, all of it does.
     this.shells = many(new THREE.IcosahedronGeometry(1, 2), additive(`uniform vec3 col,uR,uU; void main(){
       float edge=pow(1.-abs(dot(normalize(vP),cross(uR,uU))),2.); float wave=smoothstep(.75,1.,fract(vP.y*1.5-uTime*.9));
@@ -202,6 +218,7 @@ export class Crowd {
     this.warn(this.lanes, M, 0.5, 0, 0)
     this.warn(this.shocks, M, 0.5, 3, 0.4)
     this.beams.setMatrixAt(this.beams.count++, M)
+    this.links.setMatrixAt(this.links.count++, M)
     this.crowns.setMatrixAt(this.crowns.count++, M)
     this.shells.setMatrixAt(this.shells.count++, M)
     this.bars.setMatrixAt(this.bars.count++, M)
@@ -290,6 +307,7 @@ export class Crowd {
       if (growsOf(f) !== 'roots') this.beam(from, to)
       else if (from && to) this.growth!.tether(from, to, specOf({ kind: to.kind }).size * to.grown, isGreat(run.foes.find((o) => o.id === id)!) ? to.shell.on : 0.7, time)
     }
+    for (const [a, b] of linksOf(run)) this.link(a, b, this.bodies.get(a.id), this.bodies.get(b.id))
     for (const id of this.bodies.keys()) if (!alive.has(id)) this.bodies.delete(id)
 
     this.dying = this.dying.filter((d) => {
@@ -339,6 +357,24 @@ export class Crowd {
     const long = S.length()
     M.compose(V, Q.setFromUnitVectors(AHEAD, S.normalize()), S.set(0.045, 0.045, long))
     this.beams.setMatrixAt(this.beams.count++, M)
+  }
+
+  /** Flat to the eye at the height of their middles, and for one that burns, what it burns on the floor under it. */
+  private link(a: Foe, b: Foe, from?: Body, to?: Body) {
+    if (!from || !to || this.links.count >= this.links.instanceMatrix.count) return
+    const burns = a.tie!.bond === 'burning'
+    if (burns) {
+      const way = Math.atan2(b.x - a.x, b.z - a.z)
+      this.warn(this.lanes, M.compose(V.set(a.x, 0.13, a.z), Q.setFromAxisAngle(UP, way), S.set(WIDE * 2, 1, dist(a, b))), 1, 0.2, 0)
+    }
+    V.set(a.x, 0.95, a.z)
+    const along = S.set(b.x - a.x, 0, b.z - a.z)
+    const [r, u] = [along.dot(R), along.dot(U)]
+    const l = Math.hypot(r, u) || 1
+    const side = new THREE.Vector3().addScaledVector(R, u / l).addScaledVector(U, -r / l).multiplyScalar(burns ? 0.62 : 0.4)
+    M.makeBasis(side, along, F).setPosition(V)
+    this.links.setMatrixAt(this.links.count, M)
+    this.links.instanceColor!.setXYZ(this.links.count++, Math.max(a.flash, b.flash) / 0.09, burns ? 1 : 0, dist(a, b))
   }
 
   private shell({ kind, grown, shell, x, z }: Body, on: boolean, dt: number) {
@@ -493,7 +529,7 @@ export class Crowd {
   }
 
   private clear() {
-    this.zones.count = this.lanes.count = this.shocks.count = this.beams.count = this.crowns.count = this.shells.count = this.bars.count = 0
+    this.zones.count = this.lanes.count = this.shocks.count = this.beams.count = this.links.count = this.crowns.count = this.shells.count = this.bars.count = 0
     for (const k of this.kinds) this.puppets[k].clear()
     this.growth?.clear()
   }
@@ -507,6 +543,7 @@ export class Crowd {
     }
     this.bars.instanceColor!.needsUpdate = this.bars.count > 0
     this.shells.instanceColor!.needsUpdate = this.shells.count > 0
-    for (const mesh of [this.beams, this.crowns, this.shells, this.bars]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
+    this.links.instanceColor!.needsUpdate = this.links.count > 0
+    for (const mesh of [this.beams, this.links, this.crowns, this.shells, this.bars]) mesh.instanceMatrix.needsUpdate = mesh.visible = mesh.count > 0
   }
 }

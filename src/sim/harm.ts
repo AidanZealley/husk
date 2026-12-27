@@ -7,6 +7,7 @@ import type { Tune } from './tune.ts'
 import { isSure } from './signatures.ts'
 import { WEAPONS } from './weapons.ts'
 import { release } from './dust.ts'
+import { BURNS, burnsAt, sharers } from './trios.ts'
 
 /** Everything that takes health, from either side. */
 
@@ -71,6 +72,16 @@ function wound(run: Run, f: Foe, damage: number, tune: Tune, on: Vec, hero?: num
   if (isBoss(f)) for (let i = quarter(); i < before && f.hp > 0; i++) run.orbs.push({ id: run.nextId++, x: f.x + (random(run) - 0.5) * 3, z: f.z + (random(run) - 0.5) * 3, t: 0 })
 }
 
+/** Deals what a blow comes to, to whoever was struck or to all who share it. Those are hurt and may die of it, but nothing pushes them or stops what they are doing. */
+function deal(run: Run, f: Foe, damage: number, at: Struck, stop: number, tune: Tune, hero?: number) {
+  const all = sharers(run, f)
+  for (const o of all) {
+    wound(run, o, damage / all.length, tune, o === f ? at : o, hero)
+    o.flash = 0.09
+    if (o !== f && o.hp <= 0) fell(run, o, { ...at, id: o.id, x: o.x, z: o.z, foe: o.kind }, stop, tune)
+  }
+}
+
 /** Blows heavy enough to knock a shield aside. */
 const BREAKS_GUARD: Blow[] = ['slam', 'heave', 'signature', 'blast', 'burst']
 /** Blows that stop an attack that has begun. Not a heave: every blow of the heavy sword is one, so nothing would ever get to strike it. */
@@ -105,7 +116,8 @@ const drop = (run: Run, { x, z }: Vec) => run.orbs.push({ id: run.nextId++, x, z
 
 /** `hero` is who struck, and nobody when another enemy burst. `power` is what gear multiplies the damage by. A shield doesn't care for it, so tempering never changes which blows get through. `on` is where on it the blow landed. */
 export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number, stop: number, blow: Blow, tune: Tune, power = 1, hero?: number, on: Place = { x: f.x, z: f.z, worth: 1 }) {
-  if (!canHit(f)) return
+  // It may have died in this very moment, of what somebody it is linked to was dealt.
+  if (!canHit(f) || f.hp <= 0) return
   const spec = specOf(f)
   const at = { id: f.id, x: on.x, z: on.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero, ...(on.worth > 1 && { rich: true as const }), ...(on.leg && { leg: true as const }) }
   const stops = STOPS.includes(blow)
@@ -134,8 +146,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
     hold(f, stop * 0.6)
     emit(run, { type: 'block', ...at })
     if (damage > SOAKS) {
-      wound(run, f, (damage * power * on.worth) / 2, tune, on, hero)
-      f.flash = 0.09
+      deal(run, f, (damage * power * on.worth) / 2, at, stop, tune, hero)
       if (f.hp <= 0) fell(run, f, at, stop, tune)
     }
     return
@@ -143,8 +154,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   const held = heldBy(run, f)
   const set = isSet(f, tune)
   const braced = set && !stops
-  wound(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), tune, on, hero)
-  f.flash = 0.09
+  deal(run, f, damage * power * on.worth * (held ? 0.5 : 1) * (f.action.kind === 'stuck' ? STUCK_HARM : 1), at, stop, tune, hero)
   shove(braced ? BRACED : 1)
   hold(f, stop)
   // Where the risk is, so is the health.
@@ -219,4 +229,12 @@ export function burst(run: Run, f: Foe, tune: Tune) {
       const on = struckAt(o, (at, size) => dist(f, at) < spec.reach + size)
       if (on) hurtFoe(run, o, toward(f, o) ?? { x: 0, z: 1 }, spec.blast, 11, 0, 'burst', tune, 1, undefined, on)
     }
+}
+
+/** Hurts whoever touches a burning link and is not dashing through it. */
+export function burnLinks(run: Run, tune: Tune) {
+  for (const h of run.heroes) {
+    const at = h.action.kind !== 'dash' && burnsAt(run, h)
+    if (at) hurtHero(run, h, at, BURNS, tune)
+  }
 }

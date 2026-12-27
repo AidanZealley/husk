@@ -7,7 +7,8 @@ import { dist } from '../sim/math'
 import { asleep } from '../sim/horde'
 import type { Dive } from '../sim/dive'
 import type { DiveId } from '../sim/places'
-import { type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
+import { TRIO } from '../sim/trios'
+import { type Bond, type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
@@ -28,6 +29,8 @@ import { isSpell, type SkillId, skillOf } from '../sim/skills'
 
 const FOE_NAMES: Record<FoeKind, string> = { dummy: 'Dummy', husk: 'Husk', acolyte: 'Acolyte', brute: 'Brute', mite: 'Mite', ram: 'Ram', bulwark: 'Bulwark', bloat: 'Bloat', choir: 'Choir',
   briarling: 'Briarling', wasp: 'Rustwasp', owl: 'Lantern owl', bear: 'Root bear', boar: 'Stack boar', tortoise: 'Boiler tortoise', toad: 'Spore toad', doe: 'Moss doe', hound: 'Hound', doorkeeper: 'The Doorkeeper', stag: 'The Iron Stag' }
+/** What links a trio, as the name on its bar says it. */
+const BONDS: Record<Bond, string> = { shared: 'sharing health', burning: 'burning links' }
 /** More than this at once would bury the fight. */
 const MOST_BARS = 3
 
@@ -234,20 +237,23 @@ export class UI {
   private bars = new Map<Foe['id'], HTMLElement>()
   /** The health of a boss, and of every elite that is after the hero, across the top. Its bar goes when it does. A boss is announced as it wakes. */
   private elites(run: Run) {
-    const now = run.foes.filter((f) => (f.elite || isBoss(f)) && !asleep(run, f)).sort((a, b) => Number(isBoss(b)) - Number(isBoss(a))).slice(0, MOST_BARS)
-    for (const [id, bar] of this.bars) if (!now.some((f) => f.id === id)) { bar.remove(); this.bars.delete(id) }
+    const now = run.foes.filter((f) => (f.elite || isBoss(f)) && !asleep(run, f) && !(f.tie && run.foes.some((o) => o.id < f.id && o.tie?.id === f.tie!.id))).sort((a, b) => Number(isBoss(b)) - Number(isBoss(a)) || Number(!!b.tie) - Number(!!a.tie)).slice(0, MOST_BARS)
+    // A trio has one bar between them, and what is left of it is what is left of all three.
+    const idOf = (f: Foe) => f.tie?.id ?? f.id
+    for (const [id, bar] of this.bars) if (!now.some((f) => idOf(f) === id)) { bar.remove(); this.bars.delete(id) }
     for (const f of now) {
-      let bar = this.bars.get(f.id)
+      let bar = this.bars.get(idOf(f))
       if (!bar) {
-        const name = isBoss(f) ? FOE_NAMES[f.kind] : `Crowned ${FOE_NAMES[f.kind]}`
+        const name = isBoss(f) ? FOE_NAMES[f.kind] : `Crowned ${FOE_NAMES[f.kind]}${f.tie ? `s, ${BONDS[f.tie.bond]}` : ''}`
         if (isBoss(f)) this.banner(name)
         bar = el('li', { className: isBoss(f) ? 'boss' : '' }, el('span', { textContent: name }), el('div', {}, el('b'), el('i'), ...(isBoss(f) ? [el('u')] : [])))
         bar.role = 'progressbar'
         bar.ariaLabel = name
         $('#elites').append(bar)
-        this.bars.set(f.id, bar)
+        this.bars.set(idOf(f), bar)
       }
-      const left = `${Math.ceil((f.hp / f.full) * 100)}`
+      const all = f.tie ? run.foes.filter((o) => o.tie?.id === f.tie!.id) : [f]
+      const left = `${Math.ceil((all.reduce((n, o) => n + Math.max(0, o.hp), 0) / (f.full * (f.tie ? TRIO : 1))) * 100)}`
       if (bar.ariaValueNow === left) continue
       bar.ariaValueNow = left
       bar.style.setProperty('--left', `${left}%`)
