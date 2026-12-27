@@ -244,7 +244,7 @@ export const ZONE: Area = zone('zone', 'The open zone', `
 const DEPTHS: Kind[] = ['ossuary', 'flooded', 'engine']
 /** The rooms of a dungeon, from an area for each and who is in it. */
 const dungeon = (grade: Grade, id: string, rooms: { room: Area; waves: Wave[] }[], kinds: Kind[], region: RegionId = 'crypt'): Area[] => rooms.map(({ room, waves }, i) => {
-  const { temper } = DUNGEONS[grade]
+  const { temper, splinters } = DUNGEONS[grade]
   const last = i === rooms.length - 1
   const { at } = room.groups[0]
   return {
@@ -254,7 +254,7 @@ const dungeon = (grade: Grade, id: string, rooms: { room: Area; waves: Wave[] }[
     orbs: [],
     groups: [{ ...room.groups[0], waves }],
     exits: [{ at: room.exits[0].at, to: last ? null : `${id}-${i + 2}`, sign: last ? 'Back up' : 'Deeper', needs: [0] }],
-    finds: last ? [{ hoard: 'set', temper, at, after: 0, prize: true }] : [],
+    finds: last ? [{ hoard: 'set', temper, at, after: 0, prize: true }, ...(splinters ? [{ hoard: 'splinters', at, after: 0 } as const] : [])] : [],
   }
 })
 /** The dungeons drawn by hand, whose rooms borrow the layouts above. */
@@ -268,7 +268,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 9
+export const EDITION = 10
 const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
 const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
 /** Every floor has chance of its own. The first has that of the dive. */

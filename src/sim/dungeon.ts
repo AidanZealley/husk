@@ -17,6 +17,8 @@ type Dungeon = {
   temper: readonly [number, number]
   /** Half the time it pays in materials instead, and this is what the entrance tells of them. */
   stuff?: { item: string; n: number; prize: string }
+  /** How many splinters lie beside the prize, whatever that is. They come from nowhere else. */
+  splinters?: number
   /** Who can be in each room. A seed deals one of the `fights`. The hand-drawn dungeon has the first, in a borrowed `layout`. */
   rooms: readonly { layout: string; fights: Wave[][] }[]
 }
@@ -57,7 +59,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   high: {
-    prize: 'Gear that glows already', danger: 'Brutal', temper: [4, 4], stuff: { item: 'cores', n: 6, prize: 'Six core fragments' },
+    prize: 'Gear that glows already', danger: 'Brutal', temper: [4, 4], stuff: { item: 'cores', n: 6, prize: 'Six core fragments' }, splinters: 3,
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 6, brute: 3 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],

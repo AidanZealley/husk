@@ -18,6 +18,7 @@ type Stuff = {
 const [ROCK, DARK, VEIN] = [dye('#8d7f78', 'stone'), dye('#5f5450', 'stone'), dye('#ffb03c', 'glow')]
 const [IRON, STEEL, LIGHT, CORE] = [dye('#4a4a5c', 'metal'), dye('#8a8aa2', 'metal'), dye('#57d9ff', 'glow'), dye('#2f9fd8', 'matte')]
 const [CAGE, PIPE, VIOLET, DEEP] = [dye('#54506a', 'metal'), dye('#a09cba', 'metal'), dye('#c77bff', 'ember'), dye('#54506a', 'matte')]
+const [PALE, ROSE, WINE, SNOW] = [dye('#f7bfe0', 'metal'), dye('#e2609f', 'metal'), dye('#8e2f70', 'matte'), dye('#fff0fa', 'glow')]
 const BONE = dye('#e9dcc0', 'matte')
 const [BOARD, GOLD, CHIP, COPPER, TIN, LAMP] = [dye('#128070', 'matte'), dye('#ffd873', 'metal'), dye('#191820', 'matte'), dye('#ea9c63', 'metal'), dye('#7d7c8e', 'metal'), dye('#25c8ee', 'matte')]
 const block = (at: THREE.Object3D, m: Dye, [w, h, d]: [number, number, number], [x, y, z]: [number, number, number], turn?: [number, number, number]) => part(at, facet(new THREE.BoxGeometry(w, h, d)), m, x, y, z, turn)
@@ -71,6 +72,21 @@ export const STUFF = {
       for (let i = 0; i < 4; i++) block(at, STEEL, [0.17, 1.5, 0.17], [Math.sin(i * 1.571) * 0.84, 0, Math.cos(i * 1.571) * 0.84])
     }],
     heap: [[0, 0, 0, 0, 1, 0.5]],
+  },
+  // Broken off something larger, and bright where it broke.
+  splinters: {
+    bits: [(at) => {
+      const g = new THREE.Group()
+      g.rotation.set(0.1, 0.4, -0.5)
+      at.add(g)
+      part(g, facet(new THREE.CylinderGeometry(0.02, 0.44, 1.15, 5)), PALE, 0, 0.62, 0)
+      part(g, facet(new THREE.CylinderGeometry(0.44, 0.3, 0.75, 5)), ROSE, 0, -0.33, 0)
+      part(g, facet(new THREE.CylinderGeometry(0.3, 0.04, 0.42, 5)), WINE, 0, -0.91, 0)
+      part(g, gem(0.13, 1, 6, 1), SNOW, 0.02, 0.05, 0.36, [-0.1, 0, 0])
+      part(g, facet(new THREE.CylinderGeometry(0.01, 0.24, 1, 4)), ROSE, 0.42, -0.22, 0.12, [0, 0.4, -0.5])
+      part(g, facet(new THREE.CylinderGeometry(0.01, 0.2, 0.78, 4)), PALE, -0.38, -0.42, 0.14, [0, 0.4, 0.55])
+    }],
+    heap: [[0, 0, 0, 0, 1.2, 0]],
   },
   // The horn of something that wore a crown, cut off with the gold still on it.
   trophies: {

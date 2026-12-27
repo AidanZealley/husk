@@ -39,7 +39,7 @@ if (!kind) {
   }, place)
   await writeFile(join(out, `drops${works ? '-works' : ''}.jpg`), await take())
   // The question to ask of each: would someone who has not been told know what it is?
-  const all = [...['helm', 'chest', 'gloves', 'legs', 'boots'].flatMap((slot) => [`${slot}/leather`, `${slot}/hound`]), 'cloak/hound', 'weapon/worn', 'gun/old', 'weapon/houndstooth', 'gun/scent', 'ore', 'scrap', 'cores', 'trophies']
+  const all = [...['helm', 'chest', 'gloves', 'legs', 'boots'].flatMap((slot) => [`${slot}/leather`, `${slot}/hound`]), 'cloak/hound', 'weapon/worn', 'gun/old', 'weapon/houndstooth', 'gun/scent', 'ore', 'scrap', 'cores', 'splinters', 'trophies']
   for (const times of [1, 2]) await writeFile(join(out, `each${works ? '-works' : ''}${times > 1 ? '-large' : ''}.png`), Buffer.from((await page.evaluate(([all, times]) => tour.sheet(all, times > 1 ? 5 : 6, times), [all, times])).split(',')[1], 'base64'))
 }
 else {

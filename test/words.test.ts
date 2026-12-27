@@ -61,5 +61,5 @@ test('a gift that is won or lost by a change is said', () => {
 })
 
 test('one core fragment is one', () => {
-  assert.deepEqual([say({ cores: 1 }), say({ ore: 150, scrap: 2, cores: 9 }), wordFor('scrap', 1), wordFor('cores', 0)], ['1 core fragment', '150 ore, 2 scrap and 9 core fragments', 'scrap', 'core fragments'])
+  assert.deepEqual([say({ cores: 1 }), say({ ore: 150, scrap: 2, cores: 9 }), say({ splinters: 1 }), wordFor('scrap', 1), wordFor('cores', 0)], ['1 core fragment', '150 ore, 2 scrap and 9 core fragments', '1 splinter', 'scrap', 'core fragments'])
 })

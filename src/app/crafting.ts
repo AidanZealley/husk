@@ -25,7 +25,7 @@ type At = Place | number
 /** Seconds left of a show that was cut short. Until they are over, no press can be meant for the next thing. */
 const REST = 0.35
 /** How many pieces so much of a material is drawn as. */
-const piecesOf = (m: Material, n: number) => Math.min(5, m === 'cores' ? n : 1 + Math.ceil(n / 40))
+const piecesOf = (m: Material, n: number) => Math.min(5, m === 'cores' || m === 'splinters' ? n : 1 + Math.ceil(n / 40))
 
 /**
  * The smith's screen, laid out as the inventory is, with the anvil where the hero stands there. One press pays for the next temper and makes it, in one event, and then

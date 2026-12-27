@@ -11,6 +11,6 @@ export const TROVES = {
 } as const satisfies Record<string, readonly string[]>
 export type TroveId = keyof typeof TROVES
 /** What sort of thing a place holds. The region says what that is: a piece of its set, one of its arms, or a pile of ore. */
-export type Hoard = 'set' | 'arms' | 'ore'
+export type Hoard = 'set' | 'arms' | 'ore' | 'splinters'
 /** How much ore is in a pile. */
 export const PILE = 10

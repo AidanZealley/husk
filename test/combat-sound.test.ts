@@ -186,7 +186,7 @@ test('whatever else happens has its layers, and finds and health keep their note
 test('whatever can be found is heard landing and being taken, as what it is', () => {
   const [falls, takes] = (['falls', 'find'] as const).map((type) => (item: string) => notesOf({ x: 0, z: 0, type, id: '', item, hero: 0 } as Said, fighters[0], 'stone')!)
   for (const item of [...ITEMS, ...MATERIALS]) for (const say of [falls, takes]) assert.ok(say(item).every(({ id }) => tape.takes[id]?.length), item)
-  assert.deepEqual(['chest/leather', 'cloak/hound', 'chest/hound', 'weapon/worn', 'gun/old', 'ore', 'scrap', 'cores', 'trophies'].map(matterOf), ['leather', 'leather', 'metal', 'metal', 'gun', 'ore', 'scrap', 'core', 'horn'])
+  assert.deepEqual(['chest/leather', 'cloak/hound', 'chest/hound', 'weapon/worn', 'gun/old', 'ore', 'scrap', 'cores', 'splinters', 'trophies'].map(matterOf), ['leather', 'leather', 'metal', 'metal', 'gun', 'ore', 'scrap', 'core', 'core', 'horn'])
   // However much comes in, only so many ring: the next of a sort takes over from the last, and what is rare is not cut off by ore.
   const voices = [...ITEMS, ...MATERIALS].map((item) => takes(item)[0].voice)
   assert.ok(voices.every(Boolean) && new Set(voices).size === 3)

@@ -11,7 +11,7 @@ import { defaultTune } from '../src/sim/tune.ts'
 import { KNOWN_FROM_THE_START } from '../src/sim/weapons.ts'
 
 const from = (p: Profile, ...events: ProfileEvent[]) => events.reduce(apply, p)
-const rich = (over: Partial<Profile> = {}): Profile => ({ ...newProfile(), now: { kind: 'camp' }, trophies: 100, cores: 10, ...over })
+const rich = (over: Partial<Profile> = {}): Profile => ({ ...newProfile(), now: { kind: 'camp' }, trophies: 100, splinters: 10, ...over })
 const refuses = (p: Profile, e: ProfileEvent, why?: string) => assert.equal(apply(p, e), p, why)
 
 test('a new player has one heavy attack for each kind of sword and no spell, and uses the one for the sword in hand', () => {
@@ -42,7 +42,7 @@ test('learning takes the trophies once, at the camp, one level at a time and no 
   refuses({ ...one, now: { kind: 'away' } }, { type: 'learn', skill: 'gyre', to: 2 })
   refuses({ ...one, trophies: ECONOMY.skills[2].trophies! - 1 }, { type: 'learn', skill: 'gyre', to: 2 })
   const top = from(one, { type: 'learn', skill: 'gyre', to: 2 }, { type: 'learn', skill: 'gyre', to: 3 })
-  assert.deepEqual([top.known.gyre, top.cores, nextLevel(top, 'gyre')], [3, 10 - ECONOMY.skills[3].cores!, null])
+  assert.deepEqual([top.known.gyre, top.splinters, nextLevel(top, 'gyre')], [3, 10 - ECONOMY.skills[3].splinters!, null])
   // A second spell waits to be chosen, and so does another heavy attack.
   const two = from(top, { type: 'learn', skill: 'lash', to: 1 }, { type: 'learn', skill: 'undertow', to: 1 })
   assert.deepEqual([two.chosen.spell, two.chosen.sword], ['gyre', 'line'])
@@ -71,7 +71,7 @@ test('trying one gives it at that level with a sword it can be done with, and ch
 
 test('what the teacher could do now is a spell first, then something new, and nothing that can not be paid', () => {
   assert.deepEqual(worthLearning(newProfile()), [])
-  const some = rich({ trophies: 2, cores: 0 })
+  const some = rich({ trophies: 2, splinters: 0 })
   assert.deepEqual(worthLearning(some).slice(0, 2).map(kindOf), ['spell', 'spell'])
   assert.deepEqual(worthLearning(everything(5)), [])
 })

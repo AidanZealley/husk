@@ -4,8 +4,8 @@ import { BOSSES } from './foes.ts'
 import type { FoeKind, Placed } from './run.ts'
 
 /**
- * What a beaten group leaves behind, by who was in it. This table is the only place that says so. In a dungeon that is trophies alone, beside its prize, which
- * is in `dungeon.ts`.
+ * What a beaten group leaves behind, by who was in it. This table is the only place that says so. In a dungeon that is trophies alone, beside its prize, and maybe splinters, which
+ * are in `dungeon.ts`.
  */
 const PAYS = {
   /** Ore, for the camp itself and for each of its waves. The first three camps always come to enough for one first upgrade. */

@@ -4,7 +4,7 @@
 // `alone` fells the player in the middle of a big crowd, and beside one elite, and reports how often and how fast a partner saves them, and how that compares with only staying alive.
 // `boss` plays only the fight with a region's boss, the Doorkeeper or with `works` the Iron Stag, in both places, with several kinds of gear, alone and with a partner. `spells` has each spell at 1 and at 5 in the other hand instead, and `arms` the heavy sword and the mortar. Nobody stands up again in it. `heavies` has each heavy attack at 1 and at 3. `quick` beside it leaves out the other weapons, the rooms and the partner, and the name of a bot or of some gear all others.
 // `lineups` plays the same zones once with each line-up of `src/sim/lineups.ts`, and says what each costs the hero in its own part of the dive.
-// `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with.
+// `dungeon` plays a zone as far as its way down, and then all three grades from there, each with the health the bot arrived with. `floor=3` has it under the third floor.
 // `works` beside `delve`, `dungeon` or `lineups` plays the second region, and a word such as `hound2` says what they wear (`wearing.mjs`).
 // Bots do not measure fun. They also never hesitate: in the arena Aidan took 1.9 times as long as a bot, which is where "for Aidan" comes from.
 // A hero who falls stands up at the start of that area, so every dive is played to the end and every death is counted.
@@ -63,6 +63,8 @@ const clock = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) %
 const handOf = ({ gun, spell }) => (spell ? `${gun}+${spell.id}${spell.level}` : gun)
 
 const words = process.argv.slice(2)
+/** Which floor the dungeon is under, from 0. */
+const FLOOR = Number(words.find((w) => w.startsWith('floor='))?.slice(6) ?? 1) - 1
 const REGION = words.includes('works') ? 'works' : 'crypt'
 const SPENDS = words.find((w) => w.startsWith('spends='))?.slice(7) ?? 'both'
 const GEAR = words.find((w) => /^(new|(leather|hound)\d)$/.test(w)) ?? (REGION === 'works' ? 'hound1' : 'new')
@@ -156,7 +158,7 @@ function dare(seed) {
     }
     return run
   }
-  const top = begin(OVER, seed, tune, 'low', REGION)
+  const top = begin(OVER, seed, tune, 'low', REGION, FLOOR)
   const above = play(top, makeBot(seed, skill, { dare: true }))
   if (above.left !== 'down') return { stuck: true }
   return Object.fromEntries(GRADES.map((grade) => {

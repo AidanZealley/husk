@@ -7,23 +7,26 @@ import { isArm, type Item, placeOf } from './items.ts'
  * leaves belongs to the simulation, and is in `PAYS` in `src/sim/spoils.ts`. `pnpm climb` says what a change does to the pace.
  */
 
-/** Each is also the name of its count in the profile. Ore and scrap are the basic ones, and trophies are for the teacher alone. */
-export const MATERIALS = ['ore', 'scrap', 'cores', 'trophies'] as const
+/**
+ * Each is also the name of its count in the profile. Ore and scrap are the basic ones, trophies are for the teacher alone, and splinters only come from the hardest
+ * dungeons, for the last step of anything.
+ */
+export const MATERIALS = ['ore', 'scrap', 'cores', 'splinters', 'trophies'] as const
 export type Material = (typeof MATERIALS)[number]
 export const isMaterial = (name: string): name is Material => (MATERIALS as readonly string[]).includes(name)
 /** What the smith and the trader take, and what the teacher does. */
-export const [FOR_GEAR, FOR_SKILLS]: (readonly Material[])[] = [['ore', 'scrap', 'cores'], ['trophies', 'cores']]
+export const [FOR_GEAR, FOR_SKILLS]: (readonly Material[])[] = [['ore', 'scrap', 'cores', 'splinters'], ['trophies', 'splinters']]
 export type Cost = Partial<Record<Material, number>>
 /** What something is made of: what it is tempered with, and what it gives back. */
 export type Basic = 'ore' | 'scrap'
 
 export const ECONOMY = {
-  /** What it takes to reach each temper, in whatever the thing is made of and in the rare one. */
-  tempers: { 2: { basic: 10 }, 3: { basic: 40 }, 4: { basic: 60, cores: 1 }, 5: { basic: 150, cores: 9 } } as Partial<Record<Level, { basic: number; cores?: number }>>,
+  /** What it takes to reach each temper, in whatever the thing is made of and in the rare ones. */
+  tempers: { 2: { basic: 10 }, 3: { basic: 40 }, 4: { basic: 60, cores: 1 }, 5: { basic: 150, cores: 6, splinters: 2 } } as Partial<Record<Level, { basic: number; cores?: number; splinters?: number }>>,
   /** What anything gives when it is dismantled, in what it is made of, and the share of what its tempers cost that comes back as well. */
   dismantled: { made: 15, back: 0.5 },
   /** What the teacher takes for each level of a skill. */
-  skills: { 1: { trophies: 2 }, 2: { trophies: 6 }, 3: { trophies: 12, cores: 1 } } as Record<SkillLevel, Cost>,
+  skills: { 1: { trophies: 2 }, 2: { trophies: 6 }, 3: { trophies: 12, splinters: 1 } } as Record<SkillLevel, Cost>,
   trade: {
     piece: { ore: 60, cores: 1 } as Cost,
     sealed: { ore: 80 } as Cost,
@@ -53,7 +56,7 @@ export function givesBack({ kind, temper }: { kind: Item; temper: Level }): Cost
 const add = (to: Cost, more: Cost) => { for (const m of MATERIALS) if (more[m]) to[m] = (to[m] ?? 0) + more[m]! }
 export const sum = (all: readonly Cost[]) => { const out: Cost = {}; for (const c of all) add(out, c); return out }
 
-const ONE: Record<Material, string> = { ore: 'ore', scrap: 'scrap', cores: 'core fragment', trophies: 'trophy' }
+const ONE: Record<Material, string> = { ore: 'ore', scrap: 'scrap', cores: 'core fragment', splinters: 'splinter', trophies: 'trophy' }
 /** What so many of them are called. */
 export const wordFor = (m: Material, n: number) => (n === 1 || m === 'ore' || m === 'scrap' ? ONE[m] : m === 'trophies' ? m : `${ONE[m]}s`)
 /** As in "10 ore" or "150 ore and 9 core fragments". */

@@ -110,5 +110,6 @@ export const SOURCES: Record<Material, string> = {
   ore: 'From camps, and from armour and swords you dismantle.',
   scrap: 'From camps, and from guns you dismantle.',
   cores: 'From crowned enemies, bosses and deeper dungeons.',
+  splinters: 'From the hardest dungeons, at the bottom of the Crypt.',
   trophies: 'Crowned enemies leave them, and bosses more.',
 }

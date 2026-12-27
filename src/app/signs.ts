@@ -1,3 +1,4 @@
+import { say } from '../profile/economy'
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
 import { isItem, plainly } from '../profile/items'
@@ -121,10 +122,10 @@ export class Signs {
     const says = `${pit.grade} ${pit.stuff}`
     if (sign.dataset.says !== says) {
       sign.dataset.says = says
-      const { prize, stuff, danger, rooms } = DUNGEONS[pit.grade]
+      const { prize, stuff, splinters, danger, rooms } = DUNGEONS[pit.grade]
       const rank = GRADES.indexOf(pit.grade) + 1
       sign.querySelector('.rank')!.replaceChildren(...GRADES.map((_, i) => el('b', { className: i < rank ? 'on' : '' })))
-      sign.querySelector('.prize')!.textContent = pit.stuff && stuff ? stuff.prize : prize
+      sign.querySelector('.prize')!.textContent = `${pit.stuff && stuff ? stuff.prize : prize}${splinters ? `, and ${say({ splinters })}` : ''}`
       sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms and no way out until the end. Fall in there and the dive is over.`
     }
     const button = sign.querySelector('button')!
