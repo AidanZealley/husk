@@ -253,13 +253,13 @@ function orchard(scene: THREE.Scene): Built {
         s.add(x - 1.54, y + 0.6 + i * 0.16, z + 1.4, 0.83, 0.14, 0.34, DARK, [0, i * 0.14, 0])
       }
     } else {
-      for (const dx of [-1.93, 1.93]) s.add(x + dx, y + 1.25, z, 0.18, 2.5, 0.18, WOOD)
+      for (const dx of [-1.93, 1.93]) s.add(x + dx, y + 1.55, z - 0.85, 0.18, 3.1, 0.18, WOOD)
       for (let i = -3; i <= 3; i++) {
         const color = i % 2 ? '#447d75' : '#c59b5a'
-        s.add(x + i * 0.64, y + 2.64, z - 0.05, 0.64, 0.14, 1.65, color, [0.23, 0, 0])
-        s.add(x + i * 0.64, y + 2.33, z + 0.76, 0.63, 0.32, 0.08, color)
+        s.add(x + i * 0.64, y + 3.12, z - 0.85, 0.64, 0.14, 1.65, color, [0.23, 0, 0])
+        s.add(x + i * 0.64, y + 2.81, z - 0.04, 0.63, 0.32, 0.08, color)
       }
-      for (const dx of [-1.7, 1.7]) glow.add(x + dx, y + 1.8, z + 0.72, 0.21, 0.42, 0.22, '#ffd883')
+      for (const dx of [-1.7, 1.7]) glow.add(x + dx, y + 2.44, z - 0.04, 0.21, 0.42, 0.22, '#ffd883')
       // A woven runner, worn pale at the counter.
       for (let j = -6; j <= 6; j++) {
         const stripe = Math.abs(j) === 5 ? '#d8ae64' : j % 3 ? '#315653' : '#507269'
