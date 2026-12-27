@@ -353,8 +353,7 @@ export class HeroView {
     return out
   }
 
-  /** Someone `gone` is not to be seen. Only the figure goes, because the light they carry has to stay. */
-  pose(hero: Hero, t: number, dt: number, reachTo: number, threat = SAFE, gone = false) {
+  pose(hero: Hero, t: number, dt: number, reachTo: number, threat = SAFE) {
     const act = hero.action
     const { weapon } = hero.loadout
     const stance = STANCES[weapon]
@@ -494,7 +493,7 @@ export class HeroView {
     }
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
-    this.figure.visible = this.outline.visible = !gone && (!stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4)
+    this.figure.visible = this.outline.visible = !stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4
     this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(act, dt))
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()

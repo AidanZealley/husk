@@ -1,6 +1,6 @@
 import { canPay, costOf } from '../sim/dust'
 import { asleep } from '../sim/horde'
-import { type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
+import { type Hero, isOver, type Run, stands } from '../sim/run'
 import { isSpell, type SkillId, skillOf } from '../sim/skills'
 import type { Tune } from '../sim/tune'
 import { GUNS } from '../sim/weapons'
@@ -16,14 +16,14 @@ import { clamp, Motes, shade, Sheet } from './pixels'
  */
 
 /** Of its own pixels, which are `--k` of the page's each. */
-const [WIDE, HIGH] = [194, 84]
+const [WIDE, HIGH] = [170, 70]
 /** Health is as high as the other two together. */
-const BARS = { x: 6, wide: 84, health: { y: 56, high: 8 }, dust: { y: 66, high: 4 }, shots: { y: 72, high: 4 } } as const
+const BARS = { x: 6, wide: 84, health: { y: 42, high: 8 }, dust: { y: 52, high: 4 }, shots: { y: 58, high: 4 } } as const
 /** Where each card is and how many degrees it leans, in a closed hand and a spread one. */
-const HAND = { heavy: { x: [101, 101], lean: [-5, -7] }, cast: { x: [118, 144], lean: [6, 7] } } as const
-const [TOP, CARD] = [28, 34]
+const HAND = { heavy: { x: [98, 98], lean: [-5, -7] }, cast: { x: [111, 130], lean: [6, 7] } } as const
+const [TOP, CARD] = [27, 25]
 /** How far under the edge a card waits. */
-const SINKS = 27
+const SINKS = 20
 /** With less of their health than this the bar beats, as the edges of the picture do. */
 const LOW = 0.3
 /** Seconds a card is ready before it hops, and between one hop and the next. */
@@ -174,7 +174,7 @@ export class Vitals {
     g.bar(x0, charge.y, wide, charge.high, (along, row) => (along < shots / tune.ammo ? (row === charge.high - 1 ? '#b8742a' : row ? '#ffb24c' : '#ffe3a0') : along < hero.ammo / tune.ammo ? '#6b4526' : EMPTY))
     g.outline(1)
     g.show()
-    const says = up || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${Math.ceil(secondsLeft(hero, tune))}`
+    const says = up || isOver(run) ? '' : 'Down'
     const bar = $('#hp')
     if (bar.textContent !== says) bar.textContent = says
     bar.ariaValueNow = String(Math.round(shares * 100))

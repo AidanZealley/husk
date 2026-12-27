@@ -102,7 +102,6 @@ export class World {
 
 export function lead(p: Page, dive: Dive, from?: Run) {
   const run = join(enter(dive, p.tune, equip, p.net.taken.map((id) => ({ id }))), p.tune, equip)
-  if (from) run.lives = from.lives
   p.net.open(run, dive, p.tune, from ? p.net.taken : [])
 }
 export const TUNE = together(defaultTune())

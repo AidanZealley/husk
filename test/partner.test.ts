@@ -147,7 +147,6 @@ test('down: harm done from the other end of the map gets them up where they fell
   assert.equal(me.hp, tune.health / 2)
   assert.ok(me.safe > 0 && Math.hypot(me.x - 6, me.z - 4) < 0.5)
   assert.ok(over.vz > 2 && over.action.kind === 'stagger', 'enemies are thrown back')
-  assert.equal(run.lives, tune.lives)
 })
 
 test('only harm there was health for counts, from anyone but the fallen, and an elite is worth more', () => {
@@ -162,7 +161,7 @@ test('only harm there was health for counts, from anyone but the fallen, and an 
   assert.ok(filled({ hp: 7, elite: true }, 1)! > 7)
 })
 
-test('each fall in the same fight, by either of them, makes the next one half as hard again, and a new fight starts afresh', () => {
+test('each fall in the same fight, by either of them, makes the next one a quarter harder, and a new fight starts afresh', () => {
   const run = rescue()
   const need = (i: number) => { const { action } = run.heroes[i]; return action.kind === 'down' ? action.need : null }
   const save = () => { for (const { action } of run.heroes) if (action.kind === 'down') action.done = action.need; wait(run, STEP) }
@@ -171,11 +170,11 @@ test('each fall in the same fight, by either of them, makes the next one half as
   run.fight!.falls = 1
   save()
   fell(run, 1)
-  assert.equal(need(1), tune.harmToSave * 1.5)
+  assert.equal(need(1), tune.harmToSave * 1.25)
   run.fight!.falls = 2
   save()
   fell(run, 0)
-  assert.equal(need(0), tune.harmToSave * 2.25)
+  assert.equal(need(0), tune.harmToSave * 1.25 ** 2)
   save()
   run.groups = [{ kind: 'clear' }]
   run.foes = []
@@ -202,65 +201,32 @@ test('down with nothing left to fight: they get up at once', () => {
   run.groups = [{ kind: 'clear' }]
   wait(run, 2 * STEP)
   assert.ok(stands(run.heroes[0]))
-  assert.equal(run.lives, tune.lives)
 })
 
-test('time runs out: a life is lost, and they come back beside the other after the wait', () => {
+test('they can be saved for as long as the other stands, and it is over for both once nobody does', () => {
   const run = rescue()
   const [me, friend] = run.heroes
-  wait(run, tune.secondsDown - 0.1)
-  assert.equal(me.action.kind, 'down')
-  const [lost, up]: number[][] = [[], []]
-  wait(run, 0.2, undefined, events(run, 'lost', lost))
-  assert.deepEqual([me.action.kind, run.lives, lost], ['dead', tune.lives - 1, [0]])
-  // The end of the fight makes no difference now.
-  run.foes = []
-  run.groups = [{ kind: 'clear' }]
-  wait(run, tune.secondsDead - 0.3, undefined, events(run, 'up', up))
-  assert.equal(me.action.kind, 'dead')
-  Object.assign(friend, { x: 5, z: -5 })
-  wait(run, 0.4, undefined, events(run, 'up', up))
-  assert.deepEqual(up, [0])
-  assert.ok(stands(me) && me.hp === tune.health / 2 && me.safe > 0 && dist(me, friend) < 2)
-  assert.ok(!isOver(run) && run.lives === tune.lives - 1)
+  wait(run, 120)
+  assert.ok(me.action.kind === 'down' && !isOver(run))
+  fell(run, 1)
+  assert.ok(isOver(run))
+  assert.deepEqual([me.action.kind, friend.action.kind], ['dead', 'dead'])
+  wait(run, 60)
+  assert.ok(isOver(run) && !run.heroes.some(stands))
 })
 
-test('nobody standing: the delve is over, whatever time or lives are left', () => {
-  for (const dead of [false, true]) {
-    const run = rescue()
-    if (dead) wait(run, tune.secondsDown + 1)
-    assert.ok(!isOver(run))
-    fell(run, 1)
-    assert.ok(isOver(run) && run.lives > 0)
-    assert.equal(run.heroes[1].action.kind, 'dead', 'there is nobody to save them')
-    const { lives } = run
-    wait(run, tune.secondsDown + tune.secondsDead)
-    assert.ok(isOver(run) && !run.heroes.some(stands))
-    assert.equal(run.lives, lives)
-  }
+test('whoever is left gets a moment: the crowd is thrown back, and nothing harms them', () => {
+  const run = pair([6, 4], [-6, 4], [foe(1, 6, 5, { action: { kind: 'windup', t: 0 } }), foe(2, -6, 5, { quarry: 1 })])
+  run.heroes[0].hp = 1
+  for (let i = 0; i < 2 / STEP && stands(run.heroes[0]); i++) step(run, [still(), still()], tune)
+  assert.equal(run.heroes[0].action.kind, 'down')
+  assert.ok(run.foes[1].vz > 2 && run.foes[1].action.kind === 'stagger')
+  assert.ok(!hurtHero(run, run.heroes[1], { x: 0, z: 0 }, 1e9, tune))
+  wait(run, 2.1)
+  assert.ok(hurtHero(run, run.heroes[1], { x: 0, z: 0 }, 1, tune))
 })
 
-test('the third life: the delve is over though one still stands, and what was found is kept', () => {
-  const run = rescue()
-  run.area = { ...run.area, finds: [{ at: { x: 5, z: -5 }, after: 0 }] as Run['area']['finds'] }
-  run.heroes.forEach((h) => { h.gathers = h === run.heroes[0] })
-  run.finds = [{ id: 'a', item: 'a', at: { x: 5, z: -5 }, after: 0, now: { kind: 'lying', x: 0, z: -8, vx: 0, vz: 0, t: 9 } }]
-  for (let n = 1; n <= tune.lives; n++) {
-    assert.ok(!isOver(run))
-    wait(run, tune.secondsDown + 0.1)
-    assert.equal(run.lives, tune.lives - n)
-    if (n === tune.lives) break
-    wait(run, tune.secondsDead + 0.1)
-    fell(run, 0)
-  }
-  assert.ok(isOver(run) && stands(run.heroes[1]))
-  assert.equal(run.finds[0].now.kind, 'taken')
-  assert.ok(!hurtHero(run, run.heroes[1], { x: 0, z: 0 }, 1e9, tune), 'nothing more can happen to whoever is left')
-  wait(run, tune.secondsDead + 1)
-  assert.equal(run.heroes[0].action.kind, 'dead')
-})
-
-test('nobody leaves while someone is down, and the dead are taken along with their time as it was', () => {
+test('nobody leaves while someone is down, and both arrive as they were', () => {
   const run = join(enter(begin('rooms', 3, tune), tune), tune)
   run.groups = run.groups.map(() => ({ kind: 'clear' }))
   run.groups[0] = { kind: 'lull', wave: 1, t: 1e9 }
@@ -268,41 +234,31 @@ test('nobody leaves while someone is down, and the dead are taken along with the
   wait(run, STEP)
   fell(run, 0)
   Object.assign(run.heroes[1], run.area.exits[0].at)
-  wait(run, 1)
+  wait(run, 30)
   assert.equal(run.left, null)
-  wait(run, tune.secondsDown)
+  const { action } = run.heroes[0]
+  if (action.kind === 'down') action.done = action.need
+  wait(run, 0.1)
   assert.ok(run.left)
   const next = carry(join(newRun(ARENAS.crypt, 1, tune), tune), run)
-  next.groups = [{ kind: 'lull', wave: 1, t: 1e9 }]
-  assert.deepEqual([next.heroes[0].action, next.lives], [run.heroes[0].action, tune.lives - 1])
-  wait(next, tune.secondsDead / 2)
-  assert.equal(next.heroes[0].action.kind, 'dead')
-  wait(next, tune.secondsDead)
-  assert.ok(stands(next.heroes[0]) && dist(next.heroes[0], next.heroes[1]) < 2)
+  assert.ok(next.heroes.every(stands) && next.heroes[0].hp === tune.health / 2)
 })
 
-test('two heroes who fall, are saved and die: the same inputs give the same run', () => {
-  const hard = { ...together(tune), enemyDamage: 2.5, harmToSave: 200, secondsDown: 8, secondsDead: 6, lives: 6 }
-  const [me, friend] = [makeBot(3, 0.2), makePartner(4, () => 0.3)]
-  const start = () => join(enter(begin('zone', 30, hard), hard), hard, undefined, { gathers: false })
+test('two heroes who fall and are saved: the same inputs give the same run', () => {
+  const hard = { ...together(tune), enemyDamage: 3 }
+  const [me, friend] = [makeBot(3, 0.1), makePartner(4, () => 0.9)]
+  const start = () => join(enter(begin('zone', 31, hard), hard), hard, undefined, { gathers: false })
   const run = start()
   const pressed: Input[][] = []
   const seen = new Set<string>()
   for (let i = 0; i < 120 / STEP && !isOver(run) && !run.left; i++) {
     pressed.push(structuredClone([me(run), friend(run)]))
-    // Kept going by hand the same way both times, so that all of it is seen.
-    for (const h of run.heroes) if (seen.size < 3 && stands(h) && run.heroes.some((o) => !stands(o))) h.safe = 1
     step(run, pressed[i], hard)
-    for (const e of run.events) if (['down', 'lost', 'up'].includes(e.type)) seen.add(e.type)
+    for (const e of run.events) if (['down', 'up'].includes(e.type)) seen.add(e.type)
   }
-  assert.deepEqual([...seen].sort(), ['down', 'lost', 'up'])
+  assert.deepEqual([...seen].sort(), ['down', 'up'])
   const again = start()
-  const twice = new Set<string>()
-  for (const inputs of pressed) {
-    for (const h of again.heroes) if (twice.size < 3 && stands(h) && again.heroes.some((o) => !stands(o))) h.safe = 1
-    step(again, inputs, hard)
-    for (const e of again.events) if (['down', 'lost', 'up'].includes(e.type)) twice.add(e.type)
-  }
+  for (const inputs of pressed) step(again, inputs, hard)
   assert.equal(hash([again]), hash([run]))
 })
 
@@ -324,7 +280,7 @@ test('the partner fights to save whoever is down, and does it in time', () => {
   wait(run, STEP)
   fell(run, 0)
   for (let i = 0; i < 20 / STEP && !stands(run.heroes[0]) && !isOver(run); i++) step(run, [still(), friend(run)], tune)
-  assert.ok(stands(run.heroes[0]) && run.lives === tune.lives)
+  assert.ok(stands(run.heroes[0]))
 })
 
 test('finds are left for whoever gathers them', () => {

@@ -77,14 +77,8 @@ export const TUNING = {
     partnerElites: [2, 1, 3],
     /** The chance it dodges an attack it could, and how soon it strikes again. A careful bot has 0.9. */
     partnerSkill: [0.55, 0, 1],
-    /** How long a fallen hero can still be saved. */
-    secondsDown: [20, 5, 40],
-    /** The harm the other has to do to save them, where harm to an elite counts five times. Half as much again for each fall before it in the same fight. */
-    harmToSave: [110, 20, 300],
-    /** How long the dead are gone. */
-    secondsDead: [5, 2, 60],
-    /** How many deaths the two of them have between them. Takes effect on the next delve. */
-    lives: [3, 1, 6],
+    /** The harm the other has to do to save someone who is down, where harm to an elite counts five times. A quarter more for each fall before it in the same fight. */
+    harmToSave: [85, 20, 300],
   },
   'Controller': {
     /** How far a stick moves before it counts. */

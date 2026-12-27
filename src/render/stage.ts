@@ -4,7 +4,7 @@ import { isCamp, livingIn, peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
-import { type Aimed, type AttackId, type Blow, type BossKind, type Hero, isOver, type Run, secondsLeft, stands, type RunEvent, type Shot } from '../sim/run'
+import { type Aimed, type AttackId, type Blow, type BossKind, type Hero, isOver, type Run, stands, type RunEvent, type Shot } from '../sim/run'
 import { canPay, costOf } from '../sim/dust'
 import { inMire } from '../sim/space'
 import type { Tune } from '../sim/tune'
@@ -71,7 +71,7 @@ type Player = {
   /** A ring under them, over everything else on the floor, so a glance always finds them. */
   mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   /** A ring that fills round them while they are down. Full is when they get up. */
-  clock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+  rescue: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   kit: Kit
   /** The last signature they let go, for what it does to a body. */
   signature: SignatureId
@@ -93,6 +93,8 @@ const at = ({ x, z }: Vec) => ({ x, z })
 /** Draws a run. Reads the run and its events, and never changes either. */
 /** With less of their health than this, the red begins to close in. */
 const FAINT = 0.38
+/** How far it is in on someone who is down, between one beat and the next. */
+const WAITS = 0.42
 /** Whoever asked for less movement gets the red without its beat. */
 const CALM = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -200,17 +202,16 @@ export class Stage {
         float R=mix(.5,1.06,q), arc=abs(fract(t*.4775+uTime*.45)-.5), w=.075*smoothstep(.43,.2,arc);
         float hot=step(abs(r-R),w), f=q*max(hot,.3*max(0.,1.-abs(r-R)/.13)); if(f<.04) discard;
         gl_FragColor=vec4(s*(hot>.5?1.9:1.),f); }`)
-      // Two things that must not be mistaken for each other. The time left is a thin ring that runs out clockwise, from the top of the
-      // screen. What has been done to save them is a disc that grows from the middle until it touches the ring.
-      const clock = under(1.7, `uniform vec3 c; uniform float p,q; void main(){
-        float r=length(vP.xz)/1.7; bool left=mod(atan(vP.x-vP.z,-vP.x-vP.z)/6.2832+1.,1.)>1.-p;
-        if(r>.93){ gl_FragColor=vec4(vec3(1.7),left?1.:.12); return; }
+      // What has been done to save whoever lies there is a disc that grows from the middle until it touches the ring.
+      const rescue = under(1.7, `uniform vec3 c; uniform float q; void main(){
+        float r=length(vP.xz)/1.7;
+        if(r>.93){ gl_FragColor=vec4(vec3(1.7),1.); return; }
         float full=.86*sqrt(q); if(r>.86) discard;
         gl_FragColor=vec4(c*(r<full&&r>full-.07?2.6:1.1),r<full?(r>full-.07?1.:.45):.1); }`)
       // Nobody can save someone alone, so a stage for one leaves it out.
-      group.add(mark, ...(heroes > 1 ? [clock] : []))
+      group.add(mark, ...(heroes > 1 ? [rescue] : []))
       this.scene.add(group)
-      return { group, mark, clock, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), full: 0 }
+      return { group, mark, rescue, view: new HeroView(group, i === me ? lit : newLit(3), i === me), kit: { look: PLAIN, arms: FIRST_ARMS }, signature: 'line', hilt: new THREE.Vector3(), point: new THREE.Vector3(), full: 0 }
     })
     this.bench = new Bench(this.scene, this.players[me].view)
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
@@ -521,12 +522,6 @@ export class Stage {
       } else if (e.type === 'dash') {
         this.burst(e.x, 0.12, e.z, 12, this.world.dust, 3, 0, 0, 0.17)
         this.ring(e.x, e.z, 1.2, glowOf(kit.look.chest))
-      } else if (e.type === 'lost') {
-        // Comes apart into their own colour, and is gone.
-        const color = who === this.me ? glowOf(kit.look.chest) : FRIEND
-        this.burst(e.x, 0.4, e.z, 40, color, 3.4, 0, 0, 0.16)
-        this.ring(e.x, e.z, 2.2, color)
-        this.light(e.x, e.z, color, 30)
       } else if (e.type === 'up') {
         const color = who === this.me ? glowOf(kit.look.chest) : FRIEND
         this.burst(e.x, 0.6, e.z, 34, color, 7)
@@ -762,13 +757,10 @@ export class Stage {
       p.mark.rotation.y = h.facing
       p.mark.visible = stands(h) && !(i === this.me && sunk > 0)
       p.mark.material.uniforms.c.value.set(color)
-      p.clock.position.set(h.x, 0.18, h.z)
-      p.clock.visible = h.action.kind === 'down' && !isOver(run)
-      p.clock.material.uniforms.c.value.set(color)
-      if (h.action.kind === 'down') {
-        p.clock.material.uniforms.p.value = secondsLeft(h, opts.tune) / opts.tune.secondsDown
-        p.clock.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
-      }
+      p.rescue.position.set(h.x, 0.18, h.z)
+      p.rescue.visible = h.action.kind === 'down' && !isOver(run)
+      p.rescue.material.uniforms.c.value.set(color)
+      if (h.action.kind === 'down') p.rescue.material.uniforms.q.value = Math.min(1, h.action.done / h.action.need)
       const { spell } = h.loadout
       const full = !!spell && canPay(h, costOf(h, 'cast', opts.tune)) && stands(h)
       p.full = full ? Math.min(1, p.full + dt * 5) : Math.max(0, p.full - dt * 9)
@@ -776,7 +768,7 @@ export class Stage {
       if (spell) p.mark.material.uniforms.s.value.set(HUES[spell.id])
       p.view.wear(look, arms, opts.build)
       const kneels = i === this.me && this.woken !== null && this.woken < KNEELS
-      p.view.pose(kneels ? { ...h, action: { kind: 'down', t: 0.4, done: 0, need: 1 } } : h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
+      p.view.pose(kneels ? { ...h, action: { kind: 'down', t: 0.4, done: 0, need: 1 } } : h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run))
       if (i === this.me) p.view.root.position.y -= sunk
       p.view.blade(p.hilt, p.point)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
@@ -879,20 +871,23 @@ export class Stage {
   }
 
   private failing = { drain: 0, wane: 0, beats: 0 }
-  /** The world as someone sees it who is nearly gone: red closes in with their health, faster beating the less there is, and what is not them loses its colour once they fall. */
+  /**
+   * The world as someone sees it who is nearly gone: red closes in with their health, faster beating the less there is, and what is not them loses its colour once they fall.
+   * While they lie there waiting for a friend it is both, and their heart is heard in the red: slow at first, and quicker the nearer they are to getting up.
+   */
   private fail(hero: Hero, tune: Tune, view: THREE.Vector3, dt: number, posed: boolean) {
-    const f = this.failing
-    const left = hero.hp / tune.health
-    const falls = stands(hero) || posed ? 0 : hero.action.kind === 'down' ? 0.62 : 1
-    const wanes = posed || falls ? 0 : 1 - span(left, 0.05, FAINT)
+    const f = this.failing, { action } = hero
+    const lies = !posed && action.kind === 'down' ? Math.min(1, action.done / action.need) : null
+    const falls = posed || stands(hero) ? 0 : 1
+    const wanes = posed || (falls && lies === null) ? 0 : lies !== null ? WAITS : 1 - span(hero.hp / tune.health, 0.05, FAINT)
     f.drain += Math.sign(falls - f.drain) * Math.min(Math.abs(falls - f.drain), dt * (falls ? 0.95 : 2.5))
     f.wane += (wanes - f.wane) * Math.min(1, dt * 5)
     if (f.wane < 0.004) f.wane = f.beats = 0
-    f.beats += dt * (1.1 + f.wane * 0.9)
+    f.beats += dt * (lies === null ? 1.1 + f.wane * 0.9 : 0.8 + lies * 0.8)
     // Two knocks and a rest.
     const k = f.beats % 1
     const beat = f.wane && !CALM.matches ? Math.exp(-k * 9) + (k > 0.24 ? 0.6 * Math.exp(-(k - 0.24) * 9) : 0) : 0
-    this.pipe.fade(f.drain, f.wane, beat, this.pipe.locate(hero.x, hero.z, view, 0.8))
+    this.pipe.fade(f.drain, f.wane + (lies === null ? 0 : beat * 0.45), beat, this.pipe.locate(hero.x, hero.z, view, 0.8))
   }
 
   /** Being taken apart after a fall, and put together at home, and the teacher's coming. Says how far under the floor the player is for it. */

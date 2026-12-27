@@ -74,8 +74,8 @@ export class Framing {
     at.x += this.lean.x
     at.z += this.lean.z
     keepIn(at, boss, { ...cover, top: this.top }, wide, tall)
-    // Last, so that it always holds. The dead are nowhere.
-    if (own.action.kind !== 'dead') keepIn(at, own, HERO, wide, tall)
+    // Last, so that it always holds.
+    keepIn(at, own, HERO, wide, tall)
     at.x = from.x + (at.x - from.x) * on
     at.z = from.z + (at.z - from.z) * on
     return PLAY_HEIGHT + (tall - PLAY_HEIGHT) * on

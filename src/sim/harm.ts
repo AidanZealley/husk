@@ -46,14 +46,17 @@ export function hurtHero(run: Run, h: Hero, from: Vec, damage: number, tune: Tun
 }
 
 /** How much more it takes to save someone for each fall before theirs in the same fight. */
-const HARDER = 1.5
+const HARDER = 1.25
 /** What harm to an elite or a boss is worth towards saving someone. A swing through a crowd strikes several at once, and an elite is often alone. */
 const PRIZED = 5
 
-/** What becomes of a hero with no health left. They are down if anyone is standing to save them, and dead if not. */
-const fallen = (run: Run, h: Hero, tune: Tune): Hero['action'] => run.heroes.some((o) => o !== h && stands(o))
-  ? { kind: 'down', t: 0, done: 0, need: tune.harmToSave * HARDER ** (run.fight?.falls ?? 0) }
-  : { kind: 'dead', t: 0 }
+/** What becomes of a hero with no health left. They are down if anyone is standing to save them. If not they are dead, and so is everyone who was waiting for them. */
+function fallen(run: Run, h: Hero, tune: Tune): Hero['action'] {
+  const others = run.heroes.filter((o) => o !== h)
+  if (others.some(stands)) return { kind: 'down', t: 0, done: 0, need: tune.harmToSave * HARDER ** (run.fight?.falls ?? 0) }
+  for (const o of others) o.action = { kind: 'dead', t: 0 }
+  return { kind: 'dead', t: 0 }
+}
 
 /** A boss gives health back each time it has lost another of this many parts of its own. */
 const PIECES = 2

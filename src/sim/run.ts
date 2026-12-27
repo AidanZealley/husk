@@ -262,8 +262,8 @@ export type RunEvent = Vec &
     | ({ type: 'resist' } & Struck)
     /** Something that can burst begins to heat up because someone is near, or to cool down because they left. */
     | { type: 'prime' | 'cool'; id: number; foe: FoeKind; /** How hot it is already. */ heat: number }
-    /** A blow that fells a hero leaves them `down` or, with nobody to save them, `dead`. `lost` is when nobody did in time, and `up` is back on their feet. */
-    | ({ type: 'dash' | 'empty' | 'heal' | 'down' | 'dead' | 'lost' | 'up' } & Who)
+    /** A blow that fells a hero leaves them `down` or, with nobody to save them, `dead`. `up` is back on their feet. */
+    | ({ type: 'dash' | 'empty' | 'heal' | 'down' | 'dead' | 'up' } & Who)
     | { type: 'spark' | 'cast' | 'rise' }
     /** An enemy whose choir just died. */
     | { type: 'snap' }
@@ -301,8 +301,6 @@ export type Run = {
   /** The way out that was taken, or down into the dungeon. Nothing happens after that. */
   left: Exit | 'down' | null
   kills: number
-  /** How many times someone may still die. Shared by everyone. */
-  lives: number
   nextId: number
   /** One input of every step belongs to each, in this order, which never changes. */
   heroes: Hero[]
@@ -331,23 +329,16 @@ export function join(run: Run, tune: Tune, loadout = STARTER, more: Partial<Pick
   return run
 }
 
-/** Brings everyone into a new area as they left the last one. Nobody leaves one while someone is down, but the dead come along and wait on. */
-export function carry(run: Run, { lives, heroes }: Run) {
-  run.lives = lives
-  run.heroes.forEach((h, i) => {
-    const { hp, ammo, dust, action } = heroes[i]
-    Object.assign(h, { hp, ammo, dust }, action.kind === 'dead' && { action: { ...action } })
-  })
+/** Brings everyone into a new area as they left the last one. Nobody leaves one while someone is down, so everyone arrives on their feet. */
+export function carry(run: Run, { heroes }: Run) {
+  run.heroes.forEach((h, i) => { const { hp, ammo, dust } = heroes[i]; Object.assign(h, { hp, ammo, dust }) })
   return run
 }
 
 /** Whether a hero is on their feet, neither down nor dead. */
 export const stands = ({ action }: Hero) => action.kind !== 'down' && action.kind !== 'dead'
-/** How long someone who is down can still be saved, or someone dead is still gone. */
-export const secondsLeft = ({ action }: Hero, tune: Tune) =>
-  action.kind === 'down' ? Math.max(0, tune.secondsDown - action.t) : action.kind === 'dead' ? Math.max(0, tune.secondsDead - action.t) : 0
-/** Whether the delve is lost: the last life is gone, or nobody is left standing. */
-export const isOver = (run: Run) => run.lives <= 0 || !run.heroes.some(stands)
+/** Whether the delve is lost, which is when nobody is left standing. */
+export const isOver = (run: Run) => !run.heroes.some(stands)
 /** The one nearest to a point, of those that will do. */
 export function nearest<T extends Vec>(all: T[], p: Vec, fits: (o: T) => boolean = () => true): T | null {
   let best: T | null = null
@@ -364,7 +355,7 @@ const dummiesIn = ({ yard }: Area): Foe[] => (yard?.dummies ?? []).map((at, i) =
 export function newRun(area: Area, seed: number, tune: Tune, loadout = STARTER, finds: Placed[] = []): Run {
   const foes = dummiesIn(area)
   return {
-    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, lives: Math.round(tune.lives), nextId: foes.length + 1,
+    seed, area, harder: { damage: 1, health: 1 }, rng: seed, time: 0, fight: null, pit: null, left: null, kills: 0, nextId: foes.length + 1,
     groups: area.groups.map((g) => (Array.isArray(g.waves) ? { kind: 'waiting' } : { kind: 'lull', wave: Math.round(tune.startingWave) - 1, t: 1.2 })),
     heroes: [newHero(area.start, tune, loadout)],
     foes, shots: [], strikes: [], shocks: [], patches: [], orbs: area.orbs.map((at, i) => ({ ...at, id: -1 - i, t: 0, rests: true })),

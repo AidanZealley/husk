@@ -282,7 +282,7 @@ test('whatever is held is let go by whatever its voice does next', () => {
   const holds = (e: Said) => hear(e).filter(({ note }) => MIXES[note.id].held).map(({ note }) => note.voice)
   const mine = (type: string) => ({ ...at, type, weapon: 'sword', n: 0 }) as unknown as Said
   // A blade is one voice, whatever it does.
-  for (const type of ['swing', 'down', 'dead', 'lost']) assert.ok(hear(mine(type)).some(({ voices }) => voices.includes('blade 0')), type)
+  for (const type of ['swing', 'down', 'dead']) assert.ok(hear(mine(type)).some(({ voices }) => voices.includes('blade 0')), type)
   const bloat = (type: string, id: number) => ({ ...at, type, id, foe: 'bloat', blow: 'cut', heat: 0.5 }) as Said
   for (const type of ['prime', 'cool', 'windup']) assert.deepEqual(holds(bloat(type, 7)), ['foe 7'])
   assert.deepEqual(hear(bloat('prime', 1), bloat('prime', 2)).map(({ voices }) => voices), [['foe 1'], ['foe 2']], 'each can cool by itself')

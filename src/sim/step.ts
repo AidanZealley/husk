@@ -36,6 +36,8 @@ export const HOLD = 0.7
 /** The share of their health a fallen hero gets up with, and how far off enemies are thrown to make room. */
 const LIFTED = 0.5
 const ELBOW_ROOM = 3.4
+/** How long nothing harms whoever is left standing, once the other has gone down. */
+const BREATH = 2
 
 /** Advances the run by one fixed step. `inputs` has one for each hero, in the same order. */
 export function step(run: Run, inputs: readonly Input[], tune: Tune) {
@@ -60,6 +62,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
   moveShots(run, tune)
   collectOrbs(run, tune)
   if (isOver(run)) return takeWon(run)
+  steady(run)
   moveGroups(run, tune)
   moveFinds(run)
   followFight(run)
@@ -68,7 +71,7 @@ export function step(run: Run, inputs: readonly Input[], tune: Tune) {
     run.left = 'down'
     return emit(run, { type: 'descend', ...run.area.pit! })
   }
-  // One takes everyone along, the dead too. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in.
+  // One takes everyone along. Nobody leaves while someone is down, because beyond the door there would be no fight left to save them in.
   if (!run.heroes.some((h) => h.action.kind === 'down')) run.left = run.area.exits.find((e) => run.heroes.some((h) => stands(h) && dist(e.at, h) < DOORWAY) && isOpen(run, e)) ?? null
   if (!run.left) return
   takeWon(run)
@@ -100,35 +103,23 @@ function descends(run: Run, inputs: readonly Input[]) {
   return run.pit.now.held >= HOLD
 }
 
-/**
- * What happens to whoever is not standing. Someone down gets up where they lie once enough harm is done for them, or there is nothing
- * left to do it to, and dies when their time runs out, which costs a life. The dead come back beside someone who stands.
- */
+/** Someone down gets up where they lie once enough harm is done for them, or there is nothing left to do it to. Until then they stay down, for as long as somebody else stands. */
 function returnFallen(run: Run, tune: Tune) {
-  for (const h of run.heroes) {
-    const now = h.action
-    const pal = run.heroes.find(stands)
-    if (!pal || isOver(run)) return
-    const hero = run.heroes.indexOf(h)
-    const saved = now.kind === 'down' && (now.done >= now.need || !isFighting(run))
-    const back = now.kind === 'dead' && now.t >= tune.secondsDead
-    if (saved || back) {
-      if (back) Object.assign(h, beside(run, pal))
-      Object.assign(h, { vx: 0, vz: 0, hp: tune.health * LIFTED, safe: 2, action: { kind: 'free' } })
-      clearSpace(run, h, ELBOW_ROOM, 16)
-      emit(run, { type: 'up', hero, x: h.x, z: h.z })
-    } else if (now.kind === 'down' && now.t >= tune.secondsDown) {
-      run.lives--
-      h.action = { kind: 'dead', t: 0 }
-      emit(run, { type: 'lost', hero, x: h.x, z: h.z })
-    }
-  }
+  if (isOver(run)) return
+  run.heroes.forEach((h, hero) => {
+    if (h.action.kind !== 'down' || (h.action.done < h.action.need && isFighting(run))) return
+    Object.assign(h, { vx: 0, vz: 0, hp: tune.health * LIFTED, safe: 2, action: { kind: 'free' } })
+    clearSpace(run, h, ELBOW_ROOM, 16)
+    emit(run, { type: 'up', hero, x: h.x, z: h.z })
+  })
 }
 
-/** A place next to a hero, on the same side of every wall. */
-function beside({ area }: Run, { x, z }: Vec): Vec {
-  const around = Array.from({ length: 8 }, (_, i) => ({ x: x + Math.sin(i * 0.785 - 0.785) * 1.6, z: z + Math.cos(i * 0.785 - 0.785) * 1.6 }))
-  return around.find((p) => open(area, p) && sees(area, p, { x, z })) ?? { x, z }
+/** Whoever is left when someone goes down gets a moment before the whole crowd is on them: it is thrown back, and nothing harms them for as long. */
+function steady(run: Run) {
+  if (run.events.some((e) => e.type === 'down')) for (const h of run.heroes) if (stands(h)) {
+    h.safe = Math.max(h.safe, BREATH)
+    clearSpace(run, h, ELBOW_ROOM, 16)
+  }
 }
 
 /** Back to the start of the floor. No player can: whoever falls wakes at home. It is for bots that measure how far someone would get. */

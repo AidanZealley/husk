@@ -52,7 +52,7 @@ export function landmarks(run: Run, hero: Hero, shows: (at: Vec) => boolean, put
   for (const { now } of run.finds) if (now.kind === 'lying' && shows(now)) put('find', now)
   for (const exit of area.exits) if (shows(exit.at)) put(way(exit, area.deep), exit.at, !isOpen(run, exit))
   if (area.pit && pit && shows(area.pit)) put('pit', area.pit, pit.now.kind === 'spent')
-  for (const h of run.heroes) if (h !== hero && h.action.kind !== 'dead' && shows(h)) put('partner', h)
+  for (const h of run.heroes) if (h !== hero && shows(h)) put('partner', h)
 }
 
 function canvas(size: number) {
