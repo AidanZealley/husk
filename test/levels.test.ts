@@ -213,3 +213,16 @@ test('two online sessions agree on the gap after a charge over a delayed line', 
   assert.ok(run.broken.includes(edge.id))
   assert.deepEqual(b.net.run!.broken, run.broken)
 })
+
+test('the sword cuts through three advancing husks and takes the barrier with them', () => {
+  const run = meet({ x: -4.6, z: -6.7 }, ...[-7.8, -6.7, -5.6].map((z, i) =>
+    foe('husk', { x: i === 1 ? -2.5 : -2.4, z }, { id: i + 1, facing: -Math.PI / 2, wait: 0 })))
+  Object.assign(run.heroes[0], { facing: Math.PI / 2, dust: 1 })
+  run.groups = [{ kind: 'awake', wave: 4 }]
+  let tick = 0
+  const fight = play(run, 1, () => idle({ aim: { x: 0, z: -6.7 }, heavy: tick++ === 20 }))
+  assert.equal(run.kills, 3)
+  assert.ok(fight.some(e => e.type === 'smash'))
+  assert.ok(run.broken.includes(edge.id))
+  assert.ok(play(run, 2).some(e => e.type === 'mend'))
+})

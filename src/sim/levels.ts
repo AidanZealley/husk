@@ -121,9 +121,12 @@ export function moveBarriers(run: Run) {
     // A glancing blow against the rail carries the body out as well as along it.
     // Keep the sideways part, and leave a blow aimed back inland alone.
     const here = cellAt(shape, e)
-    const mid = middle(shape, here)
-    const side = OUT.findIndex((out, i) => drops(shape, here, i) && e.dx * out.x + e.dz * out.z >= -0.25
-      && CELL / 2 - (e.x - mid.x) * out.x - (e.z - mid.z) * out.z <= 1.2)
+    // Use the whole cell along the drop. At a corner prefer the face the blow points through.
+    let side = -1, best = -0.25
+    for (const [i, out] of OUT.entries()) {
+      const dot = e.dx * out.x + e.dz * out.z
+      if (dot > best && drops(shape, here, i)) { side = i; best = dot }
+    }
     if (side >= 0) {
       const out = OUT[side]
       const f = run.foes.find(f => f.id === e.id)

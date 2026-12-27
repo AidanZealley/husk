@@ -1,6 +1,6 @@
 # Places that break
 
-Stage 1 is on the Terrace. Aidan wants fights that smash the place up: chaotic, dramatic, and with physics that look natural. It has to be judged in the game's real look, so the trial ground is an arena dressed as the Crypt, not the plain Terrace.
+The Terrace now has breakable stone barriers. A strong blow in the 1.5 metre cell beside a rail sends a staggered enemy out over the edge, even if the blow ran along it. A blow aimed back inland still pushes them inland. A killing blow can break the rail too. The Crypt trial comes later.
 
 Problem class: destructible scenery. Pattern: **the simulation decides, the picture tumbles.** What breaks is a fact in the run, and pieces cut beforehand are thrown by a physics engine that only the picture knows about.
 
@@ -30,6 +30,14 @@ The Terrace uses the existing split between a fixed simulation step and a pictur
 - During a step, only `levels.ts` changes `run.broken`. It directs knocked bodies through the existing throw and fall rules. Movement, the picture and the shared run read the result. A break reports the impact point, direction and speed in `smash` for the picture and sound.
 - The picture follows the broken list even if it missed the event. Each length stands, lies broken or is rebuilding. While broken, the picture's solver alone advances the stones. Sleeping stones keep their last transforms. The 18 lengths have seven stones each. Even if every length breaks at once there are only 126 bodies, so none needs to give way. Rebuilding starts at those transforms and ends at the original joints.
 - Loading Rapier can overlap play. Only a drawn scene creates a physics world. Replacing or disposing of the scene frees that world. A break before it arrives still opens the gap and leaves stones to rebuild. A new area starts with its own lengths. No stone can change a step, block a warning or travel over the wire. The two pages can draw different landings for the same gap.
+
+## How the Terrace works
+
+`render/barriers.ts` uses the seven blocks already in each length. The impact throws nearby blocks hardest. While Rapier loads, the existing burst and dust still play and the blocks lie at the foot of the drop.
+
+`render/rubble.ts` gives Rapier the same boxes as the floor, walls and stairs. The stones are cuboids. Rapier steps at 120 Hz and puts them to sleep. Loose blocks test depth against scenery and leave it alone for bodies, finds and red warnings. Intact walls still write depth. When a round ends, the blocks leave Rapier and travel from their last poses to their places in the rail.
+
+`pnpm run profile terrace` sends eight rams through all 18 lengths with 32 husks nearby. It checks that Rapier took all 126 stones and none went through the floor. Chromium disables WebAssembly with `jitless`, so that run checks the fallback. The multiplayer menu only offers dives. The Terrace test puts two online sessions in the same arena and checks that they agree on the gap.
 
 ## Stages
 
