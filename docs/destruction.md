@@ -1,0 +1,51 @@
+# Places that break
+
+A brief, not yet built. Aidan wants fights that smash the place up: chaotic, dramatic, and with physics that look natural. It has to be judged in the game's real look, so the trial ground is an arena dressed as the Crypt, not the plain Terrace.
+
+Problem class: destructible scenery. Pattern: **the simulation decides, the picture tumbles.** What breaks is a fact in the run, and pieces cut beforehand are thrown by a physics engine that only the picture knows about.
+
+## State
+
+| What | Its one writer | Readers |
+| --- | --- | --- |
+| Which things can break, where they stand, and how much each takes | Worked out from the area, never stored | Simulation, picture |
+| Which are broken (today `run.broken`, for barriers) | One module in `src/sim` | Walking, sight, the picture, the partner's game |
+| How something broke: place, direction, force | An event of the run, as `smash` is now | Picture, sound |
+| Where every piece is | The physics, in the picture | The picture only |
+
+1. Pieces never touch the fight. They block nobody, hurt nobody and are never sent to a partner. Two players may see different rubble, but never a different fight.
+2. What does change the fight is a rule in the simulation, with a red warning if it hurts: a pillar that falls on a crowd, a cart that blocks a gap.
+3. The simulation stays deterministic and never imports the physics.
+4. **Warnings show through rubble**, as the hidden hero's outline shows through a wall (`outline` in `src/render/hero.ts`). Only through rubble, not through walls. The hero, enemies and finds stay readable too.
+5. There is a fixed number of moving pieces. The oldest give way first, and a piece that has come to rest costs next to nothing.
+6. The engine loads in the background. The game starts without waiting for it, and something broken before it is there still breaks, more simply.
+7. Pieces come from the models we have, cut by a tool according to material: stone cracks into blocks, wood splinters along its length, clay shatters. Nobody models pieces by hand.
+8. Small things break from almost anything, large ones only from strong blows, charges and blasts.
+
+## Stages
+
+One at a time. **Each ends with a game that can be played and shipped as it is.** Commit, report and stop there. Do not begin the next, or prepare for it with code nothing uses yet. If usage runs short, finish the smallest part of the stage that stands on its own, commit that and say what is left.
+
+After each, the orchestrator reviews it, runs every check, merges it and puts it on the play link. Aidan plays it before the next one starts.
+
+1. **Barriers that burst.** The Terrace's barriers only.
+   - Show the state model before writing code.
+   - Break the same wall with Rapier (`@dimforge/rapier3d`, about 1.2 MB compressed) and with a small solver of our own. Film both, measure frame time and download, and recommend one. Keep only that one.
+   - Stones fly from the point of impact with the direction and force of the blow. They bounce, roll, knock into each other and off walls, and settle.
+   - Fix the blows: many skills push enemies along a barrier and not through it, and a blow on three husks beside one broke nothing. A strong blow beside a barrier should reliably send somebody through.
+   - Warnings show through the rubble (rule 4).
+   - The barriers still build themselves again between rounds, from wherever each stone came to rest.
+2. **The real look, and clutter.** An arena on two levels dressed as the Crypt by `src/render/kit`, which has to learn raised ground and stairs. The cutting tool, and three small things that break: urns, candle stands and piles of bones. Dust, and a sound for each material.
+3. **Large things.** Statues, benches and a pillar that cracks, warns and falls, and hurts whoever is under it on both sides. A slider under Workshop for how much destruction there is.
+4. **The Crypt's delves.** Only if Aidan likes stage 3. The kit places breakable things by theme in every map, and tests hold that no way through is ever blocked for good.
+5. **The Works.** Crates, barrels, lanterns, ferns, carts, pipes that burst and trees.
+
+## Done means
+
+- All checks in `AGENTS.md` pass, and new rules have tests in the simulation.
+- `pnpm profile` in a crowd of 40 with the most pieces moving, before and after. Aim for 60 frames a second on an M1 Pro. Say plainly that only Aidan can measure that.
+- A clip of real blows in a real fight, at full speed and slowed down. Never one where the wall was broken by hand.
+- An online run with two players in which both agree on what is broken.
+- This page says what was built, and the player's news has an entry.
+
+Work on a branch of its own from `feat/finds`, and never push it. Do not touch the live game, its data or the public copy.
