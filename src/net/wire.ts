@@ -195,7 +195,7 @@ const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],
   dash: ['hero'], empty: ['hero'], heal: ['hero'], down: ['hero'], dead: ['hero'], up: ['hero'], hurt: ['dx', 'dz', 'hero'],
   spark: [], cast: [], rise: [], snap: [], omen: [], windup: ['foe'], strike: ['foe'], crash: ['foe'], shock: ['foe', 'from'], sprout: ['foe', 'size'],
-  wave: ['n'], wake: ['group'], clear: ['group'], leave: [], descend: [], drop: [], smash: ['dx', 'dz'], fall: ['size'], find: ['id', 'item', 'hero'],
+  wave: ['n'], wake: ['group'], clear: ['group'], leave: [], descend: [], drop: [], smash: ['dx', 'dz'], mend: [], fall: ['size'], find: ['id', 'item', 'hero'],
 }
 const said = shape<Record<string, unknown>>(Object.fromEntries(Object.entries(SAYS).map(([k, read]) => [k, may<unknown>(read)])))
 const event: Read<RunEvent> = (v) => {

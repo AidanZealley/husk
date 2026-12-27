@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { type Area, CELL, cellAt, isOpen, middle, type Plan } from '../sim/area'
-import { edges, HIGH } from '../sim/levels'
+import { HIGH } from '../sim/levels'
+import { Barriers } from './barriers'
 import { ARENAS } from '../sim/arenas'
 import { candles } from './foes/dress'
 import { additive, neon, toon } from './materials'
@@ -14,7 +15,7 @@ import type { World } from './worlds'
  */
 
 const [TALL, LOW] = [2.6, 0.35]
-const [MOST_BLOCKS, MOST_EXITS, MOST_RAILS] = [2600, 4, 400]
+const [MOST_BLOCKS, MOST_EXITS, MOST_STONES] = [2600, 4, 400]
 const SUN = new THREE.Vector3(-0.75, 1, 0.05).multiplyScalar(30)
 const [M, C] = [new THREE.Matrix4(), new THREE.Color()]
 
@@ -92,33 +93,10 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
     const mats = pool(additive(`void main(){ float r=max(abs(vP.x),abs(vP.z))*2.; float rim=step(.88,r); if(vI.x<.5&&rim<.5) discard;
       gl_FragColor=vec4(vec3(1.,.93,.8)*(vI.x>.5?1.5:.5), rim>.5?.9:.25+.2*sin(uTime*3.)); }`), MOST_EXITS, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
     scene.add(floor)
-    // Pale and thin, so that it looks as if it would not hold. What is left of it once it is broken says that nothing stops a fall there.
-    const rails = pool(toon(dark, fog.uniforms), MOST_RAILS)
+    // Pale stones with gaps between them, so that it looks as if it would not hold.
+    const rails = pool(toon(dark, fog.uniforms), MOST_STONES)
     rails.castShadow = true
-    let standing = ''
-    const fence = (area: Area, broken: readonly number[]) => {
-      const now = `${area.id} ${broken.join()}`
-      if (now === standing) return
-      standing = now
-      rails.count = 0
-      const put = (x: number, y: number, z: number, w: number, h: number, d: number, color = raised.rail) => {
-        rails.setMatrixAt(rails.count, M.makeScale(w, h, d).setPosition(x, HIGH + y, z))
-        rails.setColorAt(rails.count++, C.set(color))
-      }
-      for (const { id, at, out } of edges(plan)) {
-        const whole = !broken.includes(id)
-        const [x, z] = [at.x - out.x * 0.1, at.z - out.z * 0.1]
-        // A line of light stone along every drop, so that nobody has to guess where it is.
-        put(at.x - out.x * 0.09, 0.02, at.z - out.z * 0.09, out.x ? 0.18 : CELL, 0.05, out.x ? CELL : 0.18)
-        for (const u of [-0.5, 0, 0.5]) {
-          const h = whole ? 0.72 : 0.12 + 0.16 * Math.abs(Math.sin(id * 7 + u * 5))
-          put(x + (out.z ? u * CELL * 0.92 : 0), h / 2, z + (out.x ? u * CELL * 0.92 : 0), 0.13, h, 0.13)
-        }
-        if (whole) for (const y of [0.42, 0.72]) put(x, y, z, out.x ? 0.1 : CELL, 0.11, out.x ? CELL : 0.1)
-      }
-      rails.visible = rails.count > 0
-      rails.instanceMatrix.needsUpdate = rails.instanceColor!.needsUpdate = true
-    }
+    const barriers = new Barriers(rails, raised.rail)
     const pit = new PitMark(scene)
 
     let plan: Plan
@@ -175,13 +153,12 @@ const plain = ({ sky, sun: light, floor: ground, walls: rock, raised = { top: '#
               block(p.x, p.z, across ? tread : CELL, across ? CELL : tread, height(p), raised.stairs)
             }
           })
-          standing = ''
-          fence(next, [])
+          barriers.enter(plan)
           walls.instanceMatrix.needsUpdate = walls.instanceColor!.needsUpdate = true
         },
-        follow(run, focus, dt) {
+        follow(run, focus, dt, _height, tell) {
           fog.follow(run.heroes, dt)
-          fence(run.area, run.broken)
+          barriers.draw(run.broken, dt, tell)
           // Whole steps, so the edges of shadows do not crawl.
           sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z))
           sun.position.copy(SUN).add(sun.target.position)

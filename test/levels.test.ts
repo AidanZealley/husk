@@ -8,6 +8,7 @@ import { hurtFoe } from '../src/sim/harm.ts'
 import { edges, HIGH, moveBarriers } from '../src/sim/levels.ts'
 import type { Vec } from '../src/sim/math.ts'
 import { type CommonKind, type Foe, type Input, newRun, type Run, type RunEvent, STEP } from '../src/sim/run.ts'
+import { lullBefore } from '../src/sim/rounds.ts'
 import { parted, sees, steer, walk } from '../src/sim/space.ts'
 import { step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
@@ -103,17 +104,23 @@ test('a charge goes through the barrier, and one from below runs into the wall',
   assert.equal(height(up.foes[0]), 0)
 })
 
-test('nobody strikes across a drop, casters begin on high ground, and barriers stand again after three waves', () => {
+test('nobody strikes across a drop, casters begin on high ground, and barriers are built again before a round', () => {
   const run = meet(on(0.5), foe('brute', on(-1), { wait: 0 }))
   const { hp } = run.heroes[0]
   play(run, 1)
   assert.equal(run.heroes[0].hp, hp)
   const fresh = newRun(area, 5, tune)
   fresh.heroes[0].hp = 1e6
-  fresh.groups = [{ kind: 'lull', wave: 3, t: 0.1 }]
+  // Not between the waves of one.
+  fresh.groups = [{ kind: 'lull', wave: 3, t: lullBefore(4) }]
   fresh.broken = [edge.id]
-  play(fresh, 0.2)
-  assert.deepEqual(fresh.broken, [])
+  play(fresh, lullBefore(4) + 0.1)
+  assert.deepEqual(fresh.broken, [edge.id])
+  fresh.foes = []
+  fresh.groups = [{ kind: 'lull', wave: 4, t: lullBefore(5) }]
+  assert.equal(play(fresh, lullBefore(5) - 1).filter((e) => e.type === 'mend').length, 1)
+  assert.deepEqual([fresh.broken, fresh.foes], [[], []])
+  play(fresh, 1.1)
   for (const f of fresh.foes) if (f.kind === 'acolyte') assert.equal(height(f), HIGH)
 })
 

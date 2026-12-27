@@ -279,6 +279,8 @@ export type RunEvent = Vec &
     | { type: 'wave'; n: number }
     /** A barrier breaks, outwards that way. */
     | { type: 'smash'; dx: number; dz: number }
+    /** Every broken barrier is built again. */
+    | { type: 'mend' }
     /** Somebody comes down from raised ground. */
     | { type: 'fall'; size: number }
     /** A group notices the hero, and the last of a group dies. */

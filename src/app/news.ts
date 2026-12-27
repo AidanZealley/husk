@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The endless arenas come in rounds of four waves: a crowd of small ones, a mix, a harder mix, and then a champion. Each round is larger than the last, and one champion becomes three that belong together, and later two or three such trios. Between rounds you get a moment to breathe, and the stones of every broken barrier climb back to where they stood.',
   'A new arena, the Terrace, on two levels. Hold the top of the stairs and they have to come up in a line. A strong blow, or a charge that misses, goes through the barrier at the edge, and whoever goes over falls to the floor below. So can you: a fall hurts, but never kills. Pick it under Workshop, then Endless arena.',
   'Keep up to four games side by side. Single player lists them, and starts a new one without touching the others. In Multiplayer you choose which of them to bring. The game you set aside when you last started over is there too.',
   'Enemies that charge pause for twice as long between charges, and no more than three come at you at once. The rooms of a dungeon are all large now, and the first has fewer chargers.',

@@ -4,6 +4,7 @@ import { foeOver } from './levels.ts'
 import { BOSSES, canHit, charges, ELITES, faces, FACES, FOES, healthOf, heldBy, isBoss, isGreat, isLit, middleOf, ORB_SPEED, specOf, touches } from './foes.ts'
 import { burst, fade, hurtHero, light, restore, dropFoe } from './harm.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
+import { endless, LULL, lullBefore } from './rounds.ts'
 import { linksOf, PEN, TOUGHER, TRIO } from './trios.ts'
 import { type AttackId, type Bond, type BossKind, type CommonKind, emit, type Foe, type FoeKind, type Hero, nearest, type Run, stands, STEP } from './run.ts'
 import { playerIn } from './regions.ts'
@@ -332,8 +333,6 @@ const NOTICE = 9
 /** How far a blow is heard. */
 const HEARD = 5
 const LOUD = ['hit', 'kill', 'block', 'break', 'blast', 'slam', 'crash']
-/** Breath between the waves of one group. */
-const LULL = 1.6
 /** Health for beating a wave. */
 const REST = 10
 
@@ -385,7 +384,7 @@ export function moveGroups(run: Run, tune: Tune) {
         emit(run, { type: 'clear', group: i, ...group.at })
         return
       }
-      run.groups[i] = { kind: 'lull', wave: now.wave, t: LULL }
+      run.groups[i] = { kind: 'lull', wave: now.wave, t: Array.isArray(group.waves) ? LULL : lullBefore(now.wave + 1) }
     }
     const lull = run.groups[i]
     if (lull.kind !== 'lull' || (lull.t -= STEP) > 0) return
@@ -414,32 +413,12 @@ function sendWave(run: Run, group: number, { elite, trio, ...kinds }: Wave, tune
   }
 }
 
-/** The first wave that may bring an elite. */
-const ELITE_WAVE = 5
-
 function sendEndless(run: Run, group: number, roster: Roster, wave: number, tune: Tune) {
-  let budget = (4 + wave * 1.8) * tune.crowd
-  const kinds = (Object.keys(roster) as CommonKind[]).filter((k) => roster[k]! <= wave)
-  const send = (kind: CommonKind, elite?: true) => {
-    budget -= specOf({ kind, elite }).cost * FOES[kind].pack
-    spawn(run, kind, group, FOES[kind].pack, tune, elite)
-  }
-  // Whoever is new to this wave is sure to be in it.
-  for (const k of kinds) if (wave > 1 && roster[k] === wave) send(k)
-  // At most one elite a wave, and never for certain.
-  if (random(run) < Math.min(0.75, (wave - ELITE_WAVE + 1) * 0.2)) {
-    // Nothing that bursts, because it has no health to be tougher with.
-    const worthy = kinds.filter((k) => FOES[k].pack === 1 && !FOES[k].blast && ELITES[k].cost <= budget * 0.6)
-    if (worthy.length) {
-      send(worthy[Math.floor(random(run) * worthy.length)], true)
-      emit(run, { type: 'omen', ...run.area.groups[group].at })
-    }
-  }
-  while (budget >= 1 && run.foes.length < 40) {
-    // Heavier foes are capped at a share of the wave so there is always a crowd to carve through.
-    const options = kinds.filter((k) => FOES[k].cost * FOES[k].pack <= Math.max(1, budget * 0.6))
-    send(options[Math.floor(random(run) * options.length)])
-  }
+  const { elites, trios, ...kinds } = endless(roster, wave, tune.crowd, () => random(run))
+  if (elites.length || trios.length) emit(run, { type: 'omen', ...run.area.groups[group].at })
+  for (const { kind, bond } of trios) spawn(run, kind, group, TRIO, tune, true, bond)
+  for (const kind of elites) spawn(run, kind, group, 1, tune, true)
+  for (const [kind, n] of Object.entries(kinds) as [CommonKind, number][]) for (let left = n; left > 0; left -= FOES[kind].pack) spawn(run, kind, group, Math.min(left, FOES[kind].pack), tune)
 }
 
 /** Brings in whoever plays a part here, or a pack that hunts together, or three that `bond` ties. Those of a sleeping group are already standing there, and the rest rise from the floor. */

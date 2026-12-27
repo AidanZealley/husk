@@ -7,6 +7,7 @@ import { hurtFoe, hurtHero, restore, STUCK_HARM } from '../src/sim/harm.ts'
 import { dist } from '../src/sim/math.ts'
 import { type Blow, type CommonKind, type Input, newRun, type Run, STEP } from '../src/sim/run.ts'
 import { REGIONS } from '../src/sim/regions.ts'
+import { endless, partOf } from '../src/sim/rounds.ts'
 import { landing, step } from '../src/sim/step.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 import { type GunId, GUNS, WEAPONS, type WeaponId } from '../src/sim/weapons.ts'
@@ -298,14 +299,25 @@ test('once an attack has begun only a slam or a blast stops it, unless the slide
   assert.deepEqual(hit('cut', 1), ['stagger', 'hit'])
 })
 
-test('elites arrive one at a time, and only in later waves', () => {
-  for (const wave of [4, 14]) {
-    const crowned = Array.from({ length: 12 }, (_, seed) => {
-      const run = newRun(arena, seed, { ...tune, startingWave: wave })
-      play(run, 1.5)
-      return run.foes.filter((f) => f.elite).length
-    })
-    assert.equal(Math.max(...crowned), wave === 4 ? 0 : 1)
+test('a round is a crowd, a mix, a harder mix and then crowns, of which there are more every round', () => {
+  const crowned = (wave: number) => {
+    const run = newRun(arena, 3, { ...tune, startingWave: wave })
+    play(run, 1.5)
+    return run.foes.filter((f) => f.elite).length
+  }
+  assert.deepEqual([1, 2, 3, 4, 7, 8, 12, 16, 20].map(crowned), [0, 0, 0, 1, 0, 3, 3, 6, 9])
+  let seed = 1
+  const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (const { groups: [{ waves }] } of Object.values(ARENAS)) for (let wave = 1; wave <= 40; wave++) {
+    const { endless: roster } = waves as { endless: Roster }
+    const { elites, trios, ...kinds } = endless(roster, wave, 1, roll)
+    const all = Object.entries(kinds) as [CommonKind, number][]
+    assert.ok([...elites, ...trios.map((t) => t.kind)].every((k) => FOES[k]), `crowns in wave ${wave}`)
+    assert.ok(all.length && all.reduce((n, [, m]) => n + m, 0) + elites.length + trios.length * 3 <= 40, `wave ${wave}`)
+    for (const kind of [...all.map(([k]) => k), ...elites, ...trios.map((t) => t.kind)]) assert.ok(roster[kind]! <= wave, `${kind} in wave ${wave}`)
+    if (partOf(wave) === 'crowd') assert.ok(all.every(([k]) => FOES[k].cost <= 1), `only small ones in wave ${wave}`)
+    // Whoever is new since the last mix is sure to be in this one.
+    if (partOf(wave) === 'mix' || partOf(wave) === 'harder') for (const [k, first] of Object.entries(roster) as [CommonKind, number][]) if (first === wave) assert.ok(kinds[k], `${k} in wave ${wave}`)
   }
 })
 

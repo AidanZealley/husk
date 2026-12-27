@@ -15,6 +15,7 @@ import { makeBot } from '../sim/bot'
 import { Vitals } from './vitals'
 import { atBoss, beforeBoss, begin, type Dive, enter, halve, isBeaten, isDive, inDungeon, mark, onward, placeOf, type Way as Route } from '../sim/dive'
 import { isEndless } from '../sim/area'
+import { partOf, roundOf } from '../sim/rounds'
 import { beside, campWith, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
 import { areasOf, type DiveId, isLast, under as below, wayTo } from '../sim/places'
@@ -791,7 +792,7 @@ function advance(steps: number) {
   hear(...events.filter((e) => e.type !== 'find'))
   sound.hush(run.foes.some((f) => f.kind === 'stag' && !asleep(run, f)))
   for (const e of events) {
-    if (e.type === 'wave' && isEndless(run.area)) ui.banner(`Wave ${e.n}`)
+    if (e.type === 'wave' && isEndless(run.area)) ui.banner({ crowd: `Round ${roundOf(e.n)}`, mix: 'Wave 2', harder: 'Wave 3', crowns: roundOf(e.n) === 1 ? 'A champion' : 'Champions' }[partOf(e.n)])
     // With a friend, what was found is known from the run and not from what is seen of it.
     if (e.type === 'find' && !net) take(e)
     if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === seat()) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })

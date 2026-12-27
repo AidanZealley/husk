@@ -503,6 +503,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
     case 'tread': return e.mire ? [{ id: 'tread-bog' }] : floor === 'moss' ? [{ id: 'tread-moss' }] : floor === 'grit' ? [{ id: 'tread-stone' }, { id: 'tread-grit', loud: 0.6 }] : [{ id: 'tread-stone' }]
     // What a dungeon was fought for keeps its chord, and is heard leading up to it while it is held up.
     case 'smash': return [{ id: 'hit-stone', pitch: 1.35 }, { id: 'shield', loud: 0.7, pitch: 0.6 }]
+    case 'mend': return [{ id: 'ward', pitch: 0.6 }]
     case 'fall': return [{ id: 'hit-stone', loud: 0.4 + 0.4 * e.size, pitch: 0.8 }]
     case 'drop': return e.prize ? null : SAID.drop
     case 'raised': return [{ id: 'raised', voice: `prize ${e.hero}` }]

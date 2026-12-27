@@ -2,6 +2,7 @@ import { type Area, CELL, cellAt, middle, type Plan } from './area.ts'
 import { specOf } from './foes.ts'
 import { dropHero } from './harm.ts'
 import type { Vec } from './math.ts'
+import { beginsRound, lullBefore } from './rounds.ts'
 import { emit, type Foe, type Hero, type Run } from './run.ts'
 import { open } from './space.ts'
 import type { Tune } from './tune.ts'
@@ -84,12 +85,18 @@ export function foeOver(run: Run, f: Foe, charges: boolean) {
 const STRONG = ['slam', 'heave', 'signature', 'blast', 'burst']
 /** How far behind whoever was struck. */
 const BEHIND = 2.6
-/** Barriers break where a strong blow throws somebody at them, also if that was the end of them, and stand again every few waves. */
+/** How long into the breather before a round everything is mended, so that the last of the fight is over first. */
+const SETTLED = 0.8
+/** Barriers break where a strong blow throws somebody at them, also if that was the end of them, and stand again before every round. */
 export function moveBarriers(run: Run) {
   const { shape } = run.area
   if (shape.kind !== 'plan' || !shape.level) return
+  const [now] = run.groups
+  if (run.broken.length && now?.kind === 'lull' && beginsRound(now.wave + 1) && now.t < lullBefore(now.wave + 1) - SETTLED) {
+    run.broken = []
+    emit(run, { type: 'mend', ...run.area.groups[0].at })
+  }
   for (const e of [...run.events]) {
-    if (e.type === 'wave' && e.n % 3 === 1) run.broken = []
     if ((e.type !== 'hit' && e.type !== 'kill' && e.type !== 'break') || !STRONG.includes(e.blow)) continue
     for (let far = 0; far < BEHIND; far += 0.3) {
       const cell = cellAt(shape, { x: e.x + e.dx * far, z: e.z + e.dz * far })

@@ -1,4 +1,5 @@
 import { ARENAS, type ArenaId } from '../sim/arenas'
+import { PARTS, partOf, roundOf } from '../sim/rounds'
 import { isEndless, isOpen } from '../sim/area'
 import { type Grade, GRADES } from '../sim/dungeon'
 import { isBoss } from '../sim/foes'
@@ -40,6 +41,8 @@ export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** What there is to say about a find besides its name. */
 const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
+/** Where a wave of an endless place is. */
+const placeIn = (wave: number) => `Round ${roundOf(wave)}, wave ${PARTS.indexOf(partOf(wave)) + 1}`
 type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; single(): void; descend(id: DiveId, partner: boolean): void; again(): void; games: Games; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
@@ -176,7 +179,7 @@ export class UI {
     const broken = `${kills} ${kills === 1 ? 'husk' : 'husks'} broken`
     const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`
     const fell = falls ? `fell ${falls === 1 ? 'once' : `${falls} times`}` : 'never fell'
-    $(`${where} .result`).textContent = isEndless(run.area) ? `Wave ${'wave' in first ? first.wave : 0}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
+    $(`${where} .result`).textContent = isEndless(run.area) ? `${'wave' in first && first.wave ? placeIn(first.wave) : 'Round 1'}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
     const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map((f) => row(f.item, plainly(f.item), tempered(f))))
     $(`${where} .safe`).hidden = !found.length && !stuff.length
@@ -239,7 +242,7 @@ export class UI {
   hud(run: Run, hero: Hero, tune: Tune, trying: { id: SkillId; level: number } | null) {
     this.elites(run)
     const [first] = run.groups
-    const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
+    const place = isEndless(run.area) ? ('wave' in first && first.wave ? placeIn(first.wave) : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
     const camp = isCamp(run.area)
     const left = camp ? (trying ? `Trying ${skillOf(trying.id).name}, level ${trying.level}. ` : '') : awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
