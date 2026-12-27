@@ -855,8 +855,9 @@ export class Stage {
     this.pipe.render(view, this.time)
   }
 
+  get fog() { return this.built.shift?.fog }
   /** Whether the player has seen this part of the floor. */
-  shows = (p: { x: number; z: number }) => this.built.shift?.shows(p) ?? true
+  shows = (p: { x: number; z: number }) => this.fog?.shows(p) ?? true
 
   /** Where something the player's hero wears or holds is. */
   spots = (place: Slot | Hand) => this.players[this.me].view.spots(place)

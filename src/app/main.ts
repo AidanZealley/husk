@@ -16,7 +16,7 @@ import { atBoss, beforeBoss, begin, type Dive, enter, halve, isBeaten, isDive, i
 import { isEndless } from '../sim/area'
 import { beside, campWith, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
-import { areasOf, type DiveId } from '../sim/places'
+import { areasOf, type DiveId, isLast, under as below, wayTo } from '../sim/places'
 import { FIRST_REGION, REGION_IDS, type RegionId, REGIONS } from '../sim/regions'
 import { carry, type Hero, type Input, isOver, join, newRun, type Placed, type Run, type RunEvent, STEP } from '../sim/run'
 import { asleep } from '../sim/horde'
@@ -37,6 +37,7 @@ import { $, post, stale } from './page'
 import { Portrait } from './portrait'
 import { type Handled, handled } from './handled'
 import { openSave, Save } from './save'
+import { localMap, Minimap } from './minimap'
 import { Marks } from './marks'
 import { loadSettings, movedOf, saveSettings } from './settings'
 import { Signs } from './signs'
@@ -68,6 +69,7 @@ const shared = () => (friend?.net.run ? friend.net : null)
 const seat = (): Seat => shared()?.seat ?? 0
 const me = () => run.heroes[seat()]
 const marks = new Marks(pipe)
+const minimap = new Minimap()
 /** What the partner wears. Pale steel, against the browns and reds of what is found. */
 const PARTNER = outfit('warden')
 
@@ -79,8 +81,7 @@ const nextSeed = () => (asked && Number.isInteger(Number(asked)) ? Number(asked)
 let coming = nextSeed()
 const foresee = () => {
   for (const region of profile().open) {
-    const way: Route = { id: 'delve', region, seed: coming, grade: settings.grade }
-    void ready(way)
+    void ready(wayTo('delve', coming, region, 0, settings.grade))
   }
 }
 /** Where someone goes who does not say: the furthest region that is open. The camp has a gate for each. */
@@ -185,7 +186,8 @@ async function travel(to: Route | null, heroes: number, arrive: () => void) {
 /** Starts a new dive, which gives up one still in progress. What was found on it is owned already. A bot may `dare` the dungeon. */
 function descend(id: DiveId, beside: boolean, botSkill?: number, dare = false, region = furthest()) {
   if (id === 'delve' && asked === 'drawn') id = 'zone'
-  const to: Route = { id, region, seed: coming, grade: settings.grade }
+  // The boss is on the last floor.
+  const to: Route = wayTo(id, coming, region, bossFirst && id === 'delve' ? REGIONS[region].floors.length - 1 : 0, settings.grade)
   return travel(to, beside || friend ? 2 : 1, () => plunge(to, beside, botSkill, dare))
 }
 function plunge({ id, region, seed, grade }: Route, beside: boolean, botSkill?: number, dare = false) {
@@ -211,14 +213,17 @@ function delve(next: Dive, from?: Run) {
   play(run, next)
   if (friend) under = 'playing'
   setMode(distracted() ? mode : 'playing')
+  // The floor under this one is drawn while they fight.
+  if (!isLast(next)) void ready(below(next))
 }
 /** Whether the player is only looking at something else for a moment, while the run goes on without them. */
 const distracted = () => !!friend && (mode === 'paused' || mode === 'inventory')
 /** Goes to where the friend is: into their dive, or on with them into its next area. */
-function follow({ dive: { id, region, seed, grade } }: World) {
+function follow({ dive: { id, region, seed, floor, grade } }: World) {
+  const here = dive?.where.kind === 'delve' ? stage.fog?.snapshot() : undefined
   const [from, was] = [mode, distracted() ? mode : 'playing']
   under = 'playing'
-  void travel({ id, region, seed, grade }, 2, () => {
+  void travel({ id, region, seed, floor, grade }, 2, () => {
     // It went on while the place was made ready.
     const world = friend?.net.calls(performance.now())
     if (!world || !friend) return setMode(from)
@@ -233,10 +238,12 @@ function follow({ dive: { id, region, seed, grade } }: World) {
       start('title', 0.95)
       return ui.busy('Your friend is in a place this game does not know. Both of you, load the page again.')
     }
-    const mine = diveOf(profile())?.at.seed === world.dive.seed
+    const previous = diveOf(profile())?.at
+    const mine = previous?.seed === world.dive.seed
+    const { dive: next, rejoining } = localMap(world.dive, previous, here)
     if (!mine) falls = []
-    record({ type: mine ? 'enter' : 'begin', dive: world.dive })
-    play(friend.net.run!, world.dive)
+    record({ type: mine ? 'enter' : 'begin', dive: next })
+    play(friend.net.run!, next, rejoining)
     setMode(was)
     panel.hide()
   })
@@ -294,7 +301,7 @@ function carryOn() {
   })
 }
 /** The only place a new run is taken up, so the stage always has the shape of the area the run is in. */
-function play(next: Run, of: Dive | null) {
+function play(next: Run, of: Dive | null, explored = of?.where.kept?.explored) {
   run = next
   dive = of
   trial = null
@@ -302,11 +309,18 @@ function play(next: Run, of: Dive | null) {
   openWorld(run.area.world, run.heroes.length)
   sound.enter(acousticsOf(run.area))
   stage.enter(run.area, me())
+  stage.fog?.restore(explored)
+  showMap()
   if (!isEndless(run.area)) ui.banner(run.area.name)
+}
+function showMap() {
+  const on = dive && settings.minimap
+  if (!on) stage.fog?.chart(undefined)
+  minimap.enter(run, on ? stage.fog : undefined)
 }
 /** Writes down how far the dive has got, so that closing the page costs no more than a fight that is not over. A dive with a partner is not kept. */
 function keep() {
-  if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat()) })
+  if (dive && !partner && !run.left && diveOf(profile())) record({ type: 'enter', dive: mark(dive, run, settings.tune, seat(), stage.fog?.snapshot()) })
 }
 /** A sound of a screen that shows the hero, which are silent otherwise. */
 function chime(what: Handled | { type: 'drop'; prize: true }) {
@@ -341,7 +355,7 @@ addEventListener('pagehide', () => { keep(); abandon(); friend?.hush(myself()) }
 addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 /** The dive is over, one way or the other. Whatever the screens say about it has to be said before this. */
 function finish(how: 'home' | 'fell' | 'left') {
-  void post({ kind: 'dive', dive: dive?.id, region: dive?.region, how, seed: dive?.seed, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, friend: !!friend, bot: !!bot })
+  void post({ kind: 'dive', dive: dive?.id, region: dive?.region, how, seed: dive?.seed, floor: dive && dive.floor + 1, path: dive?.where.path, grade: dive?.grade, pit: run.pit?.now.kind, ...total(), falls, found: haul().gear.map((f) => f.item), stuff: Object.fromEntries(haul().stuff.map(({ item, n }) => [item, n])), difficulty: settings.difficulty, tune: movedOf(settings), partner: !!partner, friend: !!friend, bot: !!bot })
   record({ type: 'end' })
 }
 /** The way home at the end of a region is open, which opens the next one the first time. */
@@ -358,14 +372,19 @@ function leave() {
     play(newRun(campWith(profile().open), freshSeed(), settings.tune, loadout()), null)
     return ui.banner('Your friend starts the next dive')
   }
-  const next = dive && onward(dive, run, seat())
+  const next = dive && onward(dive, run, seat(), left === 'down' ? stage.fog?.snapshot() : undefined)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
-    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', region: dive.region, grade: dive.grade, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
+    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', region: dive.region, grade: dive.grade, floor: dive.floor + 1, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
     record({ type: 'enter', dive: next })
+    if (dive && next.floor !== dive.floor) {
+      const from = run
+      return void travel(next, from.heroes.length, () => delve(next, from))
+    }
     ui.fade()
     return delve(next, run)
   }
+  $('#done h1').textContent = dive && isBeaten(dive, run) ? `${REGIONS[dive.region].name}, beaten` : 'Home'
   if (dive && isBeaten(dive, run)) beaten(dive.region)
   ui.tell('#done', run, sum())
   finish('home')
@@ -439,6 +458,7 @@ const ui: UI = new UI(settings, {
   leave: () => back(),
   change() {
     saveSettings(settings)
+    if (dive && minimap.visible !== settings.minimap) showMap()
     // Another grade has another dungeon.
     foresee()
     exalted.way = settings.exalted
@@ -545,7 +565,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return toggle()
   if ((e.target as HTMLElement).closest?.('textarea, input')) return
   // Tab moves between buttons everywhere else, so it only opens the inventory from play.
-  if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
+  if (e.code === 'KeyM' && !e.repeat && mode === 'playing') minimap.toggle()
+  else if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
   else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleInventory()
   else if (worked() && (e.code in ARROWS || e.code in LETTERS)) worked()!.go(ARROWS[e.code] ?? LETTERS[e.code])
   else if (worked() && e.code in DOES && !e.repeat) worked()!.press(DOES[e.code])
@@ -566,6 +587,7 @@ function usePad(now: number) {
   const screen = worked()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
   else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
+  else if (mode === 'playing' && pressed.includes('r3')) minimap.toggle()
   else if (pressed.includes('select')) toggleInventory()
   else if (screen) {
     if (way) screen.go(way)
@@ -634,7 +656,8 @@ function draw(dt: number) {
   } else if (hole) { if (hole.width) stage.draw(portrait.run(run, me(), arms, dt, seat()), dt, { x: 0, y: 0 }, { ...opts, view: portrait.view(hole) }) }
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, ...(mode === 'playing' && !bot && { sight: controls.sight(me()), spell: controls.spell(me()) }) })
   const named = mode === 'playing' || mode === 'paused'
-  signs.draw(run, me(), stage, named, dive?.region)
+  if (mode === 'playing') minimap.draw(run, me(), stage.shows)
+  signs.draw(run, me(), stage, named, dive && isLast(dive) ? dive.region : undefined)
   marks.draw(run, stage, tune, named)
 }
 

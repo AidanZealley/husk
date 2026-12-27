@@ -25,11 +25,11 @@ function draw(ask: Ask) {
   })
 }
 
-function prepare(level: Level, { id, seed, grade, region }: Places): Promise<void> {
-  const ask: Ask = { level, of: { id, seed, grade, region } }
+function prepare(level: Level, { id, seed, grade, region, floor }: Places): Promise<void> {
+  const ask: Ask = { level, of: { id, seed, grade, region, floor } }
   if (isReady(ask)) return Promise.resolve()
   // The grade only changes the dungeon.
-  const key = [level, id, region, seed, level === 'deep' && grade].join()
+  const key = [level, id, region, seed, floor, level === 'deep' && grade].join()
   const now = underway.get(key) ?? draw(ask).catch(() => {}).finally(() => underway.delete(key))
   underway.set(key, now)
   return now

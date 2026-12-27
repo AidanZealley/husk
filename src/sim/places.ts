@@ -1,6 +1,6 @@
 import { type Area, draw, type Kind, type Marks, type Part, type Wave } from './area.ts'
 import { DUNGEONS, fightsIn, type Grade, GRADES } from './dungeon.ts'
-import { KEEPER, type Deal, deal, LINEUPS, linesOf, type Lines, people } from './lineups.ts'
+import { KEEPER, type Deal, deal, further, LINEUPS, linesOf, type Lines, people } from './lineups.ts'
 import { drawRoom, drawZone, flaws, LANDS, pick, type Rng, shuffled } from './layout.ts'
 import { type RegionId, REGIONS } from './regions.ts'
 
@@ -166,6 +166,17 @@ const IN_THE_OPEN: Marks = {
   finds: { ...IN_ZONES.finds, D: { holds: ['set'], after: 't' } },
 }
 
+/** What a zone without side ways has. */
+const less = <T>(all: Record<string, T>, gone: string) => Object.fromEntries(Object.entries(all).filter(([mark]) => !gone.includes(mark)))
+/** The last of several floors, which has everything but the side ways. */
+const DOWN_HERE: Marks = { ...IN_ZONES, groups: less(IN_ZONES.groups, 'mnopqrs'), finds: less(IN_ZONES.finds!, 'HI') }
+/** A floor with another under it. Its hall has a crowd and no boss, and two gates that open together. */
+const ON_THE_WAY: Marks = {
+  groups: less(DOWN_HERE.groups, 'J'),
+  exits: { X: { to: null, deeper: true, sign: 'Deeper', needs: ['t'] }, Y: { to: null, sign: 'Home', needs: ['t'] } },
+  finds: { ...DOWN_HERE.finds, D: { holds: ['set'], after: 't' } },
+}
+
 /** Set `world` to `grey` to see it plain. */
 const zone = (id: string, name: string, drawing: string): Area => ({ ...draw(id, name, drawing, IN_ZONES), world: REGIONS.crypt.world })
 const country = (id: string, name: string, drawing: string): Area => ({ ...draw(id, name, drawing, IN_THE_OPEN), world: REGIONS.works.world })
@@ -257,26 +268,31 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 8
-const NAMES: Record<RegionId, string> = { crypt: `delve-${EDITION}`, works: `works-${EDITION}` }
+export const EDITION = 9
+const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
+const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
+/** Every floor has chance of its own. The first has that of the dive. */
+export const seedOn = (seed: number, floor: number) => (seed + floor * 15485863) | 0
+export const isLastFloor = (region: RegionId, floor: number) => floor === REGIONS[region].floors.length - 1
 /** How often a zone is drawn again before the hand-drawn one has to do. None of the first 2,000 seeds needs more than 76. */
 export const TRIES = 300
 
 /** Who is in each part of the zone of one seed. From chance of its own, so that a new line-up never moves a wall. */
-export function dealOf(seed: number, region: RegionId = 'crypt'): Deal {
-  const s: Rng = { rng: seed ^ 0xca3b }
-  return deal((all) => pick(s, all), region)
+export function dealOf(seed: number, region: RegionId = 'crypt', floor = 0): Deal {
+  const s: Rng = { rng: seedOn(seed, floor) ^ 0xca3b }
+  return further(deal((all) => pick(s, all), region), REGIONS[region].floors[floor])
 }
-/** The zone of one seed, and how many tries it took. Tools may ask for other line-ups in the same place. */
-export function zoneFrom(seed: number, region: RegionId = 'crypt', dealt = dealOf(seed, region)): { zone: Area; tries: number } {
-  const s: Rng = { rng: seed ^ 0x1a7e }
-  const land = LANDS[region]
-  const [make, id] = [region === 'crypt' ? zone : country, NAMES[region]]
+/** The zone of one floor of a seed, and how many tries it took. Tools may ask for other line-ups in the same place. */
+export function zoneFrom(seed: number, region: RegionId = 'crypt', floor = 0, dealt = dealOf(seed, region, floor)): { zone: Area; tries: number } {
+  const s: Rng = { rng: seedOn(seed, floor) ^ 0x1a7e }
+  const [land, last, id] = [LANDS[region], isLastFloor(region, floor), nameOf(region, floor)]
+  const { length } = REGIONS[region].floors
+  const make = region === 'works' ? country : (id: string, name: string, drawing: string) => ({ ...draw(id, `Floor ${floor + 1} of ${length}: ${name}`, drawing, last ? DOWN_HERE : ON_THE_WAY), world: REGIONS.crypt.world })
   let chart = pick(s, land.charts)
   for (let tries = 1; tries <= TRIES; tries++) {
     // Every chart comes up as often as any other, however hard it is to draw. One that will not come out in the end gives way.
     if (tries % 60 === 0) chart = pick(s, land.charts)
-    const sketch = drawZone(s, chart)
+    const sketch = drawZone(s, chart, last)
     const drawn = sketch && make(id, sketch.name, sketch.drawing)
     if (drawn && flaws(drawn, land).next().done) return { zone: people(drawn, dealt), tries }
   }
@@ -284,11 +300,11 @@ export function zoneFrom(seed: number, region: RegionId = 'crypt', dealt = dealO
 }
 
 /** The dungeon of one seed: a shape for each room, larger toward the prize, and one of the fights that can be this far in. */
-export function deepFrom(seed: number, grade: Grade, region: RegionId = 'crypt'): Area[] {
-  const s: Rng = { rng: seed ^ 0xdeeb }
+export function deepFrom(seed: number, grade: Grade, region: RegionId = 'crypt', floor = 0): Area[] {
+  const s: Rng = { rng: seedOn(seed, floor) ^ 0xdeeb }
   const rooms = fightsIn(region, grade)
   const used: string[] = []
-  return dungeon(grade, `${NAMES[region]}-${grade}`, rooms.map((fights, i) => {
+  return dungeon(grade, `${nameOf(region, floor)}-${grade}`, rooms.map((fights, i) => {
     const drawing = drawRoom(s, i === rooms.length - 1 ? ['large', 'hall'] : i > 1 ? ['large', 'medium'] : ['medium'], used)
     const waves = pick(s, fights)
     return { waves, room: draw('', '', drawing, { groups: { 1: { waves, room: drawing.match(/[^#\s]/g)!.length < 170 ? 5 : 7 } }, exits: { A: { to: null, sign: '' } } }) }
@@ -303,7 +319,7 @@ function latest(make: (of: Places) => readonly Area[], keyOf: (of: Places) => st
     const key = keyOf(of)
     const old = known.get(key)
     if (old) return old
-    if (known.size >= 4) known.delete(known.keys().next().value!)
+    if (known.size >= 8) known.delete(known.keys().next().value!)
     known.set(key, made)
     return made
   }
@@ -311,8 +327,8 @@ function latest(make: (of: Places) => readonly Area[], keyOf: (of: Places) => st
   return { learn, look, ask: (of: Places) => look(of) ?? learn(of, make(of)) }
 }
 const SEEDED = {
-  above: latest(({ seed, region }) => [zoneFrom(seed, region).zone], ({ seed, region }) => `${region} ${seed}`),
-  deep: latest(({ seed, grade, region }) => deepFrom(seed, grade, region), ({ seed, grade, region }) => `${region} ${seed} ${grade}`),
+  above: latest(({ seed, region, floor }) => [zoneFrom(seed, region, floor).zone], ({ seed, region, floor }) => `${region} ${seed} ${floor}`),
+  deep: latest(({ seed, grade, region, floor }) => deepFrom(seed, grade, region, floor), ({ seed, grade, region, floor }) => `${region} ${seed} ${floor} ${grade}`),
 }
 
 /** The ways to dive: a zone and a dungeon from the seed, or either of the two drawn by hand, which have the hand-drawn dungeons under them. */
@@ -320,7 +336,15 @@ export const DIVES = ['delve', 'zone', 'rooms'] as const
 export type DiveId = (typeof DIVES)[number]
 
 /** What says which areas a dive goes through. Those drawn by hand are the same in every region. */
-export type Places = { id: DiveId; seed: number; grade: Grade; region: RegionId }
+export type Places = { id: DiveId; seed: number; grade: Grade; region: RegionId; /** Which floor of its region, from 0. Those drawn by hand have only one. */ floor: number }
+/** The floor a dive is on, as its region's table has it. Those drawn by hand are like the first. */
+export const floorOf = ({ region, floor }: Pick<Places, 'region' | 'floor'>) => REGIONS[region].floors[floor]
+/** One floor of a dive. The only place that says which dungeon is on it: `asked` counts only where the region does not say. */
+export const wayTo = (id: DiveId, seed: number, region: RegionId, floor = 0, asked: Grade = 'low'): Places => ({ id, seed, region, floor, grade: (id === 'delve' && REGIONS[region].floors[floor].grade) || asked })
+/** Whether this floor has the boss and the end of the region. */
+export const isLast = ({ id, region, floor }: Pick<Places, 'id' | 'region' | 'floor'>) => id !== 'delve' || isLastFloor(region, floor)
+/** The floor under this one. */
+export const under = ({ id, seed, region, floor }: Places) => wayTo(id, seed, region, floor + 1)
 /** A dive has two levels: the way down, and the dungeon on it. */
 export const LEVELS = ['above', 'deep'] as const
 export type Level = (typeof LEVELS)[number]

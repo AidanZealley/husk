@@ -263,3 +263,9 @@ test('hearts become six core fragments each, and one that was found can not be f
   assert.equal(eight({ hearts: 0 })!.cores, 5)
   assert.equal(eight({ hearts: undefined }), null, 'and one without a count of them is not from that version')
 })
+
+test('a dive from before there were floors goes on where its place is still there', () => {
+  const { floor: _, ...at } = begin('rooms', 7, defaultTune())
+  const old = { ...newProfile(), now: { kind: 'dive', at, found: [] } }
+  assert.equal(diveOf(open(shelf(JSON.stringify({ version: 10, profile: old }))).profile)?.at.floor, 0)
+})

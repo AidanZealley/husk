@@ -243,6 +243,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
         },
         follow(run, focus, dt, height, tell) {
           fog.follow(run.heroes, dt)
+          camp.heroes = run.heroes
           fill(focus, height)
           const way = run.area.pit
           pit.draw(run, !!way && fog.shows(way))
@@ -272,7 +273,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
             shafts.instanceMatrix.needsUpdate = shafts.instanceColor!.needsUpdate = true
           }
         },
-        shows: fog.shows,
+        fog,
       },
     }
   },

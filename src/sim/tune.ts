@@ -49,7 +49,7 @@ export const TUNING = {
     startingWave: [1, 1, 25],
     enemySpeed: [1, 0.4, 2],
     warning: [0.9, 0.5, 2],
-    enemyDamage: [1.5, 0, 4],
+    enemyDamage: [2, 0, 4],
     crowd: [1.4, 0.4, 3],
     /** How many may attack one hero at once. */
     attackers: [5, 1, 8],
@@ -58,7 +58,7 @@ export const TUNING = {
     /** The chance that an ordinary enemy leaves health behind. Brutes and elites always do. */
     healthDrops: [0.02, 0, 0.2],
     /** These multiply the health of whoever appears from then on: everyone who is not an elite or a boss, and elites and bosses. */
-    enemyHealth: [1, 0.3, 4],
+    enemyHealth: [1.25, 0.3, 4],
     eliteHealth: [1, 0.5, 4],
   },
   'Ground': {

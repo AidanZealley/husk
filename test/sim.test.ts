@@ -344,7 +344,7 @@ test('every enemy knows the health it came with, and two pistol shots or one pie
   const run = newRun(arena, 1, tune)
   for (let i = 0; i < 900; i++) step(run, [idle()], tune)
   assert.ok(run.foes.length > 3)
-  for (const f of run.foes) assert.equal(f.full, specOf(f).hp)
+  for (const f of run.foes) assert.equal(f.full, specOf(f).hp * tune.enemyHealth)
   assert.ok(GUNS.pistol.damage * 2 >= FOES.husk.hp && GUNS.piercer.damage >= FOES.husk.hp)
 })
 

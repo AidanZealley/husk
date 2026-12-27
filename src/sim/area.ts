@@ -85,7 +85,7 @@ export const CELL = 1.5
 /** The groups a place ends with, in order: whoever waits for others to fall behind the crowd they wait for, or where there is no boss, whoever keeps the way home shut. The last is the end of it. */
 export const lastOf = ({ groups, exits }: Area) => {
   const waits = groups.flatMap((g, i) => (g.after === undefined ? [] : [g.after, i]))
-  return waits.length ? waits : exits.flatMap((e) => (!e.to && e.needs.length < groups.length ? e.needs : []))
+  return waits.length ? waits : exits.find((e) => !e.to && e.needs.length < groups.length)?.needs ?? []
 }
 
 /** Who lives in an endless place, and the first wave each appears in. */
@@ -108,6 +108,8 @@ export type Exit = {
   at: Vec
   /** The area behind it, or null for the way home. */
   to: string | null
+  /** Whether it leads down to the next floor of the delve, which is a place of its own. */
+  deeper?: true
   /** The region behind it, for a gate of the camp. */
   region?: RegionId
   /** What a door says about what is behind it. */

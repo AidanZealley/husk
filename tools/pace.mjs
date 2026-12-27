@@ -412,7 +412,7 @@ function fought({ seed, bot: who, shift }) {
   const strength = strengthOf(GEAR)
   const dealt = deal((all) => all[(seed + shift) % all.length], REGION)
   const of = { id: 'delve', region: REGION, seed, grade: 'low' }
-  learnAreas('above', of, [zoneFrom(seed, REGION, dealt).zone])
+  learnAreas('above', of, [zoneFrom(seed, REGION, 0, dealt).zone])
   const dive = begin(of.id, seed, tune, of.grade, REGION)
   const run = enter(dive, tune)
   const bot = makeBot(seed, BOTS[who])

@@ -10,7 +10,8 @@ import { specOf } from '../src/sim/foes.ts'
 import { type Level } from '../src/render/gear/look.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
-const tune = defaultTune()
+/** The blows below are counted at this. */
+const tune = { ...defaultTune(), enemyDamage: 1.25 }
 const carrying = (p: Profile, ...things: [Item, Level][]) => things.reduce((q, [kind, temper]) => given(q, kind, temper), p)
 const texts = (a: Profile, b: Profile) => changes(a, b, tune).map(({ text, way }) => `${way === 'better' ? '+' : way === 'worse' ? '-' : ' '} ${text}`)
 const wearing = (levels: Level[]) => piecesOf('leather').reduce((p, kind, i) => trying(p, { kind, temper: levels[i] }), newProfile())

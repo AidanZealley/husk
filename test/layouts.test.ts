@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { Area, Plan, Wave } from '../src/sim/area.ts'
 import { specOf } from '../src/sim/foes.ts'
 import { coverOf, deal, KEEPER, linesOf, PARTS } from '../src/sim/lineups.ts'
-import { REGION_IDS } from '../src/sim/regions.ts'
+import { REGION_IDS, REGIONS } from '../src/sim/regions.ts'
 import type { FoeKind } from '../src/sim/run.ts'
 import { LANDS, narrow } from '../src/sim/layout.ts'
 import { areasOf, dealOf, DEEP, deepFrom, knownOf, learnAreas, LEVELS, type Places, ROOMS, ZONE, zoneFrom } from '../src/sim/places.ts'
@@ -16,7 +16,7 @@ const each = (n: number, check: (seed: number) => unknown) => () => { for (const
 
 // `pnpm layouts` asks the same of thousands.
 for (const [region, many] of [['crypt', 200], ['works', 60]] as const) {
-  test(`every zone from a seed keeps the rules: ${region}`, each(many, (seed) => checkZone(seed, region)))
+  for (const [floor] of REGIONS[region].floors.entries()) test(`every zone from a seed keeps the rules: ${region}, floor ${floor + 1}`, each(many, (seed) => checkZone(seed, region, floor)))
   test(`every dungeon from a seed keeps the rules: ${region}`, each(many, (seed) => checkDungeon(seed, region)))
 }
 
@@ -35,7 +35,7 @@ test('the same seed always gives the same zone, and others differ', () => {
 })
 
 test('what a worker drew is what the page would have, and never takes the place of an area in use', () => {
-  const of: Places = { id: 'delve', seed: 777, grade: 'middle', region: 'crypt' }
+  const of: Places = { id: 'delve', seed: 777, grade: 'middle', region: 'crypt', floor: 0 }
   for (const level of LEVELS) {
     assert.equal(knownOf(level, of), undefined)
     const own = level === 'above' ? [zoneFrom(of.seed).zone] : deepFrom(of.seed, of.grade)
@@ -91,7 +91,7 @@ test('seeds deal every line-up, and the easiest camp is always the first', () =>
 test('camps that charge stand where there is most to run into', () => {
   const charge = deal((all) => all.find((l) => l.name === 'the stampede') ?? all[0])
   for (const seed of seeds(10)) {
-    const { zone } = zoneFrom(seed, 'crypt', charge)
+    const { zone } = zoneFrom(seed, 'crypt', 0, charge)
     const cover = coverOf(zone)
     const own = zone.groups.flatMap((g, i) => (g.part === 'two ways' ? [{ stone: cover[i], among: !!charge['two ways'].camps.find((c) => c.waves === g.waves)!.among }] : [])).slice(0, -1)
     assert.deepEqual(own.map((c) => c.among).sort(), [false, true, true])
@@ -100,12 +100,12 @@ test('camps that charge stand where there is most to run into', () => {
 })
 
 /** What the seeds gave when `EDITION` in `places.ts` was last raised. */
-const LAST = { edition: 8, sums: { crypt: '7c0b3ab6bf71', works: '36e7e022c3e0' } }
+const LAST = { edition: 9, sums: { crypt: 'ed4ed4e6846e', works: '36e7e022c3e0' } }
 test('a change to what seeds give raises the edition, so that nobody carries on in a place that has changed', () => {
   for (const region of REGION_IDS) {
-    const all: Area[] = seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [zoneFrom(seed, region).zone, ...deepFrom(seed, 'high', region)])
+    const all: Area[] = seeds(region === 'crypt' ? 12 : 6).flatMap((seed) => [...REGIONS[region].floors.map((_, floor) => zoneFrom(seed, region, floor).zone), ...deepFrom(seed, 'high', region)])
     const sum = createHash('sha256').update(JSON.stringify(all.map(({ shape, start, groups, exits, finds, orbs, pit }) => [shape, start, groups.map((g) => g.waves), [...groups, ...exits, ...finds].map((g) => g.at), orbs, pit]))).digest('hex').slice(0, 12)
-    assert.ok(all[0].id.endsWith(`-${LAST.edition}`), 'write the new edition and sum here')
+    assert.ok(all[0].id.endsWith(`-${LAST.edition}-1`), 'write the new edition and sum here')
     assert.equal(sum, LAST.sums[region], `${region}: seeds give something else than before: raise EDITION in places.ts, and write it and the new sum here`)
   }
 })

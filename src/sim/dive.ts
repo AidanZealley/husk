@@ -3,7 +3,7 @@ import { DUNGEONS, type Grade, GRADES } from './dungeon.ts'
 import { asleep } from './horde.ts'
 import { PILE, TROVES } from './loot.ts'
 import { random, type Vec } from './math.ts'
-import { type DiveId, DIVES, placesOf } from './places.ts'
+import { type DiveId, DIVES, floorOf, isLast, placesOf, seedOn, under, wayTo } from './places.ts'
 import { FIRST_REGION, type RegionId, REGIONS } from './regions.ts'
 import { newRun, type Placed, type Run, stands } from './run.ts'
 import { spoilsOf, spoilsOn } from './spoils.ts'
@@ -15,7 +15,9 @@ export type Dive = {
   id: DiveId
   region: RegionId
   seed: number
-  /** Of the dungeon there is on the way. */
+  /** Which floor of its region they are on, from 0. Each is a zone of its own, and nothing leads back up. */
+  floor: number
+  /** Of the dungeon there is on this floor. */
   grade: Grade
   where: Where
   hp: number
@@ -38,6 +40,8 @@ export type Spot = {
 
 /** All that is needed to make an area again as it was. The seed gives the rest, and what was taken is known from the finds themselves. */
 export type Kept = {
+  /** What the page has shown of this place. Older saves have none. */
+  explored?: string
   at: Vec
   /** The groups that are beaten, by their place in the area's list. Any other starts afresh. */
   clear: number[]
@@ -47,10 +51,11 @@ export type Kept = {
 }
 
 /** What says which way a dive goes, before it has begun. */
-export type Way = Pick<Dive, 'id' | 'region' | 'seed' | 'grade'>
-export function begin(id: DiveId, seed: number, tune: Tune, grade: Grade = 'low', region: RegionId = FIRST_REGION): Dive {
-  const way: Way = { id, region, seed, grade }
-  return { ...way, where: { kind: 'delve', path: [placesOf(way).above[0].id], kept: null }, hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 }
+export type Way = Pick<Dive, 'id' | 'region' | 'seed' | 'floor' | 'grade'>
+const startOf = (way: Way): Where => ({ kind: 'delve', path: [placesOf(way).above[0].id], kept: null })
+export function begin(id: DiveId, seed: number, tune: Tune, grade: Grade = 'low', region: RegionId = FIRST_REGION, floor = 0): Dive {
+  const way: Way = wayTo(id, seed, region, floor, grade)
+  return { ...way, where: startOf(way), hp: tune.health, ammo: tune.ammo, time: 0, kills: 0 }
 }
 
 export const placeOf = (dive: Dive): Area => {
@@ -60,7 +65,7 @@ export const placeOf = (dive: Dive): Area => {
 
 /** A dive that has come as far as its last fight, with everyone else beaten, for trying that one by itself. */
 export function atBoss(id: DiveId, seed: number, tune: Tune, region?: RegionId): Dive {
-  const dive = begin(id, seed, tune, 'low', region)
+  const dive = begin(id, seed, tune, 'low', region, id === 'delve' ? REGIONS[region ?? FIRST_REGION].floors.length - 1 : 0)
   const area = placesOf(dive).above.find((a) => a.exits.some((e) => !e.to))!
   const boss = lastOf(area).at(-1)!
   // From the door in a room. In a zone, where the start is minutes away, from the middle of its hall, where its crowd was if it had one.
@@ -81,13 +86,14 @@ export const beforeBoss = (dive: Dive) => {
 }
 
 /**
- * Everything a dive has to find, by area. It depends on the seed and the grade alone, so loading a dive again gives the same. Each
+ * Everything one floor of a dive has to find, by area. It depends on the seed, the floor and the grade alone, so loading a dive again gives the same. Each
  * trove of the region is shuffled once and dealt out over the whole dive, so no two finds are the same thing until the trove runs out. The dungeon is dealt
  * last, so its grade never changes what lies above. Materials come after an area's own finds, so those keep their places in the list.
  */
 export function findsOf(way: Way): Record<string, Placed[]> {
-  const { region, seed, grade } = way
-  const s = { rng: seed ^ 0x5eed }
+  const { region, seed, floor, grade } = way
+  const own = seedOn(seed, floor)
+  const s = { rng: own ^ 0x5eed }
   const { above, deep } = placesOf(way)
   const decks = Object.fromEntries(Object.entries(REGIONS[region].troves).map(([hoard, trove]) => {
     const deck: string[] = [...TROVES[trove]]
@@ -103,17 +109,18 @@ export function findsOf(way: Way): Record<string, Placed[]> {
     const item = deal(hoard)
     const t = temper ? temper[0] + Math.floor(random(s) * (temper[1] - temper[0] + 1)) : 1
     return t > 1 ? { ...find, item, temper: t } : { ...find, item }
-  }), ...spoilsOn(area, seed).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.prize ? 'prize' : f.item}-${f.after}` }))]]))
+  }), ...spoilsOn(area, own).map((f) => ({ ...f, id: `${seed}:${area.id}:${f.prize ? 'prize' : f.item}-${f.after}` }))]]))
 }
 
 /** The run for the area a dive has reached, as it was left, without the finds already `taken`. The same dive always gives the same run. */
 export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly { id: string }[] = []): Run {
-  const { region, seed, grade, where: { kind, path, kept }, hp, ammo, dust } = dive
+  const { region, seed, floor, grade, where: { kind, path, kept }, hp, ammo, dust } = dive
   const area = placeOf(dive)
   const finds = findsOf(dive)
   const has = (f: Placed) => taken.some(({ id }) => id === f.id)
-  const run = newRun(area, (seed + (path.length + (kind === 'dungeon' ? 50 : 0)) * 7919) | 0, tune, loadout, finds[area.id])
-  run.harder = REGIONS[region].foes
+  const run = newRun(area, (seedOn(seed, floor) + (path.length + (kind === 'dungeon' ? 50 : 0)) * 7919) | 0, tune, loadout, finds[area.id])
+  const [all, here] = [REGIONS[region].foes, floorOf(dive)]
+  run.harder = { damage: all.damage * here.damage, health: all.health * here.health }
   const [hero] = run.heroes
   // One that says nothing of it has only just begun, or was kept before dust was.
   Object.assign(hero, { hp, ammo, dust: dust ?? (kept ? 0 : hero.dust) })
@@ -135,10 +142,10 @@ export function enter(dive: Dive, tune: Tune, loadout?: Loadout, taken: readonly
 const totals = (dive: Dive, { heroes, time, kills }: Run, me: number) => ({ hp: heroes[me].hp, ammo: heroes[me].ammo, dust: heroes[me].dust, time: dive.time + time, kills: dive.kills + kills })
 
 /** How an area stands. A fight that is not over counts as not begun, apart from what is dead, eaten or lost for good. */
-function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
+function keep({ heroes, fight, groups, orbs, finds }: Run, me: number, explored?: string): Kept {
   const { x, z } = (fight?.heroes ?? heroes)[me]
   return {
-    at: { x, z },
+    at: { x, z }, ...(explored && { explored }),
     clear: groups.flatMap(({ kind }, i) => (kind === 'clear' ? [i] : [])),
     orbs: orbs.filter((o) => !fight || o.id < fight.from).map(({ x, z, rests }) => ({ x, z, ...(rests && { rests }) })),
     lying: finds.flatMap(({ now }, n) => (now.kind === 'lying' ? [{ n, x: now.x, z: now.z }] : [])),
@@ -149,27 +156,28 @@ function keep({ heroes, fight, groups, orbs, finds }: Run, me: number): Kept {
  * The dive as it stands in the middle of a run, for when the page is closed. A fight that is not over starts again, where it began, with
  * the least health, ammo and dust the hero has had in it. A dive is one player's, so whoever keeps it says which hero is theirs with `me`. So closing the page never gives anything that playing on would not.
  */
-export function mark(dive: Dive, run: Run, tune: Tune, me = 0): Dive {
-  const now = { ...dive, ...totals(dive, run, me), ...(run.fight && { dust: run.fight.heroes[me].dust }), where: { ...dive.where, kept: keep(run, me) } }
+export function mark(dive: Dive, run: Run, tune: Tune, me = 0, explored?: string): Dive {
+  const now = { ...dive, ...totals(dive, run, me), ...(run.fight && { dust: run.fight.heroes[me].dust }), where: { ...dive.where, kept: keep(run, me, explored) } }
   // Loading does for the fallen what standing up does.
   if (!stands(run.heroes[me])) return { ...now, hp: tune.health, where: { ...now.where, kept: { ...now.where.kept, at: run.area.start } } }
   const had = run.fight?.heroes[me]
   return had ? { ...now, hp: had.hp, ammo: had.ammo } : now
 }
 
-/** Whether the region is beaten: nobody is left who keeps its way home shut. A dungeon only leads back up. */
-export const isBeaten = (dive: Dive, run: Run) => dive.where.kind === 'delve' && run.area.exits.some((e) => !e.to && isOpen(run, e))
+/** Whether the region is beaten: nobody is left who keeps the way home from its last floor shut. A dungeon only leads back up. */
+export const isBeaten = (dive: Dive, run: Run) => dive.where.kind === 'delve' && isLast(dive) && run.area.exits.some((e) => !e.to && isOpen(run, e))
 
 /** Whether falling now is the end of the whole dive. */
 export const isMortal = (dive: Dive) => dive.where.kind === 'dungeon'
 
-/** On from a run that was left: to the next area, down into the dungeon or back up out of it. Null once that leads home. */
-export function onward(dive: Dive, run: Run, me = 0): Dive | null {
+/** On from a run that was left: to the next area or floor, down into the dungeon or back up out of it. Null once that leads home. */
+export function onward(dive: Dive, run: Run, me = 0, explored?: string): Dive | null {
   const { left } = run
   if (!left) return null
   const { where } = dive
   const gone = { ...dive, ...totals(dive, run, me) }
-  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me) } } }
+  if (left === 'down') return { ...gone, where: { kind: 'dungeon', path: [placesOf(dive).deep[0].id], kept: null, above: { path: where.path, kept: keep(run, me, explored) } } }
+  if (left.deeper) { const way = under(dive); return { ...gone, ...way, where: startOf(way) } }
   if (left.to) return { ...gone, where: { ...where, path: [...where.path, left.to], kept: null } }
   return where.kind === 'dungeon' ? { ...gone, where: { kind: 'delve', ...where.above } } : null
 }
@@ -184,10 +192,11 @@ function isSpot({ path, kept }: Spot, places: readonly Area[]) {
 }
 
 /** Whether something out of a save says which places a dive goes through. */
-export const isNamed = ({ id, region, grade, seed }: Way) => DIVES.includes(id) && Object.hasOwn(REGIONS, region) && GRADES.includes(grade) && Number.isFinite(seed)
+export const isNamed = ({ id, region, floor, grade, seed }: Way) => DIVES.includes(id) && Object.hasOwn(REGIONS, region) && (id === 'delve' ? floor in REGIONS[region].floors : floor === 0) && GRADES.includes(grade) && Number.isFinite(seed)
 /** Whether something out of a save is a dive this build can carry on with. */
 export function isDive({ where, hp, ammo, dust = 0, time, kills, ...way }: Dive) {
-  if (!isNamed(way) || ![hp, ammo, dust, time, kills].every(Number.isFinite)) return false
+  // A floor has one dungeon, whatever a save says.
+  if (!isNamed(way) || wayTo(way.id, way.seed, way.region, way.floor, way.grade).grade !== way.grade || ![hp, ammo, dust, time, kills].every(Number.isFinite)) return false
   const { above, deep } = placesOf(way)
   return where.kind === 'dungeon' ? isSpot(where, deep) && isSpot(where.above, above) : where.kind === 'delve' && isSpot(where, above)
 }

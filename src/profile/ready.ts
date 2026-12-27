@@ -29,7 +29,7 @@ export const madeFor = (region: RegionId, level = (REGIONS[region].boss?.temper 
 const blowOf = (boss: BossKind) => { const all = ATTACKS_OF[boss].map((id) => ATTACKS[id]).filter((a) => a.reach).map((a) => a.damage).sort((a, b) => a - b); return all[all.length >> 1] }
 
 export function readyFor(p: Profile, region: RegionId, tune: Pick<Tune, 'health' | 'enemyDamage'>): Ready | null {
-  const { boss, foes, troves } = REGIONS[region]
+  const { boss, foes, troves, floors } = REGIONS[region]
   if (!boss) return null
   const asks = madeFor(region)
   const set = TROVES[troves.set] as readonly string[] as readonly Item[]
@@ -41,7 +41,7 @@ export function readyFor(p: Profile, region: RegionId, tune: Pick<Tune, 'health'
   const sword = Math.min(1, inHand(p) / inHand(asks))
   const next = share < 1 ? (owned < set.length ? `Find all of ${name} first. You have ${owned} of ${set.length}` : !worn ? `Wear all of your ${name} first` : `Temper your ${name} to ${boss.temper} first`)
     : sword < 1 ? `Temper your sword to ${boss.temper} first` : null
-  return { boss: boss.name, armour: share, sword, blows: Math.ceil(tune.health / (blowOf(boss.kind) * foes.damage * tune.enemyDamage * takenWith(armour(p))) - 1e-9), next }
+  return { boss: boss.name, armour: share, sword, blows: Math.ceil(tune.health / (blowOf(boss.kind) * foes.damage * floors.at(-1)!.damage * tune.enemyDamage * takenWith(armour(p))) - 1e-9), next }
 }
 /** As in "The Doorkeeper fells you in 2 blows." */
 export const warningOf = ({ boss, blows }: Ready) => `${boss[0].toUpperCase()}${boss.slice(1)} fells you in ${blows === 1 ? 'one blow' : `${blows} blows`}.`

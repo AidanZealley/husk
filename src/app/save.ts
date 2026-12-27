@@ -114,9 +114,9 @@ function storage() {
 /** Where the dive in a save was left, as far as that can be told without reading all of it. */
 function leftIn(store: Storage): Way | null {
   try {
-    // One from before there were regions was in the first.
+    // One from before there were regions was in the first, and one from before there were floors on the first.
     const { now, dive = now } = JSON.parse(store.getItem(KEY)!).profile
-    const at = { region: FIRST_REGION, ...dive.at }
+    const at = { region: FIRST_REGION, floor: 0, ...dive.at }
     return isNamed(at) ? at : null
   } catch {
     return null
@@ -180,6 +180,8 @@ const SINCE = [
   fromBag,
   fromHearts,
   fromUntaught,
+  // A delve had one floor. There was no map either, and a missing one means no ground remembered.
+  (p: Profile): Profile => (p.now.kind === 'dive' ? { ...p, now: { ...p.now, at: { ...p.now.at, floor: 0 } } } : p),
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })

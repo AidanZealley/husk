@@ -60,7 +60,7 @@ test('the same seed always gives the same prize, of the class its entrance shows
     const seen = new Set<string>()
     let paid = 0
     for (let seed = 1; seed < 60; seed++) {
-      const of = (g = grade) => findsOf({ id: 'zone', region: 'crypt', seed, grade: g })
+      const of = (g = grade) => findsOf({ id: 'zone', region: 'crypt', seed, grade: g, floor: 0 })
       const last = DEEP[grade].at(-1)!.id
       const [prize, ...more] = of()[last]
       assert.deepEqual(of(), of())
@@ -222,7 +222,7 @@ test('a dive out of a save has to fit the places there are', () => {
   for (const where of [{ ...zone, kind: 'dungeon', above: zone }, { ...zone, kind: 'delve', path: ['middle-1'] }, { ...down.where, path: ['low-1'] }, { ...zone, kind: 'nowhere' }, { ...zone, kind: 'delve', kept: { at: { x: 0, z: 0 }, clear: [99], orbs: [], lying: [] } }])
     assert.ok(!isDive({ ...dive, where } as unknown as Dive), JSON.stringify(where))
   // Every area has a name of its own, and those from a seed say which way of drawing made them, so a dive kept from an older one ends.
-  const ids = [...DIVES].flatMap((id) => { const { above, deep } = placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }); return [...above, ...(id === 'rooms' ? [] : deep)] }).map((a) => a.id)
+  const ids = [...DIVES].flatMap((id) => { const { above, deep } = placesOf({ id, seed: 3, grade: 'low', region: 'crypt', floor: 0 }); return [...above, ...(id === 'rooms' ? [] : deep)] }).map((a) => a.id)
   assert.equal(new Set(ids).size, ids.length)
   const delve = begin('delve', 3, tune)
   assert.ok(isDive(delve))
@@ -256,7 +256,7 @@ function journey(seed: number, closing = Infinity, id: DiveId = 'zone') {
   assert.fail('the dive never ended')
 }
 test('a bot goes down, comes back up and brings everything home, however often the page is closed', () => {
-  const all = Object.values(findsOf({ id: 'zone', region: 'crypt', seed: 5, grade: 'low' })).flat().map((f) => f.id).sort()
+  const all = Object.values(findsOf({ id: 'zone', region: 'crypt', seed: 5, grade: 'low', floor: 0 })).flat().map((f) => f.id).sort()
   // Longer than the boss lasts, because a fight that is not over starts again.
   for (const { found, places, ore } of [journey(5), journey(5, 110)]) {
     assert.deepEqual(places, ['zone', 'low-1', 'low-2', 'low-3', 'zone'])

@@ -1,5 +1,5 @@
 import { forge } from './forge'
-import { type Joints, LIMBS, type Paint, SIDES } from './kit'
+import { type Joints, type BodyJoints, LIMBS, type Paint, SIDES } from './kit'
 
 /** Shared cuts, measured on the arming suit. Widths are horizontal radii in mm. */
 export function belt(j: Joints, leather: Paint['body'], buckle: Paint['body'], width = 184, height = 61) {
@@ -9,7 +9,7 @@ export function belt(j: Joints, leather: Paint['body'], buckle: Paint['body'], w
 }
 
 /** A shoe and its ankle. The greave above it is the set's own, and has to reach the knee. */
-export function boots(j: Joints, hide: Paint['body'], sole: Paint['body']) {
+export function boots(j: BodyJoints, hide: Paint['body'], sole: Paint['body']) {
   for (const [k] of LIMBS) {
     const { loft } = forge(j[`foot${k}`])
     loft(sole, [[0, 66, 163, 67], [27, 66, 163, 67], [36, 59, 144, 56]])
