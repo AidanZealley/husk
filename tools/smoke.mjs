@@ -191,6 +191,13 @@ try {
   const facing = await get(() => husk.run().heroes[0].facing)
   ok('the right stick aims and RT fires', (await get(() => husk.run().heroes[0].ammo)) < ammo && Math.abs(Math.sin(facing) + Math.SQRT1_2) < 0.3 && Math.cos(facing) < 0, facing.toFixed(2))
   await tilt(0, 0, 0, 0)
+  const large = () => get(() => document.querySelector('#minimap').getAttribute('aria-expanded'))
+  const before = await large()
+  await push(11)
+  const kept = (await large()) === before
+  await push(12)
+  ok('the top of the D-pad opens the map, and a click of the right stick does not', kept && (await large()) !== before)
+  await push(12)
   await page.waitForTimeout(400)
   await clear()
   const e = await hero()

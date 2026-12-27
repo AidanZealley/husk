@@ -588,7 +588,7 @@ function usePad(now: number) {
   const screen = worked()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
   else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
-  else if (mode === 'playing' && pressed.includes('r3')) minimap.toggle()
+  else if (mode === 'playing' && pressed.includes('up')) minimap.toggle()
   else if (pressed.includes('select')) toggleInventory()
   else if (screen) {
     if (way) screen.go(way)
