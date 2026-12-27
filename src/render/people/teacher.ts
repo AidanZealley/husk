@@ -43,7 +43,7 @@ function coat(j: BodyJoints) {
   hips.loft(iris, [[-862, 337, 288, 12], [-672, 319, 272, 12], [-405, 294, 254, 28], [-240, 259, 220, 19], [89, 196, 165]], cream, 16)
   // Travelling coat cut away in front to show the pleated robe.
   for (const s of SIDES) {
-    hips.scale(cream, [[s * 57, -837, 307, 51, 31], [s * 49, -418, 317, 46, 29], [s * 26, 49, 184, 31, 28]])
+    hips.scale(cream, [[s * 57, -837, 303, 51, 31], [s * 49, -418, 307, 46, 29], [s * 26, 49, 184, 31, 28]])
     const flap = shell(.235, .455, .853, s > 0 ? .35 : -Math.PI, s > 0 ? Math.PI : -.35, .032)
     const panel = part(j.hips, flap, violet, 0, -.363)
     shape(panel, false, (x, y, z) => [x, y + z * .34, z * .95 + 19])
@@ -51,20 +51,20 @@ function coat(j: BodyJoints) {
   }
   chest.loft(violet, [[-126, 207, 172], [41, 171, 147], [344, 246, 195], [447, 258, 169], [539, 202, 113], [583, 97, 86]])
   chest.scale(iris, [[-83, -69, 155, 49, 48], [-27, 149, 195, 61, 39], [59, 365, 208, 72, 62], [107, 502, 128, 63, 53]], gold)
-  chest.loft(cream, [[347, 378, 207, -13, 0, 64, 39], [434, 384, 197, -14], [510, 335, 163], [567, 228, 138], [614, 135, 121]], gold, 12)
+  chest.loft(cream, [[316, 408, 229, -13, 0, 64, 39], [426, 393, 215, -14], [510, 339, 169], [567, 228, 138], [614, 135, 121]], gold, 12)
   chest.loft(ink, [[505, 200, 153], [561, 182, 147], [598, 145, 129], [587, 66, 69]], iris)
   hips.loft(leather, [[0, 261, 227], [87, 241, 204]], gold)
   part(j.hips, gem(.072, 1, 1, .35), gold, 0, .052, .229)
   for (const [k] of LIMBS) {
     forge(j[`shin${k}`]).loft(leather, [[-359, 64, 81], [-156, 87, 96]])
-    forge(j[`upper${k}`]).loft(violet, [[-415, 86, 85], [-339, 115, 113], [-186, 97, 105], [-26, 109, 116], [102, 62, 69]])
+    forge(j[`upper${k}`]).loft(violet, [[-415, 86, 85], [-339, 115, 113], [-186, 97, 105], [-26, 98, 106], [80, 54, 60]])
     const fore = forge(j[`fore${k}`])
     fore.loft(ink, [[-312, 51, 54], [-187, 79, 88], [-31, 83, 93]])
     fore.loft(violet, [[-244, 115, 119], [-155, 106, 111], [-68, 91, 103], [48, 112, 114], [96, 52, 58]], gold)
     fore.loft(cream, [[-282, 88, 88], [-223, 103, 108]], iris)
   }
   // The book hangs spine out, on two loops through the belt.
-  for (const x of [-.268, -.142]) part(j.hips, box(.027, .19, .044), leather, x, -.013, .202)
+  for (const x of [-.268, -.142]) part(j.hips, box(.032, .217, .087), leather, x, -.013, .181)
   part(j.hips, box(.212, .272, .086), cream, -.21, -.205, .238)
   for (const z of [.182, .294]) part(j.hips, box(.239, .299, .028), leather, -.21, -.205, z)
   part(j.hips, box(.042, .302, .145), wood, -.319, -.205, .238)
@@ -99,7 +99,7 @@ export const teacher: Model = (j) => {
     reach(j.upperR, j.foreR, shoulder(j, size, -1), target.set(-.112, 1.05, -.232), size.upper, size.fore, pole.set(-.9, -.8, -.29))
     j.hand.position.copy(j.gun.position)
     j.hand.position.x += .026 * Math.cos(2 * t) - .022
-    j.hand.position.y = (2.127 + .038 * breath) * size.f.weapon
+    j.hand.position.y = (2.127 + .032 * breath) * size.f.weapon
     j.hand.rotation.z = .32 * Math.sin(t)
   }
 }
