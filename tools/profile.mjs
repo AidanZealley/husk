@@ -1,5 +1,5 @@
 // Finds what a frame costs. Builds its own readable copy, so results are never stale.
-// Usage: pnpm run profile [arena|rooms|delve|works|nexus|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre3] [partner] [boss] [below] [drops] [seed=123]
+// Usage: pnpm run profile [arena|terrace|rooms|delve|works|nexus|zone|all] [rows] [jitless] [empty] [top] [set=id] [spell=gyre3] [partner] [boss] [below] [drops] [seed=123]
 // `jitless` turns off the JavaScript optimiser, which matches Aidan's MacBook. `empty` leaves the enemies out.
 // `delve` is a zone from a seed, and `zone` the one drawn by hand. `works` is a zone of the second region. `partner` plays either or the rooms with a partner and double the monsters.
 // `boss` starts any of them in front of the Doorkeeper, and measures that fight.
@@ -26,7 +26,7 @@ const drops = words.includes('drops')
 const set = words.find((w) => w.startsWith('set='))?.slice(4)
 const rows = Number(words.find((w) => /^\d+$/.test(w)) ?? 360)
 const [, spell = 'none', level = 1] = words.find((w) => w.startsWith('spell='))?.match(/^spell=([a-z]+)(\d)$/) ?? []
-const pick = words.find((w) => [...ALL, 'nexus', 'all'].includes(w)) ?? 'crypt'
+const pick = words.find((w) => [...ALL, 'terrace', 'nexus', 'all'].includes(w)) ?? 'crypt'
 const cache = join(homedir(), '.cache/ms-playwright')
 const shell = (await readdir(cache)).filter((d) => d.startsWith('chromium_headless_shell')).sort().at(-1)
 const dir = join(cache, shell, 'chrome-headless-shell-linux64')
@@ -80,7 +80,22 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
         husk.advance(120 * 3) // past the lull and into the crowd
       }
       if (empty) { husk.run().foes = []; husk.run().groups = husk.run().groups.map(() => ({ kind: 'lull', wave: 1, t: 1e9 })) }
-      await c.play(20)
+      if (arena === 'terrace') {
+        // A charge through every run of masonry at once. Keep forty bodies in play through the fall.
+        const run = husk.run()
+        const charges = [[-2.25,-8.25,1,0],[-2.25,-5.25,1,0],[-9.75,-3.75,0,1],[-5.25,-3.75,0,1],[-2.25,-3.75,0,1],
+          [9.75,-12.75,-1,0],[9.75,-9.75,-1,0],[11.25,-9.75,0,1]]
+        run.groups = [{ kind: 'awake', wave: 10 }]
+        run.foes = Array.from({ length: 40 }, (_, i) => {
+          const [x, z, dx, dz] = charges[i] ?? [-12 + (i % 8) * 1.4, 2 + Math.floor(i / 8) * 1.4,0,0]
+          return { id: i + 1, group: 0, kind: charges[i] ? 'ram' : 'husk', x, z, vx: dx * 12.5, vz: dz * 12.5,
+            facing: Math.atan2(dx, dz), hp: 100, full: 100, flash: 0, held: 0, quarry: 0, wait: 0, phase: 0,
+            action: { kind: charges[i] ? 'strike' : 'move', t: 0 } }
+        })
+        run.nextId = 41
+        await c.play(2)
+        if (run.broken.length !== 18) throw new Error('Broken lengths: ' + run.broken)
+      } else await c.play(20)
     }
     let thrown = 0
     c.throw = () => {
@@ -117,7 +132,8 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
     husk.frames()
     bench.gaps = []
     let foes = 0
-    for (let i = 0; i < 8; i++) { if (i % 4 === 0) bench.throw(); await bench.play(25); foes += husk.run().foes.length / 8 }
+    const windowSize = husk.run().area.id === 'terrace' ? 5 : 25
+    for (let i = 0; i < 8; i++) { if (i % 4 === 0) bench.throw(); await bench.play(windowSize); foes += husk.run().foes.length / 8 }
     const g = bench.gaps.sort((a, b) => a - b)
     const at = (q) => g[Math.floor(g.length * q)].toFixed(1)
     return { ...husk.frames(), gap: at(0.5), gap95: at(0.95), foes: foes.toFixed(1), links: bench.links }
