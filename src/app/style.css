@@ -24,6 +24,10 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #title ul { max-height: 15vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
 
 #dead, #done { position: fixed; inset: 0; overflow-y: auto; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
+/* The world goes dark round whoever is being taken apart, and only then says what became of it. */
+[data-mode=dead].waking #dead { background: none; animation: dark 1.9s .5s ease-in both } @keyframes dark { from { background-color: #0b081400 } to { background-color: #0b0814f7 } }
+[data-mode=dead].waking :is(#hud, #dead .seed) { display: none }
+[data-mode=dead].waking #dead > * { animation: said .5s 1.2s ease-out both } @keyframes said { from { opacity: 0 } }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
@@ -73,7 +77,6 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #ahead[hidden], body:not([data-mode=playing]) #ahead { display: none }
 #ahead strong { font-weight: 400; font-size: 28px; color: var(--ink) }
 #ahead p { color: var(--dim) }
-#ahead button { min-height: 44px; margin-top: 4px; pointer-events: auto; touch-action: manipulation }
 #talk { position: fixed; left: 0; top: 0; min-height: 48px; width: max-content; padding: 6px 18px 8px; font-size: 28px; background: var(--ember); color: #1b0d08; touch-action: manipulation }
 #talk kbd { margin: 0 10px 0 0; color: inherit }
 /* Below the hero, because the names of places come above. */

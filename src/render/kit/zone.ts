@@ -213,7 +213,6 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
         enter(area) {
           if (area.shape.kind !== 'plan') throw new Error(`${area.id} has no plan`)
           const plan: Plan = area.shape
-          camp.enter(area)
           // Nobody hides behind a counter.
           fog.enter(plan, isCamp(area) ? plan.solid.map(() => false) : opaque(plan, heights(plan)))
           floor.matrix.makeScale(plan.cols * 1.5 + 60, 1, plan.rows * 1.5 + 60)
@@ -244,6 +243,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
         follow(run, focus, dt, height, tell) {
           fog.follow(run.heroes, dt)
           camp.heroes = run.heroes
+          camp.show(run)
           fill(focus, height)
           const way = run.area.pit
           pit.draw(run, !!way && fog.shows(way))

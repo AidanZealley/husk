@@ -917,6 +917,24 @@ export const RECIPES = {
     [fall('metal_falling_01'), { rate: 0.7, hp: 400, lp: 6000, len: 1, fade: 0.6, db: -8, ms: 250 }],
     [gear('chainmail2'), { rate: 0.7, hp: 300, lp: 6000, len: 0.8, fade: 0.4, db: -8, ms: 420 }],
   ]] },
+  // Being taken apart: the floor opens, everything the hero was runs upward, and the drone's own notes come down as it does. The last of it is only air.
+  unmade: { len: 2.7, drive: 1.1, takes: [[
+    ['tone', { hz: [82.4, 41.2], len: 2.2, wave: 'sine', db: -5 }],
+    [hit(14), { rate: 0.5, hp: 40, lp: 400, len: 0.7, fade: 0.55, db: -5, cut: NO_WOOD }],
+    [`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac`, { voice: true, rate: [0.55, 1.1], hp: 1600, lp: 11000, len: 0.9, grow: 0.3, fade: 0.5, db: -9, ms: 120 }],
+    [`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac`, { voice: true, rate: [0.7, 1.5], hp: 2200, lp: 12000, len: 0.7, grow: 0.3, fade: 0.4, db: -12, ms: 720 }],
+    [AIR, { voice: true, from: 0.4, rate: [0.4, 1.5], hp: 300, lp: 7000, len: 1.5, grow: 0.1, bend: 1.4, fade: 0.7, db: -6, ms: 200 }],
+    ...[[987.8, 150], [784, 520], [659.3, 900], [493.9, 1300]].map(([hz, ms]) => [GLASS, { voice: true, from: 3, rate: glass(hz), hp: 300, lp: 8000, len: 1.3, grow: 0.3, fade: 1.1, db: -10, ms }]),
+  ]] },
+  // The same backwards, in half the time: it falls together, lands as a body, and an open fifth stands up out of it. Then the hero does.
+  wakes: { len: 2.6, drive: 1.1, takes: [[
+    [`${MORE}/fantozzi/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac`, { voice: true, rate: [1.4, 0.6], hp: 1600, lp: 11000, len: 0.8, grow: 0.05, bend: 1.6, fade: 0.1, db: -8 }],
+    [AIR, { voice: true, from: 0.4, rate: [1.6, 0.5], hp: 250, lp: 6000, len: 0.85, grow: 0.05, bend: 1.8, fade: 0.08, db: -4 }],
+    [hit(14), { rate: 0.6, hp: 50, lp: 600, len: 0.45, fade: 0.35, db: -2, ms: 800, cut: NO_WOOD }],
+    ...[[164.8, 800], [246.9, 860], [329.6, 940], [493.9, 1040], [659.3, 1160]].map(([hz, ms], i) => ['tone', { hz, len: 1.7 - i * 0.12, db: -5 - i * 1.5, ms }]),
+    [GLASS, { voice: true, from: 2, rate: glass(493.9), hp: 300, lp: 7000, len: 1.6, grow: 0.2, fade: 1.2, db: -7, ms: 820 }],
+    [gear('chainmail2'), { rate: 0.85, hp: 500, lp: 7000, len: 0.6, fade: 0.35, db: -13, ms: 1350 }],
+  ]] },
   dash: { crest: 0.06, len: 0.26, drive: 1, takes: each([[1.2, 1.1], [1.25, 1], [1.3, 1.2]], ([from, rate]) => [
     [AIR, { soft: true, from, len: 0.26, rate, hp: 350, lp: 5000, fade: 0.16 }],
     [gear('cloth'), { soft: true, rate: 1.1 * rate, hp: 250, lp: 5000, len: 0.24, fade: 0.14, db: -4 }],

@@ -52,7 +52,10 @@ export function checkZone(seed: number, region: RegionId = 'crypt', floor = 0, d
   // The last fight is in the middle of the last hall, has room, and has to be won.
   const last = zone.groups.flatMap((g, i) => (g.part === 'doorkeeper' ? [i] : []))
   for (const e of zone.exits) assert.deepEqual([...e.needs].sort(), last)
-  assert.deepEqual(zone.exits.map((e) => !!e.deeper), isLastFloor(region, floor) ? [false] : [true, false])
+  assert.deepEqual(zone.exits.map((e) => !!e.deeper), [!isLastFloor(region, floor)])
+  // The teacher is by the way down, in sight of it, and in nobody's way.
+  assert.equal(!!zone.rest, !isLastFloor(region, floor))
+  if (zone.rest) assert.ok(dist(zone.rest, zone.exits[0].at) < 5.5 * CELL && dist(zone.rest, zone.exits[0].at) > 2.5 * CELL && been.has(cellAt(plan, zone.rest)), 'the teacher is out of reach')
   const crowd = zone.groups[last.find((i) => zone.groups[i].after === undefined)!]
   assert.ok(open(plan, crowd.at, 5), 'the last fight has 10 m of open floor')
   // That hall is the end, so the way to anywhere else never leads through it.

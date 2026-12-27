@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { F, R, U } from './view'
 import type { World } from './worlds'
 import { PUPPET_STATE, Puppets } from './puppets'
+import { MARK, tierOf, tiers } from './tiers'
 
 /** The most of each drawn at once, for each hero in the run, because more heroes bring more monsters. ROOM is for bodies of one kind, living and dead. */
 const ROOM = 72
@@ -35,7 +36,9 @@ export type Beating = { type: 'beat'; power: number; bare?: true; x: number; z: 
 /** A boss wakes. */
 export type Stirring = { type: 'stirs'; foe: BossKind; x: number; z: number }
 /** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, `smith` is the hammer on the anvil, a find `falls` to the floor and a prize is `raised` over whoever took it, and the heart under the Works `beat`s. */
-export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'smith'; x: number; z: number } | { type: 'falls'; item: string; x: number; z: number } | { type: 'raised'; hero: number; x: number; z: number }
+export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'smith'; x: number; z: number } | { type: 'falls'; item: string; x: number; z: number } | { type: 'raised'; hero: number; x: number; z: number } | Passage
+/** A hero who fell is taken apart, or wakes at home, or somebody comes to meet them. */
+export type Passage = { type: 'unmade' | 'wakes' | 'comes'; x: number; z: number }
 
 /** A piece of a killed enemy: several parts tumbling together until they hit the floor and come apart. */
 type Wreck = {
@@ -52,7 +55,7 @@ type Wreck = {
   heat: number
 }
 /** Everything left of one killed enemy. */
-type Corpse = { kind: BodyKind; wrecks: Wreck[]; held: number }
+type Corpse = { kind: BodyKind; tier: number; wrecks: Wreck[]; held: number }
 /** `held` is what is left of the hit pause it died in. */
 type Dying = { held: number; body: Body; blow: Blow; dx: number; dz: number; t: number }
 
@@ -95,12 +98,13 @@ export class Crowd {
     const shared = glsl(own.multiplyScalar(1 / (own.r * 0.3 + own.g * 0.6 + own.b * 0.1)))
     const ember = glsl(new THREE.Color(look.glow).multiplyScalar(2.6))
     const rim = glsl(new THREE.Color(look.glow).lerp(new THREE.Color('#ffffff'), 0.25).multiplyScalar(0.55))
-    // Each part carries flash (turns it white), heat (drives its lights) and burn (above zero once dead, and eats it away).
+    // Each part carries flash (turns it white), heat (drives its lights), burn (above zero once dead, and eats it away) and its tier.
     const skin = (hue: string) => toon({
       grime: 0.25,
-      vertexHead: 'varying vec3 vState;',
-      vertex: `vState = ${PUPPET_STATE};`,
-      fragmentHead: 'varying vec3 vState;',
+      outline: MARK,
+      vertexHead: 'varying vec4 vState; varying vec3 vObj;',
+      vertex: `vState = ${PUPPET_STATE}; vObj = position;`,
+      fragmentHead: 'varying vec4 vState; varying vec3 vObj;',
       // Lamps decide how bright an enemy is but only partly what colour, so it keeps its own hue on any floor.
       // Nor can they make it brighter than a lit floor, so a crowd standing in a bright pool stays dark against it.
       // A rim in the world's glow separates them from a floor lit by the same lamps.
@@ -109,6 +113,7 @@ export class Crowd {
         float lum=dot(o,vec3(.3,.6,.1)); o*=min(1.,mix(lum,.3,smoothstep(.2,.7,lum))/max(lum,.001));
         o=mix(o,${hue}*dot(o,vec3(.3,.6,.1)),.7);
         o+=${rim}*pow(1.-abs(normalize(vNormal).z),2.5)*(.35+.65*max(0.,normalize(vNormal).y+.3));
+        ${tiers(ember)}
         if(max(vColor.r,max(vColor.g,vColor.b))>1.) o=vColor.rgb*vState.y;
         if(vState.z>0.){ o*=.62; float n=vn(vW.xz*8.+vW.y*6.)-vState.z*1.25+.2; if(n<0.) discard; if(n<.16) o=${ember}; }
         // A struck enemy flares but keeps its shading. Solid white on a whole crowd would hide the hero.
@@ -269,7 +274,7 @@ export class Crowd {
       alive.add(f.id)
       let b = this.bodies.get(f.id)
       // Online, a guess of who comes next can turn out to be somebody else.
-      if (b?.kind !== kind) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length)))
+      if (b?.kind !== kind) this.bodies.set(f.id, (b = newBody(f, kind, this.models[kind].parts.length, tierOf(f, run.area))))
       const foot = pose(b, f, this.models[kind], time, f.held > 0 ? 0 : dt, warning)
       if (foot) this.tell({ type: 'step', x: f.x + foot.x, z: f.z + foot.z, dx: 0, dz: 0 })
       const white = f.flash > 0.03 || (isLit(f) && this.fuse(f.action.t / (specOf(f).windup * warning)))
@@ -310,13 +315,13 @@ export class Crowd {
     }
     this.corpses = this.corpses.filter((c) => c.wrecks.length)
     // The living are already in. If room runs out, the longest dead go first.
-    for (const { kind, wrecks } of this.corpses.toReversed()) {
+    for (const { kind, tier, wrecks } of this.corpses.toReversed()) {
       const body = this.puppets[kind].add()
       if (body < 0) continue
       for (const w of wrecks) {
         M.compose(w.pos, w.turn, ONE)
         const burn = w.parts.length > 1 ? 0 : Math.max(0, w.landed - 0.12) / 0.55
-        for (const p of w.parts) this.puppets[kind].set(body, p.part, N.multiplyMatrices(M, p.at), w.t === 0 ? 1 : 0, w.heat, burn + 0.001)
+        for (const p of w.parts) this.puppets[kind].set(body, p.part, N.multiplyMatrices(M, p.at), w.t === 0 ? 1 : 0, w.heat, burn + 0.001, tier)
       }
     }
     this.flush()
@@ -375,7 +380,7 @@ export class Crowd {
   /** `lit` dims its lights, which are out until it wakes. */
   private drawBody(b: Body, flash: number, lit = 1) {
     const body = this.puppets[b.kind].add()
-    if (body >= 0) for (let i = 0; i < b.shown.length; i++) this.puppets[b.kind].set(body, i, b.shown[i], flash, b.now.heat * lit, 0)
+    if (body >= 0) for (let i = 0; i < b.shown.length; i++) this.puppets[b.kind].set(body, i, b.shown[i], flash, b.now.heat * lit, 0, b.tier)
   }
 
   // ---------------------------------------------------------------- the dead
@@ -408,7 +413,7 @@ export class Crowd {
         one(all.filter((i) => !parts[i].upper), dx * 2.4, 1.2, dz * 2.4, V.set(dz, 0, -dx), 3.6),
       ]
     }
-    this.corpses.push({ kind: b.kind, wrecks, held })
+    this.corpses.push({ kind: b.kind, tier: b.tier, wrecks, held })
   }
 
   private launch(b: Body, which: number[], vx: number, vy: number, vz: number, axis: THREE.Vector3, spin: number): Wreck {

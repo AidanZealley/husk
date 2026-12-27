@@ -594,10 +594,10 @@ export function drawZone(s: Rng, chart: Chart, last = true): { name: string; dra
     if (!roomy(keeper, 1)) return null
     marks.set(keeper, 'J')
   } else {
-    // Far enough that nobody takes one for the other, and near enough that both are on the screen.
-    const other = gates(cells('K'), W, wall, 2).filter(({ at }) => { const d = far(at, gate.at); return d >= 5 && d <= 11 }).sort((a, b) => far(a.at, gate.at) - far(b.at, gate.at))[0]
-    if (!other) return null
-    marks.set(other.at, 'Y')
+    // The teacher is beside the way down, where nobody can miss them, and out of the way of whoever goes straight on.
+    const aside = cells('K').filter((c) => { const d = far(c, gate.at); return d >= 3 && d <= 5 && far(c, keeper) >= 2 && far(c, heart) >= 2 && roomy(c, 1) }).sort((a, b) => far(a, gate.at) - far(b, gate.at) || a - b)[0]
+    if (aside === undefined) return null
+    marks.set(aside, 'Y')
   }
   const mire = chart.open ? g.flood(s, camps.slice(1), [start, pit, gate.at, keeper, heart, ...camps]) : new Set<number>()
 

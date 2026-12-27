@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { makeBot, makeDodge, makeLastOut, still } from '../src/sim/bot.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
-import { atBoss, beforeBoss, begin, enter, isBeaten, isMortal, onward } from '../src/sim/dive.ts'
+import { atBoss, beforeBoss, begin, enter, isBeaten, inDungeon, onward } from '../src/sim/dive.ts'
 import { asleep } from '../src/sim/horde.ts'
 import { equipped, newProfile } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
@@ -153,7 +153,7 @@ function dare(seed) {
     const run = enter(dive, tune)
     while (!run.left && run.time < LIMIT / 3) {
       const { action } = run.heroes[0]
-      if (action.kind === 'dead' && isMortal(dive)) break
+      if (action.kind === 'dead' && inDungeon(dive)) break
       step(run, [{ ...bot(run), strength, rise: action.kind === 'dead' && action.t > 1 }], tune)
     }
     return run
@@ -165,7 +165,7 @@ function dare(seed) {
     const bot = makeBot(seed, skill)
     let dive = onward({ ...top, grade }, above)
     const r = { at: dive.time, hp: [dive.hp], time: 0, fell: 0, won: false }
-    while (isMortal(dive)) {
+    while (inDungeon(dive)) {
       const run = play(dive, bot)
       r.time += run.time
       if (!run.left) return [grade, { ...r, fell: dive.where.path.length }]

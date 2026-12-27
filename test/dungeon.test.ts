@@ -4,7 +4,7 @@ import { read } from '../src/app/save.ts'
 import { equipped, apply, diveOf, newProfile, type Profile, type ProfileEvent } from '../src/profile/profile.ts'
 import { madeFor } from '../src/profile/ready.ts'
 import { makeBot } from '../src/sim/bot.ts'
-import { begin, type Dive, enter, findsOf, isDive, isMortal, mark, onward } from '../src/sim/dive.ts'
+import { begin, type Dive, enter, findsOf, isDive, inDungeon, mark, onward } from '../src/sim/dive.ts'
 import { DUNGEONS, GRADES } from '../src/sim/dungeon.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { DEEP, type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
@@ -41,7 +41,7 @@ function partway(seed = 3) {
 /** Beats every room of a dungeon without a fight, and gives back what was found and the dive after it. */
 function conquer(dive: Dive) {
   const found: string[] = []
-  while (isMortal(dive)) {
+  while (inDungeon(dive)) {
     const run = enter(dive, tune)
     run.groups[0] = { kind: 'clear' }
     for (let i = 0; i < 20 / STEP && !run.left; i++) {
@@ -178,7 +178,7 @@ test('closing the page in a dungeon starts its room again, with the least health
   const again = enter(at, tune)
   assert.deepEqual([again.area.id, again.groups[0].kind, again.foes.length, again.heroes[0].hp], ['middle-1', 'waiting', 0, 5])
   assert.deepEqual(at.where.kind === 'dungeon' && at.where.above, down.where.kind === 'dungeon' && down.where.above, 'the zone waits unchanged')
-  assert.ok(isMortal(at))
+  assert.ok(inDungeon(at))
 })
 
 test('closing the page after a fall in the zone is the same as standing up', () => {

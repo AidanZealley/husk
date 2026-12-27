@@ -41,7 +41,7 @@ export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** What there is to say about a find besides its name. */
 const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
-type Hooks = { change(): void; inventory(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; stand(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; inventory(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
@@ -75,7 +75,7 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId, 'partner' in b.dataset)
     for (const b of document.querySelectorAll<HTMLButtonElement>('.again')) b.onclick = () => hooks.again()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.home')) b.onclick = () => hooks.title()
-    $('#stand').onclick = () => hooks.stand()
+    $('#wake').onclick = () => hooks.wake()
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
     $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); this.sliders(); hooks.change() }
@@ -155,20 +155,22 @@ export class UI {
       }))))
   }
 
-  /** `stands` is whether a hero who fell may get up again, and `beside` whether there is a partner. */
-  mode(mode: Mode, run: Run, canStand: boolean, beside: boolean) {
+  /** `wakes` is whether a hero who fell wakes at home, and `beside` whether there is a partner. */
+  mode(mode: Mode, run: Run, wakes: boolean, beside: boolean) {
     document.body.dataset.mode = mode
     const arena = isEndless(run.area)
     document.body.classList.toggle('diving', !arena)
     document.body.classList.toggle('camping', isCamp(run.area))
-    $('#stand').hidden = !canStand
-    $('#dead .to-camp').hidden = arena
-    $('#dead .over').hidden = arena || canStand
+    $('#wake').hidden = !wakes
+    // All that is left to do is to wake up.
+    for (const b of document.querySelectorAll<HTMLElement>('#dead .choice button:not(#wake)')) b.hidden = wakes || (arena && b.classList.contains('to-camp'))
+    $('#dead .over').hidden = arena || !beside
+    document.body.classList.toggle('waking', wakes)
     $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
-    $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : 'Nobody climbs back out of a dungeon. This dive is over.'
+    $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : ''
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .to-camp').focus()
-    if (mode === 'dead') $(canStand ? '#stand' : arena ? '#dead .again' : '#dead .to-camp').focus()
+    if (mode === 'dead') $(wakes ? '#wake' : arena ? '#dead .again' : '#dead .to-camp').focus()
     if (mode === 'paused') $('#resume').focus()
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
@@ -202,8 +204,8 @@ export class UI {
   offer(ready: boolean, carry: string | null, fresh: number, keeping: string, stuff: Node[], smith: Thing | undefined, teacher: SkillId | undefined) {
     $('#hud .purse').replaceChildren(...stuff)
     const can = [...(smith ? [`the smith can temper your ${plainly(smith.kind)}`] : []), ...(teacher ? [`the teacher can show you ${skillOf(teacher).name}`] : [])].join(' and ')
-    $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Go home'
-    $('#title .to-camp small').textContent = carry === null ? (`${can[0]?.toUpperCase() ?? ''}${can.slice(1)}` || 'The smith, the teacher, the trader and the gate') : 'That dive ends. What you found is yours'
+    $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Give up'
+    $('#title .to-camp small').textContent = carry === null ? (`${can[0]?.toUpperCase() ?? ''}${can.slice(1)}` || 'The smith, the teacher, the trader and the gate') : 'That dive ends and you wake at camp. What you found is yours'
     for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `At your camp ${can}.` }
     $('#title').classList.toggle('left', carry !== null)
     for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
@@ -321,8 +323,8 @@ export class UI {
     b.animate([{ opacity: 0, letterSpacing: '.5em' }, { opacity: 1, letterSpacing: '.12em', offset: 0.2 }, { opacity: 1, letterSpacing: '.1em', offset: 0.7 }, { opacity: 0, letterSpacing: '.08em' }], { duration: 1700, easing: 'ease-out' })
   }
   /** Covers the change from one room to the next. */
-  fade() {
-    $('#fade').animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' })
+  fade(seconds = 0.52) {
+    $('#fade').animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: seconds * 1000, easing: 'ease-out' })
   }
   busy(text: string) {
     $('#busy').textContent = text

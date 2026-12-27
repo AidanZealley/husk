@@ -21,7 +21,7 @@ const [NEAR, MOST] = [8, 3]
 /** How far from the crowd before a boss it is said how ready the hero is, while there is still time to turn round. */
 const AHEAD = 22
 
-const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' }, teacher: { name: 'The teacher', does: 'Learn or try a skill' } }
+const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' }, teacher: { name: 'The teacher', does: 'Learn or swap a skill' } }
 
 /** The words over doors and gear on the floor. Real text, because the picture's pixels are too coarse to read. */
 export class Signs {
@@ -37,7 +37,7 @@ export class Signs {
     const { exits } = run.area
     const all: { at: Vec; text: string; kind: string; top?: number }[] = !on ? [] : [
       ...exits.map((e) => ({ at: e.at, text: e.region ? this.gate(e.sign, e.region, dist(e.at, hero) < GATE) : e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
-      ...peopleIn(run.area).map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })),
+      ...peopleIn(run).map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })),
     ].filter((s) => stage.shows(s.at))
     // Gear says what it is until it is in the hero's hands, but never over a fight. What a material is can be seen.
     if (on && !run.fight) for (const { item, top, ...at } of stage.finds.gearNear(hero, NEAR).slice(0, MOST)) if (isItem(item)) all.push({ at, text: plainly(item), kind: 'find', top })
@@ -81,7 +81,7 @@ export class Signs {
     return `${name}\n${warningOf(ready)}\n${ready.next ? `${ready.next}.` : 'You are ready.'}`
   }
 
-  /** The same before a boss's hall, until whoever is met there first wakes: the crowd in front of it, or the boss. Beside it is the way home, so that turning back is as easy as going on. */
+  /** The same before a boss's hall, until whoever is met there first wakes: the crowd in front of it, or the boss. */
   private ahead(run: Run, hero: Hero, region?: RegionId) {
     const { groups } = run.area
     const [first] = lastOf(run.area)
@@ -95,13 +95,11 @@ export class Signs {
     sign.dataset.says = says
     sign.querySelector('strong')!.textContent = `${ready.boss[0].toUpperCase()}${ready.boss.slice(1)} is near`
     sign.querySelector('p')!.textContent = says
-    // Whoever is ready has no use for it, and it would only be in the way.
-    sign.querySelector('button')!.hidden = !ready.next
   }
 
   /** The button that deals with whoever the hero stands by, over their name. */
   private talk(run: Run, hero: Hero, stage: Stage, on: boolean) {
-    const who = on ? beside(run.area, hero) : undefined
+    const who = on ? beside(run, hero) : undefined
     const button = $('#talk')
     button.hidden = !who
     if (!who) return

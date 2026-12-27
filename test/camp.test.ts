@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isOpen, middle, type Plan } from '../src/sim/area.ts'
-import { beside, campWith, peopleIn } from '../src/sim/camp.ts'
+import { beside, campWith, livingIn } from '../src/sim/camp.ts'
 import { REGION_IDS } from '../src/sim/regions.ts'
 import { newRun, STEP } from '../src/sim/run.ts'
 import { stops } from '../src/sim/space.ts'
@@ -23,14 +23,14 @@ function walk(run: ReturnType<typeof newRun>, to: { x: number; z: number }, ther
 /** One for each number of regions that can be open. */
 REGION_IDS.forEach((_, n) => {
   const camp = campWith(REGION_IDS.slice(0, n + 1))
-  const people = peopleIn(camp)
+  const people = livingIn(camp)
   const name = `camp ${n + 1}`
 
   test(`${name}: from where the hero wakes, everyone and every gate are a few steps away`, () => {
     for (const { id, at } of people) {
       const run = newRun(camp, 1, tune)
-      assert.equal(beside(camp, run.heroes[0]), undefined, 'nobody speaks up before they are walked to')
-      const took = walk(run, { x: at.x, z: at.z + 3 }, () => beside(camp, run.heroes[0])?.id === id)
+      assert.equal(beside(run, run.heroes[0]), undefined, 'nobody speaks up before they are walked to')
+      const took = walk(run, { x: at.x, z: at.z + 3 }, () => beside(run, run.heroes[0])?.id === id)
       assert.ok(took !== null && took < 4, `${id} ${took}`)
       assert.equal(run.left, null)
     }
@@ -48,7 +48,7 @@ REGION_IDS.forEach((_, n) => {
     const run = newRun(camp, 1, tune)
     const [smith, trader] = people.map(({ at }) => ({ x: at.x, z: at.z + 3 }))
     for (const [to, id, x] of [[smith, 'smith', 0], [trader, 'trader', 1], [smith, 'smith', -1]] as const) {
-      assert.ok(walk(run, to, () => beside(camp, run.heroes[0])?.id === id) !== null)
+      assert.ok(walk(run, to, () => beside(run, run.heroes[0])?.id === id) !== null)
       // Pushed against the wall all the way, as a stick or two keys do.
       for (let t = 0; x && t < 2; t += STEP) step(run, [{ ...IDLE, move: { x: -x, z: 0 } }], tune)
       assert.equal(run.left, null)

@@ -1,12 +1,13 @@
 # Floors
 
-Status, 27 December 2026: **built for the Crypt**, with three floors that look alike. The Works has one floor, as before. The numbers are first guesses that bots have played, and wait for Aidan's verdict.
+Status, 27 December 2026: **built for the Crypt**, with three floors that look alike but for who is on them. The Works has one floor, as before. The numbers are first guesses that bots have played, and wait for Aidan's verdict.
 
 ## Settled by Aidan
 
 - A delve goes down through several floors, each noticeably harder than the last. Three to begin with.
 - Dungeons stay, one on every floor, optional and harder than the floor around them. The deeper, the better what they hold.
-- Every delve starts on the first floor. Falling deep down costs nothing extra until it proves too easy or farmy. No powers for one delve only, for now.
+- Every delve starts on the first floor. **A fall ends it, on any floor**, and the hero wakes at home with everything they found. No powers for one delve only, for now.
+- **There is no way home between floors.** The teacher waits by the way down instead, to teach, raise and swap skills. Which skills are in use can only change there or at home. There are no dummies down there.
 - What is made from the best materials needs what lies deep, so nobody farms the first floor for it.
 
 ## How it works
@@ -17,10 +18,13 @@ A floor is **one zone and one dungeon, drawn from the seed of the dive and the n
 | --- | --- | --- |
 | `dive.floor`, from 0 | `begin` and `onward` | `placesOf`, `findsOf`, `enter`, the words on screen |
 | `dive.grade` | `wayTo` in `places.ts`, from the table. The options only count where the table says nothing | The dungeon and its prize |
-| Which gate was taken: `run.left`, an exit with `deeper` or without | `step` | `onward`, `leave` in `main.ts` |
+| Whether the teacher is there: `area.rest` once an exit is open (`teacherIn`) | Nobody, it is worked out | `peopleIn`, the stage, `keepOut` |
+| Whether skills are fixed: a dive is on in the profile, and the teacher's screen is not open | Nobody, it is worked out | The inventory |
+| How far a fall or a waking has got | The hero's own `action.t`, and `woken` in the stage | `passing.ts`, which draws both |
 
+- **Enemies have tempers of their own** (`src/render/tiers.ts`, the only place that says who has which): plain on the first floor, polished steel on the second, dark with burning seams on the third, and gold for every elite on any floor. It only shows, and the rules never ask. Bosses have none. A tier is worked out from `area.floor` and `elite` when a body is first drawn, and its remains keep it. Gold is marked as bosses are, so it gets the full palette and a lit edge.
 - **Nothing leads back up.** A floor that was left is gone, so a dive never holds more than one.
-- **Two gates** open together in the last hall of every floor but the last: deeper, and home. Home beats nothing. A region is beaten by the way home from its last floor.
+- **One gate** opens in the last hall of a floor, down, and on the last floor home, which beats the region. Giving up is in the pause menu.
 - `further` in `lineups.ts` makes the line-ups of a floor from those of the first, so that there is one table of them.
 - A zone of the Crypt has no side ways any more (`shorter` in `layout.ts`), or three floors would take too long. That leaves thirteen camps, about 400 enemies.
 - The next floor is drawn while this one is played.
@@ -51,6 +55,5 @@ The dungeon under the third floor, in Leather 4 with a level 1 attack, `pnpm pac
 
 ## Next
 
-1. What is taken along is chosen at the door, and changed only between floors.
-2. A look of its own for each floor: burial halls, flooded vaults, a burning ossuary.
-3. The same for the Works, with splinters at the bottom of it too.
+1. A look of its own for each floor: burial halls, flooded vaults, a burning ossuary.
+2. The same for the Works, with splinters at the bottom of it too.

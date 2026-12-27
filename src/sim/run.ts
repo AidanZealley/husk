@@ -39,7 +39,7 @@ export type Input = {
   equip?: Loadout
   /** What everything the player owns does for the hero. Taken up at the same moment. */
   strength?: Strength
-  /** Stand up again at the start of the area, for trying a whole dive out. Ignored by the living. */
+  /** Stand up again at the start of the area, for bots that measure. Ignored by the living. */
   rise?: boolean
 }
 

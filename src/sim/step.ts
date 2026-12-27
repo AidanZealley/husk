@@ -1,7 +1,7 @@
 import { bodyOf, canHit, FOES, struckAt } from './foes.ts'
 import { clearSpace, hold, hurtFoe, hurtHero, restore } from './harm.ts'
 import { moveFinds, takeWon } from './finds.ts'
-import { type Area, type Exit, isOpen } from './area.ts'
+import { type Area, type Exit, isOpen, teacherIn } from './area.ts'
 import { moveFoes, moveGroups, startBossAgain } from './horde.ts'
 import { dist, random, turn, type Vec, wrap } from './math.ts'
 import { emit, type Foe, type Hero, type Input, isOver, nearest, type Run, stands, STEP } from './run.ts'
@@ -130,6 +130,7 @@ function beside({ area }: Run, { x, z }: Vec): Vec {
   return around.find((p) => open(area, p) && sees(area, p, { x, z })) ?? { x, z }
 }
 
+/** Back to the start of the floor. No player can: whoever falls wakes at home. It is for bots that measure how far someone would get. */
 function rise(run: Run, h: Hero, tune: Tune) {
   startBossAgain(run)
   // Whatever is still awake is a new fight to someone back on their feet.
@@ -141,8 +142,8 @@ function rise(run: Run, h: Hero, tune: Tune) {
 const TEACHER = 0.7
 /** Nobody on their feet can stand where a boss does, or a teacher. Walls have the last word. */
 function keepOut(run: Run) {
-  const { yard } = run.area
-  const solid = [...run.foes.flatMap(bodyOf), ...(yard ? [{ ...yard.teacher, r: TEACHER }] : [])]
+  const teacher = teacherIn(run)
+  const solid = [...run.foes.flatMap(bodyOf), ...(teacher ? [{ ...teacher, r: TEACHER }] : [])]
   if (solid.length) for (const h of run.heroes) if (stands(h)) {
     for (const o of solid) {
       const d = dist(o, h) || 1e-3

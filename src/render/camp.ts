@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Area } from '../sim/area'
+import type { Run } from '../sim/run'
 import { peopleIn, type Person } from '../sim/camp'
 import { FACES } from '../sim/foes'
 import type { Vec } from '../sim/math'
@@ -51,6 +51,7 @@ export class CampMark {
   private glow: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
   private people = new Map<Person, ReturnType<typeof person>>()
   heroes: readonly Vec[] = []
+  private shown = ''
 
   constructor(private scene: THREE.Scene) {
     for (const [id, model] of Object.entries(MODELS)) {
@@ -68,8 +69,11 @@ export class CampMark {
     this.solid.castShadow = this.solid.receiveShadow = true
   }
 
-  enter(area: Area) {
-    const people = peopleIn(area)
+  /** Who is here, whenever that changes. Outside a camp that is the teacher, once they come. */
+  show(run: Run) {
+    const people = peopleIn(run), now = `${run.area.id} ${people.map((p) => p.id)}`
+    if (now === this.shown) return
+    this.shown = now
     this.solid.visible = this.glow.visible = people.length > 0
     // Keep idle skeletons out of the scene graph while away from camp.
     for (const p of this.people.values()) p.root.removeFromParent()

@@ -62,13 +62,14 @@ export class Puppets {
     return this.count++
   }
 
-  /** The bottom row of a joint's matrix is unused, so it carries three numbers for the shader: `flash`, `heat` and `burn`. */
-  set(body: number, part: number, at: THREE.Matrix4, flash: number, heat: number, burn: number) {
+  /** The bottom row of a joint's matrix is unused, so it carries four numbers for the shader: `flash`, `heat`, `burn` and `tier`, which is how finely it is made (`tiers.ts`). */
+  set(body: number, part: number, at: THREE.Matrix4, flash: number, heat: number, burn: number, tier = 0) {
     const o = (body * this.parts.length + part) * 16
     this.rows.set(at.elements, o)
     this.rows[o + 3] = flash
     this.rows[o + 7] = heat
     this.rows[o + 11] = burn
+    this.rows[o + 15] = tier
   }
 
   /** Call once all bodies are set. */
@@ -79,4 +80,4 @@ export class Puppets {
   }
 }
 /** GLSL for the vertex shader of a puppet's material: the numbers given to `set`. */
-export const PUPPET_STATE = 'vec3(boneMatX[0].w, boneMatX[1].w, boneMatX[2].w)'
+export const PUPPET_STATE = 'vec4(boneMatX[0].w, boneMatX[1].w, boneMatX[2].w, boneMatX[3].w)'

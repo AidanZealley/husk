@@ -12,7 +12,7 @@ import { anvilIn, type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
-import { atBoss, beforeBoss, begin, type Dive, enter, halve, isBeaten, isDive, isMortal, mark, onward, placeOf, type Way as Route } from '../sim/dive'
+import { atBoss, beforeBoss, begin, type Dive, enter, halve, isBeaten, isDive, inDungeon, mark, onward, placeOf, type Way as Route } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { beside, campWith, isCamp } from '../sim/camp'
 import { makePartner } from '../sim/partner'
@@ -97,8 +97,6 @@ let stage = new Stage(pipe, settings.arena, hear)
 let dive: Dive | null = null
 /** Where and when the hero fell on this dive, to send with its result. */
 let falls: { area: string; x: number; z: number; time: number }[] = []
-/** The fallen hero asked to stand up again. Taken by the next step. */
-let stand = false
 let run: Run
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
@@ -270,17 +268,18 @@ let hands: number | null = null
 /** How long this machine takes for a fixed calculation. Zero until it is asked for. */
 let sums = 0
 /** Home, where there is no dive in progress. One left half way is given up, and what was found on it is owned already. */
-const goHome = () => travel(null, 1, () => {
+const goHome = (fallen = false) => travel(null, 1, () => {
   record({ type: 'camp' })
   bot = partner = null
   falls = []
   friend?.net.part()
   play(newRun(campWith(profile().open), freshSeed(), settings.tune, loadout()), null)
   setMode('playing')
+  if (fallen) { ui.fade(1.4); stage.wake(run) }
 })
 /** Deals with whoever the hero stands by. */
 function talk() {
-  const who = mode === 'playing' ? beside(run.area, me()) : undefined
+  const who = mode === 'playing' ? beside(run, me()) : undefined
   if (!who || !save) return
   under = mode
   const tried = trial?.id
@@ -375,7 +374,7 @@ function leave() {
   const next = dive && onward(dive, run, seat(), left === 'down' ? stage.fog?.snapshot() : undefined)
   if (next) {
     // How a dungeon goes for a person is what its numbers are judged by.
-    if (dive && (run.left === 'down' || isMortal(dive))) void post({ kind: 'room', region: dive.region, grade: dive.grade, floor: dive.floor + 1, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
+    if (dive && (run.left === 'down' || inDungeon(dive))) void post({ kind: 'room', region: dive.region, grade: dive.grade, floor: dive.floor + 1, area: run.area.id, seed: dive.seed, time: Math.round(run.time), hp: Math.round(me().hp), partner: !!partner, bot: !!bot })
     record({ type: 'enter', dive: next })
     if (dive && next.floor !== dive.floor) {
       const from = run
@@ -399,14 +398,16 @@ function haul() {
   return { gear: gearOf(found), stuff: MATERIALS.map((item) => ({ item, n: much(item) })).filter(({ n }) => n) }
 }
 const sum = () => ({ ...total(), falls: falls.length, found: haul().gear, stuff: haul().stuff })
-/** Falling in the open only costs a walk for now, so that a whole dive can be tried out. */
-const canStand = () => !!dive && !paired() && !isMortal(dive)
+/** Whoever falls on a dive of their own wakes at home. With somebody beside them there is more to choose from. */
+const wakes = () => !!dive && !paired()
+/** Home after a fall. It comes by itself after a while, or at a press. */
+const [READS, wake] = [7, () => { if (mode === 'dead' && wakes()) void goHome(true) }]
 function setMode(next: Mode) {
   if (next !== mode) worked()?.close()
   mode = next
   controls.release()
   if (next !== 'playing') sound.rest()
-  ui.mode(next, run, canStand(), paired())
+  ui.mode(next, run, wakes(), paired())
   ui.seed(dive)
 }
 
@@ -439,7 +440,7 @@ const ui: UI = new UI(settings, {
   begin: () => { unfriend(); start('playing'); sound.start() },
   descend: (id, beside) => { void descend(id, beside); sound.start() },
   again: () => (dive ? void descend(dive.id, !!partner, undefined, false, dive.region) : start('playing')),
-  stand: () => { stand = true; setMode('playing') },
+  wake: () => { wake(); sound.start() },
   title: () => { keep(); abandon(); unfriend(); start('title', 0.95) },
   resume: () => { if (!isOver(run)) setMode('playing') },
   startOver: () => become(),
@@ -451,7 +452,7 @@ const ui: UI = new UI(settings, {
       // They play on, and would only fetch the player back.
       unfriend()
     }
-    void goHome()
+    void goHome(mode === 'dead')
     sound.start()
   },
   talk,
@@ -537,7 +538,7 @@ const opened = (apart ? Promise.resolve(new Save(null, apart)) : openSave(comeBa
   offer()
   foresee()
   // The first button could not take focus while it was off.
-  if (mode === 'title') ui.mode(mode, run, canStand(), paired())
+  if (mode === 'title') ui.mode(mode, run, wakes(), paired())
   // Both ends of a link come back to their seats when the page is loaded again, but only a click takes a seat for the first time.
   const at = invited()
   if (at && (at.seat === 0 || sessionStorage.getItem('husk.room') === at.room)) {
@@ -685,12 +686,11 @@ function alone(steps: number): RunEvent[] {
   const equip = loadout()
   const events: RunEvent[] = []
   for (let i = 0; i < steps && !run.left; i++) {
-    const inputs: Input[] = [{ ...(bot ? bot(run) : controls.read(run, me(), stage.focus, settings)), equip, strength, rise: stand }]
+    const inputs: Input[] = [{ ...(bot ? bot(run) : controls.read(run, me(), stage.focus, settings)), equip, strength }]
     // As strong as the player, so that finding better gear does not leave them behind.
     if (partner) inputs.push({ ...partner(run), strength })
     step(run, inputs, rules())
     if (halfway) halve(run)
-    stand = false
     events.push(...run.events)
   }
   return events
@@ -729,6 +729,7 @@ function advance(steps: number) {
   if (dive && (!net || net.leads(now)) && events.some((e) => e.type === 'clear') && isBeaten(dive, run)) beaten(dive.region)
   if (events.some((e) => e.type === 'clear' || e.type === 'hurt' || e.type === 'dead')) keep()
   if (mode === 'playing' && !net && lost(1.1)) setMode('dead')
+  if (mode === 'dead' && !net && lost(1.1 + READS)) wake()
   // A friend may take the player along, or fall, while they are looking at something else.
   if (net && (mode === 'playing' || distracted()) && isOver(run) && net.over(now) && lost(1.1)) {
     meet()
@@ -742,7 +743,7 @@ function advance(steps: number) {
 }
 function fell() {
   ui.tell('#dead', run, sum())
-  if (dive && !canStand()) finish('fell')
+  if (dive) finish('fell')
 }
 /** Something was found. */
 function take({ id, item, n = 0, temper, prize }: Pick<Placed, 'id' | 'item' | 'n' | 'temper' | 'prize'>) {
@@ -807,4 +808,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { skills: SKILLS.flatMap((id) => skillOf(id).levels.map((_, i) => ({ id, level: i + 1, for: swordFor(id) }))), ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(goHome), talk, advance, arithmetic } })
+Object.assign(window, { husk: { skills: SKILLS.flatMap((id) => skillOf(id).levels.map((_, i) => ({ id, level: i + 1, for: swordFor(id) }))), ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(() => goHome()), talk, advance, arithmetic } })

@@ -1,5 +1,5 @@
 import { FOR_SKILLS, wordFor } from '../profile/economy'
-import { canPay, type Profile, type ProfileEvent } from '../profile/profile'
+import { atCamp, canPay, type Profile, type ProfileEvent } from '../profile/profile'
 import { levelOf, nextLevel, shownTo, usedIn, worthLearning } from '../profile/skills'
 import { SOURCES } from '../profile/words'
 import { REGIONS } from '../sim/regions'
@@ -63,8 +63,8 @@ export class Teaching {
     const { at, next, profile } = this
     if (button === 'a' && next) this.learn(next.to)
     if (button === 'y' && profile.known[at] && usedIn(profile, kindOf(at))?.id !== at) this.ask({ type: 'choose', skill: at })
-    // What would be tried is the level that is to be had next, or the last.
-    if (button === 'x' && this.shown) this.lend({ id: at, level: next?.to ?? (levelOf(profile, at) as SkillLevel) })
+    // There is nobody to try it on but at a camp. What would be tried is the level that is to be had next, or the last.
+    if (button === 'x' && this.shown && atCamp(profile)) this.lend({ id: at, level: next?.to ?? (levelOf(profile, at) as SkillLevel) })
   }
   /** A finger only looks, because the next press would pay. */
   private tap(id: SkillId, keyed: boolean) { if (id !== this.at) this.look(id); else if (keyed) this.press('a') }
@@ -112,7 +112,7 @@ export class Teaching {
       ...(shown && levels.length > 1 ? [el('ol', { className: 'levels' }, ...levels.map(({ adds }, i) => el('li', { textContent: adds, className: i < known ? 'has' : i === known ? 'next' : '' })))] : []),
     )
     this.price()
-    label($('#try'), shown ? `Try ${next && next.to > 1 ? `level ${next.to}` : 'it'}` : null)
+    label($('#try'), shown && atCamp(profile) ? `Try ${next && next.to > 1 ? `level ${next.to}` : 'it'}` : null)
     const used = usedIn(profile, kindOf(at))?.id === at
     label($('#use'), known ? (used ? 'In use' : 'Use it') : null, !used)
   }
