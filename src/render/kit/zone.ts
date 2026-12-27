@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { isOpen, type Plan } from '../../sim/area'
+import { type Area, isOpen, type Plan } from '../../sim/area'
 import { Barriers } from '../barriers'
 import { gustOf } from '../boss/view'
 import { CampMark } from '../camp'
@@ -13,7 +13,7 @@ import type { World } from '../worlds'
 import { dressed } from './dressed'
 import { blades, leaves } from './growth'
 import { beatOf, beatsIn, blowsBetween } from './heart'
-import { type Beam, type Layer, LAYERS, type Shaft } from './kit'
+import { type Beam, type Fire, type Layer, LAYERS, type Shaft } from './kit'
 import { Lamps } from './lamps'
 import { LANTERN, POST } from './faces'
 import { isNear, MOST, type Patch, WIDEST } from './patches'
@@ -217,6 +217,22 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       }
     }
 
+    let fixed: Fire[] = []
+    const lightFires = (fires: Fire[], area: Area) => {
+      lamps.enter(fires)
+      flames.count = pools.count = 0
+      for (const f of fires) {
+        if (f.size) {
+          flames.setMatrixAt(flames.count, M.makeScale(f.size, f.size, f.size).setPosition(f.x, f.y, f.z))
+          flames.setColorAt(flames.count++, C.set(f.color))
+        }
+        const r = f.great ? 7 : f.size ? 3.6 : 2.4
+        pools.setMatrixAt(pools.count, M.makeScale(r, 1, r).setPosition(f.x + 0.6, 0.1 + (area.terrain?.height({ x: f.x + 0.6, z: f.z + 0.6 }) ?? 0), f.z + 0.6))
+        pools.setColorAt(pools.count++, C.set(f.color).multiplyScalar(f.great ? 0.16 : 0.13))
+      }
+      for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
+    }
+
     let time = 0
     /** The instant its heart was last listened to. */
     let beaten = 0
@@ -250,22 +266,12 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           filled.x = Infinity
           sheets = kit.beams
           falls = kit.shafts
-          lamps.enter(kit.fires)
-          flames.count = pools.count = 0
-          for (const f of kit.fires) {
-            if (f.size) {
-              flames.setMatrixAt(flames.count, M.makeScale(f.size, f.size, f.size).setPosition(f.x, f.y, f.z))
-              flames.setColorAt(flames.count++, C.set(f.color))
-            }
-            const r = f.great ? 7 : f.size ? 3.6 : 2.4
-            pools.setMatrixAt(pools.count, M.makeScale(r, 1, r).setPosition(f.x + 0.6, 0.1 + (area.terrain?.height({ x: f.x + 0.6, z: f.z + 0.6 }) ?? 0), f.z + 0.6))
-            pools.setColorAt(pools.count++, C.set(f.color).multiplyScalar(f.great ? 0.16 : 0.13))
-          }
-          for (const m of [flames, pools]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
+          fixed = kit.fires
+          lightFires(barriers ? [...fixed, ...barriers.fires()] : fixed, area)
         },
         follow(run, focus, dt, height, tell) {
           fog.follow(run.heroes, dt)
-          barriers?.draw(run.broken, dt, tell)
+          if (barriers?.draw(run.broken, dt, tell)) lightFires([...fixed, ...barriers.fires()], run.area)
           camp.heroes = run.heroes
           camp.show(run)
           fill(focus, height)

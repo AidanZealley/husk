@@ -9,10 +9,14 @@ import { render } from './render.ts'
 const { Barriers } = await render<typeof import('../src/render/barriers.ts')>('barriers')
 const area = ARENAS.terrace, plan = area.shape as Plan
 
+function pool() {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 400)
+  mesh.setColorAt(0, new THREE.Color())
+  return mesh
+}
+
 test('a whole round can break and rebuild even before the solver loads', () => {
-  const pool = () => new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 400)
   const rails = pool(), loose = pool()
-  for (const mesh of [rails, loose]) mesh.setColorAt(0, new THREE.Color())
   const barriers = new Barriers(rails, loose, '#ffffff', area, [])
   const broken = edges(plan).map(e => e.id)
   const whole = rails.instanceMatrix.array.slice()
@@ -24,4 +28,18 @@ test('a whole round can break and rebuild even before the solver loads', () => {
   for (let i = 0; i < 200; i++) barriers.draw([], 1 / 60)
   assert.equal(loose.count, 0)
   assert.deepEqual(rails.instanceMatrix.array, whole)
+})
+
+test('a candle goes dark on impact and lights again only when the post is whole', () => {
+  const gallery = ARENAS.gallery
+  const barriers = new Barriers(pool(), pool(), '#fff', gallery, [])
+  const { id } = (gallery.shape as Plan).clutter!.find(c => c.material === 'wood')!
+  const n = barriers.fires().length
+  assert.ok(n > 0)
+  assert.equal(barriers.draw([id], 1 / 60), true)
+  assert.equal(barriers.fires().length, n - 1)
+  barriers.draw([], 0)
+  assert.equal(barriers.fires().length, n - 1)
+  for (let i = 0; i < 150; i++) barriers.draw([], 1 / 60)
+  assert.equal(barriers.fires().length, n)
 })

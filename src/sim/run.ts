@@ -281,7 +281,7 @@ export type RunEvent = Vec &
     | { type: 'sprout'; foe: FoeKind; size: number }
     | { type: 'wave'; n: number }
     /** A barrier breaks, outwards that way. */
-    | { type: 'smash'; material?: 'clay'; dx: number; dz: number; speed: number }
+    | { type: 'smash'; material?: 'clay' | 'wood'; dx: number; dz: number; speed: number }
     /** Every broken barrier is built again. */
     | { type: 'mend' }
     /** Somebody comes down from raised ground. */

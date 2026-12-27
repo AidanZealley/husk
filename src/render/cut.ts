@@ -52,3 +52,18 @@ export function urn(id: number, at: Vec, floor: number) {
   }
   return pieces
 }
+
+/** Split the oak post along its grain, with a different break across each strip. */
+export function stand(id: number, at: Vec, floor: number) {
+  const roll = rng(id)
+  const box = (x: number, y: number, w: number, h: number, d: number, color: string) =>
+    piece(new THREE.Vector3(at.x + x, floor + y, at.z), new THREE.Vector3(w, h, d), color)
+  const pieces = [box(0, 0.08, 0.44, 0.16, 0.4, '#775239'), box(0, 1.02, 0.66, 0.1, 0.32, '#b98a48')]
+  for (const side of [-1, 0, 1]) {
+    const split = 0.4 + roll() * 0.38
+    for (const [a, b] of [[0.16, split], [split, 0.97]]) pieces.push(box(side * 0.07, (a + b) / 2, 0.07, b - a, 0.16, '#945e39'))
+    const h = side ? 0.24 : 0.4
+    pieces.push(box(side * 0.22, 1.07 + h / 2, 0.13, h, 0.13, '#ffe2a1'))
+  }
+  return pieces
+}

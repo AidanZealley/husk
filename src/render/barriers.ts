@@ -4,7 +4,8 @@ import { edges, HIGH } from '../sim/levels'
 import { dist } from '../sim/math'
 import type { RunEvent } from '../sim/run'
 import type { Moment } from './crowd'
-import { masonry, type Piece, urn } from './cut'
+import type { Fire } from './kit/kit'
+import { masonry, type Piece, stand, urn } from './cut'
 import { debris } from './debris'
 import { smooth } from './rig'
 import type { Rubble } from './rubble'
@@ -17,6 +18,7 @@ type Impact = Extract<RunEvent, { type: 'smash' }>
 type Length = ReturnType<typeof edges>[number] & {
   stones: Piece[]
   material?: Impact['material']
+  fire?: Fire
   now: { kind: 'stands' } | { kind: 'broken' } | { kind: 'rises'; t: number }
 }
 
@@ -46,8 +48,10 @@ export class Barriers {
       to.stones.push(...from.stones.splice(cap, 1))
     }
     for (const { id, at, material } of plan.clutter ?? []) {
-      const stones = urn(id, at, area.terrain!.height(at))
-      this.lengths.push({ id, at, material, stones, out: { x: 0, z: 1 }, now: { kind: 'stands' } })
+      const floor = area.terrain!.height(at)
+      const stones = (material === 'wood' ? stand : urn)(id, at, floor)
+      const fire = material === 'wood' ? { ...at, y: floor + 1.47, color: '#ffb545', size: 0.23, power: 4 } : undefined
+      this.lengths.push({ id, at, material, stones, fire, out: { x: 0, z: 1 }, now: { kind: 'stands' } })
     }
     if (this.lengths.length && typeof WebAssembly !== 'undefined') {
       import('./rubble').then(({ Rubble }) => {
@@ -55,6 +59,10 @@ export class Barriers {
       }).catch(() => {}) // Without the chunk, leave stones at the foot of the drop.
     }
     this.draw([], 0)
+  }
+
+  fires() {
+    return this.lengths.flatMap(l => l.fire && l.now.kind === 'stands' ? [l.fire] : [])
   }
 
   dispose() { this.physics?.dispose() }
@@ -88,9 +96,10 @@ export class Barriers {
     // Only a scene still being drawn can allocate a world, even if loading outlasts the scene.
     if (this.engine) this.physics ??= new this.engine(this.area, this.high)
     let turn = 0
+    let relight = false
     for (const l of this.lengths) {
       if (broken.includes(l.id)) {
-        if (l.now.kind !== 'broken') { this.scatter(l); this.stale = true }
+        if (l.now.kind !== 'broken') { this.scatter(l); this.stale = true; relight ||= !!l.fire }
         continue
       }
       if (l.now.kind === 'stands') continue
@@ -102,7 +111,7 @@ export class Barriers {
       const before = l.now.t
       l.now.t += dt
       for (const at of [RISES, RISES + NEXT * (l.stones.length - 1)]) if (before < at && l.now.t >= at) tell?.({ type: 'land', ...l.at, dx: 0, dz: 0 })
-      if (l.now.t > RISES + NEXT * l.stones.length + GLOWS) l.now = { kind: 'stands' }
+      if (l.now.t > RISES + NEXT * l.stones.length + GLOWS) { l.now = { kind: 'stands' }; relight ||= !!l.fire }
     }
     this.impacts.length = 0
     if (!this.physics?.step(dt) && !this.stale) return
@@ -126,6 +135,7 @@ export class Barriers {
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true
     }
+    return relight
   }
 
   private put(mesh: THREE.InstancedMesh, at: THREE.Vector3, turned: THREE.Quaternion, size: THREE.Vector3, shade: number, glow: number, color = this.color) {

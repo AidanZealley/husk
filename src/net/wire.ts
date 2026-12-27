@@ -183,7 +183,7 @@ const truth = shape<Truth>({
 
 /** Everything an event may say, and how to read it. */
 const SAYS = {
-  material: one('clay'), ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, speed: amount, push: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'echo', 'bolt', 'blast', 'burst', 'zap', 'burn'),
+  material: one('clay', 'wood'), ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, speed: amount, push: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'echo', 'bolt', 'blast', 'burst', 'zap', 'burn'),
   hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'ring', 'tooth', 'turn', ...FOLLOWS),
   size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), leg: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }

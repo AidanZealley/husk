@@ -87,7 +87,7 @@ export type Plan = {
   mire?: boolean[]
   /** For ground on two levels: 0 for the floor, 1 for what is raised and 0.5 for stairs. The rules are in `levels.ts`. */
   level?: number[]
-  clutter?: { id: number; at: Vec; material: 'clay' }[]
+  clutter?: { id: number; at: Vec; material: 'clay' | 'wood' }[]
 }
 
 /** The width of a cell. */
