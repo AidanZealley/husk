@@ -43,7 +43,7 @@ export function offersOf(p: Pick<Profile, 'stall' | 'worn' | 'carried'>): Offer[
   const { set, arms: held } = REGIONS[stall.region].troves
   const [SET, ARMS] = [TROVES[set], TROVES[held]] as unknown as [Item[], Item[]]
   const [pieces, arms, hides] = [shuffled(s, SET), random(s) < 0.4, random(s)]
-  const [from, to] = PRICES.swaps[random(s) < 0.65 ? 0 : 1]
+  const [from, to] = PRICES.swap
   const piece = pieces.find((item) => !owned[item])
   const inside = arms ? ARMS : SET
   // Of a kind that can still be raised, while there is one.

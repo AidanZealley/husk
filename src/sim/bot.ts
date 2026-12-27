@@ -204,7 +204,9 @@ export function makeBot(seed: number, skill: number, { direct, dare, spare, who 
     if (dare && run.pit?.now.kind === 'open' && ((h.hp >= BOLD && walk(area, area.pit!, h) < 14) || !first.length)) return area.pit!
     const next = near(first, (i) => area.groups[i].at) ?? (spare ? null : last.find((i) => wanted.includes(i) && up(i))) ?? null
     if (next !== null) return run.foes.filter((f) => f.group === next).sort((a, b) => dist(a, h) - dist(b, h))[0] ?? area.groups[next].at
-    const open = area.exits.filter((e) => isOpen(run, e))
+    const all = area.exits.filter((e) => isOpen(run, e))
+    // Down, as long as there is a floor under this one.
+    const open = all.some((e) => e.deeper) ? all.filter((e) => e.deeper) : all
     if (!chosen || !open.includes(chosen)) chosen = open[Math.floor(random(s) * open.length)]
     return chosen?.at ?? null
   }

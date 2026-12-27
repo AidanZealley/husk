@@ -207,7 +207,7 @@ const kept = shape<Kept>({ at: vec, clear: list(nth, 200), orbs: list(shape({ ..
 const spot = { path: list(name, 40), kept: nil(kept) }
 /** Only its shape. Whether there is such a place takes drawing it, and then `isDive` can tell. */
 const dive = shape<Dive>({
-  id: one(...DIVES), region: key(REGIONS), seed, grade: one(...GRADES), hp: amount, ammo: amount, dust: may(amount), time, kills: nth,
+  id: one(...DIVES), region: key(REGIONS), seed, floor: nth, grade: one(...GRADES), hp: amount, ammo: amount, dust: may(amount), time, kills: nth,
   where: kinds<Where>({ delve: shape(spot), dungeon: shape({ ...spot, above: shape<Spot>(spot) }) }),
 })
 /** Within what the sliders allow, doubled for two. */

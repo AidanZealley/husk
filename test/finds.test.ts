@@ -11,7 +11,7 @@ import { FOES } from '../src/sim/foes.ts'
 import { hurtFoe, hurtHero } from '../src/sim/harm.ts'
 import { TROVES } from '../src/sim/loot.ts'
 import { REGION_IDS, type RegionId, REGIONS } from '../src/sim/regions.ts'
-import { DEEP, type DiveId, DIVES, placesOf } from '../src/sim/places.ts'
+import { DEEP, type DiveId, DIVES, placesOf, wayTo } from '../src/sim/places.ts'
 import { spoilsOf, spoilsOn } from '../src/sim/spoils.ts'
 import type { Foe, Input, Run, RunEvent } from '../src/sim/run.ts'
 import { STEP } from '../src/sim/run.ts'
@@ -23,7 +23,9 @@ import { defaultTune } from '../src/sim/tune.ts'
 const tune = defaultTune()
 const idle = (o: Partial<Input> = {}): Input => ({ move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false, ...o })
 const foe = (o: Partial<Foe>): Foe => ({ id: 1, group: 0, kind: 'husk', x: 0, z: 0, vx: 0, vz: 0, facing: 0, hp: 3, full: 3, flash: 0, held: 0, quarry: 0, wait: 9, phase: 0, action: { kind: 'move', t: 0 }, ...o })
-const items = (id: DiveId, seed: number, region: RegionId = 'crypt') => placesOf({ id, seed, grade: 'low', region }).above.flatMap((area) => findsOf({ id, region, seed, grade: 'low' })[area.id])
+/** Every floor of a dive. */
+const waysOf = (id: DiveId, seed: number, region: RegionId = 'crypt') => (id === 'delve' ? REGIONS[region].floors : [null]).map((_, floor) => wayTo(id, seed, region, floor))
+const items = (id: DiveId, seed: number, region: RegionId = 'crypt') => waysOf(id, seed, region).flatMap((way) => placesOf(way).above.flatMap((area) => findsOf(way)[area.id]))
 /** Without the materials. */
 const gear = (id: DiveId, seed: number, region: RegionId = 'crypt') => items(id, seed, region).filter((f) => !f.n)
 type Found = Extract<RunEvent, { type: 'find' }>
@@ -49,13 +51,13 @@ test('everything that can drop exists', () => {
   for (const item of Object.values(TROVES).flat()) assert.ok(isItem(item), item)
 })
 
-test('the same seed always gives the same finds, and one dive never gives the same thing twice', () => {
+test('the same seed always gives the same finds, and one floor never gives the same thing twice', () => {
   for (const id of DIVES)
     for (let seed = 1; seed < 60; seed++) {
       const region = REGION_IDS[seed % REGION_IDS.length], { set, arms } = REGIONS[region].troves
       const all = gear(id, seed, region)
       assert.deepEqual(gear(id, seed, region), all)
-      assert.equal(new Set(all.map((f) => f.item)).size, all.length)
+      for (const way of waysOf(id, seed, region)) { const here = placesOf(way).above.flatMap((a) => findsOf(way)[a.id]).filter((f) => !f.n); assert.equal(new Set(here.map((f) => f.item)).size, here.length) }
       assert.equal(new Set(all.map((f) => f.id)).size, all.length)
       const own = [...TROVES[set], ...TROVES[arms]] as string[]
       assert.ok(all.every((f) => own.includes(f.item)), 'only what belongs to its region')
@@ -65,25 +67,27 @@ test('the same seed always gives the same finds, and one dive never gives the sa
 })
 
 test('every camp leaves ore and scrap, one with an elite or a boss leaves a core too, trophies follow crowns wherever they are, and a dungeon has nothing else but its prize', () => {
-  for (const id of DIVES) for (const area of placesOf({ id, seed: 3, grade: 'low', region: 'crypt' }).above) {
+  for (const id of DIVES) for (const area of waysOf(id, 3).flatMap((way) => placesOf(way).above)) {
     const all = spoilsOf(area)
     assert.ok(all.every((f) => isMaterial(f.item) && f.n! > 0))
     area.groups.forEach((g, i) => assert.deepEqual(all.filter((f) => f.after === i).map((f) => f.item), (g.waves as Wave[]).some((w) => w.doorkeeper) ? ['ore', 'cores', 'cores', 'scrap', 'trophies'] : (g.waves as Wave[]).some((w) => w.elite) ? ['ore', 'cores', 'scrap', 'trophies'] : ['ore', 'scrap']))
   }
-  for (const id of ['delve', 'zone'] as const) for (let seed = 1; seed <= 60; seed++) {
-    const { above: [zone], deep } = placesOf({ id, seed, grade: 'high', region: 'crypt' })
+  // The first floor has nobody with a crown, so whoever wants cores and trophies has to go down.
+  const [zone] = placesOf(wayTo('zone', 1, 'crypt')).above
+  const PAID = [[zone, [80, 100], 2, [5, 7]], ...Array.from({ length: 30 }, (_, i) => waysOf('delve', i + 1).map((way, floor) => [placesOf(way).above[0], [55, 65], [0, 4, 5][floor], [[0, 0], [4, 6], [12, 14]][floor]] as const)).flat()] as const
+  for (const [zone, ores, cores, trophies] of PAID) {
     const sum = (item: string) => spoilsOf(zone).reduce((n, f) => n + (f.item === item && !f.prize ? f.n! : 0), 0)
-    assert.ok(sum('ore') > 80 && sum('ore') < 100 && sum('cores') === 2, `${id} ${seed}: ${sum('ore')} ore, ${sum('cores')} cores`)
+    assert.ok(sum('ore') > ores[0] && sum('ore') < ores[1] && sum('cores') === cores, `${zone.id}: ${sum('ore')} ore, ${sum('cores')} cores`)
     const camps = spoilsOf(zone).filter((f) => f.item === 'ore').map((f) => f.n!).sort((a, b) => a - b)
     assert.ok(camps[0] + camps[1] + camps[2] >= ECONOMY.tempers[2]!.basic, 'any three camps pay for a first upgrade')
-    for (const area of [...Object.values(DEEP).flat(), ...deep]) assert.ok(spoilsOf(area).every((f) => f.item === 'trophies'))
-    // One a camp with a crown, and four for the boss.
-    assert.ok(sum('trophies') >= 5 && sum('trophies') <= 7, `${id} ${seed}: ${sum('trophies')} trophies`)
+    for (const area of Object.values(DEEP).flat()) assert.ok(spoilsOf(area).every((f) => f.item === 'trophies'))
+    // One for each crown, and four for the boss.
+    assert.ok(sum('trophies') >= trophies[0] && sum('trophies') <= trophies[1], `${zone.id}: ${sum('trophies')} trophies`)
   }
 })
 
 test('a boss leaves a core, and now and then a prize of six that moves nothing else in the list', () => {
-  const { above: [zone] } = placesOf({ id: 'delve', seed: 3, grade: 'low', region: 'crypt' })
+  const { above: [zone] } = placesOf(wayTo('delve', 3, 'crypt', 2))
   const all = spoilsOf(zone), prize = all.findIndex((f) => f.prize)
   const [rest, scrap] = [all.slice(0, prize), all.slice(prize + 1)]
   assert.ok(rest.length > 10 && rest.every((f) => f.item !== 'scrap' && f.item !== 'trophies') && scrap.map((f) => f.item).join().match(/^(scrap,)+(trophies,?)+$/), 'scrap and trophies are after everything a dive saved before it was there can count')
@@ -94,7 +98,7 @@ test('a boss leaves a core, and now and then a prize of six that moves nothing e
     assert.deepEqual(on.slice(0, rest.length), rest)
     assert.deepEqual(on.slice(-scrap.length), scrap)
     won += on.length - all.length + 1
-    const ids = findsOf({ id: 'delve', seed, grade: 'high', region: 'crypt' })[zone.id].map((f) => f.id)
+    const ids = findsOf(wayTo('delve', seed, 'crypt', 2))[zone.id].map((f) => f.id)
     assert.equal(new Set(ids).size, ids.length, 'the prize is not taken for the core beside it')
   }
   assert.ok(won > 70 && won < 130, `${won} prizes in 400 dives`)

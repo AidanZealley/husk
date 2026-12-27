@@ -122,9 +122,9 @@ try {
   await page.waitForFunction(() => husk.run().heroes[0].action.kind === 'free')
   await clear()
   await dust(1)
-  const readied = (is) => page.waitForFunction((is) => !!husk.run().heroes[0].readies === is, is, { timeout: 3000 }).then(() => true, () => false)
+  const readied = (is) => page.waitForFunction((is) => !!husk.run().heroes[0].readies === is, is, { timeout: PATIENCE }).then(() => true, () => false)
   await hold(Y, true); await tilt(1, 0, 0, 0)
-  const aims = (await readied(true)) && (await page.waitForFunction(() => Math.cos(husk.run().heroes[0].facing - Math.PI * 0.75) > 0.99, null, { timeout: 3000 }).then(() => true, () => false))
+  const aims = (await readied(true)) && (await page.waitForFunction(() => Math.cos(husk.run().heroes[0].facing - Math.PI * 0.75) > 0.99, null, { timeout: PATIENCE }).then(() => true, () => false))
   await shot('drawn')
   await push(0); await page.waitForFunction(() => husk.run().heroes[0].action.kind === 'free')
   await hold(Y, false); await page.waitForTimeout(100)
@@ -529,7 +529,8 @@ async function dives() {
     window.links = 0
     p.linkProgram = function (x) { window.links++; link.call(this, x) }
   })
-  for (const [id, region] of [['rooms', 'crypt'], ['delve', 'works'], ['delve', 'crypt']]) {
+  // Areas it comes through: a zone and its dungeon and the zone again, and three floors of those in the Crypt, whose last dungeon has a room more.
+  for (const [id, region, areas] of [['rooms', 'crypt', 5], ['delve', 'works', 5], ['delve', 'crypt', 16]]) {
     // Drawn every second of play, so that every room and its door has been on the screen.
     const seen = await page.evaluate(async ([id, region]) => {
       const drawn = () => new Promise((done) => requestAnimationFrame(done))
@@ -542,7 +543,9 @@ async function dives() {
       await drawn(); await drawn()
       window.links = before
       const seen = []
-      for (let i = 0; i < 1200 && husk.mode() === 'playing'; i++) { // a bot takes about 900 seconds over the longest
+      for (let i = 0; i < 2400 && husk.mode() !== 'done'; i++) { // a bot takes about 1500 seconds over the longest
+        // The next floor opens behind a fade.
+        if (husk.mode() !== 'playing') { await drawn(); continue }
         const run = husk.run()
         if (seen.at(-1) !== run.area.id) seen.push(run.area.id)
         run.heroes[0].hp = Math.max(region === 'works' ? 400 : 80, run.heroes[0].hp) // it goes there without a thing found
@@ -556,7 +559,7 @@ async function dives() {
     }, [id, region])
     await page.waitForTimeout(100)
     if (region === 'works') await shot('works-end')
-    ok(`a bot plays the ${id} of ${region} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === 5, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
+    ok(`a bot plays the ${id} of ${region} to the end`, (await get(() => husk.mode())) === 'done' && seen.length === areas, `seed ${await get(() => husk.progress().seed)}, ${seen.join(' > ')}: ${await page.textContent('#done .result')}`)
   }
   await shot('done')
   ok('the end shows what was found', (await page.locator('#done .found li').count()) >= 5 && (await get(() => husk.save().profile.now.kind)) !== 'dive', `${await page.locator('#done .found li').count()} finds`)
@@ -564,7 +567,7 @@ async function dives() {
   await page.fill('#verdict', 'smoke verdict')
   await page.click('#done form button')
   await page.waitForFunction(() => document.querySelector('#done [role=status]').textContent.startsWith('Saved'))
-  ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"delve-\d+","dive":\{"id":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
+  ok('a word at the end is sent with the dive', /"text":"smoke verdict","arena":"delve-\d+-3","dive":\{"id":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
   ok('its result is sent', /"kind":"dive","dive":"delve"/.test(await readFile(join(home, 'notes.jsonl'), 'utf8')))
 
   await go(page, '#done .again')
@@ -589,7 +592,7 @@ async function partner() {
   await page.waitForFunction('window.husk?.save()')
   await go(page, '[data-partner]')
   await page.waitForTimeout(300)
-  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)).replace(/-\d+/, '') === 'playing delve 2')
+  ok('its button starts the zone with two heroes', (await get(() => `${husk.mode()} ${husk.run().area.id} ${husk.run().heroes.length}`)).replace(/-\d+-1/, '') === 'playing delve 2')
   ok('the partner shows their health', await page.locator('#marks > div').nth(0).isHidden() && await page.locator('#marks > div').nth(1).isVisible())
   await shot('start')
   await get(() => {
@@ -942,7 +945,7 @@ async function camp() {
   }
   for (let i = 0; i < 6 && (await state()).area === 'camp'; i++) { await press(); await page.waitForTimeout(600) }
   await page.waitForFunction(() => husk.mode() === 'playing')
-  ok('a finger walks out by the gate, into a new dive', await state().then((s) => /^delve-\d+$/.test(s.area) && s.now === 'dive'))
+  ok('a finger walks out by the gate, into a new dive', await state().then((s) => /^delve-\d+-1$/.test(s.area) && s.now === 'dive'))
   await page.waitForTimeout(300)
   ok('and no shader is made on the way', (await get(() => window.links)) === 0, String(await get(() => window.links)))
   await page.keyboard.press('Escape')

@@ -1,6 +1,7 @@
 import { type Area, middle, type Part, type Plan, type Wave } from './area.ts'
 import { dist } from './math.ts'
-import type { RegionId } from './regions.ts'
+import { type Floor, type RegionId } from './regions.ts'
+import type { CommonKind } from './run.ts'
 
 /**
  * Who is in the camps. Every part of a dive has a few line-ups made by hand, and a seed deals one to each part, so that two dives are fought
@@ -120,6 +121,32 @@ export const PARTS = Object.keys(LINEUPS) as Part[]
 /** The one for each part that `pick` chooses. */
 export const deal = (pick: (all: readonly Lineup[]) => Lineup, region: RegionId = 'crypt') => Object.fromEntries(PARTS.map((part) => [part, pick(linesOf(region)[part])])) as Deal
 
+/** Who is bigger than a husk and comes in greater numbers further down. A choir keeps to one, and vermin are a crowd already. */
+const BIG = ['brute', 'ram', 'bulwark', 'hound', 'acolyte', 'bloat'] as const satisfies readonly CommonKind[]
+/** Of those, who can wear a crown. */
+const CROWNED = ['ram', 'bulwark', 'brute', 'hound'] as const
+/**
+ * The same line-ups as they are further down: more of everyone big, and elites with the last wave of each part's last camp. They are of kinds that are in it
+ * already, so that a line-up keeps what it asks of the player.
+ */
+export function further(dealt: Deal, { more, elites }: Floor): Deal {
+  if (!more && !elites) return dealt
+  const fuller = (w: Wave): Wave => ({ ...w, ...Object.fromEntries(BIG.flatMap((k) => (w[k] ? [[k, Math.round(w[k] * (1 + more))]] : []))) })
+  const crowned = (w: Wave): Wave => {
+    const own = [w.elite ?? []].flat()
+    const able = [...CROWNED].filter((k) => k !== 'hound' || w.hound).sort((a, b) => (w[b] ?? 0) - (w[a] ?? 0))
+    return { ...w, elite: [...own, ...able.filter((k) => !own.includes(k)).slice(0, elites)] }
+  }
+  return Object.fromEntries(PARTS.map((part) => {
+    const { name, camps } = dealt[part]
+    return [part, { name, camps: camps.map((c, i) => {
+      if (c.waves === KEEPER) return c
+      const waves = c.waves.map(fuller)
+      return { ...c, waves: elites && i === camps.length - 1 ? [...waves.slice(0, -1), crowned(waves.at(-1)!)] : waves }
+    }) }]
+  })) as Deal
+}
+
 /** Wall in one piece of at most so many cells stands by itself in a room. Anything larger is the rock around it. */
 const BLOCK = 40
 /** Within this many metres of a camp is where it is fought. */
@@ -156,6 +183,8 @@ export function people(area: Area, dealt: Deal): Area {
     const { camps } = dealt[part]
     // A boss is nobody's line-up.
     const own = area.groups.flatMap((g, i) => (g.part === part && g.after === undefined ? [i] : []))
+    // A shorter zone has no side ways.
+    if (!own.length) continue
     waves.set(own.pop()!, camps.at(-1)!.waves)
     const rest = camps.slice(0, -1)
     // Those who want pillars choose first, and everyone else stays in order.

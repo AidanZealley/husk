@@ -1,4 +1,5 @@
 import type { Area } from './area.ts'
+import type { Grade } from './dungeon.ts'
 import { FOES, PLAYS } from './foes.ts'
 import type { TroveId } from './loot.ts'
 import type { BodyKind, BossKind, CommonKind, FoeKind, Role, WorksKind } from './run.ts'
@@ -11,12 +12,27 @@ import type { SkillId } from './skills.ts'
 export const REGION_IDS = ['crypt', 'works'] as const
 export type RegionId = (typeof REGION_IDS)[number]
 
+/** One floor of a region's delve: a zone of its own with a dungeon in it, harder than the one above. */
+export type Floor = {
+  /** Of its dungeon. Where there is only one floor this is null, and the options say. */
+  grade: Grade | null
+  /** Multiplies the damage and the health of everyone on it and in its dungeon, on top of the region's own. */
+  damage: number
+  health: number
+  /** How many more there are of everyone bigger than a husk, as a share of what a line-up has. */
+  more: number
+  /** How many elites come with the last camp of each part, on top of its own. */
+  elites: number
+}
+
 export type Region = {
   name: string
   /** Which of the renderer's worlds its places are drawn in. */
   world: Area['world']
   /** Multiplies the damage and the health of every enemy in it. */
   foes: { damage: number; health: number }
+  /** From the top down. The boss is on the last. */
+  floors: readonly Floor[]
   /** Who lives there and plays the parts its line-ups name. A part nobody here plays is played by its namesake from the Crypt. */
   cast: readonly WorksKind[]
   /** What there is to find: its set, and its weapon and gun. A place only says which of the two it holds. */
@@ -32,12 +48,18 @@ export type Region = {
 export const REGIONS: Record<RegionId, Region> = {
   crypt: {
     name: 'The Crypt', world: 'crypt-zone', foes: { damage: 0.85, health: 1 }, cast: [], troves: { set: 'leather', arms: 'wornArms' },
+    floors: [
+      { grade: 'low', damage: 1, health: 1, more: 0, elites: 0 },
+      { grade: 'middle', damage: 1.1, health: 1.2, more: 0.3, elites: 1 },
+      { grade: 'high', damage: 1.2, health: 1.4, more: 0.5, elites: 2 },
+    ],
     teaches: ['undertow', 'millstone', 'lash', 'gyre'],
     boss: { kind: 'doorkeeper', name: 'the Doorkeeper', temper: 3 }, after: null,
   },
   /** Dead machinery that the forest has swallowed. */
   works: {
-    name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 1.4, health: 1.8 }, troves: { set: 'hound', arms: 'houndArms' },
+    name: 'The Overgrown Works', world: 'wilds-zone', foes: { damage: 1.2, health: 1.6 }, troves: { set: 'hound', arms: 'houndArms' },
+    floors: [{ grade: null, damage: 1, health: 1, more: 0, elites: 0 }],
     teaches: ['wings', 'cinder'],
     boss: { kind: 'stag', name: 'the Iron Stag', temper: 3 }, after: 'crypt',
     cast: ['briarling', 'hound', 'boar', 'bear', 'tortoise', 'owl', 'toad', 'wasp', 'doe'],

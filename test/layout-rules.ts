@@ -5,7 +5,7 @@ import { flaws, LANDS, narrow } from '../src/sim/layout.ts'
 import { PARTS } from '../src/sim/lineups.ts'
 import { dist, type Vec } from '../src/sim/math.ts'
 import type { RegionId } from '../src/sim/regions.ts'
-import { dealOf, deepFrom, TRIES, ZONE, zoneFrom } from '../src/sim/places.ts'
+import { dealOf, deepFrom, isLastFloor, TRIES, ZONE, zoneFrom } from '../src/sim/places.ts'
 
 /** What must hold for every seed. The tests ask it of a few hundred and `pnpm layouts` of thousands. Where it can, it asks in another way than the generator does. */
 
@@ -35,7 +35,7 @@ function open(plan: Plan, { x, z }: Vec, metres: number) {
 /** Who is in the camps of a part, whichever is where. */
 const peopleIn = (a: Area, part: Part) => a.groups.filter((g) => g.part === part && g.after === undefined).map((g) => JSON.stringify(g.waves)).sort()
 
-export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zoneFrom(seed, region)) {
+export function checkZone(seed: number, region: RegionId = 'crypt', floor = 0, drawn = zoneFrom(seed, region, floor)) {
   const { zone, tries } = drawn
   assert.ok(tries <= TRIES, 'fell back on the hand-drawn zone')
   assert.deepEqual([...flaws(zone, LANDS[region])], [])
@@ -43,15 +43,16 @@ export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zone
   const been = reach(plan, zone.start)
   for (const [name, all] of Object.entries({ camp: zone.groups, find: zone.finds, 'way out': zone.exits, 'way down': [{ at: zone.pit! }], health: zone.orbs.map((at) => ({ at })) }))
     for (const { at } of all) assert.ok(been.has(cellAt(plan, at)), `no way for the widest to a ${name} at ${at.x},${at.z}`)
-  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them. The boss of the Works has no crowd before it.
-  const parts = (a: Area) => a.groups.filter((g) => region === 'crypt' || g.after === undefined).map((g) => g.part)
+  // As many camps in each part as in the hand-drawn zone, with one line-up from the table in them. The boss of the Works has no crowd before it, and a floor of several has no side ways.
+  const parts = (a: Area) => a.groups.filter((g) => g.after === undefined && (region === 'works' || !['harder', 'safer'].includes(g.part!))).map((g) => g.part)
   assert.deepEqual(parts(zone), parts(ZONE))
-  const dealt = dealOf(seed, region)
-  for (const part of PARTS) assert.deepEqual(peopleIn(zone, part), dealt[part].camps.map((c) => JSON.stringify(c.waves)).sort(), part)
-  assert.deepEqual([zone.finds.length, zone.orbs.length > 9], [ZONE.finds.length, true])
+  const dealt = dealOf(seed, region, floor)
+  for (const part of PARTS) if (parts(zone).includes(part)) assert.deepEqual(peopleIn(zone, part), dealt[part].camps.map((c) => JSON.stringify(c.waves)).sort(), part)
+  assert.deepEqual([zone.finds.length, zone.orbs.length > (region === 'works' ? 9 : 5)], [ZONE.finds.length - (region === 'works' ? 0 : 2), true])
   // The last fight is in the middle of the last hall, has room, and has to be won.
   const last = zone.groups.flatMap((g, i) => (g.part === 'doorkeeper' ? [i] : []))
-  assert.deepEqual([...zone.exits[0].needs].sort(), last)
+  for (const e of zone.exits) assert.deepEqual([...e.needs].sort(), last)
+  assert.deepEqual(zone.exits.map((e) => !!e.deeper), isLastFloor(region, floor) ? [false] : [true, false])
   const crowd = zone.groups[last.find((i) => zone.groups[i].after === undefined)!]
   assert.ok(open(plan, crowd.at, 5), 'the last fight has 10 m of open floor')
   // That hall is the end, so the way to anywhere else never leads through it.
@@ -59,7 +60,7 @@ export function checkZone(seed: number, region: RegionId = 'crypt', drawn = zone
   assert.ok(ways(plan, zone.start, others).flat().every((c) => dist(middle(plan, c), crowd.at) > 5), 'a way leads through the hall')
   // A boss stands before the way out and wakes once his crowd is beaten.
   const boss = zone.groups.find((g) => g.after !== undefined)
-  if (region === 'crypt') assert.ok(boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
+  if (region === 'crypt') assert.ok(!isLastFloor(region, floor) ? !boss : boss && zone.groups[boss.after!] === crowd && dist(boss.at, zone.exits[0].at) < 6, 'the boss keeps the way out')
   if (region === 'crypt') return assert.ok(!plan.mire)
   // The region's boss lies beside the last hall in ground that is solid, and has floor before it for its head and antlers.
   assert.ok(zone.beast, 'no place for the beast')

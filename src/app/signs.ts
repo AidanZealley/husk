@@ -28,7 +28,7 @@ export class Signs {
   /** `ready` says how ready the player is for the boss of a region, if it has one. */
   constructor(private pipe: Pipeline, private ready: (region: RegionId) => Ready | null) {}
 
-  /** `region` is the one this dive is in, if there is a dive. */
+  /** `region` is the one whose boss is on this floor, if there is one. */
   draw(run: Run, hero: Hero, stage: Stage, on: boolean, region?: RegionId) {
     this.ahead(run, hero, on ? region : undefined)
     this.pit(run, hero, stage, on)

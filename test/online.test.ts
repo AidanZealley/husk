@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { atBoss, begin, enter, findsOf, placeOf } from '../src/sim/dive.ts'
+import { wayTo } from '../src/sim/places.ts'
 import { makeBot } from '../src/sim/bot.ts'
 import { type Input, isOver, join, type Run, type RunEvent } from '../src/sim/run.ts'
 import { SKILL_LEVELS } from '../src/sim/skills.ts'
@@ -184,7 +185,7 @@ test('online: a bot plays for whoever is busy, and nothing moves while both are'
 // Not true of every fight. In about one of twelve, over seeds 200 to 290, a wrong guess shows some kills or a drop a second time, so a change to what a fight comes to can land this on such a seed.
 test('online: what happens is shown once', () => {
   for (const line of [GOOD, BAD]) {
-    const { a, b, world } = quiet(line, { seed: 78, foreign: true })
+    const { a, b, world } = quiet(line, { seed: 84, foreign: true })
     world.run(30)
     const count = (p: Page, type: string) => p.events.filter((e) => e.type === type).length
     assert.ok(count(a, 'kill') > 5)
@@ -208,7 +209,8 @@ test('online: two play a whole dive, from area to area and through a dungeon, an
     assert.deepEqual(areas[1], areas[0])
     assert.ok(a.net.taken.length > 3)
     assert.deepEqual(a.net.taken, b.net.taken)
-    const dealt = Object.values(findsOf(a.net.dive!)).flat().map((f) => f.id)
+    const { id: way, seed, region, floor: last } = a.net.dive!
+    const dealt = Array.from({ length: last + 1 }, (_, floor) => Object.values(findsOf(wayTo(way, seed, region, floor)))).flat(2).map((f) => f.id)
     for (const id of b.net.taken) assert.ok(dealt.includes(id))
   }
 })

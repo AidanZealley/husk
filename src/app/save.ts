@@ -114,9 +114,9 @@ function storage() {
 /** Where the dive in a save was left, as far as that can be told without reading all of it. */
 function leftIn(store: Storage): Way | null {
   try {
-    // One from before there were regions was in the first.
+    // One from before there were regions was in the first, and one from before there were floors on the first.
     const { now, dive = now } = JSON.parse(store.getItem(KEY)!).profile
-    const at = { region: FIRST_REGION, ...dive.at }
+    const at = { region: FIRST_REGION, floor: 0, ...dive.at }
     return isNamed(at) ? at : null
   } catch {
     return null

@@ -513,13 +513,26 @@ class Ground {
 
 // ------------------------------------------------------------------ drawing
 
+/** The camps of the two side ways, which a floor of several does without. */
+const ASIDE = /[m-s]/
+/** The same charts without what lies aside of the way on. One whose other places hang on that has no such form. */
+export const shorter = (charts: Chart[]): Chart[] => charts.flatMap((chart) => {
+  const gone = new Set(Object.entries(chart.places).flatMap(([name, { camps = '' }]) => (ASIDE.test(camps) ? [name] : [])))
+  const places = Object.fromEntries(Object.entries(chart.places).filter(([name]) => !gone.has(name)))
+  if (Object.values(places).some(({ by }) => by && gone.has(by[0]))) return []
+  return [{ ...chart, places, links: chart.links.split(' ').filter((l) => !gone.has(l[0]) && !gone.has(l[1])).join(' ') }]
+})
+
 /** The low wall round the back of a way down, which carries its lanterns. It opens toward the camera. */
 const PARAPET = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [1, -1]].map(([x, z]) => z * W + x)
 /** Rock around the drawing, for scenery to stand in. */
 const EDGE = 3
 
-/** Draws one zone, or gives nothing when something would not fit. The marks are those of every zone in `places.ts`. */
-export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string } | null {
+/**
+ * Draws one zone, or gives nothing when something would not fit. The marks are those of every zone in `places.ts`. One that is not the `last` floor has a second
+ * gate in its hall, `Y`, beside the way on, and no boss.
+ */
+export function drawZone(s: Rng, chart: Chart, last = true): { name: string; drawing: string } | null {
   const way = roll(s, [0, 7])
   const g = new Ground()
   for (const [name, place] of Object.entries(chart.places)) if (!g.set(s, name, place, way)) return null
@@ -577,13 +590,20 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
   if (!gate) return null
   marks.set(gate.at, 'X')
   const keeper = gate.at + gate.out * 3
-  if (!roomy(keeper, 1)) return null
-  marks.set(keeper, 'J')
+  if (last) {
+    if (!roomy(keeper, 1)) return null
+    marks.set(keeper, 'J')
+  } else {
+    // Far enough that nobody takes one for the other, and near enough that both are on the screen.
+    const other = gates(cells('K'), W, wall, 2).filter(({ at }) => { const d = far(at, gate.at); return d >= 5 && d <= 11 }).sort((a, b) => far(a.at, gate.at) - far(b.at, gate.at))[0]
+    if (!other) return null
+    marks.set(other.at, 'Y')
+  }
   const mire = chart.open ? g.flood(s, camps.slice(1), [start, pit, gate.at, keeper, heart, ...camps]) : new Set<number>()
 
   // What a camp drops falls where its last one does, so these only have to lie somewhere sensible.
   const beside = (mark: string) => { const [at] = [...marks].find(([, m]) => m === mark)!; return shuffled(s, [1, 2, W, 2 * W, -1, -W, W + 1, W - 1].map((n) => at + n)).filter((c) => !wall(c) && !mire.has(c)) }
-  for (const [find, camp] of ['Ea', 'Gd', 'Hp', 'Is', 'DJ']) if (put(find, beside(camp)) === undefined) return null
+  for (const [find, camp] of ['Ea', 'Gd', 'Hp', 'Is', last ? 'DJ' : 'Dt']) if ((camp === 'J' || [...marks.values()].includes(camp)) && put(find, beside(camp)) === undefined) return null
   // The one in plain sight has a wall behind it, for its shrine.
   const trunk = [gate.at]
   while (steps[trunk.at(-1)!]) trunk.push(NEXT.map((n) => trunk.at(-1)! + n).find((c) => steps[c] === steps[trunk.at(-1)!] - 1)!)
@@ -612,8 +632,8 @@ export function drawZone(s: Rng, chart: Chart): { name: string; drawing: string 
 /** What a region's zones can be, and what may differ from one to the next: how many cells of floor there are, and how many steps from start to way out. */
 type Land = { charts: Chart[]; room: Span; way: Span }
 export const LANDS: Record<RegionId, Land> = {
-  // Set around the zone drawn by hand.
-  crypt: { charts: CHARTS, room: [1450, 2150], way: [70, 150] },
+  // One floor of three, without the side ways.
+  crypt: { charts: shorter(CHARTS), room: [1150, 1550], way: [70, 150] },
   works: { charts: OPEN_CHARTS, room: [2300, 3700], way: [80, 190] },
 }
 /** How near an enemy notices the hero, and how far from the middle of its camp it may stand. */
@@ -643,7 +663,7 @@ export function* flaws(area: Area, { room, way: length }: Land = LANDS.crypt): G
   if (floor.some((c) => steps[c] < 0)) yield 'floor nobody can reach'
 
   // Every part begins, and on the whole lies, further in than the one before.
-  const depth = (part: Part) => { const all = groups.filter((g) => g.part === part).map((g) => steps[at(g.at)]); return [Math.min(...all), all.reduce((a, b) => a + b, 0) / all.length] }
+  const depth = (part: Part) => { const all = groups.filter((g) => g.part === part).map((g) => steps[at(g.at)]); return !all.length ? [Infinity, Infinity] : [Math.min(...all), all.reduce((a, b) => a + b, 0) / all.length] }
   for (const [a, b] of [['way in', 'first crowd'], ['first crowd', 'two ways'], ['first crowd', 'safer'], ['first crowd', 'harder']] as const) if (depth(a).some((d, i) => d >= depth(b)[i])) yield `${b} before ${a}`
 
   // The way on.

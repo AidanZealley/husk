@@ -27,8 +27,8 @@ export const ECONOMY = {
   trade: {
     piece: { ore: 60, cores: 1 } as Cost,
     sealed: { ore: 80 } as Cost,
-    /** Out and back again always costs something, so there is nothing to be made by going round. */
-    swaps: [[{ ore: 40 }, { cores: 1 }], [{ cores: 1 }, { ore: 25 }]] as readonly (readonly [Cost, Cost])[],
+    /** Never the other way: what lies deep has to be fetched from there. */
+    swap: [{ cores: 1 }, { ore: 25 }] as readonly [Cost, Cost],
   },
 }
 
