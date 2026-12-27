@@ -49,7 +49,8 @@ export class Signs {
       if (p.textContent !== text) p.textContent = text
       if (p.className !== kind) p.className = kind
       const [x, y] = this.pipe.locate(at.x, at.z, stage.focus, top)
-      p.hidden = x < -100 || y < -100 || x > innerWidth + 100 || y > innerHeight + 200
+      const margin = isCamp(run.area) ? 0 : 100
+      p.hidden = x < -margin || y < -margin || x > innerWidth + margin || y > innerHeight + 200
       // Where several lie in a heap only the nearest are named, because names on top of each other say nothing.
       if (kind === 'find' && !p.hidden) {
         if (named.some(([a, b]) => Math.abs(x - a) < 190 && Math.abs(y - b) < 34)) p.hidden = true
@@ -62,7 +63,7 @@ export class Signs {
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
 
-  /** The camp is small enough that nobody in it should go without a name, so a sign there stays on the window, and goes under whatever it would cover. */
+  /** Keep nearby names on the window, below anything they would cover. */
   private within(p: HTMLElement, x: number, y: number, taken: { left: number; right: number; top: number; bottom: number }[]) {
     const [w, h] = [p.offsetWidth, p.offsetHeight]
     const left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)))

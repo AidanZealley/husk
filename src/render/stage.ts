@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
 import { drape } from './terrain'
-import { CAMP, isCamp, livingIn, peopleIn } from '../sim/camp'
+import { isCamp, livingIn, peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
@@ -224,10 +224,10 @@ export class Stage {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
       if (first) this.tell({ type: 'falls', item, x: at.x, z: at.z })
     }, ({ hero, x, z }) => this.tell({ type: 'raised', hero, x, z }), (by, rank, first) => this.given(by, rank, first))
-    if (id === 'nexus') {
+    if (w.surface) {
       // Body poses are rigid. Rings and other effects follow the surface under each vertex.
       for (const p of this.players) this.scene.add(p.mark, ...(heroes > 1 ? [p.rescue] : []))
-      this.treads = drape(CAMP, [
+      this.treads = drape(w.surface, [
         ...this.players.flatMap(p => [p.mark, p.rescue]), ...[...this.rings, ...this.slashes, ...this.scars].map(f => f.m),
         this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group,
       ])
@@ -769,7 +769,10 @@ export class Stage {
       // The inventory, the smith and the trader show the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
       p.group.visible = !!h
       if (!h) { p.mark.visible = p.rescue.visible = false; return }
-      if (run.area.terrain) p.group.position.y = run.area.terrain.height(h)
+      if (run.area.terrain) {
+        p.group.position.y = run.area.terrain.height(h)
+        p.group.updateWorldMatrix(true, false)
+      }
       p.kit = opts.kits[i]
       const { look, arms } = p.kit
       const color = i === this.me ? glowOf(look.chest) : FRIEND

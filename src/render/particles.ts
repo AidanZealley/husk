@@ -34,6 +34,9 @@ export class Sparks {
           }
           at += v*t; at.y = max(FLOOR, at.y - .5*FALL*t*t);
           vC = tint.rgb;
+          #ifdef TREADS
+            at.y+=floorAt(at.xz);
+          #endif
           gl_Position = projectionMatrix*viewMatrix*vec4(at + position*speed.w*clamp(left*5., 0., 1.), 1.); }`,
       fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor=vec4(vC,1.); }',
     }))

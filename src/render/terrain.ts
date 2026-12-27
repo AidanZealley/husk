@@ -24,11 +24,10 @@ export function drape(area: Area, effects: THREE.Object3D[]) {
     m.onBeforeCompile = (shader, renderer) => {
       compile(shader, renderer)
       shader.uniforms.treads = { value: map }
-      const sample = `uniform sampler2D treads;
+      const sample = `#define TREADS
+        uniform sampler2D treads;
         float floorAt(vec2 p){return texture2D(treads,p/vec2(${width},${depth})+.5).r;}\n`
       shader.vertexShader = sample + shader.vertexShader
-        .replace('gl_Position=projectionMatrix*viewMatrix*w;', 'w.y+=floorAt(w.xz); gl_Position=projectionMatrix*viewMatrix*w;')
-        .replace('gl_Position = projectionMatrix*viewMatrix*vec4(at', 'at.y+=floorAt(at.xz); gl_Position = projectionMatrix*viewMatrix*vec4(at')
         .replace('#include <project_vertex>', `#include <project_vertex>
           gl_Position+=projectionMatrix*viewMatrix*vec4(0.,floorAt(instanceMatrix[3].xz),0.,0.);`)
     }

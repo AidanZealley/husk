@@ -16,6 +16,8 @@ import type { Moment } from './crowd'
 
 export type World = {
   look: Look
+  /** For a world whose areas share one stepped floor. */
+  surface?: Area
   foe: { color: string; glow: string; outfit: Outfit }
   /** Dust or embers in the air. */
   motes?: { color: string; rise: number; /** The only floor of a delve that has them, from 0, if not all do. */ floor?: number }

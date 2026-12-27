@@ -14,6 +14,7 @@ This is a hub between runs. It uses the existing area and profile reducer. Walki
 | Floor, walls, exits, yard and residents | camp.ts builds the area from one drawing | step, peopleIn, beside, the renderer and signs |
 | Positions, actions and dust | step | Stage, prompts, controls and sound |
 | Open screen and selection | setMode for the screen, each screen for its own selection | Input and portrait |
+| Solo worlds for the Nexus and its gates | openWorld keeps one Stage per world | travel prepares both sides on first load, then Stage.present binds the destination to the pipeline |
 | Time since waking after a fall | Stage | Passing, hero pose and the crystal's light |
 
 Input and rendering run on the page. A screen pauses walking. The page records a purchase as one event, so paying and receiving cannot separate. A trial changes no gear or skill ownership. The teacher can also visit a cleared floor without becoming a resident there.

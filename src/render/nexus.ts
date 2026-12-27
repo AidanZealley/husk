@@ -29,6 +29,7 @@ export const nexus: World = {
   foe: { color: '#917357', glow: '#ffc87c', outfit: roots },
   dust: '#dcb575',
   mirrorY: null,
+  surface: area,
   build: orchard,
   look: {
     palette,
@@ -158,6 +159,21 @@ function orchard(scene: THREE.Scene) {
     }
   }
 
+  // Hooded lights at the four landings. Follow the amber pair up to the Crypt.
+  for (const side of [-1, 1]) {
+    for (const along of [-1, 1]) {
+      for (const p of [{ x: along * 5, z: side * 2.57 }, { x: side * 2.57, z: along * 6.5 }]) {
+        const { x, z } = p, y = ground(p)
+        s.add(x, y + 0.38, z, 0.34, 0.83, 0.34, DARK)
+        for (const v of [0.82, 1.34]) s.add(x, y + v, z, 0.49, 0.1, 0.49, GOLD)
+        const west = x < -4
+        const light = west ? awake : glow
+        light.add(x, y + 1.08, z, 0.28, 0.44, 0.28, west ? '#75ffca' : z < -5 ? '#ffbd59' : '#c29b58')
+        if (west) sealed.add(x, y + 1.08, z, 0.28, 0.44, 0.28, '#7e8e70')
+      }
+    }
+  }
+
   // Fallen masonry in the shallows beyond the paths, with small trees rooted in it.
   for (let i = 0; i < 170; i++) {
     const x = (random() - 0.5) * 64,
@@ -173,7 +189,7 @@ function orchard(scene: THREE.Scene) {
     for (let j = 0; j < 6; j++) bush(x + (random() - 0.5) * 3, top + h + random() * 1.4, z + (random() - 0.5) * 3, 1 + random())
   }
 
-  let worksLight: THREE.PointLight
+  const worksLight = lamp(thresholds[1].x, ground(thresholds[1]) + 1.5, thresholds[1].z, '#72ffb5', 0)
   // The gate fronts sit just beyond their thresholds. A shut pair of doors still has its bronze seal.
   for (const { at, region, west } of gates) {
     const y = ground(at)
@@ -214,8 +230,7 @@ function orchard(scene: THREE.Scene) {
     }
     if (region) block(0, 3.74, -0.19, 0.65, 0.65, 0.14, light, pi / 4, true)
     if (region) {
-      const torch = lamp(at.x, y + 1.5, at.z, light, 22)
-      if (works) worksLight = torch
+      if (!works) lamp(at.x, y + 1.5, at.z, light, 22)
       for (let i = 0; i < 4; i++) block(0, 0.025, 0.42 * i - 0.55, 1.65 - i * 0.25, 0.04, 0.08, light, 0, true)
     }
   }
@@ -246,10 +261,36 @@ function orchard(scene: THREE.Scene) {
         s.add(x + i * 0.64, y + 2.33, z + 0.76, 0.63, 0.32, 0.08, color)
       }
       for (const dx of [-1.7, 1.7]) glow.add(x + dx, y + 1.8, z + 0.72, 0.21, 0.42, 0.22, '#ffd883')
+      // A woven runner, worn pale at the counter.
+      for (let j = -6; j <= 6; j++) {
+        const stripe = Math.abs(j) === 5 ? '#d8ae64' : j % 3 ? '#315653' : '#507269'
+        s.add(x + j * 0.31, y + 0.022, z + 3.31, 0.31, 0.04, 2.15, stripe)
+      }
+      // Folded blankets and jars of dye, under the striped awning.
+      for (let j = 0; j < 4; j++) {
+        s.add(x + 1.48, y + 0.58 + j * 0.1, z + 1.38, 0.66, 0.1, 0.81, j % 2 ? '#377578' : '#bd823a', [0, j * 0.12, 0])
+        const u = x - 1.73 + (j % 2) * 0.32, v = z + 1.23 + Math.floor(j / 2) * 0.33
+        s.add(u, y + 0.71, v, 0.26, 0.39, 0.26, j % 2 ? '#80ae95' : '#875678')
+        s.add(u, y + 0.97, v, 0.15, 0.14, 0.15, GOLD)
+      }
       lamp(x, y + 1.5, z + 1.4, '#ffd67b', 9)
     }
   }
 
+  // The broken ends of matching bronze rings are still visible beneath the water.
+  for (let j = 0; j < 90; j++) {
+    const a = j * pi / 45, x = Math.cos(a), z = Math.sin(a)
+    if (Math.min(Math.abs(x), Math.abs(z)) < 0.43 || j % 11 < 2) continue
+    const r = 14.2, y = -2.14 + 0.37 * Math.sin(a * 4)
+    rock.add(r * x, y, r * z, 0.55, 0.54, 0.92, '#776246', [0, -a, 0])
+    if (j % 3 === 0) glow.add(r * x, y + 0.28, r * z, 0.14, 0.04, 0.29, '#529f96', [0, -a, 0])
+  }
+  // Windfallen fruit and a scattering of leaves beneath the boughs.
+  for (let i = 0; i < 85; i++) {
+    const x = tree.x + random() * 6.8 - 1.7, z = tree.z + random() * 6.8 - 1.7
+    if (Math.hypot(x, z) < 1.95 || x < -4.42 || z < -4.42) continue
+    s.add(x, ground({ x, z }) + 0.035, z, 0.12, 0.035, 0.24, i % 3 ? '#bc803b' : '#deae49', [0, random() * pi, 0.12])
+  }
   // The inlay where the dust settles.
   for (let i = 0; i < 40; i++) {
     const a = (i * pi) / 20
@@ -257,20 +298,26 @@ function orchard(scene: THREE.Scene) {
     s.add(Math.sin(a) * r, 0.017 + ground(area.start), Math.cos(a) * r, 0.26, 0.032, i % 5 ? 0.09 : 0.42, GOLD, [0, a, 0])
     if (i % 5 === 0) glow.add(Math.sin(a) * 1.48, 0.04 + ground(area.start), Math.cos(a) * 1.48, 0.12, 0.04, 0.12, '#ffdda0', [0, a, 0])
   }
-  // A rack of practice spears, low benches and straw mats in the yard.
+  // A rack of practice spears and straw mats in the yard.
   for (const p of area.yard!.dummies) {
     for (let j = -3; j <= 3; j++) s.add(p.x, ground(p) + 0.018, p.z + j * 0.24, 1.85, 0.035, 0.22, j % 3 ? '#967442' : '#674632')
   }
-  const { x, z } = area.yard!.teacher
-  for (const side of [-1, 1]) s.add(x + 2.62, ground({x,z}) + 0.67, z + side * 1.25, 0.18, 1.5, 0.2, WOOD)
-  for (const y of [0.3, 1.2]) s.add(x + 2.62, ground({x,z}) + y, z, 0.22, 0.18, 2.85, WOOD)
+  const { x, z } = area.yard!.teacher, floor = ground(area.yard!.teacher)
+  for (const side of [-1, 1]) s.add(x + 2.62, floor + 0.67, z + side * 1.25, 0.18, 1.5, 0.2, WOOD)
+  for (const y of [0.3, 1.2]) s.add(x + 2.62, floor + y, z, 0.22, 0.18, 2.85, WOOD)
   for (let i = -2; i <= 2; i++) {
-    s.add(x + 2.56, ground({x,z}) + 1, z + i * 0.46, 0.09, 2.1, 0.09, GOLD, [0,0,0.24])
-    s.add(x + 2.31, ground({x,z}) + 2.14, z + i * 0.46, 0.18, 0.39, 0.16, STONE, [0,0,0.24])
+    s.add(x + 2.56, floor + 1, z + i * 0.46, 0.09, 2.1, 0.09, GOLD, [0, 0, 0.24])
+    s.add(x + 2.31, floor + 2.14, z + i * 0.46, 0.18, 0.39, 0.16, STONE, [0, 0, 0.24])
   }
-  const crown = landmark(s, glow, awake)
-  const h = tree
-  const pulse = lamp(h.x + 1.24, ground(h) + 1.26, h.z + 1.24, '#85ffdf', 6)
+  const player = new THREE.Vector3()
+  // Look through tall stone only where it would hide the hero.
+  const cut = `vec3 d = vW - player;
+    if(dot(d,cross(uR,uU))>.6 && length(vec2(dot(d,uR),dot(d,uU)*.82))<1.45) discard;`
+  const uniform = { player: { value: player } }
+  const behind = { ...uniform, cut }
+  const crown = landmark(s, glow, awake, behind)
+  const high = ground(tree)
+  const pulse = lamp(tree.x + 1.24, high + 1.26, tree.z + 1.24, '#85ffdf', 6)
   lamp(0, ground(area.start) + 2.25, 0, '#ffd982', 8, 6)
   const mote = additive('void main(){gl_FragColor=vec4(2.,1.6,.68,.8);}', {})
   const dust = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.06), mote, 92)
@@ -279,11 +326,6 @@ function orchard(scene: THREE.Scene) {
   const m = new THREE.Matrix4()
   scene.add(dust)
 
-  const player = new THREE.Vector3()
-  // Look through tall stone only where it would hide the hero.
-  const cut = `vec3 d = vW - player;
-    if(dot(d,cross(uR,uU))>.6 && length(vec2(dot(d,uR),dot(d,uU)*.82))<1.45) discard;`
-  const uniform = { player: { value: player } }
   const stone = toon({ grime: 0.53, fragmentHead: 'uniform vec3 player,uR,uU;', after: cut }, uniform)
   const lit = toon({ fragmentHead: 'uniform vec3 player,uR,uU;', after: cut + ' o=vColor.rgb*1.95;' }, uniform)
   const paving = toon({
@@ -296,7 +338,7 @@ function orchard(scene: THREE.Scene) {
   })
   const open = awake.mesh(lit), shut = sealed.mesh(stone)
   scene.add(crown, open, shut)
-  scene.add(rock.mesh(paving), s.mesh(stone), glow.mesh(lit), foliage(leaves, '#56813d', 23, 67, 0.21), grass(weeds, 'c=vec3(.105,.22,.05);', 8))
+  scene.add(rock.mesh(paving), s.mesh(stone), glow.mesh(lit), foliage(leaves, '#56813d', 23, 67, 0.21, behind), grass(weeds, 'c=vec3(.105,.22,.05);', 8))
   return {
     unmirrored: [],
     shift: {
@@ -309,27 +351,27 @@ function orchard(scene: THREE.Scene) {
       follow(run) { camp.heroes = run.heroes },
     },
     tick(time, hammer, hero, waking) {
-    camp.tick(time, hammer)
-    if (!hero) return
-    player.set(hero.x, ground(hero) + 0.95, hero.z)
-    pulse.intensity = (open.visible ? 17 : 6) + 46 * Math.sin(Math.min(1, (waking ?? 0) / 1.5) * pi) ** 2
-    pulse.intensity *= 1 * (1 + 0.22 * Math.sin(time * 1.45))
-    flecks.forEach(([a, r, start], i) => {
-      const t = (start + time * 0.17) % 1
-      const radius = (0.74 + r) * (1 - t)
-      m.makeRotationY(pi / 4).setPosition(
-        Math.sin(a + t) * radius + Math.min(1, t * 2) * h.x,
-        ground(h) + 0.06 + 2.6 * t,
-        Math.cos(a + t) * radius + Math.min(1, t * 2) * h.z,
-      )
-      dust.setMatrixAt(i, m)
-    })
-    dust.instanceMatrix.needsUpdate = true
+      camp.tick(time, hammer)
+      if (!hero) return
+      player.set(hero.x, ground(hero) + 0.95, hero.z)
+      pulse.intensity = (open.visible ? 17 : 6) + 46 * Math.sin(Math.min(1, (waking ?? 0) / 1.5) * pi) ** 2
+      pulse.intensity *= 1 + 0.22 * Math.sin(time * 1.45)
+      flecks.forEach(([a, r, start], i) => {
+        const t = (start + time * 0.17) % 1
+        const radius = (0.74 + r) * (1 - t)
+        m.makeRotationY(pi / 4).setPosition(
+          Math.sin(a + t) * radius + Math.min(1, t * 2) * tree.x,
+          high + 0.06 + 2.6 * t,
+          Math.cos(a + t) * radius + Math.min(1, t * 2) * tree.z,
+        )
+        dust.setMatrixAt(i, m)
+      })
+      dust.instanceMatrix.needsUpdate = true
     },
   }
 }
 
-function landmark(s: Blocks, glow: Blocks, awake: Blocks) {
+function landmark(s: Blocks, glow: Blocks, awake: Blocks, behind: Parameters<typeof foliage>[5]) {
   const heart = tree, y = ground(tree), BRASS = GOLD, LIGHT = '#8affe6'
   const random = rng(17)
   const clumps: { p: THREE.Vector3; r: number }[] = []
@@ -342,23 +384,24 @@ function landmark(s: Blocks, glow: Blocks, awake: Blocks) {
   const leaves = (u: number, v: number, w: number, r: number) => clumps.push({ p: spot(u, v, w), r })
   block(0, 1.04, 0.81, 0.57, 0.57, 0.57, LIGHT, pi / 4)
   block(0, 1.04, 1.13, 0.26, 0.26, 0.09, '#ffda75', pi / 4)
-    // One old fruit tree has taken root in a pair of split stones.
-    for (const side of [-1, 1]) {
-      block(side * 0.57, 0.56, 0, 0.76, 1.63, 1.14, STONE, -side * 0.26)
-      block(side * 0.25, 0.62, 0.59, 0.06, 1.44, 0.05, LIGHT, -side * 0.26)
-      block(side * 0.57, 2.15, 0, 0.44, 2.64, 0.57, '#664232', -side * 0.39)
-      block(side * 1.57, 2.93, 0, 0.28, 1.94, 0.42, '#734530', -side * 1.06)
-      for (let j = 0; j < 5; j++) leaves(side * (1 + random() * 1.66), 3.48 + random() * 0.59, random() - 0.55, 0.73 + random() * 0.5)
-      for (let j = 0; j < 3; j++) {
-        const u = side * (0.92 + j * 0.58)
-        const drop = 0.46 + random()
-        block(u, 3.35 - drop / 2, 0.47, 0.04, drop, 0.05, '#513a2a')
-        const fruit = spot(u, 3.32 - drop, 0.47)
-        if (side > 0) awake.add(fruit.x, fruit.y, fruit.z, 0.21, 0.31, 0.21, LIGHT, [0, pi / 4, pi / 4])
-        block(u, 3.32 - drop, 0.47, 0.19, 0.28, 0.19, side < 0 ? '#ffda75' : BRASS, pi / 4)
-      }
+  // One old fruit tree has taken root in a pair of split stones.
+  for (const side of [-1, 1]) {
+    block(side * 0.57, 0.56, 0, 0.76, 1.63, 1.14, STONE, -side * 0.26)
+    block(side * 0.25, 0.62, 0.59, 0.06, 1.44, 0.05, LIGHT, -side * 0.26)
+    block(side * 0.57, 2.15, 0, 0.44, 2.64, 0.57, '#664232', -side * 0.39)
+    block(side * 1.57, 2.93, 0, 0.28, 1.94, 0.42, '#734530', -side * 1.06)
+    for (let j = 0; j < 5; j++) leaves(side * (1 + random() * 1.66), 3.48 + random() * 0.59, random() - 0.55, 0.73 + random() * 0.5)
+    for (let j = 0; j < 3; j++) {
+      const u = side * (0.92 + j * 0.58)
+      const drop = 0.46 + random()
+      block(u, 3.35 - drop / 2, 0.47, 0.04, drop, 0.05, '#513a2a')
+      const fruit = spot(u, 3.32 - drop, 0.47)
+      if (side > 0) awake.add(fruit.x, fruit.y, fruit.z, 0.21, 0.31, 0.21, LIGHT, [0, pi / 4, pi / 4])
+      block(u, 3.32 - drop, 0.47, 0.19, 0.28, 0.19, side < 0 ? '#ffda75' : BRASS, pi / 4)
     }
-    block(-0.22, 1.22, 0.08, 0.65, 2.5, 0.78, '#563b34', 0.25)
-    leaves(-0.24, 4.27, 0, 1.1)
-  return foliage(clumps, '#eb9e37', 91, 115, 0.21)
+  }
+  block(-0.22, 1.22, 0.08, 0.65, 2.5, 0.78, '#563b34', 0.25)
+  leaves(-0.24, 4.27, 0, 1.1)
+
+  return foliage(clumps, '#eb9e37', 91, 115, 0.21, behind)
 }

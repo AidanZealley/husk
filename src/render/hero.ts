@@ -494,6 +494,7 @@ export class HeroView {
     // Blink while protected, so the safe window is readable.
     // Only the figure: hiding a light changes the light count, which recompiles every material.
     this.figure.visible = this.outline.visible = !stands(hero) || hero.safe <= 0 || Math.sin(t * 45) > -0.4
+    this.outline.material.clippingPlanes![0].constant = -this.root.parent!.position.y
     this.shine.update(hero, this.joints, this.size.f, !stands(hero) ? TEMPER[1] : this.finery, dt, this.swell(act, dt))
     this.root.updateMatrix()
     this.joints.chest.updateMatrix()

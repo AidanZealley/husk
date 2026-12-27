@@ -178,15 +178,10 @@ function start(next: Mode, botSkill?: number) {
 async function travel(to: Route | null, heroes: number, arrive: () => void) {
   if (mode === 'loading') return
   setMode('loading')
-  if (to) {
-    await ready(to)
-    if (!warm.has('nexus')) await raiseWorld('nexus', 1, 0)
-  } else {
-    for (const id of profile().open) {
-      const world = REGIONS[id].world
-      if (!warm.has(world)) await raiseWorld(world, 1, 0)
-    }
-  }
+  if (to) await ready(to)
+  // A return can open the next gate. Prepare both sides on the first load, including
+  // the far side of that gate, so even the first walk home after a victory links nothing.
+  for (const world of gates) if (!warm.has(world)) await raiseWorld(world, 1, 0)
   await raiseWorld((to ? areasOf('above', to)[0] : campWith(profile().open)).world, heroes, heroes > 1 ? friend?.seat ?? 0 : 0)
   ui.fade()
   arrive()
@@ -436,11 +431,12 @@ function back() { if (!worked()?.back()) closeScreen() }
 
 // The solo scenes on either side of a gate share the pipeline. Keep their programs alive
 // between trips. Arenas and multiplayer stages still live only as long as they are in use.
+const gates = new Set<Stage['id']>(['nexus', ...REGION_IDS.map(id => REGIONS[id].world)])
 const warm = new Map<Stage['id'], Stage>()
 function openWorld(id: Run['area']['world'], heroes: number, me: number = seat(), later = false) {
   if (stage.id === id && stage.heroes === heroes && stage.me === me) return false
   if (warm.get(stage.id) !== stage) stage.dispose()
-  const keep = heroes === 1 && me === 0 && (id === 'nexus' || id === 'crypt-zone' || id === 'wilds-zone')
+  const keep = heroes === 1 && me === 0 && gates.has(id)
   const ready = keep && warm.get(id)
   if (ready) {
     stage = ready
