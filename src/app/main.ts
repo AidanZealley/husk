@@ -12,6 +12,7 @@ import { anvilIn, type Kit, Stage } from '../render/stage'
 import { exalted, type Level } from '../render/temper'
 import { ARENAS } from '../sim/arenas'
 import { makeBot } from '../sim/bot'
+import { Vitals } from './vitals'
 import { atBoss, beforeBoss, begin, type Dive, enter, halve, isBeaten, isDive, inDungeon, mark, onward, placeOf, type Way as Route } from '../sim/dive'
 import { isEndless } from '../sim/area'
 import { beside, campWith, isCamp } from '../sim/camp'
@@ -98,6 +99,8 @@ let dive: Dive | null = null
 /** Where and when the hero fell on this dive, to send with its result. */
 let falls: { area: string; x: number; z: number; time: number }[] = []
 let run: Run
+const vitals = new Vitals()
+vitals.stand(settings.vitals)
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
 /** Plays the second hero. While there is one, every run of the dive is made for two. */
@@ -463,6 +466,7 @@ const ui: UI = new UI(settings, {
     // Another grade has another dungeon.
     foresee()
     exalted.way = settings.exalted
+    vitals.stand(settings.vitals)
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)
@@ -625,6 +629,7 @@ function beat(now: number) {
   if (!drawn) return
   draw(dt)
   ui.hud(run, me(), rules(), trial)
+  vitals.draw(run, me(), rules(), dt)
   log.add(ms, performance.now() - began)
 }
 // A new size clears the picture.
@@ -720,7 +725,7 @@ function advance(steps: number) {
     // With a friend, what was found is known from the run and not from what is seen of it.
     if (e.type === 'find' && !net) take(e)
     if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === seat()) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
-    if (e.type === 'unready' && e.hero === seat()) ui.lacks()
+    if (e.type === 'unready' && e.hero === seat()) vitals.lacks()
     if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === seat()) ui.hurt()
     if (e.type === 'lost' && !isOver(run)) ui.banner(`${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }

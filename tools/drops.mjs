@@ -49,7 +49,7 @@ else {
   await film.goto(`http://127.0.0.1:${server.httpServer.address().port}/?film&seed=${words.find((w) => w.startsWith('seed='))?.slice(5) ?? (kind === 'prize' ? 2 : 5)}`)
   await film.waitForFunction('window.husk')
   // Only what belongs to the drops: not the name of the place, nor the health of someone who is not allowed to fall.
-  await film.addStyleTag({ content: '#banner, #hp, #ammo, #fade { display: none !important }' })
+  await film.addStyleTag({ content: '#banner, #vitals, #fade { display: none !important }' })
   await film.evaluate(async ([kind, region, many, least]) => {
     await husk.dive('delve', 1, kind === 'prize', false, region)
     husk.settings.rows = 360

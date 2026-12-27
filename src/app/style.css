@@ -31,7 +31,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
-[hidden], .diving .place, .camping #hp, body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
+[hidden], .diving .place, body:not(.camping) :is(#hud .purse, .in-camp), .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
 .ways button { width: 246px; text-align: left; line-height: 1.05 }
 .ways .quiet small { color: var(--dim) }
 .ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
@@ -96,13 +96,41 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
 [data-mode=inventory] #keeping, [data-mode=crafting] #keeping, [data-mode=teaching] #keeping { display: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }
-#hp { width: 300px; height: 24px; background: #0b0814d0; position: relative; box-shadow: 0 0 0 4px #0b0814 }
-#hp i, #hp b { position: absolute; inset: 0 auto 0 0; background: var(--blood); box-shadow: inset 0 -8px #0004, inset 0 4px #fff3 }
-#hp b { background: var(--ink); box-shadow: none; transition: width .5s .25s }
-#hp em { position: absolute; inset: -3px 0 auto 10px; font-style: normal; color: var(--ink) }
-#hp.down i { background: var(--ink) }
-#hp.down em { left: auto; right: 10px; text-shadow: 0 0 4px #0b0814, 0 2px 0 #0b0814, 2px 0 0 #0b0814, -2px 0 0 #0b0814 }
-#hp.down b { display: none }
+/* Health, dust and shots between the two cards. `--k` is one of its pixels, and the places of the cards are `CARDS` in vitals.ts. */
+#vitals { position: fixed; bottom: 0; left: calc(50% - 104 * var(--k)); width: calc(208 * var(--k)); height: calc(96 * var(--k)); display: none; pointer-events: none }
+.aside #vitals { left: 10px }
+:is([data-mode=playing], [data-mode=paused]) #vitals, [data-mode=dead]:not(.waking) #vitals { display: block }
+#vitals canvas { position: absolute; cursor: inherit }
+#vitals > span { position: absolute; left: 0; right: 0; top: calc(26 * var(--k)); text-align: center; font-size: calc(17 * var(--k)); line-height: 1; text-shadow: 0 0 6px #0b0814, 0 4px 0 #0b0814 }
+.slot { --card: calc(40 * var(--k)); --lean: -5deg; position: absolute; left: calc(6 * var(--k)); top: calc(32 * var(--k)); width: var(--card); height: calc(var(--card) * 1.5); padding: 0; background: none; box-shadow: none; line-height: 1; transform-origin: 50% 80%; transform: translate(calc(var(--aside, 0) * var(--k)), calc(var(--down, 0) * var(--k))) rotate(var(--lean)) scale(var(--grown, 1)); filter: brightness(var(--lit, 1)); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+#cast { --lean: 5deg; left: calc(162 * var(--k)) }
+.slot::before { content: ''; position: absolute; inset: calc(-1.6 * var(--k)); clip-path: var(--out); background: #0b0814 }
+.slot > .face > i { position: absolute; inset: 0; clip-path: var(--out) }
+/* As much of it is bright as there is dust for. */
+.slot .dim { background: linear-gradient(to top, #0b081438 var(--fill), var(--hue) var(--fill), var(--hue) calc(var(--fill) + var(--k)), #0b081494 calc(var(--fill) + var(--k))) }
+.slot:not(.ready, .empty) .card { filter: saturate(.3) brightness(.95) }
+.slot .shine, .slot.ready .dim, .slot.empty .dim, .slot.empty .key { display: none }
+.slot.ready .card .edge { background: var(--hue) } .slot.ready .card .level .full { background: #fff }
+.slot.ready::before { inset: calc(-2.4 * var(--k)); background: color-mix(in srgb, var(--hue) 70%, #fff); animation: lit 1.1s steps(4) infinite alternate }
+@keyframes lit { from { background: color-mix(in srgb, var(--hue) 72%, #0b0814) } }
+.slot.ready .shine { display: block; background: linear-gradient(115deg, #0000 45%, #fff7 48% 52%, #0000 55%) 0 0 / 300% 100%; animation: shine 2.6s steps(26) infinite; mix-blend-mode: screen }
+@keyframes shine { 0% { background-position: 100% 0 } 45%, 100% { background-position: 0 0 } }
+.slot.empty .card .edge { background: repeating-linear-gradient(135deg, #6f6684 0 calc(2 * var(--k)), #2d2540 0 calc(4 * var(--k))) }
+.slot.empty .card .picture { display: none } .slot.empty .card .face { inset: calc(2 * var(--k)); background: #1b1630c0 }
+.slot.empty .card .face::after { content: '+'; display: grid; place-items: center; box-shadow: none; background: none; font-size: calc(20 * var(--k)); color: #6f6684 }
+.slot .key { position: absolute; left: 50%; top: calc(-3 * var(--k)); transform: translate(-50%, -50%); min-width: calc(11 * var(--k)); padding: 0 calc(3 * var(--k)) var(--k); font-size: calc(10 * var(--k)); line-height: 1; white-space: nowrap; background: #1b1630; box-shadow: 0 0 0 var(--k) #0b0814 }
+.slot .key kbd { margin: 0 } .slot.ready .key { background: var(--hue) } .slot.ready .key kbd { color: #0b0814 }
+/* What else is low down makes room for it. */
+body { --clear: calc(96 * var(--k) + 14px) } body:not(.aside) :is(#ahead, #won) { bottom: var(--clear) } .aside #hud { bottom: var(--clear) } [data-mode=playing] #keeping { bottom: auto; top: 4px; font-size: 18px }
+/* Under a thumb the cards are buttons, large, still, and one above the other. */
+@media (hover: none) {
+  #vitals, .aside #vitals { left: calc(env(safe-area-inset-left) - 40 * var(--k)) }
+  .slot, #cast { --card: 72px; --lean: 0deg; position: fixed; left: auto; top: auto; right: calc(20px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); transform: scale(var(--grown, 1)); pointer-events: auto }
+  #cast { bottom: calc(146px + env(safe-area-inset-bottom)) }
+  .slot .key { display: none }
+  #vitals .over { display: none }
+}
+@media (prefers-reduced-motion: reduce) { .slot::before, .slot .shine { animation: none !important } }
 /* Lives are shared, so they stand apart from the health of either. */
 #lives { margin-top: 14px; font-size: 24px; line-height: 1; text-shadow: 0 3px 0 var(--night) }
 #lives b { display: inline-block; width: 14px; height: 14px; margin: 0 5px; background: #453a5c; transform: rotate(45deg); box-shadow: 0 0 0 3px #0b0814 }
@@ -119,33 +147,10 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 /* Where something will change. */
 #elites .boss u { position: absolute; inset: -4px auto -4px calc(50% - 2px); width: 4px; background: #0b0814 }
 @keyframes arrive { from { opacity: 0; transform: translateY(-20px) } }
-#ammo { display: flex; gap: 4px; margin-top: 12px; height: 16px }
-#ammo i { width: 12px; height: 16px; background: #0b0814c0 }
-#ammo i.full { background: var(--gold); box-shadow: inset 0 -5px #0004 }
-/* Dust, which pays for heavy attacks and spells. It fills as the dust is seen to arrive, and there is a notch at what each heavy attack costs. The colour is `DUST` in render/dust.ts. */
-#dust { position: relative; width: 206px; height: 18px; margin-top: 14px; background: #0b0814d0; box-shadow: 0 0 0 4px #0b0814 }
-#dust i { position: absolute; inset: 0 auto 0 0; width: var(--full); background: #f6ecd0; box-shadow: inset 0 -5px #0004; transition: width .25s .2s }
-#dust.spent i { transition: none }
-#dust::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--each) - 4px), #5a4a78 calc(var(--each) - 4px) var(--each)) }
-/* What it pays for. They are buttons for a finger, and then they are large and under the right thumb. */
-#heavy, #cast { display: inline-flex; align-items: center; gap: 8px; margin: 12px 14px 0 0; padding: 0; background: none; box-shadow: none; font-size: 22px; line-height: 1; color: var(--dim); text-shadow: 0 3px 0 var(--night); opacity: .7; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
-#heavy kbd, #cast kbd { margin: 0 }
-.camping #hud .purse { margin-top: 16px }
-#heavy.ready, #cast.ready { opacity: 1; color: var(--ink) }
-#cast.ready { color: var(--hue) }
-@media (hover: none) {
-  #heavy, #cast { position: fixed; justify-content: center; margin: 0; right: calc(28px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 88px; height: 88px; border-radius: 50%; background: #0b0814b0; box-shadow: 0 0 0 4px #0b0814; pointer-events: auto }
-  #cast { bottom: calc(136px + env(safe-area-inset-bottom)) }
-  #heavy.ready { background: #f6ecd0; color: #0b0814; text-shadow: none }
-  #cast.ready { background: var(--hue); color: #0b0814; text-shadow: none }
-  #heavy kbd, #cast kbd { display: none }
-}
 #wave, #left { position: fixed; top: 20px; left: 24px; font-size: 32px; text-shadow: 0 3px 0 var(--night) }
 #left { top: 56px; font-size: 22px; color: var(--dim) }
 #banner { position: fixed; inset: 20% 0 auto; text-align: center; font-size: 88px; opacity: 0; pointer-events: none; text-shadow: 0 6px 0 var(--night) }
 #hurt { position: fixed; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(#d8303c00 45%, #d8303c) }
-.low[data-mode=playing] #hp { animation: low .5s steps(2) infinite }
-@keyframes low { 50% { box-shadow: 0 0 0 4px var(--blood) } }
 #busy { position: fixed; right: 24px; top: 20px; font-size: 26px; text-shadow: 0 3px 0 var(--night); display: none }
 [data-mode=title] #busy, [data-mode=testing] #busy { display: block }
 #line { position: fixed; left: 24px; right: 24px; top: 64px; text-align: center; font-size: 24px; color: var(--gold); text-shadow: 0 3px 0 var(--night); pointer-events: none }
@@ -170,7 +175,6 @@ fieldset { border: 0; padding: 0; margin: 10px 0 14px }
 legend { color: var(--dim); padding: 0 }
 fieldset label { display: grid; grid-template-columns: 150px 1fr 60px; gap: 12px; align-items: center }
 output { text-align: right; color: var(--dim) } output.changed { color: var(--gold) }
-@media (prefers-reduced-motion: reduce) { .low #hp { animation: none } }
 #everything .button { padding: 2px 12px }
 
 /* What the smith and the trader share. The hero stands behind them, in the space left free. */
@@ -410,9 +414,6 @@ body:not([data-mode=playing]) #minimap { display: none }
   .diving:not(.camping) #hud .open-inventory { right: 12px; font-size: 18px; padding-inline: 8px }
   #minimap[aria-expanded=true] { --size: min(92vw, 65vh); top: 43% }
   #minimap[aria-expanded=true] > span { font-size: 19px }
-}
-@media (hover: none) and (max-width: 460px) {
-  .diving #hp { max-width: calc(100vw - 164px) }
 }
 @media (max-height: 520px) {
   #minimap { left: 24px; right: auto; top: 90px; width: min(24vh, 110px) }
