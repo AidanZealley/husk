@@ -183,7 +183,7 @@ const truth = shape<Truth>({
 
 /** Everything an event may say, and how to read it. */
 const SAYS = {
-  ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'echo', 'bolt', 'blast', 'burst', 'zap', 'burn'),
+  ...at, id: (v: unknown) => (typeof v === 'string' ? name(v) : whole(v)), dx: far, dz: far, speed: amount, push: far, foe: kind, blow: one('cut', 'back', 'slam', 'heave', 'thrust', 'signature', 'echo', 'bolt', 'blast', 'burst', 'zap', 'burn'),
   hero: seat, weapon: key(WEAPONS), n: nth, facing: far, signature: key(SIGNATURES), part: one('stop', 'open', 'pull', 'rip', 'fly', 'land', 'ring', 'tooth', 'turn', ...FOLLOWS),
   size: amount, gun: key(GUNS), ...spell, held: time, rich: one(true), leg: one(true), heat: share, attack, again: one(true), fork: one(true), back: nth, from: far, group: nth, prize: one(true), item: name, temper: int(1, 5),
 }
@@ -198,7 +198,7 @@ const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],
   dash: ['hero'], empty: ['hero'], heal: ['hero'], down: ['hero'], dead: ['hero'], up: ['hero'], hurt: ['dx', 'dz', 'hero'],
   spark: [], cast: [], rise: [], snap: [], omen: [], windup: ['foe'], strike: ['foe'], crash: ['foe'], shock: ['foe', 'from'], sprout: ['foe', 'size'],
-  wave: ['n'], wake: ['group'], clear: ['group'], leave: [], descend: [], drop: [], smash: ['dx', 'dz'], mend: [], fall: ['size'], find: ['id', 'item', 'hero'],
+  wave: ['n'], wake: ['group'], clear: ['group'], leave: [], descend: [], drop: [], smash: ['dx', 'dz', 'speed'], mend: [], fall: ['size'], find: ['id', 'item', 'hero'],
 }
 const said = shape<Record<string, unknown>>(Object.fromEntries(Object.entries(SAYS).map(([k, read]) => [k, may<unknown>(read)])))
 const event: Read<RunEvent> = (v) => {

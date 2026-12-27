@@ -123,7 +123,7 @@ export function hurtFoe(run: Run, f: Foe, dir: Vec, damage: number, push: number
   // It may have died in this very moment, of what somebody it is linked to was dealt.
   if (!canHit(f) || f.hp <= 0) return
   const spec = specOf(f)
-  const at = { id: f.id, x: on.x, z: on.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero, ...(on.worth > 1 && { rich: true as const }), ...(on.leg && { leg: true as const }) }
+  const at = { ...(run.area.terrain && { push }), id: f.id, x: on.x, z: on.z, dx: dir.x, dz: dir.z, foe: f.kind, blow, hero, ...(on.worth > 1 && { rich: true as const }), ...(on.leg && { leg: true as const }) }
   const stops = STOPS.includes(blow)
   const shove = (share: number) => {
     f.vx = f.vx * (1 - share) + dir.x * push * spec.give * share

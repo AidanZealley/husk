@@ -39,13 +39,14 @@ export const edges = (plan: Plan): { id: number; at: Vec; out: Vec }[] => (plan.
 }))
 
 /** Breaks the barrier there and on either side of it, which is wide enough for anyone. */
-function smash(run: Run, plan: Plan, cell: number, side: number) {
+function smash(run: Run, plan: Plan, cell: number, side: number, from: Vec, dx: number, dz: number, speed: number) {
   const along = beyond(plan, 0, (side + 1) % 4)
   const all = [cell, cell + along, cell - along].filter((c) => drops(plan, c, side)).map((c) => edgeOf(c, side)).filter((id) => !run.broken.includes(id))
   if (!all.length) return
   run.broken.push(...all)
   const { x, z } = middle(plan, cell)
-  emit(run, { type: 'smash', x: x + (OUT[side].x * CELL) / 2, z: z + (OUT[side].z * CELL) / 2, dx: OUT[side].x, dz: OUT[side].z })
+  const out = OUT[side]
+  emit(run, { type: 'smash', x: out.x ? x + out.x * CELL / 2 : from.x, z: out.z ? z + out.z * CELL / 2 : from.z, dx, dz, speed })
 }
 
 /** How fast something has to go towards an edge to go over it. */
@@ -63,7 +64,10 @@ function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, c
     const left = CELL / 2 - ((o.x - mid.x) * out.x + (o.z - mid.z) * out.z)
     // A little before it touches, or whoever charges would have run into it already.
     if (left > size + 0.12 || o.vx * out.x + o.vz * out.z < OVER || !drops(shape, cell, side)) continue
-    if (charging) smash(run, shape, cell, side)
+    if (charging) {
+      const speed = Math.hypot(o.vx, o.vz)
+      smash(run, shape, cell, side, o, o.vx / speed, o.vz / speed, speed)
+    }
     if (!run.broken.includes(edgeOf(cell, side))) continue
     const clear = left + size + 0.05
     // Fast enough to be clear of the edge before landing, however slow the push.
@@ -113,13 +117,36 @@ export function moveBarriers(run: Run) {
     emit(run, { type: 'mend', ...run.area.groups[0].at })
   }
   for (const e of [...run.events]) {
-    if ((e.type !== 'hit' && e.type !== 'kill' && e.type !== 'break') || !STRONG.includes(e.blow)) continue
+    if ((e.type !== 'hit' && e.type !== 'kill') || !STRONG.includes(e.blow)) continue
+    // A glancing blow against the rail carries the body out as well as along it.
+    // Keep the sideways part, and leave a blow aimed back inland alone.
+    const here = cellAt(shape, e)
+    const mid = middle(shape, here)
+    const side = OUT.findIndex((out, i) => drops(shape, here, i) && e.dx * out.x + e.dz * out.z >= -0.25
+      && CELL / 2 - (e.x - mid.x) * out.x - (e.z - mid.z) * out.z <= 1.2)
+    if (side >= 0) {
+      const out = OUT[side]
+      const f = run.foes.find(f => f.id === e.id)
+      const speed = Math.max(8, e.push ?? 0)
+      const dx = out.x || e.dx * 0.55, dz = out.z || e.dz * 0.55
+      const length = Math.hypot(dx, dz)
+      if (f && (f.action.kind === 'stagger' || f.action.kind === 'daze')) {
+        const thrown = Math.min(FASTEST, Math.max(8, Math.hypot(f.vx, f.vz)))
+        f.vx = dx * thrown / length
+        f.vz = dz * thrown / length
+      }
+      smash(run, shape, here, side, e, dx / length, dz / length, speed)
+      continue
+    }
     for (let far = 0; far < BEHIND; far += 0.3) {
       const cell = cellAt(shape, { x: e.x + e.dx * far, z: e.z + e.dz * far })
       if (shape.level[cell] !== 1) break
       const next = cellAt(shape, { x: e.x + e.dx * (far + 0.3), z: e.z + e.dz * (far + 0.3) })
       const side = [0, 1, 2, 3].find((s) => beyond(shape, cell, s) === next && drops(shape, cell, s))
-      if (side !== undefined) { smash(run, shape, cell, side); break }
+      if (side !== undefined) {
+        smash(run, shape, cell, side, { x: e.x + e.dx * far, z: e.z + e.dz * far }, e.dx, e.dz, e.push ?? FASTEST)
+        break
+      }
     }
   }
 }

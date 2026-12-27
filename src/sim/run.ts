@@ -226,7 +226,7 @@ export type Part = 'stop' | 'open' | 'pull' | 'rip' | 'fly' | 'land' | 'ring' | 
 /** Who did it, or whom it happened to, by their place in the run. */
 type Who = { hero: number }
 /** A blow, by a hero or by an enemy that burst. `rich` is one that met a boss where it is hurt most, and `leg` one that met its foreleg. */
-type Struck = { id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true; leg?: true }
+type Struck = { push?: number; id: number; dx: number; dz: number; foe: FoeKind; blow: Blow; hero?: number; rich?: true; leg?: true }
 
 export type RunEvent = Vec &
   (
@@ -281,7 +281,7 @@ export type RunEvent = Vec &
     | { type: 'sprout'; foe: FoeKind; size: number }
     | { type: 'wave'; n: number }
     /** A barrier breaks, outwards that way. */
-    | { type: 'smash'; dx: number; dz: number }
+    | { type: 'smash'; dx: number; dz: number; speed: number }
     /** Every broken barrier is built again. */
     | { type: 'mend' }
     /** Somebody comes down from raised ground. */

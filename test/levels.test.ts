@@ -171,3 +171,26 @@ test('bots play it for minutes without anyone getting stuck, and everyone stays 
     for (const o of [run.heroes[0], ...run.foes]) assert.ok(Number.isFinite(o.x + o.z) && Math.abs(o.x) < 18 && Math.abs(o.z) < 16.5)
   }
 })
+
+test('a glancing skill sends a crowd through the rail even if it kills them all', () => {
+  for (const damage of [1, 100]) {
+    const run = meet(on(3), ...[-1, 0, 1].map((offset, id) => foe('husk', { ...on(1.1), z: edge.at.z + offset }, { id })))
+    for (const f of run.foes) hurtFoe(run, f, { x: 0, z: 1 }, damage, 12, 0.05, 'signature', tune)
+    moveBarriers(run)
+    const impact = run.events.find(e => e.type === 'smash')
+    assert.ok(impact && impact.dx > 0 && impact.dz > 0 && impact.speed === 12)
+    assert.equal(impact.x, edge.at.x)
+    assert.equal(impact.z, edge.at.z - 1)
+    assert.ok(run.broken.includes(edge.id))
+    if (damage === 1) assert.ok(play(run, 0.8).some(e => e.type === 'fall'))
+    else assert.equal(run.foes.length, 0)
+  }
+})
+
+test('a blow away from the drop leaves the rail standing', () => {
+  const run = meet(on(3), foe('husk', on(0.7)))
+  hurtFoe(run, run.foes[0], { x: -1, z: 0 }, 1, 12, 0, 'signature', tune)
+  moveBarriers(run)
+  assert.deepEqual(run.broken, [])
+  assert.ok(run.foes[0].vx < 0)
+})
