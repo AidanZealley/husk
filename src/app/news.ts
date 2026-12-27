@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The smith is a real person now, built like your hero: rolled sleeves, a leather apron, goggles and one thick glove. They look up when you come near, then go back to the iron. The trader and the teacher are next.',
   'The Crypt has three floors now. Beat the last crowd on one and two gates open, one deeper and one home. Each floor has more brutes and crowned enemies than the one above, hits harder, and hides a harder dungeon. The Doorkeeper waits at the bottom. Crowned enemies, with their trophies and core fragments, only come from the second floor on, and the trader no longer turns ore into cores. Everything hits harder and lasts longer than before.',
   'A map remembers where you have been, what you left behind and which camps still stand. Press M, click the right stick or tap the map to see the whole place and again to put it away. The fight goes on. You can hide the map in Options.',
   'Aim a heavy attack and the floor starts to do what the attack will. Clean Line races ahead, Undertow turns like a whirlpool, Oathwings beat, Upheaval splits the ground, and Millstone grinds round. The light stays clear of your own hero, whichever way you aim.',
