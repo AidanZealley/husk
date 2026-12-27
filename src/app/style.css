@@ -19,16 +19,22 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 #title { position: fixed; inset: 0; flex-direction: column; align-items: flex-start; gap: clamp(28px, 6vh, 56px); overflow-y: auto; padding: clamp(24px, 14vh, 150px) clamp(24px, 7vw, 120px) 24px; background: linear-gradient(90deg, #0b0814f2 0 26%, #0b081400 72%) }
 #title h1 { font-size: clamp(110px, 17vw, 230px); line-height: .7; text-shadow: 0 8px 0 #7a2418 }
 #title > :not(h1) { display: none; min-height: 270px } #title h2 { margin-bottom: 14px; font-size: 32px } #title p { max-width: 34ch; margin-bottom: 14px }
-:is([data-page=top] #title [data-page=top], [data-page=single] #title [data-page=single], [data-page=multi] #title [data-page=multi]) { display: grid; align-content: start; justify-items: start }
+:is([data-page=top] #title [data-page=top], :is([data-page=single], [data-page=who]) #title [data-page=single], [data-page=multi] #title [data-page=multi]) { display: grid; align-content: start; justify-items: start }
 button:disabled { opacity: .45; cursor: default }
-/* A list of what can be done here. The one that is on stands out by its colour and a bar beside it. */
+/* A list of what can be done here. The one that is on is lit up whole. */
 .menu { display: grid; justify-items: start; gap: 2px }
-.menu button { padding: 5px 16px 7px 18px; font-size: 40px; line-height: 1; color: var(--ink); text-align: left; background: none; box-shadow: inset 0 0 0 0 var(--ember) }
-.menu button:hover { background: none }
-.menu button:focus { outline: none !important; color: var(--gold); background: linear-gradient(90deg, #f3833538, #f3833500); box-shadow: inset 5px 0 var(--ember) }
+.menu button { padding: 5px 16px 7px 18px; font-size: 40px; line-height: 1; color: var(--ink); text-align: left; background: none }
+.menu button:hover:not(.save, .drop) { background: none }
+.menu button:focus { outline: none !important; color: #1b0d08; background: var(--ember) }
 .menu b { font-weight: 400; font-size: 24px; color: var(--found) }
-.saved { display: grid; gap: 12px; width: min(430px, 86vw); margin-bottom: 18px; padding: 16px 18px; background: #120e1fe6 }
-.saved strong { font-weight: 400; font-size: 34px; line-height: 1 } .saved div { --size: 44px; display: flex; flex-wrap: wrap; gap: 4px } .saved dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 14px; line-height: 1.1 } .saved dt { color: var(--dim) } .saved dd { margin: 0 }
+.save, .menu .save { --size: 34px; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 14px; width: min(560px, 70vw); padding: 8px 12px 10px 16px; font-size: 22px; line-height: 1.05; text-align: left; color: var(--dim); background: #120e1ff2 }
+.save:disabled { opacity: 1 } .save strong { font-weight: 400; font-size: 30px; color: var(--ink) } .save .set { grid-area: 1 / 2 / span 2; display: flex; justify-content: end }
+.menu .save:focus { color: #3b1a0b } .menu .save:focus strong { color: #1b0d08 }
+.save span { white-space: nowrap }
+#games { display: grid; justify-items: start; gap: 6px } #games + div { display: flex; gap: 14px; margin-top: 8px } #games .row { display: flex; gap: 6px } .menu .drop { font-size: 22px; padding: 6px 12px 8px; color: var(--dim); background: #120e1ff2 }
+/* A phone upright has no room for the clothes beside the words. */
+@media (max-width: 560px) { .save .set { grid-area: auto } .save, .menu .save { grid-template-columns: 1fr; --size: 26px } .save .set { justify-content: start } }
+#with-friend .save { margin-bottom: 12px } #sure .save { margin-bottom: 14px }
 #sure { max-width: 430px }
 body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 
@@ -389,7 +395,7 @@ output { text-align: right; color: var(--dim) } output.changed { color: var(--go
 .offer button { min-width: 116px; line-height: 1 }
 .offer button small { display: block; color: inherit }
 .offer button:not([aria-disabled=true]) { background: var(--gold); color: #1b0d08 }
-.offer.bought { box-shadow: inset 5px 0 var(--found) }
+.offer.bought { background: #1c2a14 }
 .sealed { display: grid; place-items: center; background: #1d1630; box-shadow: inset 0 0 0 3px var(--gold); font-style: normal; font-size: 44px; color: var(--gold) }
 
 /* A phone on its side, and any other window that is short. */

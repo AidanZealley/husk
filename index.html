@@ -58,26 +58,22 @@
     <button data-open="settings">Options</button>
     <button data-open="workshop" class="workshop">Workshop</button>
   </nav>
-  <section data-page="single">
-    <h2>Single player</h2>
-    <div class="saved"></div>
-    <nav id="game" class="menu">
-      <button id="carry" class="needs-save">Continue</button>
-      <button id="over" class="needs-save">New game</button>
-      <button id="back" class="needs-save" hidden>Restore previous game</button>
-      <button data-open="top">Back</button>
-    </nav>
+  <section id="saves" data-page="single">
+    <h2></h2>
+    <div id="which" class="menu"><div id="games"></div><div><button class="new-game">New game</button><button class="back">Back</button></div></div>
     <div id="sure" hidden>
-      <p>A new game replaces your saved one. You can restore it until you start another.</p>
-      <nav class="menu"><button id="not">Cancel</button><button id="yes">Start new game</button></nav>
+      <button class="save"></button>
+      <p>Delete this game? It can't be brought back.</p>
+      <nav class="menu"><button id="not">Cancel</button><button id="yes">Delete</button></nav>
     </div>
   </section>
   <section id="with-friend" data-page="multi">
     <h2>Multiplayer</h2>
     <p class="ends" hidden>Your delve in progress ends when you start this one. You keep what you found.</p>
     <p class="friend-line" role="status"></p>
+    <div data-part="make come" class="menu"><button id="who" class="save needs-save" aria-label="Choose a saved game"></button></div>
     <div data-part="make">
-      <nav class="menu"><button id="make-link" class="needs-save">Invite a friend</button><button data-dive="delve" data-partner class="needs-save">Play with a bot</button><button data-open="top">Back</button></nav>
+      <nav class="menu"><button id="make-link" data-first class="needs-save">Invite a friend</button><button data-dive="delve" data-partner class="needs-save">Play with a bot</button><button data-open="top">Back</button></nav>
     </div>
     <div data-part="made">
       <label for="link">Send this link to your friend.</label>
@@ -87,7 +83,7 @@
     </div>
     <div data-part="come">
       <p>A friend has invited you. You keep your own character, and everything you both find.</p>
-      <nav class="menu"><button id="join" class="needs-save">Join</button><button data-open="top">Back</button></nav>
+      <nav class="menu"><button id="join" data-first class="needs-save">Join</button><button data-open="top">Back</button></nav>
     </div>
     <div data-part="joined"><nav class="menu"><button data-open="top">Back</button></nav></div>
   </section>

@@ -15,7 +15,7 @@ import type { ExaltedWay } from '../render/temper'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
 import { diveOf, type Find, type Profile, type Thing } from '../profile/profile'
-import { Front, saved } from './front'
+import { Front, type Games } from './front'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
@@ -40,14 +40,15 @@ export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** What there is to say about a find besides its name. */
 const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
-type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; single(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; single(): void; descend(id: DiveId, partner: boolean): void; again(): void; games: Games; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
   private painters: (() => void)[] = []
-  readonly front = new Front()
+  readonly front: Front
 
   constructor(private settings: Settings, private hooks: Hooks) {
+    this.front = new Front(hooks.games)
     hangSheet()
     $('#news').replaceChildren(...NEWS.map((n) => el('li', { textContent: n })))
     $('#version').textContent = `Build ${__VERSION__}`
@@ -61,7 +62,6 @@ export class UI {
     this.painters.push(buildSlider('#body', () => settings.build, (v) => { settings.build = v; this.paint() }))
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-inventory')) b.onclick = () => hooks.inventory()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.open-guide')) b.onclick = () => hooks.guide()
-    $('#carry').onclick = () => hooks.carryOn()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.leave')) b.onclick = () => hooks.leave()
     for (const b of document.querySelectorAll<HTMLButtonElement>('.to-camp')) b.onclick = () => hooks.camp()
     $('#talk').onclick = () => hooks.talk()
@@ -80,7 +80,6 @@ export class UI {
     $('#speed').onclick = () => hooks.speedTest()
     $('#resume').onclick = () => hooks.resume()
     $('#reset').onclick = () => { settings.difficulty = NORMAL; settings.tune = tuneAt(NORMAL); this.sliders(); hooks.change() }
-    this.startOver()
     for (const form of document.querySelectorAll<HTMLFormElement>('form')) form.onsubmit = async (e) => {
       e.preventDefault()
       const box = form.querySelector('textarea')!
@@ -122,20 +121,6 @@ export class UI {
       $<HTMLInputElement>('#difficulty input').focus()
     }
     $('#difficulty').replaceChildren(input, out)
-  }
-
-  /** Asked twice, because it is a whole game. The one before is kept, so that it can come back. */
-  private startOver() {
-    const ask = (asking: boolean) => { $('#game').hidden = asking; $('#sure').hidden = !asking; $(asking ? '#not' : '#over').focus() }
-    $('#over').onclick = () => ask(true)
-    $('#not').onclick = () => ask(false)
-    $('#yes').onclick = () => this.hooks.startOver()
-    $('#back').onclick = () => this.hooks.bringBack()
-  }
-  /** Whether there is a game to start over from, and one that was set aside before. */
-  character(own: boolean, before: boolean) {
-    $('#over').hidden = !own
-    $('#back').hidden = !before
   }
 
   private sliders() {
@@ -202,7 +187,6 @@ export class UI {
     const can = [...(smith ? [`the smith can temper your ${plainly(smith.kind)}`] : []), ...(teacher ? [`the teacher can show you ${skillOf(teacher).name}`] : [])].join(' and ')
     for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `At your camp ${can}.` }
     for (const b of document.querySelectorAll<HTMLButtonElement>('.needs-save')) b.disabled = !ready
-    saved(profile)
     $('#with-friend .ends').hidden = !diveOf(profile)
     for (const n of document.querySelectorAll('.open-inventory b')) n.textContent = fresh ? `${fresh} new` : ''
     $('#keeping').textContent = keeping

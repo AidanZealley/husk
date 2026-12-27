@@ -69,7 +69,7 @@ Worked out when asked, never stored: the stacks of the bag, what is spare and wh
 
 The page steps the run or shows a screen, never both. With a friend the run goes on under the inventory, so a find can arrive while it is open. Both screens ask for the profile every frame, and each names things by their number, so nothing that arrives moves what is looked at. What arrives while the bag is being cleared out is never marked, so nothing goes that was not seen. A friend who starts a dive while somebody is at the smith closes that screen. Everything there was paid for in one step or not at all.
 
-A dive that waits is never ended without a word. **Single player** on the title says where it is and goes on with it, and **Multiplayer** says that starting there ends it. A save closed at the camp opens as `away`.
+A dive that waits is never ended without a word. **Single player** on the title says where each saved game is and goes on with it, and **Multiplayer** says that starting there ends it. A save closed at the camp opens as `away`.
 
 ## Inventory
 
@@ -171,6 +171,25 @@ A sword is compared with another kind of sword by what each does swung without a
 Nine core fragments in place of three and a heart changed none of these, because no step here asks for temper 5.
 
 One scrap a camp brings the gun to temper 2 after the first dive. From about the fourth dive on scrap is left over, which is what skills and spells are to be made with.
+
+## Several saved games
+
+Aidan asked for these on the 27th of December 2026, to play in another style or with other people. Problem class: files, of which one is open. Pattern: **a fixed set of places and one pointer**. Nothing is copied or moved when another is played, so nothing can be lost by it.
+
+| What | Its one writer | Readers |
+| --- | --- | --- |
+| Each saved game, and when it was last played | The `Save` of the page that plays it | The list on the title (`Save.all`) |
+| Which one is played (`husk.slot`) | `Save.choose` and `Save.remove` | The next `Save`, when the page loads |
+| What the page was loaded again for (`husk.next`) | `become` in `main.ts` | The same file, once, and then it is gone |
+| Which page of the title is open | `Front` | The styles |
+
+1. A `Save` is one game for as long as its page lives. After `choose` it writes nothing more, whatever the page still does on its way out.
+2. One tab holds the lock for all of them, so two tabs never play two games at once. That could change if anyone needs it.
+3. A new game only goes where nothing is written. With all four taken there is no New game until one is deleted.
+4. The list never draws a place. It says where a dive was left, and only playing it finds out whether it can go on.
+5. One that cannot be read is not in the list, and its place counts as taken.
+
+The one saved game there used to be is the first place, and the one that starting over set aside is the second, so both are simply there. **Multiplayer** shows whom you bring, and pressing that opens the same list.
 
 ## Saves from before
 

@@ -81,7 +81,7 @@ Worked out when asked, never stored: armour, what a weapon multiplies, whether a
 
 Must always hold:
 
-1. No event closes a region or takes away anything owned. Starting over is not an event: `Save.startOver` sets the whole character aside and begins with a new one.
+1. No event closes a region or takes away anything owned. Starting over is not an event: a new game is another saved one, beside this.
 2. A dive finds only things of its own region.
 3. Owning more never makes anyone weaker.
 4. The simulation never hears what is owned, only the multipliers.

@@ -10,13 +10,18 @@ import { SKILL_LEVELS } from '../sim/skills.ts'
 import type { SignatureId } from '../sim/weapons.ts'
 
 /**
- * Keeps the profile in browser storage, and is the only thing that writes it there. A `Save` exists only in the tab that holds the
- * lock, so no other tab can have a stale copy or write one.
+ * Keeps the saved games in browser storage, and is the only thing that writes them there. A `Save` exists only in the tab that holds the
+ * lock, so no other tab can have a stale copy or write one. It is one saved game for as long as the page is open: to play another, the
+ * page is loaded again.
  */
 
 export const KEY = 'husk.profile'
-/** The character before the last time someone started over. There is only ever one. */
-export const BEFORE = `${KEY}.before`
+/** Where each saved game is. The first two are older than the rest: the only one there was, and the one that starting over used to set aside. */
+export const SLOTS = [KEY, `${KEY}.before`, `${KEY}.3`, `${KEY}.4`] as const
+/** Which of them is played, as its number in `SLOTS`. Nothing is copied to play another, only this changes. */
+export const CHOSEN = 'husk.slot'
+/** A saved game to choose from, and when it was last written, if that is known. */
+export type Kept = { slot: number; profile: Profile; played: number; current: boolean }
 
 /**
  * - `saved`: storage has everything.
@@ -32,11 +37,16 @@ export class Save {
   keeping: Keeping
   private store: Storage | null
 
-  /** Loads what is stored. Only for the tab that holds the lock. */
+  readonly slot: number
+  /** The page is about to be loaded again as another saved game, so this one has written its last. */
+  private left = false
+
+  /** Loads the one that is played. Only for the tab that holds the lock. */
   constructor(store: Storage | null, fresh = newProfile()) {
     this.store = store
+    this.slot = store ? chosen(store) : 0
     try {
-      this.profile = (store && load(store)) ?? fresh
+      this.profile = (store && load(store, SLOTS[this.slot])) ?? fresh
       this.keeping = store ? 'saved' : 'never'
     } catch {
       this.profile = fresh
@@ -44,31 +54,41 @@ export class Save {
     }
   }
 
-  /** Whether there is a character that can come back. */
-  get before() {
-    return !!this.store?.getItem(BEFORE)
+  /** Every saved game there is: this one first, then whichever was played last. One that cannot be read is not among them, and nothing is written over it. */
+  get all(): Kept[] {
+    const { store } = this
+    if (!store || this.keeping === 'never') return []
+    return SLOTS.flatMap((key, slot) => {
+      const text = store.getItem(key)
+      // A dive that can't go on has ended for whoever is played, before anything was written about it.
+      const profile = text === null ? null : slot === this.slot ? this.profile : carriedIn(text)
+      return profile ? [{ slot, profile, played: playedAt(text!), current: slot === this.slot }] : []
+    }).sort((a, b) => Number(b.current) - Number(a.current) || b.played - a.played)
+  }
+  /** Where a new game can go, or null when every place is taken. This one, if nothing was ever written for it. */
+  get free() {
+    const { store } = this
+    if (!store || this.keeping === 'never') return null
+    return [this.slot, ...SLOTS.keys()].find((slot) => store.getItem(SLOTS[slot]) === null) ?? null
   }
 
-  /**
-   * Begins again with a new character and sets this one aside, or changes places with the one that was. It is set aside first, so if
-   * storage has no room for that, nothing changes. True if it was done. The page has to be loaded again after it, because everything on it is about the character who left.
-   */
-  startOver(bringBack = false) {
-    const { store } = this
-    if (!store || this.keeping !== 'saved') return false
-    const before = store.getItem(BEFORE)
-    const next = bringBack ? before : written(newProfile())
-    const profile = next && read(next)
-    if (!profile) return false
+  /** Plays another from now on: a saved one, or a new one where there is none yet. True if it was done, and then the page has to be loaded again, because everything on it is about this one. */
+  choose(slot: number) {
+    if (this.keeping !== 'saved') return false
     try {
-      store.setItem(BEFORE, written(this.profile))
-      store.setItem(KEY, next)
+      this.store!.setItem(CHOSEN, String(slot))
     } catch {
-      if (before === null) store.removeItem(BEFORE)
-      else store.setItem(BEFORE, before)
       return false
     }
-    this.profile = profile
+    this.left = true
+    return true
+  }
+  /** Deletes one for good. Without the one that is played, it is the next one's turn. True if the page has to be loaded again. */
+  remove(slot: number) {
+    if (slot !== this.slot) { this.store!.removeItem(SLOTS[slot]); return false }
+    const next = this.all.find((k) => !k.current)
+    if (!this.choose(next?.slot ?? slot)) return false
+    this.store!.removeItem(SLOTS[slot])
     return true
   }
 
@@ -76,9 +96,9 @@ export class Save {
     const next = apply(this.profile, event)
     if (next === this.profile) return
     this.profile = next
-    if (this.keeping === 'never') return
+    if (this.keeping === 'never' || this.left) return
     try {
-      this.store!.setItem(KEY, written(next))
+      this.store!.setItem(SLOTS[this.slot], written(next))
       this.keeping = 'saved'
     } catch {
       this.keeping = 'behind'
@@ -102,6 +122,12 @@ export const openSave = (before: (left: Way | null) => unknown = () => {}, store
     }).catch(unsaved)
   })
 
+/** The saved game that is played. The first, until somebody chose. */
+function chosen(store: Storage) {
+  const slot = Number(store.getItem(CHOSEN))
+  return slot in SLOTS ? slot : 0
+}
+
 /** Even asking for storage throws where it is blocked. */
 function storage() {
   try {
@@ -115,7 +141,7 @@ function storage() {
 function leftIn(store: Storage): Way | null {
   try {
     // One from before there were regions was in the first, and one from before there were floors on the first.
-    const { now, dive = now } = JSON.parse(store.getItem(KEY)!).profile
+    const { now, dive = now } = JSON.parse(store.getItem(SLOTS[chosen(store)])!).profile
     const at = { region: FIRST_REGION, floor: 0, ...dive.at }
     return isNamed(at) ? at : null
   } catch {
@@ -123,29 +149,38 @@ function leftIn(store: Storage): Way | null {
   }
 }
 
-function load(store: Storage): Profile | null {
-  const text = store.getItem(KEY)
+function load(store: Storage, key: string): Profile | null {
+  const text = store.getItem(key)
   if (text === null) return null
   const profile = read(text)
-  if (!profile) setAside(store, text)
+  if (!profile) setAside(store, key, text)
   return profile
 }
 
 /** Moves a save that cannot be read out of the way. It is copied first, so if there is no room for that, this throws and it stays put. */
-function setAside(store: Storage, text: string) {
+function setAside(store: Storage, key: string, text: string) {
   let n = 1
   while (store.getItem(`${KEY}.aside.${n}`) !== null) n++
   store.setItem(`${KEY}.aside.${n}`, text)
-  store.removeItem(KEY)
+  store.removeItem(key)
 }
 
-/** The profile in a save, or null if any part of it is not as this version writes it. */
-export function read(text: string): Profile | null {
+/** The profile in a save as it was written, brought up to this version, or null if any part of it is not as this version writes it. It says nothing about whether its dive can go on. */
+function carriedIn(text: string): Profile | null {
   try {
     const { version, profile: written } = JSON.parse(text)
     if (!Number.isInteger(version) || version < 1 || version > VERSION) return null
     const profile = SINCE.slice(version - 1).reduce((p, next) => next(p), written as unknown) as Profile
-    if (!sound(profile)) return null
+    return sound(profile) ? profile : null
+  } catch {
+    return null
+  }
+}
+/** The profile in a save as it can be played, or null if it cannot be read. This draws the place its dive is in, if nobody has yet. */
+export function read(text: string): Profile | null {
+  const profile = carriedIn(text)
+  if (!profile) return null
+  try {
     const { now } = profile
     // The camp is never come back to, only gone to.
     if (now.kind !== 'dive') return { ...profile, now: { kind: 'away' } }
@@ -188,7 +223,9 @@ const SINCE = [
   (p: Unsplintered): Profile => ({ ...p, splinters: 0 }),
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
-const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
+const written = (profile: Profile) => JSON.stringify({ version: VERSION, played: Date.now(), profile })
+/** Saves from before there were several do not say. */
+const playedAt = (text: string) => Number(JSON.parse(text).played) || 0
 /** Version 1 knew only which areas a dive had been through. It had no dungeons, and nothing about what was beaten. */
 function fromFirst(profile: Bagged): Bagged {
   if (!profile.dive) return profile

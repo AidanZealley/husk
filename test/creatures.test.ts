@@ -236,6 +236,20 @@ test('a toad leaves a cloud where it bursts, and it hurts everyone who walks int
   assert.equal(run.patches.length, 0)
 })
 
+test('of many chargers no more than three come at one hero at once, and there is a pause before the next', () => {
+  for (const kind of ['ram', 'boar'] as const) {
+    const run = meet(...[0, 1, 2, 3, 4, 5].map((i) => foe(kind, Math.cos(i) * 6, Math.sin(i) * 6, { id: i + 1 })))
+    let most = 0
+    play(run, 30, () => {
+      run.heroes[0].hp = tune.health
+      most = Math.max(most, run.foes.filter((f) => f.action.kind === 'windup' || f.action.kind === 'strike').length)
+      return idle()
+    })
+    assert.equal(most, 3, kind)
+  }
+  assert.ok(FOES.ram.rest * 0.6 + FOES.ram.recover > 2)
+})
+
 test('rustwasps dive one after another, and bog neither slows nor stops them', () => {
   const run = meet(...[0, 1, 2, 3, 4].map((i) => foe('wasp', 3, i * 0.4 - 0.8, { id: i + 1 })))
   const began: number[] = []

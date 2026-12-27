@@ -269,7 +269,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 13
+export const EDITION = 14
 const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
 const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
 /** Every floor has chance of its own. The first has that of the dive. */
@@ -300,15 +300,15 @@ export function zoneFrom(seed: number, region: RegionId = 'crypt', floor = 0, de
   return { zone: { ...people({ ...ZONE, id }, dealt), floor }, tries: TRIES + 1 }
 }
 
-/** The dungeon of one seed: a shape for each room, larger toward the prize, and one of the fights that can be this far in. */
+/** The dungeon of one seed: a shape for each room, and one of the fights that can be this far in. Every room is large, because all of them are full. */
 export function deepFrom(seed: number, grade: Grade, region: RegionId = 'crypt', floor = 0): Area[] {
   const s: Rng = { rng: seedOn(seed, floor) ^ 0xdeeb }
   const rooms = fightsIn(region, grade)
   const used: string[] = []
   return dungeon(grade, `${nameOf(region, floor)}-${grade}`, rooms.map((fights, i) => {
-    const drawing = drawRoom(s, i === rooms.length - 1 ? ['large', 'hall'] : i > 1 ? ['large', 'medium'] : ['medium'], used)
+    const drawing = drawRoom(s, i === rooms.length - 1 ? ['large', 'field'] : ['large'], used)
     const waves = pick(s, fights)
-    return { waves, room: draw('', '', drawing, { groups: { 1: { waves, room: drawing.match(/[^#\s]/g)!.length < 170 ? 5 : 7 } }, exits: { A: { to: null, sign: '' } } }) }
+    return { waves, room: draw('', '', drawing, { groups: { 1: { waves, room: 7 } }, exits: { A: { to: null, sign: '' } } }) }
   }), shuffled(s, DEPTHS), region).map((area) => ({ ...area, floor }))
 }
 

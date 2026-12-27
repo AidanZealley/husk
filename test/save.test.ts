@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BEFORE, KEY, openSave, read, Save } from '../src/app/save.ts'
+import { CHOSEN, KEY, openSave, read, Save, SLOTS } from '../src/app/save.ts'
 import { piecesOf } from '../src/profile/items.ts'
 import { apply, diveOf, type Find, type Haul, kindsOf, newProfile, type Profile, type ProfileEvent, thingOf } from '../src/profile/profile.ts'
 import type { Level } from '../src/render/gear/look.ts'
@@ -179,30 +179,63 @@ test('without storage or locks the game still has a profile, and nothing is writ
   }
 })
 
-test('starting over sets the character aside, and it can come back', () => {
+test('several games are kept side by side, and playing one leaves the others as they are', () => {
   const s = shelf()
-  const save = open(s)
-  for (const e of events) save.apply(e)
-  const old = save.profile
-  assert.ok(!save.before)
-  assert.ok(save.startOver())
-  assert.deepEqual(open(s).profile, newProfile())
-  assert.ok(save.before)
-  assert.ok(save.startOver(true))
-  assert.deepEqual(open(s).profile, old)
-  assert.deepEqual(read(s.getItem(BEFORE)!), newProfile())
+  const first = open(s)
+  assert.deepEqual([first.all, first.free], [[], 0], 'nothing is written for somebody who has done nothing')
+  for (const e of events) first.apply(e)
+  assert.deepEqual([first.all.map((k) => [k.slot, k.current]), first.free], [[[0, true]], 1])
+  const kept = s.getItem(KEY)
+  assert.ok(first.choose(first.free!))
+  // As the page does while it is on its way out.
+  first.apply(find(5))
+  assert.equal(s.getItem(KEY), kept, 'the one that is left writes nothing more')
+  const second = open(s)
+  assert.deepEqual([second.profile, second.free, second.all.map((k) => k.slot)], [newProfile(), 1, [0]])
+  second.apply(events[0])
+  assert.equal(s.getItem(KEY), kept)
+  assert.deepEqual(second.all.map((k) => [k.slot, k.current]), [[1, true], [0, false]], 'the one that is played comes first')
+  assert.ok(second.choose(0))
+  assert.deepEqual(open(s).profile, read(kept!))
 })
 
-test('starting over changes nothing when there is no room for it, or nothing is kept', () => {
+test('there are only so many places, and one that cannot be read is never written over', () => {
   const s = shelf()
-  const save = open(s)
-  for (const e of events) save.apply(e)
-  const was = s.getItem(KEY)
-  s.room = [...s.all.values()].join('').length + 10
-  assert.ok(!save.startOver())
-  assert.equal(s.getItem(KEY), was)
-  assert.equal(s.getItem(BEFORE), null)
-  assert.ok(!new Save(null).startOver())
+  open(s).apply(events[0])
+  for (const slot of [1, 2, 3]) { assert.equal(open(s).free, slot); open(s).choose(slot); open(s).apply(events[0]) }
+  assert.deepEqual([open(s).free, open(s).all.length], [null, 4])
+  s.setItem(SLOTS[2], 'broken')
+  assert.deepEqual([open(s).free, open(s).all.map((k) => k.slot).sort()], [null, [0, 1, 3]])
+})
+
+test('a game that is deleted is gone, and the next one is played if it was this one', () => {
+  const s = shelf()
+  open(s).apply(events[0])
+  open(s).choose(1)
+  open(s).apply(events[0])
+  open(s).apply(find(1))
+  const two = open(s)
+  assert.equal(two.remove(0), false, 'the page can stay')
+  assert.deepEqual([s.getItem(KEY), two.free], [null, 0])
+  two.choose(0)
+  open(s).apply(events[0])
+  const one = open(s)
+  assert.equal(one.remove(0), true)
+  one.apply(find(2))
+  assert.deepEqual([s.getItem(KEY), s.getItem(CHOSEN)], [null, '1'], 'and nothing of it is written again')
+  assert.equal(diveOf(open(s).profile)!.found.length, 1)
+  open(s).remove(1)
+  assert.deepEqual([open(s).all, open(s).profile], [[], newProfile()])
+})
+
+test('nothing is changed to when there is no room to say so, or nothing is kept', () => {
+  const s = shelf()
+  open(s).apply(events[0])
+  s.room = [...s.all.values()].join('').length
+  assert.ok(!open(s).choose(1))
+  assert.equal(s.getItem(CHOSEN), null)
+  const none = new Save(null)
+  assert.deepEqual([none.choose(1), none.free, none.all], [false, null, []])
 })
 
 test('a save closed in the camp opens away from it, so nothing is tempered from the title', () => {

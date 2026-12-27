@@ -65,6 +65,8 @@ export type FoeSpec = {
   flies: boolean
   /** How long it waits after another of its kind has begun on the same hero, so that they come one after another. */
   apart: number
+  /** How many of its kind may attack the same hero at once. */
+  most: number
   /** For a charge that ends at whoever it hits, and turns for one more if it hits nobody: the warning it gives of that one, and how it aims it. */
   returns: Pick<FoeSpec, 'windup' | 'locks' | 'aims'> | null
   /** What rolls out across the floor as its blow lands: how many rings, how far the first lags behind the blow and each after it behind the one before, how fast and how far, how many gaps in each, and half the angle of one. */
@@ -85,7 +87,7 @@ export type FoeSpec = {
 const HUSK: FoeSpec = {
   hp: 3, speed: 3.5, turn: 8, size: 0.45, damage: 9, range: 1.9, hold: 1.2, windup: 0.5, strike: 0.14, recover: 0.6, rest: 0.8,
   warn: 'zone', reach: 2.1, arc: 0.75, wide: 0, ahead: 0, hole: 0, lanes: [0], lunge: 6, locks: 0.55, aims: 7, sticks: 0, steps: 0, bound: 0, nose: 0, calls: [], give: 1, guard: 0, bare: 0, blast: 0, tether: 0,
-  throws: 0, chases: 0, stalks: 0, flies: false, apart: 0, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1, dust: 1,
+  throws: 0, chases: 0, stalks: 0, flies: false, apart: 0, most: Infinity, returns: null, shock: null, leaves: null, casts: false, heals: false, cost: 1, pack: 1, dust: 1,
 }
 
 /** The first wave each kind appears in is set by the arena's roster. */
@@ -104,10 +106,10 @@ const ROLES: Record<Role, FoeSpec> = {
     ...HUSK, hp: 0.5, speed: 6.2, turn: 11, size: 0.27, damage: 6, range: 1.7, hold: 0.7, windup: 0.36, strike: 0.16, recover: 0.45, rest: 1.1,
     reach: 1, arc: 0.8, lunge: 9, give: 1.3, cost: 0.4, pack: 5,
   },
-  /** Charges the length of its lane whether or not the hero is still there. */
+  /** Charges the length of its lane whether or not the hero is still there. No more than three at once, so that a pack of them leaves room for everyone else in the fight. */
   ram: {
-    ...HUSK, hp: 9, speed: 2.9, turn: 5, size: 0.7, damage: 24, range: 8, hold: 5, windup: 0.8, strike: 0.72, recover: 1.15, rest: 0.8,
-    warn: 'lane', reach: 1.25, arc: 0.9, lunge: 12.5, give: 0.35, cost: 2.5,
+    ...HUSK, hp: 9, speed: 2.9, turn: 5, size: 0.7, damage: 24, range: 8, hold: 5, windup: 0.8, strike: 0.72, recover: 1.15, rest: 1.6,
+    warn: 'lane', reach: 1.25, arc: 0.9, lunge: 12.5, give: 0.35, most: 3, cost: 2.5,
   },
   /** Nothing gets through its shield from the front but a heavy blow. It turns slowly, and thrusting opens its guard. */
   bulwark: {

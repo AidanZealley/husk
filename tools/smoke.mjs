@@ -33,10 +33,10 @@ const get = (f) => page.evaluate(f)
 const shot = (name) => out && page.screenshot({ path: join(out, name + '.png') })
 /** Presses something that leads somewhere, and waits in the dark until it is there. */
 /** The page of the title that a button is on. */
-const ON = { '#carry': 'single', '[data-partner]': 'multi', '[data-dive=rooms]': 'workshop', '#workshop [data-dive=delve]': 'workshop' }
+const ON = { '.save[aria-current]': 'single', '[data-partner]': 'multi', '[data-dive=rooms]': 'workshop', '#workshop [data-dive=delve]': 'workshop' }
 const turn = (page, to) => page.evaluate((to) => husk.page(to), to)
 /** Whether the title has a dive to go on with, and where. */
-const waiting = (page) => page.locator('.saved').getAttribute('data-at').then((at) => at !== 'home')
+const waiting = (page) => turn(page, 'single').then(() => page.locator('#games .save[aria-current] strong').textContent()).then((at) => at !== 'The Nexus')
 const go = async (page, button) => { if (ON[button]) await turn(page, ON[button]); await page.click(button); await page.waitForFunction(() => husk.mode() === 'playing', null, { timeout: 60_000 }) } // a zone is drawn first, which a busy machine takes its time over
 
 try {
@@ -324,17 +324,23 @@ async function character() {
   await get(() => { const s = husk.save(); s.profile = { ...s.profile, ore: 77 }; s.apply({ type: 'begin', dive: { ...husk.progress(), seed: 5 } }); s.apply({ type: 'end' }) })
   await page.click('#options .home')
   await page.click('#single')
-  await page.click('#over')
-  ok('starting over asks first', await page.locator('#yes').isVisible() && (await get(() => husk.save().profile.ore)) === 77)
-  await Promise.all([page.waitForEvent('load'), page.click('#yes')])
+  await Promise.all([page.waitForEvent('load'), page.click('.new-game')])
   await page.waitForFunction(() => window.husk?.mode() === 'playing')
-  ok('then there is somebody new, straight in the Nexus, and the dial stays', await get(() => husk.run().area.id === 'camp' && husk.save().profile.ore === 0 && husk.settings.difficulty === 9))
+  ok('a new game goes straight to the Nexus with somebody new, and the dial stays', await get(() => husk.run().area.id === 'camp' && husk.save().profile.ore === 0 && husk.settings.difficulty === 9))
   await page.keyboard.press('Escape')
   await page.click('#options .home')
-  await turn(page, 'single')
-  await Promise.all([page.waitForEvent('load'), page.click('#back')])
+  // Who comes to a friend is chosen from the same games, and the page comes back to where it was asked.
+  await page.click('#multi')
+  await page.click('#who')
+  ok('both games are there, the new one first', (await page.locator('#games .save').count()) === 2 && (await page.locator('#games .save').first().getAttribute('aria-current')) === 'true')
+  await Promise.all([page.waitForEvent('load'), page.click('#games .row:nth-child(2) .save')])
   await page.waitForFunction('window.husk?.save()')
-  ok('and the one before can come back', (await get(() => husk.save().profile.ore)) === 77)
+  ok('the first one is chosen for a friend', (await get(() => husk.save().profile.ore)) === 77 && await page.locator('#make-link').isVisible() && await page.locator('#who').isVisible())
+  await turn(page, 'single')
+  await page.click('#games .row:nth-child(2) .drop')
+  ok('deleting asks first', await page.locator('#yes').isVisible() && !(await page.locator('#games').isVisible()))
+  await page.click('#yes')
+  ok('and then it is gone, and the other is not', (await page.locator('#games .save').count()) === 1 && (await get(() => husk.save().profile.ore)) === 77)
   await page.context().close()
 }
 
@@ -394,7 +400,7 @@ async function finds() {
   ok('after a reload the find is still there, and the dive can go on', (await owned()).worn.join() === first.worn.join() && await waiting(page))
   await turn(page, 'single')
   await shot('title-carry-on')
-  await go(page, '#carry')
+  await go(page, '.save[aria-current]')
   ok('and it is not on the floor again', (await get(() => husk.mode() + husk.run().area.id)) === 'playingway-in' && (await get(() => husk.run().finds[0].now.kind)) === 'taken')
 
   // With a controller, whose buttons are held for whole frames as well as for a time, because on a busy machine one can take longer than a press.
@@ -816,7 +822,7 @@ async function dungeon() {
   await shot('sign')
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
-  await go(page, '#carry')
+  await go(page, '.save[aria-current]')
   ok('a reload in the zone keeps what was beaten, dropped and hurt', await get(() => { const r = husk.run(); return r.area.id === 'zone' && r.groups[0].kind === 'clear' && r.groups.some((g) => g.kind !== 'clear') && r.finds[0].now.kind === 'lying' && r.heroes[0].hp === 70 && Math.abs(r.heroes[0].x - r.area.pit.x - 1) < 0.1 }))
 
   await page.waitForSelector('#pit button:enabled')
@@ -847,8 +853,8 @@ async function dungeon() {
   await page.waitForFunction(() => husk.run().groups[0].kind === 'asleep')
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
-  ok('a reload down there offers its room', /^low-/.test(await page.locator('.saved').getAttribute('data-at')))
-  await go(page, '#carry')
+  ok('a reload down there can go on', await waiting(page))
+  await go(page, '.save[aria-current]')
   ok('and starts it again with the health there was', (await get(() => husk.run().area.id + husk.run().heroes[0].hp)) === 'low-141')
 
   // One thing found above, and then the fall.
@@ -896,8 +902,8 @@ async function camp() {
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
   await page.click('#single')
-  ok('the title says where the game was left, and that playing with somebody ends the dive', /, floor 1/.test(await page.textContent('.saved')) && await page.isVisible('#carry') && !(await page.locator('.ends').getAttribute('hidden').then((h) => h !== null)))
-  await go(page, '#carry')
+  ok('the title says where the game was left, and that playing with somebody ends the dive', /, floor 1/.test(await page.textContent('#games .save[aria-current]')) && await page.isVisible('#games .save[aria-current]') && !(await page.locator('.ends').getAttribute('hidden').then((h) => h !== null)))
+  await go(page, '.save[aria-current]')
   await page.keyboard.press('Escape')
   await go(page, '#options .to-camp')
   await page.waitForTimeout(2200)

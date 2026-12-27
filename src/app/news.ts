@@ -1,5 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Keep up to four games side by side. Single player lists them, and starts a new one without touching the others. In Multiplayer you choose which of them to bring. The game you set aside when you last started over is there too.',
+  'Enemies that charge pause for twice as long between charges, and no more than three come at you at once. The rooms of a dungeon are all large now, and the first has fewer chargers.',
   'The title and the pause menu are new, and simpler. Single player shows your saved game and goes on from where you left it, also in the middle of a delve. Multiplayer is where you invite a friend. Clicking to move is gone.',
   'There is a screen with every control, for a controller and for a keyboard. Press down on the D-pad, or C. The dust bar is cut into quarters, and the gun has a mark for each shot. What you have gathered is in the inventory now, out of the way of your cards.',
   'You wake under the tree in the Nexus after every delve. Cross the upper bridges for the smith and the Crypt. Down the steps you’ll find the trader and the training yard. When the Works opens, look beyond the forge.',

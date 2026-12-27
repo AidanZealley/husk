@@ -102,11 +102,12 @@ export function findIn(dive: Dive, id: string): Placed | undefined {
 export function invitation(hooks: { open(): void; make(): string; seated(): string | null; join(): void; dive(): void }) {
   const page = $('#with-friend')
   const show = (part: 'make' | 'made' | 'come' | 'joined') => {
-    for (const p of page.querySelectorAll<HTMLElement>('[data-part]')) p.hidden = p.dataset.part !== part
+    for (const p of page.querySelectorAll<HTMLElement>('[data-part]')) p.hidden = !p.dataset.part!.split(' ').includes(part)
     hooks.open()
   }
   const made = (room: string) => { $<HTMLInputElement>('#link').value = linkTo(room); $('#copy-link').textContent = 'Copy'; show('made') }
-  $('#multi').onclick = () => { const room = hooks.seated(); if (room) made(room); else show('make') }
+  const open = () => { const room = hooks.seated(); if (room) made(room); else show('make') }
+  $('#multi').onclick = open
   $('#make-link').onclick = () => made(hooks.make())
   $('#copy-link').onclick = async () => {
     const link = $<HTMLInputElement>('#link')
@@ -116,6 +117,6 @@ export function invitation(hooks: { open(): void; make(): string; seated(): stri
   }
   $('#dive-two').onclick = () => hooks.dive()
   $('#join').onclick = () => { hooks.join(); show('joined') }
-  return { made, come: () => show('come') }
+  return { open, made, come: () => show('come') }
 }
 export { newRoom }

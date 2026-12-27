@@ -142,4 +142,4 @@ It is built and plays, on the branch **`proto/works-stalker`**: the model, numbe
 
 ## The dungeon
 
-Each room takes the shape of a piece, medium at first and large at the end, never the same twice, and one of the two fights `dungeon.ts` has for it. The kinds of room come in any order. The grades and the order of the rooms stay as designed, so it still gets harder towards the prize.
+Each room takes the shape of a large piece, never the same twice (the last may be larger still, a field), because every fight down here is a full one and needs somewhere to run. It has at least 232 cells of floor, about 520 m², and one of the two fights `dungeon.ts` has for it. The kinds of room come in any order. The grades and the order of the rooms stay as designed, so it still gets harder towards the prize.

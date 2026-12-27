@@ -123,6 +123,7 @@ Problem class: durable state with one writer. Pattern: a pure reducer, with a sn
 - **Worked out when asked, never stored:** armour, which sets are whole, whose gift is in use, how ready the player is for a boss, and the hero's look, arms and strength. The numbers are one table in `src/profile/items.ts`.
 - **Paying and getting are one event.** `temper` and `buy` check the cost, pay it and hand over in the same step, and are refused during a dive. The trader's offers are worked out from a seed, and never stored. The model is in [docs/camps.md](docs/camps.md).
 - **Beating a region opens the next.** The profile holds which are open, and only `beaten` adds to them. The model is in [docs/upgrades.md](docs/upgrades.md).
+- **There are four places for a saved game** (`SLOTS`), and one number says which is played (`husk.slot`). Playing another copies nothing: it changes the number and loads the page again. Each game is written only while it is the one that is played, a new one only goes where there is none, and deleting is asked twice. The model is in [docs/forge.md](docs/forge.md).
 - **A tab without the lock has no profile at all**, so it cannot hold a stale one. It waits, and loads the save when the first tab closes.
 - **Storage full:** play goes on, the last good save stays, and the next change writes everything again. The page says so.
 - **Storage or locks blocked:** the game plays with a new profile that lasts for the visit, and says so. Browsers offer locks only on https and localhost.

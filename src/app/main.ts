@@ -34,7 +34,7 @@ import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
 import { Crafting } from './crafting'
-import { type Page, untouched } from './front'
+import { type Games, type Page, untouched } from './front'
 import { Guide } from './guide'
 import { $, DEV, post, stale, PUBLIC } from './page'
 import { Portrait } from './portrait'
@@ -367,15 +367,25 @@ function hammer(what: Handled) {
   if (what.type === 'blow' || what.type === 'made') stage.strike(run.area, what.type === 'made')
   chime(what)
 }
-/** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
-/** Says to the page that comes next that a new game was asked for, so it goes straight in. */
-const BEGINS = 'husk.begins'
-function become(before = false) {
-  if (save?.startOver(before)) {
-    if (!before) sessionStorage.setItem(BEGINS, '')
-    location.assign(location.pathname)
-  }
-  else ui.busy('That could not be saved, so nothing has changed.')
+/** Says to the page that comes next what it was loaded again for: to go straight into the game that was chosen, or to open a page of the title. */
+const NEXT = 'husk.next'
+/** Another saved game. Everything on the page is about the one that is left, so it is loaded again. */
+function become(next: 'play' | Page) {
+  sessionStorage.setItem(NEXT, next)
+  // Whoever is about to play with a friend still has the link in the address.
+  if (next === 'play') location.assign(location.pathname)
+  else location.reload()
+}
+const games: Games = {
+  all: () => ({ saves: save?.all ?? [], room: save?.free != null }),
+  play(slot, page) {
+    const on = page === 'who' ? 'multi' : 'play'
+    const to = slot ?? save!.free!
+    if (to === save!.slot) { if (on === 'play') goOn(); else ui.front.show(on) }
+    else if (save!.choose(to)) become(on)
+    else ui.busy('Your browser has no room left, so nothing has changed.')
+  },
+  drop: (slot) => { if (save!.remove(slot)) become(document.body.dataset.page as Page) },
 }
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
 function abandon() {
@@ -487,17 +497,15 @@ async function raiseWorld(id: Run['area']['world'], heroes: number, me: number) 
 }
 
 const ui: UI = new UI(settings, {
-  // Somebody new has nothing to look at first.
-  single: () => { if (untouched(profile())) goOn(); else ui.front.show('single') },
-  carryOn: goOn,
+  // Somebody new has nothing to choose from.
+  single: () => { if (games.all().saves.every((k) => untouched(k.profile)) && untouched(profile())) goOn(); else ui.front.show('single') },
   begin: () => { unfriend(); start('playing'); sound.start() },
   descend: (id, beside) => { void descend(id, beside); sound.start() },
   again: () => (dive ? void descend(dive.id, !!partner, undefined, false, dive.region) : start('playing')),
   wake: () => { wake(); sound.start() },
   title: () => { keep(); abandon(); unfriend(); start('title', 0.95) },
   resume: () => pause(false),
-  startOver: () => become(),
-  bringBack: () => become(true),
+  games,
   inventory: openInventory,
   guide: openGuide,
   camp: () => {
@@ -590,7 +598,6 @@ function comeBack(dive: Route | null) {
 const opened = (apart ? Promise.resolve(new Save(null, apart)) : openSave(comeBack)).then((s) => {
   clearTimeout(locked)
   save = s
-  ui.character(!apart && s.keeping === 'saved', s.before)
   offer()
   foresee()
   // The first button could not take focus while it was off.
@@ -601,7 +608,10 @@ const opened = (apart ? Promise.resolve(new Save(null, apart)) : openSave(comeBa
     befriend(at.room, at.seat)
     if (at.seat === 0) panel.made(at.room)
   } else if (at) panel.come()
-  if (sessionStorage.getItem(BEGINS) !== null) { sessionStorage.removeItem(BEGINS); goOn() }
+  const next = sessionStorage.getItem(NEXT) as 'play' | Page | null
+  sessionStorage.removeItem(NEXT)
+  if (next === 'play') goOn()
+  else if (next) { if (!at) panel.open(); ui.front.show(next) }
   ui.busy(left && !diveOf(profile()) ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
 })
 offer()

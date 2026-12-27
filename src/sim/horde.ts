@@ -92,9 +92,9 @@ function prowl(run: Run, f: Foe, h: Hero, isOne: (o: Foe) => unknown = (o) => sp
   return Math.max(-1, Math.min(1, -way * 1.6))
 }
 
-/** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. */
-const attacking = (run: Run, hero: number) =>
-  run.foes.reduce((n, o) => n + (o.quarry === hero && (o.action.kind === 'windup' || o.action.kind === 'strike') && !isLit(o) ? Math.min(1, specOf(o).cost) : 0), 0)
+/** How many are attacking one hero. Vermin take up only part of a place, or their nibbling would hold back everything worth dodging. A lit fuse takes none. Of one `kind`, if that is what is asked. */
+const attacking = (run: Run, hero: number, kind?: Foe['kind']) =>
+  run.foes.reduce((n, o) => n + (o.quarry === hero && (!kind || o.kind === kind) && (o.action.kind === 'windup' || o.action.kind === 'strike') && !isLit(o) ? Math.min(1, specOf(o).cost) : 0), 0)
 
 /** Whether another of its kind began on the same hero less than this long ago. */
 const jostled = (run: Run, f: Foe, apart: number) =>
@@ -194,7 +194,7 @@ export function moveFoes(run: Run, tune: Tune) {
           if (next) wind(run, f, next)
         // Only a few may attack a hero at once, so a crowd presses in without becoming unfair.
         // Nobody can charge out of mire either.
-        } else if (!spec.blast && !(mired && charges(spec)) && alive && seen && d < spec.range && f.wait <= 0 && !jostled(run, f, spec.apart) && attacking(run, f.quarry) < tune.attackers) {
+        } else if (!spec.blast && !(mired && charges(spec)) && alive && seen && d < spec.range && f.wait <= 0 && !jostled(run, f, spec.apart) && attacking(run, f.quarry) < tune.attackers && attacking(run, f.quarry, f.kind) < spec.most) {
           f.action = { kind: 'windup', t: 0 }
           emit(run, { type: 'windup', x: f.x, z: f.z, foe: f.kind })
         }

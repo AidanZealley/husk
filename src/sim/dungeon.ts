@@ -19,7 +19,7 @@ type Dungeon = {
   stuff?: { item: string; n: number; prize: string }
   /** How many splinters lie beside the prize, whatever that is. They come from nowhere else. */
   splinters?: number
-  /** Who can be in each room. A seed deals one of the `fights`. The hand-drawn dungeon has the first, in a borrowed `layout`. */
+  /** Who can be in each room. The first never has more than four chargers. A seed deals one of the `fights`. The hand-drawn dungeon has the first, in a borrowed `layout`. */
   rooms: readonly { layout: string; fights: Wave[][] }[]
 }
 
@@ -28,8 +28,8 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     prize: 'A piece of gear', danger: 'Hard', temper: [1, 1], stuff: { item: 'ore', n: 40, prize: 'A load of ore' },
     rooms: [
       { layout: 'way-in', fights: [
-        [{ husk: 12, ram: 4, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 2, ram: 2 }],
-        [{ husk: 10, bulwark: 4, brute: 1 }, { husk: 12, ram: 5, bloat: 2 }],
+        [{ husk: 12, ram: 3, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 2, ram: 2 }],
+        [{ husk: 10, bulwark: 4, brute: 1 }, { husk: 12, ram: 3, bloat: 2 }],
       ] },
       { layout: 'quiet-room', fights: [
         [{ husk: 10, brute: 3, acolyte: 3 }, { elite: 'ram', husk: 10, choir: 1, ram: 3 }],
@@ -45,7 +45,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     prize: 'Gear already tempered', danger: 'Harder', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Three core fragments' },
     rooms: [
       { layout: 'way-in', fights: [
-        [{ husk: 10, ram: 6, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
+        [{ husk: 10, ram: 4, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
         [{ husk: 12, bloat: 5, bulwark: 4 }, { elite: 'bulwark', husk: 10, ram: 4, brute: 2 }],
       ] },
       { layout: 'quiet-room', fights: [
@@ -62,8 +62,8 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     prize: 'Gear that glows already', danger: 'Brutal', temper: [4, 4], stuff: { item: 'cores', n: 6, prize: 'Six core fragments' }, splinters: 3,
     rooms: [
       { layout: 'way-in', fights: [
-        [{ husk: 10, ram: 6, brute: 3 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
-        [{ husk: 12, bulwark: 6, brute: 3 }, { elite: 'bulwark', husk: 10, ram: 6, bloat: 4 }],
+        [{ husk: 10, ram: 4, brute: 3 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
+        [{ husk: 12, bulwark: 6, brute: 3 }, { elite: 'bulwark', husk: 10, ram: 4, bloat: 4 }],
       ] },
       { layout: 'quiet-room', fights: [
         [{ husk: 10, brute: 5, acolyte: 4 }, { elite: 'bulwark', husk: 10, choir: 3, ram: 6 }],
@@ -84,7 +84,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
 /** Who can be in each room of the second region's dungeons. Everything else about one is the same as above. */
 const OPEN: Record<Grade, Wave[][][]> = {
   low: [
-    [[{ husk: 14, hound: 5, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 3, ram: 2 }], [{ husk: 12, mite: 20, hound: 4 }, { husk: 14, ram: 5, brute: 2 }]],
+    [[{ husk: 14, hound: 5, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 3, ram: 2 }], [{ husk: 12, mite: 20, hound: 4 }, { husk: 14, ram: 3, brute: 2 }]],
     [[{ husk: 12, brute: 3, acolyte: 4 }, { elite: 'ram', husk: 12, choir: 1, hound: 5 }], [{ husk: 14, bloat: 4, ram: 4 }, { elite: 'hound', husk: 12, hound: 5, brute: 2 }]],
     [
       [{ husk: 14, hound: 7, brute: 2 }, { husk: 12, ram: 4, acolyte: 4 }, { elite: 'brute', husk: 14, mite: 20, choir: 1, ram: 3 }],
@@ -92,7 +92,7 @@ const OPEN: Record<Grade, Wave[][][]> = {
     ],
   ],
   middle: [
-    [[{ husk: 12, ram: 7, brute: 2 }, { elite: 'hound', husk: 12, hound: 6, bulwark: 4 }], [{ husk: 14, mite: 25, bulwark: 4 }, { elite: 'brute', husk: 12, hound: 7, acolyte: 2 }]],
+    [[{ husk: 12, ram: 4, brute: 2 }, { elite: 'hound', husk: 12, hound: 6, bulwark: 4 }], [{ husk: 14, mite: 25, bulwark: 4 }, { elite: 'brute', husk: 12, hound: 7, acolyte: 2 }]],
     [[{ husk: 12, brute: 4, acolyte: 5 }, { elite: 'bulwark', husk: 12, choir: 2, hound: 7 }], [{ husk: 14, ram: 5, choir: 1, acolyte: 3 }, { elite: 'ram', husk: 12, brute: 3, bulwark: 4 }]],
     [
       [{ elite: 'ram', husk: 14, brute: 3, acolyte: 4 }, { husk: 12, hound: 9, choir: 1, brute: 1 }, { elite: 'brute', husk: 14, mite: 25, acolyte: 5, ram: 4 }],
