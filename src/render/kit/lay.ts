@@ -174,7 +174,7 @@ export function lay(area: Area): Kit {
       : height(middle(c)))
     const lift = (x: number, z: number) => base[cellAt(land.plan, { x, z })] ?? 0
     for (const { at } of kit.pieces) at.elements[13] += lift(at.elements[12], at.elements[14])
-    for (const light of [...kit.fires, ...kit.beams]) light.y += lift(light.x, light.z)
+    for (const light of [...kit.fires, ...kit.beams, ...kit.doors]) light.y += lift(light.x, light.z)
     // Courses under the paving and the walls beside it. Treads replace paving.
     kit.part = 'foundations'
     const support = (x: number, z: number, w: number, d: number, h: number, stair: boolean) => {

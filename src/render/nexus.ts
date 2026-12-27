@@ -11,6 +11,7 @@ import { dist, type Vec } from '../sim/math'
 import { CAMP as area, livingIn, marks, thresholds, tree } from '../sim/camp'
 import type { Plan } from '../sim/area'
 import { REGION_IDS } from '../sim/regions'
+import { type Door, Doors } from './doors'
 
 const palette = `08131e 102331 162f3b 172c3b 1c4250 245960 347977 51a799 85d3bb c8f5d4
   101f22 203537 2d4943 3b5948 467449 70a553 a8c96a dde99b
@@ -188,7 +189,9 @@ function orchard(scene: THREE.Scene): Built {
     for (let j = 0; j < 6; j++) bush(x + (random() - 0.5) * 3, top + h + random() * 1.4, z + (random() - 0.5) * 3, 1 + random())
   }
 
-  const worksLight = lamp(thresholds[1].x, ground(thresholds[1]) + 1.5, thresholds[1].z, '#72ffb5', 0)
+  // Before each door that leads somewhere. It rises as the door opens.
+  const before = gates.filter((g) => g.region).map(({ at, region, west }) => lamp(at.x + (west ? 1.2 : 0), ground(at) + 1.7, at.z + (west ? 0 : 1.2), region === 'works' ? '#72ffb5' : '#ffb541', 0))
+  const hung: Door[] = []
   // The gate fronts sit just beyond their thresholds. A shut pair of doors still has its bronze seal.
   for (const { at, region, west } of gates) {
     const y = ground(at)
@@ -207,10 +210,7 @@ function orchard(scene: THREE.Scene): Built {
         block(side * 1.75, 1.5, -0.26, 0.24, 0.63, 0.25, light, 0, true)
         block(side * 0.78, 3.22, -0.74, 1.69, 0.12, 0.1, light, -side * 0.4, true)
       }
-      if (!region || works) {
-        const doors = works ? sealed : s
-        const block = (u: number, v: number, w: number, width: number, h: number, d: number, color: string, angle = 0) =>
-          doors.add(at.x + (west ? w : u), y + v, at.z + (west ? -u : w), width, h, d, color, [0, west ? pi / 2 : 0, angle])
+      if (!region) {
         if (side === 1) block(0, 1.62, -0.19, 0.65, 0.65, 0.14, GOLD, pi / 4)
         block(side * 0.64, 1.58, -0.73, 1.2, 3.12, 0.17, '#3f5053')
         block(side * 0.62, 1.6, -0.6, 0.18, 2.74, 0.1, '#907b53', side * 0.44)
@@ -229,8 +229,8 @@ function orchard(scene: THREE.Scene): Built {
     }
     if (region) block(0, 3.74, -0.19, 0.65, 0.65, 0.14, light, pi / 4, true)
     if (region) {
-      if (!works) lamp(at.x, y + 1.5, at.z, light, 22)
-      for (let i = 0; i < 4; i++) block(0, 0.025, 0.42 * i - 0.55, 1.65 - i * 0.25, 0.04, 0.08, light, 0, true)
+      const n = -0.79
+      hung.push({ x: at.x + (west ? n : 0), y, z: at.z + (west ? 0 : n), yaw: west ? pi / 2 : 0, w: 2.5, h: 3.15, style: works ? 'iron' : 'stone', light, exit: REGION_IDS.indexOf(region) })
     }
   }
 
@@ -329,6 +329,8 @@ function orchard(scene: THREE.Scene): Built {
     c *= .59+.46*smoothstep(.25,.63,fbm(vW.xz*.23+1.));
   `,
   })
+  const doors = new Doors(scene, stone, lit)
+  let ways = 1
   const open = awake.mesh(lit), shut = sealed.mesh(stone)
   scene.add(crown, open, shut)
   scene.add(rock.mesh(paving), s.mesh(stone), glow.mesh(lit), foliage(leaves, '#56813d', 23, 67, 0.21), grass(weeds, 'c=vec3(.105,.22,.05);', 8))
@@ -338,10 +340,16 @@ function orchard(scene: THREE.Scene): Built {
       enter(place) {
         open.visible = place.exits.length > 1
         shut.visible = !open.visible
-        worksLight.intensity = open.visible ? 22 : 0
+        ways = place.exits.length
+        doors.enter(hung)
         crown.material.color.setScalar(open.visible ? 1.8 : 0.9)
       },
-      follow(run) { camp.heroes = run.heroes; camp.show(run, ground) },
+      follow(run, _focus, dt, _height, tell) {
+        camp.heroes = run.heroes
+        camp.show(run, ground)
+        doors.follow(run, dt, ({ x, z, style }) => tell({ type: 'opens', style, x, z }))
+        before.forEach((l, i) => { l.intensity = i < ways ? 7 + 17 * doors.openness(i) : 0 })
+      },
     },
     tick(time, hammer, waking) {
       camp.tick(time, hammer)

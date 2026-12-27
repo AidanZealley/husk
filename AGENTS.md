@@ -22,7 +22,8 @@ Several people and models build this game, and each of these is already solved. 
 | Ground looks wet | It is mire, and slows whoever walks there. It moves, is a dim teal only as bright as the light there, and shows what stands round it. Other ground stays dry. The Reliquary's floor is polished, not wet. | `inMire` in `src/sim/space.ts`, `water` in `src/sim/regions.ts` |
 | The player has to know their own health, dust, shots or skills | The bars and cards. No rings, bars or numbers round the hero. | `src/app/vitals.ts` |
 | Friends have to find each other | A thin ring under the friend. | `mark` in `src/render/stage.ts` |
-| Something can be used or walked into | A sign with its button. | `src/app/signs.ts` |
+| Something can be used | A sign with its button. No advice, numbers or explanations. | `src/app/signs.ts` |
+| A door leads out | It opens by itself to whoever comes near, in the way of its place, and its name rises over it. Locked ones stay dark and shut. A new place adds a style, not a door of its own. | `src/render/doors.ts`, `hang` in `src/render/kit/faces.ts` |
 | A find lies on the floor | Its light says what it is worth. | `SHOWS` in `src/render/finds.ts` |
 | Something in a menu is chosen | It is lit up whole, whether by mouse, keys or controller. | `.menu` in `src/app/style.css` |
 | Something happened that is seen or heard | The run tells an event. Pictures and sounds follow from that. | `RunEvent` in `src/sim/run.ts` |

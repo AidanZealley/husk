@@ -9,14 +9,14 @@ import { asleep } from '../sim/horde'
 import type { Dive } from '../sim/dive'
 import type { DiveId } from '../sim/places'
 import { TRIO } from '../sim/trios'
-import { type Bond, type Foe, type FoeKind, type Hero, type Run, stands } from '../sim/run'
+import { type Bond, type Foe, type FoeKind, type Hero, type Run } from '../sim/run'
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
 import { DEBRIS, debrisDefaults } from '../render/debris'
 import { TUNING, type Tune } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
-import { diveOf, type Find, type Profile, type Thing } from '../profile/profile'
+import { diveOf, type Find, type Profile } from '../profile/profile'
 import { Front, type Games } from './front'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
@@ -200,13 +200,10 @@ export class UI {
     $(`${where} .result`).textContent = isEndless(run.area) ? `${'wave' in first && first.wave ? placeIn(first.wave) : 'Round 1'}, ${broken}` : where === '#dead' ? `${run.area.name}, ${clock}, ${broken}` : `${clock}, ${broken}, ${fell}`
     const row = (item: Item | Material, name: string, news: string) => el('li', {}, icon(item), el('span', { textContent: name }), el('small', { textContent: news }))
     $(`${where} .found`).replaceChildren(...stuff.map((s) => row(s.item, stuffOf(s), `+${s.n}`)), ...found.map((f) => row(f.item, plainly(f.item), tempered(f))))
-    $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
-  /** What the title, the end of a dive and the inventory's buttons say, which depends on the profile. Nothing can be played before it is `ready`. `smith` is something the smith could make better, and `teacher` a skill that could be learned or raised. */
-  offer(ready: boolean, profile: Profile, fresh: number, keeping: string, smith: Thing | undefined, teacher: SkillId | undefined) {
-    const can = [...(smith ? [`the smith can temper your ${plainly(smith.kind)}`] : []), ...(teacher ? [`the teacher can show you ${skillOf(teacher).name}`] : [])].join(' and ')
-    for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `At your camp ${can}.` }
+  /** What the title, the end of a dive and the inventory's buttons say, which depends on the profile. Nothing can be played before it is `ready`. */
+  offer(ready: boolean, profile: Profile, fresh: number, keeping: string) {
     for (const b of document.querySelectorAll<HTMLButtonElement>('.needs-save')) b.disabled = !ready
     $('#with-friend .ends').hidden = !diveOf(profile)
     for (const n of document.querySelectorAll('.open-inventory b')) n.textContent = fresh ? `${fresh} new` : ''
@@ -219,8 +216,8 @@ export class UI {
   }
 
   /** A new region, said as large as what a dungeon was fought for. */
-  opened(beaten: string, next: string) {
-    this.card(el('strong', { textContent: `${next} is open` }), el('span', { textContent: `${beaten} is beaten. The camp has a new gate` }))
+  opened(next: string) {
+    this.card(el('strong', { textContent: `${next} is open` }))
   }
   private card(...kids: Node[]) {
     const card = $('#won')

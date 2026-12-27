@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type Area, isOpen, type Plan } from '../../sim/area'
+import { type Area, type Plan } from '../../sim/area'
 import { barrierMeshes, Barriers } from '../barriers'
 import { gustOf } from '../boss/view'
 import { CampMark } from '../camp'
@@ -13,6 +13,7 @@ import type { World } from '../worlds'
 import { dressed } from './dressed'
 import { blades, leaves } from './growth'
 import { beatOf, beatsIn, blowsBetween } from './heart'
+import { Doors } from '../doors'
 import { type Beam, type Fire, type Layer, LAYERS, type Shaft } from './kit'
 import { Lamps } from './lamps'
 import { LANTERN, POST } from './faces'
@@ -124,7 +125,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
       return mesh
     }
     const box = openBox()
-    const meshes: Partial<Record<Layer, THREE.InstancedMesh>> & Record<'wall' | 'stone' | 'slab', THREE.InstancedMesh> = {
+    const meshes: Partial<Record<Layer, THREE.InstancedMesh>> & Record<'wall' | 'stone' | 'slab' | 'glow', THREE.InstancedMesh> = {
       wall: pool(box, toon({ grime: 0.45, ...unseen, albedo: stone }, still), MOST.wall),
       stone: pool(new THREE.BoxGeometry(1, 1, 1), toon({ grime: 0.4, ...unseen, albedo: stone }, still), MOST.stone),
       slab: pool(box, toon({
@@ -176,6 +177,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
 
     const pit = new PitMark(scene, { x: POST, y: LANTERN, z: POST, size: 0.3 })
     const camp = new CampMark(scene)
+    const doors = new Doors(scene, meshes.stone.material as THREE.Material, meshes.glow.material as THREE.Material)
 
     let near: Patch[] = []
     let all: Patch[] = []
@@ -260,12 +262,14 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           filled.x = Infinity
           sheets = kit.beams
           falls = kit.shafts
+          doors.enter(kit.doors)
           fixed = kit.fires
           lightFires(barriers ? [...fixed, ...barriers.fires()] : fixed, area)
         },
         follow(run, focus, dt, height, tell) {
           fog.follow(run.heroes, dt)
           if (barriers?.draw(run.broken, dt, tell)) lightFires([...fixed, ...barriers.fires()], run.area)
+          doors.follow(run, dt, ({ x, z, style }) => tell({ type: 'opens', style, x, z }))
           camp.heroes = run.heroes
           camp.show(run)
           fill(focus, height)
@@ -280,7 +284,7 @@ export const zoneWorld = ({ dark, sky: air, sun, carried, floor: ground, slab, s
           for (const b of sheets) {
             const pace = b.when && 'beats' in b.when && ['awake', 'lull'].includes(run.groups[b.when.beats].kind) ? 'fast' : 'slow'
             if (b.when && 'beats' in b.when) for (const power of blowsBetween(beatsIn(beaten, pace), beatsIn(time, pace))) tell({ type: 'beat', x: b.x, z: b.z, power })
-            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(beatsIn(time, pace)) : 'exit' in b.when ? (isOpen(run, run.area.exits[b.when.exit]) ? 1 : 0) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
+            const on = !b.when ? 1 : 'beats' in b.when ? beatOf(beatsIn(time, pace)) : run.finds[b.when.find]?.now.kind === 'lying' ? 1 : 0.3
             if (!on) continue
             beams.setMatrixAt(beams.count, M.makeRotationY(b.yaw).scale(new THREE.Vector3(b.w, b.h, 1)).setPosition(b.x, b.y, b.z))
             beams.setColorAt(beams.count++, C.set(b.color).multiplyScalar(b.power * on))

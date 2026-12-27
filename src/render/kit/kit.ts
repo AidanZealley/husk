@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CELL } from '../../sim/area.ts'
 import { type Survey, SKIRT } from './survey.ts'
 import { rng } from '../view.ts'
+import type { Door } from '../doors.ts'
 
 /**
  * What a piece is drawn with. `wall` is upright and only has the three sides the camera sees, `stone` may be turned any way,
@@ -13,8 +14,8 @@ export type Layer = (typeof LAYERS)[number]
 export type Piece = { layer: Layer; at: THREE.Matrix4; color: THREE.Color }
 /** Light that is not a solid thing. `power` scales a flame, and how strongly it lights what is around it. */
 export type Fire = { x: number; y: number; z: number; size: number; color: string; power: number; great?: true }
-/** A sheet of light: a shaft falling on something, or the light in a doorway. `when` ties its strength to the run: to a find still lying there, a way out that is open, or a heart that beats faster while a group fights. */
-export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { exit: number } | { beats: number } }
+/** A sheet of light: as in a shaft falling on something. `when` ties its strength to the run: to a find still lying there, or a heart that beats faster while a group fights. */
+export type Beam = { x: number; y: number; z: number; w: number; h: number; yaw: number; color: string; power: number; when?: { find: number } | { beats: number } }
 /** Daylight coming down through leaves onto a point, `w` wide on the screen. */
 export type Shaft = { x: number; z: number; w: number; h: number; power: number }
 export type Turn = [number, number, number]
@@ -31,6 +32,7 @@ export class Kit {
   readonly fires: Fire[] = []
   readonly beams: Beam[] = []
   readonly shafts: Shaft[] = []
+  readonly doors: Door[] = []
   /** How deep water stands in each cell of the drawing, up to 255. */
   readonly wet: Uint8Array
   /** Names of parts that lost something because it would have hidden floor or stood on it. */
@@ -93,4 +95,6 @@ export class Kit {
   fire(f: Fire) { this.fires.push(f) }
   beam(b: Beam) { this.beams.push(b) }
   shaft(s: Shaft) { this.shafts.push(s) }
+  /** The leaves of a way out, which open by themselves. Its frame is built like anything else. */
+  door(d: Door) { this.doors.push(d) }
 }

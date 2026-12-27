@@ -1,5 +1,5 @@
 import { CELL } from '../../sim/area.ts'
-import { type Face, front, lit, on, type Spots, spot, yawOf } from './faces.ts'
+import { hang, type Face, front, lit, on, type Spots, spot } from './faces.ts'
 import type { Kit } from './kit.ts'
 import type { Style, Theme } from './theme.ts'
 import * as above from './works-parts.ts'
@@ -77,22 +77,18 @@ function rubble(kit: Kit, f: Face) {
   if (r() < 0.5) candles(kit, x, z, 4, 0, 0.4)
 }
 
-/** The way on: an iron door between two ribs that meet over it. Three cells wide. */
+/** The way on: a mouth between two ribs that meet over it. Three cells wide. */
 function gate(kit: Kit, f: Face, exit: number) {
   kit.part = 'gate'
   const b = upright(kit, f)
   b(0, 2.5, 1.3, 4.2, 5, 0.5, IRON.black)
   for (const s of [-1, 1]) {
-    b(s * 0.72, 1.8, 0.75, 1.4, 3.6, 0.4, HIDE.wall)
-    for (const y of [0.6, 1.8, 3]) b(s * 0.72, y, 0.5, 1.4, 0.2, 0.12, HIDE.worn)
     bend(kit, 'round', f, [[s * 2, -0.2], [s * 2.05, 1.6], [s * 1.95, 3.1], [s * 1.3, 4.3], [s * 0.1, 5]], 0.72, 0.42, HORN, -0.2)
     b(s * 1.95, 1.3, 0.1, 0.62, 0.2, 0.7, IRON.pale)
     const [x, z] = spot(f, s * 1.95, 0)
     kit.fire({ x, y: 1.45, z, size: 0.75, color: SAP, power: 34 })
   }
-  lit(kit, f, 0, 1.8, -0.5, 0.09, 3.2, 0.06, '#fbffe0', 1.6)
-  const [x, z] = spot(f, 0, -0.2)
-  kit.beam({ x, y: 0, z, w: 2.8, h: 3.8, yaw: yawOf(f), color: SUN, power: 1, when: { exit } })
+  hang(kit, f, 'jaw', 2.9, 3.6, SUN, exit)
 }
 
 // ---------------------------------------------------------------- what each room has of its own

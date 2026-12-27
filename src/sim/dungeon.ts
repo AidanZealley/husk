@@ -10,9 +10,8 @@ export const GRADES = ['low', 'middle', 'high'] as const
 export type Grade = (typeof GRADES)[number]
 
 type Dungeon = {
-  /** What the entrance tells of the prize and of the danger. It never says which piece. */
+  /** What the entrance tells of the prize. It never says which piece. */
   prize: string
-  danger: string
   /** The least and most temper the prize can have, which is a piece of the region's set. */
   temper: readonly [number, number]
   /** Half the time it pays in materials instead, and this is what the entrance tells of them. */
@@ -25,7 +24,7 @@ type Dungeon = {
 
 export const DUNGEONS: Record<Grade, Dungeon> = {
   low: {
-    prize: 'A piece of gear', danger: 'Hard', temper: [1, 1], stuff: { item: 'ore', n: 40, prize: 'A load of ore' },
+    prize: 'A piece of gear', temper: [1, 1], stuff: { item: 'ore', n: 40, prize: 'A load of ore' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 12, ram: 3, brute: 1 }, { husk: 12, acolyte: 4, bulwark: 2, ram: 2 }],
@@ -42,7 +41,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   middle: {
-    prize: 'Gear already tempered', danger: 'Harder', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Three core fragments' },
+    prize: 'Gear already tempered', temper: [2, 3], stuff: { item: 'cores', n: 3, prize: 'Three core fragments' },
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 4, brute: 2 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],
@@ -59,7 +58,7 @@ export const DUNGEONS: Record<Grade, Dungeon> = {
     ],
   },
   high: {
-    prize: 'Gear that glows already', danger: 'Brutal', temper: [4, 4], stuff: { item: 'cores', n: 6, prize: 'Six core fragments' }, splinters: 3,
+    prize: 'Gear that glows already', temper: [4, 4], stuff: { item: 'cores', n: 6, prize: 'Six core fragments' }, splinters: 3,
     rooms: [
       { layout: 'way-in', fights: [
         [{ husk: 10, ram: 4, brute: 3 }, { elite: 'ram', husk: 10, acolyte: 5, bulwark: 4 }],

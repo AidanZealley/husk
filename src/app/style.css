@@ -41,7 +41,7 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead, #done { position: fixed; inset: 0; overflow-y: auto; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
 /* The world goes dark round whoever is being taken apart, and only then says what became of it. */
 [data-mode=dead].waking #dead { background: none; animation: dark 1.9s .5s ease-in both } @keyframes dark { from { background-color: #0b081400 } to { background-color: #0b0814f7 } }
-[data-mode=dead].waking :is(#hud, #dead .seed) { display: none }
+[data-mode=dead].waking #hud { display: none }
 [data-mode=dead].waking #dead > * { animation: said .5s 1.2s ease-out both } @keyframes said { from { opacity: 0 } }
 #dead h1, #done h1 { font-size: 90px; text-shadow: 0 6px 0 #5c1218 }
 #dead p, #done p { font-size: 30px }
@@ -54,7 +54,11 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 @keyframes late { from { opacity: 0 } }
 /* What a door or a marker says, pinned over it. */
 #signs p { position: fixed; left: 0; top: 0; width: max-content; max-width: 220px; padding: 2px 10px 4px; text-align: center; line-height: 1.05; white-space: pre-line; background: #0b0814c8; pointer-events: none }
-#signs .shut { color: var(--dim) }
+/* A door's name stands over it with nothing behind it, and comes up as the door opens. */
+#signs .door { max-width: none; padding: 0; font-size: min(46px, 9vw); line-height: 1; white-space: nowrap; background: none; color: var(--ink); text-shadow: 0 4px 0 var(--night), 4px 0 0 var(--night), -4px 0 0 var(--night), 0 -4px 0 var(--night), 0 0 22px var(--lit, #ffb541); animation: named .7s ease-out both }
+#signs .works { --lit: #4dffa4 }
+#signs .shut { --lit: transparent; color: var(--dim) }
+@keyframes named { from { opacity: 0; letter-spacing: .4em } to { opacity: 1; letter-spacing: .03em } }
 /* Over a thing on the floor, with nothing behind it, as if it were part of the place. */
 #signs .find { padding: 0; font-size: 30px; line-height: 1; background: none; color: var(--ink); text-shadow: 0 3px 0 var(--night), 3px 0 0 var(--night), -3px 0 0 var(--night), 0 -3px 0 var(--night), 0 0 12px var(--found) }
 
@@ -78,16 +82,10 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #pit .rank b { width: 13px; height: 13px; background: #453a5c; transform: rotate(45deg) }
 #pit .rank b.on { background: var(--ink) }
 #pit .prize { color: var(--found) }
-#pit .danger { color: var(--dim) }
 #pit button { min-height: 48px; width: 100%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: linear-gradient(90deg, var(--ember) calc(var(--held) * 100%), #2a2140 0) }
 #pit button:disabled { color: var(--dim); cursor: default }
 #pit kbd { margin: 0; color: var(--gold) }
 /* Over the counter of whoever the hero stands by. */
-/* Before a boss's hall, low in the middle, clear of the hero. */
-#ahead { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(430px, calc(100vw - 24px)); display: grid; justify-items: center; gap: 4px; padding: 8px 14px 12px; text-align: center; line-height: 1.05; background: #0b0814e0; pointer-events: none }
-#ahead[hidden], body:not([data-mode=playing]) #ahead { display: none }
-#ahead strong { font-weight: 400; font-size: 28px; color: var(--ink) }
-#ahead p { color: var(--dim) }
 #talk { position: fixed; left: 0; top: 0; min-height: 48px; width: max-content; padding: 6px 18px 8px; font-size: 28px; background: var(--ember); color: #1b0d08; touch-action: manipulation }
 #talk kbd { margin: 0 10px 0 0; color: inherit }
 /* Below the hero, because the names of places come above. */
@@ -103,7 +101,6 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 .found { list-style: none; padding: 0 }
 .found { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(920px, 94vw) }
 .found li { --size: 64px; display: grid; justify-items: center; width: 108px; padding: 6px 4px; font-size: 20px; line-height: 1; text-align: center; background: #120e1fd0 }
-#dead p.safe, #done p.safe, #dead p.seed, #done p.seed { font-size: 24px; color: var(--dim) }
 #keeping { position: fixed; left: 24px; right: 24px; bottom: 4px; text-align: center; color: var(--gold); pointer-events: none }
 [data-mode=inventory] #keeping, [data-mode=crafting] #keeping, [data-mode=teaching] #keeping { display: none }
 .icon { display: block; flex: none; width: var(--size); height: var(--size); background: var(--icons) calc(var(--x) * var(--size) * -1) calc(var(--y) * var(--size) * -1) / calc(var(--size) * var(--columns)) auto; image-rendering: pixelated }

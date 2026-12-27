@@ -1,6 +1,6 @@
 import { beastFires, CELL } from '../../sim/area.ts'
 import type { Kit, Turn } from './kit.ts'
-import { arch, type Face, front, lit, on, right, type Spots, spot, yawOf } from './faces.ts'
+import { hang, arch, type Face, front, lit, on, right, type Spots, spot } from './faces.ts'
 import type { Style, Theme } from './theme.ts'
 import * as part from './works-parts.ts'
 import { BELOW } from './works-below.ts'
@@ -268,16 +268,12 @@ function door(kit: Kit, f: Face, exit: number) {
   const w = upright(kit, f)
   w(0, 1.9, 1.3, 4.2, 3.8, 0.5, IRON.black)
   for (const s of [-1, 1]) {
-    w(s * 0.7, 1.4, 0.75, 1.36, 2.8, 0.4, IRON.wall)
-    for (const y of [0.5, 1.4, 2.3]) w(s * 0.7, y, 0.5, 1.36, 0.18, 0.12, IRON.worn)
     bend(kit, 'round', f, [[s * 2, -0.2], [s * 1.75, 1.4], [s * 1.8, 2.7], [s * 1.2, 3.5], [s * -0.2, 3.9]], 0.72, 0.42, BARK.worn, -0.25)
     ivy(kit, f, s * 1.9, 2.9, 1, 1.1, LEAF.mid)
     const [x, z] = spot(f, s * 1.9, 0.05)
     kit.fire({ x, y: 0.9, z, size: 0.5, color: SAP, power: 13 })
   }
-  lit(kit, f, 0, 1.4, -0.5, 0.09, 2.5, 0.06, '#fbffe0', 1.5)
-  const [x, z] = spot(f, 0, -0.2)
-  kit.beam({ x, y: 0, z, w: 2.4, h: 2.8, yaw: yawOf(f), color: SUN, power: 0.7, when: { exit } })
+  hang(kit, f, 'iron', 2.8, 2.8, SUN, exit)
 }
 
 /** The hill the stag lies in, with the light that falls on it. The stag itself is `boss/stag.ts`. */

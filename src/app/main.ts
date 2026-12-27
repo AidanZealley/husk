@@ -1,9 +1,8 @@
 import '@fontsource/jersey-10/latin.css'
 import { isMaterial, type Material, MATERIALS, say } from '../profile/economy'
 import { isItem, piecesOf, plainly } from '../profile/items'
-import { diveOf, equipped, everything, type Find, type Found, having, isHaul, lent, loadoutOf, newProfile, type Profile, type ProfileEvent, taught, type Thing, trying, unseen, worthForging } from '../profile/profile'
-import { madeFor, readyFor } from '../profile/ready'
-import { worthLearning } from '../profile/skills'
+import { diveOf, equipped, everything, type Find, type Found, having, isHaul, lent, loadoutOf, newProfile, type Profile, type ProfileEvent, taught, type Thing, trying, unseen } from '../profile/profile'
+import { madeFor } from '../profile/ready'
 import { FACING } from '../render/bench'
 import { type Arms, ARSENAL, armsOffered, classesOf } from '../render/arms'
 import { BUILT, type BuiltId, entry, KNIGHTS, LEVELS, type Look, outfit } from '../render/gear'
@@ -62,7 +61,7 @@ const menu = new Menu()
 const sound = new Sound(settings.volume, settings.blows, settings.ambience)
 const log = new FrameLog()
 const portrait = new Portrait(canvas)
-const signs = new Signs(pipe, (region) => readyFor(profile(), region, settings.tune))
+const signs = new Signs(pipe)
 
 /** Someone on another machine, and the link to them. While they and the player are in a run together, `friend.net` alone steps it. */
 let friend: Friend | null = null
@@ -159,7 +158,7 @@ function act(e: ProfileEvent) {
 }
 function offer() {
   const keeping = !save ? '' : practice ? `Practising in ${entry(practice).name}. Nothing is saved.` : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
-  ui.offer(!!save, profile(), unseen(profile()).length, keeping, worthForging(profile())[0], worthLearning(profile())[0])
+  ui.offer(!!save, profile(), unseen(profile()).length, keeping)
 }
 
 /** The title screen and tests play silently. */
@@ -403,7 +402,7 @@ function finish(how: 'home' | 'fell' | 'left') {
 function beaten(region: RegionId) {
   const { open } = profile()
   const [next] = record({ type: 'beaten' }).open.filter((id) => !open.includes(id))
-  if (next) ui.opened(REGIONS[region].name, REGIONS[next].name)
+  if (next) ui.opened(REGIONS[next].name)
 }
 /** Through an open exit or down into a dungeon: into the next area, or home. */
 function leave() {
@@ -733,7 +732,7 @@ function draw(dt: number) {
   else stage.draw(run, dt, mode === 'playing' ? controls.look : { x: 0, y: 0 }, { ...opts, ...(mode === 'playing' && !bot && { sight: controls.sight(me()), spell: controls.spell(me()) }) })
   const named = mode === 'playing' || mode === 'paused'
   if (mode === 'playing') minimap.draw(run, me(), stage.shows)
-  signs.draw(run, me(), stage, named, dive && isLast(dive) ? dive.region : undefined)
+  signs.draw(run, me(), stage, named)
   marks.draw(run, stage, tune, named)
 }
 

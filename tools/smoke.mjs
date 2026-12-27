@@ -1007,7 +1007,11 @@ async function camp() {
   await go(page, '#options .to-camp')
   await page.waitForTimeout(1800)
   await shot('two-gates')
-  ok('going home early ends the dive, and the camp has a gate for the region that opened', await state().then((s) => s.area === 'camp' && s.now !== 'dive') && (await get(() => husk.run().area.exits.length)) === 2 && /not ready for the doorkeeper/i.test(await page.textContent('#signs')))
+  ok('going home early ends the dive, and the camp has a gate for the region that opened', await state().then((s) => s.area === 'camp' && s.now !== 'dive') && (await get(() => husk.run().area.exits.length)) === 2 && (await page.locator('#signs .door:visible').count()) === 0)
+  // Whoever comes up to a gate is told its name and nothing else.
+  await get(() => { const r = husk.run(), [{ at }] = r.area.exits; Object.assign(r.heroes[0], { x: at.x, z: at.z + 4 }) })
+  await page.waitForTimeout(400)
+  ok('a gate says only its name, to whoever comes up to it', (await page.locator('#signs .door:visible').allTextContents()).join() === 'The Crypt')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(500)
   await get(() => Object.assign(husk.run().heroes[0], { x: 13.5, z: -1.5 }))

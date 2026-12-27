@@ -16,12 +16,10 @@ test('the regions open one after another, each with gear of its own', () => {
   assert.equal(new Set(all).size, all.length)
 })
 
-test('it says what to do next until there is nothing left to do, and more gear never makes anyone less ready', () => {
-  const said = [newProfile(), having(piecesOf('leather').slice(1), 5), having(piecesOf('leather'), 2), having(piecesOf('leather'), 3), madeFor('crypt'), everything(5)].map((p) => readyFor(p, 'crypt', tune)!)
-  assert.deepEqual(said.map((r) => r.next), ['Find all of Leather first. You have 0 of 5', null, 'Temper your Leather to 3 first', null, null, null].map((s, i) => (i === 1 || i === 3 ? 'Temper your sword to 3 first' : s)))
-  const same = [said[0], said[2], said[4], said[5]]
-  same.slice(1).forEach((r, i) => assert.ok(r.armour >= same[i].armour && r.sword >= same[i].sword && r.blows >= same[i].blows))
-  assert.ok(said[0].blows <= 2 && said[4].blows >= 2, `${said[0].blows} and ${said[4].blows} blows`)
+test('more gear never makes anyone less ready, and nobody is ready with nothing', () => {
+  const blows = [newProfile(), having(piecesOf('leather'), 2), madeFor('crypt'), everything(5)].map((p) => readyFor(p, 'crypt', tune)!.blows)
+  blows.slice(1).forEach((n, i) => assert.ok(n >= blows[i]))
+  assert.ok(blows[0] <= 2 && blows[2] >= 2, `${blows[0]} and ${blows[2]} blows`)
 })
 
 test('a harder setting is said, and a region without a boss says nothing', () => {

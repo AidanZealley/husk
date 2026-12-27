@@ -46,7 +46,7 @@ What a region may ask for beyond what the Crypt does, all optional, and nothing 
 | `beyond` | Theme | What stands further out than the walls, for so many cells, so that a forest has depth |
 | `place` | Theme | How many cells a chamber may have before it is shared out between several kinds. Open country is one ground from end to end |
 | `broad` | A landmark | It wants four cells with rock behind each, and is moved along the wall to find them |
-| `gate` | A kind | Its own doorway above ground, in place of the kit's |
+| `gate` | A kind | Its own doorway above ground, in place of the kit's. `hang` puts the leaves in it, which open by themselves (`src/render/doors.ts`) |
 | `below` | Theme | What is different in its dungeons: other parts, kinds or surroundings. `themeOf` puts them in place, so nothing else asks how deep an area is |
 | `floors` | Theme and surface | What is different on each floor of a delve, from the first: kinds and colours in the theme, sky and sun in the surface. Shaders have the number as `uFloor` |
 | `rays.below` | Look | How strongly light slants across the view in a dungeon |

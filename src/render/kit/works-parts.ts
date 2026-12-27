@@ -1,5 +1,5 @@
 import { CELL } from '../../sim/area.ts'
-import { arch, type Face, front, lit, on, POST, right, type Spots, spot, yawOf } from './faces.ts'
+import { arch, type Face, front, hang, lit, on, POST, right, type Spots, spot, yawOf } from './faces.ts'
 import type { Kit, Layer, Turn } from './kit.ts'
 
 /**
@@ -324,8 +324,6 @@ export function gate(kit: Kit, f: Face, exit: number) {
   const h = 5
   on(kit, 'wall', f, 0, h / 2, -1.3, 4.2, h, 0.5, IRON.black)
   for (const s of [-1, 1]) {
-    on(kit, 'wall', f, s * 0.78, 2, -0.75, 1.5, 4, 0.4, IRON.wall)
-    for (const y of [0.7, 2, 3.3]) on(kit, 'wall', f, s * 0.78, y, -0.5, 1.5, 0.2, 0.12, IRON.pale)
     bend(kit, 'round', f, [[s * 2.1, -0.2], [s * 1.95, 1.6], [s * 2, 3.2], [s * 1.5, 4.6], [s * 0.6, 5.3], [s * -0.2, 5.5]], 0.86, 0.5, BARK.worn, -0.2)
     on(kit, 'wall', f, s * 1.95, 1.3, -0.1, 0.62, 0.2, 0.7, IRON.pale)
     const [x, z] = spot(f, s * 1.95, 0)
@@ -333,10 +331,7 @@ export function gate(kit: Kit, f: Face, exit: number) {
     const [a, b] = spot(f, s * 1.6, -0.9)
     for (let i = 0; i < 3; i++) bush(kit, a + (kit.random() - 0.5) * 1.8, 5.8 + kit.random() * 1.2, b + (kit.random() - 0.5) * 1.8, 2 + kit.random(), 1.6, i ? undefined : LEAF.bright)
   }
-  on(kit, 'round', f, 0, 2.05, -0.42, 1.2, 0.24, 1.2, IRON.pale, [Math.PI / 2, 0, 0])
-  lit(kit, f, 0, 2.05, -0.26, 0.42, 0.42, 0.1, '#fbffe0', 2.1, Math.PI / 4)
-  const [x, z] = spot(f, 0, -0.2)
-  kit.beam({ x, y: 0, z, w: 3, h: 4.4, yaw: yawOf(f), color: SUN, power: 1, when: { exit } })
+  hang(kit, f, 'iron', 3.1, 4, SUN, exit)
 }
 
 /** Something found at the end of a side way lies in a shaft of sun, and a stone hound sits over it. */

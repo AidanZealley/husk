@@ -1,3 +1,4 @@
+import type { DoorStyle } from '../doors.ts'
 import type { Kit, Layer, Turn } from './kit.ts'
 
 /** What the parts of every region are built with: where a face or a block is, and how to put something on it. No colours, and nothing with a look of its own. */
@@ -16,6 +17,11 @@ export function on(kit: Kit, layer: Layer, f: Face, u: number, y: number, n: num
 export const lit = (kit: Kit, f: Face, u: number, y: number, n: number, w: number, h: number, d: number, color: string, power: number, lean = 0) => {
   const [x, z] = spot(f, u, n)
   kit.glow(x, y, z, w, h, d, color, power, [0, yawOf(f), lean])
+}
+/** Hangs the leaves of a way out, a little way into the wall. They go into the floor or the frame, so what is behind them has to stay clear. */
+export function hang(kit: Kit, f: Face, style: DoorStyle, w: number, h: number, light: string, exit: number) {
+  const [x, z] = spot(f, 0, -1)
+  kit.door({ x, y: 0, z, yaw: yawOf(f), w, h, style, light, exit })
 }
 /** A pointed arch lying flat on a face, `w` wide and `h` high. */
 export function arch(kit: Kit, f: Face, w: number, h: number, thick: number, n: number, color: string, glow = 0) {

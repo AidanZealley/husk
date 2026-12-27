@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CELL } from '../../sim/area.ts'
-import { arch, type Face, front, lit, on, POST, right, type Spots, spot, yawOf } from './faces.ts'
+import { arch, type Face, front, hang, lit, on, POST, right, type Spots, spot } from './faces.ts'
 import type { Kit, Turn } from './kit.ts'
 
 /** The parts of the Crypt that all its chambers share. Each says what it looks like. Where they go is up to `lay.ts`, and whether they fit up to `put`. */
@@ -254,19 +254,13 @@ export function gate(kit: Kit, f: Face, exit: number) {
   const h = 5
   on(kit, 'wall', f, 0, h / 2, -1.3, 4.2, h, 0.5, METAL.iron)
   for (const s of [-1, 1]) {
-    on(kit, 'wall', f, s * 0.78, 2, -0.75, 1.5, 4, 0.4, METAL.dull)
-    for (const y of [0.7, 2, 3.3]) on(kit, 'wall', f, s * 0.78, y, -0.5, 1.5, 0.2, 0.12, METAL.brass)
     on(kit, 'wall', f, s * 1.95, 2.6, -0.4, 0.8, 5.2, 1, STONE.worn)
     on(kit, 'wall', f, s * 1.95, 5.35, -0.4, 1.05, 0.3, 1.2, STONE.trim)
     const [x, z] = spot(f, s * 1.95, -0.4)
     kit.fire({ x, y: 5.45, z, size: 0.9, color: AMBER, power: 40 })
   }
   arch(kit, f, 3.1, 4.9, 0.4, -0.25, STONE.trim)
-  // A lock with one great eye in it.
-  on(kit, 'stone', f, 0, 2.05, -0.42, 0.95, 0.95, 0.2, METAL.brass, [0, 0, Math.PI / 4])
-  lit(kit, f, 0, 2.05, -0.28, 0.42, 0.42, 0.1, '#fff0cc', 2.2, Math.PI / 4)
-  const [x, z] = spot(f, 0, -0.2)
-  kit.beam({ x, y: 0, z, w: 3, h: 4.4, yaw: yawOf(f), color: '#fff0cc', power: 1, when: { exit } })
+  hang(kit, f, 'stone', 3.1, 4, '#ffd08a', exit)
 }
 
 /** Something found at the end of a side way lies in moonlight, watched over by a stone knight. */

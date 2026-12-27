@@ -1,3 +1,4 @@
+import type { DoorStyle } from './doors'
 import { HIGH } from '../sim/levels'
 import { isAloft, lift } from '../sim/thrown'
 import { Paint, settle } from './terrain'
@@ -44,8 +45,8 @@ export type CrowdMoment = { type: 'step' | 'land' | 'erupt' | 'felled' | 'loosed
 export type Beating = { type: 'beat'; power: number; bare?: true; x: number; z: number }
 /** A boss wakes. */
 export type Stirring = { type: 'stirs'; foe: BossKind; x: number; z: number }
-/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, `smith` is the hammer on the anvil, a find `falls` to the floor and a prize is `raised` over whoever took it, and the heart under the Works `beat`s. */
-export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'smith'; x: number; z: number } | { type: 'falls'; item: string; x: number; z: number } | { type: 'raised'; hero: number; x: number; z: number } | Passage
+/** Anything that can be heard and is not the simulation's to say. A hero treads each time a foot comes down, in `mire` or on dry ground, `smith` is the hammer on the anvil, a door `opens` to whoever comes up to it, a find `falls` to the floor and a prize is `raised` over whoever took it, and the heart under the Works `beat`s. */
+export type Moment = CrowdMoment | Beating | Stirring | { type: 'tread'; hero: number; x: number; z: number; mire: boolean } | { type: 'smith'; x: number; z: number } | { type: 'opens'; style: DoorStyle; x: number; z: number } | { type: 'falls'; item: string; x: number; z: number } | { type: 'raised'; hero: number; x: number; z: number } | Passage
 /** A hero who fell is taken apart, or wakes at home, or somebody comes to meet them. */
 export type Passage = { type: 'unmade' | 'wakes' | 'comes'; x: number; z: number }
 

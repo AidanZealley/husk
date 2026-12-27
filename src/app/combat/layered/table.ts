@@ -507,6 +507,8 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       if (e.material === 'wood') return [{ id: 'kill-bone', pitch: 0.78, loud: 0.75 }, { id: 'hit-iron', pitch: 1.5, loud: 0.25 }]
       if (e.material === 'clay') return [{ id: 'hit-stone', pitch: 2, loud: 0.55 }, { id: 'kill-bone', pitch: 1.65, loud: 0.6 }]
       return [{ id: 'hit-stone', pitch: 1.35 }, { id: 'shield', loud: 0.7, pitch: 0.6 }]
+    // Stone gives way low and slow, and iron rings a little.
+    case 'opens': return e.style === 'iron' ? [{ id: 'shell', loud: 0.5, pitch: 0.8 }] : [{ id: 'gate', loud: 0.5, pitch: e.style === 'jaw' ? 0.6 : 0.75 }]
     case 'mend': return [{ id: 'ward', pitch: 0.6 }]
     case 'fall': return [{ id: 'hit-stone', loud: 0.4 + 0.4 * e.size, pitch: 0.8 }]
     case 'drop': return e.prize ? null : SAID.drop

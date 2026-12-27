@@ -2,41 +2,36 @@ import { say } from '../profile/economy'
 import type { Pipeline } from '../render/pipeline'
 import type { Stage } from '../render/stage'
 import { isItem, plainly } from '../profile/items'
-import { isOpen, lastOf } from '../sim/area'
+import { isOpen } from '../sim/area'
+import { NEAR_DOOR } from '../render/doors'
 import type { Hero, Run } from '../sim/run'
 import { DUNGEONS, GRADES } from '../sim/dungeon'
 import { dist, type Vec } from '../sim/math'
-import { type Ready, warningOf } from '../profile/ready'
-import type { RegionId } from '../sim/regions'
 import { canDescend, HOLD } from '../sim/step'
 import { beside, isCamp, peopleIn, type Person } from '../sim/camp'
 import { $, el } from './page'
 
 /** How near the hero comes before the way down into a dungeon can be read. */
 const READ = 6
-/** And a gate at the camp. */
-const GATE = 5
+/** How high over the floor the name of a door is, which clears the arch of any of them. */
+const ARCH = 5
 /** How near the hero is to gear on the floor when its name shows, and how many names at once. */
 const [NEAR, MOST] = [8, 3]
-/** How far from the crowd before a boss it is said how ready the hero is, while there is still time to turn round. */
-const AHEAD = 22
 
 const PERSONS: Record<Person, { name: string; does: string }> = { smith: { name: 'The smith', does: 'Temper your gear' }, trader: { name: 'The trader', does: 'See the wares' }, teacher: { name: 'The teacher', does: 'Learn or swap a skill' } }
 
 /** The words over doors and gear on the floor. Real text, because the picture's pixels are too coarse to read. */
 export class Signs {
   private pool: HTMLElement[] = []
-  /** `ready` says how ready the player is for the boss of a region, if it has one. */
-  constructor(private pipe: Pipeline, private ready: (region: RegionId) => Ready | null) {}
+  constructor(private pipe: Pipeline) {}
 
-  /** `region` is the one whose boss is on this floor, if there is one. */
-  draw(run: Run, hero: Hero, stage: Stage, on: boolean, region?: RegionId) {
-    this.ahead(run, hero, on ? region : undefined)
+  draw(run: Run, hero: Hero, stage: Stage, on: boolean) {
     this.pit(run, hero, stage, on)
     this.talk(run, hero, stage, on)
     const { exits } = run.area
     const all: { at: Vec; text: string; kind: string; top?: number }[] = !on ? [] : [
-      ...exits.map((e) => ({ at: e.at, text: e.region ? this.gate(e.sign, e.region, dist(e.at, hero) < GATE) : e.sign, kind: isOpen(run, e) ? 'open' : 'shut' })),
+      // A door says its name to whoever comes up to it, as it opens.
+      ...exits.filter((e) => dist(e.at, hero) < NEAR_DOOR).map((e) => ({ at: e.at, text: e.sign, kind: isOpen(run, e) ? `door ${e.region ?? ''}` : 'door shut', top: ARCH })),
       ...peopleIn(run).map(({ id, at }) => ({ at, text: PERSONS[id].name, kind: 'open' })),
     ].filter((s) => stage.shows(s.at))
     // Gear says what it is until it is in the hero's hands, but never over a fight. What a material is can be seen.
@@ -58,7 +53,7 @@ export class Signs {
       }
       // Above a door.
       const up = Math.round(y - this.pipe.rise(top === undefined ? 0.18 : 0.012))
-      p.style.transform = `translate(${isCamp(run.area) && !p.hidden ? this.within(p, x, up, taken) : `${Math.round(x)}px, ${up}px`}) translate(-50%, -100%)`
+      p.style.transform = `translate(${(isCamp(run.area) || kind.startsWith('door')) && !p.hidden ? this.within(p, x, up, taken) : `${Math.round(x)}px, ${up}px`}) translate(-50%, -100%)`
     })
     for (let i = all.length; i < this.pool.length; i++) this.pool[i].hidden = true
   }
@@ -72,30 +67,6 @@ export class Signs {
     for (const o of [...taken].sort((a, b) => a.top - b.top)) if (left < o.right + 8 && left + w > o.left - 8 && top < o.bottom + 4 && top + h > o.top - 4) top = Math.round(o.bottom + 6)
     taken.push({ left, right: left + w, top, bottom: top + h })
     return `${left + w / 2}px, ${top + h}px`
-  }
-
-  /** A gate names its region and says whether the hero is ready for its boss, and to whoever comes up to it, what to do about that. */
-  private gate(name: string, region: RegionId, near: boolean) {
-    const ready = this.ready(region)
-    if (!ready) return name
-    if (!near) return `${name}\n${ready.next ? 'Not ready' : 'Ready'} for ${ready.boss}`
-    return `${name}\n${warningOf(ready)}\n${ready.next ? `${ready.next}.` : 'You are ready.'}`
-  }
-
-  /** The same before a boss's hall, until whoever is met there first wakes: the crowd in front of it, or the boss. */
-  private ahead(run: Run, hero: Hero, region?: RegionId) {
-    const { groups } = run.area
-    const [first] = lastOf(run.area)
-    const near = region && first !== undefined && !run.fight && run.groups[first].kind === 'asleep' && dist(groups[first].at, hero) < AHEAD
-    const ready = near ? this.ready(region) : null
-    const sign = $('#ahead')
-    sign.hidden = !ready
-    if (!ready) return
-    const says = `${warningOf(ready)} ${ready.next ? `${ready.next}.` : 'You are ready.'}`
-    if (sign.dataset.says === says) return
-    sign.dataset.says = says
-    sign.querySelector('strong')!.textContent = `${ready.boss[0].toUpperCase()}${ready.boss.slice(1)} is near`
-    sign.querySelector('p')!.textContent = says
   }
 
   /** The button that deals with whoever the hero stands by, over their name. */
@@ -121,11 +92,10 @@ export class Signs {
     const says = `${pit.grade} ${pit.stuff}`
     if (sign.dataset.says !== says) {
       sign.dataset.says = says
-      const { prize, stuff, splinters, danger, rooms } = DUNGEONS[pit.grade]
+      const { prize, stuff, splinters } = DUNGEONS[pit.grade]
       const rank = GRADES.indexOf(pit.grade) + 1
       sign.querySelector('.rank')!.replaceChildren(...GRADES.map((_, i) => el('b', { className: i < rank ? 'on' : '' })))
       sign.querySelector('.prize')!.textContent = `${pit.stuff && stuff ? stuff.prize : prize}${splinters ? `, and ${say({ splinters })}` : ''}`
-      sign.querySelector('.danger')!.textContent = `${danger}. ${rooms.length} rooms and no way out until the end. Fall in there and the dive is over.`
     }
     const button = sign.querySelector('button')!
     button.disabled = !canDescend(run, hero)
