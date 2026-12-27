@@ -79,16 +79,15 @@ test('LB turns the trigger over to the spell, and it stays the spell\'s until it
 test('for whoever walks by pressing, the press decides what the button is for until it is let go', () => {
   const press = new Press()
   const at = { x: 5, z: 0 }
-  const read = (pressed: boolean, held: boolean, foe: number | null, shift = false) => { const i = press.read({ pressed, held, shift, foe, at }); return [i.attack, !!i.goto] }
+  const read = (pressed: boolean, held: boolean, foe: number | null) => { const i = press.read({ pressed, held, foe, at }); return [i.attack, !!i.goto] }
   assert.deepEqual(read(true, true, null), [false, true], 'the floor is for walking')
-  assert.deepEqual(read(false, true, 1), [false, true], 'and an enemy under the cursor on the way changes nothing')
+  assert.deepEqual(read(false, true, 1), [false, true], 'and an enemy under the finger on the way changes nothing')
   assert.deepEqual(read(false, false, 1), [false, true], 'they go on to where it was let go')
   assert.deepEqual(read(true, true, 1), [true, false], 'on an enemy it cuts, once')
-  assert.deepEqual(read(false, true, null), [false, false], 'and nothing more for as long as it is held, wherever the cursor goes')
+  assert.deepEqual(read(false, true, null), [false, false], 'and nothing more for as long as it is held, wherever the finger goes')
   assert.deepEqual(read(false, false, null), [false, false])
   assert.deepEqual(read(true, true, 6), [false, true], 'one too far off is walked up to')
   assert.deepEqual([read(false, true, 2), read(false, true, 2)], [[true, false], [false, false]], 'and cut once they are there')
-  assert.deepEqual(read(true, false, null, true), [true, false], 'Shift strikes at nothing')
 })
 
 test('a heavy attack that is held goes exactly where the left stick points, and a tap to whoever is near that way', () => {

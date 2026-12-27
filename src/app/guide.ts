@@ -1,9 +1,8 @@
 import { $, el } from './page'
 import type { Button } from './pad'
 import type { Way } from './menu'
-import type { Settings } from './settings'
 
-/** Every control, for the screen that explains them and the short list on the title. A button that changes what it does is changed here too. */
+/** Every control, for the screen that explains them. A button that changes what it does is changed here too. */
 type Device = 'pad' | 'keys'
 type Row = { does: string; with: readonly string[]; more?: string }
 
@@ -26,10 +25,10 @@ const PAD: Record<'left' | 'right' | 'top', readonly (Row & { at: readonly [numb
   ],
   top: [{ does: 'Inventory', with: ['View'], at: [180, 106] }, { does: 'Pause', with: ['Menu'], at: [220, 106] }],
 }
-const keysFor = (scheme: Settings['scheme']): readonly (readonly Row[])[] => [
+const KEYS: readonly (readonly Row[])[] = [
   [
-    ...(scheme === 'keys' ? [{ does: 'Move', with: ['W', 'A', 'S', 'D'] }, { does: 'Attack', with: ['Left click'] }]
-      : [{ does: 'Move', with: ['Left click'], more: 'On the floor' }, { does: 'Attack', with: ['Left click'], more: 'On an enemy, or hold Shift to stand still' }]),
+    { does: 'Move', with: ['W', 'A', 'S', 'D'] },
+    { does: 'Attack', with: ['Left click'] },
     { does: 'Heavy attack', with: ['E'], more: 'Hold it to aim first' },
     { does: 'Shoot', with: ['Right click'], more: 'Or Q' },
     { does: 'Spell', with: ['R'], more: 'Where the pointer is' },
@@ -65,12 +64,12 @@ const PICTURE = `<svg viewBox="0 0 400 300" aria-hidden="true">
 /** The screen with the controls. `at` is the tab that is open, and nothing else is kept here. */
 export class Guide {
   private at: Device = 'pad'
-  private scheme: Settings['scheme'] = 'keys'
 
   constructor() {
     const picture = el('figure', {}, list(PAD.top, 'top'))
     picture.insertAdjacentHTML('beforeend', PICTURE)
     $('#guide [data-tab=pad]').append(list(PAD.left, 'left'), picture, list(PAD.right))
+    $('#guide [data-tab=keys]').append(...KEYS.map((rows) => list(rows)))
     for (const tab of this.tabs()) tab.onclick = () => this.show(tab.dataset.of as Device)
     // Plugging one in, or losing it, is as good as asking for the other list.
     addEventListener('gamepadconnected', () => this.show('pad'))
@@ -78,13 +77,8 @@ export class Guide {
   }
   private tabs() { return [...document.querySelectorAll<HTMLElement>('#guide [role=tab]')] }
 
-  open(device: Device, scheme: Settings['scheme']) {
-    this.scheme = scheme
-    this.show(device)
-  }
-  private show(device: Device) {
+  show(device: Device) {
     this.at = device
-    $('#guide [data-tab=keys]').replaceChildren(...keysFor(this.scheme).map((rows) => list(rows)))
     for (const tab of this.tabs()) tab.ariaSelected = String(tab.dataset.of === device)
     for (const page of document.querySelectorAll<HTMLElement>('#guide [data-tab]')) page.hidden = page.dataset.tab !== device
   }

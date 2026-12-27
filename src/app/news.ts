@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'The title and the pause menu are new, and simpler. Single player shows your saved game and goes on from where you left it, also in the middle of a delve. Multiplayer is where you invite a friend. Clicking to move is gone.',
   'There is a screen with every control, for a controller and for a keyboard. Press down on the D-pad, or C. The dust bar is cut into quarters, and the gun has a mark for each shot. What you have gathered is in the inventory now, out of the way of your cards.',
   'You wake under the tree in the Nexus after every delve. Cross the upper bridges for the smith and the Crypt. Down the steps you’ll find the trader and the training yard. When the Works opens, look beyond the forge.',
   'The trader and the teacher have arrived as real people, to stand beside the smith. The trader carries the whole shop on their back, and the teacher waits for you under a wide hat at the end of each floor.',

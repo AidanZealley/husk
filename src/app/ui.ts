@@ -14,7 +14,8 @@ import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
-import type { Find, Thing } from '../profile/profile'
+import { diveOf, type Find, type Profile, type Thing } from '../profile/profile'
+import { Front, saved } from './front'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
@@ -39,11 +40,12 @@ export type Stuff = { item: Material; n: number }
 const stuffOf = ({ item, n }: Stuff) => sentence(wordFor(item, n))
 /** What there is to say about a find besides its name. */
 const tempered = ({ temper }: Find) => (temper ? `Temper ${temper}` : '')
-type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
+type Hooks = { change(): void; inventory(): void; guide(): void; leave(): void; begin(): void; single(): void; carryOn(): void; descend(id: DiveId, partner: boolean): void; again(): void; startOver(): void; bringBack(): void; wake(): void; title(): void; camp(): void; talk(): void; resume(): void; speedTest(): void; note(text: string): Promise<boolean> }
 
 export class UI {
   /** Each marks which buttons are pressed, from the settings. Run after every choice, because one choice can move several. */
   private painters: (() => void)[] = []
+  readonly front = new Front()
 
   constructor(private settings: Settings, private hooks: Hooks) {
     hangSheet()
@@ -51,7 +53,6 @@ export class UI {
     $('#version').textContent = `Build ${__VERSION__}`
     const arenas = (Object.keys(ARENAS) as ArenaId[]).map((id) => [id, ARENA_NAMES[id]] as const)
     this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
-    this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#maps', [[true, 'On'], [false, 'Off']], () => settings.minimap, (v) => { settings.minimap = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
@@ -70,6 +71,7 @@ export class UI {
       slider.oninput = () => { settings[id] = Number(slider.value); hooks.change() }
     }
     this.sliders()
+    $('#single').onclick = () => hooks.single()
     $('#begin').onclick = () => hooks.begin()
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dive]')) b.onclick = () => hooks.descend(b.dataset.dive as DiveId, 'partner' in b.dataset)
     for (const b of document.querySelectorAll<HTMLButtonElement>('.again')) b.onclick = () => hooks.again()
@@ -122,17 +124,17 @@ export class UI {
     $('#difficulty').replaceChildren(input, out)
   }
 
-  /** Asked twice, because it is a whole character. The one before is kept, so that it can come back. */
+  /** Asked twice, because it is a whole game. The one before is kept, so that it can come back. */
   private startOver() {
-    const ask = $('#over'), sure = $('#sure')
-    ask.onclick = () => { ask.hidden = true; sure.hidden = false; $('#not').focus() }
-    $('#not').onclick = () => { ask.hidden = false; sure.hidden = true; ask.focus() }
+    const ask = (asking: boolean) => { $('#game').hidden = asking; $('#sure').hidden = !asking; $(asking ? '#not' : '#over').focus() }
+    $('#over').onclick = () => ask(true)
+    $('#not').onclick = () => ask(false)
     $('#yes').onclick = () => this.hooks.startOver()
     $('#back').onclick = () => this.hooks.bringBack()
   }
-  /** Whether there is a character to start over from, and one that was set aside before. */
+  /** Whether there is a game to start over from, and one that was set aside before. */
   character(own: boolean, before: boolean) {
-    $('#character').hidden = !own
+    $('#over').hidden = !own
     $('#back').hidden = !before
   }
 
@@ -167,10 +169,9 @@ export class UI {
     document.body.classList.toggle('waking', wakes)
     $('#dead h1').textContent = beside ? 'You both fell' : 'You fell'
     $('#dead .over').textContent = beside ? 'Nobody was left standing. This dive is over.' : ''
-    if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .to-camp').focus()
     if (mode === 'dead') $(wakes ? '#wake' : arena ? '#dead .again' : '#dead .to-camp').focus()
-    if (mode === 'paused') $('#resume').focus()
+    this.front.enter(mode)
     if (mode === 'playing') (document.activeElement as HTMLElement | null)?.blur()
     for (const s of document.querySelectorAll('form [role=status]')) s.textContent = ''
   }
@@ -196,19 +197,13 @@ export class UI {
     $(`${where} .safe`).hidden = !found.length && !stuff.length
   }
 
-  /**
-   * What the title, the end of a dive and the inventory's buttons offer, which depends on the profile. Nothing can be played before there is one. `carry` is the
-   * dive that was left, and while there is one the title offers nothing that would end it without a word. `smith` is something the smith could make better, and `teacher` a skill that could be learned or raised.
-   */
-  offer(ready: boolean, carry: string | null, fresh: number, keeping: string, smith: Thing | undefined, teacher: SkillId | undefined) {
+  /** What the title, the end of a dive and the inventory's buttons say, which depends on the profile. Nothing can be played before it is `ready`. `smith` is something the smith could make better, and `teacher` a skill that could be learned or raised. */
+  offer(ready: boolean, profile: Profile, fresh: number, keeping: string, smith: Thing | undefined, teacher: SkillId | undefined) {
     const can = [...(smith ? [`the smith can temper your ${plainly(smith.kind)}`] : []), ...(teacher ? [`the teacher can show you ${skillOf(teacher).name}`] : [])].join(' and ')
-    $('#title .to-camp span').textContent = carry === null ? 'Camp' : 'Give up'
-    $('#title .to-camp small').textContent = carry === null ? (`${can[0]?.toUpperCase() ?? ''}${can.slice(1)}` || 'The smith, the teacher, the trader and the gate') : 'That dive ends and you wake at camp. What you found is yours'
     for (const p of document.querySelectorAll<HTMLElement>('p.smith-can')) { p.hidden = !can; p.textContent = `At your camp ${can}.` }
-    $('#title').classList.toggle('left', carry !== null)
-    for (const b of document.querySelectorAll<HTMLButtonElement>('#title .needs-save')) b.disabled = !ready
-    $('#carry').hidden = carry === null
-    $('#carry small').textContent = carry
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.needs-save')) b.disabled = !ready
+    saved(profile)
+    $('#with-friend .ends').hidden = !diveOf(profile)
     for (const n of document.querySelectorAll('.open-inventory b')) n.textContent = fresh ? `${fresh} new` : ''
     $('#keeping').textContent = keeping
   }

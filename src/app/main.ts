@@ -34,6 +34,7 @@ import { Controls } from './input'
 import { Menu, type Way } from './menu'
 import type { Button } from './pad'
 import { Crafting } from './crafting'
+import { type Page, untouched } from './front'
 import { Guide } from './guide'
 import { $, DEV, post, stale, PUBLIC } from './page'
 import { Portrait } from './portrait'
@@ -156,10 +157,8 @@ function act(e: ProfileEvent) {
   return after
 }
 function offer() {
-  const dive = diveOf(profile())
-  const carry = dive && `${placeOf(dive.at).name}, ${gearOf(dive.found).length} found`
   const keeping = !save ? '' : practice ? `Practising in ${entry(practice).name}. Nothing is saved.` : apart ? `${bossFirst ? `Every dive starts before its boss${halfway ? ', at half its health' : ''}. ` : ''}${showroom ? `Everything is owned at temper ${showroom}` : 'You have the gear it asks for'}, and nothing is saved.` : { saved: '', behind: 'Your browser has no room left, so your last finds are not saved yet.', never: 'This browser is not letting Husk save. What you find is gone once you close it.' }[save.keeping]
-  ui.offer(!!save, carry, unseen(profile()).length, keeping, worthForging(profile())[0], worthLearning(profile())[0])
+  ui.offer(!!save, profile(), unseen(profile()).length, keeping, worthForging(profile())[0], worthLearning(profile())[0])
 }
 
 /** The title screen and tests play silently. */
@@ -250,7 +249,6 @@ function follow({ dive: { id, region, seed, floor, grade } }: World) {
     record({ type: mine ? 'enter' : 'begin', dive: next })
     play(friend.net.run!, next, rejoining)
     setMode(was)
-    panel.hide()
   })
 }
 /** Takes up a seat at a link. */
@@ -261,7 +259,6 @@ function befriend(room: string, at: Seat) {
 function unfriend() {
   friend?.leave(myself())
   friend = null
-  panel.hide()
 }
 /** Escape, the menu button and Resume. With a friend it is for both of you. Looking away pauses only your own screen. */
 function pause(on: boolean) {
@@ -310,6 +307,13 @@ function talk() {
   setMode(screen)
   if (screen === 'teaching') teaching.open(profile(), tried)
   else ({ crafting, trade })[screen].open(profile())
+}
+/** On with the saved game, from wherever it was left. */
+function goOn() {
+  unfriend()
+  if (diveOf(profile())) carryOn()
+  else void goHome()
+  sound.start()
 }
 /** Back to where a dive was left, after the page was closed. */
 function carryOn() {
@@ -364,8 +368,13 @@ function hammer(what: Handled) {
   chime(what)
 }
 /** Another character: a new one, or the one set aside before. Everything on the page is about the one who left, so it is loaded again. */
+/** Says to the page that comes next that a new game was asked for, so it goes straight in. */
+const BEGINS = 'husk.begins'
 function become(before = false) {
-  if (save?.startOver(before)) location.assign(location.pathname)
+  if (save?.startOver(before)) {
+    if (!before) sessionStorage.setItem(BEGINS, '')
+    location.assign(location.pathname)
+  }
   else ui.busy('That could not be saved, so nothing has changed.')
 }
 /** Leaves a dive with a partner for good, or its beginning would be offered to carry on with alone. */
@@ -446,7 +455,7 @@ function openGuide() {
   if (mode !== 'title' && mode !== 'playing' && mode !== 'paused') return
   under = mode
   setMode('guide')
-  guide.open(controls.pad.connected ? 'pad' : 'keys', settings.scheme)
+  guide.show(controls.pad.connected ? 'pad' : 'keys')
 }
 const toggleGuide = () => (mode === 'guide' ? closeScreen() : openGuide())
 /** Closes whichever of them is open. */
@@ -478,7 +487,9 @@ async function raiseWorld(id: Run['area']['world'], heroes: number, me: number) 
 }
 
 const ui: UI = new UI(settings, {
-  carryOn: () => { carryOn(); sound.start() },
+  // Somebody new has nothing to look at first.
+  single: () => { if (untouched(profile())) goOn(); else ui.front.show('single') },
+  carryOn: goOn,
   begin: () => { unfriend(); start('playing'); sound.start() },
   descend: (id, beside) => { void descend(id, beside); sound.start() },
   again: () => (dive ? void descend(dive.id, !!partner, undefined, false, dive.region) : start('playing')),
@@ -533,7 +544,7 @@ const ui: UI = new UI(settings, {
     ui.busy(`${results[0].gap} ms per frame at Fine, ${results[4].gap} ms at Medium. ${sent ? 'Results sent, thank you.' : 'Could not send the results.'}`)
   },
   note: (text) =>
-    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, scheme: settings.scheme, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
+    post({ text, arena: run.area.id, dive: dive && { ...dive, falls }, combat: settings.blows, device: controls.device, rows: settings.rows, ...gear(), heads: settings.build, exalted: settings.exalted, fresh: unseen(profile()).length, difficulty: settings.difficulty, seed: run.seed, groups: run.groups, time: run.time, hero: { x: me().x, z: me().z, hp: me().hp }, partner: !!partner, tune: settings.tune, frame: log.take(), machine: machine(pipe) }),
 })
 const guide = new Guide()
 const inventory = new Inventory(act, () => settings.tune, chime)
@@ -545,13 +556,12 @@ controls.does($('#heavy'), 'heavy')
 controls.does($('#cast'), 'cast')
 document.body.classList.toggle('public', PUBLIC)
 document.body.classList.toggle('dev', DEV)
-// Until it has been played across a real distance, only the public copy offers it unasked.
-$('#friend').hidden = !PUBLIC && !new URLSearchParams(location.search).has('online')
 const panel: ReturnType<typeof invitation> = invitation({
-  sums: () => (sums ||= arithmetic()),
-  make() { const room = newRoom(); befriend(room, 0); return room },
+  open: () => ui.front.show('multi'),
+  make() { sums ||= arithmetic(); const room = newRoom(); befriend(room, 0); return room },
+  seated: () => (friend?.seat === 0 ? invited()?.room ?? null : null),
   dive: () => { void descend('delve', true); sound.start() },
-  join() { const at = invited(); sums ||= arithmetic(); if (at) { befriend(at.room, at.seat); panel.hide() } sound.start() },
+  join() { const at = invited(); sums ||= arithmetic(); if (at) { befriend(at.room, at.seat) } sound.start() },
 })
 
 /** Owning everything at one temper, to judge gear by, from `?everything=3`. The real save is neither opened nor touched. */
@@ -591,6 +601,7 @@ const opened = (apart ? Promise.resolve(new Save(null, apart)) : openSave(comeBa
     befriend(at.room, at.seat)
     if (at.seat === 0) panel.made(at.room)
   } else if (at) panel.come()
+  if (sessionStorage.getItem(BEGINS) !== null) { sessionStorage.removeItem(BEGINS); goOn() }
   ui.busy(left && !diveOf(profile()) ? 'The way down has changed since you left, so that dive is over. What you found is yours.' : '')
 })
 offer()
@@ -598,6 +609,7 @@ start('title', 0.95)
 
 /** Escape, or a controller's menu button. */
 function toggle() {
+  if ((mode === 'title' || mode === 'paused') && ui.front.back()) return
   if (mode === 'playing') pause(true)
   else if (mode === 'paused') pause(false)
   else if (showing()) back()
@@ -610,7 +622,9 @@ const STEERING = Object.keys({ ...ARROWS, ...LETTERS })
 const DOES: Record<string, Button> = { KeyX: 'x', KeyG: 'y', KeyQ: 'lb', KeyE: 'rb' }
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return toggle()
-  if ((e.target as HTMLElement).closest?.('textarea, input')) return
+  const at = (e.target as HTMLElement).closest?.('textarea, input')
+  // Left and right move a slider, and up and down go on to the next thing.
+  if (at && !(at.matches('[type=range]') && (e.code === 'ArrowUp' || e.code === 'ArrowDown'))) return
   // Tab moves between buttons everywhere else, so it only opens the inventory from play.
   if (e.code === 'KeyM' && !e.repeat && mode === 'playing') minimap.toggle()
   else if (e.code === 'KeyC' && !e.repeat) toggleGuide()
@@ -618,6 +632,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleInventory()
   else if (worked() && (e.code in ARROWS || e.code in LETTERS)) worked()!.go(ARROWS[e.code] ?? LETTERS[e.code])
   else if (worked() && e.code in DOES && !e.repeat) worked()!.press(DOES[e.code])
+  else if ((mode === 'title' || mode === 'paused') && e.code in ARROWS) menu.go($(ui.front.panel), ARROWS[e.code])
   else if (mode === 'trade' && e.code in ARROWS) menu.go($(PANELS[mode]!), ARROWS[e.code])
   else return
   e.preventDefault()
@@ -627,10 +642,10 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'playing' && !bot &
 // A run begun with a controller may start silent, because browsers want a click or a key before any sound. A finger only counts once it lifts.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => sound.wake())
 
-const PANELS: Partial<Record<Mode, string>> = { title: '#title', paused: '#options', inventory: '#inventory', crafting: '#crafting', teaching: '#teaching', trade: '#trade', guide: '#guide', dead: '#dead', done: '#done' }
+const PANELS: Partial<Record<Mode, string>> = { inventory: '#inventory', crafting: '#crafting', teaching: '#teaching', trade: '#trade', guide: '#guide', dead: '#dead', done: '#done' }
 function usePad(now: number) {
   const pressed = controls.poll(settings.tune)
-  const panel = PANELS[mode]
+  const panel = mode === 'title' || mode === 'paused' ? ui.front.panel : PANELS[mode]
   const way = menu.heading(controls.pad, now, !!panel)
   const screen = worked()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
@@ -714,8 +729,8 @@ function draw(dt: number) {
 /** What there is to do about the friend, every frame: say what is due, go where they are, and take what the two of them found. */
 function meet() {
   const news = friend?.news(sums) ?? ''
-  // The pause menu covers the line over the game, so it has a place of its own for it.
-  for (const line of [$('#line'), $('#options .friend-line')]) if (line.textContent !== news) line.textContent = news
+  // The menus cover the line over the game, so they have places of their own for it.
+  for (const line of [$('#line'), ...document.querySelectorAll('.friend-line')]) if (line.textContent !== news) line.textContent = news
   document.body.classList.toggle('second', second())
   halting()
   if (!friend || !save) return
@@ -857,4 +872,4 @@ function ladder(id: BuiltId) {
 }
 
 /** For the browser check in tools/. */
-Object.assign(window, { husk: { skills: SKILLS.flatMap((id) => skillOf(id).levels.map((_, i) => ({ id, level: i + 1, for: swordFor(id) }))), ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(() => goHome()), talk, advance, arithmetic } })
+Object.assign(window, { husk: { page: (page: Page) => ui.front.show(page), skills: SKILLS.flatMap((id) => skillOf(id).levels.map((_, i) => ({ id, level: i + 1, for: swordFor(id) }))), ARSENAL, armsOffered, run: () => run, film, draw, exhibit, sets: BUILT, ladder, outfit: (id: BuiltId, level?: Level) => outfit(id, level), spot, slip: () => stage.slip(), mode: () => mode, settings, wear, gear, save: () => save, frames: () => log.take(), autoplay: (skill: number) => start('playing', skill), dive: (id: DiveId, skill?: number, dare?: boolean, beside = false, region?: RegionId) => opened.then(() => descend(id, beside, skill, dare, region)), progress: () => dive, friend: () => friend, hand: (skill: number) => { hands = skill; if (shared()) bot = makePartner(1, () => skill, seat(), seat() ? 0 : 1) }, visit: (region: RegionId) => opened.then(() => descend('delve', false, undefined, false, region)), camp: () => opened.then(() => goHome()), talk, advance, arithmetic } })

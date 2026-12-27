@@ -127,7 +127,7 @@ export class Controls {
     this.device = device
     this.press.forget()
     this.draw.callOff()
-    document.body.dataset.device = device // shows its controls on the title screen, and hides the cursor
+    document.body.dataset.device = device // shows its buttons wherever one is named, and hides the cursor
   }
 
   /** Whether any of these keys is down. */
@@ -166,7 +166,7 @@ export class Controls {
   }
 
   /** What the player asks of `hero`, who is theirs. */
-  read(run: Run, hero: Hero, focus: THREE.Vector3, { scheme, tune }: Settings): Input {
+  read(run: Run, hero: Hero, focus: THREE.Vector3, { tune }: Settings): Input {
     const { blind } = this
     // The one way out of an attack that is being aimed, and it costs nothing.
     if (this.tapped.dash) this.draw.callOff()
@@ -192,10 +192,10 @@ export class Controls {
       dash: tapped.dash,
       use: this.pressing || !!down('KeyF'),
     }
-    if (scheme === 'mouse' || this.finger) {
+    if (this.finger) {
       input.move = { x: 0, z: 0 }
       const foe = run.foes.find((f) => dist(f, at) < 1.2)
-      Object.assign(input, this.press.read({ pressed: tapped.attack, held: !!(this.held & LEFT), shift: !!down('ShiftLeft'), foe: foe ? dist(foe, hero) : null, at }))
+      Object.assign(input, this.press.read({ pressed: tapped.attack, held: !!(this.held & LEFT), foe: foe ? dist(foe, hero) : null, at }))
     } else this.press.forget()
     return input
   }

@@ -1,6 +1,6 @@
 # Two players online
 
-Status: works between two browsers over our own server, behind `?online`. Nobody has played it across a real distance yet. The rules of fighting side by side are in [partner.md](partner.md) and do not change.
+Status: works between two browsers, from Multiplayer on the title. Nobody has played it across a real distance yet. The rules of fighting side by side are in [partner.md](partner.md) and do not change.
 
 What it should be: "Play with a friend" gives a link. The friend opens it in a browser and they dive together. No accounts. Each keeps their own profile on their own machine. If one leaves or drops, the other plays on.
 
@@ -156,7 +156,7 @@ The two pages do agree. Compared at the same moment of the run, a hero stood mor
 | `public-online/wrangler.jsonc` | The Worker. Both `workers.dev` addresses are off, and the custom domain is added in Cloudflare's dashboard, so no address is in the repository |
 | `public-online/publish.mjs` | Checks, tests, builds with `--mode public` and publishes |
 
-In that build (`PUBLIC` in `src/app/page.ts`) nothing is sent to `/notes`, everything marked `workshop` is hidden, and "Play with a friend" needs no `?online`. Both players play there, each with a character kept at that address, so it is not the one at the private address.
+In that build (`PUBLIC` in `src/app/page.ts`) nothing is sent to `/notes`, and everything marked `workshop` is hidden. Both players play there, each with a character kept at that address, so it is not the one at the private address.
 
 It is on the free plan's daily allowance, which the whole account shares: about 7 hours of play for two, until midnight UTC. To take it off the net, disable the domain under the Worker's Domains & Routes.
 

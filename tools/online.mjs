@@ -185,9 +185,9 @@ async function wholeDive() {
 
 const [a, b] = [await person('leader', browser), await person('friend', theirs)]
 try {
-  await a.goto(`${home}?online&${bad}`)
+  await a.goto(`${home}?${bad}`)
   await ready(a)
-  await a.click('#friend')
+  await a.click('#multi')
   await a.waitForSelector('#make-link')
   await shoot('make')
   await a.click('#make-link')

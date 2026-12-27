@@ -4,22 +4,33 @@ canvas { position: fixed; inset: 0; cursor: crosshair }
 [data-device=pad], [data-device=pad] * { cursor: none !important }
 /* The browser only marks focus moved by a keyboard. */
 [data-device=pad] :focus { outline: 4px solid var(--ink); outline-offset: 2px }
-#title, #dead, #done, #options, .counter, .stand, #guide, #hud, #banner { display: none }
+#title, #dead, #done, #options, #workshop, .counter, .stand, #guide, #hud, #banner { display: none }
 [data-mode=title] #title { display: flex }
 [data-mode=dead] #dead, [data-mode=done] #done { display: flex }
-[data-mode=paused] #options { display: block }
+:is([data-mode=paused], [data-mode=title][data-page=settings]) #options { display: grid }
+[data-page=workshop]:is([data-mode=title], [data-mode=paused]) #workshop { display: block }
+[data-page=workshop] :is(#options, #title), [data-page=settings] #title { display: none !important }
+:is([data-mode=title] .in-pause, [data-mode=paused] .from-title) { display: none !important }
 [data-mode=inventory] #inventory, [data-mode=crafting] #crafting, [data-mode=teaching] #teaching, [data-mode=trade] #trade { display: grid }
-[data-mode=playing] #hud, [data-mode=paused] #hud, [data-mode=dead] #hud { display: block }
+[data-mode=playing] #hud, [data-mode=dead] #hud { display: block }
 [data-mode=playing] #banner { display: block }
 
-#title { position: fixed; inset: 0; flex-direction: column; justify-content: center; align-items: flex-start; gap: 20px; padding: 0 clamp(24px, 7vw, 120px); background: linear-gradient(90deg, #0b0814f2 0 26%, #0b081400 72%) }
-#title h1 { font-size: clamp(110px, 17vw, 230px); line-height: .7; margin-bottom: 10px; text-shadow: 0 8px 0 #7a2418 }
-#title > p { max-width: 24ch; font-size: 28px }
-#title button:disabled { opacity: .45; cursor: default }
+/* The logo stays where it is, and what is under it changes with the page. */
+#title { position: fixed; inset: 0; flex-direction: column; align-items: flex-start; gap: clamp(28px, 6vh, 56px); overflow-y: auto; padding: clamp(24px, 14vh, 150px) clamp(24px, 7vw, 120px) 24px; background: linear-gradient(90deg, #0b0814f2 0 26%, #0b081400 72%) }
+#title h1 { font-size: clamp(110px, 17vw, 230px); line-height: .7; text-shadow: 0 8px 0 #7a2418 }
+#title > :not(h1) { display: none; min-height: 270px } #title h2 { margin-bottom: 14px; font-size: 32px } #title p { max-width: 34ch; margin-bottom: 14px }
+:is([data-page=top] #title [data-page=top], [data-page=single] #title [data-page=single], [data-page=multi] #title [data-page=multi]) { display: grid; align-content: start; justify-items: start }
+button:disabled { opacity: .45; cursor: default }
+/* A list of what can be done here. The one that is on stands out by its colour and a bar beside it. */
+.menu { display: grid; justify-items: start; gap: 2px }
+.menu button { padding: 5px 16px 7px 18px; font-size: 40px; line-height: 1; color: var(--ink); text-align: left; background: none; box-shadow: inset 0 0 0 0 var(--ember) }
+.menu button:hover { background: none }
+.menu button:focus { outline: none !important; color: var(--gold); background: linear-gradient(90deg, #f3833538, #f3833500); box-shadow: inset 5px 0 var(--ember) }
+.menu b { font-weight: 400; font-size: 24px; color: var(--found) }
+.saved { display: grid; gap: 12px; width: min(430px, 86vw); margin-bottom: 18px; padding: 16px 18px; background: #120e1fe6 }
+.saved strong { font-weight: 400; font-size: 34px; line-height: 1 } .saved div { --size: 44px; display: flex; flex-wrap: wrap; gap: 4px } .saved dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 14px; line-height: 1.1 } .saved dt { color: var(--dim) } .saved dd { margin: 0 }
+#sure { max-width: 430px }
 body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
-#title section { max-width: 46ch; color: var(--dim) }
-/* Grows with every build, so it scrolls rather than pushing the buttons off the screen. */
-#title ul { max-height: 15vh; overflow-y: auto; scrollbar-color: var(--line) transparent; padding-left: 20px; margin: 4px 0 8px; list-style: square }
 
 #dead, #done { position: fixed; inset: 0; overflow-y: auto; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0b0814b0 }
 /* The world goes dark round whoever is being taken apart, and only then says what became of it. */
@@ -30,9 +41,6 @@ body:not([data-device=pad]) .pad, [data-device=pad] .keys { display: none }
 #dead p, #done p { font-size: 30px }
 #done form { width: min(560px, 90vw) }
 [hidden], .public .workshop, body:not(.dev) .dev, .diving .place, body:not(.camping) .in-camp, .camping .in-dive, body:not(.diving) .in-dive { display: none !important }
-.ways button { width: 246px; text-align: left; line-height: 1.05 }
-.ways .quiet small { color: var(--dim) }
-.ways small { display: block; color: #1b0d08; line-height: 1.1; padding: 4px 0 6px }
 #fade { position: fixed; inset: 0; display: grid; place-items: center; opacity: 0; pointer-events: none; background: #08080b }
 [data-mode=loading] #fade { opacity: 1 }
 /* Only a machine that is slow at it ever sees this. */
@@ -119,7 +127,7 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 
 /* Health, dust and shots, and a hand of two cards. `--k` is one of its pixels, and `HAND` in vitals.ts has where the cards are. */
 #vitals { position: fixed; bottom: 0; left: calc(24px - 6 * var(--k)); width: calc(170 * var(--k)); height: calc(70 * var(--k)); display: none; pointer-events: none }
-:is([data-mode=playing], [data-mode=paused]) #vitals, [data-mode=dead]:not(.waking) #vitals { display: block }
+[data-mode=playing] #vitals, [data-mode=dead]:not(.waking) #vitals { display: block }
 #vitals canvas { position: absolute; cursor: inherit }
 #vitals > span { position: absolute; left: calc(6 * var(--k)); bottom: calc(31 * var(--k)); font-size: calc(12 * var(--k)); line-height: 1; text-shadow: 0 0 6px #0b0814, 0 4px 0 #0b0814 }
 .slot { --card: calc(25 * var(--k)); position: absolute; left: calc(var(--x) * var(--k)); top: calc(27 * var(--k)); width: var(--card); height: calc(var(--card) * 1.5); padding: 0; background: none; box-shadow: none; line-height: 1; transform-origin: 50% 80%; transform: translate(calc(var(--aside, 0) * var(--k)), calc(var(--down, 0) * var(--k))) rotate(var(--lean)) scale(var(--grown, 1)); filter: brightness(var(--lit, 1)); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
@@ -173,21 +181,23 @@ kbd { font: inherit; color: var(--dim); margin-left: 6px }
 #busy { position: fixed; right: 24px; top: 20px; font-size: 26px; text-shadow: 0 3px 0 var(--night); display: none }
 [data-mode=title] #busy, [data-mode=testing] #busy { display: block }
 #line { position: fixed; left: 24px; right: 24px; top: 64px; text-align: center; font-size: 24px; color: var(--gold); text-shadow: 0 3px 0 var(--night); pointer-events: none }
-[data-mode=paused] #line, .friend-line:empty { display: none }
+:is([data-mode=paused], [data-mode=title]) #line, .friend-line:empty, [data-mode=title] #options .friend-line { display: none }
 .friend-line { margin: 0 0 12px; font-size: 24px; color: var(--gold) }
-[data-mode=title] #line { text-align: right; top: 52px }
-/* A dive that waits is never ended without a word: while there is one the title offers to go on with it, or to go home. */
-.second .again, .second [data-dive], #title.left :is([data-dive], #friend, #dive-two) { display: none }
-#with-friend { font-size: 22px }
-#title #with-friend { color: var(--ink) }
-#with-friend p, #with-friend .choice { margin-bottom: 10px }
+.second .again, .second [data-dive] { display: none }
+#with-friend .choice { width: min(560px, 86vw); margin: 6px 0 14px }
 #link { flex: 1; min-width: 0; padding: 6px 10px; font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--line) }
 #update { position: fixed; right: 24px; bottom: 24px; padding: 6px 14px; background: var(--panel); color: var(--gold) }
 
-.panel { position: fixed; inset: 0 0 0 auto; width: min(560px, 100%); overflow-y: auto; padding: 24px; background: var(--panel) }
-.panel header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px }
-.panel header .choice { flex-wrap: nowrap }
-.panel header .big { padding: 8px 16px; white-space: nowrap }
+/* Over the whole game, with what there is to do in the middle. */
+#options, #workshop { position: fixed; inset: 0; overflow-y: auto; background: #0b0814ea; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)) }
+#options > div { margin: auto; display: grid; grid-template-columns: auto minmax(0, 400px); gap: 0 72px; align-items: start }
+#options h1, #options .friend-line { grid-column: 1 / -1; text-align: center } #options h1 { margin-bottom: 40px; font-size: 90px; text-shadow: 0 6px 0 #7a2418 }
+#options .settings { display: grid; gap: 14px; padding-top: 6px } #options .row { grid-template-columns: 118px 1fr; margin: 0 }
+[data-mode=title] #options > div { grid-template-columns: minmax(0, 440px); gap: 30px } [data-mode=title] #options .menu { justify-items: center }
+@media (max-width: 760px) { #options > div { grid-template-columns: minmax(0, 420px) !important; gap: 26px } #options h1 { margin-bottom: 0; font-size: 72px } #options .menu { justify-items: center } }
+@media (max-width: 760px) { #title { background: linear-gradient(#0b081470, #0b0814e0 45%) } }
+@media (max-height: 520px) { #options h1 { margin-bottom: 10px; font-size: 48px } .menu button { padding-block: 2px 4px; font-size: 30px } #title { gap: 18px } #title h1 { font-size: 90px } }
+#workshop > * { display: block; max-width: 720px; margin: 0 auto 14px !important } #workshop > .choice { display: flex } #workshop > .row { display: grid } #workshop > .row:not(.dev), .dev #workshop > .row { grid-template-columns: 130px 1fr } #workshop header { display: flex; justify-content: space-between; align-items: center } #workshop ul { padding-left: 20px; list-style: square; color: var(--dim) }
 .row { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 10px }
 #notes { margin: 22px 0 }
 #notes div { display: flex; gap: 14px; align-items: center }

@@ -69,7 +69,7 @@ Worked out when asked, never stored: the stacks of the bag, what is spare and wh
 
 The page steps the run or shows a screen, never both. With a friend the run goes on under the inventory, so a find can arrive while it is open. Both screens ask for the profile every frame, and each names things by their number, so nothing that arrives moves what is looked at. What arrives while the bag is being cleared out is never marked, so nothing goes that was not seen. A friend who starts a dive while somebody is at the smith closes that screen. Everything there was paid for in one step or not at all.
 
-A dive that waits is never ended without a word. While there is one, the title offers only **Carry on** and **Go home**, which says that the dive ends. A save closed at the camp opens as `away`.
+A dive that waits is never ended without a word. **Single player** on the title says where it is and goes on with it, and **Multiplayer** says that starting there ends it. A save closed at the camp opens as `away`.
 
 ## Inventory
 

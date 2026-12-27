@@ -6,7 +6,7 @@ import { type Dive, findsOf } from '../sim/dive'
 import { $ } from './page'
 
 /**
- * Playing with a friend: the page's side of it. This has the link, the line and the panel on the title screen. What two pages agree on is
+ * Playing with a friend: the page's side of it. This has the link, the line and the page on the title. What two pages agree on is
  * all in `src/net/`, and `main.ts` still decides what is on the screen.
  */
 
@@ -83,6 +83,7 @@ export class Friend {
     if (where === 'here' || (where === 'busy' && this.net.over(performance.now()))) return ''
     if (where === 'busy' && this.net.run) return 'Your friend is busy, so a bot plays for them.'
     if (where === 'busy') return !this.seat && sums && this.net.sums > sums * 2 ? 'Your friend is here. Their machine is the slower one, so it would go a little better if they made the link.' : this.seat ? 'You are there. Your friend starts the dive.' : 'Your friend is here.'
+    if (!this.net.friend && !this.net.run) return this.seat ? 'Joining.' : 'Waiting for your friend to join. You can start without them.'
     return this.net.friend ? 'Your friend is gone. A bot plays for them until they are back.' : 'Your friend has not come yet. A bot plays for them until then.'
   }
 }
@@ -97,25 +98,16 @@ export function findIn(dive: Dive, id: string): Placed | undefined {
   return dealt!.all.get(id)
 }
 
-/** The panel. `sums` is how long this machine takes for a fixed calculation, in milliseconds, which is about 11 on a quick one. */
-export function invitation(hooks: { make(): string; join(): void; dive(): void; sums(): number }) {
-  const panel = $('#with-friend')
-  const show = (part: 'make' | 'made' | 'come') => {
-    panel.hidden = false
-    for (const p of panel.querySelectorAll<HTMLElement>('[data-part]')) p.hidden = p.dataset.part !== part
-    panel.querySelector<HTMLElement>(`[data-part=${part}] button`)?.focus()
+/** The page for playing with somebody. `seated` is the link of whoever has made one. */
+export function invitation(hooks: { open(): void; make(): string; seated(): string | null; join(): void; dive(): void }) {
+  const page = $('#with-friend')
+  const show = (part: 'make' | 'made' | 'come' | 'joined') => {
+    for (const p of page.querySelectorAll<HTMLElement>('[data-part]')) p.hidden = p.dataset.part !== part
+    hooks.open()
   }
-  $('#friend').onclick = () => {
-    const sums = hooks.sums()
-    $('#machine').textContent = sums < 20
-      ? `Whoever opens the link has more to work out than whoever makes it. This machine is quick (${sums} ms for our sums), so if your friend's is slower, it is a little better if they make the link.`
-      : `Whoever opens the link has more to work out than whoever makes it. This machine is slow at it (${sums} ms for our sums, where most take 11), so it is a little better if you make the link.`
-    show('make')
-  }
-  $('#make-link').onclick = () => {
-    $<HTMLInputElement>('#link').value = linkTo(hooks.make())
-    show('made')
-  }
+  const made = (room: string) => { $<HTMLInputElement>('#link').value = linkTo(room); $('#copy-link').textContent = 'Copy'; show('made') }
+  $('#multi').onclick = () => { const room = hooks.seated(); if (room) made(room); else show('make') }
+  $('#make-link').onclick = () => made(hooks.make())
   $('#copy-link').onclick = async () => {
     const link = $<HTMLInputElement>('#link')
     link.select()
@@ -123,7 +115,7 @@ export function invitation(hooks: { make(): string; join(): void; dive(): void; 
     $('#copy-link').textContent = copied ? 'Copied' : 'Press Ctrl+C'
   }
   $('#dive-two').onclick = () => hooks.dive()
-  $('#join').onclick = () => hooks.join()
-  return { made: (room: string) => { $<HTMLInputElement>('#link').value = linkTo(room); show('made') }, come: () => show('come'), hide: () => { panel.hidden = true } }
+  $('#join').onclick = () => { hooks.join(); show('joined') }
+  return { made, come: () => show('come') }
 }
 export { newRoom }
