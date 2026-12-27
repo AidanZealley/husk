@@ -180,8 +180,8 @@ const SINCE = [
   fromBag,
   fromHearts,
   fromUntaught,
-  // A missing map means no ground remembered.
-  (p: Profile) => p,
+  // A delve had one floor. There was no map either, and a missing one means no ground remembered.
+  (p: Profile): Profile => (p.now.kind === 'dive' ? { ...p, now: { ...p.now, at: { ...p.now.at, floor: 0 } } } : p),
 ] as readonly ((p: unknown) => unknown)[]
 const VERSION = SINCE.length + 1
 const written = (profile: Profile) => JSON.stringify({ version: VERSION, profile })
