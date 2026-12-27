@@ -428,8 +428,7 @@ export function notesOf(e: Said, { loadout, x, z }: Fighter, floor: Floor): Note
       return [{ id: `${e.signature}-${e.part}`, loud: e.part === 'turn' ? 0.8 + 0.12 * Math.min(e.n, 3) : e.part === 'open' ? 0.85 + 0.05 * Math.min(e.n, 6) : e.part === 'tooth' ? 0.8 + 0.06 * e.n : again ? 0.65 : 1, pitch: e.part === 'turn' ? 1.12 - 0.08 * Math.min(e.n, 2) + (e.n > 2 ? 0.2 : 0) : e.part === 'tooth' ? 1.2 - 0.06 * e.n : again ? 1.12 : 1 }]
     }
     case 'down':
-    case 'dead':
-    case 'lost': return [{ id: 'fallen', pitch: e.type === 'lost' ? 0.85 : 1, voice: bladeOf(e) }]
+    case 'dead': return [{ id: 'fallen', voice: bladeOf(e) }]
     // The rush of the swing is loudest here already.
     case 'sweep': return []
     // As it is seen to arrive.

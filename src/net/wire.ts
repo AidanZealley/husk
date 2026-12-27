@@ -168,7 +168,7 @@ const find = shape<LyingFind>({
 const pit = shape<Pit>({ grade: one(...GRADES), stuff: flag, now: kinds<Pit['now']>({ open: shape({ held: time }), spent: shape({}) }) })
 const fight = shape<Fight>({ heroes: list(shape({ ...at, hp: num(-1e6, 1e6), ammo: amount, dust: amount }), 2), from: whole, falls: nth })
 const truth = shape<Truth>({
-  seed, harder: shape({ damage: num(0, 10), health: num(0, 10) }), rng: seed, time, groups: list(group, 200), fight: nil(fight), pit: nil(pit), left: (v) => (v === 'down' || v === null ? v : nth(v)), kills: nth, lives: int(-1, 99), nextId: whole,
+  seed, harder: shape({ damage: num(0, 10), health: num(0, 10) }), rng: seed, time, groups: list(group, 200), fight: nil(fight), pit: nil(pit), left: (v) => (v === 'down' || v === null ? v : nth(v)), kills: nth, nextId: whole,
   heroes: list(hero, 2), foes: list(foe, 600), shots: list(shot, 400), strikes: list(strike, 40), shocks: list(shock, 60), patches: list(patch, 200), orbs: list(orb, 400), finds: list(find, 300),
 })
 
@@ -189,7 +189,7 @@ const NEEDS: Record<RunEvent['type'], readonly (keyof typeof SAYS)[]> = {
   slam: ['size', 'hero'], blast: ['size', 'hero'], shot: ['gun', 'facing', 'hero'],
   hit: struck, kill: [...struck, 'held'], block: struck, break: struck, ward: struck, resist: struck,
   prime: ['id', 'foe', 'heat'], cool: ['id', 'foe', 'heat'],
-  dash: ['hero'], empty: ['hero'], heal: ['hero'], down: ['hero'], dead: ['hero'], lost: ['hero'], up: ['hero'], hurt: ['dx', 'dz', 'hero'],
+  dash: ['hero'], empty: ['hero'], heal: ['hero'], down: ['hero'], dead: ['hero'], up: ['hero'], hurt: ['dx', 'dz', 'hero'],
   spark: [], cast: [], rise: [], snap: [], omen: [], windup: ['foe'], strike: ['foe'], crash: ['foe'], shock: ['foe', 'from'], sprout: ['foe', 'size'],
   wave: ['n'], wake: ['group'], clear: ['group'], leave: [], descend: [], drop: [], find: ['id', 'item', 'hero'],
 }

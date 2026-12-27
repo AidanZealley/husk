@@ -40,7 +40,7 @@ const ready = (page) => page.waitForFunction(() => window.husk?.save())
 const state = (page) => page.evaluate(() => {
   const { net } = husk.friend() ?? {}
   const run = husk.run()
-  return { mode: husk.mode(), area: run.area.id, seed: run.seed, time: run.time, kills: run.kills, lives: run.lives, foes: run.foes.length, heroes: run.heroes.map(({ x, z, hp, loadout, action }) => ({ x, z, hp, weapon: loadout.weapon, action: action.kind })),
+  return { mode: husk.mode(), area: run.area.id, seed: run.seed, time: run.time, kills: run.kills, foes: run.foes.length, heroes: run.heroes.map(({ x, z, hp, loadout, action }) => ({ x, z, hp, weapon: loadout.weapon, action: action.kind })),
     taken: net?.taken.length, made: net?.made, found: husk.save().profile.now.found?.map((f) => f.id), line: document.querySelector('#line').textContent, leads: net?.leads(performance.now()) }
 })
 const both = async () => Promise.all([state(a), state(b)])
@@ -194,7 +194,7 @@ try {
   // From here on bots play, because nobody else is here.
   await b.evaluate(() => husk.hand(0.9))
   await a.evaluate(async (whole) => {
-    Object.assign(husk.settings.tune, { enemyDamage: 0.3, lives: 6 }, whole && { enemyDamage: 0.1, damage: 4, boltDamage: 4, partnerCrowd: 1, crowd: 0.4, partnerElites: 1, moveSpeed: 9 })
+    Object.assign(husk.settings.tune, { enemyDamage: 0.3 }, whole && { enemyDamage: 0.1, damage: 4, boltDamage: 4, partnerCrowd: 1, crowd: 0.4, partnerElites: 1, moveSpeed: 9 })
     await husk.dive('delve', 0.9, whole, true)
   }, whole)
   ok('both are in the same place', !!(await until(async () => { const [p, q] = await both(); return p.mode === 'playing' && q.mode === 'playing' && p.seed === q.seed && p.area === q.area })), JSON.stringify((await both()).map((s) => [s.mode, s.area])))

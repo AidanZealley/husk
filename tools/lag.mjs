@@ -58,7 +58,7 @@ if (isMainThread) {
   const send = world.send.bind(world)
   let bytes = 0
   world.send = (p, say) => { if (p === a) bytes += JSON.stringify(say).length; send(p, say) }
-  a.tune = { ...a.tune, lives: 6, enemyDamage: a.tune.enemyDamage * 0.4 }
+  a.tune = { ...a.tune, enemyDamage: a.tune.enemyDamage * 0.4 }
   world.run(seconds, () => a.net.over(world.now))
   out.bytes.push(bytes / (world.now / 1000))
   parentPort.postMessage(out)

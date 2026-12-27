@@ -216,7 +216,7 @@ test('online: two play a whole dive, from area to area and through a dungeon, an
 })
 
 test('online: it is over for both when they fall', () => {
-  const { a, b, world } = two(BAD, { tune: { ...TUNE, enemyDamage: 12, lives: 1 } })
+  const { a, b, world } = two(BAD, { tune: { ...TUNE, enemyDamage: 12 } })
   world.run(120, () => a.net.over(world.now))
   world.run(2)
   assert.ok(isOver(a.net.run!) && b.net.over(world.now) && isOver(b.net.run!))

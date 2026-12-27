@@ -95,8 +95,7 @@ export function cuesOf(e: Said): string[] | null {
     case 'slam': return [e.size > 1.2 ? 'quake' : 'slam']
     case 'shot': return [`shot-${e.gun}`]
     case 'strike': return [`strike-${voiceOf(e)}`]
-    case 'down':
-    case 'lost': return ['dead']
+    case 'down': return ['dead']
     default: return e.type in CUES ? [e.type] : null
   }
 }

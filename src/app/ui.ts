@@ -8,7 +8,7 @@ import { asleep } from '../sim/horde'
 import type { Dive } from '../sim/dive'
 import type { DiveId } from '../sim/places'
 import { TRIO } from '../sim/trios'
-import { type Bond, type Foe, type FoeKind, type Hero, isOver, type Run, secondsLeft, stands } from '../sim/run'
+import { type Bond, type Foe, type FoeKind, type Hero, type Run, stands } from '../sim/run'
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
@@ -144,7 +144,7 @@ export class UI {
         const key = k as TuneKey
         const out = el('output')
         const paint = () => { out.textContent = String(tune[key]); out.className = tune[key] === starts[key] ? '' : 'changed' }
-        const step = max > 20 || key === 'lives' ? 1 : key.endsWith('Cost') ? 0.05 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
+        const step = max > 20 ? 1 : key.endsWith('Cost') ? 0.05 : max > 5 ? 0.5 : max > 1 ? 0.05 : 0.005
         const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
         input.value = String(tune[key])
         input.oninput = () => { tune[key] = Number(input.value); paint(); this.hooks.change() }
@@ -164,8 +164,8 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLElement>('#dead .choice button:not(#wake)')) b.hidden = wakes || (arena && b.classList.contains('to-camp'))
     $('#dead .over').hidden = arena || !beside
     document.body.classList.toggle('waking', wakes)
-    $('#dead h1').textContent = !beside ? 'You fell' : run.lives > 0 ? 'You both fell' : 'No lives left'
-    $('#dead .over').textContent = beside ? (run.lives > 0 ? 'Nobody was left standing. This dive is over.' : 'The last of your lives is gone. This dive is over.') : ''
+    $('#dead h1').textContent = beside ? 'You both fell' : 'You fell'
+    $('#dead .over').textContent = beside ? 'Nobody was left standing. This dive is over.' : ''
     if (mode === 'title') $('#title .ways button:not([hidden])').focus()
     if (mode === 'done') $('#done .to-camp').focus()
     if (mode === 'dead') $(wakes ? '#wake' : arena ? '#dead .again' : '#dead .to-camp').focus()
@@ -266,18 +266,9 @@ export class UI {
     const left = camp ? (trying ? `Trying ${skillOf(trying.id).name}, level ${trying.level}. ` : '') : awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
     // Whoever is about to try one on the dummies can do more with it than press it.
     const hint = !!run.area.yard?.dummies.some((d) => dist(d, hero) < 6) && !(trying && isSpell(trying.id))
-    const friend = run.heroes.find((h) => h !== hero)
-    const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
-    const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${theirs}|${friend && run.lives}|${place}|${left}|${hint}`
+    const now = `${place}|${left}|${hint}`
     if (now === this.shown) return
     this.shown = now
-    $('#lives').hidden = !friend
-    if (friend) {
-      const most = Math.max(run.lives, Math.round(tune.lives))
-      $('#lives').replaceChildren('Lives ', ...Array.from({ length: most }, (_, i) => el('b', { className: i < run.lives ? 'on' : '' })), ' ', el('span', { textContent: theirs }))
-      $('#lives').setAttribute('aria-label', `${run.lives} of ${most} lives left`)
-    }
     $('#wave').textContent = place
     $('#left').replaceChildren(left, ...(hint ? ['Hold ', el('kbd', { className: 'keys', textContent: 'E' }), el('kbd', { className: 'pad', textContent: 'Y' }), ' to aim it'] : []))
   }

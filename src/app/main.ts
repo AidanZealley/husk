@@ -725,9 +725,8 @@ function advance(steps: number) {
     if ((e.type === 'down' || e.type === 'dead') && dive && e.hero === seat()) falls.push({ area: run.area.id, x: e.x, z: e.z, time: total().time })
     if (e.type === 'unready' && e.hero === seat()) vitals.lacks()
     if (['hurt', 'down', 'dead'].includes(e.type) && 'hero' in e && e.hero === seat()) ui.hurt()
-    if (e.type === 'lost' && !isOver(run)) ui.banner(`${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left`)
   }
-  if (!net && isOver(run) && events.some((e) => e.type === 'dead' || e.type === 'lost')) fell()
+  if (!net && isOver(run) && events.some((e) => e.type === 'dead')) fell()
   // Whoever follows a friend only guesses that a fight is won. For them it counts once they are on their way home.
   if (dive && (!net || net.leads(now)) && events.some((e) => e.type === 'clear') && isBeaten(dive, run)) beaten(dive.region)
   if (events.some((e) => e.type === 'clear' || e.type === 'hurt' || e.type === 'dead')) keep()
@@ -755,8 +754,8 @@ function take({ id, item, n = 0, temper, prize }: Pick<Placed, 'id' | 'item' | '
   record({ type: 'find', find })
   if (prize) ui.won(isHaul(find) ? say({ [find.item]: find.n }) : plainly(find.item), temper)
 }
-/** Whether it has been over for this long. Whoever died last ended it. */
-const lost = (seconds: number) => isOver(run) && run.heroes.every(({ action }) => action.kind !== 'dead' || action.t > seconds)
+/** Whether it has been over for this long. */
+const lost = (seconds: number) => run.heroes.every(({ action }) => action.kind === 'dead' && action.t > seconds)
 /** Where a point on the floor is in the window, for tools/poses.mjs. */
 const spot = (x: number, z: number) => pipe.locate(x, z, stage.focus)
 /** Steps the game by hand and draws the result, for tools/poses.mjs. Without an input, the bot plays. No seconds at all redraws the same moment. */
