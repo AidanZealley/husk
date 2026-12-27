@@ -65,7 +65,8 @@ What must always hold:
 
 - **Both get everything that is found**, once each, whoever picks it up. There is nothing to argue over and dropping out costs nothing that was won. The message holds only the ids. Each page looks up what they are in its own copy of the dive, so nobody can be handed something that is not in it. Someone who joins half way gets what the dive has found so far.
 - **The sliders are the leader's.** So are the grade and the seed.
-- **Pausing, the inventory, another tab.** The game goes on, and the bot plays the hero meanwhile. With nobody at either seat it stands still. A page out of sight still leads: a worker keeps its time, because browsers stop a hidden page's own.
+- **Pausing** is for both, and either resumes. It is one value, `Session.pause`, held by both pages and sent in every message: whoever changes it numbers the change, the higher number holds, and seat 0's on a tie. Whoever paused and left is not waited for.
+- **The inventory, another tab.** The game goes on, and the bot plays the hero meanwhile. With nobody at either seat it stands still. A page out of sight still leads: a worker keeps its time, because browsers stop a hidden page's own.
 - **The way on.** Either player walking through an open door takes both, as now. So does holding to go down.
 - **The region is the leader's** too, even one the friend has not opened. What is found there is theirs all the same.
 - **After a dive** each is on their own. Each has their own camp, and whoever made the link starts the next one, which brings the friend along.

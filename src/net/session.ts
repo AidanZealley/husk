@@ -7,7 +7,7 @@ import { type Input, isOver, type Run, type RunEvent } from '../sim/run.ts'
 import { step } from '../sim/step.ts'
 import type { Tune } from '../sim/tune.ts'
 import { Shown } from './shown.ts'
-import { EVENTS, type Kit, PRESSES, type Press, revive, type Say, type Seat, sent, truthOf, type World } from './wire.ts'
+import { EVENTS, type Halt, type Kit, PRESSES, type Press, revive, type Say, type Seat, sent, truthOf, type World } from './wire.ts'
 
 /**
  * One end of a dive for two. It knows nothing of pages or sockets: `hear` takes what arrived, `tell` gives what to send, and `now` is
@@ -52,6 +52,8 @@ export class Session {
   run: Run | null = null
   dive: Dive | null = null
   tune: Tune | null = null
+  /** Both pages hold this, and `halt` is how either changes it. */
+  pause: Halt = { n: 0, on: false, by: 0 }
   /** Everything found on this dive. */
   taken: string[] = []
   private made = -1
@@ -114,11 +116,23 @@ export class Session {
   /** Seat 0 leads whenever it has a run, and the other leads only without it. */
   leads(now: number) { return this.seat === 0 || !this.heard(now)?.world }
 
+  /** Pauses the game for both, or lets it go on. */
+  halt(on: boolean) {
+    if (on !== this.pause.on) this.pause = { n: this.pause.n + 1, on, by: this.seat }
+  }
+
   hear(say: Say, now: number) {
     this.stranger = say.build !== this.build
     if (this.stranger) return
     if (this.other && say.n <= this.other.say.n && now - this.other.at < QUIET) return
-    if (say.bye) { if (this.other) this.other.at = -Infinity; return }
+    // If both changed it at once, seat 0 has it.
+    if (say.pause.n > this.pause.n || (say.pause.n === this.pause.n && this.seat === 1)) this.pause = say.pause
+    if (say.bye) {
+      if (this.other) this.other.at = -Infinity
+      // Whoever paused and left is not waited for.
+      if (this.pause.by === this.theirs) this.halt(false)
+      return
+    }
     this.other = { say, at: now }
     // Finds are certain, so they don't wait for the rest to catch up, or for a leader who may be about to go.
     if (say.world?.made === this.made && !this.leads(now)) this.taken = say.world.taken
@@ -147,6 +161,7 @@ export class Session {
   }
   /** Out of the run, but still connected. */
   part() {
+    this.halt(false)
     this.run = this.dive = this.tune = this.guess = this.fresh = null
   }
   private anew() {
@@ -182,7 +197,7 @@ export class Session {
     this.tune = tune
     const events: RunEvent[] = []
     // With nobody at either seat it stands still.
-    if (!manned.some(Boolean)) return events
+    if (this.pause.on || !manned.some(Boolean)) return events
     // Until a friend has been there, whoever stands in for them has what the hero came with, and is as strong as this side.
     const say = this.other?.say
     const gear: Partial<Input>[] = [{ equip: me.equip, strength: me.strength }, say ? { equip: say.equip, strength: say.strength } : { strength: me.strength }]
@@ -231,7 +246,7 @@ export class Session {
     this.owed += steps * this.pace
     const whole = Math.floor(this.owed)
     this.owed -= whole
-    for (let i = 0; i < whole && !guess.still && guess.tick < guess.world.tick + AHEAD; i++) {
+    for (let i = 0; i < whole && !this.pause.on && !guess.still && guess.tick < guess.world.tick + AHEAD; i++) {
       if (me.here) this.presses.push([guess.tick + 1, sent(me.read(guess.run))])
       this.goOn(guess, me)
       events.push(...this.shown.first(guess.tick, guess.run.events))
@@ -328,7 +343,7 @@ export class Session {
 
   private say({ here, kit, equip, strength, sums }: Omit<Me, 'read'>, n: number, world: World | null): Say {
     const presses = !world && this.guess ? this.presses : []
-    return { n, bye: false, build: this.build, here, kit, equip, strength, sums, heard: this.guess?.world.tick ?? -1, presses, world }
+    return { n, bye: false, build: this.build, pause: this.pause, here, kit, equip, strength, sums, heard: this.guess?.world.tick ?? -1, presses, world }
   }
   private world(now: number): World {
     const since = this.heard(now)?.heard ?? this.tick

@@ -1,5 +1,6 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'Playing with a friend, either of you can pause the game for both, and either of you can resume it.',
   'With a partner there are no lives any more, and no clock when one of you falls. Whoever is down can be saved for as long as the other stands, by fighting. The one who is left gets two seconds in which nothing harms them, and it takes less to save someone. When you are down, the world loses its colour and beats like a heart. The delve ends when neither of you stands.',
   'Health, dust and shots have a new look, and beside them your heavy attack and your spell are a small hand of cards. A card waits half hidden and fills with dust, then rises when it is ready, and hops if you forget it.',
   'Red closes in from the edges when you are nearly dead, and beats faster the less health you have. When you fall, the colour drains out of the world.',

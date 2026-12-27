@@ -58,6 +58,18 @@ const until = async (what, seconds = 20) => {
 
 /** One opens the inventory, and each loads the page again in the middle of a fight. */
 async function comeAndGo() {
+  // Each pauses in turn, and the other resumes.
+  for (const [from, to, who] of [[a, b, 'leader'], [b, a, 'friend']]) {
+    await from.keyboard.press('Escape')
+    ok(`the ${who} pauses it for both`, !!(await until(async () => (await state(to)).mode === 'paused')))
+    await to.waitForTimeout(500)
+    const times = (await both()).map((s) => s.time)
+    await to.waitForTimeout(1000)
+    ok('and it stands still', (await both()).every((s, i) => s.time === times[i]), (await state(to)).line)
+    await shoot(`paused-by-${who}`)
+    await to.evaluate(() => document.querySelector('#resume').click())
+    ok('and the other resumes it for both', !!(await until(async () => (await both()).every((s, i) => s.mode === 'playing' && s.time > times[i]))))
+  }
   // The friend opens the inventory, and the fight goes on.
   await b.evaluate(() => document.querySelector('#hud .open-inventory').click())
   await b.waitForTimeout(1500)
