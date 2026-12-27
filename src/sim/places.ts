@@ -170,10 +170,11 @@ const IN_THE_OPEN: Marks = {
 const less = <T>(all: Record<string, T>, gone: string) => Object.fromEntries(Object.entries(all).filter(([mark]) => !gone.includes(mark)))
 /** The last of several floors, which has everything but the side ways. */
 const DOWN_HERE: Marks = { ...IN_ZONES, groups: less(IN_ZONES.groups, 'mnopqrs'), finds: less(IN_ZONES.finds!, 'HI') }
-/** A floor with another under it. Its hall has a crowd and no boss, and two gates that open together. */
+/** A floor with another under it. Its hall has a crowd and no boss, one gate, down, and a place beside that for the teacher. */
 const ON_THE_WAY: Marks = {
   groups: less(DOWN_HERE.groups, 'J'),
-  exits: { X: { to: null, deeper: true, sign: 'Deeper', needs: ['t'] }, Y: { to: null, sign: 'Home', needs: ['t'] } },
+  exits: { X: { to: null, deeper: true, sign: 'Deeper', needs: ['t'] } },
+  rest: 'Y',
   finds: { ...DOWN_HERE.finds, D: { holds: ['set'], after: 't' } },
 }
 
@@ -268,7 +269,7 @@ export const DEEP = Object.fromEntries(GRADES.map((grade) => [
  * Goes up whenever a seed no longer gives what it gave before, which a test notices. A saved dive holds places on the floor, so one from an
  * earlier edition cannot be carried on. Its areas have other names, and that is how it is told apart.
  */
-export const EDITION = 10
+export const EDITION = 11
 const NAMES: Record<RegionId, string> = { crypt: 'delve', works: 'works' }
 const nameOf = (region: RegionId, floor: number) => `${NAMES[region]}-${EDITION}-${floor + 1}`
 /** Every floor has chance of its own. The first has that of the dive. */
@@ -294,9 +295,9 @@ export function zoneFrom(seed: number, region: RegionId = 'crypt', floor = 0, de
     if (tries % 60 === 0) chart = pick(s, land.charts)
     const sketch = drawZone(s, chart, last)
     const drawn = sketch && make(id, sketch.name, sketch.drawing)
-    if (drawn && flaws(drawn, land).next().done) return { zone: people(drawn, dealt), tries }
+    if (drawn && flaws(drawn, land).next().done) return { zone: { ...people(drawn, dealt), floor }, tries }
   }
-  return { zone: people({ ...ZONE, id }, dealt), tries: TRIES + 1 }
+  return { zone: { ...people({ ...ZONE, id }, dealt), floor }, tries: TRIES + 1 }
 }
 
 /** The dungeon of one seed: a shape for each room, larger toward the prize, and one of the fights that can be this far in. */
@@ -308,7 +309,7 @@ export function deepFrom(seed: number, grade: Grade, region: RegionId = 'crypt',
     const drawing = drawRoom(s, i === rooms.length - 1 ? ['large', 'hall'] : i > 1 ? ['large', 'medium'] : ['medium'], used)
     const waves = pick(s, fights)
     return { waves, room: draw('', '', drawing, { groups: { 1: { waves, room: drawing.match(/[^#\s]/g)!.length < 170 ? 5 : 7 } }, exits: { A: { to: null, sign: '' } } }) }
-  }), shuffled(s, DEPTHS), region)
+  }), shuffled(s, DEPTHS), region).map((area) => ({ ...area, floor }))
 }
 
 /** Remembers the latest few, so that an area stays one object for as long as anyone plays in it. The only place areas from a seed are kept. */

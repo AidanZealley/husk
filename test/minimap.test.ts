@@ -88,7 +88,7 @@ test('unseen landmarks and guarded or taken finds stay off the map', () => {
   }
   assert.deepEqual(marks(false), [])
   const ids = marks(true)
-  assert.ok(ids.includes('camp') && ids.includes('pit') && (ids.includes('home') || ids.includes('next')))
+  assert.ok(ids.includes('camp') && ids.includes('pit') && (ids.includes('deeper') || ids.includes('home') || ids.includes('next')))
   assert.equal(ids.filter(id => id === 'find').length, 1)
   r.groups[0] = { kind: 'clear' }
   for (const f of r.finds) if (f.now.kind === 'lying') f.now = { kind: 'taken' }

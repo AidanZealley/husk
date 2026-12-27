@@ -1,6 +1,6 @@
 import { givesBack, MATERIALS, say, sum } from '../profile/economy'
 import { isArm, kindOf, type Place, PLACE_NAMES, PLACES, placeOf, plainly } from '../profile/items'
-import { apply, carriedOf, type Profile, type ProfileEvent, type Thing, swingsAs, thingOf, wornIn } from '../profile/profile'
+import { apply, carriedOf, diveOf, type Profile, type ProfileEvent, swingsAs, type Thing, thingOf, wornIn } from '../profile/profile'
 import { type Stack, stacksOf } from '../profile/stacks'
 import { spareOf, verdictOn } from '../profile/spare'
 import { against, changes, gist, type Numbers, numberOf } from '../profile/words'
@@ -189,9 +189,11 @@ export class Inventory {
     const fresh = this.stack ? this.stack.ids : this.looked ? [this.looked.id] : []
     for (const id of fresh) if (thingOf(this.profile, id)?.fresh) this.profile = this.send({ type: 'seen', id })
   }
+  /** On a dive only the teacher changes which skills are in use. */
+  private get fixed() { return !!diveOf(this.profile) }
   /** Uses the skill that is looked at. */
   private choose() {
-    if (!this.skill) return
+    if (!this.skill || this.fixed) return
     this.profile = this.send({ type: 'choose', skill: this.skill })
     this.paint()
     this.focus()
@@ -295,7 +297,7 @@ export class Inventory {
       const { spare } = this.sorted
       if (this.stacks.length) label(y, spare.length ? `Clear out ${spare.length}` : 'Nothing is spare', spare.length > 0, ...gives(spare))
     } else if (view.asking) label(a, 'Dismantle it')
-    else if (isSkilled(view.place)) label(a, this.skill ? (this.used(view.place)?.id === this.skill ? 'In use' : 'Use it') : null, this.used(view.place)?.id !== this.skill)
+    else if (isSkilled(view.place)) label(a, this.skill ? (this.used(view.place)?.id === this.skill ? 'In use' : this.fixed ? null : 'Use it') : null, this.used(view.place)?.id !== this.skill)
     else {
       if (typeof at === 'number') label(a, isArm(looked!.kind) ? 'Take' : 'Wear')
       else label(a, looked && !isArm(looked.kind) ? 'Take off' : null)
@@ -321,6 +323,7 @@ export class Inventory {
     const other = swingsAs(profile) === 'heavy' ? 'sword' : 'heavy'
     return [
       named(name), ...(place ? [p('dim', takes(skill))] : []), p('why', [does, ...levels.slice(1, levelOf(profile, skill)).map(({ adds }) => `${adds}.`)].join(' ')),
+      ...(this.fixed && this.used(place as Skilled)?.id !== skill ? [p('dim', 'The teacher can swap this in, at the end of a floor.')] : []),
       ...(place === 'heavy' ? [p('dim', `With a ${other === 'heavy' ? 'heavy' : 'quick'} sword you do ${skillOf(usedIn(profile, other).id).name}.`)] : []),
     ]
   }

@@ -2,12 +2,17 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Exit } from '../src/sim/area.ts'
 import { atBoss, begin, type Dive, enter, findsOf, isBeaten, isDive, onward, placeOf } from '../src/sim/dive.ts'
+import { beside, peopleIn } from '../src/sim/camp.ts'
 import { PARTS } from '../src/sim/lineups.ts'
-import { dealOf, isLast } from '../src/sim/places.ts'
+import { dist } from '../src/sim/math.ts'
+import { step } from '../src/sim/step.ts'
+import { dealOf, isLast, placesOf, wayTo } from '../src/sim/places.ts'
 import { REGIONS } from '../src/sim/regions.ts'
+import { BURNING, GOLD, PLAIN, STEEL, tierOf } from '../src/render/tiers.ts'
 import { defaultTune } from '../src/sim/tune.ts'
 
 const tune = defaultTune()
+const IDLE = { move: { x: 0, z: 0 }, goto: null, aim: { x: 0, z: 0 }, attack: false, shoot: false, dash: false }
 /** Everyone here beaten, and out by the gate that `wanted` picks. */
 function out(dive: Dive, wanted: (e: Exit) => unknown) {
   const run = enter(dive, tune)
@@ -34,11 +39,20 @@ test('a delve goes down floor by floor to the boss, and what the hero has comes 
   assert.equal(atBoss('delve', 5, tune).floor, dive.floor)
 })
 
-test('the other gate leads home from any floor, and beats nothing', () => {
-  const dive = begin('delve', 5, tune)
-  const { run, next } = out(dive, (e) => !e.deeper)
-  assert.equal(next, null)
-  assert.ok(!isBeaten(dive, run))
+test('the only way out of a floor is down, and the teacher comes to stand by it once it is open', () => {
+  for (const floor of [0, 1, 2]) {
+    const run = enter(begin('delve', 5, tune, 'low', 'crypt', floor), tune), { exits, rest } = run.area
+    assert.deepEqual(exits.map((e) => !!e.deeper), [floor < 2])
+    assert.deepEqual(peopleIn(run), [])
+    run.groups = run.groups.map(() => ({ kind: 'clear' }))
+    assert.deepEqual(peopleIn(run), floor < 2 ? [{ id: 'teacher', at: rest }] : [])
+    if (!rest) continue
+    Object.assign(run.heroes[0], { x: rest.x, z: rest.z + 3 })
+    assert.equal(beside(run, run.heroes[0])?.id, 'teacher')
+    Object.assign(run.heroes[0], { x: rest.x + 0.1, z: rest.z })
+    step(run, [IDLE], tune)
+    assert.ok(dist(run.heroes[0], rest) > 0.5, 'nobody stands inside them')
+  }
 })
 
 test('each floor has a harder dungeon and harder enemies than the one above', () => {
@@ -60,4 +74,16 @@ test('nothing found on one floor has the number of something on another', () => 
 test('a dive on a floor that is not there cannot be carried on', () => {
   const dive = begin('delve', 5, tune)
   for (const wrong of [{ floor: 3 }, { floor: undefined }, { grade: 'high' }, { floor: 1 }]) assert.ok(!isDive({ ...dive, ...wrong } as Dive), JSON.stringify(wrong))
+})
+
+test('enemies are made finer floor by floor, in the zone and in its dungeon, and an elite is gold on all of them', () => {
+  const run = enter(begin('delve', 5, tune), tune)
+  const [foe] = [{ ...run.foes[0], kind: 'husk' as const, elite: undefined }]
+  for (const [floor, tier] of [PLAIN, STEEL, BURNING].entries()) {
+    const { above, deep } = placesOf(wayTo('delve', 5, 'crypt', floor))
+    for (const area of [...above, ...deep]) {
+      assert.equal(tierOf(foe, area), tier)
+      assert.equal(tierOf({ ...foe, elite: true }, area), GOLD)
+    }
+  }
 })

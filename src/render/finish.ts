@@ -47,7 +47,7 @@ const is = (f: Finish) => `abs(kind-${FINISHES.indexOf(f)}.)<.5`
  */
 export function worn(own: Lit) {
   const m = toon({
-    grime: 0, outline: 'hero',
+    grime: 0, outline: 'uMark',
     vertexHead: 'attribute vec4 stuff; varying vec4 vStuff; varying vec3 vOwn;',
     vertex: 'vStuff = stuff; vOwn = position;',
     fragmentHead: `varying vec4 vStuff; varying vec3 vOwn; uniform float uPolish,uSheen,uBright,uGlow,uShimmer,uBurn,uMark,uGone; uniform vec2 uGlint; uniform vec3 uTint,uSeam;

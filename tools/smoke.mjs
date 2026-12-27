@@ -573,11 +573,17 @@ async function dives() {
   await go(page, '#done .again')
   await page.waitForTimeout(300)
   await shot('delve-start')
-  await get(() => { Object.assign(husk.run().heroes[0], { hp: 0, action: { kind: 'dead', t: 0 } }) })
+  await get(async () => { await husk.dive('delve'); window.links = 0; const r = husk.run(); r.foes = []; Object.assign(r.heroes[0], { hp: 1, safe: 0, action: { kind: 'free' } }); r.shots = [{ id: -1, x: r.heroes[0].x, z: r.heroes[0].z, vx: 0.01, vz: 0, life: 9, from: 'foe' }]; husk.advance(3) })
   await page.waitForFunction(() => husk.mode() === 'dead')
-  await page.click('#stand')
-  await page.waitForTimeout(100)
-  ok('the fallen can stand up and carry on', (await get(() => husk.mode() + husk.run().heroes[0].hp)) === 'playing100')
+  ok('all there is to do after a fall is to wake up, and the dive is over', await page.isVisible('#wake') && (await page.locator('#dead .choice button:visible').count()) === 1 && (await get(() => husk.save().profile.now.kind)) === 'away')
+  await page.waitForTimeout(1600)
+  await shot('unmade')
+  await page.click('#wake')
+  await page.waitForFunction(() => husk.mode() === 'playing' && husk.run().area.id === 'camp')
+  await page.waitForTimeout(700)
+  await shot('wakes')
+  ok('they wake at camp', (await get(() => husk.save().profile.now.kind + husk.run().heroes[0].hp)) === 'camp100')
+  ok('and no shader is made for any of it', (await get(() => window.links)) === 0, String(await get(() => window.links)))
 }
 
 /** A dive for two: from its button, through a fall and getting up, a dungeon and the inventory, to both being down. */
@@ -674,7 +680,7 @@ async function partner() {
   await get(() => { for (const h of husk.run().heroes) Object.assign(h, { hp: 0, action: { kind: 'dead', t: 0 } }) })
   await page.waitForFunction(() => husk.mode() === 'dead')
   await shot('both-down')
-  ok('both down is the end, and there is no standing up', (await page.textContent('#dead h1')) === 'You both fell' && await page.locator('#stand').isHidden())
+  ok('both down is the end, and there is no standing up', (await page.textContent('#dead h1')) === 'You both fell' && await page.locator('#wake').isHidden())
   await go(page, '#dead .again')
   await page.waitForTimeout(200)
   await get(() => { const r = husk.run(); r.lives = 1; r.groups[0] = { kind: 'lull', wave: 1, t: 1e9 }; Object.assign(r.heroes[1], { hp: 0, action: { kind: 'down', t: 19.9, done: 0, need: 100 } }) })
@@ -837,7 +843,7 @@ async function dungeon() {
   await page.waitForFunction(() => husk.mode() === 'dead')
   await page.waitForTimeout(150)
   await shot('fell')
-  ok('falling in a dungeon ends the dive', !(await page.isVisible('#stand')) && (await page.isVisible('#dead .over')) && (await get(() => husk.save().profile.now.kind)) !== 'dive')
+  ok('falling in a dungeon ends the dive', (await page.isVisible('#wake')) && (await get(() => husk.save().profile.now.kind)) !== 'dive')
   ok('and keeps what was found', (await page.locator('#dead .found li').count()) === 1 && (await get(() => husk.save().profile.worn.helm?.kind)) === 'helm/hound')
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
@@ -875,7 +881,7 @@ async function camp() {
   })
   await page.reload()
   await page.waitForFunction('window.husk?.save()')
-  ok('while a dive waits the title only goes on with it, or home, and says that ends it', /That dive ends/.test(await page.textContent('#title .to-camp')) && await page.isVisible('#carry') && (await page.locator('#title [data-dive]:visible').count()) === 0)
+  ok('while a dive waits the title only goes on with it, or gives it up, and says that ends it', /That dive ends/.test(await page.textContent('#title .to-camp')) && await page.isVisible('#carry') && (await page.locator('#title [data-dive]:visible').count()) === 0)
   await go(page, '#title .to-camp')
   await page.waitForTimeout(2200)
   await shot('home')
@@ -1109,6 +1115,33 @@ async function teacher() {
   await shot('inventory')
   await taps(B)
   ok('and no shader is made for any of that', (await get(() => links)) === 0 && (await has()).mode === 'playing', String(await get(() => links)))
+
+  // The end of a floor: the teacher comes, sells what was just paid for, and swaps skills that the inventory no longer can.
+  await get(async () => {
+    await husk.dive('delve')
+    const { profile } = husk.save()
+    husk.save().apply({ type: 'find', find: { id: `${profile.now.at.seed}:x:trophies-1`, item: 'trophies', n: 9 } })
+    const run = husk.run(), { rest } = run.area
+    run.foes = []
+    run.groups = run.groups.map(() => ({ kind: 'clear' }))
+    Object.assign(run.heroes[0], { x: rest.x + 1.5, z: rest.z + 2, safe: 1e9 })
+  })
+  await page.waitForFunction(() => husk.mode() === 'playing' && !document.querySelector('#talk').hidden)
+  await get(() => husk.talk())
+  const before = (await has()).known.lash
+  await get(() => document.querySelector('#teaching .hand.spell button').click())
+  await taps(A)
+  await shot('floor')
+  ok('the teacher at the end of a floor raises a skill, with nothing to try it on', await has().then((s) => s.mode === 'teaching' && s.known.lash === before + 1) && await page.locator('#try').isHidden(), JSON.stringify(await has()))
+  await get(() => { document.querySelector('#teaching .hand.sword button').click(); document.querySelector('#use').click() })
+  ok('and swaps one', (await has()).chosen.sword === 'line')
+  await taps(B)
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(300)
+  await page.click('#inventory .worn:nth-of-type(2) button:nth-of-type(4)')
+  await page.waitForTimeout(700)
+  await taps(RIGHT, A)
+  ok('which the inventory does not on a dive', (await has()).chosen.sword === 'line' && await page.locator('#equip').isHidden())
   await page.context().close()
 }
 

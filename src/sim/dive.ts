@@ -168,8 +168,8 @@ export function mark(dive: Dive, run: Run, tune: Tune, me = 0, explored?: string
 /** Whether the region is beaten: nobody is left who keeps the way home from its last floor shut. A dungeon only leads back up. */
 export const isBeaten = (dive: Dive, run: Run) => dive.where.kind === 'delve' && isLast(dive) && run.area.exits.some((e) => !e.to && isOpen(run, e))
 
-/** Whether falling now is the end of the whole dive. */
-export const isMortal = (dive: Dive) => dive.where.kind === 'dungeon'
+/** Whether this is down in a dungeon, which nobody leaves before its end. */
+export const inDungeon = (dive: Dive) => dive.where.kind === 'dungeon'
 
 /** On from a run that was left: to the next area or floor, down into the dungeon or back up out of it. Null once that leads home. */
 export function onward(dive: Dive, run: Run, me = 0, explored?: string): Dive | null {

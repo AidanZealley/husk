@@ -110,6 +110,8 @@ export type Design = {
 /** What the renderer remembers about an enemy between frames. The simulation knows nothing of it. */
 export type Body = {
   kind: BodyKind
+  /** How finely it is made (`tiers.ts`). Its remains keep it. */
+  tier: number
   /** Size against others of its kind. */
   grown: number
   x: number

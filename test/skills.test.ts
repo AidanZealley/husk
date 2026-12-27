@@ -33,13 +33,14 @@ test('every skill but the two of the start is taught in exactly one region, and 
   assert.equal(from(rich({ open: ['crypt', 'works'] }), { type: 'learn', skill: 'wings', to: 1 }).known.wings, 1)
 })
 
-test('learning takes the trophies once, at the camp, one level at a time and no further than there are', () => {
+test('learning takes the trophies once, at the camp or on a dive, one level at a time and no further than there are', () => {
   const p = rich()
   const one = apply(p, { type: 'learn', skill: 'gyre', to: 1 })
   assert.deepEqual([one.known.gyre, one.trophies, one.chosen.spell], [1, 100 - ECONOMY.skills[1].trophies!, 'gyre'], 'the first spell is in use at once')
   refuses(one, { type: 'learn', skill: 'gyre', to: 1 }, 'the same press again')
   refuses(one, { type: 'learn', skill: 'gyre', to: 3 })
   refuses({ ...one, now: { kind: 'away' } }, { type: 'learn', skill: 'gyre', to: 2 })
+  assert.equal(from({ ...one, now: { kind: 'dive', at: begin('delve', 7, defaultTune()), found: [] } }, { type: 'learn', skill: 'gyre', to: 2 }).known.gyre, 2, 'the teacher meets them down there')
   refuses({ ...one, trophies: ECONOMY.skills[2].trophies! - 1 }, { type: 'learn', skill: 'gyre', to: 2 })
   const top = from(one, { type: 'learn', skill: 'gyre', to: 2 }, { type: 'learn', skill: 'gyre', to: 3 })
   assert.deepEqual([top.known.gyre, top.splinters, nextLevel(top, 'gyre')], [3, 10 - ECONOMY.skills[3].splinters!, null])

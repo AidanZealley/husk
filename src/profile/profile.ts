@@ -81,7 +81,7 @@ export type ProfileEvent =
   | { type: 'temper'; id: number; to: Level }
   /** Takes one of the trader's offers, by its id, and also only at the camp. */
   | { type: 'buy'; id: string }
-  /** Learns a skill, or raises one by a level, for materials and only at the camp. It names the level it is for, as a temper does. The first spell is in use at once. */
+  /** Learns a skill, or raises one by a level, for materials, wherever the teacher can be: at the camp or on a dive. It names the level it is for, as a temper does. The first spell is in use at once. */
   | { type: 'learn'; skill: SkillId; to: SkillLevel }
   /** Uses a skill that was learned, in the place of the other of its kind. */
   | { type: 'choose'; skill: SkillId }
@@ -156,7 +156,7 @@ export function apply(p: Profile, e: ProfileEvent): Profile {
     }
     case 'learn': {
       const next = nextLevel(p, e.skill)
-      if (!next || next.to !== e.to || !atCamp(p) || !canPay(p, next.cost)) return p
+      if (!next || next.to !== e.to || p.now.kind === 'away' || !canPay(p, next.cost)) return p
       const more = { ...p, ...paid(p, next.cost), known: { ...p.known, [e.skill]: next.to } }
       return isSpell(e.skill) && !p.chosen.spell ? choosing(more, e.skill) : more
     }

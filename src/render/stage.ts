@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Area } from '../sim/area'
-import { peopleIn } from '../sim/camp'
+import { isCamp, livingIn, peopleIn } from '../sim/camp'
 import { ATTACKS, BOSSES, isBoss, specOf } from '../sim/foes'
 import { bossIn, kindsIn } from '../sim/regions'
 import { dist, type Vec } from '../sim/math'
@@ -21,12 +21,13 @@ import { HeroView } from './hero'
 import { additive, decal, neon } from './materials'
 import { motes, Sparks } from './particles'
 import { type Fired, Flights } from './flights'
-import { Dust } from './dust'
+import { DUST, Dust } from './dust'
 import type { Pipeline } from './pipeline'
 import { sceneOf } from './forging'
 import { Framing } from './framing'
 import { mix } from './rig'
 import { lit, newLit } from './temper'
+import { FORMS, KNEELS, LIES, Passing } from './passing'
 import { Reach } from './reach'
 import { Sight } from './sight'
 import { Signatures } from './signatures/view'
@@ -86,8 +87,9 @@ export type View = { at: THREE.Vector3; height: number }
 /** The light over the anvil while something is shown on it. */
 const WORKLIGHT = 14
 /** The middle of the anvil's top, where there is one. */
-export const anvilIn = (area: Area) => { const smith = peopleIn(area).find(({ id }) => id === 'smith'); return smith ? new THREE.Vector3(smith.at.x, ANVIL.y, smith.at.z + ANVIL.z) : null }
+export const anvilIn = (area: Area) => { const smith = livingIn(area).find(({ id }) => id === 'smith'); return smith ? new THREE.Vector3(smith.at.x, ANVIL.y, smith.at.z + ANVIL.z) : null }
 
+const at = ({ x, z }: Vec) => ({ x, z })
 /** Draws a run. Reads the run and its events, and never changes either. */
 export class Stage {
   readonly focus = new THREE.Vector3(3, 0, 3)
@@ -126,6 +128,11 @@ export class Stage {
   private signatures: Signatures
   private spells = new Spells()
   private flights = new Flights()
+  private passing = new Passing()
+  /** Seconds since the player woke at home after a fall, or null once that is over. */
+  private woken: number | null = null
+  /** How long the player had been fallen in the last picture, and whether anyone was there to meet them. */
+  private before = { fell: 0, met: true }
   private bench: Bench
   /** How strongly the effect being shown shakes the view: fully for what the player does or is near, and not at all for the rest. */
   private loud = 1
@@ -204,7 +211,7 @@ export class Stage {
     this.sight = new Sight(this.players[me].mark.material.uniforms.c)
     this.reach = new Reach(this.players[me].mark.material.uniforms.c)
     this.signatures = new Signatures(heroes)
-    this.scene.add(this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group)
+    this.scene.add(this.sight.group, this.reach.group, this.sparks.mesh, this.signatures.group, this.spells.group, this.mark.group, this.dust.group, this.passing.group)
     if (w.motes) this.scene.add(motes(w.motes.color, w.motes.rise))
     this.finds = new Finds(this.scene, (at, item, first) => {
       this.burst(at.x, 0.12, at.z, 5, w.dust, 2.2, 0, 0, 0.14)
@@ -249,6 +256,13 @@ export class Stage {
     this.dust.clear()
     this.spells.clear()
     this.finds.clear()
+    this.woken = null
+    this.before = { fell: 0, met: true }
+  }
+  /** The player wakes here after a fall. */
+  wake(run: Run) {
+    this.woken = 0
+    this.tell({ type: 'wakes', ...at(run.heroes[this.me]) })
   }
 
   private burst(x: number, y: number, z: number, n: number, color: string, power: number, dx = 0, dz = 0, size = 0.1) {
@@ -730,6 +744,7 @@ export class Stage {
     this.time += dt
     this.deaths *= Math.exp(-dt * 1.6)
     const hero = run.heroes[this.me]
+    const sunk = this.pass(run, hero, dt)
     this.players.forEach((p, i) => {
       const h = run.heroes[i]
       // The inventory, the smith and the trader show the player alone. Only the player carries a light, so hiding anyone else leaves the number of lights as it was.
@@ -740,7 +755,7 @@ export class Stage {
       const color = i === this.me ? glowOf(look.chest) : FRIEND
       p.mark.position.set(h.x, 0.17, h.z)
       p.mark.rotation.y = h.facing
-      p.mark.visible = stands(h)
+      p.mark.visible = stands(h) && !(i === this.me && sunk > 0)
       p.mark.material.uniforms.c.value.set(color)
       p.clock.position.set(h.x, 0.18, h.z)
       p.clock.visible = h.action.kind === 'down' && !isOver(run)
@@ -755,7 +770,9 @@ export class Stage {
       p.mark.material.uniforms.q.value = p.full
       if (spell) p.mark.material.uniforms.s.value.set(HUES[spell.id])
       p.view.wear(look, arms, opts.build)
-      p.view.pose(h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
+      const kneels = i === this.me && this.woken !== null && this.woken < KNEELS
+      p.view.pose(kneels ? { ...h, action: { kind: 'down', t: 0.4, done: 0, need: 1 } } : h, this.time, h.held > 0 ? 0 : dt, opts.tune.reach, threatTo(h, run), h.action.kind === 'dead' && run.heroes.some(stands))
+      if (i === this.me) p.view.root.position.y -= sunk
       p.view.blade(p.hilt, p.point)
       if (p.view.trod) this.tell({ type: 'tread', hero: i, x: h.x, z: h.z, mire: inMire(run.area, h) })
     })
@@ -824,7 +841,7 @@ export class Stage {
     this.boss.draw(run, this.time, dt, opts.tune.warning, this.shows)
     const { anvil = null } = opts
     this.built.tick(this.time, anvil && (anvil.made ? sceneOf(anvil.made.show).hammer : 0.25))
-    const smith = peopleIn(run.area).find(({ id }) => id === 'smith')
+    const smith = livingIn(run.area).find(({ id }) => id === 'smith')
     if (smith && !anvil && rang(this.time - dt, this.time)) this.tell({ type: 'smith', ...smith.at })
     const top = anvilIn(run.area)
     this.bench.draw(top ? anvil : null, this.players[this.me].kit, top ?? this.focus, this.time)
@@ -853,6 +870,27 @@ export class Stage {
     view.z += this.kick.z * opts.tune.shake
     view.addScaledVector(R, (Math.random() - 0.5) * this.shake * opts.tune.shake).addScaledVector(DEPTH, (Math.random() - 0.5) * this.shake * opts.tune.shake)
     this.pipe.render(view, this.time)
+  }
+
+  /** Being taken apart after a fall, and put together at home, and the teacher's coming. Says how far under the floor the player is for it. */
+  private pass(run: Run, hero: Hero, dt: number) {
+    const { before } = this
+    const gone = isOver(run) && hero.action.kind === 'dead' && hero.action.t >= LIES ? hero.action.t - LIES : null
+    if (gone !== null && before.fell < LIES) this.tell({ type: 'unmade', ...at(hero) })
+    before.fell = fell(hero)
+    if (this.woken !== null) {
+      // Nobody is kept on their knees who wants to go.
+      this.woken += dt * (Math.hypot(hero.vx, hero.vz) > 0.5 ? 3 : 1)
+      if (this.woken > Math.max(FORMS + 0.6, KNEELS)) this.woken = null
+    }
+    const [met] = isCamp(run.area) ? [] : peopleIn(run)
+    if (met && !before.met) {
+      this.ring(met.at.x, met.at.z, 2.6, DUST)
+      this.burst(met.at.x, 1.1, met.at.z, 26, DUST, 4)
+      this.tell({ type: 'comes', ...at(met.at) })
+    }
+    before.met = !!met
+    return this.passing.draw(hero, gone, this.woken)
   }
 
   get fog() { return this.built.shift?.fog }

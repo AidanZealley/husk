@@ -17,6 +17,8 @@ export type Area = {
   kind?: Kind
   /** Underground, where it is darker and fires are fewer. */
   deep?: true
+  /** How many floors of a delve are over it, if any: the deeper, the finer its enemies are made. */
+  floor?: number
   start: Vec
   groups: Group[]
   exits: Exit[]
@@ -28,6 +30,8 @@ export type Area = {
   beast?: Beast
   /** Health lying about. */
   orbs: Vec[]
+  /** Where the teacher waits, once the way down is open. */
+  rest?: Vec
   /** Where skills are taught and tried: whoever teaches, whom nobody walks through, and dummies to strike. Dust comes by itself there. */
   yard?: { teacher: Vec; dummies: Vec[] }
 }
@@ -119,6 +123,8 @@ export type Exit = {
 }
 
 export const isOpen = (run: Run, exit: Exit) => exit.needs.every((i) => run.groups[i].kind === 'clear')
+/** Where the teacher stands, if they are here now. In a camp they always are, and at the end of a floor they come once the way down is open. */
+export const teacherIn = (run: Run) => run.area.yard?.teacher ?? (run.area.rest && run.area.exits.some((e) => isOpen(run, e)) ? run.area.rest : null)
 export const isEndless = (area: Area) => !area.exits.length
 
 /** An arena: endless waves in a round hall. */
@@ -132,6 +138,8 @@ export type Marks = {
   groups: Record<string, { waves: Wave[]; room?: number; part?: Part; after?: string }>
   exits: Record<string, Omit<Exit, 'at' | 'needs'> & { needs?: string[] }>
   finds?: Record<string, { holds: Hoard[]; after?: string }>
+  /** Where the teacher waits at the end of a floor. */
+  rest?: string
 }
 
 /**
@@ -156,7 +164,7 @@ export function draw(id: string, name: string, drawing: string, marks: Marks): A
   const [right, down] = [all('>')[0], all('v')[0]]
   const beast = right ? beastAt(right, 'x') : down && beastAt(down, 'z')
   return {
-    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }), ...(beast && { beast }),
+    id, name, world: 'grey', shape: plan, start: at('S'), orbs: all('+'), ...(pit && { pit }), ...(beast && { beast }), ...(marks.rest && { rest: at(marks.rest) }),
     groups: names.map((m) => { const { after, ...g } = marks.groups[m]; return { room: 5, ...g, at: at(m), ...(after && { after: names.indexOf(after) }) } }),
     exits: Object.entries(marks.exits).map(([m, { needs = names, ...e }]) => ({ ...e, at: at(m), needs: needs.map((n) => names.indexOf(n)) })),
     finds: Object.entries(marks.finds ?? {}).flatMap(([m, { holds, after }]) => holds.map((hoard) => ({ hoard, at: at(m), after: after ? names.indexOf(after) : undefined }))),

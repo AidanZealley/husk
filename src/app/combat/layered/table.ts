@@ -330,6 +330,9 @@ const OTHERS: Record<string, Mix> = {
   /** A prize is held up. It leads into the chord it is taken with. */
   raised: { gain: 0.45, rank: 3, tuned: true, held: true },
   smith: { gain: 0.45, rank: 2 },
+  /** A fallen hero comes apart, and is put together again at home. */
+  unmade: { gain: 0.6, rank: 3, tuned: true, dip: 0.6 },
+  wakes: { gain: 0.6, rank: 3, tuned: true },
 }
 
 /**
@@ -362,6 +365,10 @@ export const SAID: Record<string, Note[]> = {
   descend: [{ id: 'door' }],
   leave: [{ id: 'door', loud: 0.6, pitch: 1.2 }],
   drop: [{ id: 'toss' }],
+  unmade: [{ id: 'unmade' }],
+  wakes: [{ id: 'wakes' }],
+  // The teacher, at the end of a floor.
+  comes: [{ id: 'wakes', loud: 0.45, pitch: 1.335 }],
   // At work all the time, so it is only just there.
   smith: [{ id: 'smith', loud: 0.35 }],
   look: [{ id: 'look' }],

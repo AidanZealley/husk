@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { Area } from '../sim/area'
 import type { Vec } from '../sim/math'
+import type { Run } from '../sim/run'
 import { peopleIn, type Person } from '../sim/camp'
 import { FACES } from '../sim/foes'
 import { neon, toon } from './materials'
@@ -51,6 +51,7 @@ export class CampMark {
   private glow: THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>
   private people = new Map<Person, ReturnType<typeof person>>()
   heroes: readonly Vec[] = []
+  private shown = ''
 
   constructor(private scene: THREE.Scene) {
     for (const [id, model] of Object.entries(MODELS)) {
@@ -68,8 +69,12 @@ export class CampMark {
     this.solid.castShadow = this.solid.receiveShadow = true
   }
 
-  enter(area: Area) {
-    this.place(peopleIn(area))
+  /** Who is here, whenever that changes. Outside a camp that is the teacher, once they come. */
+  show(run: Run) {
+    const people = peopleIn(run), now = `${run.area.id} ${people.map((p) => p.id)}`
+    if (now === this.shown) return
+    this.shown = now
+    this.place(people)
   }
 
   place(people: ReturnType<typeof peopleIn>, height: (p: Vec) => number = () => 0) {

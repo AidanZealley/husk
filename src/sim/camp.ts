@@ -1,5 +1,6 @@
-import { type Area, draw, middle, type Plan } from './area.ts'
+import { type Area, draw, middle, type Plan, teacherIn } from './area.ts'
 import { dist, type Vec } from './math.ts'
+import type { Run } from './run.ts'
 import { REGION_IDS, type RegionId, REGIONS } from './regions.ts'
 
 /**
@@ -80,10 +81,16 @@ export const campWith = (open: readonly RegionId[]) => CAMPS[open.length - 1].ar
 /** The camp as a new player finds it. */
 export const CAMP = CAMPS[0].area
 export const isCamp = (area: Area) => CAMPS.some((c) => c.area === area)
-/** Who is in an area to deal with, which outside a camp is nobody. */
-export const peopleIn = (area: Area) => CAMPS.find((c) => c.area === area)?.people ?? []
+type Company = readonly { id: Person; at: Vec }[]
+/** Who lives in an area, which outside a camp is nobody. */
+export const livingIn = (area: Area): Company => CAMPS.find((c) => c.area === area)?.people ?? []
+/** Who is there to deal with now: whoever lives there, or at the end of a floor the teacher. */
+export function peopleIn(run: Run): Company {
+  const at = teacherIn(run)
+  return isCamp(run.area) || !at ? livingIn(run.area) : [{ id: 'teacher', at }]
+}
 
 /** How near the hero has to be to deal with someone, which reaches over their counter. */
 const REACH = 4.4
 /** Whoever the hero stands by, if anyone. */
-export const beside = (area: Area, hero: Vec) => peopleIn(area).find((p) => dist(p.at, hero) < REACH)
+export const beside = (run: Run, hero: Vec) => peopleIn(run).find((p) => dist(p.at, hero) < REACH)
