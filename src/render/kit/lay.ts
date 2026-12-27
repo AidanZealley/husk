@@ -90,10 +90,9 @@ export function lay(area: Area): Kit {
     return best && take(best.from, n, best.out)
   }
   for (const [c, kind] of kinds) {
-    const { landmark, ring } = styles[kind]!
+    const { landmark } = styles[kind]!
     const f = landmark && stretch(c, landmark.wide, landmark.broad)
     if (f) landmark!.build(kit, f)
-    if (ring) { const { x, z } = middle(c.heart); part.ring(kit, x, z, ring) }
   }
 
   const { hearths, lamps, beacons } = light(land, taken, kit.fires, { deep: !!area.deep, bright: (b) => !!style(b[0]).bright })

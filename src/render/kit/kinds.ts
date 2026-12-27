@@ -248,14 +248,14 @@ const hall: Style = {
 const KINDS: Theme['kinds'] = {
   hall,
   god: { ...hall, landmark: { wide: 4, build: part.colossus } },
-  chapel: { tones: ['#4d4768', '#3d3a56'], kept: 1.25, bay: lancet, pier: tomb, landmark: { wide: 4, build: rose }, ring: 3.4 },
+  chapel: { tones: ['#4d4768', '#3d3a56'], kept: 1.25, bay: lancet, pier: tomb, landmark: { wide: 4, build: rose } },
   ossuary: {
     tones: ['#57504f', '#443d42'], kept: 0.95, bay: charnel, pier: mound, landmark: { wide: 4, build: giant },
     litter: (kit, x, z) => { if (kit.random() < 0.16) part.bone(kit, x + (kit.random() - 0.5) * CELL * 0.6, z + (kit.random() - 0.5) * CELL * 0.6, kit.random() * 3) },
   },
   engine: { tones: ['#45414f', '#37333f'], kept: 1.1, bay: pipes, pier: cog, landmark: { wide: 4, build: flywheel }, litter: grate },
   flooded: { tones: ['#3f5260', '#33424f'], kept: 0.5, bay: culvert, pier: stumps, landmark: { wide: 4, build: stair } },
-  threshold: { tones: ['#544e60', '#494356'], kept: 1.6, bay: sentinel, pier: part.column, ring: 4.6, bright: true },
+  threshold: { tones: ['#544e60', '#494356'], kept: 1.6, bay: sentinel, pier: part.column, bright: true },
 }
 
 /** Everything as it is, but with stones of other colours, and so much of its floor left. */

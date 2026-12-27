@@ -28,7 +28,7 @@ export type Theme = {
 }
 
 /** The parts `lay` asks for by name, wherever it is. Each region builds them its own way, for the same places. */
-export type Parts = Pick<typeof crypt, 'wall' | 'buttress' | 'vein' | 'hearth' | 'cornerHearth' | 'lamp' | 'ledge' | 'mass' | 'ground' | 'rubble' | 'candles' | 'step' | 'brazier' | 'ring' | 'pit' | 'gate' | 'shrine' | 'moonlight'> & Partial<Pick<typeof crypt, 'shore'>>
+export type Parts = Pick<typeof crypt, 'wall' | 'buttress' | 'vein' | 'hearth' | 'cornerHearth' | 'lamp' | 'ledge' | 'mass' | 'ground' | 'rubble' | 'candles' | 'step' | 'brazier' | 'pit' | 'gate' | 'shrine' | 'moonlight'> & Partial<Pick<typeof crypt, 'shore'>>
 
 export type Style = {
   /** One cell of wall in every four, masonry and all. */
@@ -45,8 +45,6 @@ export type Style = {
   kept: number
   /** Extra bits on one cell of floor. */
   litter?(kit: Kit, x: number, z: number): void
-  /** The radius of a ring of stones around its most open spot. */
-  ring?: number
   /** A fire on every block, whether or not the way passes it. */
   bright?: true
 }

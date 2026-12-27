@@ -1171,7 +1171,11 @@ async function teacher() {
   await get(() => tap(12))
   ok('the top of the D-pad opens the map, and a click of the right stick does not', kept === 'false' && (await large()) === 'true', `${kept} ${await large()}`)
   await get(() => tap(12))
-  await get(() => husk.talk())
+  await page.keyboard.press('KeyF')
+  const typed = (await has()).mode
+  await page.keyboard.press('Escape')
+  await taps(B)
+  ok('both F and B talk to the teacher at the end of a floor', typed === 'teaching' && (await has()).mode === 'teaching', `${typed} ${(await has()).mode}`)
   const before = (await has()).known.lash
   await get(() => document.querySelector('#teaching .hand.spell button').click())
   await taps(A)

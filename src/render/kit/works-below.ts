@@ -260,6 +260,6 @@ export const BELOW: Pick<Theme, 'parts' | 'kinds' | 'beyond'> = {
     ossuary: { ...cave, landmark: { wide: 4, broad: true, build: spine } },
     engine: { ...cave, tones: ['#43404a', '#38363f'], bay: bellows, pier: pump, landmark: { wide: 4, broad: true, build: lungs } },
     flooded: { ...cave, tones: ['#34424f', '#2c3845'], bay: drain, pier: basin, landmark: { wide: 4, broad: true, build: gut } },
-    threshold: { ...cave, tones: ['#434558', '#393b4c'], bay: vessel, landmark: { wide: 4, broad: true, build: heart }, ring: 4.6, bright: true },
+    threshold: { ...cave, tones: ['#434558', '#393b4c'], bay: vessel, landmark: { wide: 4, broad: true, build: heart }, bright: true },
   },
 }

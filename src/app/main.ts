@@ -639,7 +639,7 @@ addEventListener('keydown', (e) => {
   // Tab moves between buttons everywhere else, so it only opens the inventory from play.
   if (e.code === 'KeyM' && !e.repeat && mode === 'playing') minimap.toggle()
   else if (e.code === 'KeyC' && !e.repeat) toggleGuide()
-  else if (e.code === 'KeyF' && !e.repeat && isCamp(run.area) && mode === 'playing') talk()
+  else if (e.code === 'KeyF' && !e.repeat && mode === 'playing') talk()
   else if (e.code === 'KeyI' || e.code === 'KeyB' || (e.code === 'Tab' && mode === 'playing')) toggleInventory()
   else if (worked() && (e.code in ARROWS || e.code in LETTERS)) worked()!.go(ARROWS[e.code] ?? LETTERS[e.code])
   else if (worked() && e.code in DOES && !e.repeat) worked()!.press(DOES[e.code])
@@ -660,7 +660,7 @@ function usePad(now: number) {
   const way = menu.heading(controls.pad, now, !!panel)
   const screen = worked()
   if (pressed.includes('start') || (panel && pressed.includes('b'))) toggle()
-  else if (mode === 'playing' && isCamp(run.area) && pressed.includes('b')) talk()
+  else if (mode === 'playing' && pressed.includes('b')) talk()
   else if (mode === 'playing' && pressed.includes('up')) minimap.toggle()
   else if ((mode === 'playing' || mode === 'guide') && pressed.includes('down')) toggleGuide()
   else if (pressed.includes('select')) toggleInventory()

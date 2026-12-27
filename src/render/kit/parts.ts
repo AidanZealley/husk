@@ -222,18 +222,6 @@ export function niche(kit: Kit, f: Face, height: number, odd: boolean, high = 2.
   wall(kit, f, height, odd, high + 0.26)
 }
 
-/** Pale stones set in the floor in a ring, where nothing stands in the way. */
-export function ring(kit: Kit, x: number, z: number, radius: number) {
-  kit.part = 'ring'
-  const n = Math.round(radius * 5)
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    const [px, pz] = [x + Math.sin(a) * radius, z + Math.cos(a) * radius]
-    if (kit.random() < 0.14 || !kit.land.isFloor(px, pz)) continue
-    kit.put('slab', px, 0.02, pz, 0.98, 0.13, 0.3, STONE.trim, [0, a, 0])
-  }
-}
-
 /**
  * The way down into a dungeon: an iron lid sunk in a stone surround, and broken posts on the blocks at its corners. Every grade is built the
  * same. Its light, its colour and which posts carry a lantern depend on the run, and are drawn by `PitMark`.

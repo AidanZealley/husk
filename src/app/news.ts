@@ -1,5 +1,7 @@
 /** Newest first. Shown on the title screen, so write for the player. */
 export const NEWS = [
+  'F and B talk to the teacher at the end of a floor, as they do at camp. Until now only a click on the sign worked there.',
+  'Health on the map is red, like the health lying on the floor. The rings of stones set in the floor are gone.',
   'All water in the Crypt slows whoever wades in it now, you and them: in the endless arena, on the first floor and in the flooded rooms of its dungeons. Dash over it, and let chargers get stuck in it. The maps are new, so a delve you were in the middle of has ended, and you keep what you found on it.',
   'In the Nexus you show through walls and trees as an outline, as everywhere else. They no longer open up round you.',
   'In the menus, what the mouse is on lights up again.',

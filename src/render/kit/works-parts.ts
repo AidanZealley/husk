@@ -299,18 +299,6 @@ export function alcove(kit: Kit, f: Face, height: number, odd: boolean) {
   for (const s of [-1, 1]) ivy(kit, f, s * 0.6, h - 0.75 - kit.random() * 0.3, 0.8, 1.5 + kit.random() * 0.5, s > 0 ? LEAF.bright : LEAF.mid)
 }
 
-/** Plates set in the floor in a ring, where nothing stands in the way. */
-export function ring(kit: Kit, x: number, z: number, radius: number) {
-  kit.part = 'ring'
-  const n = Math.round(radius * 5)
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    const [px, pz] = [x + Math.sin(a) * radius, z + Math.cos(a) * radius]
-    if (kit.random() < 0.14 || !kit.land.isFloor(px, pz)) continue
-    kit.put('slab', px, 0.02, pz, 0.98, 0.13, 0.34, ROCK.worn, [0, a, 0])
-  }
-}
-
 /** The way down into a dungeon: an iron lid in a surround of stone. Its light, its colour and which posts carry a lantern depend on the run, and are drawn by `PitMark`. */
 export function pit(kit: Kit, x: number, z: number, posts: readonly { x: number; z: number }[]) {
   kit.part = 'pit'
