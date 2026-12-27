@@ -67,8 +67,8 @@ function smash(run: Run, plan: Plan, { cell, side, from, dx, dz, speed, force }:
 const OVER = 1.5
 /** The fastest anyone flies, which is a charge. */
 const FASTEST = 13
-/** The fastest a hero does. A dash is far quicker, but it ends at the edge, and what is left is a jump down. */
-const JUMP = 6
+/** The fastest a hero does. A dash is far quicker, but from the edge on it is a jump down. */
+const JUMP = 10
 /** Sends a body that is `thrown`, or meant to, over the edge it has come to, with the speed it has, if nothing whole is in the way. A charge goes through what is. */
 function goesOver(run: Run, o: Vec & { vx: number; vz: number }, size: number, charging: boolean, fastest = FASTEST, brittle = 1): Thrown | null {
   const { shape } = run.area

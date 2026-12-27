@@ -25,7 +25,7 @@ export const TUNING = {
     shake: [1, 0, 2.5, 'How much the view shakes from blows and explosions.'],
   },
   'Breaking': {
-    brittleness: [1, 0.3, 4, 'How easily things break. Higher means weaker blows break barriers, and strong ones open wider gaps.'],
+    brittleness: [1.5, 0.3, 4, 'How easily things break. Higher means weaker blows break barriers, and strong ones open wider gaps.'],
   },
   'Gun': {
     boltDamage: [1, 0.3, 4, 'Multiplies the damage of every gun.'],
