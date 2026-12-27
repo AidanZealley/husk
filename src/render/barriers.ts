@@ -5,7 +5,7 @@ import { dist } from '../sim/math'
 import type { RunEvent } from '../sim/run'
 import type { Moment } from './crowd'
 import type { Fire } from './kit/kit'
-import { masonry, type Piece, stand, urn } from './cut'
+import { clutter, masonry, type Piece } from './cut'
 import { debris } from './debris'
 import { smooth } from './rig'
 import type { Rubble } from './rubble'
@@ -49,7 +49,7 @@ export class Barriers {
     }
     for (const { id, at, material } of plan.clutter ?? []) {
       const floor = area.terrain!.height(at)
-      const stones = (material === 'wood' ? stand : urn)(id, at, floor)
+      const stones = clutter[material](id, at, floor)
       const fire = material === 'wood' ? { ...at, y: floor + 1.47, color: '#ffb545', size: 0.23, power: 4 } : undefined
       this.lengths.push({ id, at, material, stones, fire, out: { x: 0, z: 1 }, now: { kind: 'stands' } })
     }
@@ -105,7 +105,7 @@ export class Barriers {
       if (l.now.kind === 'stands') continue
       if (l.now.kind === 'broken') {
         for (const s of l.stones) this.physics?.remove(s)
-        l.now = { kind: 'rises', t: -APART * turn++ }
+        l.now = { kind: 'rises', t: -Math.min(APART, 1.1 / this.lengths.length) * turn++ }
       }
       this.stale = true
       const before = l.now.t

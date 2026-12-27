@@ -153,8 +153,12 @@ export function shore(kit: Kit, x: number, z: number, dry: (a: number, b: number
 /** Trodden into the floor. */
 export function bone(kit: Kit, x: number, z: number, yaw: number) {
   kit.part = 'bone'
-  kit.put('slab', x, 0.055, z, 0.36, 0.06, 0.06, STONE.bone, [0, yaw, 0])
-  for (const s of [-1, 1]) kit.put('slab', x + Math.cos(yaw) * 0.18 * s, 0.055, z - Math.sin(yaw) * 0.18 * s, 0.09, 0.065, 0.13, STONE.bone, [0, yaw, 0])
+  boneParts(x, z, yaw, (a, b, w, h, d) => kit.put('slab', a, 0.055, b, w, h, d, STONE.bone, [0, yaw, 0]))
+}
+
+export function boneParts(x: number, z: number, yaw: number, put: (x: number, z: number, w: number, h: number, d: number) => void) {
+  put(x, z, 0.36, 0.06, 0.06)
+  for (const s of [-1, 1]) put(x + Math.cos(yaw) * 0.18 * s, z - Math.sin(yaw) * 0.18 * s, 0.09, 0.065, 0.13)
 }
 
 /** Fallen bits along the foot of a wall. */

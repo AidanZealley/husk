@@ -111,7 +111,7 @@ for (const arena of pick === 'all' ? ALL : [pick]) {
         const clutter = run.area.shape.clutter ?? []
         // One passing shot per object, on the same tick as the charges.
         for (const { at } of clutter) run.shots.push({ ...at, id: run.nextId++, from: 'pistol', by: 0, vx: 0, vz: 24, life: 0.1 })
-        const pieces = lengths * 7 + clutter.reduce((n, c) => n + (c.material === 'wood' ? 11 : 18), 0)
+        const pieces = lengths * 7 + clutter.reduce((n, c) => n + ({ clay: 18, wood: 11, bone: 18 }[c.material]), 0)
         await c.play(2)
         if (typeof WebAssembly !== 'undefined' && c.stones.length !== pieces) throw new Error('Rapier bodies: ' + c.stones.length)
         if (run.broken.length !== lengths + clutter.length) throw new Error('Broken lengths: ' + run.broken)

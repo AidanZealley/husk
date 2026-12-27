@@ -43,3 +43,19 @@ test('a candle goes dark on impact and lights again only when the post is whole'
   for (let i = 0; i < 150; i++) barriers.draw([], 1 / 60)
   assert.equal(barriers.fires().length, n)
 })
+
+test('the entire Gallery fits in the standing and moving meshes and returns before the next wave', () => {
+  const gallery = ARENAS.gallery, plan = gallery.shape as Plan
+  const rails = pool(), loose = pool()
+  const barriers = new Barriers(rails, loose, '#fff', gallery, [])
+  const broken = [...edges(plan), ...plan.clutter!].map(e => e.id)
+  assert.ok(rails.count <= rails.instanceMatrix.count)
+  const before = rails.count
+  barriers.draw(broken, 1 / 60)
+  assert.equal(loose.count, 326)
+  assert.ok(loose.count <= loose.instanceMatrix.count)
+  assert.equal(barriers.fires().length, 0)
+  for (let i = 0; i < 3.2 * 60; i++) barriers.draw([], 1 / 60)
+  assert.equal(rails.count, before)
+  assert.equal(barriers.fires().length, 4)
+})

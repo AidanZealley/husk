@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CELL } from '../sim/area'
 import { HIGH } from '../sim/levels'
 import type { Vec } from '../sim/math'
+import { boneParts, STONE } from './kit/parts'
 import { rng } from './view'
 
 /** Cut once when a place is built. Standing, flying and rebuilding all draw the same pieces. */
@@ -67,3 +68,19 @@ export function stand(id: number, at: Vec, floor: number) {
   }
   return pieces
 }
+
+/** The same bones the Crypt leaves on its floor, crossed in a heap. */
+function heap(id: number, at: Vec, floor: number) {
+  const roll = rng(id)
+  const bones: Piece[] = []
+  for (let i = 0; i < 6; i++) {
+    const yaw = roll() * Math.PI
+    const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0))
+    boneParts(at.x + (roll() - 0.5) * 0.38, at.z + (roll() - 0.5) * 0.35, yaw, (x, z, w, h, d) => {
+      bones.push(piece(new THREE.Vector3(x, floor + 0.06 + i * 0.066, z), new THREE.Vector3(w, h, d), STONE.bone, rest))
+    })
+  }
+  return bones
+}
+
+export const clutter = { clay: urn, wood: stand, bone: heap }

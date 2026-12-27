@@ -257,7 +257,7 @@ test('the Ash Gallery has two broad flights and a route from every cell', () => 
 
 test('a cut shatters an urn once without a target or a reward, and a new round restores it', () => {
   const run = newRun(ARENAS.gallery, 1, tune)
-  const { id, at } = (run.area.shape as Plan).clutter![0]
+  const { id, at } = (run.area.shape as Plan).clutter!.find(c => c.material === 'clay')!
   Object.assign(run.heroes[0], { x: at.x, z: at.z - 1.2, facing: 0 })
   run.groups = [{ kind: 'awake', wave: 4 }]
   run.foes = [foe('husk', { x: 4, z: 9 })]
@@ -273,9 +273,25 @@ test('a cut shatters an urn once without a target or a reward, and a new round r
 test('a charging ram takes a pot with it, and a thrown body can do the same', () => {
   for (const action of [{ kind: 'strike', t: 0 }, { kind: 'thrown', t: 0.5, free: 0, way: 0 }] as const) {
     const run = newRun(ARENAS.gallery, 1, tune)
-    const { id, at } = (run.area.shape as Plan).clutter![0]
+    const { id, at } = (run.area.shape as Plan).clutter!.find(c => c.material === 'clay')!
     run.foes = [foe('ram', { ...at, z: at.z - 0.45 }, { action })]
     moveBarriers(run)
     assert.deepEqual(run.broken, [id])
   }
+})
+
+test('two online sessions see the same broken clutter after a volley', () => {
+  const a = new Page(0, () => still, TUNE)
+  const b = new Page(1, () => still, TUNE)
+  const gallery = ARENAS.gallery
+  const run = newRun(gallery, 1, TUNE)
+  const objects = (gallery.shape as Plan).clutter!
+  for (const { at } of objects) run.shots.push({ ...at, id: run.nextId++, from: 'pistol', by: 0, vx: 0, vz: 24, life: 0.1 })
+  a.net.open(join(run, TUNE), begin('delve', 7, TUNE), TUNE, [])
+  const start = readSay(sent(a.net.tell(0, a.me, 0)!))
+  b.net.hear(start, 0)
+  b.net.join(start.world!, gallery)
+  new World([a, b], { trip: 80, jitter: 10, loss: 0.02 }).run(1.5)
+  assert.deepEqual(run.broken, objects.map(o => o.id))
+  assert.deepEqual(b.net.run!.broken, run.broken)
 })

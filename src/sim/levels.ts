@@ -220,12 +220,12 @@ export function levelled(area: Area, drawing: string): Area {
   const plan = area.shape as Plan
   const marks = [...drawing.replace(/\s/g, '')]
   // Lowercase stands on the gallery. IDs follow the four possible edges of every cell.
-  const materials = { u: 'clay', c: 'wood' } as const
+  const materials = { u: 'clay', c: 'wood', b: 'bone' } as const
   const clutter = marks.flatMap((c, cell) => {
     const material = materials[c.toLowerCase() as keyof typeof materials]
     return material ? [{ id: marks.length * 4 + cell, at: middle(plan, cell), material }] : []
   })
-  const level = marks.map((c) => ('=Suc'.includes(c) ? 1 : c === '/' ? 0.5 : 0))
+  const level = marks.map((c) => (('=S'.includes(c) || c in materials) ? 1 : c === '/' ? 0.5 : 0))
   /** For a cell of stairs: which side is up, and how many cells it is from there. */
   const flights = new Map(marks.flatMap((c, cell) => {
     if (c !== '/') return []

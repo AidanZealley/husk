@@ -1,6 +1,6 @@
 # Places that break
 
-The Terrace now has breakable stone barriers. A strong blow in the 1.5 metre cell beside a rail sends a staggered enemy out over the edge, even if the blow ran along it. A blow aimed back inland still pushes them inland. A killing blow can break the rail too. The Crypt trial comes later.
+The Terrace now has breakable stone barriers. A strong blow in the 1.5 metre cell beside a rail sends a staggered enemy out over the edge, even if the blow ran along it. A blow aimed back inland still pushes them inland. A killing blow can break the rail too. The Ash Gallery is the Crypt trial in Endless. The plain Terrace remains available.
 
 Problem class: destructible scenery. Pattern: **the simulation decides, the picture tumbles.** What breaks is a fact in the run, and pieces cut beforehand are thrown by a physics engine that only the picture knows about.
 
@@ -39,13 +39,25 @@ Keep the fixed step and the picture that follows it. A swing can connect on seve
 - The kit reads the terrain. The picture derives loose ends from adjacent breaks. Rapier owns motion until the round rebuilds. Sound and dust follow impacts. Neither loading the engine during play nor missing an event can leave a barrier standing across a gap.
 - Workshop owns the local physics settings. The picture reads them when launching pieces. Toughness belongs to the shared simulation tuning. Neither page waits for the other to draw.
 
+## What stage 2 built
+
+The Ash Gallery has a twelve-length parapet above the hall, with a six metre staircase at each end. The kit raises its own paving, walls and fires. `groundBlocks` samples the same steps for the kit, the Terrace and Rapier. An arena has no exit, so the kit lays its worn path towards the fight.
+
+A length costs 8 times toughness. At 8 force the struck length goes, at 24 its two neighbours can go too, and each further 16 reaches one more on either side. A blow uses its push, a blast twice its push and a charge 2.4 times its speed. A corner has to be struck directly. A top stone keys into the next length so the break leaves an uneven lip.
+
+The drawing marks urns, candle stands and bone heaps with `u`, `c` and `b` above, capitals below. They cost 2 times toughness and yield nothing. The same attack shapes that catch enemies and heroes catch these, and a tumbling body can smash them. They come back in the round breather. A stand lends its flame to the kit only while upright.
+
+`render/cut.ts` cuts the models once on entry. Two courses have staggered joints, a hollow clay profile splits along its facets, oak splits along the grain and the Crypt's loose bones come apart at the ends. The Gallery holds 84 blocks, 108 shards, 44 parts of stands and 90 pieces of bone, within the existing 400 instances. The Workshop's Rubble sliders affect the next launch locally. Impact's toughness travels with the fight.
+
+Run `pnpm run profile gallery` to send four rams through the parapet and a shot through each object with forty enemies in play. The profile checks the piece count, floor and shader links. The delayed two-session tests cover both gaps and clutter.
+
 ## How the Terrace works
 
 `render/barriers.ts` uses the seven blocks already in each length. The impact throws nearby blocks hardest. While Rapier loads, the existing burst and dust still play and the blocks lie at the foot of the drop.
 
 `render/rubble.ts` gives Rapier the same boxes as the floor, walls and stairs. The stones are cuboids. Rapier steps at 120 Hz and puts them to sleep. Loose blocks test depth against scenery and leave it alone for bodies, finds and red warnings. Intact walls still write depth. When a round ends, the blocks leave Rapier and travel from their last poses to their places in the rail.
 
-`pnpm run profile terrace` sends eight rams through all 18 lengths with 32 husks nearby. It checks that Rapier took all 126 stones and none went through the floor. Chromium disables WebAssembly with `jitless`, so that run checks the fallback. The multiplayer menu only offers dives. The Terrace test puts two online sessions in the same arena and checks that they agree on the gap.
+`pnpm run profile terrace` sends ten rams through all 18 lengths with 32 husks nearby. It checks that Rapier took all 126 stones and none went through the floor. Chromium disables WebAssembly with `jitless`, so that run checks the fallback. The multiplayer menu only offers dives. The Terrace test puts two online sessions in the same arena and checks that they agree on the gap.
 
 ## Stages
 
