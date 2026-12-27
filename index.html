@@ -27,12 +27,14 @@
 <div id="marks" aria-hidden="true"></div>
 <div id="fade"></div>
 
+<div id="vitals">
+  <canvas></canvas>
+  <span id="hp" role="progressbar" aria-label="Health"></span><span id="dust" role="progressbar" aria-label="Dust"></span><span id="ammo" role="progressbar" aria-label="Gun charge"></span>
+  <button id="heavy" class="slot" type="button" tabindex="-1"><span class="face"></span><span class="key"><kbd class="keys">E</kbd><kbd class="pad">Y</kbd></span></button>
+  <button id="cast" class="slot" type="button" tabindex="-1"><span class="face"></span><span class="key"><kbd class="keys">R</kbd><kbd class="pad">LB + RT</kbd></span></button>
+  <canvas class="over"></canvas>
+</div>
 <div id="hud">
-  <div id="hp" role="progressbar" aria-label="Health"><b></b><i></i><em></em></div>
-  <div id="ammo" aria-label="Gun charge"></div>
-  <div id="dust" role="progressbar" aria-label="Dust"><i></i></div>
-  <button id="heavy" type="button" tabindex="-1"><kbd class="keys">E</kbd><kbd class="pad">Y</kbd><span>Heavy</span></button>
-  <button id="cast" type="button" tabindex="-1" hidden><kbd class="keys">R</kbd><kbd class="pad">LB + RT</kbd><span>Spell</span></button>
   <p id="lives" hidden></p>
   <p class="purse"></p>
   <ul id="elites"></ul>
@@ -186,6 +188,7 @@
   <div class="row"><h2>Difficulty</h2><div id="difficulty" class="build"></div></div>
   <div class="row"><h2>Controls</h2><div id="schemes" class="choice"></div></div>
   <div class="row"><h2>Minimap</h2><div id="maps" class="choice"></div></div>
+  <div class="row"><h2>Health and skills</h2><div id="sides" class="choice"></div></div>
   <div class="row"><h2>Pixels</h2><div id="pixels" class="choice"></div></div>
   <div class="row"><h2>Body</h2><div id="body" class="build"></div></div>
   <div class="row"><h2>Volume</h2><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>

@@ -625,7 +625,7 @@ async function partner() {
   ok('what is done to save them is a bar, apart from the time', await get(() => {
     // The friend may have done some more by now, and the page is drawn a moment after that.
     const { done, need } = husk.run().heroes[0].action
-    return ['#hp i', '#marks i'].every((bar) => { const share = parseFloat(document.querySelector(bar).style.width) / 100; return share >= 0.449 && share < 0.999 && Math.abs(share - done / need) < 0.06 })
+    return [document.querySelector('#hp').ariaValueNow, document.querySelector('#marks i').style.width].every((says) => { const share = parseFloat(says) / 100; return share >= 0.449 && share < 0.999 && Math.abs(share - done / need) < 0.06 })
   }))
   ok('and there are three lives', await page.locator('#lives b.on').count() === 3, lives)
   await get(() => { husk.run().heroes[0].action.done = 100 })

@@ -12,14 +12,9 @@ import { type Bond, type Foe, type FoeKind, type Hero, isOver, type Run, seconds
 import { HARDEST, NORMAL, tuneAt, turned, wordFor as wordForDial } from '../sim/difficulty'
 import { TUNING, type Tune, type TuneKey } from '../sim/tune'
 import type { ExaltedWay } from '../render/temper'
-import { SPELLS } from '../sim/spells'
-import { canPay, costOf } from '../sim/dust'
-import { GUNS } from '../sim/weapons'
-import { HUES } from '../render/spells/looks'
 import { type Material, wordFor } from '../profile/economy'
 import type { Item } from '../profile/items'
 import type { Find, Thing } from '../profile/profile'
-import { SIGNATURES } from '../sim/weapons'
 import { NEWS } from './news'
 import { $, ARENA_NAMES, buildSlider, el } from './page'
 import type { Settings } from './settings'
@@ -58,6 +53,7 @@ export class UI {
     this.choice('#arenas', arenas, () => settings.arena, (v) => { settings.arena = v })
     this.choice<Settings['scheme']>('#schemes', [['keys', 'WASD'], ['mouse', 'Click to move']], () => settings.scheme, (v) => { settings.scheme = v })
     this.choice('#maps', [[true, 'On'], [false, 'Off']], () => settings.minimap, (v) => { settings.minimap = v })
+    this.choice<Settings['vitals']>('#sides', [['middle', 'In the middle'], ['left', 'On the left']], () => settings.vitals, (v) => { settings.vitals = v })
     this.choice('#pixels', [[216, 'Chunky'], [360, 'Medium'], [540, 'Fine']], () => settings.rows, (v) => { settings.rows = v })
     this.choice<Settings['blows']>('#combat', [['layered', 'Layered'], ['now', 'Before'], ['a', 'A'], ['b', 'B'], ['c', 'C']], () => settings.blows, (v) => { settings.blows = v })
     this.choice<Grade>('#grades', GRADES.map((g) => [g, sentence(g)]), () => settings.grade, (v) => { settings.grade = v })
@@ -264,7 +260,6 @@ export class UI {
   /** `trying` is what the teacher has lent, if anything. */
   hud(run: Run, hero: Hero, tune: Tune, trying: { id: SkillId; level: number } | null) {
     this.elites(run)
-    const hp = Math.max(0, hero.hp / tune.health)
     const [first] = run.groups
     const place = isEndless(run.area) ? ('wave' in first && first.wave ? `Wave ${first.wave}` : '') : run.area.name
     const awake = run.foes.reduce((n, f) => n + (asleep(run, f) ? 0 : 1), 0)
@@ -272,46 +267,12 @@ export class UI {
     const left = camp ? (trying ? `Trying ${skillOf(trying.id).name}, level ${trying.level}. ` : '') : awake ? `${awake} left` : run.area.exits.some((e) => isOpen(run, e)) ? 'The way is open' : ''
     // Whoever is about to try one on the dummies can do more with it than press it.
     const hint = !!run.area.yard?.dummies.some((d) => dist(d, hero) < 6) && !(trying && isSpell(trying.id))
-    const { action } = hero
-    // While down the bar is what has been done to save them. The seconds are always a number.
-    const saved = action.kind === 'down' ? Math.min(1, action.done / action.need) : null
     const friend = run.heroes.find((h) => h !== hero)
     const count = (h: Hero) => Math.ceil(secondsLeft(h, tune))
-    const mine = stands(hero) || isOver(run) ? '' : `${action.kind === 'down' ? 'Down' : 'Back in'} ${count(hero)}`
     const theirs = friend?.action.kind === 'dead' && !isOver(run) ? `Partner back in ${count(friend)}` : ''
-    const now = `${saved?.toFixed(2)}|${mine}|${theirs}|${friend && run.lives}|${hp.toFixed(3)}|${hero.ammo}|${hero.loadout.gun}|${tune.ammo}|${hero.dust.toFixed(3)}|${JSON.stringify(hero.loadout.signature)}|${JSON.stringify(hero.loadout.spell)}|${place}|${left}|${hint}`
+    const now = `${theirs}|${friend && run.lives}|${place}|${left}|${hint}`
     if (now === this.shown) return
     this.shown = now
-    const full = `${(saved ?? hp) * 100}%`
-    $('#hp i').style.width = $('#hp b').style.width = full
-    $('#hp').classList.toggle('down', !stands(hero))
-    $('#hp em').textContent = mine
-    $('#hp').setAttribute('aria-valuenow', String(Math.ceil(hero.hp)))
-    document.body.classList.toggle('low', hp > 0 && hp < 0.3)
-    const { cost } = GUNS[hero.loadout.gun]
-    // Only what the gun can spend is lit, so an empty mortar looks empty.
-    const shots = Math.floor(hero.ammo / cost) * cost
-    $('#ammo').replaceChildren(...Array.from({ length: tune.ammo }, (_, i) => el('i', { className: i < shots ? 'full' : '' })))
-    const { spell, signature } = hero.loadout
-    const { name } = SIGNATURES[signature.id]
-    const costs = costOf(hero, 'heavy', tune)
-    const bar = $('#dust')
-    const share = Math.min(1, hero.dust)
-    // What is spent goes at once.
-    bar.classList.toggle('spent', share * 100 < Number(bar.getAttribute('aria-valuenow')))
-    bar.style.setProperty('--full', `${share * 100}%`)
-    bar.style.setProperty('--each', `${costs * 100}%`)
-    bar.setAttribute('aria-valuenow', String(Math.floor(share * 100)))
-    const says = (where: string, what: string, paid: boolean) => {
-      $(where).classList.toggle('ready', paid)
-      $(where).setAttribute('aria-label', `${what}, ${paid ? 'ready' : 'not enough dust'}`)
-    }
-    says('#heavy', name, canPay(hero, costs))
-    $('#cast').hidden = !spell
-    if (spell) {
-      $('#cast').style.setProperty('--hue', HUES[spell.id])
-      says('#cast', SPELLS[spell.id].name, canPay(hero, costOf(hero, 'cast', tune)))
-    }
     $('#lives').hidden = !friend
     if (friend) {
       const most = Math.max(run.lives, Math.round(tune.lives))
@@ -337,10 +298,6 @@ export class UI {
   }
   hurt() {
     $('#hurt').animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
-  }
-  /** They asked for more than their dust pays for. */
-  lacks() {
-    $('#dust').animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], { duration: 160 })
   }
   update() {
     $('#update').hidden = false
