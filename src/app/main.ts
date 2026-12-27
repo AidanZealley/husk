@@ -100,7 +100,6 @@ let dive: Dive | null = null
 let falls: { area: string; x: number; z: number; time: number }[] = []
 let run: Run
 const vitals = new Vitals()
-vitals.stand(settings.vitals)
 /** A bot plays behind the title screen, and in tests. */
 let bot: ReturnType<typeof makeBot> | null = null
 /** Plays the second hero. While there is one, every run of the dive is made for two. */
@@ -466,7 +465,6 @@ const ui: UI = new UI(settings, {
     // Another grade has another dungeon.
     foresee()
     exalted.way = settings.exalted
-    vitals.stand(settings.vitals)
     sound.setVolume(settings.volume)
     sound.setAmbience(settings.ambience)
     void sound.setCombat(settings.blows)
